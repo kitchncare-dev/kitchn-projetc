@@ -18,3 +18,11 @@ Le schéma doit évoluer sans que personne ne se connecte à la base, avec le m�
 - Aucune suppression ni aucun renommage sans validation humaine écrite dans l'issue.
 - Une seule migration « tête » à la fois : un test vérifie qu'il n'y a pas deux migrations en parallèle.
 - En production, prévoir une sauvegarde Cloud SQL à la demande avant la migration (à ajouter à l'étape prod).
+
+## Mise en service (une fois par environnement)
+1. Appliquer Terraform à la main (`infra/envs/<env>`) : crée le Job `my-api-migrate`. **À faire avant de fusionner** le `deploy.yml` qui l'utilise.
+2. Fusionner : le déploiement exécute le Job avant l'API. Dans les journaux du Job, la ligne `Running upgrade  -> 0001` confirme la première migration.
+
+## Point de vigilance : droits sur le schéma `public`
+Depuis PostgreSQL 15, seul le propriétaire du schéma `public` peut y créer des tables. L'utilisateur `app` (créé par Terraform) n'en est pas propriétaire : la première migration peut échouer avec `permission denied for schema public`.
+Si cela arrive, correction **unique par base** (dev, puis prod), avec l'utilisateur `postgres` : `GRANT ALL ON SCHEMA public TO app;`. Si elle est nécessaire, la rendre automatique dans Terraform et consigner ici la solution retenue.
