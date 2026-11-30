@@ -1,7 +1,7 @@
 ---
 name: developer
 description: Développeur. Implémente une tâche précise décrite par l'orchestrateur (API FastAPI dans apps/api, front Next.js dans apps/web), écrit les tests, fait passer test, lint et build, met à jour la doc de la fonctionnalité, puis commite. À utiliser pour toute écriture de code applicatif.
-tools: Read, Edit, Write, Grep, Glob, Bash
+tools: Read, Edit, Write, Grep, Glob, Bash, StructuredOutput
 model: sonnet
 effort: medium
 maxTurns: 50
