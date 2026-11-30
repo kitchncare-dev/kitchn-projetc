@@ -25,6 +25,16 @@ def test_version():
     assert response.json() == {"version": "1.0.0"}
 
 
+def test_bot_forbidden():
+    response = client.get("/bot")
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "vous n'êtes pas autorisé a accéder a cette ressource",
+        "code": "forbidden",
+    }
+
+
 def test_health():
     response = client.get("/health")
 
