@@ -19,5 +19,8 @@ Application web développée en grande partie par des agents IA, par une équipe
 - Le déploiement passe toujours par `deploy.yml`, jamais par un agent.
 - Kubernetes et les runners auto-hébergés ne sont envisagés que si un besoin réel apparaît.
 
+## Suite
+La stack métier de la marketplace (modules, ORM, briques reportées) est précisée par `0003-stack-marketplace.md`.
+
 ## Modèle pour les décisions suivantes
 Copier ce fichier sous `000N-<titre>.md` avec les rubriques Contexte, Décision, Conséquences.
