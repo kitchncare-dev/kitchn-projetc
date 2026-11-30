@@ -11,6 +11,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app/ ./app/
+# Migrations du schéma : lancées par le Cloud Run Job « my-api-migrate » avec la même image que l'API
+COPY alembic.ini ./
+COPY migrations/ ./migrations/
 
 EXPOSE 8080
 

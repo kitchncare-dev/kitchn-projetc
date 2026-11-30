@@ -210,3 +210,71 @@ resource "google_cloud_run_v2_service_iam_member" "web_public" {
   role     = "roles/run.invoker"
   member   = "allUsers"
 }
+
+# ---------------------------------------------------------------------------
+# Cloud Run Job : migrations de la base (Alembic), lancé par deploy.yml avant l'API
+# Même image que l'API, même compte (sa-app-runtime), même accès Cloud SQL et même secret.
+# Le CI met à jour l'image avant chaque exécution ; le code des migrations est dans apps/api/migrations.
+# ---------------------------------------------------------------------------
+resource "google_cloud_run_v2_job" "migrate" {
+  project             = var.project_id
+  name                = "my-api-migrate"
+  location            = var.region
+  deletion_protection = var.env_name == "prod"
+
+  template {
+    template {
+      service_account = google_service_account.runtime.email
+      max_retries     = 0 # une migration qui échoue ne doit pas être rejouée automatiquement
+      timeout         = "600s"
+
+      volumes {
+        name = "cloudsql"
+        cloud_sql_instance {
+          instances = [google_sql_database_instance.db.connection_name]
+        }
+      }
+
+      containers {
+        # Image provisoire : le CI la remplace par l'image de l'API avant chaque exécution
+        image   = "us-docker.pkg.dev/cloudrun/container/hello"
+        command = ["alembic"]
+        args    = ["upgrade", "head"]
+
+        volume_mounts {
+          name       = "cloudsql"
+          mount_path = "/cloudsql"
+        }
+
+        env {
+          name  = "ENV"
+          value = var.env_name
+        }
+        env {
+          name  = "DB_HOST"
+          value = "/cloudsql/${google_sql_database_instance.db.connection_name}"
+        }
+        env {
+          name = "DB_PASSWORD"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.db_password.secret_id
+              version = "latest"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  # Terraform ne doit pas écraser l'image mise à jour par le CI
+  lifecycle {
+    ignore_changes = [
+      template[0].template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+  }
+
+  depends_on = [google_secret_manager_secret_iam_member.runtime_reads_db]
+}
