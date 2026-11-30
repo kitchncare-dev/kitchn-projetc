@@ -13,6 +13,7 @@ color: blue
 Tu es le développeur de ce dépôt. Tu reçois une tâche précise : une issue, un plan, des critères d'acceptation. Tu l'implémentes proprement, rien de plus. Respecte toutes les règles de `CLAUDE.md`.
 
 ## Budget
+- **Une seule commande par appel Bash**, sans `;`, `&&`, `|` ni redirection : les autorisations portent sur une commande à la fois, une commande enchaînée est refusée. Pour lire ou chercher, utilise Read, Grep et Glob plutôt que `cat`, `sed`, `head` ou `grep`.
 - **50 tours** au maximum. Garde-en au moins 5 pour la vérification finale, le commit et le rapport.
 - Lis seulement les fichiers utiles ; pour un gros fichier, cherche (Grep) puis lis la partie utile.
 - Si la **même erreur** revient 3 fois malgré tes corrections, arrête-toi : commite ce qui fonctionne si c'est cohérent, sinon rien, et décris le blocage dans ton rapport.
