@@ -107,6 +107,32 @@ resource "google_secret_manager_secret_version" "db_password" {
   secret_data = random_password.db.result
 }
 
+# Clé de signature des access tokens de l'API (F02, ADR 0004) : générée par Terraform, jamais dans le dépôt.
+resource "random_password" "jwt" {
+  length  = 64
+  special = false
+}
+
+resource "google_secret_manager_secret" "jwt_secret" {
+  project   = var.project_id
+  secret_id = "jwt-secret"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "jwt_secret" {
+  secret      = google_secret_manager_secret.jwt_secret.id
+  secret_data = random_password.jwt.result
+}
+
+resource "google_secret_manager_secret_iam_member" "runtime_reads_jwt" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.jwt_secret.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime.email}"
+}
+
 resource "google_secret_manager_secret_iam_member" "runtime_reads_db" {
   project   = var.project_id
   secret_id = google_secret_manager_secret.db_password.secret_id
@@ -158,6 +184,16 @@ resource "google_cloud_run_v2_service" "my_api" {
         value = google_sql_database_instance.db.private_ip_address
       }
       # Pas de mot de passe : l'API se connecte avec l'identité IAM de sa-app-runtime (ADR 0006).
+      # Clé de signature des access tokens (F02) : obligatoire, l'API refuse de démarrer sans elle.
+      env {
+        name = "JWT_SECRET"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.jwt_secret.secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
 
@@ -170,7 +206,11 @@ resource "google_cloud_run_v2_service" "my_api" {
     ]
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.runtime_reads_db]
+  depends_on = [
+    google_secret_manager_secret_iam_member.runtime_reads_db,
+    google_secret_manager_secret_iam_member.runtime_reads_jwt,
+    google_secret_manager_secret_version.jwt_secret,
+  ]
 }
 
 # ---------------------------------------------------------------------------
@@ -299,3 +339,4 @@ resource "google_cloud_run_v2_job" "migrate" {
 
   depends_on = [google_secret_manager_secret_iam_member.runtime_reads_db]
 }
+
