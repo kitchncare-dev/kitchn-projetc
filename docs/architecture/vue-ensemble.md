@@ -45,7 +45,7 @@ apps/api/
 │   │   ├── config/          # variables d'environnement validées au démarrage
 │   │   ├── prisma/          # PrismaService (connecteur Cloud SQL IAM, périmètre RLS)
 │   │   ├── errors/          # filtre d'exceptions, format d'erreur unique
-│   │   ├── auth/            # guards (JWT, permissions), décorateurs @Public, @RequirePermission
+│   │   ├── auth/            # décorateurs @Public, @CurrentAuth (la garde JWT est dans modules/auth)
 │   │   └── pagination/
 │   └── modules/
 │       └── <module>/

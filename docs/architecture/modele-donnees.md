@@ -34,8 +34,46 @@ Règles de migration :
 
 ## Tables actuelles
 
-Aucune table métier. Migration F01 : rôle `app_runtime` (sans connexion directe), `USAGE` sur le schéma `app`, sans `CREATE`.
+Rôle `app_runtime` (migration F01) : sans connexion directe, `USAGE` sur le schéma `app`, sans `CREATE`.
 La base de dev contient encore `table_01` et `alembic_version` (API de test) dans le schéma `public`, ignoré par Prisma : suppression ultérieure avec validation humaine.
+
+### F02 (migration `f02_accounts_sessions`) — extension `citext` dans le schéma `app`
+
+#### `users`
+| Colonne | Type | Contraintes |
+|---|---|---|
+| `id` | `uuid` | clé primaire, `gen_random_uuid()` |
+| `email` | `citext` | non nul, unique (insensible à la casse) |
+| `email_verified_at` | `timestamptz` | nullable (F02b) |
+| `password_hash` | `text` | non nul, Argon2id |
+| `first_name`, `last_name` | `varchar(100)` | non nul |
+| `phone` | `varchar(30)` | nullable |
+| `status` | enum `user_status` (`ACTIVE`, `SUSPENDED`) | défaut `ACTIVE` ; `CHECK` : `SUSPENDED` ⇔ `suspended_at` renseigné |
+| `suspended_at`, `suspension_reason` | `timestamptz`, `text` | nullable (F06) |
+| `created_at`, `updated_at` | `timestamptz` | |
+Droits `app_runtime` : `SELECT, INSERT, UPDATE`.
+
+#### `auth_sessions` (une ligne par refresh token ; une session = une famille `token_family_id`)
+| Colonne | Type | Contraintes |
+|---|---|---|
+| `id` | `uuid` | clé primaire |
+| `user_id` | `uuid` | → `users`, indexée |
+| `token_family_id` | `uuid` | indexée ; identifiant de session exposé (`session_id`) |
+| `refresh_token_hash` | `text` | unique, SHA-256 du refresh token |
+| `device_name`, `device_type` | `varchar(100)`, enum `device_type` (`WEB`, `IOS`, `ANDROID`) | |
+| `user_agent` | `varchar(500)` | nullable |
+| `ip_address` | `inet` | nullable, non renseignée pour l'instant |
+| `session_started_at`, `absolute_expires_at`, `expires_at` | `timestamptz` | `CHECK` : `expires_at` ≤ `absolute_expires_at` |
+| `last_used_at`, `rotated_at`, `revoked_at` | `timestamptz` | `rotated_at` : jeton remplacé ; `revoked_at` : session fermée |
+| `revocation_reason` | `varchar(50)` | `logout`, `logout_all`, `revoked_by_user`, `password_changed`, `reuse_detected`, `account_suspended` |
+| `created_at`, `updated_at` | `timestamptz` | |
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
+
+#### `legal_documents`
+`id`, `type` (enum `legal_document_type` : `TERMS`, `PRIVACY`), `version` (`varchar(50)`, unique avec `type`), `url` (nullable), `published_at`, `created_at`, `updated_at`. Version `0-provisoire` de chaque type insérée par la migration. Droits `app_runtime` : `SELECT`.
+
+#### `user_legal_acceptances`
+`id`, `user_id` → `users`, `legal_document_id` → `legal_documents` (unique ensemble), `accepted_at`, `created_at`, `updated_at`. Historique en ajout seul : droits `app_runtime` `SELECT, INSERT`.
 
 ## Tables prévues
 
@@ -43,7 +81,7 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
 ### Identité et accès (F02, F03)
 
-#### `users` (F02)
+#### `users` (F02) — **créée**, voir « Tables actuelles »
 | Colonne | Type | Contraintes |
 |---|---|---|
 | `id` | `uuid` | clé primaire |
@@ -57,7 +95,7 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 | `mfa_secret_encrypted` | `text` | nullable (F06) |
 | `created_at`, `updated_at` | `timestamptz` | |
 
-#### `auth_sessions` (F02)
+#### `auth_sessions` (F02) — **créée**, voir « Tables actuelles »
 `id`, `user_id` → `users`, `refresh_token_hash` (unique), `token_family_id uuid`, `replaced_by_id` (nullable, → `auth_sessions`), `device_name`, `device_type` (`WEB`, `IOS`, `ANDROID`), `user_agent`, `ip_address inet`, `created_at`, `last_used_at`, `expires_at`, `revoked_at` (nullable), `revocation_reason`.
 
 #### Autres tables F02

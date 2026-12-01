@@ -8,9 +8,16 @@
 // Optionnelle : DB_RUNTIME_USER (nom de l'utilisateur IAM). Sinon, déduit du compte de service du Job
 // (le Job et l'API utilisent le même compte sa-app-runtime).
 import { spawnSync } from 'node:child_process';
+import net from 'node:net';
+import { join } from 'node:path';
 import pg from 'pg';
 
 const SCHEMA = 'app';
+// Le réseau du conteneur (Direct VPC egress) peut ne pas être prêt dès le démarrage :
+// on attend que le port de la base réponde, jusqu'à TCP_ATTEMPTS × TCP_DELAY_MS.
+const TCP_ATTEMPTS = 12;
+const TCP_DELAY_MS = 5000;
+const TCP_TIMEOUT_MS = 5000;
 
 function databaseUrl() {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
@@ -28,7 +35,51 @@ function databaseUrl() {
   url.searchParams.set('schema', SCHEMA);
   // Cloud SQL impose TLS (ssl_mode ENCRYPTED_ONLY) ; connexion sur le réseau privé.
   url.searchParams.set('sslmode', 'require');
+  // Délai de connexion de Prisma (5 s par défaut) allongé pour le premier accès réseau.
+  url.searchParams.set('connect_timeout', '20');
   return url.toString();
+}
+
+/** Tente une connexion TCP au port de la base ; résout le message d'erreur, ou null si le port répond. */
+function probeTcp(host, port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port, timeout: TCP_TIMEOUT_MS });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(null);
+    });
+    socket.once('timeout', () => {
+      socket.destroy();
+      resolve(`délai de ${TCP_TIMEOUT_MS / 1000} s dépassé`);
+    });
+    socket.once('error', (error) => {
+      socket.destroy();
+      resolve(error.code ?? error.message);
+    });
+  });
+}
+
+/** Attend que le port de la base soit joignable ; sinon, arrête le Job avec un diagnostic. */
+async function waitForDatabasePort(url) {
+  const { hostname, port } = new URL(url);
+  const target = `${hostname}:${port || 5432}`;
+  for (let attempt = 1; attempt <= TCP_ATTEMPTS; attempt++) {
+    const failure = await probeTcp(hostname, Number(port || 5432));
+    if (!failure) {
+      console.log(`Base joignable sur ${target} (tentative ${attempt}).`);
+      return;
+    }
+    console.log(
+      `Base injoignable sur ${target} (tentative ${attempt}/${TCP_ATTEMPTS} : ${failure}).`,
+    );
+    if (attempt < TCP_ATTEMPTS)
+      await new Promise((r) => setTimeout(r, TCP_DELAY_MS));
+  }
+  console.error(
+    `La base reste injoignable sur ${target}. Vérifier : sortie VPC du Job (réseau app-vpc, ` +
+      'sous-réseau app-run-subnet), appairage servicenetworking ACTIVE, IP privée de l’instance.',
+  );
+  process.exit(1);
 }
 
 async function runtimeUser() {
@@ -91,14 +142,19 @@ async function grantRuntimeRole(url) {
 }
 
 const url = databaseUrl();
-const result = spawnSync(
-  'npx',
-  ['--no-install', 'prisma', 'migrate', 'deploy'],
-  {
-    stdio: 'inherit',
-    env: { ...process.env, DATABASE_URL: url },
-  },
+await waitForDatabasePort(url);
+// CLI Prisma de l'image, appelée directement (sans npx).
+const prismaBin = join(
+  import.meta.dirname,
+  '..',
+  'node_modules',
+  '.bin',
+  'prisma',
 );
+const result = spawnSync(prismaBin, ['migrate', 'deploy'], {
+  stdio: 'inherit',
+  env: { ...process.env, DATABASE_URL: url },
+});
 if (result.status !== 0) {
   console.error('Échec de prisma migrate deploy.');
   process.exit(result.status ?? 1);

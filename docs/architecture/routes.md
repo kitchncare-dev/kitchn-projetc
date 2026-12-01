@@ -1,0 +1,300 @@
+# Catalogue des routes de l'API
+
+Toutes les routes nécessaires aux fonctionnalités de `../fonctionnalites/carte.md` (F00 à F30), dérivées de la spécification produit.
+Conventions (nommage, `/v1`, actions métier en `POST /{id}/<verbe>`, erreurs, pagination) : `api.md`. Autorisations : `securite.md`.
+
+## Lecture des colonnes
+
+| Colonne | Valeurs | Signification |
+|---|---|---|
+| **F** | `F02`… | Fonctionnalité qui livre la route (`../fonctionnalites/carte.md`) |
+| **Accès** | `public` | Sans authentification |
+| | `connecté` | Tout utilisateur authentifié, sur ses propres données |
+| | `request.read`… | Permission exigée (`securite.md`), en plus du contrôle de périmètre |
+| | `admin:<permission>` | Route du back-office, réservée aux rôles plateforme ayant la permission |
+| | `interne` | Appelée uniquement par la plateforme (tâches planifiées, Cloud Tasks), authentifiée par un compte de service, jamais exposée au front |
+| | `webhook` | Appelée par un prestataire externe, signature vérifiée |
+| **Schéma** | `OK` / `TODO` | `OK` quand les tables dont la route a besoin existent dans une migration fusionnée (`modele-donnees.md`) |
+| **Implémentée** | `Yes` / `TODO` | `Yes` quand la route est codée, testée et fusionnée dans `dev` |
+
+Règles de mise à jour :
+- La PR qui crée les tables d'une route passe sa colonne **Schéma** à `OK` ; la PR qui code la route passe **Implémentée** à `Yes`.
+- Une route ajoutée, renommée ou supprimée est reportée ici dans la même PR (et dans la fiche de sa fonctionnalité).
+- Ce catalogue est la liste de référence ; le détail des entrées, sorties et règles de chaque route est dans la fiche `F<XX>-*.md`.
+
+## Routes
+
+| F | Méthode | Route | Rôle | Accès | Schéma | Implémentée |
+|---|---|---|---|---|---|---|
+| **Technique** | | | | | | |
+| F00 | GET | `/health` | Santé de l'API (CI, déploiement), ne dépend pas de la base | public | OK | Yes |
+| F00 | GET | `/version` | Version de l'API | public | OK | Yes |
+| F01 | GET | `/dbup` | Accès de l'API à la base avec ses droits réels | public | OK | Yes |
+| F01 | GET | `/docs`, `/openapi.json` | Contrat OpenAPI (hors production) | public | OK | Yes |
+| **F02 Comptes et authentification** | | | | | | |
+| F02 | POST | `/v1/auth/register` | Créer un compte (e-mail, mot de passe, nom, acceptation des CGU) | public | OK | Yes |
+| F02 | POST | `/v1/auth/login` | Se connecter : access token + refresh token, création d'une session | public | OK | Yes |
+| F02 | POST | `/v1/auth/refresh` | Renouveler les jetons (rotation, détection de réutilisation) | public | OK | Yes |
+| F02 | POST | `/v1/auth/logout` | Révoquer la session courante | connecté | OK | Yes |
+| F02 | POST | `/v1/auth/logout-all` | Révoquer toutes les sessions de l'utilisateur | connecté | OK | Yes |
+| F02 | GET | `/v1/auth/sessions` | Lister ses sessions et appareils connectés | connecté | OK | Yes |
+| F02 | DELETE | `/v1/auth/sessions/{id}` | Révoquer une session précise | connecté | OK | Yes |
+| F02 | POST | `/v1/auth/email-verification/request` | Renvoyer l'e-mail de vérification | connecté | TODO | TODO |
+| F02 | POST | `/v1/auth/email-verification/confirm` | Confirmer l'adresse e-mail (jeton reçu par e-mail) | public | TODO | TODO |
+| F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe | public | TODO | TODO |
+| F02 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe (jeton reçu par e-mail) | public | TODO | TODO |
+| F02 | POST | `/v1/me/password` | Changer son mot de passe (ancien mot de passe exigé) | connecté | OK | Yes |
+| F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) | connecté | OK | Yes |
+| F02 | PATCH | `/v1/me` | Modifier son profil (nom, téléphone) | connecté | OK | Yes |
+| F02 | GET | `/v1/legal-documents/current` | Versions en vigueur des CGU et de la politique de confidentialité | public | OK | Yes |
+| F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | OK | Yes |
+| **F03 Rôles, permissions et périmètre** | | | | | | |
+| F03 | GET | `/v1/me/permissions` | Permissions effectives de l'utilisateur, par organisation | connecté | TODO | TODO |
+| F03 | GET | `/v1/admin/roles` | Lister les rôles et leurs permissions | admin:role.read | TODO | TODO |
+| F03 | GET | `/v1/admin/permissions` | Lister les permissions | admin:role.read | TODO | TODO |
+| F03 | PUT | `/v1/admin/roles/{id}/permissions` | Définir les permissions d'un rôle (audité) | admin:role.update | TODO | TODO |
+| F03 | POST | `/v1/admin/users/{id}/roles` | Donner un rôle plateforme à un utilisateur (audité) | admin:role.assign | TODO | TODO |
+| F03 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | Retirer un rôle plateforme (audité) | admin:role.assign | TODO | TODO |
+| **F04 Organisations, établissements et membres** | | | | | | |
+| F04 | POST | `/v1/organizations` | Créer une organisation (cliente ou technicienne), le créateur en devient propriétaire | connecté | TODO | TODO |
+| F04 | GET | `/v1/me/organizations` | Ses organisations et son rôle dans chacune | connecté | TODO | TODO |
+| F04 | GET | `/v1/organizations/{id}` | Détail d'une organisation | organization.read | TODO | TODO |
+| F04 | PATCH | `/v1/organizations/{id}` | Modifier les informations administratives | organization.update | TODO | TODO |
+| F04 | GET | `/v1/organizations/{id}/members` | Lister les membres | organization.read | TODO | TODO |
+| F04 | POST | `/v1/organizations/{id}/invitations` | Inviter un membre par e-mail avec un rôle | organization.manage_members | TODO | TODO |
+| F04 | POST | `/v1/invitations/{token}/accept` | Accepter une invitation | connecté | TODO | TODO |
+| F04 | POST | `/v1/invitations/{token}/decline` | Refuser une invitation | connecté | TODO | TODO |
+| F04 | PATCH | `/v1/organizations/{id}/members/{userId}` | Changer le rôle d'un membre (audité) | organization.manage_members | TODO | TODO |
+| F04 | POST | `/v1/organizations/{id}/members/{userId}/revoke` | Retirer un membre (audité) | organization.manage_members | TODO | TODO |
+| F04 | GET | `/v1/organizations/{id}/establishments` | Lister les établissements | establishment.read | TODO | TODO |
+| F04 | POST | `/v1/organizations/{id}/establishments` | Créer un établissement (adresse géocodée plus tard, F11) | establishment.create | TODO | TODO |
+| F04 | GET | `/v1/establishments/{id}` | Détail d'un établissement | establishment.read | TODO | TODO |
+| F04 | PATCH | `/v1/establishments/{id}` | Modifier un établissement | establishment.update | TODO | TODO |
+| F04 | POST | `/v1/establishments/{id}/archive` | Archiver un établissement | establishment.update | TODO | TODO |
+| F04 | PUT | `/v1/establishments/{id}/members` | Définir les membres ayant accès à l'établissement | organization.manage_members | TODO | TODO |
+| **F05 Journal d'audit** | | | | | | |
+| F05 | GET | `/v1/admin/audit-logs` | Consulter le journal (filtres : auteur, action, ressource, organisation, dates) | admin:audit.read | TODO | TODO |
+| **F06 Back-office initial** | | | | | | |
+| F06 | POST | `/v1/auth/mfa/setup` | Générer le secret TOTP d'un compte administrateur | connecté | TODO | TODO |
+| F06 | POST | `/v1/auth/mfa/verify` | Valider le code TOTP (activation, puis à chaque connexion admin) | connecté | TODO | TODO |
+| F06 | GET | `/v1/admin/users` | Rechercher des utilisateurs | admin:user.read | TODO | TODO |
+| F06 | GET | `/v1/admin/users/{id}` | Détail d'un utilisateur (organisations, sessions, rôles) | admin:user.read | TODO | TODO |
+| F06 | POST | `/v1/admin/users/{id}/suspend` | Suspendre un compte, révoque ses sessions (motif obligatoire, audité) | admin:user.suspend | TODO | TODO |
+| F06 | POST | `/v1/admin/users/{id}/reactivate` | Réactiver un compte (motif, audité) | admin:user.suspend | TODO | TODO |
+| F06 | GET | `/v1/admin/organizations` | Rechercher des organisations | admin:organization.read | TODO | TODO |
+| F06 | GET | `/v1/admin/organizations/{id}` | Détail d'une organisation, ses établissements et membres | admin:organization.read | TODO | TODO |
+| F06 | POST | `/v1/admin/organizations/{id}/suspend` | Suspendre une organisation (motif, audité) | admin:organization.suspend | TODO | TODO |
+| **F07 Catalogue Chaud / Froid** | | | | | | |
+| F07 | GET | `/v1/catalog/categories` | Arborescence des catégories (Chaud, Froid, sous-catégories) | connecté | TODO | TODO |
+| F07 | GET | `/v1/catalog/equipment-types` | Types d'équipements (filtre par catégorie, recherche) | connecté | TODO | TODO |
+| F07 | GET | `/v1/catalog/equipment-types/{id}` | Détail d'un type et de ses caractéristiques attendues | connecté | TODO | TODO |
+| F07 | POST | `/v1/admin/catalog/categories` | Créer une catégorie | admin:catalog.manage | TODO | TODO |
+| F07 | PATCH | `/v1/admin/catalog/categories/{id}` | Modifier ou désactiver une catégorie | admin:catalog.manage | TODO | TODO |
+| F07 | POST | `/v1/admin/catalog/equipment-types` | Créer un type d'équipement | admin:catalog.manage | TODO | TODO |
+| F07 | PATCH | `/v1/admin/catalog/equipment-types/{id}` | Modifier ou désactiver un type | admin:catalog.manage | TODO | TODO |
+| F07 | GET | `/v1/admin/catalog/attribute-definitions` | Lister les caractéristiques dynamiques | admin:catalog.manage | TODO | TODO |
+| F07 | POST | `/v1/admin/catalog/attribute-definitions` | Créer une caractéristique (puissance, capacité…) | admin:catalog.manage | TODO | TODO |
+| F07 | PATCH | `/v1/admin/catalog/attribute-definitions/{id}` | Modifier une caractéristique | admin:catalog.manage | TODO | TODO |
+| F07 | PUT | `/v1/admin/catalog/equipment-types/{id}/attributes` | Définir les caractéristiques d'un type (obligatoires, ordre) | admin:catalog.manage | TODO | TODO |
+| **F08 Bibliothèques, équipements et unités** | | | | | | |
+| F08 | GET | `/v1/establishments/{id}/libraries` | Bibliothèques d'un établissement | library.read | TODO | TODO |
+| F08 | POST | `/v1/establishments/{id}/libraries` | Créer une bibliothèque | library.create | TODO | TODO |
+| F08 | GET | `/v1/libraries/{id}` | Détail d'une bibliothèque | library.read | TODO | TODO |
+| F08 | PATCH | `/v1/libraries/{id}` | Renommer une bibliothèque | library.update | TODO | TODO |
+| F08 | GET | `/v1/equipment` | Rechercher et filtrer les équipements (chaud/froid, catégorie, état, établissement, bibliothèque) | equipment.read | TODO | TODO |
+| F08 | POST | `/v1/libraries/{id}/equipment` | Ajouter un équipement (depuis le catalogue ou personnalisé) | equipment.create | TODO | TODO |
+| F08 | GET | `/v1/equipment/{id}` | Fiche d'un équipement avec ses unités | equipment.read | TODO | TODO |
+| F08 | PATCH | `/v1/equipment/{id}` | Modifier une fiche (contrôle de `version`) | equipment.update | TODO | TODO |
+| F08 | POST | `/v1/equipment/{id}/archive` | Archiver un équipement (historique conservé) | equipment.update | TODO | TODO |
+| F08 | GET | `/v1/equipment/{id}/units` | Unités physiques d'un équipement | equipment.read | TODO | TODO |
+| F08 | POST | `/v1/equipment/{id}/units` | Ajouter une unité (n° de série, dates, état) | equipment.update | TODO | TODO |
+| F08 | PATCH | `/v1/equipment-units/{id}` | Modifier une unité | equipment.update | TODO | TODO |
+| F08 | POST | `/v1/equipment-units/{id}/archive` | Archiver une unité | equipment.update | TODO | TODO |
+| **F09 Documents et historique des équipements** | | | | | | |
+| F09 | POST | `/v1/files` | Demander une URL de dépôt signée (type, taille contrôlés) | connecté | TODO | TODO |
+| F09 | POST | `/v1/files/{id}/complete` | Confirmer le dépôt (vérification du type réel, analyse) | connecté | TODO | TODO |
+| F09 | GET | `/v1/files/{id}/download-url` | Obtenir une URL de lecture signée et courte | file.read (périmètre) | TODO | TODO |
+| F09 | GET | `/v1/equipment/{id}/documents` | Documents d'un équipement ou de ses unités | equipment.read | TODO | TODO |
+| F09 | POST | `/v1/equipment/{id}/documents` | Rattacher un document (facture, garantie, photo, notice) | equipment.update | TODO | TODO |
+| F09 | POST | `/v1/equipment-documents/{id}/archive` | Retirer un document | equipment.update | TODO | TODO |
+| F09 | GET | `/v1/equipment-units/{id}/events` | Historique technique d'une unité | equipment.read | TODO | TODO |
+| F09 | POST | `/v1/equipment-units/{id}/events` | Déclarer une panne ou réparation antérieure (source `DECLARED`) | equipment.update | TODO | TODO |
+| F09 | GET | `/v1/equipment/{id}/history` | Historique complet : événements, demandes et interventions liées | equipment.read | TODO | TODO |
+| **F10 Inscription et validation des techniciens** | | | | | | |
+| F10 | POST | `/v1/technician-profiles` | Créer son profil professionnel (rattaché à une organisation technicienne) | connecté | TODO | TODO |
+| F10 | GET | `/v1/me/technician-profile` | Son profil technicien et son statut de validation | connecté | TODO | TODO |
+| F10 | PATCH | `/v1/me/technician-profile` | Modifier son profil (statut brouillon ou complément demandé) | connecté | TODO | TODO |
+| F10 | GET | `/v1/me/technician-profile/documents` | Ses justificatifs et leur statut | connecté | TODO | TODO |
+| F10 | POST | `/v1/me/technician-profile/documents` | Déposer un justificatif (SIRET, assurance, qualification) | connecté | TODO | TODO |
+| F10 | POST | `/v1/me/technician-profile/submit` | Soumettre le dossier à validation | connecté | TODO | TODO |
+| F10 | GET | `/v1/admin/technician-profiles` | Dossiers à traiter (filtre par statut) | admin:technician.read | TODO | TODO |
+| F10 | GET | `/v1/admin/technician-profiles/{id}` | Détail d'un dossier et de ses justificatifs | admin:technician.read | TODO | TODO |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/start-review` | Passer en vérification | admin:technician.verify | TODO | TODO |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/request-changes` | Demander un complément (motif) | admin:technician.verify | TODO | TODO |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/accept` | Accepter le technicien (audité) | admin:technician.verify | TODO | TODO |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/refuse` | Refuser (motif obligatoire, audité) | admin:technician.verify | TODO | TODO |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/suspend` | Suspendre un technicien validé (motif, audité) | admin:technician.verify | TODO | TODO |
+| F10 | POST | `/v1/internal/technician-documents/expire` | Marquer les justificatifs expirés et prévenir | interne | TODO | TODO |
+| **F11 Compétences, zones et disponibilités** | | | | | | |
+| F11 | GET | `/v1/skills` | Référentiel des compétences | connecté | TODO | TODO |
+| F11 | PUT | `/v1/me/technician-profile/skills` | Déclarer ses compétences | connecté | TODO | TODO |
+| F11 | GET | `/v1/me/technician-profile/zones` | Ses zones d'intervention | connecté | TODO | TODO |
+| F11 | POST | `/v1/me/technician-profile/zones` | Ajouter une zone (centre + rayon, ou polygone) | connecté | TODO | TODO |
+| F11 | PATCH | `/v1/me/technician-profile/zones/{id}` | Modifier une zone | connecté | TODO | TODO |
+| F11 | DELETE | `/v1/me/technician-profile/zones/{id}` | Retirer une zone | connecté | TODO | TODO |
+| F11 | PUT | `/v1/me/technician-profile/availability` | Passer disponible / indisponible | connecté | TODO | TODO |
+| F11 | GET | `/v1/me/calendar-blocks` | Ses indisponibilités | connecté | TODO | TODO |
+| F11 | POST | `/v1/me/calendar-blocks` | Déclarer une indisponibilité | connecté | TODO | TODO |
+| F11 | DELETE | `/v1/me/calendar-blocks/{id}` | Retirer une indisponibilité | connecté | TODO | TODO |
+| **F12 Notifications essentielles** | | | | | | |
+| F12 | GET | `/v1/me/notifications` | Centre de notifications (non lues d'abord) | connecté | TODO | TODO |
+| F12 | POST | `/v1/me/notifications/{id}/read` | Marquer une notification comme lue | connecté | TODO | TODO |
+| F12 | POST | `/v1/me/notifications/read-all` | Tout marquer comme lu | connecté | TODO | TODO |
+| F12 | GET | `/v1/me/notification-preferences` | Préférences par canal (e-mail, SMS, push) | connecté | TODO | TODO |
+| F12 | PUT | `/v1/me/notification-preferences` | Modifier ses préférences | connecté | TODO | TODO |
+| F12 | POST | `/v1/internal/notifications/deliver` | Envoyer une notification en attente (tâche asynchrone) | interne | TODO | TODO |
+| **F13 Demande d'intervention immédiate** | | | | | | |
+| F13 | POST | `/v1/service-requests/travel-fee-estimate` | Estimer le tarif de déplacement et le délai avant de créer la demande | request.create | TODO | TODO |
+| F13 | POST | `/v1/service-requests` | Créer une demande en brouillon (établissement, équipements, description, urgence) | request.create | TODO | TODO |
+| F13 | PATCH | `/v1/service-requests/{id}` | Modifier un brouillon | request.create | TODO | TODO |
+| F13 | POST | `/v1/service-requests/{id}/attachments` | Joindre photos ou documents | request.create | TODO | TODO |
+| F13 | POST | `/v1/service-requests/{id}/submit` | Confirmer la demande : tarif figé, lancement de la diffusion | request.create | TODO | TODO |
+| F13 | GET | `/v1/service-requests` | Lister les demandes (filtres : statut, établissement, équipement, dates) | request.read | TODO | TODO |
+| F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`) | request.read | TODO | TODO |
+| F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | TODO | TODO |
+| F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (conditions selon le statut, R01–R02) | request.cancel | TODO | TODO |
+| **F14 Matching, diffusion et choix du technicien** | | | | | | |
+| F14 | POST | `/v1/internal/dispatch/rounds` | Lancer une vague de diffusion (techniciens compatibles) | interne | TODO | TODO |
+| F14 | POST | `/v1/internal/dispatch/expire` | Expirer les propositions sans réponse | interne | TODO | TODO |
+| F14 | GET | `/v1/me/offers` | Demandes proposées au technicien | connecté (technicien validé) | TODO | TODO |
+| F14 | GET | `/v1/offers/{id}` | Détail d'une proposition (sans données sensibles avant affectation) | offer.read | TODO | TODO |
+| F14 | POST | `/v1/offers/{id}/accept` | Se déclarer intéressé (heure d'arrivée estimée) | offer.respond | TODO | TODO |
+| F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | TODO | TODO |
+| F14 | GET | `/v1/service-requests/{id}/interested-technicians` | Techniciens intéressés : profil, compétences, arrivée estimée | request.read | TODO | TODO |
+| F14 | POST | `/v1/service-requests/{id}/select-technician` | Choisir le technicien (affectation atomique, autres offres annulées) | request.assign | TODO | TODO |
+| F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part (statut déplacement) | assignment.update | TODO | TODO |
+| F14 | POST | `/v1/assignments/{id}/arrive` | Le technicien est sur place | assignment.update | TODO | TODO |
+| F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste (conséquences à définir) | assignment.update | TODO | TODO |
+| F14 | GET | `/v1/me/events` | Flux temps réel (SSE puis Socket.IO) des changements de statut | connecté | TODO | TODO |
+| **F15 Diagnostic et devis** | | | | | | |
+| F15 | POST | `/v1/service-requests/{id}/start-diagnosis` | Déclarer le début du diagnostic | assignment.update | TODO | TODO |
+| F15 | PUT | `/v1/service-requests/{id}/diagnosis` | Saisir le diagnostic | assignment.update | TODO | TODO |
+| F15 | POST | `/v1/service-requests/{id}/quotes` | Créer un devis (première version en brouillon) | quote.create | TODO | TODO |
+| F15 | GET | `/v1/quotes/{id}` | Détail d'un devis et de sa version courante | quote.read | TODO | TODO |
+| F15 | GET | `/v1/quotes/{id}/versions` | Versions successives | quote.read | TODO | TODO |
+| F15 | POST | `/v1/quotes/{id}/versions` | Nouvelle version (après refus ou demande de précision) | quote.create | TODO | TODO |
+| F15 | PUT | `/v1/quote-versions/{id}/lines` | Définir les lignes d'une version brouillon (main-d'œuvre, pièces, frais, taxes) | quote.create | TODO | TODO |
+| F15 | POST | `/v1/quotes/{id}/send` | Envoyer la version courante au restaurateur | quote.create | TODO | TODO |
+| F15 | POST | `/v1/quotes/{id}/accept` | Accepter (version figée, audité) | quote.approve | TODO | TODO |
+| F15 | POST | `/v1/quotes/{id}/refuse` | Refuser (motif) | quote.approve | TODO | TODO |
+| F15 | POST | `/v1/quotes/{id}/request-clarification` | Demander une précision (commentaire) | quote.approve | TODO | TODO |
+| **F16 Intervention et clôture** | | | | | | |
+| F16 | GET | `/v1/interventions/{id}` | Détail d'une intervention | intervention.read | TODO | TODO |
+| F16 | POST | `/v1/service-requests/{id}/interventions` | Démarrer l'intervention après acceptation du devis | intervention.update | TODO | TODO |
+| F16 | PUT | `/v1/interventions/{id}/report` | Compte rendu du technicien | intervention.update | TODO | TODO |
+| F16 | POST | `/v1/interventions/{id}/replaced-parts` | Déclarer une pièce remplacée | intervention.update | TODO | TODO |
+| F16 | POST | `/v1/interventions/{id}/photos` | Ajouter des photos avant / après | intervention.update | TODO | TODO |
+| F16 | POST | `/v1/interventions/{id}/complete` | Déclarer la fin (heure de fin, événement dans l'historique de l'équipement) | intervention.update | TODO | TODO |
+| F16 | POST | `/v1/interventions/{id}/validate` | Validation par le restaurateur | intervention.validate | TODO | TODO |
+| F16 | GET | `/v1/me/interventions` | Historique des interventions (technicien) | connecté | TODO | TODO |
+| **F17 Paiement initial** | | | | | | |
+| F17 | POST | `/v1/service-requests/{id}/payments` | Créer un paiement (déplacement ou devis, `Idempotency-Key`) | payment.create | TODO | TODO |
+| F17 | GET | `/v1/payments` | Lister les paiements (filtres) | payment.read | TODO | TODO |
+| F17 | GET | `/v1/payments/{id}` | Détail et statut d'un paiement | payment.read | TODO | TODO |
+| F17 | GET | `/v1/service-requests/{id}/financial-history` | Historique financier de la commande | payment.read | TODO | TODO |
+| F17 | POST | `/v1/webhooks/payments` | Événements du prestataire de paiement (signature vérifiée, idempotent) | webhook | TODO | TODO |
+| F17 | POST | `/v1/admin/payments/{id}/refunds` | Rembourser (total ou partiel, motif, audité) | admin:payment.refund | TODO | TODO |
+| **F18 Interventions planifiées** | | | | | | |
+| F18 | POST | `/v1/service-requests/{id}/schedule` | Demander une intervention ultérieure (date ou plage horaire) | request.create | TODO | TODO |
+| F18 | GET | `/v1/me/appointments` | Rendez-vous planifiés (restaurateur ou technicien) | connecté | TODO | TODO |
+| F18 | GET | `/v1/appointments/{id}` | Détail d'un rendez-vous | appointment.read | TODO | TODO |
+| F18 | POST | `/v1/appointments/{id}/confirm` | Confirmer le créneau (contrôle des conflits de calendrier) | appointment.update | TODO | TODO |
+| F18 | POST | `/v1/appointments/{id}/reschedule` | Proposer un autre créneau | appointment.update | TODO | TODO |
+| F18 | POST | `/v1/appointments/{id}/cancel` | Annuler un rendez-vous | appointment.update | TODO | TODO |
+| F18 | POST | `/v1/internal/scheduled-requests/publish` | Publier les demandes planifiées à l'heure prévue | interne | TODO | TODO |
+| F18 | POST | `/v1/internal/reminders/send` | Rappels avant rendez-vous | interne | TODO | TODO |
+| **F19 Partage des bibliothèques** | | | | | | |
+| F19 | GET | `/v1/libraries/{id}/members` | Membres et rôles d'une bibliothèque partagée | library.read | TODO | TODO |
+| F19 | POST | `/v1/libraries/{id}/invitations` | Inviter un utilisateur ou une organisation (rôle) | library.share | TODO | TODO |
+| F19 | POST | `/v1/library-invitations/{token}/accept` | Accepter un partage | connecté | TODO | TODO |
+| F19 | POST | `/v1/library-invitations/{token}/decline` | Refuser un partage | connecté | TODO | TODO |
+| F19 | PATCH | `/v1/libraries/{id}/members/{memberId}` | Changer le rôle d'un membre (audité) | library.share | TODO | TODO |
+| F19 | POST | `/v1/libraries/{id}/members/{memberId}/revoke` | Révoquer un accès (audité) | library.share | TODO | TODO |
+| **F20 Gestion avancée des équipements** | | | | | | |
+| F20 | GET | `/v1/equipment-units/{id}/qr-code` | QR code / identifiant interne d'une unité | equipment.read | TODO | TODO |
+| F20 | GET | `/v1/equipment-units/by-code/{code}` | Retrouver une unité par son QR code | equipment.read | TODO | TODO |
+| F20 | GET | `/v1/libraries/{id}/export` | Exporter une bibliothèque (CSV) | library.export | TODO | TODO |
+| F20 | GET | `/v1/me/warranty-alerts` | Garanties expirant bientôt | connecté | TODO | TODO |
+| F20 | POST | `/v1/internal/warranties/check` | Calcul des alertes d'expiration | interne | TODO | TODO |
+| **F21 Planning technicien** | | | | | | |
+| F21 | GET | `/v1/me/calendar` | Calendrier : interventions, propositions en attente, indisponibilités (`from`, `to`) | connecté | TODO | TODO |
+| F21 | GET | `/v1/me/working-hours` | Horaires habituels | connecté | TODO | TODO |
+| F21 | PUT | `/v1/me/working-hours` | Définir ses horaires habituels | connecté | TODO | TODO |
+| **F22 Messagerie** | | | | | | |
+| F22 | GET | `/v1/service-requests/{id}/conversation` | Conversation de la demande (restaurateur et technicien affecté) | message.read | TODO | TODO |
+| F22 | GET | `/v1/conversations/{id}/messages` | Messages (pagination) | message.read | TODO | TODO |
+| F22 | POST | `/v1/conversations/{id}/messages` | Envoyer un message (pièces jointes autorisées) | message.send | TODO | TODO |
+| F22 | POST | `/v1/conversations/{id}/read` | Marquer la conversation comme lue | message.read | TODO | TODO |
+| F22 | GET | `/v1/admin/conversations/{id}` | Accès administratif encadré (litige, motif, audité) | admin:dispute.manage | TODO | TODO |
+| **F23 Avis et qualité de service** | | | | | | |
+| F23 | POST | `/v1/interventions/{id}/review` | Noter le technicien après intervention | review.create | TODO | TODO |
+| F23 | GET | `/v1/technician-profiles/{id}` | Profil public d'un technicien (compétences, fiabilité) | connecté | TODO | TODO |
+| F23 | GET | `/v1/technician-profiles/{id}/reviews` | Avis sur un technicien | connecté | TODO | TODO |
+| F23 | POST | `/v1/reviews/{id}/reply` | Réponse du technicien à un avis | review.reply | TODO | TODO |
+| F23 | GET | `/v1/admin/reviews` | Avis à modérer | admin:review.moderate | TODO | TODO |
+| F23 | POST | `/v1/admin/reviews/{id}/moderate` | Publier ou masquer un avis (motif, audité) | admin:review.moderate | TODO | TODO |
+| **F24 Administration opérationnelle et litiges** | | | | | | |
+| F24 | GET | `/v1/admin/service-requests` | Tableau de bord des demandes (recherche multicritère) | admin:request.read | TODO | TODO |
+| F24 | GET | `/v1/admin/service-requests/{id}` | Dossier complet d'une demande (devis, rapports, paiements) | admin:request.read | TODO | TODO |
+| F24 | POST | `/v1/admin/service-requests/{id}/change-status` | Modifier un statut avec motif obligatoire (audité) | admin:request.update_status | TODO | TODO |
+| F24 | POST | `/v1/admin/service-requests/{id}/reassign` | Réaffecter une demande | admin:request.update_status | TODO | TODO |
+| F24 | GET | `/v1/admin/interventions-map` | Carte des interventions en cours | admin:request.read | TODO | TODO |
+| F24 | POST | `/v1/disputes` | Ouvrir un litige sur une demande ou une intervention | dispute.create | TODO | TODO |
+| F24 | GET | `/v1/disputes/{id}` | Détail d'un litige | dispute.read | TODO | TODO |
+| F24 | POST | `/v1/disputes/{id}/messages` | Échanger dans le litige (justificatifs) | dispute.read | TODO | TODO |
+| F24 | GET | `/v1/admin/disputes` | Litiges à traiter | admin:dispute.manage | TODO | TODO |
+| F24 | POST | `/v1/admin/disputes/{id}/assign` | Assigner un gestionnaire | admin:dispute.manage | TODO | TODO |
+| F24 | POST | `/v1/admin/disputes/{id}/decide` | Décision et motif (remboursement éventuel, audité) | admin:dispute.manage | TODO | TODO |
+| F24 | GET | `/v1/admin/pricing-rules` | Règles de tarification du déplacement | admin:pricing.manage | TODO | TODO |
+| F24 | PUT | `/v1/admin/pricing-rules` | Modifier les règles (versionnées, auditées) | admin:pricing.manage | TODO | TODO |
+| F24 | GET | `/v1/admin/notification-templates` | Modèles de notifications | admin:notification.manage | TODO | TODO |
+| F24 | PUT | `/v1/admin/notification-templates/{code}` | Modifier un modèle | admin:notification.manage | TODO | TODO |
+| F24 | POST | `/v1/admin/exports` | Lancer un export de données autorisé | admin:export.create | TODO | TODO |
+| F24 | GET | `/v1/admin/exports/{id}` | Statut et téléchargement d'un export | admin:export.create | TODO | TODO |
+| **F25 Gestion financière avancée** | | | | | | |
+| F25 | GET | `/v1/admin/commission-rules` | Règles de commission | admin:finance.manage | TODO | TODO |
+| F25 | PUT | `/v1/admin/commission-rules` | Modifier les règles (versionnées, auditées) | admin:finance.manage | TODO | TODO |
+| F25 | GET | `/v1/admin/payouts` | Reversements aux techniciens | admin:finance.read | TODO | TODO |
+| F25 | POST | `/v1/admin/payouts/{id}/release` | Déclencher un reversement (audité) | admin:finance.manage | TODO | TODO |
+| F25 | GET | `/v1/admin/reconciliation` | État de rapprochement | admin:finance.read | TODO | TODO |
+| F25 | GET | `/v1/admin/accounting-exports` | Exports comptables | admin:finance.read | TODO | TODO |
+| F25 | GET | `/v1/me/invoices` | Ses factures (restaurateur ou technicien) | connecté | TODO | TODO |
+| F25 | GET | `/v1/invoices/{id}` | Détail et téléchargement d'une facture | invoice.read | TODO | TODO |
+| **F26 Matching avancé** | | | | | | |
+| F26 | GET | `/v1/admin/matching-settings` | Paramètres du score de matching | admin:matching.manage | TODO | TODO |
+| F26 | PUT | `/v1/admin/matching-settings` | Modifier les paramètres (audité) | admin:matching.manage | TODO | TODO |
+| F26 | GET | `/v1/admin/service-requests/{id}/matching-explanation` | Critères ayant conduit aux propositions | admin:request.read | TODO | TODO |
+| **F27 Maintenance préventive** | | | | | | |
+| F27 | GET | `/v1/equipment/{id}/maintenance-plans` | Plans d'entretien d'un équipement | equipment.read | TODO | TODO |
+| F27 | POST | `/v1/equipment/{id}/maintenance-plans` | Créer un plan d'entretien (périodicité) | equipment.update | TODO | TODO |
+| F27 | PATCH | `/v1/maintenance-plans/{id}` | Modifier ou suspendre un plan | equipment.update | TODO | TODO |
+| F27 | GET | `/v1/me/maintenance-reminders` | Rappels d'entretien à venir | connecté | TODO | TODO |
+| F27 | POST | `/v1/maintenance-reminders/{id}/create-request` | Créer une demande depuis un rappel | request.create | TODO | TODO |
+| F27 | POST | `/v1/internal/maintenance-reminders/generate` | Générer les rappels périodiques | interne | TODO | TODO |
+| **F28 Automatisation documentaire** | | | | | | |
+| F28 | POST | `/v1/document-extractions` | Lancer la lecture assistée d'une facture déposée | equipment.update | TODO | TODO |
+| F28 | GET | `/v1/document-extractions/{id}` | Résultat proposé (marque, modèle, date, n° de série, doublons) | equipment.read | TODO | TODO |
+| F28 | POST | `/v1/document-extractions/{id}/confirm` | Valider (et corriger) avant enregistrement sur la fiche | equipment.update | TODO | TODO |
+| **F29 Analytics et pilotage** | | | | | | |
+| F29 | GET | `/v1/admin/analytics/overview` | Indicateurs clés (demandes, taux de prise en charge, délais, devis, annulations, CA, commissions, satisfaction) | admin:analytics.read | TODO | TODO |
+| F29 | GET | `/v1/admin/analytics/breakdown` | Indicateurs par zone, catégorie et période | admin:analytics.read | TODO | TODO |
+| **F30 Applications mobiles** | | | | | | |
+| F30 | POST | `/v1/me/push-devices` | Enregistrer un appareil pour les notifications push | connecté | TODO | TODO |
+| F30 | DELETE | `/v1/me/push-devices/{id}` | Retirer un appareil | connecté | TODO | TODO |
+
+Les applications mobiles réutilisent toutes les routes ci-dessus ; seules les routes propres au push leur sont ajoutées.
+
+## Points à trancher avant de coder certaines routes
+- Fournisseur d'e-mail (vérification, réinitialisation, invitations) : nécessaire pour les routes e-mail de F02 et F04 (ADR à écrire).
+- Stockage de fichiers (F09, F10, F13, F16) et tâches asynchrones (routes `interne`) : ADR à écrire (`decisions/0003-stack-marketplace.md`).
+- Règles métier R01 à R17 (`../fonctionnalites/regles-a-valider.md`) pour F13 à F18, F24 et F25.

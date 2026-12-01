@@ -1,0 +1,349 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from '../../core/database/prisma.service.js';
+import type { Tx } from '../../core/database/transaction.js';
+import {
+  ApiException,
+  UNIQUE_VIOLATION,
+} from '../../core/errors/api-exceptions.js';
+import {
+  Prisma,
+  type AuthSession,
+  type User,
+} from '../../generated/prisma/client.js';
+import { LegalService } from '../legal/legal.service.js';
+import { UserDto } from '../users/dto/user.dto.js';
+import { UsersService } from '../users/users.service.js';
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  SESSION_ABSOLUTE_TTL_MS,
+  SESSION_IDLE_TTL_MS,
+} from './auth-config.js';
+import type {
+  AuthResponseDto,
+  SessionDto,
+  TokensDto,
+} from './dto/auth-response.dto.js';
+import type { DeviceDto } from './dto/device.dto.js';
+import type { RegisterDto } from './dto/register.dto.js';
+import { PasswordService } from './password.service.js';
+import { TokenService } from './token.service.js';
+
+/** Informations sur le client, relevées par le contrôleur. */
+export interface ClientInfo {
+  userAgent: string | null;
+}
+
+const INVALID_CREDENTIALS = () =>
+  new ApiException(
+    HttpStatus.UNAUTHORIZED,
+    'Adresse e-mail ou mot de passe incorrect',
+    'invalid_credentials',
+  );
+const INVALID_REFRESH_TOKEN = () =>
+  new ApiException(
+    HttpStatus.UNAUTHORIZED,
+    'Session expirée ou invalide',
+    'invalid_refresh_token',
+  );
+const ACCOUNT_SUSPENDED = () =>
+  new ApiException(
+    HttpStatus.FORBIDDEN,
+    'Ce compte est suspendu',
+    'account_suspended',
+  );
+
+/**
+ * Comptes et sessions (F02, ADR 0004). Seul module qui écrit dans auth_sessions ;
+ * passe par UsersService pour users et par LegalService pour les acceptations.
+ */
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly users: UsersService,
+    private readonly legal: LegalService,
+    private readonly passwords: PasswordService,
+    private readonly tokens: TokenService,
+  ) {}
+
+  async register(
+    input: RegisterDto,
+    client: ClientInfo,
+  ): Promise<AuthResponseDto> {
+    const passwordHash = await this.passwords.hash(input.password);
+    try {
+      return await this.prisma.client.$transaction(async (tx) => {
+        await this.legal.assertAcceptsCurrent(
+          input.accepted_legal_document_ids,
+          tx,
+        );
+        const user = await this.users.create(
+          {
+            email: input.email,
+            passwordHash,
+            firstName: input.first_name,
+            lastName: input.last_name,
+            phone: input.phone,
+          },
+          tx,
+        );
+        await this.legal.recordAcceptances(
+          user.id,
+          input.accepted_legal_document_ids,
+          tx,
+        );
+        const tokens = await this.openSession(user, input.device, client, tx);
+        return Object.assign({}, tokens, { user: UserDto.from(user) });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === UNIQUE_VIOLATION
+      ) {
+        throw new ApiException(
+          HttpStatus.CONFLICT,
+          'Un compte existe déjà avec cette adresse e-mail',
+          'email_taken',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async login(
+    email: string,
+    password: string,
+    device: DeviceDto | undefined,
+    client: ClientInfo,
+  ): Promise<AuthResponseDto> {
+    const user = await this.users.findByEmail(email);
+    const valid = await this.passwords.verify(
+      user?.passwordHash ?? null,
+      password,
+    );
+    if (!user || !valid) throw INVALID_CREDENTIALS();
+    if (user.status !== 'ACTIVE') throw ACCOUNT_SUSPENDED();
+    const tokens = await this.prisma.client.$transaction((tx) =>
+      this.openSession(user, device, client, tx),
+    );
+    return Object.assign({}, tokens, { user: UserDto.from(user) });
+  }
+
+  /**
+   * Rotation du refresh token. Un jeton déjà remplacé et présenté à nouveau signale un vol probable :
+   * toute la session (famille) est révoquée.
+   */
+  async refresh(refreshToken: string, client: ClientInfo): Promise<TokensDto> {
+    const now = new Date();
+    const current = await this.prisma.client.authSession.findUnique({
+      where: { refreshTokenHash: this.tokens.hashRefreshToken(refreshToken) },
+      include: { user: true },
+    });
+    if (!current) throw INVALID_REFRESH_TOKEN();
+    if (current.rotatedAt) {
+      await this.revokeFamily(current.tokenFamilyId, 'reuse_detected');
+      throw new ApiException(
+        HttpStatus.UNAUTHORIZED,
+        'Session révoquée par mesure de sécurité',
+        'refresh_token_reused',
+      );
+    }
+    if (
+      current.revokedAt ||
+      current.expiresAt <= now ||
+      current.absoluteExpiresAt <= now
+    ) {
+      throw INVALID_REFRESH_TOKEN();
+    }
+    if (current.user.status !== 'ACTIVE') {
+      await this.revokeFamily(current.tokenFamilyId, 'account_suspended');
+      throw ACCOUNT_SUSPENDED();
+    }
+
+    return this.prisma.client.$transaction(async (tx) => {
+      // Mise à jour conditionnelle : deux rafraîchissements simultanés ne produisent qu'un seul successeur.
+      const { count } = await tx.authSession.updateMany({
+        where: { id: current.id, rotatedAt: null, revokedAt: null },
+        data: { rotatedAt: now },
+      });
+      if (count !== 1) throw INVALID_REFRESH_TOKEN();
+      return this.issueTokens(current.user, current, client, tx);
+    });
+  }
+
+  async logout(auth: { userId: string; sessionId: string }): Promise<void> {
+    await this.revokeFamily(auth.sessionId, 'logout', auth.userId);
+  }
+
+  async logoutAll(userId: string): Promise<void> {
+    await this.prisma.client.authSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date(), revocationReason: 'logout_all' },
+    });
+  }
+
+  async listSessions(auth: {
+    userId: string;
+    sessionId: string;
+  }): Promise<SessionDto[]> {
+    const sessions = await this.prisma.client.authSession.findMany({
+      where: {
+        userId: auth.userId,
+        revokedAt: null,
+        rotatedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { lastUsedAt: 'desc' },
+    });
+    return sessions.map((session) => ({
+      id: session.tokenFamilyId,
+      device_name: session.deviceName,
+      device_type: session.deviceType,
+      user_agent: session.userAgent,
+      started_at: session.sessionStartedAt.toISOString(),
+      last_used_at: session.lastUsedAt.toISOString(),
+      expires_at: session.expiresAt.toISOString(),
+      current: session.tokenFamilyId === auth.sessionId,
+    }));
+  }
+
+  async revokeSession(userId: string, sessionId: string): Promise<void> {
+    const count = await this.revokeFamily(sessionId, 'revoked_by_user', userId);
+    if (count === 0) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Session introuvable',
+        'session_not_found',
+      );
+    }
+  }
+
+  /** Change le mot de passe et ferme toutes les autres sessions de l'utilisateur. */
+  async changePassword(
+    auth: { userId: string; sessionId: string },
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.users.getById(auth.userId);
+    if (!(await this.passwords.verify(user.passwordHash, currentPassword))) {
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Mot de passe actuel incorrect',
+        'invalid_current_password',
+      );
+    }
+    const passwordHash = await this.passwords.hash(newPassword);
+    await this.prisma.client.$transaction(async (tx) => {
+      await this.users.updatePasswordHash(user.id, passwordHash, tx);
+      await tx.authSession.updateMany({
+        where: {
+          userId: user.id,
+          revokedAt: null,
+          tokenFamilyId: { not: auth.sessionId },
+        },
+        data: { revokedAt: new Date(), revocationReason: 'password_changed' },
+      });
+    });
+  }
+
+  /**
+   * Vérifie qu'une session est toujours active et que son utilisateur n'est pas suspendu.
+   * Appelé par la garde à chaque requête authentifiée : une révocation ou une suspension prend effet immédiatement.
+   */
+  async isSessionActive(userId: string, sessionId: string): Promise<boolean> {
+    const session = await this.prisma.client.authSession.findFirst({
+      where: {
+        tokenFamilyId: sessionId,
+        userId,
+        revokedAt: null,
+        rotatedAt: null,
+        absoluteExpiresAt: { gt: new Date() },
+        user: { status: 'ACTIVE' },
+      },
+      select: { id: true },
+    });
+    return session !== null;
+  }
+
+  private openSession(
+    user: User,
+    device: DeviceDto | undefined,
+    client: ClientInfo,
+    tx: Tx,
+  ): Promise<TokensDto> {
+    const now = new Date();
+    return this.issueTokens(
+      user,
+      {
+        tokenFamilyId: randomUUID(),
+        sessionStartedAt: now,
+        absoluteExpiresAt: new Date(now.getTime() + SESSION_ABSOLUTE_TTL_MS),
+        deviceName: device?.name ?? null,
+        deviceType: device?.type ?? 'WEB',
+      },
+      client,
+      tx,
+    );
+  }
+
+  /** Crée la ligne du nouveau refresh token de la famille et signe l'access token correspondant. */
+  private async issueTokens(
+    user: User,
+    family: Pick<
+      AuthSession,
+      | 'tokenFamilyId'
+      | 'sessionStartedAt'
+      | 'absoluteExpiresAt'
+      | 'deviceName'
+      | 'deviceType'
+    >,
+    client: ClientInfo,
+    tx: Tx,
+  ): Promise<TokensDto> {
+    const now = new Date();
+    const refreshToken = this.tokens.generateRefreshToken();
+    const idleExpiry = new Date(now.getTime() + SESSION_IDLE_TTL_MS);
+    await tx.authSession.create({
+      data: {
+        userId: user.id,
+        tokenFamilyId: family.tokenFamilyId,
+        refreshTokenHash: this.tokens.hashRefreshToken(refreshToken),
+        deviceName: family.deviceName,
+        deviceType: family.deviceType,
+        userAgent: client.userAgent,
+        sessionStartedAt: family.sessionStartedAt,
+        absoluteExpiresAt: family.absoluteExpiresAt,
+        expiresAt:
+          idleExpiry < family.absoluteExpiresAt
+            ? idleExpiry
+            : family.absoluteExpiresAt,
+        lastUsedAt: now,
+      },
+    });
+    const accessToken = await this.tokens.signAccessToken({
+      sub: user.id,
+      sid: family.tokenFamilyId,
+    });
+    return {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      token_type: 'Bearer',
+      expires_in: ACCESS_TOKEN_TTL_SECONDS,
+      session_id: family.tokenFamilyId,
+    };
+  }
+
+  /** Révoque toutes les lignes actives d'une session ; renvoie le nombre de lignes révoquées. */
+  private async revokeFamily(
+    tokenFamilyId: string,
+    reason: string,
+    userId?: string,
+  ): Promise<number> {
+    const { count } = await this.prisma.client.authSession.updateMany({
+      where: { tokenFamilyId, revokedAt: null, ...(userId ? { userId } : {}) },
+      data: { revokedAt: new Date(), revocationReason: reason },
+    });
+    return count;
+  }
+}

@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../core/auth/public.decorator.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -14,6 +15,7 @@ export const API_VERSION: string = (
  * Routes techniques (F00), hors préfixe /v1 et sans authentification.
  * /health est utilisée par la CI et le déploiement : sa réponse ne change jamais.
  */
+@Public()
 @ApiTags('technique')
 @Controller()
 export class HealthController {

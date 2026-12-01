@@ -15,6 +15,7 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 | `fonctionnalites/_modele.md` | Modèle à copier pour chaque fiche de fonctionnalité | Humain |
 | `fonctionnalites/<code>-<nom>.md` | Une fiche par fonctionnalité | Humain, agents |
 | `architecture/vue-ensemble.md` | Schéma d'ensemble, principes, organisation de l'API en modules et du front | Humain, agents |
+| `architecture/routes.md` | Catalogue de toutes les routes de l'API, avec leur état (schéma, implémentation) | Humain, agents |
 | `architecture/securite.md` | Rôles, permissions, isolation des organisations, audit, mesures obligatoires | Humain, agents |
 | `architecture/modele-donnees.md` | Conventions de la base, tables actuelles et prévues | Humain, agents |
 | `architecture/api.md` | Conventions des routes de l'API | Humain, agents |
