@@ -1,7 +1,7 @@
 # 0006 : Accès de l'API à la base : moindre privilège plutôt que « tout en procédures stockées »
 
 - **Date** : 2026-12-01
-- **Statut** : proposée (à valider par le propriétaire)
+- **Statut** : acceptée (validée par le propriétaire le 2026-12-01)
 
 ## Contexte
 Objectif : qu'une faille de l'API (injection, bug, vol de ses identifiants) ait le moins d'effet possible sur les données.
