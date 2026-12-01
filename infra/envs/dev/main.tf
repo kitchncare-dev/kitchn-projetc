@@ -23,6 +23,8 @@ module "app" {
   db_tier       = "db-f1-micro"
   min_instances = 0
   max_instances = 3
+  # Étape 2 de l'ADR 0005 : base sans IP publique (appliqué le 2026-12-01)
+  db_public_ip  = false
 }
 
 module "github_deploy" {

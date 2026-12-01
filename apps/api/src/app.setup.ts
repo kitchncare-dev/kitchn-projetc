@@ -1,0 +1,49 @@
+import {
+  HttpStatus,
+  INestApplication,
+  UnprocessableEntityException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { HttpExceptionFilter } from './core/errors/http-exception.filter.js';
+import { API_VERSION } from './health/health.controller.js';
+
+/** Réglages communs à l'application et aux tests e2e. */
+export function configureApp(app: INestApplication): void {
+  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+      exceptionFactory: (errors) =>
+        new UnprocessableEntityException({
+          detail: 'Données invalides',
+          code: 'validation_error',
+          errors: errors.map((error) => ({
+            field: error.property,
+            messages: Object.values(error.constraints ?? {}),
+          })),
+        }),
+    }),
+  );
+
+  // Contrat OpenAPI : /docs (interface) et /openapi.json. Désactivé en production.
+  if (process.env.ENV !== 'prod') {
+    const config = new DocumentBuilder()
+      .setTitle('API Marketplace CHR')
+      .setDescription('API métier : restaurateurs, techniciens, administration')
+      .setVersion(API_VERSION)
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup(
+      'docs',
+      app,
+      () => SwaggerModule.createDocument(app, config),
+      {
+        jsonDocumentUrl: 'openapi.json',
+      },
+    );
+  }
+}

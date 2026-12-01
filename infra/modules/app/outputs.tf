@@ -17,3 +17,11 @@ output "api_url" {
 output "web_url" {
   value = google_cloud_run_v2_service.my_web_app.uri
 }
+
+output "db_private_ip" {
+  value = google_sql_database_instance.db.private_ip_address
+}
+
+output "db_runtime_iam_user" {
+  value = google_sql_user.runtime_iam.name
+}

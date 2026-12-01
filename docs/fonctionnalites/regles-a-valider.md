@@ -1,0 +1,26 @@
+# Règles métier à valider
+
+Décisions **produit** encore ouvertes (section 4 de la spécification). Tant qu'une règle est « ouverte », aucun agent ne la code par hypothèse : l'orchestrateur pose la question dans l'issue.
+Quand le propriétaire tranche, il remplit la colonne « Décision » (ou crée un ADR si la décision a un impact technique) et passe le statut à « tranchée ».
+
+| # | Sujet | Question | Bloque | Statut | Décision |
+|---|---|---|---|---|---|
+| R01 | Frais de déplacement | Le déplacement est-il dû si le devis est refusé ? | F13, F15, F17 | ouverte | |
+| R02 | Absence de technicien | Aucun frais si aucun technicien n'accepte ? | F13, F14 | ouverte | |
+| R03 | Tarif du déplacement | Barème plateforme, tarif du technicien, ou base technicien + coefficient ? | F13 | ouverte | |
+| R04 | Urgence | Quels niveaux d'urgence et quels délais sont proposés ? | F13 | ouverte | |
+| R05 | Paiement du déplacement | Avant le déplacement, à l'arrivée ou après le diagnostic ? | F17 | ouverte | |
+| R06 | Paiement de la réparation | Autorisation préalable, capture après intervention ou autre ? | F17 | ouverte | |
+| R07 | Choix du technicien | Parmi les techniciens intéressés, ou parmi tous les destinataires ? | F14 | ouverte | |
+| R08 | Planification | Le premier technicien compatible obtient-il le créneau, ou le restaurateur confirme-t-il ? | F18 | ouverte | |
+| R09 | Conflits de planning | Durée de blocage et marge entre deux interventions ? | F18, F21 | ouverte | |
+| R10 | Bibliothèques partagées | Partage possible entre deux sociétés indépendantes ? | F19 | ouverte | |
+| R11 | Propriété des équipements | Qui peut transférer ou archiver un équipement ? | F08 | ouverte | |
+| R12 | Unités physiques | Toutes les quantités sont-elles individualisées dès la création ? | F08 | ouverte | |
+| R13 | Géographie | France uniquement au lancement ? | F04, F11 | ouverte | |
+| R14 | Prestataires | Indépendant, entreprise avec salariés, sous-traitance ? | F04, F10 | ouverte | |
+| R15 | Commissions | Fixe, pourcentage, abonnement ou formule hybride ? | F17, F25 | ouverte | |
+| R16 | Litiges | Qui peut suspendre un paiement, et à quelles conditions ? | F24 | ouverte | |
+| R17 | Vendeur contractuel | Qui vend la prestation et qui encaisse le déplacement (plateforme ou technicien) ? | F17 | ouverte | |
+
+Les fonctionnalités P0 (F01 à F07) ne sont bloquées que par R13 et R14, et seulement pour des valeurs par défaut (pays, type d'organisation) : le modèle de données les prévoit déjà de façon ouverte.

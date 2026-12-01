@@ -37,9 +37,12 @@
 
       "Bash(gitleaks *)",
 
-      "Bash(pip install -r apps/api/requirements.txt)",
-      "Bash(python -m pytest *)",
-      "Bash(pytest *)",
+      "Bash(npm --prefix apps/api ci)",
+      "Bash(npm --prefix apps/api run lint)",
+      "Bash(npm --prefix apps/api run test)",
+      "Bash(npm --prefix apps/api run test:e2e)",
+      "Bash(npm --prefix apps/api run build)",
+      "Bash(npm --prefix apps/api run prisma:validate)",
 
       "Bash(npm --prefix apps/web ci)",
       "Bash(npm --prefix apps/web run lint)",
@@ -48,6 +51,7 @@
     "ask": [
       "Bash(npm install *)",
       "Bash(npm --prefix apps/web install *)",
+      "Bash(npm --prefix apps/api install *)",
       "Bash(pip install *)",
       "WebFetch"
     ],
@@ -65,10 +69,7 @@
       "Edit(**/.env)",
       "Edit(**/.env.*)",
 
-      "Edit(infra/**)",
-      "Edit(.github/**)",
-      "Edit(.claude/**)",
-      "Edit(**/CLAUDE.md)",
+
       "Edit(docs/produit/**)",
       "Edit(ops/**)",
 

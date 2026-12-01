@@ -11,9 +11,12 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 | `produit/personas.md` | Utilisateurs types et leurs besoins | **Humain uniquement** |
 | `produit/glossaire.md` | Termes métier et leur nom dans le code | **Humain uniquement** |
 | `fonctionnalites/carte.md` | Liste de toutes les fonctionnalités, statut, dépendances, ordre | Humain, agents (statut) |
+| `fonctionnalites/regles-a-valider.md` | Règles métier encore ouvertes : à ne jamais coder par hypothèse | Humain |
 | `fonctionnalites/_modele.md` | Modèle à copier pour chaque fiche de fonctionnalité | Humain |
 | `fonctionnalites/<code>-<nom>.md` | Une fiche par fonctionnalité | Humain, agents |
-| `architecture/modele-donnees.md` | Tables et relations, actuelles et prévues | Humain, agents |
+| `architecture/vue-ensemble.md` | Schéma d'ensemble, principes, organisation de l'API en modules et du front | Humain, agents |
+| `architecture/securite.md` | Rôles, permissions, isolation des organisations, audit, mesures obligatoires | Humain, agents |
+| `architecture/modele-donnees.md` | Conventions de la base, tables actuelles et prévues | Humain, agents |
 | `architecture/api.md` | Conventions des routes de l'API | Humain, agents |
 | `architecture/decisions/` | Un fichier par décision importante (ADR) | Humain, agents (sur proposition) |
 
@@ -31,5 +34,6 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 1. Ce fichier.
 2. `fonctionnalites/carte.md`.
 3. La fiche de la fonctionnalité concernée par l'issue, puis celles des fonctionnalités qui **dépendent** d'elle (colonne « Utilisée par »).
-4. `architecture/modele-donnees.md` et `architecture/api.md` si la tâche touche la base ou l'API.
-5. `produit/glossaire.md` pour nommer correctement les choses dans le code.
+4. `fonctionnalites/regles-a-valider.md` : si une règle dont dépend la tâche est ouverte, poser la question.
+5. `architecture/vue-ensemble.md`, puis `architecture/modele-donnees.md`, `architecture/api.md` et `architecture/securite.md` si la tâche touche la base ou l'API.
+6. `produit/glossaire.md` pour nommer correctement les choses dans le code.

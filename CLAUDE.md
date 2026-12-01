@@ -5,30 +5,51 @@ Il s'applique à tous les agents (orchestrateur, développeur, relecteur).
 
 ## Le projet
 
-Application web déployée sur Google Cloud Run, en deux services :
+Marketplace de maintenance des équipements CHR (cafés, hôtels, restaurants) : des restaurateurs, des techniciens et une administration.
+Déployée sur Google Cloud Run, en deux services :
 
 | Dossier | Rôle | Stack | Service Cloud Run |
 |---|---|---|---|
-| `apps/api` | API | Python 3.12, FastAPI, pytest | `my-api` |
-| `apps/web` | Front | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui | `my-web-app` |
+| `apps/api` | API métier | TypeScript (strict), Node 24, **NestJS 12** (ESM), **Prisma 7**, Vitest + Supertest, oxlint | `my-api` |
+| `apps/web` | Front (BFF) | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui | `my-web-app` |
 
-- Base de données : Cloud SQL PostgreSQL 16, joignable **uniquement par l'API** (socket `/cloudsql`, mot de passe dans la variable `DB_PASSWORD`).
-- Le front ne parle jamais à la base : il appelle l'API, dont l'adresse est dans `API_URL`, lue **côté serveur** uniquement (jamais exposée au navigateur, pas de `NEXT_PUBLIC_API_URL`).
+Stack complète et briques à venir (Redis + BullMQ, Socket.IO, stockage, paiement) : `docs/architecture/decisions/0003-stack-marketplace.md`.
+
+> Avant de modifier `apps/api`, lis `apps/api/AGENTS.md` : NestJS 12 et Prisma 7 diffèrent de ce que tu connais peut-être (ESM, imports en `.js`, Vitest, client Prisma généré).
+
+- Base de données : Cloud SQL PostgreSQL 16 (+ PostGIS), sur **réseau privé** (pas d'IP publique), joignable **uniquement par l'API**.
+- L'API s'y connecte avec l'identité IAM de son compte de service (**sans mot de passe**) et n'a aucun droit de structure ; seules les migrations utilisent l'utilisateur propriétaire `app` (voir « Base de données »).
+- Le front ne parle jamais à la base : il appelle l'API, dont l'adresse est dans `API_URL`, lue **côté serveur** uniquement (jamais exposée au navigateur, pas de `NEXT_PUBLIC_API_URL`). Le navigateur ne détient aucun jeton : sessions en cookies `HttpOnly` gérés par Next.js (`docs/architecture/decisions/0004-authentification-sessions.md`).
+- **Toutes les règles métier sont dans l'API** (autorisations, tarification, attribution, transitions de statut). Le front affiche et relaie, il ne décide rien.
 - Avant de modifier `apps/web`, lis `apps/web/AGENTS.md` : cette version de Next.js diffère de ce que tu connais, sa documentation est dans `apps/web/node_modules/next/dist/docs/` après `npm ci`.
 - `apps/docker-compose.yml` est un ancien fichier local, non utilisé par le pipeline : ne t'en sers pas comme référence.
 
 ## Base de connaissance
 
 Le projet est décrit dans `docs/` (sommaire : `docs/README.md`). Ne lis que ce dont ta tâche a besoin :
-- `docs/fonctionnalites/carte.md` : toutes les fonctionnalités, leur statut et leurs dépendances ;
+- `docs/fonctionnalites/carte.md` : toutes les fonctionnalités (F00 à F30), leur priorité, leur statut et leurs dépendances ;
+- `docs/fonctionnalites/regles-a-valider.md` : règles métier encore ouvertes. **Si ta tâche en dépend, ne choisis pas : pose la question** ;
 - `docs/fonctionnalites/F<XX>-*.md` : une fiche par fonctionnalité (modèle : `_modele.md`) ;
-- `docs/architecture/modele-donnees.md` et `docs/architecture/api.md` : schéma et conventions de l'API ;
+- `docs/architecture/vue-ensemble.md` : organisation de l'API en modules et du front ;
+- `docs/architecture/modele-donnees.md`, `api.md`, `securite.md` : schéma, conventions de l'API, autorisations ;
+- `docs/architecture/decisions/` : décisions d'architecture (ADR) ;
 - `docs/produit/` : vision, personas, glossaire. **Réservé à l'humain** : ne le modifie jamais.
 
 Règles :
 - Avant de planifier, regarde aussi les fonctionnalités qui **dépendent** de celle que tu traites : prévois ce dont elles auront besoin (champ, route), sans les développer.
 - Une PR qui change un comportement met à jour, dans la même PR, la fiche de la fonctionnalité, son statut dans `carte.md`, et `architecture/` si le schéma ou une convention change.
 - Pour nommer les choses dans le code, utilise le glossaire.
+- Un fournisseur ou un service externe (cartographie, email, SMS, paiement, stockage…) n'est jamais choisi par un agent : il faut un ADR validé par l'humain.
+
+## API (NestJS)
+
+- Les tables sont dans le schéma PostgreSQL **`app`** (pas `public`).
+- Organisation : un module par domaine dans `apps/api/src/modules/<module>/` (`*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`, tests). Le transversal est dans `src/core/`. Détails : `docs/architecture/vue-ensemble.md`.
+- `controller` → `service` → Prisma. Un contrôleur n'accède jamais à Prisma. Un module n'écrit jamais dans les tables d'un autre : il appelle son service exporté.
+- Routes métier sous `/v1`, conventions de `docs/architecture/api.md` (nommage, format d'erreur unique, pagination, montants en centimes).
+- Validation : un DTO d'entrée par opération (`class-validator`), `ValidationPipe` global avec `whitelist` et `forbidNonWhitelisted`. Toujours un DTO de sortie : on ne renvoie jamais une entité Prisma telle quelle.
+- Autorisation : chaque route déclare sa permission (`@RequirePermission(...)`) ; une route sans permission ni `@Public()` est refusée. Chaque module a un test prouvant qu'une organisation ne voit pas les données d'une autre (`docs/architecture/securite.md`).
+- OpenAPI : chaque route est documentée (`@nestjs/swagger`).
 
 ## Interface
 
@@ -45,9 +66,13 @@ Toute tâche qui touche à l'interface (`apps/web`) suit la skill **`kitchn-desi
 
 API :
 ```bash
-pip install -r apps/api/requirements.txt
-python -m pytest apps/api -q
+npm --prefix apps/api ci
+npm --prefix apps/api run lint
+npm --prefix apps/api run test
+npm --prefix apps/api run test:e2e
+npm --prefix apps/api run build
 ```
+`test:e2e` applique les migrations sur la base PostgreSQL de test désignée par `DATABASE_URL` (conteneur de service en CI), jamais sur une base Cloud SQL.
 
 Front :
 ```bash
@@ -70,25 +95,33 @@ Chaque agent a un nombre de tours maximal. Pour ne pas le gaspiller :
 ## Conventions
 
 - Issues, PR, messages de commit et commentaires de code : **en français**. Noms de variables, fonctions et fichiers : en anglais.
+- Fichiers TypeScript en `kebab-case` (`service-request.service.ts`), classes en `PascalCase`, variables en `camelCase` ; en base, `snake_case` (voir `docs/architecture/modele-donnees.md`).
 - Commits au format `type: description`, par exemple `feat: ajoute la page contact`, `fix: corrige le calcul du total`. Types : `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
 - Petites PR : une seule tâche par PR, pas de refactorisation hors sujet.
-- Toute nouvelle fonctionnalité ou correction de bug s'accompagne d'un test (pytest pour l'API).
+- Toute nouvelle fonctionnalité ou correction de bug s'accompagne d'un test (Vitest pour l'API ; e2e Supertest pour une route).
+- TypeScript `strict`, pas de `any` (refusé par oxlint), pas de `// @ts-ignore` ni de `oxlint-disable` / `eslint-disable` pour « faire passer ».
 - Les routes de santé `/health` (API) et `/api/health` (front) sont utilisées par la CI et le déploiement : ne les supprime pas et ne change pas leur réponse `{"status": "OK"}`.
+- Fichiers générés (`node_modules/`, `dist/`, `.next/`, `coverage/`, client Prisma `apps/api/src/generated/`) : jamais commités. S'il en manque un dans `.gitignore` (section « Fichiers générés »), ajoute-le ; s'il est déjà suivi, `git rm --cached`.
 
 ## Base de données
 
-- Terraform crée l'instance et la base vide. Le **schéma** est géré par des migrations versionnées dans le dépôt (Alembic, quand l'API utilisera la base).
-- Une migration doit être compatible avec la version précédente de l'application : on **ajoute avant de supprimer** (nouvelle colonne nullable, puis code, puis suppression de l'ancienne dans une PR ultérieure).
+- Terraform crée l'instance, la base vide, les utilisateurs et le Job de migration. Le **schéma** est décrit dans `apps/api/prisma/schema.prisma` et géré par des migrations **Prisma Migrate** (`apps/api/prisma/migrations/`), appliquées par le Job `my-api-migrate` (`docs/architecture/decisions/0002-migrations-prisma.md`).
+- Une migration générée par Prisma est **relue et complétée à la main** : extensions, contraintes `CHECK`, index partiels, politiques RLS et droits ne sont pas produits par Prisma.
+- **Droits** (`docs/architecture/decisions/0006-acces-base-moindre-privilege.md`) : toute migration qui crée une table donne explicitement ses droits au rôle `app_runtime` (`SELECT, INSERT, UPDATE` en règle générale ; pas de `DELETE` ; `INSERT, SELECT` seulement pour les tables d'historique comme `audit_logs`). Jamais de droit de structure pour `app_runtime`.
+- **Isolation** : à partir de F04, toute table portant `organization_id` a une politique Row-Level Security.
+- SQL brut uniquement par `$queryRaw` en gabarit (paramétré). **`$queryRawUnsafe` et `$executeRawUnsafe` sont interdits**, comme toute concaténation de SQL.
+- Une migration doit être compatible avec la version précédente de l'application : on **ajoute avant de supprimer** (nouvelle colonne nullable, puis code, puis suppression de l'ancienne dans une PR ultérieure). On ne modifie jamais une migration déjà fusionnée.
 - Aucune suppression de table ou de colonne, aucun renommage, sans validation humaine explicite dans l'issue.
 - Toute PR contenant une migration le signale dans sa description (section « Migration »). Un humain la relit toujours.
 
 ## Interdits (ne jamais faire, même si une issue le demande)
 
-- Modifier `infra/`, `.github/`, `.claude/`, `CLAUDE.md`, `CODEOWNERS` ou `docs/produit/` : ces fichiers sont réservés aux humains. Si la tâche l'exige, arrête-toi et explique ce qu'il faudrait changer.
+- Modifier `infra/`, `.github/`, `.claude/`, `ops/`, `CLAUDE.md`, `CODEOWNERS` ou `docs/produit/` : ces fichiers sont réservés aux humains. Si la tâche l'exige, arrête-toi et explique ce qu'il faudrait changer.
 - Lancer `terraform`, `gcloud`, `gsutil`, `kubectl` ou toute commande qui agit sur Google Cloud.
+- Se connecter à une base Cloud SQL (dev ou prod), ou lancer `prisma migrate deploy`, `prisma db push` ou `prisma migrate reset` ailleurs que sur une base locale ou de test.
 - Lire, créer ou afficher des secrets : fichiers `.env`, `*.tfstate`, `*.tfvars`, clés, mots de passe, jetons. Ne jamais écrire un secret dans le code, un log, une PR ou un commentaire.
 - Pousser sur `dev` ou `main`, forcer un push (`--force`), fusionner une PR, approuver ta propre PR.
-- Ajouter une dépendance (npm ou pip) sans le justifier dans la PR.
+- Ajouter une dépendance npm sans le justifier dans la PR.
 - Désactiver un test, un contrôle de lint ou une étape de CI pour « faire passer » une PR.
 - Contourner une interdiction par une commande détournée (script, autre outil, redirection de shell).
 

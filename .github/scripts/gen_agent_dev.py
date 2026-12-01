@@ -17,7 +17,7 @@ MODE = sys.argv[2] if len(sys.argv) > 2 else "dev"
 OUT = sys.argv[1] if len(sys.argv) > 1 else f".github/workflows/agent-{MODE}.yml"
 
 READ_TOOLS = "Read,Grep,Glob,Bash(git status*),Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git branch*),Bash(git ls-files*),Bash(git grep *)"
-TEST_TOOLS = "Bash(python -m pytest*),Bash(npm --prefix apps/web run lint),Bash(npm --prefix apps/web run build)"
+TEST_TOOLS = "Bash(npm --prefix apps/api run lint),Bash(npm --prefix apps/api run test),Bash(npm --prefix apps/api run test:e2e),Bash(npm --prefix apps/api run build),Bash(npm --prefix apps/web run lint),Bash(npm --prefix apps/web run build)"
 DEV_TOOLS = READ_TOOLS + "," + TEST_TOOLS + ",Bash(git add *),Bash(git commit *),Bash(git rm --cached *),Bash(git rm -r --cached *),Bash(git restore *),Bash(git mv *),Edit,Write"
 REVIEW_TOOLS = READ_TOOLS + "," + TEST_TOOLS
 
@@ -179,22 +179,18 @@ jobs:
             echo "::warning::Variable AGENT_APP_ID absente : la PR sera ouverte avec le jeton par défaut, la CI ne se lancera pas toute seule."
           fi
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: apps/api/requirements.txt
-
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache-dependency-path: |
+            apps/api/package-lock.json
+            apps/web/package-lock.json
 
-      # « pip install » est « à confirmer » dans settings.json, donc refusé à un agent sans humain
+      # « npm install » est « à confirmer » dans settings.json : les dépendances sont installées par le workflow
       - name: Installer les dépendances
         run: |
-          pip install -r apps/api/requirements.txt
+          npm --prefix apps/api ci
           npm --prefix apps/web ci
 
       - name: Préparer le contexte des agents
@@ -312,7 +308,7 @@ Plan de l'orchestrateur : `.agent-context/plan.md`. Lis ces fichiers avec Read.
 {ISSUE_GUARD.replace(chr(10) + '            ', chr(10))}
 {feedback}
 Tu es déjà sur la branche `${{{{ steps.branch.outputs.branch }}}}`. Les dépendances sont installées :
-ne lance ni `pip install` ni `npm ci`. Commite ton travail (fichiers ajoutés un par un) ; ne pousse pas.
+ne lance ni `npm install` ni `npm ci`. Commite ton travail (fichiers ajoutés un par un) ; ne pousse pas.
 Avant de rendre ton résultat : `git status --short` vide et `git ls-files -ci --exclude-standard` vide.
 
 Rends dans la sortie structurée :

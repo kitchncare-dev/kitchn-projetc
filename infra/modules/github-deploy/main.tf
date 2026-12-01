@@ -70,3 +70,10 @@ resource "google_artifact_registry_repository_iam_member" "push" {
   role       = "roles/artifactregistry.writer"
   member     = "serviceAccount:${google_service_account.deploy.email}"
 }
+
+# Déployer une révision Cloud Run reliée au VPC (Direct VPC egress) exige de pouvoir lire le réseau.
+resource "google_project_iam_member" "deploy_network_viewer" {
+  project = var.project_id
+  role    = "roles/compute.networkViewer"
+  member  = "serviceAccount:${google_service_account.deploy.email}"
+}
