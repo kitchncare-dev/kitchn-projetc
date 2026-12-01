@@ -4,14 +4,18 @@ Utilisé par gen_agent_dev.py : chaque remplacement doit trouver son texte exact
 sinon la génération s'arrête (le générateur et ce fichier doivent rester cohérents).
 """
 
-FIX_HEADER = """# Label « ai-fix » sur une PR ai/* => corrections par les agents, sur la même branche :
+FIX_HEADER = """# Label « ai-fix » sur une PR ai/* => corrections par les agents, sur la même branche.
+# Le label est posé à la main, ou automatiquement par « agent-autofix » au premier échec de la CI
+# ou de la relecture officielle (une seule fois par PR ; ensuite, intervention humaine).
 #
-#   1. Contexte      : workflow (issue liée, description de la PR, dernière relecture IA, demandes humaines)
+#   1. Contexte      : workflow (issue liée, description de la PR, journaux des échecs de la CI,
+#                      dernière relecture IA, demandes humaines)
 #   2. Correction    : developer (uniquement les points demandés)
 #   3. Vérification  : workflow (sans IA) : tests, lint, build, fichiers non commités ou générés
 #   4. Relecture     : reviewer, en lecture seule
 #   5. Corrections   : si la pré-relecture demande encore des changements, 2 fois au maximum
-#   6. Publication   : workflow (contrôles, push sur la branche de la PR) => la relecture officielle
+#   6. Documentation : reviewer, une fois le code approuvé (docs/ uniquement)
+#   7. Publication   : workflow (contrôles, push sur la branche de la PR) => la relecture officielle
 #                      (agent-review) se relance automatiquement sur le nouveau commit
 #
 # Le label est retiré au démarrage : le reposer relance une correction.
@@ -47,7 +51,25 @@ FIX_CONTEXT = r"""      - name: Préparer le contexte des agents
                 | select(.body != "")
                 | "### \(.author.login)\n\n\(.body)\n"] | join("\n")
                | if . == "" then "Aucune" else . end)' > .agent-context/review-0.md
-          echo "Contexte prêt : issue #$ISSUE, $(wc -l < .agent-context/review-0.md) lignes de retours"
+
+          # Échecs de la CI sur le dernier commit de la PR : extraits des journaux des jobs en échec
+          # (la relecture officielle « agent-review » est déjà dans review-0.md)
+          HEAD_SHA=$(git rev-parse HEAD)
+          OUT=.agent-context/ci-failures.md
+          echo "# Échecs de la CI sur le commit $HEAD_SHA" > "$OUT"
+          RUNS=$(gh run list --repo "$REPO" --commit "$HEAD_SHA" --limit 20 \
+                   --json databaseId,workflowName,conclusion \
+                   --jq '.[] | select(.conclusion == "failure" and .workflowName != "agent-review") | "\(.databaseId) \(.workflowName)"' || true)
+          if [ -z "$RUNS" ]; then
+            printf '\nAucun échec de CI sur ce commit.\n' >> "$OUT"
+          else
+            while read -r RUN_ID NAME; do
+              printf '\n## Workflow « %s » (exécution %s)\n\nDernières lignes des étapes en échec :\n\n```\n' "$NAME" "$RUN_ID" >> "$OUT"
+              gh run view "$RUN_ID" --repo "$REPO" --log-failed 2>/dev/null | tail -n 200 | cut -c1-400 >> "$OUT" || true
+              printf '```\n' >> "$OUT"
+            done <<< "$RUNS"
+          fi
+          echo "Contexte prêt : issue #$ISSUE, $(wc -l < .agent-context/review-0.md) lignes de retours, $(wc -l < "$OUT") lignes d'échecs CI"
 """
 
 

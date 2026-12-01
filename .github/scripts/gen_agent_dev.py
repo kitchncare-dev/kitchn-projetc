@@ -20,9 +20,12 @@ READ_TOOLS = "Read,Grep,Glob,Bash(git status*),Bash(git diff *),Bash(git log *),
 TEST_TOOLS = "Bash(npm --prefix apps/api run lint),Bash(npm --prefix apps/api run test),Bash(npm --prefix apps/api run test:e2e),Bash(npm --prefix apps/api run build),Bash(npm --prefix apps/web run lint),Bash(npm --prefix apps/web run build)"
 DEV_TOOLS = READ_TOOLS + "," + TEST_TOOLS + ",Bash(git add *),Bash(git commit *),Bash(git rm --cached *),Bash(git rm -r --cached *),Bash(git restore *),Bash(git mv *),Edit,Write"
 REVIEW_TOOLS = READ_TOOLS + "," + TEST_TOOLS
+# Étape « Documentation » : le reviewer écrit dans docs/ (le workflow refuse tout autre fichier)
+DOC_TOOLS = READ_TOOLS + ",Bash(git add docs/*),Bash(git commit *),Edit(docs/**),Write(docs/**)"
 
 PLAN_SCHEMA = '{"type":"object","properties":{"status":{"type":"string","enum":["plan","questions"]},"questions":{"type":"string"},"branch_slug":{"type":"string"},"pr_title":{"type":"string"},"summary":{"type":"string"},"impact":{"type":"string"},"migration":{"type":"string"},"plan":{"type":"string"}},"required":["status"]}'
 DEV_SCHEMA = '{"type":"object","properties":{"status":{"type":"string","enum":["done","blocked"]},"report":{"type":"string"},"tests":{"type":"string"},"documentation":{"type":"string"},"dependencies":{"type":"string"},"migration":{"type":"string"}},"required":["status","report"]}'
+DOC_SCHEMA = '{"type":"object","properties":{"status":{"type":"string","enum":["updated","nothing"]},"files":{"type":"string"},"summary":{"type":"string"}},"required":["status","summary"]}'
 REVIEW_SCHEMA = '{"type":"object","properties":{"verdict":{"type":"string","enum":["APPROVE","CHANGES_REQUESTED"]},"blocking":{"type":"string"},"non_blocking":{"type":"string"},"review":{"type":"string"}},"required":["verdict","blocking","review"]}'
 
 ISSUE_GUARD = (
@@ -88,12 +91,15 @@ parts.append(f"""name: agent-dev
 #
 #   1. Plan          : orchestrator, en lecture seule (plan, nom de branche, titre de PR, ou questions)
 #   2. Branche       : workflow (sans IA)
-#   3. Développement : developer (code, tests, doc, commit)
+#   3. Développement : developer (code, tests, commit ; pas la documentation)
 #   4. Vérification  : workflow (sans IA) : tests, lint, build, fichiers non commités ou générés
 #   5. Relecture     : reviewer, en lecture seule (verdict + points bloquants)
 #   6. Corrections   : si changements demandés, developer puis vérification et relecture,
 #                      {ROUNDS - 1} fois au maximum
-#   7. Publication   : workflow (contrôles, push, PR), compte rendu dans l'issue et sur Telegram
+#   7. Documentation : reviewer, une fois le code approuvé : met à jour docs/ (tout autre fichier est refusé)
+#   8. Publication   : workflow (contrôles, push, PR), compte rendu dans l'issue et sur Telegram
+#   9. Après la PR   : si la CI ou la relecture officielle échoue, « agent-autofix » lance UNE correction
+#                      automatique (agent-fix) avec les journaux d'erreur ; au deuxième échec, intervention humaine.
 #
 # Chaque agent a ses propres limites (tours, budget, durée) : un agent qui s'arrête ne coupe plus les autres.
 # Le travail est toujours sauvegardé (artefact « agent-work ») : « agent-publish » peut le publier
@@ -115,6 +121,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  actions: read
   id-token: write
 
 concurrency:
@@ -126,6 +133,22 @@ jobs:
     if: github.event.label.name == 'ai-dev' && github.event.issue.pull_request == null
     runs-on: ubuntu-latest
     timeout-minutes: 120
+
+    # Base PostgreSQL 16 jetable : les tests e2e de l'API tournent comme dans la CI (job ci-api).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: app
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     env:
       ISSUE_NUMBER: ${{{{ github.event.issue.number }}}}
@@ -279,9 +302,11 @@ for r in range(1, ROUNDS + 1):
     if r == 1:
         dev_cond = "steps.branch.outcome == 'success'"
         feedback = "" if MODE == "dev" else (
-            "\nDes changements ont été demandés sur la PR. Corrige **uniquement** les points de "
-            "`.agent-context/review-0.md` (points bloquants de la dernière relecture IA et demandes humaines). "
-            "La description de la PR (plan initial) est dans `.agent-context/plan.md`.\n")
+            "\nDes changements sont nécessaires sur la PR. Corrige **uniquement** :\n"
+            "- les échecs de la CI sur le dernier commit (extraits des journaux) : `.agent-context/ci-failures.md` ;\n"
+            "- les points bloquants de la dernière relecture IA et les demandes humaines : `.agent-context/review-0.md`.\n"
+            "Reproduis d'abord chaque échec avec la commande correspondante (une base PostgreSQL de test est disponible "
+            "via DATABASE_URL), puis corrige. La description de la PR (plan initial) est dans `.agent-context/plan.md`.\n")
         title = "Développement" if MODE == "dev" else "Correction demandée"
     else:
         dev_cond = f"fromJSON(steps.review{r-1}.outputs.structured_output || '{{}}').verdict == 'CHANGES_REQUESTED' && fromJSON(steps.dev{r-1}.outputs.structured_output || '{{}}').status == 'done'"
@@ -315,7 +340,8 @@ Rends dans la sortie structurée :
 - status : "done" si le travail est commité et que les vérifications passent, sinon "blocked" ;
 - report : ton rapport final en français ;
 - tests : tests ajoutés ou modifiés, commandes lancées et résultat ;
-- documentation : fichiers de docs/ mis à jour, ou « Aucune mise à jour nécessaire » et pourquoi ;
+- documentation : ce qui devra être documenté (routes, règles, données, statut) : le reviewer mettra docs/
+  à jour une fois le code validé ; ou « Aucun changement de comportement ». Ne modifie pas docs/ ;
 - dependencies : dépendances ajoutées et justification, ou « Aucune » ;
 - migration : « Aucune » ou description.
 """)
@@ -341,6 +367,8 @@ Contexte (à lire avec Read) :
 {ISSUE_GUARD.replace(chr(10) + '            ', chr(10))}
 
 Applique ta liste de contrôle. Une vérification automatique en échec est bloquante.
+La documentation n'est **pas** encore à jour à ce stade : c'est toi qui la mettras à jour juste après,
+si tu approuves. Ne bloque pas pour la documentation.
 
 Rends dans la sortie structurée :
 - verdict : "APPROVE" ou "CHANGES_REQUESTED" ;
@@ -399,9 +427,74 @@ parts.append("""
           LV=$(ls .agent-context/verification-*.md 2>/dev/null | sort -V | tail -1)
           if [ -n "$LV" ]; then cp "$LV" "$RUNNER_TEMP/last-verification.md"; else echo "Aucune vérification." > "$RUNNER_TEMP/last-verification.md"; fi
 
-      # Corps de PR construit par le workflow à partir du plan, du developer, des vérifications et de la relecture
+""")
+
+doc_prompt = indent(f"""
+Le code de la branche courante est **validé** (ta relecture : APPROVE). Ta tâche maintenant : mettre la
+documentation à jour, selon ta section « Mise à jour de la documentation ».
+Contexte (avec Read) : `.agent-context/issue.md`, `.agent-context/plan.md`, `.agent-context/to-document.md`,
+et les changements : `git diff origin/dev...HEAD`.
+{ISSUE_GUARD.replace(chr(10) + '            ', chr(10))}
+
+Ne modifie **que** des fichiers de `docs/` (jamais `docs/produit/`) : tout autre fichier fait annuler ton travail.
+Commite avec `git add docs/<fichier>` (un fichier par commande) puis `git commit -m "docs: ..."`. Ne pousse pas.
+
+Rends dans la sortie structurée :
+- status : "updated" si tu as commité des changements, sinon "nothing" ;
+- files : les fichiers mis à jour ;
+- summary : 2 à 5 lignes en français (pour la description de la PR).
+""")
+parts.append("""
+      # =============================================
+      # 7. DOCUMENTATION (reviewer, une fois le code approuvé)
+      # =============================================
+      - name: Point de départ de la documentation
+        id: doc-start
+        if: steps.outcome.outputs.state == 'ready'
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          jq -r '"# Ce qui doit être documenté (developer)\\n\\n\\(.documentation // "—")\\n\\n# Rapport du developer\\n\\n\\(.report // "—")"' \\
+            "$RUNNER_TEMP/last-dev.json" > .agent-context/to-document.md
+""")
+parts.append(agent_step(
+    "doc", "Documentation (reviewer)", "reviewer", "${{ env.REVIEW_MODEL }}", 25, "${{ env.DOC_BUDGET }}",
+    DOC_TOOLS, DOC_SCHEMA, doc_prompt, 15, edits=True, cond="steps.outcome.outputs.state == 'ready'"))
+parts.append("""
+      - name: Contrôle de la documentation (sans IA)
+        id: doc-check
+        if: steps.outcome.outputs.state == 'ready'
+        env:
+          START: ${{ steps.doc-start.outputs.sha }}
+          DOC: ${{ steps.doc.outputs.structured_output }}
+        run: |
+          # L'étape Documentation ne peut modifier que docs/ (hors docs/produit/) : sinon, tout est annulé
+          TOUCHED=$( (git diff --name-only "$START" HEAD; git status --porcelain | cut -c4-) | sort -u)
+          BAD=$(echo "$TOUCHED" | grep -vE '^docs/' | grep -v '^$' || true)
+          BAD="$BAD$(echo "$TOUCHED" | grep -E '^docs/produit/' || true)"
+          if [ -n "$BAD" ]; then
+            echo "::warning::L'étape Documentation a touché des fichiers interdits : son travail est annulé."
+            echo "$BAD"
+            git reset -q --hard "$START"
+            git clean -fdq -e .agent-context
+            echo "summary=⚠️ Documentation non mise à jour (fichiers hors docs/ modifiés, travail annulé) : à faire à la main." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::warning::Changements de documentation non commités : annulés."
+            git reset -q --hard HEAD
+            git clean -fdq -e .agent-context
+          fi
+          [ -n "$DOC" ] || DOC='{}'
+          SUMMARY=$(echo "$DOC" | jq -r '.summary // "⚠️ L’étape Documentation n’a pas rendu de résumé : vérifier docs/ à la main."')
+          { echo "summary<<DOC_EOF"; echo "$SUMMARY"; echo "DOC_EOF"; } >> "$GITHUB_OUTPUT"
+          echo "Fichiers documentés : $(git diff --name-only "$START" HEAD | tr '\\n' ' ')"
+""")
+
+parts.append(f"""      # Corps de PR construit par le workflow à partir du plan, du developer, des vérifications et de la relecture
       - name: Préparer la PR
         if: steps.outcome.outputs.state == 'ready'
+        env:
+          DOC_SUMMARY: ${{{{ steps.doc-check.outputs.summary }}}}
         run: |
           P="$RUNNER_TEMP/plan.json"; D="$RUNNER_TEMP/last-dev.json"; R="$RUNNER_TEMP/last-review.json"
           BODY=$(
@@ -412,7 +505,7 @@ parts.append("""
             echo "## Tests"; jq -r '.tests // "—"' "$D"; echo
             echo "<details><summary>Vérifications automatiques</summary>"; echo; cat "$RUNNER_TEMP/last-verification.md"; echo "</details>"; echo
             echo "## Migration"; jq -r '.migration // "Aucune"' "$D"; echo
-            echo "## Documentation"; jq -r '.documentation // "—"' "$D"; echo
+            echo "## Documentation (mise à jour par le reviewer après validation)"; echo "$DOC_SUMMARY"; echo
             echo "## Points d'attention pour la relecture"
             echo "- Dépendances : $(jq -r '.dependencies // "Aucune"' "$D")"
             echo "- Remarques non bloquantes de la pré-relecture : $(jq -r '.non_blocking // "Aucune"' "$R")"
@@ -597,6 +690,9 @@ text = text.replace("""      PYTHONDONTWRITEBYTECODE: "1"
       DEV_BUDGET: "3"
       REVIEW_MODEL: claude-sonnet-5-5   # la relecture officielle de la PR (agent-review) reste sur Opus
       REVIEW_BUDGET: "1.5"
+      DOC_BUDGET: "1"
+      # Base de test du job uniquement (jamais une base Cloud SQL)
+      DATABASE_URL: postgresql://app@localhost:5432/app?schema=app
 """, 1)
 if MODE == "fix":
     import os

@@ -42,8 +42,8 @@ section() {  # titre, statut, sortie (20 dernières lignes)
     OK=false
   fi
 
-  # API NestJS : sans base PostgreSQL sur ce runner, les tests e2e de la base sont ignorés
-  # (ils tournent dans la CI, job ci-api).
+  # API NestJS : les workflows des agents fournissent une base PostgreSQL jetable (DATABASE_URL),
+  # les tests e2e de la base tournent donc comme dans la CI (job ci-api).
   if echo "$CHANGED" | grep -q '^apps/api/'; then
     for STEP in lint test test:e2e build; do
       if LOG=$(npm --prefix apps/api run "$STEP" 2>&1); then
