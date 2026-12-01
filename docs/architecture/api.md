@@ -1,16 +1,16 @@
 # Conventions de l'API
 
-API : Python 3.12, FastAPI, dans `apps/api`, organisée en modules (voir `vue-ensemble.md`).
+API : NestJS (TypeScript), dans `apps/api`, organisée en modules (voir `vue-ensemble.md`). L'API FastAPI actuellement présente n'est qu'une API de test, remplacée par F01.
 Clients : le serveur Next.js (BFF, variable `API_URL`) et, plus tard, les applications mobiles. Le navigateur ne l'appelle jamais directement.
-Le contrat de l'API est son schéma **OpenAPI** (`/openapi.json`, documentation sur `/docs`) : chaque route a un `summary`, des modèles de réponse et ses codes d'erreur déclarés.
+Le contrat de l'API est son schéma **OpenAPI** généré par `@nestjs/swagger` (`/openapi.json`, documentation sur `/docs`, désactivée en production) : chaque route a un résumé (`@ApiOperation`), des DTO de réponse et ses codes d'erreur déclarés.
 
-## Routes techniques existantes (hors version)
+## Routes techniques (hors version), reprises à l'identique dans NestJS
 | Méthode | Route | Réponse | Rôle |
 |---|---|---|---|
-| GET | `/` | `{"status": "OK"}` | Racine |
 | GET | `/health` | `{"status": "OK"}` | Santé, utilisée par la CI et le déploiement : **ne pas modifier** |
-| GET | `/version` | `{"version": "1.0.0"}` | Version de l'API (constante `VERSION` de `app/main.py`) |
-| GET | `/bot` | 403 + `{"detail": "vous n'êtes pas autorisé a accéder a cette ressource", "code": "forbidden"}` | Renvoie toujours « interdit » |
+| GET | `/version` | `{"version": "<version>"}` | Version de l'API (champ `version` de `apps/api/package.json`) |
+
+Les routes `/` et `/bot` de l'API de test ne sont pas reprises.
 
 ## Versions
 - Les routes **métier** sont préfixées par **`/v1`** dès la première d'entre elles : les applications mobiles (P3) imposeront de garder les anciennes versions compatibles le temps des mises à jour des magasins d'applications (décision `decisions/0003-stack-marketplace.md`).
@@ -39,7 +39,8 @@ Le contrat de l'API est son schéma **OpenAPI** (`/openapi.json`, documentation 
 - Quand l'interface a besoin de savoir quoi afficher, la réponse d'une ressource peut contenir `allowed_actions: ["accept", "refuse"]`, calculé par l'API.
 
 ## Validation
-- Entrées et sorties décrites par des modèles Pydantic ; un modèle d'entrée par opération, `extra="forbid"`.
+- Entrées et sorties décrites par des DTO (`class-validator`) ; un DTO d'entrée par opération ; `ValidationPipe` global avec `whitelist`, `forbidNonWhitelisted` et `transform`.
+- Les entités Prisma ne sont jamais renvoyées telles quelles : toujours un DTO de sortie (pas de `password_hash` qui fuit).
 - Requêtes SQL toujours paramétrées.
 
 ## Erreurs
@@ -49,7 +50,7 @@ Format unique :
 ```
 - 400 / 422 : entrée invalide ; 401 : non authentifié ; 403 : interdit (permission manquante) ; 404 : introuvable **ou hors périmètre** ; 409 : conflit (transition de statut interdite, double affectation, version obsolète) ; 429 : trop de requêtes ; 500 : erreur interne (sans détail technique ni secret dans le message).
 - `code` : identifiant stable en `snake_case`, que le front peut tester (`invalid_transition`, `already_assigned`, `email_taken`).
-- Les erreurs de validation 422 gardent le format FastAPI dans `errors` en plus de `detail` et `code: "validation_error"`.
+- Un filtre d'exceptions global produit ce format pour toutes les erreurs. Erreurs de validation : 422, `code: "validation_error"`, détail par champ dans `errors`.
 
 ## Pagination et filtres
 Paramètres `limit` (défaut 20, max 100) et `offset`. Réponse : `{"items": [...], "total": <n>}`.

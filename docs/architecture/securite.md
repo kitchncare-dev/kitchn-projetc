@@ -21,22 +21,23 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 ### Permissions
 - Nommées `<ressource>.<action>` en anglais : `request.read`, `request.update_status`, `quote.approve`, `payment.refund`, `technician.verify`, `library.share`, `equipment.update`.
 - Déclarées dans le code (une constante par permission) et en base (`permissions`, `role_permissions`) par migration de données.
-- Chaque route déclare sa permission par une dépendance FastAPI ; une route sans contrôle est un défaut bloquant en relecture (sauf routes publiques listées dans `api.md`).
+- Chaque route déclare sa permission par un décorateur (`@RequirePermission('quote.approve')`) vérifié par un *guard* NestJS global ; une route sans décorateur est refusée par défaut, sauf si elle est marquée `@Public()` (routes publiques listées dans `api.md`).
 - Masquer un bouton côté front n'est **jamais** une protection.
 
 ### Isolation des organisations
 - Toute table métier porte directement ou indirectement un `organization_id`.
-- Les requêtes de lecture passent par des fonctions de service qui prennent le **contexte de l'utilisateur** et appliquent le filtre de périmètre ; jamais de `select` sur une table métier sans ce filtre.
+- Les requêtes passent par les services du module, qui reçoivent le **contexte de l'utilisateur** et appliquent le filtre de périmètre ; jamais de `findMany` sur une table métier sans ce filtre.
 - **Chaque module a un test de fuite** : un utilisateur de l'organisation A ne peut ni lire, ni modifier, ni lister une ressource de l'organisation B.
-- PostgreSQL Row-Level Security : défense en profondeur envisageable plus tard (ADR dédié), pas au MVP.
+- En plus, PostgreSQL Row-Level Security à partir de F04 (`decisions/0006-acces-base-moindre-privilege.md`) : un filtre oublié ne provoque pas de fuite.
 
 ## Mesures obligatoires
 | Sujet | Règle |
 |---|---|
 | Transport | HTTPS partout (Cloud Run) ; HSTS en production |
 | Mots de passe | Argon2id ; longueur minimale 12 caractères ; jamais dans un log |
-| Validation | Un schéma Pydantic d'entrée par opération (liste blanche, `extra="forbid"`) ; longueurs maximales sur tous les textes |
-| SQL | SQLAlchemy ou requêtes paramétrées ; aucune concaténation de SQL |
+| Validation | Un DTO d'entrée par opération, `ValidationPipe` global avec `whitelist` et `forbidNonWhitelisted` ; longueurs maximales sur tous les textes |
+| SQL | Client Prisma ou `$queryRaw` en gabarit ; `$queryRawUnsafe` / `$executeRawUnsafe` interdits ; aucune concaténation de SQL |
+| Base | L'API se connecte avec un utilisateur IAM sans droit de structure (`decisions/0006-acces-base-moindre-privilege.md`), sur réseau privé (`decisions/0005-reseau-prive-cloud-sql.md`) |
 | Abus | Limitation de débit sur les routes d'authentification et de récupération |
 | Fichiers | Type réel vérifié, taille maximale, nom aléatoire, stockage privé, URL signée courte |
 | Secrets | Secret Manager → variables d'environnement ; jamais dans Git, le front ou un log |

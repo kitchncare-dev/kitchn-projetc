@@ -1,7 +1,7 @@
 # Modèle de données
 
-Base : Cloud SQL PostgreSQL 16, base `app`, utilisateur `app`, joignable **uniquement par l'API**.
-Le schéma est géré par des migrations versionnées (**Alembic**, dossier `apps/api/migrations/versions/`), appliquées à chaque déploiement par le Cloud Run Job `my-api-migrate` (voir `decisions/0002-migrations-alembic.md`). Terraform ne crée **aucune** table.
+Base : Cloud SQL PostgreSQL 16, base `app`, sur réseau privé (`decisions/0005-reseau-prive-cloud-sql.md`), joignable **uniquement par l'API**.
+Le schéma est décrit dans `apps/api/prisma/schema.prisma` et géré par des migrations **Prisma Migrate** (`apps/api/prisma/migrations/`), appliquées à chaque déploiement par le Cloud Run Job `my-api-migrate` avec l'utilisateur propriétaire `app` (voir `decisions/0002-migrations-prisma.md`). L'API utilise un utilisateur sans droit de structure (`decisions/0006-acces-base-moindre-privilege.md`). Terraform ne crée **aucune** table.
 
 Ce fichier décrit les tables **actuelles** en détail et les tables **prévues** par domaine. Les colonnes des tables prévues sont indicatives : elles sont fixées dans la fiche de la fonctionnalité qui les crée, puis reportées ici dans « Tables actuelles ».
 
@@ -9,22 +9,23 @@ Ce fichier décrit les tables **actuelles** en détail et les tables **prévues*
 
 | Sujet | Règle |
 |---|---|
-| Noms | Anglais, `snake_case`, tables au pluriel (`establishments`), tables de liaison `<a>_<b>` (`role_permissions`) |
-| Clé primaire | `id uuid`, défaut `gen_random_uuid()` |
-| Horodatage | `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()` (mis à jour par l'API) sur toute table |
+| Noms | En base : anglais, `snake_case`, tables au pluriel (`establishments`), tables de liaison `<a>_<b>` (`role_permissions`). Dans Prisma : modèle au singulier en `PascalCase` et champs en `camelCase`, reliés par `@@map` / `@map` (`model ServiceRequest { createdAt DateTime @map("created_at") … @@map("service_requests") }`) |
+| Clé primaire | `id uuid`, défaut `gen_random_uuid()` (Prisma : `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`) |
+| Horodatage | `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()` sur toute table (Prisma : `@db.Timestamptz(6)`, `@updatedAt`) |
 | Dates | `timestamptz` pour un instant ; `date` pour une date sans heure (achat, installation) ; date approximative = `date` + `date_precision` (`DAY`, `MONTH`, `YEAR`) |
 | Clés étrangères | `<entité>_id`, toujours indexées ; `ON DELETE RESTRICT` par défaut (on archive, on ne supprime pas) |
 | Suppression | Logique : `archived_at timestamptz null`. Les relations historiques (demandes, interventions) restent valides après archivage |
-| Statuts et énumérations | `text` + contrainte `CHECK (status IN (...))`, valeurs en majuscules. Pas de type `ENUM` PostgreSQL (plus difficile à faire évoluer par migration) |
+| Statuts et énumérations | `enum` Prisma (type `ENUM` PostgreSQL), valeurs en majuscules. Ajouter une valeur est sans risque ; en retirer ou renommer une suit la règle « pas de suppression sans validation humaine » |
 | Montants | `bigint` en centimes (`amount_cents`) + `currency char(3)` ; jamais de `float` ni de `numeric` pour un montant payé |
 | Email | `citext` unique (insensible à la casse) |
-| Géographie | PostGIS : `geography(Point, 4326)` pour une position, `geography(Polygon, 4326)` pour une zone |
+| Géographie | PostGIS : `geography(Point, 4326)` pour une position, `geography(Polygon, 4326)` pour une zone. Prisma les déclare `Unsupported("geography(Point, 4326)")` : lecture et écriture par `$queryRaw` paramétré dans le service |
 | JSONB | Seulement pour les attributs réellement variables (caractéristiques d'équipement) et les **instantanés** (copie figée d'informations au moment d'une demande) |
 | Secrets | Jamais de jeton en clair : uniquement des hachages (`refresh_token_hash`) |
 | Concurrence | Colonne `version integer not null default 1` sur les ressources éditées par plusieurs personnes |
-| Isolation | Toute table métier porte `organization_id` (ou se rattache sans ambiguïté à une table qui le porte) |
+| Isolation | Toute table métier porte `organization_id` (ou se rattache sans ambiguïté à une table qui le porte) ; politique RLS à partir de F04 |
+| Droits | Chaque migration qui crée une table donne explicitement ses droits à `app_runtime` (`decisions/0006-acces-base-moindre-privilege.md`) |
 
-Extensions à activer par migration (une seule fois) : `citext` (F02), `postgis` (F11). `gen_random_uuid()` est natif depuis PostgreSQL 13.
+Extensions à activer par migration (une seule fois, SQL ajouté à la migration Prisma) : `citext` (F02), `postgis` (F11). `gen_random_uuid()` est natif depuis PostgreSQL 13.
 
 Règles de migration :
 - Migrations compatibles avec la version précédente : on ajoute avant de supprimer.
@@ -33,13 +34,7 @@ Règles de migration :
 
 ## Tables actuelles
 
-### `table_01` (table d'essai de la chaîne de migration, migration `0001`)
-| Colonne | Type | Contraintes | Utilisée par |
-|---|---|---|---|
-| `id_table` | `integer` | clé primaire, générée automatiquement (`GENERATED BY DEFAULT AS IDENTITY`) | |
-| `nom_table` | `varchar(255)` | non nul | |
-
-Cette table sert à valider le mécanisme de migration. Ses noms dérogent volontairement aux conventions. **À supprimer** par une migration quand les premières vraies tables existeront (validation humaine écrite dans l'issue).
+Aucune table métier. La base de dev contient encore `table_01` et `alembic_version`, créées par l'API de test : à supprimer à la main avant le premier déploiement de F01 (`decisions/0002-migrations-prisma.md`, « Mise en service »).
 
 ## Tables prévues
 

@@ -1,63 +1,80 @@
-# 0003 : Stack de la marketplace CHR : adaptation de la spécification au socle existant
+# 0003 : Stack de production de la marketplace CHR
 
-- **Date** : 2026-11-30
+- **Date** : 2026-12-01
 - **Statut** : acceptée
-- **Remplace** : rien. Complète `0001-architecture-generale.md`.
+- **Source** : spécification fonctionnelle et technique de la marketplace de maintenance CHR (v1.0, 30/11/2026), partie 1.
 
 ## Contexte
-La spécification fonctionnelle et technique de la marketplace de maintenance CHR (v1.0, 30/11/2026) recommande une stack « tout TypeScript » : NestJS, Prisma, Redis + BullMQ, Socket.IO, monorepo avec `packages/`.
-Le socle déjà en place (pipeline des agents, CI, `deploy.yml`, Cloud Run Job de migration, `CLAUDE.md`) repose sur **FastAPI (Python 3.12) + Alembic**, et fonctionne de bout en bout en dev.
-
-Changer de langage côté API obligerait à refaire la CI, le déploiement, le Job de migration, les Dockerfiles et les règles des agents, pour un bénéfice faible à ce stade : les besoins de la spécification (API REST documentée en OpenAPI, validation stricte, transactions, PostGIS, monolithe modulaire) sont tous couverts par l'écosystème Python.
+L'API FastAPI (Python) présente dans `apps/api` a servi uniquement à mettre au point l'infrastructure et le pipeline (Cloud Run, CI, déploiement, migrations, agents). Elle n'a aucune valeur métier.
+La stack de production est celle de la spécification : TypeScript de bout en bout, API NestJS, Prisma, PostgreSQL.
 
 ## Décision
 
-### Ce qu'on garde de la spécification
-- **API-first** : la webapp et les futures applications mobiles consomment la même API et les mêmes règles métier.
-- **Monolithe modulaire** : un seul service API, découpé en modules métier aux frontières explicites (voir `../vue-ensemble.md`). Pas de microservices.
-- **PostgreSQL source de vérité**, UUID, `timestamptz`, contraintes d'intégrité, PostGIS pour la géographie.
-- **Règles métier uniquement dans l'API** : le front n'implémente aucune règle de tarification, d'attribution, d'autorisation ou de transition de statut.
-- Sécurité dès le départ : sessions révocables, RBAC + périmètre d'organisation, audit (voir `0004-authentification-sessions.md` et `../securite.md`).
+### Stack retenue
 
-### Correspondance entre la spécification et la stack retenue
+| Couche | Technologie | Rôle |
+|---|---|---|
+| Langage | **TypeScript** (mode `strict`), Node 24 | Commun au front, à l'API et au mobile |
+| Front web | **Next.js 16** (App Router) + React 19 | Webapp responsive, trois espaces, rôle de BFF (voir `0004`) |
+| UI | **Tailwind 4 + shadcn/ui** | Skill `kitchn-design` |
+| API | **NestJS** | Règles métier, monolithe modulaire |
+| Contrat | **REST + OpenAPI** (`@nestjs/swagger`) | Contrat entre front, mobile et API |
+| Validation | **DTO + `class-validator` / `class-transformer`** (`ValidationPipe` global, `whitelist` et `forbidNonWhitelisted`) | Listes blanches de champs |
+| Base | **PostgreSQL 16** (Cloud SQL) + **PostGIS** | Source de vérité |
+| ORM | **Prisma** (driver adapter `@prisma/adapter-pg`) | Accès aux données typé, requêtes paramétrées |
+| Migrations | **Prisma Migrate** (fichiers SQL versionnés) | Voir `0002-migrations-prisma.md` |
+| Cache et tâches | **Redis + BullMQ** | Diffusion par vagues, expirations, rappels, notifications (à partir de F12) |
+| Temps réel | **Socket.IO** (adaptateur Redis) | Canal de notification, jamais source de vérité (à partir de F14) |
+| Authentification | Module NestJS (`@nestjs/jwt`, `argon2`) | Voir `0004-authentification-sessions.md` |
+| Tests | **Jest + Supertest** (API), **Playwright** (parcours navigateur) | |
+| Qualité | ESLint + Prettier + TypeScript strict | |
+| Hébergement | **Cloud Run** (`my-api`, `my-web-app`), Docker | Inchangé |
+| CI/CD | **GitHub Actions** | Inchangé |
+| Mobile (P3) | React Native + Expo | Consomme l'API `/v1` |
 
-| Besoin (spécification) | Recommandé par la spec | **Retenu** | Remarque |
+### Organisation du dépôt (monorepo)
+Adaptation de la section 1.2 de la spécification aux noms de dossiers déjà utilisés par le pipeline (`infra/`, `docs/`, protégés par `CODEOWNERS`) :
+
+```text
+apps/
+  api/          # NestJS (remplace l'API de test FastAPI)
+  web/          # Next.js
+  mobile/       # Expo, phase P3
+packages/       # créés au premier besoin réel, pas avant
+  contracts/    # DTO et types partagés, ou client généré depuis OpenAPI (décision dans F01)
+infra/          # Terraform (= « infrastructure/ » de la spécification)
+docs/           # base de connaissance (= « documentation/ » de la spécification)
+```
+Gestion du monorepo : **npm workspaces** (npm est déjà utilisé par `apps/web`).
+
+### Briques dont le fournisseur reste à choisir
+Un ADR est écrit **avant** la fonctionnalité qui en a besoin ; un agent ne choisit jamais seul un fournisseur.
+
+| Brique | Nécessaire pour | Piste privilégiée sur Google Cloud | À décider |
 |---|---|---|---|
-| API métier | NestJS | **FastAPI** (Python 3.12) | Un module = un `APIRouter` + services + modèles |
-| Contrat API | OpenAPI/Swagger | **OpenAPI généré par FastAPI** (`/openapi.json`) | Sert de contrat pour le front et le mobile |
-| Validation | DTO NestJS | **Pydantic v2** | Listes blanches de champs : un schéma d'entrée par opération |
-| ORM | Prisma | **SQLAlchemy 2** (modèles déclaratifs) | Requêtes paramétrées uniquement |
-| Migrations | Prisma Migrate | **Alembic** + Job `my-api-migrate` | Voir `0002-migrations-alembic.md` |
-| Géospatial | PostGIS | **PostGIS** (extension Cloud SQL) + GeoAlchemy2 | Activé par migration quand F11 arrive |
-| Front | Next.js + React | **Next.js 16**, React 19 | Inchangé |
-| UI | Tailwind + shadcn/ui | **Tailwind 4 + shadcn/ui** | Skill `kitchn-design` |
-| Session web | Cookie HttpOnly, BFF | **BFF Next.js** : le navigateur ne parle qu'au serveur Next | Déjà imposé par `API_URL` côté serveur |
-| Tests API | Jest + Supertest | **pytest + httpx** (`TestClient`) | |
-| Tests navigateur | Playwright | **Playwright** (plus tard) | Ajout à justifier dans la PR |
-| Hébergement | Docker | **Cloud Run** (dev et prod) | Inchangé |
-| CI/CD | GitHub Actions | **GitHub Actions** | Inchangé |
-| Environnements | local / staging / production | **local / dev (= recette) / prod** | Le projet GCP dev joue le rôle de staging |
-| Mobile | React Native + Expo | **React Native + Expo** (P3) | Consomme l'API publique `/v1` |
-
-### Briques reportées : décision à prendre avant la fonctionnalité qui en a besoin
-
-| Brique | Nécessaire pour | Option privilégiée aujourd'hui | Ce qui reste à décider |
-|---|---|---|---|
-| Tâches asynchrones, vagues de diffusion, expirations, rappels | F13, F14 | **Table `outbox_events` + traitement par Cloud Tasks / Cloud Scheduler** appelant des routes internes de l'API | Ou Redis (Memorystore) + worker : coût permanent. Changement d'`infra/` fait par l'humain |
-| Temps réel | F12, F14 | **Rafraîchissement périodique (polling) puis SSE** ; l'état fait toujours foi via l'API | WebSockets sur Cloud Run (connexions limitées dans le temps) si le besoin est confirmé |
-| Stockage de fichiers | F09, F10 | **Bucket Cloud Storage privé** + URLs signées courtes | Analyse antivirus |
-| Cartographie (géocodage, temps de trajet) | F11, F14 | — | Fournisseur (coût, couverture, conditions) |
+| Redis | F12, F14 | **Memorystore for Redis**, IP privée dans le VPC de `0005` | Taille, coût permanent |
+| Workers BullMQ | F12, F14 | Service Cloud Run séparé, CPU toujours alloué, `min_instances = 1` | Ou worker pool Cloud Run |
+| Socket.IO | F14 | Sur `my-api` avec affinité de session + adaptateur Redis | Limite de durée des connexions Cloud Run (60 min) |
+| Stockage de fichiers | F09, F10 | **Cloud Storage**, bucket privé, URLs signées courtes | Antivirus |
+| Cartographie | F11, F14 | — | Fournisseur (coût, couverture, conditions) |
 | Email / SMS / push | F02, F12 | — | Fournisseurs |
-| Paiement | F17 | Stripe Connect à étudier | Modèle économique et flux de fonds (voir `../../fonctionnalites/regles-a-valider.md`) |
-| Observabilité | avant la prod | Cloud Logging (logs JSON structurés) + Error Reporting | Sentry ou non |
+| Paiement | F17 | Stripe Connect à étudier | Modèle économique (`../../fonctionnalites/regles-a-valider.md`) |
+| Observabilité | avant la prod | Cloud Logging (logs JSON) + Sentry | Sentry ou Error Reporting seul |
 
-Chaque brique fait l'objet d'un ADR (`000N-<brique>.md`) **avant** le développement de la fonctionnalité qui en dépend. Un agent ne choisit jamais seul un fournisseur externe : il s'arrête et pose la question.
+## Transition depuis l'API de test
+F01 remplace `apps/api` par un projet NestJS. Ce changement touche des fichiers **réservés à l'humain**, à modifier dans la même PR ou juste avant :
 
-### Organisation du dépôt
-On garde l'arborescence actuelle (`apps/api`, `apps/web`, `infra/`, `docs/`). Pas de `packages/` partagés : le contrat commun est le schéma **OpenAPI** de l'API. Si le front a besoin de types, ils seront **générés** depuis `openapi.json` (décision à prendre dans un ADR le moment venu), jamais recopiés à la main.
+| Fichier | Changement |
+|---|---|
+| `CLAUDE.md` | Stack, commandes de l'API (`npm --prefix apps/api ci`, `run lint`, `run test`, `run build`), règles Prisma |
+| `.github/workflows/ci.yml` | Job `ci-api` : Node au lieu de Python, base PostgreSQL de test (conteneur de service) pour les migrations |
+| `.github/workflows/deploy.yml` et `apps/api/Dockerfile` | Image Node de l'API ; le Job de migration et la vérification `/health` restent dans le même ordre |
+| `.github/scripts/verify-agent-work.sh` et générateurs des workflows d'agents | Commandes de test de l'API, installation des dépendances |
+| `.claude/settings.json` | Autoriser `npm --prefix apps/api ci/run lint/run test/run build` et `npx prisma …` (lecture seule : `validate`, `format`, `migrate diff`) |
+| `infra/modules/app/main.tf` | Commande du Job de migration (`npm run db:migrate` au lieu d'`alembic upgrade head`), secret d'URL de la base pour les migrations, connexion privée (`0005`), utilisateur IAM de l'API (`0006`) |
+
+Les routes `/health` et `/version` (F00) sont reprises à l'identique dans NestJS.
 
 ## Conséquences
-- `CLAUDE.md`, la CI et le déploiement restent valables sans modification.
-- Les sections de la spécification qui citent NestJS, Prisma ou BullMQ se lisent avec la table de correspondance ci-dessus.
-- Nouvelles dépendances pip prévisibles (à justifier dans la PR qui les ajoute) : `pydantic-settings`, `argon2-cffi`, `pyjwt`, `email-validator`, `geoalchemy2`.
-- Si l'on voulait revenir à NestJS, il faudrait modifier `CLAUDE.md`, `.github/` et les Dockerfiles : décision humaine, nouvel ADR.
+- Tant que F01 n'est pas fusionnée, la doc décrit la cible et le code de `apps/api` reste l'API de test : les agents ne développent **aucune** fonctionnalité métier en Python.
+- Toute nouvelle dépendance npm est justifiée dans la PR qui l'ajoute.

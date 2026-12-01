@@ -1,6 +1,6 @@
 # 0004 : Authentification et sessions
 
-- **Date** : 2026-11-30
+- **Date** : 2026-11-30 (mise à jour 2026-12-01 : stack NestJS)
 - **Statut** : acceptée
 
 ## Contexte
@@ -10,19 +10,19 @@ Contrainte existante : le navigateur ne parle jamais directement à l'API (`API_
 ## Décision
 
 ### Jetons
-- **Access token** : JWT signé, durée **10 minutes**, contient uniquement `sub` (id utilisateur), `sid` (id de session), `exp`, `iat`. Les rôles et permissions ne sont **pas** dans le jeton : ils sont relus en base à chaque requête (une suspension prend effet immédiatement).
+- **Access token** : JWT signé (`@nestjs/jwt`), durée **10 minutes**, contient uniquement `sub` (id utilisateur), `sid` (id de session), `exp`, `iat`. Les rôles et permissions ne sont **pas** dans le jeton : ils sont relus en base à chaque requête (une suspension prend effet immédiatement).
 - **Refresh token** : chaîne aléatoire opaque (32 octets), **stockée hachée** (SHA-256) dans `auth_sessions`, **renouvelée à chaque utilisation**.
 - **Détection de réutilisation** : si un refresh token déjà remplacé est présenté, toute la famille (`token_family_id`) est révoquée.
 - Expiration **absolue** (30 jours) et **après inactivité** (7 jours), configurables.
 - Clé de signature du JWT : secret dans Secret Manager, transmis par variable d'environnement (`JWT_SECRET`). Ajout à faire par l'humain dans `infra/`.
 
 ### Mots de passe
-- Hachage **Argon2id** (`argon2-cffi`), jamais de stockage réversible.
-- Limitation de débit sur connexion, inscription et récupération (par IP et par compte).
+- Hachage **Argon2id** (paquet npm `argon2`), jamais de stockage réversible.
+- Limitation de débit sur connexion, inscription et récupération (par IP et par compte), avec `@nestjs/throttler` (stockage Redis quand il existera).
 
 ### Web : modèle BFF
 ```
-Navigateur ──cookie HttpOnly──▶ Next.js (serveur) ──Authorization: Bearer <access>──▶ API FastAPI
+Navigateur ──cookie HttpOnly──▶ Next.js (serveur) ──Authorization: Bearer <access>──▶ API NestJS
 ```
 - Next.js stocke access et refresh token dans des cookies `HttpOnly`, `Secure`, `SameSite=Lax`, sur son propre domaine.
 - Next.js renouvelle l'access token côté serveur via `POST /v1/auth/refresh`.
