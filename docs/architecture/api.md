@@ -62,4 +62,4 @@ Filtres en paramètres de requête simples (`?status=SUBMITTED&establishment_id=
 - Ressources modifiables par plusieurs personnes (devis, fiche équipement) : champ `version` ; un `PATCH` avec une version obsolète renvoie 409.
 
 ## Routes prévues par fonctionnalité
-Le détail de chaque route est dans la fiche de sa fonctionnalité (`../fonctionnalites/F<XX>-*.md`). Cette page ne contient que les conventions.
+La liste complète des routes, avec l'état de leur schéma de données et de leur implémentation, est dans `routes.md`. Le détail de chaque route (entrées, sorties, règles) est dans la fiche de sa fonctionnalité (`../fonctionnalites/F<XX>-*.md`). Cette page ne contient que les conventions.
