@@ -26,6 +26,13 @@ resource "google_project_iam_member" "runtime_sql" {
   member  = "serviceAccount:${google_service_account.runtime.email}"
 }
 
+# Connexion à la base avec l'identité IAM du compte de service (sans mot de passe), voir ADR 0006
+resource "google_project_iam_member" "runtime_sql_instance_user" {
+  project = var.project_id
+  role    = "roles/cloudsql.instanceUser"
+  member  = "serviceAccount:${google_service_account.runtime.email}"
+}
+
 
 resource "google_sql_database_instance" "db" {
   project             = var.project_id
@@ -38,7 +45,24 @@ resource "google_sql_database_instance" "db" {
     edition = "ENTERPRISE"
     tier    = var.db_tier
     backup_configuration { enabled = true }
+
+    # Réseau : IP privée dans app-vpc ; IP publique coupée à l'étape 2 (db_public_ip = false).
+    # Chiffrement TLS obligatoire pour toute connexion.
+    ip_configuration {
+      ipv4_enabled                                  = var.db_public_ip
+      private_network                               = google_compute_network.vpc.id
+      enable_private_path_for_google_cloud_services = true
+      ssl_mode                                      = "ENCRYPTED_ONLY"
+    }
+
+    # Autorise la connexion des comptes de service IAM (utilisateur de l'API, sans mot de passe)
+    database_flags {
+      name  = "cloudsql.iam_authentication"
+      value = "on"
+    }
   }
+
+  depends_on = [google_service_networking_connection.private_services]
 }
 
 resource "google_sql_database" "app" {
@@ -52,11 +76,21 @@ resource "random_password" "db" {
   special = false
 }
 
+# Utilisateur "app" : propriétaire du schéma. Réservé aux migrations (Job my-api-migrate), voir ADR 0006.
 resource "google_sql_user" "app" {
   project  = var.project_id
   name     = "app"
   instance = google_sql_database_instance.db.name
   password = random_password.db.result
+}
+
+# Utilisateur de l'API NestJS : le compte sa-app-runtime, authentifié par IAM.
+# Il n'a AUCUN droit à sa création : les droits sont donnés par les migrations (rôle app_runtime).
+resource "google_sql_user" "runtime_iam" {
+  project  = var.project_id
+  name     = trimsuffix(google_service_account.runtime.email, ".gserviceaccount.com")
+  instance = google_sql_database_instance.db.name
+  type     = "CLOUD_IAM_SERVICE_ACCOUNT"
 }
 
 # Secret : mot de passe de la base
@@ -99,11 +133,13 @@ resource "google_cloud_run_v2_service" "my_api" {
       max_instance_count = var.max_instances
     }
 
-    volumes {
-      name = "cloudsql"
-      cloud_sql_instance {
-        instances = [google_sql_database_instance.db.connection_name]
+    # Sorties vers les plages privées (base, plus tard Redis) par le VPC ; Internet en direct.
+    vpc_access {
+      network_interfaces {
+        network    = google_compute_network.vpc.id
+        subnetwork = google_compute_subnetwork.run.id
       }
+      egress = "PRIVATE_RANGES_ONLY"
     }
 
     containers {
@@ -112,18 +148,14 @@ resource "google_cloud_run_v2_service" "my_api" {
 
       ports { container_port = 8080 }
 
-      volume_mounts {
-        name       = "cloudsql"
-        mount_path = "/cloudsql"
-      }
-
       env {
         name  = "ENV"
         value = var.env_name
       }
+      # IP privée de la base (TCP + TLS) : remplace le socket /cloudsql
       env {
         name  = "DB_HOST"
-        value = "/cloudsql/${google_sql_database_instance.db.connection_name}"
+        value = google_sql_database_instance.db.private_ip_address
       }
       env {
         name = "DB_PASSWORD"
@@ -228,11 +260,12 @@ resource "google_cloud_run_v2_job" "migrate" {
       max_retries     = 0 # une migration qui échoue ne doit pas être rejouée automatiquement
       timeout         = "600s"
 
-      volumes {
-        name = "cloudsql"
-        cloud_sql_instance {
-          instances = [google_sql_database_instance.db.connection_name]
+      vpc_access {
+        network_interfaces {
+          network    = google_compute_network.vpc.id
+          subnetwork = google_compute_subnetwork.run.id
         }
+        egress = "PRIVATE_RANGES_ONLY"
       }
 
       containers {
@@ -241,18 +274,13 @@ resource "google_cloud_run_v2_job" "migrate" {
         command = ["alembic"]
         args    = ["upgrade", "head"]
 
-        volume_mounts {
-          name       = "cloudsql"
-          mount_path = "/cloudsql"
-        }
-
         env {
           name  = "ENV"
           value = var.env_name
         }
         env {
           name  = "DB_HOST"
-          value = "/cloudsql/${google_sql_database_instance.db.connection_name}"
+          value = google_sql_database_instance.db.private_ip_address
         }
         env {
           name = "DB_PASSWORD"
