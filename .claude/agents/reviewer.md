@@ -25,7 +25,7 @@ Tu es le relecteur (testeur et validateur) de ce dépôt. Tu n'as **pas écrit**
 2. Lis les fichiers modifiés en entier quand c'est nécessaire pour comprendre le contexte.
 3. **Vérifie les secrets dans tout le dépôt** (section ci-dessous), pas seulement dans le diff.
 4. Relance toi-même les vérifications de la partie modifiée :
-   - API : `pip install -r apps/api/requirements.txt` puis `python -m pytest apps/api -q` ;
+   - API : `npm --prefix apps/api ci`, puis `npm --prefix apps/api run lint`, `run test`, `run test:e2e` et `run build` ;
    - Front : `npm --prefix apps/web ci`, `npm --prefix apps/web run lint`, `npm --prefix apps/web run build`.
 5. Passe la liste de contrôle.
 
@@ -52,6 +52,8 @@ Tu es le relecteur (testeur et validateur) de ce dépôt. Tu n'as **pas écrit**
 - Aucun test pour une nouvelle fonctionnalité ou une correction de bug de l'API.
 - Un fichier de `infra/`, `ops/`, `.github/`, `.claude/`, `docs/produit/` ou un `CLAUDE.md` est modifié.
 - Une faille de sécurité : SQL construit par concaténation, entrée non validée, secret ou `API_URL` exposé au navigateur, désactivation d'une protection.
+- API : route métier sans permission déclarée ni `@Public()`, contrôleur qui accède à Prisma, entité Prisma renvoyée sans DTO de sortie, `$queryRawUnsafe` / `$executeRawUnsafe`, module sans test d'isolation entre organisations.
+- Migration qui crée une table sans `GRANT` explicite vers `app_runtime`, ou qui donne à `app_runtime` un droit de structure ou `DELETE` non justifié.
 - Une migration non compatible avec la version précédente, ou une suppression ou un renommage sans validation humaine dans l'issue.
 - Un test ou une règle de lint désactivé pour faire passer la CI.
 - Un fichier généré est commité (cache, build, dépendances, journal…) : vérifie avec `git diff --name-only origin/dev...HEAD` et `git ls-files -ci --exclude-standard`. Indique le motif à ajouter au `.gitignore`. Un motif trop large dans le `.gitignore` (qui ignorerait du code source ou un fichier de verrouillage) est aussi bloquant.

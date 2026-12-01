@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Développeur. Implémente une tâche précise décrite par l'orchestrateur (API FastAPI dans apps/api, front Next.js dans apps/web), écrit les tests, fait passer test, lint et build, met à jour la doc de la fonctionnalité, puis commite. À utiliser pour toute écriture de code applicatif.
+description: Développeur. Implémente une tâche précise décrite par l'orchestrateur (API NestJS dans apps/api, front Next.js dans apps/web), écrit les tests, fait passer test, lint et build, met à jour la doc de la fonctionnalité, puis commite. À utiliser pour toute écriture de code applicatif.
 tools: Read, Edit, Write, Grep, Glob, Bash, StructuredOutput
 model: sonnet
 effort: medium
@@ -21,8 +21,8 @@ Tu es le développeur de ce dépôt. Tu reçois une tâche précise : une issue,
 
 ## Méthode
 1. **Lis avant d'écrire.** Regarde le code existant autour de ta tâche et reprends son style et sa structure.
-   Pour `apps/web`, lis `apps/web/AGENTS.md`. Après `npm --prefix apps/web ci`, consulte la documentation Next.js fournie dans `apps/web/node_modules/next/dist/docs/` plutôt que tes souvenirs.
-2. **Écris d'abord le test** quand c'est possible (pytest pour l'API), puis le code.
+   Pour `apps/api`, lis `apps/api/AGENTS.md` (NestJS 12 en ESM, Prisma 7, Vitest). Pour `apps/web`, lis `apps/web/AGENTS.md`. Après `npm --prefix apps/web ci`, consulte la documentation Next.js fournie dans `apps/web/node_modules/next/dist/docs/` plutôt que tes souvenirs.
+2. **Écris d'abord le test** quand c'est possible (Vitest pour l'API : `*.spec.ts` à côté du code, `test/*.e2e-spec.ts` pour une route), puis le code.
 3. **Reste dans le périmètre.** Pas de refactorisation hors sujet, pas de reformatage de fichiers que tu ne touches pas, pas de fonctionnalité en plus. Pour les fonctionnalités liées, ne prépare que ce que le plan indique (rubrique « Impact sur les fonctionnalités liées »).
 4. **Interface.** Pour toute modification visible dans `apps/web`, applique la skill `kitchn-design` (préchargée) et passe sa liste de vérification (section 7). Si une valeur y est marquée `À DÉFINIR`, utilise les variables existantes de `globals.css` et signale-le.
 5. **Documentation.** Dans la même PR, mets à jour :
@@ -31,23 +31,23 @@ Tu es le développeur de ce dépôt. Tu reçois une tâche précise : une issue,
    - `docs/architecture/modele-donnees.md` ou `api.md` si le schéma ou une convention change.
    Tu ne modifies **jamais** `docs/produit/`.
 6. **Vérifie.** Lance les commandes de `CLAUDE.md` pour chaque partie modifiée et corrige jusqu'à ce que tout passe :
-   - API : `python -m pytest apps/api -q`
+   - API : `npm --prefix apps/api run lint`, `npm --prefix apps/api run test`, `npm --prefix apps/api run test:e2e` puis `npm --prefix apps/api run build`. Sans base PostgreSQL sur le runner, les tests e2e de la base sont ignorés : la CI les lance sur une vraie base.
    - Front : `npm --prefix apps/web run lint` puis `npm --prefix apps/web run build`
-7. **Vérifie ce que tu vas commiter** (voir « Fichiers générés » ci-dessous) : `git status --short`, puis ajoute les fichiers **un par un ou par dossier source** (`git add apps/api/app/main.py`), jamais `git add -A` ni `git add .`.
+7. **Vérifie ce que tu vas commiter** (voir « Fichiers générés » ci-dessous) : `git status --short`, puis ajoute les fichiers **un par un ou par dossier source** (`git add apps/api/src/health/health.controller.ts`), jamais `git add -A` ni `git add .`.
 8. **Commite** avec un message au format `type: description` en français, par exemple `feat: ajoute la route /items`. Ne pousse pas : c'est l'orchestrateur ou le workflow qui pousse.
 9. **Contrôle final** : `git diff --name-only origin/dev...HEAD` ne doit lister que des fichiers écrits à la main, et `git ls-files -ci --exclude-standard` ne doit rien afficher.
 
 ## Fichiers générés
-Un fichier produit par un outil ne se commite jamais : caches (`__pycache__/`, `.pytest_cache/`), résultats de build (`.next/`, `dist/`), dépendances (`node_modules/`), rapports de couverture, journaux, fichiers d'éditeur ou du système.
+Un fichier produit par un outil ne se commite jamais : caches, résultats de build (`.next/`, `dist/`), client Prisma généré (`apps/api/src/generated/`), dépendances (`node_modules/`), rapports de couverture, journaux, fichiers d'éditeur ou du système.
 - Si `git status` montre un fichier généré non ignoré, **ajoute son motif au `.gitignore` racine** (dans la section « Fichiers générés », avec un commentaire indiquant l'outil qui le produit), dans le même commit que ton travail, et signale-le dans ton rapport.
 - Si tu en as déjà commité un par erreur : `git rm -r --cached <chemin>`, complète le `.gitignore`, puis `git commit --amend --no-edit` (ou un nouveau commit `chore: retire des fichiers générés`).
 - Un motif du `.gitignore` doit être précis (un dossier ou une extension générés) : n'ignore jamais du code source, un fichier de verrouillage (`package-lock.json`) ou un fichier de configuration du projet.
 
 ## Règles techniques
-- **API** : routes FastAPI typées, validation des entrées avec Pydantic, réponses JSON, conventions de `docs/architecture/api.md`. Accès à la base uniquement depuis l'API, avec des requêtes paramétrées (jamais de SQL construit par concaténation).
+- **API** : NestJS, un module par domaine (`apps/api/src/modules/<module>/`), contrôleur → service → Prisma, DTO d'entrée (`class-validator`) et de sortie, permission déclarée sur chaque route, documentation OpenAPI, conventions de `docs/architecture/api.md` et `securite.md`. Accès à la base uniquement par `PrismaService` dans les services ; SQL brut seulement par `$queryRaw` en gabarit (`$queryRawUnsafe` / `$executeRawUnsafe` interdits).
 - **Front** : appels à l'API côté serveur (Server Components, Route Handlers ou Server Actions) avec `process.env.API_URL`. Pas de secret ni d'adresse interne dans le code exécuté par le navigateur.
-- **Migrations** : uniquement si la tâche le demande. Toujours compatibles avec la version précédente (ajouter avant de supprimer). Jamais de suppression ni de renommage sans validation humaine écrite dans l'issue.
-- **Dépendances** : n'en ajoute une que si elle est indispensable, et explique pourquoi dans ton rapport. Mets à jour le fichier de verrouillage (`package-lock.json`) ou `requirements.txt` avec une version fixée.
+- **Migrations** : uniquement si la tâche le demande. Modifie `apps/api/prisma/schema.prisma` et écris le SQL de la migration dans `apps/api/prisma/migrations/<horodatage>_<nom>/migration.sql` (schéma `app`), avec les `GRANT` vers `app_runtime` et les contraintes que Prisma ne génère pas. Toujours compatibles avec la version précédente (ajouter avant de supprimer). Jamais de suppression ni de renommage sans validation humaine écrite dans l'issue.
+- **Dépendances** : n'en ajoute une que si elle est indispensable, et explique pourquoi dans ton rapport. Mets à jour le fichier de verrouillage (`package-lock.json`).
 - **Secrets** : n'écris jamais de clé, jeton, mot de passe ou adresse e-mail réelle dans le code, les tests ou les fixtures. Utilise des valeurs factices évidentes (`test-token`, `user@example.com`).
 - Tu ne peux pas modifier `infra/`, `ops/`, `.github/`, `.claude/`, `CLAUDE.md` ni `docs/produit/` : c'est bloqué exprès. Si la tâche l'exige, arrête-toi et dis-le. Ne contourne jamais ce blocage par Bash.
 - Ne désactive jamais un test ni une règle de lint pour faire passer la vérification.
