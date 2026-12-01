@@ -8,7 +8,7 @@ Application web développée en grande partie par des agents IA, par une équipe
 
 ## Décision
 - **Cloud Run** pour l'API et le front (deux services `my-api` et `my-web-app`) : pas de serveur à gérer, facturation à l'usage.
-- **NestJS** (TypeScript, Node 24) pour l'API, détaillé dans `0003-stack-marketplace.md`. L'API FastAPI actuellement dans `apps/api` n'est qu'une API de test de la chaîne de déploiement : elle sera remplacée (F01).
+- **NestJS** (TypeScript, Node 24) pour l'API, détaillé dans `0003-stack-marketplace.md`. Elle a remplacé l'API de test FastAPI qui avait servi à mettre au point le déploiement (F01).
 - **Next.js 16** pour le front, appels à l'API uniquement côté serveur (`API_URL` jamais exposée au navigateur).
 - **Cloud SQL PostgreSQL 16**, joignable seulement par l'API, sur un réseau privé (`0005-reseau-prive-cloud-sql.md`).
 - **Deux projets Google Cloud** séparés (dev et prod), infrastructure en **Terraform** appliquée à la main.

@@ -62,19 +62,8 @@ Un ADR est écrit **avant** la fonctionnalité qui en a besoin ; un agent ne cho
 | Observabilité | avant la prod | Cloud Logging (logs JSON) + Sentry | Sentry ou Error Reporting seul |
 
 ## Transition depuis l'API de test
-F01 remplace `apps/api` par un projet NestJS. Ce changement touche des fichiers **réservés à l'humain**, à modifier dans la même PR ou juste avant :
-
-| Fichier | Changement |
-|---|---|
-| `CLAUDE.md` | Stack, commandes de l'API (`npm --prefix apps/api ci`, `run lint`, `run test`, `run build`), règles Prisma |
-| `.github/workflows/ci.yml` | Job `ci-api` : Node au lieu de Python, base PostgreSQL de test (conteneur de service) pour les migrations |
-| `.github/workflows/deploy.yml` et `apps/api/Dockerfile` | Image Node de l'API ; le Job de migration et la vérification `/health` restent dans le même ordre |
-| `.github/scripts/verify-agent-work.sh` et générateurs des workflows d'agents | Commandes de test de l'API, installation des dépendances |
-| `.claude/settings.json` | Autoriser `npm --prefix apps/api ci/run lint/run test/run build` et `npx prisma …` (lecture seule : `validate`, `format`, `migrate diff`) |
-| `infra/modules/app/main.tf` | Commande du Job de migration (`npm run db:migrate` au lieu d'`alembic upgrade head`), secret d'URL de la base pour les migrations, connexion privée (`0005`), utilisateur IAM de l'API (`0006`) |
-
-Les routes `/health` et `/version` (F00) sont reprises à l'identique dans NestJS.
+Faite par F01 : `apps/api` est en NestJS ; `CLAUDE.md`, la CI (`ci-api` en Node 24 avec PostgreSQL de test), la vérification et la relecture des agents (commandes npm) et le Job de migration (`node scripts/migrate.mjs`) sont à jour.
+Reste à faire par l'humain : autoriser dans `.claude/settings.json` les commandes `npm --prefix apps/api run lint|test|test:e2e|build` et `npm --prefix apps/api ci`, et retirer les mentions de FastAPI / pytest dans `.claude/agents/developer.md` et `reviewer.md`.
 
 ## Conséquences
-- Tant que F01 n'est pas fusionnée, la doc décrit la cible et le code de `apps/api` reste l'API de test : les agents ne développent **aucune** fonctionnalité métier en Python.
 - Toute nouvelle dépendance npm est justifiée dans la PR qui l'ajoute.

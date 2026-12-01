@@ -1,7 +1,7 @@
 # 0005 : Base Cloud SQL sur réseau privé, sans IP publique
 
 - **Date** : 2026-12-01
-- **Statut** : proposée (devient acceptée quand les deux étapes Terraform sont appliquées en dev)
+- **Statut** : acceptée (deux étapes appliquées en dev le 2026-12-01 ; prod à faire avant sa mise en service)
 
 ## Contexte
 L'instance `monapp-<env>-db` a été créée avec une **IP publique** (défaut de Cloud SQL). Sans réseau autorisé, elle n'accepte que les connexions passant par le proxy Cloud SQL avec un compte IAM ; mais elle reste exposée sur Internet, ce que la spécification et la politique du projet excluent.

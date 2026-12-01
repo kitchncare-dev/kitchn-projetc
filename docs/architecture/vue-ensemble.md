@@ -2,8 +2,6 @@
 
 Résumé des choix : `decisions/0001-architecture-generale.md` (infrastructure), `decisions/0003-stack-marketplace.md` (stack), `decisions/0004-authentification-sessions.md` (sessions), `decisions/0005-reseau-prive-cloud-sql.md` (réseau), `decisions/0006-acces-base-moindre-privilege.md` (droits sur la base).
 
-> **État actuel** : `apps/api` contient encore l'API de test FastAPI. Ce document décrit la cible NestJS, mise en place par F01.
-
 ## Schéma
 
 ```

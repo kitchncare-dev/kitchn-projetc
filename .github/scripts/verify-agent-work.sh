@@ -42,12 +42,16 @@ section() {  # titre, statut, sortie (20 dernières lignes)
     OK=false
   fi
 
+  # API NestJS : sans base PostgreSQL sur ce runner, les tests e2e de la base sont ignorés
+  # (ils tournent dans la CI, job ci-api).
   if echo "$CHANGED" | grep -q '^apps/api/'; then
-    if LOG=$(python -m pytest apps/api -q -p no:cacheprovider 2>&1); then
-      section "Tests API (pytest)" "✅ passés" "$LOG"
-    else
-      section "Tests API (pytest)" "⛔ échec" "$LOG"; OK=false
-    fi
+    for STEP in lint test test:e2e build; do
+      if LOG=$(npm --prefix apps/api run "$STEP" 2>&1); then
+        section "API : npm run $STEP" "✅ passé" "$LOG"
+      else
+        section "API : npm run $STEP" "⛔ échec" "$LOG"; OK=false
+      fi
+    done
   fi
 
   if echo "$CHANGED" | grep -q '^apps/web/'; then

@@ -157,15 +157,7 @@ resource "google_cloud_run_v2_service" "my_api" {
         name  = "DB_HOST"
         value = google_sql_database_instance.db.private_ip_address
       }
-      env {
-        name = "DB_PASSWORD"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.db_password.secret_id
-            version = "latest"
-          }
-        }
-      }
+      # Pas de mot de passe : l'API se connecte avec l'identité IAM de sa-app-runtime (ADR 0006).
     }
   }
 
@@ -244,9 +236,10 @@ resource "google_cloud_run_v2_service_iam_member" "web_public" {
 }
 
 # ---------------------------------------------------------------------------
-# Cloud Run Job : migrations de la base (Alembic), lancé par deploy.yml avant l'API
-# Même image que l'API, même compte (sa-app-runtime), même accès Cloud SQL et même secret.
-# Le CI met à jour l'image avant chaque exécution ; le code des migrations est dans apps/api/migrations.
+# Cloud Run Job : migrations de la base (Prisma Migrate), lancé par deploy.yml avant l'API
+# Même image que l'API, même compte (sa-app-runtime). Il se connecte avec l'utilisateur propriétaire « app »
+# (mot de passe db-password), puis rattache l'utilisateur IAM de l'API au rôle app_runtime (ADR 0006).
+# Le CI met à jour l'image avant chaque exécution ; les migrations sont dans apps/api/prisma/migrations.
 # ---------------------------------------------------------------------------
 resource "google_cloud_run_v2_job" "migrate" {
   project             = var.project_id
@@ -271,8 +264,8 @@ resource "google_cloud_run_v2_job" "migrate" {
       containers {
         # Image provisoire : le CI la remplace par l'image de l'API avant chaque exécution
         image   = "us-docker.pkg.dev/cloudrun/container/hello"
-        command = ["alembic"]
-        args    = ["upgrade", "head"]
+        command = ["node"]
+        args    = ["scripts/migrate.mjs"]
 
         env {
           name  = "ENV"

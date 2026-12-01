@@ -1,6 +1,6 @@
 # F01 : Socle NestJS de l'API
 
-- **Statut** : en cours (code prêt ; CI, workflows des agents et Job de migration à adapter par l'humain)
+- **Statut** : faite (déploiement en dev à vérifier après la fusion)
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F00
 - **Utilisée par / prévue pour** : toutes les fonctionnalités suivantes (structure des modules, accès à la base, format d'erreur)
@@ -35,8 +35,9 @@ Aucun.
 - [x] Les migrations s'appliquent sur une base contenant encore les tables de l'API de test, et se relancent sans erreur.
 - [x] L'utilisateur de l'API ne peut pas créer de table (`permission denied for schema app`).
 - [x] Démarrage en production : `/health` et `/version` répondent, `/docs` renvoie 404.
-- [ ] CI : job `ci-api` en Node avec une base PostgreSQL de test (changement humain de `.github/`).
-- [ ] Déploiement : le Job `my-api-migrate` lance `node scripts/migrate.mjs` (changement humain d'`infra/`), puis connexion IAM vérifiée dans les journaux (« Connexion à la base : OK »).
+- [x] CI : job `ci-api` en Node 24 avec une base PostgreSQL 16 de test ; vérification des agents et relecture en npm.
+- [x] Terraform : le Job `my-api-migrate` lance `node scripts/migrate.mjs` ; `my-api` n'a plus de mot de passe de base.
+- [ ] Après fusion : journaux du Job (« Utilisateur IAM rattaché au rôle app_runtime ») et de l'API (« Connexion à la base : OK »).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F02 créera les premières tables (`users`, `auth_sessions`) dans le schéma `app`, avec l'extension `citext` et les `GRANT` vers `app_runtime`.

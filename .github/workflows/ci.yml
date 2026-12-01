@@ -54,7 +54,7 @@ jobs:
 
 
   # ==========================================
-  # API PYTHON (tests + image Docker)
+  # API NESTJS (lint + tests + tests e2e sur PostgreSQL + image Docker)
   # ==========================================
 
   api:
@@ -68,36 +68,61 @@ jobs:
       run:
         working-directory: apps/api
 
+    # Base PostgreSQL 16 jetable : les tests e2e y appliquent toutes les migrations.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: app
+          # Base jetable du job : pas de mot de passe (aucun identifiant dans le dépôt).
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Base de test du job uniquement (jamais une base Cloud SQL).
+      DATABASE_URL: postgresql://app@localhost:5432/app?schema=app
+
     steps:
       - uses: actions/checkout@v4
 
-      - name: Installer Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: apps/api/requirements.txt
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
 
-      - name: Installer les dépendances
-        run: pip install -r requirements.txt
-
-      - name: Tester l'API
-        run: pytest -v
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run test:e2e
+      - run: npm run build
 
       - name: Construire et tester l'image API
         run: |
           docker build -t api-demo .
 
+          # Adresse de base factice : /health ne dépend pas de la base.
           docker run -d \
             --name api \
             -p 8080:8080 \
+            -e DATABASE_URL=postgresql://localhost:5432/absente \
             api-demo
 
           curl -fsS --retry 20 --retry-delay 2 \
             --retry-all-errors \
-            http://localhost:8080/health
+            http://localhost:8080/health | grep -q '"status":"OK"'
 
-          curl -fsS http://localhost:8080/ | grep -q '"status":"OK"'
+          curl -fsS http://localhost:8080/version | grep -q '"version"'
+
+          # Le Job de migration utilise la même image : la CLI Prisma doit y être présente.
+          docker run --rm --entrypoint npx api-demo --no-install prisma --version
 
       - name: Logs du conteneur en cas d'échec
         if: failure()

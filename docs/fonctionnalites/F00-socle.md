@@ -1,6 +1,6 @@
 # F00 : Socle technique
 
-- **Statut** : faite (avec l'API de test FastAPI) ; à reprendre dans NestJS par F01
+- **Statut** : faite (reprise dans NestJS par F01)
 - **Issue(s)** : #28 (route `/version`)
 - **Dépend de** : Aucune
 - **Utilisée par / prévue pour** : toutes les fonctionnalités ; la CI et `deploy.yml` (routes de santé)
@@ -20,8 +20,8 @@ Aucune.
 ## Routes API
 | Méthode | Route | Rôle | Statut |
 |---|---|---|---|
-| GET | `/health` | Santé (CI, déploiement) | faite (test), à reprendre (F01) |
-| GET | `/version` | Version de l'API | faite (test), à reprendre (F01) |
+| GET | `/health` | Santé (CI, déploiement) | faite |
+| GET | `/version` | Version de l'API | faite |
 
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
@@ -31,7 +31,7 @@ Aucune.
 ## Critères d'acceptation
 - [x] `GET /health` renvoie 200 et `{"status": "OK"}`.
 - [x] `GET /version` renvoie 200 et la version de l'API.
-- [ ] Les deux critères vérifiés par un test e2e NestJS (F01).
+- [x] Les deux critères vérifiés par un test e2e NestJS (F01).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 Aucun.

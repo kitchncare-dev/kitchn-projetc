@@ -10,12 +10,12 @@ Déployée sur Google Cloud Run, en deux services :
 
 | Dossier | Rôle | Stack | Service Cloud Run |
 |---|---|---|---|
-| `apps/api` | API métier | TypeScript (strict), Node 24, **NestJS**, **Prisma**, Jest + Supertest | `my-api` |
+| `apps/api` | API métier | TypeScript (strict), Node 24, **NestJS 12** (ESM), **Prisma 7**, Vitest + Supertest, oxlint | `my-api` |
 | `apps/web` | Front (BFF) | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui | `my-web-app` |
 
 Stack complète et briques à venir (Redis + BullMQ, Socket.IO, stockage, paiement) : `docs/architecture/decisions/0003-stack-marketplace.md`.
 
-> **Transition en cours** : tant que la fonctionnalité **F01** (socle NestJS) n'est pas fusionnée, `apps/api` contient encore une **API de test FastAPI (Python)** qui n'a servi qu'à mettre au point le déploiement. N'y ajoute **aucune** fonctionnalité : tout nouveau code d'API s'écrit en NestJS, à partir de F01.
+> Avant de modifier `apps/api`, lis `apps/api/AGENTS.md` : NestJS 12 et Prisma 7 diffèrent de ce que tu connais peut-être (ESM, imports en `.js`, Vitest, client Prisma généré).
 
 - Base de données : Cloud SQL PostgreSQL 16 (+ PostGIS), sur **réseau privé** (pas d'IP publique), joignable **uniquement par l'API**.
 - L'API s'y connecte avec l'identité IAM de son compte de service (**sans mot de passe**) et n'a aucun droit de structure ; seules les migrations utilisent l'utilisateur propriétaire `app` (voir « Base de données »).
@@ -43,6 +43,7 @@ Règles :
 
 ## API (NestJS)
 
+- Les tables sont dans le schéma PostgreSQL **`app`** (pas `public`).
 - Organisation : un module par domaine dans `apps/api/src/modules/<module>/` (`*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`, tests). Le transversal est dans `src/core/`. Détails : `docs/architecture/vue-ensemble.md`.
 - `controller` → `service` → Prisma. Un contrôleur n'accède jamais à Prisma. Un module n'écrit jamais dans les tables d'un autre : il appelle son service exporté.
 - Routes métier sous `/v1`, conventions de `docs/architecture/api.md` (nommage, format d'erreur unique, pagination, montants en centimes).
@@ -63,7 +64,7 @@ Toute tâche qui touche à l'interface (`apps/web`) suit la skill **`kitchn-desi
 
 ## Commandes (à lancer depuis la racine du dépôt)
 
-API (NestJS, à partir de F01) :
+API :
 ```bash
 npm --prefix apps/api ci
 npm --prefix apps/api run lint
@@ -78,12 +79,6 @@ Front :
 npm --prefix apps/web ci
 npm --prefix apps/web run lint
 npm --prefix apps/web run build
-```
-
-API de test FastAPI (jusqu'à la fusion de F01 seulement) :
-```bash
-pip install -r apps/api/requirements.txt
-python -m pytest apps/api -q
 ```
 
 Une tâche n'est terminée que si **toutes** ces commandes passent pour la partie modifiée. Ce sont les mêmes que la CI (`.github/workflows/ci.yml`).
@@ -103,10 +98,10 @@ Chaque agent a un nombre de tours maximal. Pour ne pas le gaspiller :
 - Fichiers TypeScript en `kebab-case` (`service-request.service.ts`), classes en `PascalCase`, variables en `camelCase` ; en base, `snake_case` (voir `docs/architecture/modele-donnees.md`).
 - Commits au format `type: description`, par exemple `feat: ajoute la page contact`, `fix: corrige le calcul du total`. Types : `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
 - Petites PR : une seule tâche par PR, pas de refactorisation hors sujet.
-- Toute nouvelle fonctionnalité ou correction de bug s'accompagne d'un test (Jest pour l'API ; e2e Supertest pour une route).
-- TypeScript `strict`, pas de `any` sans commentaire qui le justifie, pas de `// @ts-ignore` ni de `eslint-disable` pour « faire passer ».
+- Toute nouvelle fonctionnalité ou correction de bug s'accompagne d'un test (Vitest pour l'API ; e2e Supertest pour une route).
+- TypeScript `strict`, pas de `any` (refusé par oxlint), pas de `// @ts-ignore` ni de `oxlint-disable` / `eslint-disable` pour « faire passer ».
 - Les routes de santé `/health` (API) et `/api/health` (front) sont utilisées par la CI et le déploiement : ne les supprime pas et ne change pas leur réponse `{"status": "OK"}`.
-- Fichiers générés (`node_modules/`, `dist/`, `.next/`, `coverage/`, client Prisma généré, caches Python) : jamais commités. S'il en manque un dans `.gitignore` (section « Fichiers générés »), ajoute-le ; s'il est déjà suivi, `git rm --cached`.
+- Fichiers générés (`node_modules/`, `dist/`, `.next/`, `coverage/`, client Prisma `apps/api/src/generated/`) : jamais commités. S'il en manque un dans `.gitignore` (section « Fichiers générés »), ajoute-le ; s'il est déjà suivi, `git rm --cached`.
 
 ## Base de données
 
@@ -126,7 +121,7 @@ Chaque agent a un nombre de tours maximal. Pour ne pas le gaspiller :
 - Se connecter à une base Cloud SQL (dev ou prod), ou lancer `prisma migrate deploy`, `prisma db push` ou `prisma migrate reset` ailleurs que sur une base locale ou de test.
 - Lire, créer ou afficher des secrets : fichiers `.env`, `*.tfstate`, `*.tfvars`, clés, mots de passe, jetons. Ne jamais écrire un secret dans le code, un log, une PR ou un commentaire.
 - Pousser sur `dev` ou `main`, forcer un push (`--force`), fusionner une PR, approuver ta propre PR.
-- Ajouter une dépendance (npm ou pip) sans le justifier dans la PR.
+- Ajouter une dépendance npm sans le justifier dans la PR.
 - Désactiver un test, un contrôle de lint ou une étape de CI pour « faire passer » une PR.
 - Contourner une interdiction par une commande détournée (script, autre outil, redirection de shell).
 

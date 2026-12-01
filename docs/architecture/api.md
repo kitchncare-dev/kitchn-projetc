@@ -1,6 +1,6 @@
 # Conventions de l'API
 
-API : NestJS (TypeScript), dans `apps/api`, organisée en modules (voir `vue-ensemble.md`). L'API FastAPI actuellement présente n'est qu'une API de test, remplacée par F01.
+API : NestJS (TypeScript), dans `apps/api`, organisée en modules (voir `vue-ensemble.md`).
 Clients : le serveur Next.js (BFF, variable `API_URL`) et, plus tard, les applications mobiles. Le navigateur ne l'appelle jamais directement.
 Le contrat de l'API est son schéma **OpenAPI** généré par `@nestjs/swagger` (`/openapi.json`, documentation sur `/docs`, désactivée en production) : chaque route a un résumé (`@ApiOperation`), des DTO de réponse et ses codes d'erreur déclarés.
 
