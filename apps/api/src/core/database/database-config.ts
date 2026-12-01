@@ -3,6 +3,9 @@ import type { PoolConfig } from 'pg';
 /** Schéma PostgreSQL de l'application (le schéma « public » n'est pas utilisé). */
 export const DB_SCHEMA = 'app';
 
+/** Délai maximal d'ouverture d'une connexion : une base injoignable ne bloque pas une requête indéfiniment. */
+export const CONNECTION_TIMEOUT_MS = 5000;
+
 /** Portée OAuth demandée pour se connecter à Cloud SQL avec un compte IAM. */
 export const CLOUD_SQL_LOGIN_SCOPE =
   'https://www.googleapis.com/auth/sqlservice.login';
@@ -25,7 +28,11 @@ export async function buildPoolConfig(
   iam: IamCredentials,
 ): Promise<PoolConfig> {
   if (env.DATABASE_URL) {
-    return { connectionString: stripSchemaParam(env.DATABASE_URL), max: 5 };
+    return {
+      connectionString: stripSchemaParam(env.DATABASE_URL),
+      max: 5,
+      connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+    };
   }
   if (!env.DB_HOST) {
     throw new Error(
@@ -41,6 +48,7 @@ export async function buildPoolConfig(
     // TLS imposé par Cloud SQL (ENCRYPTED_ONLY) ; connexion sur le réseau privé du projet.
     ssl: { rejectUnauthorized: false },
     max: 5,
+    connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
   };
 }
 

@@ -42,6 +42,29 @@ describe('Routes techniques (e2e)', () => {
       .expect({ detail: 'Ressource introuvable', code: 'not_found' });
   });
 
+  it.skipIf(!process.env.E2E_HAS_DATABASE)(
+    'GET /dbup renvoie 200 avec une base accessible',
+    async () => {
+      await request(app.getHttpServer())
+        .get('/dbup')
+        .expect(200)
+        .expect({ status: 'OK' });
+    },
+  );
+
+  it.skipIf(!!process.env.E2E_HAS_DATABASE)(
+    'GET /dbup renvoie 503 sans base',
+    async () => {
+      await request(app.getHttpServer())
+        .get('/dbup')
+        .expect(503)
+        .expect({
+          detail: 'Base de données indisponible',
+          code: 'database_unavailable',
+        });
+    },
+  );
+
   it('publie le contrat OpenAPI', async () => {
     const res = await request(app.getHttpServer())
       .get('/openapi.json')

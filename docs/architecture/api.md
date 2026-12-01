@@ -9,6 +9,7 @@ Le contrat de l'API est son schéma **OpenAPI** généré par `@nestjs/swagger` 
 |---|---|---|---|
 | GET | `/health` | `{"status": "OK"}` | Santé, utilisée par la CI et le déploiement : **ne pas modifier** |
 | GET | `/version` | `{"version": "<version>"}` | Version de l'API (champ `version` de `apps/api/package.json`) |
+| GET | `/dbup` | 200 `{"status": "OK"}` ou 503 `{"detail": "Base de données indisponible", "code": "database_unavailable"}` | Test d'accès de l'API à la base avec ses droits réels (connexion, rôle `app_runtime`, schéma `app`). Ne sert **pas** à la CI ni au déploiement : `/health` ne dépend jamais de la base |
 
 Les routes `/` et `/bot` de l'API de test ne sont pas reprises.
 
