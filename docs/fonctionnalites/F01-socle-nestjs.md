@@ -1,0 +1,43 @@
+# F01 : Socle NestJS de l'API
+
+- **Statut** : en cours (code prêt ; CI, workflows des agents et Job de migration à adapter par l'humain)
+- **Issue(s)** : aucune (demande directe du propriétaire)
+- **Dépend de** : F00
+- **Utilisée par / prévue pour** : toutes les fonctionnalités suivantes (structure des modules, accès à la base, format d'erreur)
+
+## Objectif
+Remplacer l'API de test FastAPI par le socle NestJS de production : routes techniques, format d'erreur unique, validation, contrat OpenAPI, accès à la base par Prisma avec un utilisateur IAM sans droit de structure, et migrations exécutées par le Job Cloud Run.
+
+## Règles métier
+- `/health` et `/version` gardent exactement leur contrat (F00).
+- Toute erreur renvoie `{"detail", "code"}` ; une erreur inattendue renvoie 500 sans détail technique.
+- Les entrées invalides renvoient 422 `validation_error` avec le détail par champ.
+- La documentation OpenAPI (`/docs`, `/openapi.json`) n'est pas publiée en production (`ENV=prod`).
+- L'API se connecte avec l'utilisateur IAM `sa-app-runtime@<projet>.iam`, membre du rôle `app_runtime` (aucun droit de création).
+
+## Données concernées
+- Schéma PostgreSQL `app` (créé par Prisma Migrate). Le schéma `public` n'est pas utilisé : les tables de l'API de test (`table_01`, `alembic_version`) y restent sans gêner et pourront être supprimées plus tard (validation humaine).
+- Migration `20261201000000_init_runtime_role` : rôle `app_runtime` (`NOLOGIN`), `USAGE` sur le schéma `app`, pas de `CREATE`.
+- Voir `../architecture/modele-donnees.md`.
+
+## Routes API
+| Méthode | Route | Rôle | Statut |
+|---|---|---|---|
+| GET | `/health` | Santé (CI, déploiement) | faite |
+| GET | `/version` | Version (`package.json`) | faite |
+| GET | `/docs`, `/openapi.json` | Contrat OpenAPI (hors production) | faite |
+
+## Écrans
+Aucun.
+
+## Critères d'acceptation
+- [x] `npm run lint`, `test`, `test:e2e` (avec une base PostgreSQL 16) et `build` passent.
+- [x] Les migrations s'appliquent sur une base contenant encore les tables de l'API de test, et se relancent sans erreur.
+- [x] L'utilisateur de l'API ne peut pas créer de table (`permission denied for schema app`).
+- [x] Démarrage en production : `/health` et `/version` répondent, `/docs` renvoie 404.
+- [ ] CI : job `ci-api` en Node avec une base PostgreSQL de test (changement humain de `.github/`).
+- [ ] Déploiement : le Job `my-api-migrate` lance `node scripts/migrate.mjs` (changement humain d'`infra/`), puis connexion IAM vérifiée dans les journaux (« Connexion à la base : OK »).
+
+## Ce qu'il faut prévoir pour les fonctionnalités liées
+- F02 créera les premières tables (`users`, `auth_sessions`) dans le schéma `app`, avec l'extension `citext` et les `GRANT` vers `app_runtime`.
+- F04 posera le mécanisme RLS (`set_config` du périmètre dans une extension du client Prisma).

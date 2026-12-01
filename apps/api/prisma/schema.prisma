@@ -1,0 +1,14 @@
+// Modèle de données de l'API (Prisma 7).
+// Conventions : docs/architecture/modele-donnees.md ; migrations : docs/architecture/decisions/0002-migrations-prisma.md
+// Le schéma PostgreSQL utilisé est « app » (paramètre ?schema=app de l'URL et option schema de l'adaptateur).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

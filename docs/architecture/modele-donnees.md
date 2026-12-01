@@ -1,6 +1,6 @@
 # Modèle de données
 
-Base : Cloud SQL PostgreSQL 16, base `app`, sur réseau privé (`decisions/0005-reseau-prive-cloud-sql.md`), joignable **uniquement par l'API**.
+Base : Cloud SQL PostgreSQL 16, base `app`, **schéma `app`** (le schéma `public` n'est pas utilisé), sur réseau privé (`decisions/0005-reseau-prive-cloud-sql.md`), joignable **uniquement par l'API**.
 Le schéma est décrit dans `apps/api/prisma/schema.prisma` et géré par des migrations **Prisma Migrate** (`apps/api/prisma/migrations/`), appliquées à chaque déploiement par le Cloud Run Job `my-api-migrate` avec l'utilisateur propriétaire `app` (voir `decisions/0002-migrations-prisma.md`). L'API utilise un utilisateur sans droit de structure (`decisions/0006-acces-base-moindre-privilege.md`). Terraform ne crée **aucune** table.
 
 Ce fichier décrit les tables **actuelles** en détail et les tables **prévues** par domaine. Les colonnes des tables prévues sont indicatives : elles sont fixées dans la fiche de la fonctionnalité qui les crée, puis reportées ici dans « Tables actuelles ».
@@ -34,7 +34,8 @@ Règles de migration :
 
 ## Tables actuelles
 
-Aucune table métier. La base de dev contient encore `table_01` et `alembic_version`, créées par l'API de test : à supprimer à la main avant le premier déploiement de F01 (`decisions/0002-migrations-prisma.md`, « Mise en service »).
+Aucune table métier. Migration F01 : rôle `app_runtime` (sans connexion directe), `USAGE` sur le schéma `app`, sans `CREATE`.
+La base de dev contient encore `table_01` et `alembic_version` (API de test) dans le schéma `public`, ignoré par Prisma : suppression ultérieure avec validation humaine.
 
 ## Tables prévues
 

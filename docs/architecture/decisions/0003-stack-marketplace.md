@@ -14,20 +14,20 @@ La stack de production est celle de la spécification : TypeScript de bout en bo
 
 | Couche | Technologie | Rôle |
 |---|---|---|
-| Langage | **TypeScript** (mode `strict`), Node 24 | Commun au front, à l'API et au mobile |
+| Langage | **TypeScript** (mode `strict`), Node 24 | Commun au front, à l'API et au mobile. API en ESM (NestJS 12) |
 | Front web | **Next.js 16** (App Router) + React 19 | Webapp responsive, trois espaces, rôle de BFF (voir `0004`) |
 | UI | **Tailwind 4 + shadcn/ui** | Skill `kitchn-design` |
 | API | **NestJS** | Règles métier, monolithe modulaire |
 | Contrat | **REST + OpenAPI** (`@nestjs/swagger`) | Contrat entre front, mobile et API |
 | Validation | **DTO + `class-validator` / `class-transformer`** (`ValidationPipe` global, `whitelist` et `forbidNonWhitelisted`) | Listes blanches de champs |
 | Base | **PostgreSQL 16** (Cloud SQL) + **PostGIS** | Source de vérité |
-| ORM | **Prisma** (driver adapter `@prisma/adapter-pg`) | Accès aux données typé, requêtes paramétrées |
+| ORM | **Prisma 7** (driver adapter `@prisma/adapter-pg`) | Accès aux données typé, requêtes paramétrées ; schéma PostgreSQL `app` |
 | Migrations | **Prisma Migrate** (fichiers SQL versionnés) | Voir `0002-migrations-prisma.md` |
 | Cache et tâches | **Redis + BullMQ** | Diffusion par vagues, expirations, rappels, notifications (à partir de F12) |
 | Temps réel | **Socket.IO** (adaptateur Redis) | Canal de notification, jamais source de vérité (à partir de F14) |
 | Authentification | Module NestJS (`@nestjs/jwt`, `argon2`) | Voir `0004-authentification-sessions.md` |
-| Tests | **Jest + Supertest** (API), **Playwright** (parcours navigateur) | |
-| Qualité | ESLint + Prettier + TypeScript strict | |
+| Tests | **Vitest + Supertest** (API, défaut de NestJS 12), **Playwright** (parcours navigateur) | |
+| Qualité | **oxlint** (API, défaut de NestJS 12), ESLint (front), Prettier, TypeScript strict | |
 | Hébergement | **Cloud Run** (`my-api`, `my-web-app`), Docker | Inchangé |
 | CI/CD | **GitHub Actions** | Inchangé |
 | Mobile (P3) | React Native + Expo | Consomme l'API `/v1` |

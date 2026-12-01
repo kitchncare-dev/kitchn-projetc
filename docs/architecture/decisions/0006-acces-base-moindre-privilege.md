@@ -36,7 +36,7 @@ Le rôle `app_runtime` (`NOLOGIN`) est créé et doté de ses droits **par les m
 
 Chaque nouvelle table reçoit ses droits explicitement dans sa migration (`GRANT … TO app_runtime`) : pas de droits par défaut implicites. Le Job de migration rattache ensuite l'utilisateur IAM au rôle (`GRANT app_runtime TO "<utilisateur IAM>"`, idempotent), car son nom dépend du projet.
 
-Connexion de l'API : connecteur Cloud SQL Node.js (`@google-cloud/cloud-sql-connector`, IP privée, authentification IAM) + `pg` + `@prisma/adapter-pg`. Aucun mot de passe de base dans l'API.
+Connexion de l'API : `pg` + `@prisma/adapter-pg`, en TCP + TLS vers l'IP privée de la base ; l'utilisateur est le compte de service (`sa-app-runtime@<projet>.iam`) et le mot de passe est un jeton OAuth renouvelé par `google-auth-library` (authentification IAM de Cloud SQL). Aucun mot de passe de base dans l'API.
 
 ### 2. Requêtes paramétrées uniquement
 - Accès par le client Prisma. SQL brut seulement par `$queryRaw` en gabarit (paramétré), pour PostGIS ou des requêtes complexes, dans le `service` du module.

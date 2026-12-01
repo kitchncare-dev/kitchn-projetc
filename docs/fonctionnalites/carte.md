@@ -9,7 +9,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | Code | Fonctionnalité | Priorité | Statut | Dépend de | Utilisée par | Fiche |
 |---|---|---|---|---|---|---|
 | F00 | Socle technique (routes de santé, déploiement, version) | P0 | faite | — | toutes | `F00-socle.md` |
-| F01 | Socle NestJS : remplace l'API de test FastAPI (`/health`, `/version`, `core/`, format d'erreur, pagination, Prisma, connexion IAM privée, rôle `app_runtime`) | P0 | prévue | F00 ; changements humains de `0003` (« Transition ») et `0005` | toutes les suivantes | à rédiger |
+| F01 | Socle NestJS : remplace l'API de test FastAPI (`/health`, `/version`, `core/`, format d'erreur, pagination, Prisma, connexion IAM privée, rôle `app_runtime`) | P0 | en cours | F00 ; changements humains de `0003` (« Transition ») | toutes les suivantes | `F01-socle-nestjs.md` |
 | F02 | Comptes et authentification (inscription, connexion, sessions, vérification email, mot de passe, CGU) | P0 | prévue | F01 | F03, F04, F06 et toutes les routes protégées | à rédiger |
 | F03 | Rôles, permissions et contrôle de périmètre | P0 | prévue | F02 | toutes les routes métier | à rédiger |
 | F04 | Organisations, établissements et membres | P0 | prévue | F03 | F05, F06, F08, F10, F13 | à rédiger |
