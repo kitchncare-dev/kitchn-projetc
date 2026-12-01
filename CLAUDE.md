@@ -37,7 +37,8 @@ Le projet est décrit dans `docs/` (sommaire : `docs/README.md`). Ne lis que ce 
 
 Règles :
 - Avant de planifier, regarde aussi les fonctionnalités qui **dépendent** de celle que tu traites : prévois ce dont elles auront besoin (champ, route), sans les développer.
-- Une PR qui change un comportement met à jour, dans la même PR, la fiche de la fonctionnalité, son statut dans `carte.md`, et `architecture/` si le schéma ou une convention change.
+- Une PR qui change un comportement met à jour, dans la même PR, la fiche de la fonctionnalité, son statut dans `carte.md`, le catalogue `architecture/routes.md`, et `architecture/` si le schéma ou une convention change.
+- **C'est le reviewer qui met à jour la documentation, une fois le code validé** (verdict `APPROVE`) : le developer ne modifie pas `docs/`, il décrit dans son rapport ce qui doit être documenté.
 - Pour nommer les choses dans le code, utilise le glossaire.
 - Un fournisseur ou un service externe (cartographie, email, SMS, paiement, stockage…) n'est jamais choisi par un agent : il faut un ADR validé par l'humain.
 
@@ -61,6 +62,15 @@ Toute tâche qui touche à l'interface (`apps/web`) suit la skill **`kitchn-desi
 - Une tâche = une issue = une branche `ai/<numéro-issue>-<description-courte>` créée depuis `dev`, par exemple `ai/42-page-contact`.
 - La PR vise **toujours `dev`**, jamais `main`. Le passage `dev` → `main` est fait par un humain.
 - Le déploiement est fait par le workflow `deploy.yml` après la fusion. **Un agent ne déploie jamais.**
+
+## Pipeline des agents (GitHub Actions)
+
+1. Issue (formulaire ou Telegram) + label `ai-dev` → `agent-dev` : plan (orchestrator) → développement (developer) → vérification automatique → pré-relecture (reviewer), avec 2 corrections au maximum.
+2. Code approuvé → le **reviewer met à jour la documentation** (`docs/` uniquement) → le workflow ouvre la PR vers `dev`, sans approbation humaine préalable.
+3. La PR lance la CI (`ci`) et la relecture officielle (`agent-review`).
+4. Premier échec de l'une d'elles → `agent-autofix` lance **une** correction (`agent-fix`), avec les journaux d'erreur de la CI et la dernière relecture IA.
+5. Nouvel échec après cette correction → label `ai-needs-human`, commentaire et Telegram : **un humain intervient**. Il peut relancer les agents en posant `ai-fix` à la main.
+6. La fusion dans `dev` reste humaine.
 
 ## Commandes (à lancer depuis la racine du dépôt)
 

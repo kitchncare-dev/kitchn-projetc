@@ -1,0 +1,145 @@
+name: agent-autofix
+
+# Correction automatique des PR des agents (branches ai/*), sans intervention humaine :
+#
+#   - quand « ci » ou « agent-review » échoue sur le DERNIER commit d'une PR ai/* ouverte,
+#     ce workflow pose le label « ai-fix » => « agent-fix » corrige, avec les journaux d'erreur de la CI
+#     et la dernière relecture IA, puis pousse => la CI et la relecture repartent ;
+#   - une seule correction automatique par PR (MAX_AUTOFIX) : au deuxième échec, il prévient l'humain
+#     (commentaire, label « ai-needs-human », Telegram) et ne relance plus rien ;
+#   - plusieurs échecs sur le même commit (CI et relecture) ne déclenchent qu'une seule action.
+#
+# Le label est posé avec le jeton de l'application « kitchn-agents » : une action faite avec le jeton
+# par défaut (GITHUB_TOKEN) ne déclencherait pas « agent-fix ».
+# Sécurité : workflow_run s'exécute toujours avec la version de ce fichier sur dev, pas celle de la PR ;
+# pas d'« environment: », aucun accès Google Cloud ; aucun code de la PR n'est extrait ni exécuté.
+
+on:
+  workflow_run:
+    workflows: [ci, agent-review]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: read
+
+concurrency:
+  group: agent-autofix-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  autofix:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'ai/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      FAILED: ${{ github.event.workflow_run.name }}
+      FAILED_URL: ${{ github.event.workflow_run.html_url }}
+      # Nombre maximal de corrections automatiques par PR
+      MAX_AUTOFIX: "1"
+
+    steps:
+      - name: Décider (corriger, prévenir l'humain, ou rien)
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number,headRefOid,url,title --jq '.[0] // empty')
+          if [ -z "$PR" ]; then echo "Aucune PR ouverte pour $BRANCH : rien à faire."; echo "action=none" >> "$GITHUB_OUTPUT"; exit 0; fi
+          NUMBER=$(echo "$PR" | jq -r .number)
+          {
+            echo "number=$NUMBER"
+            echo "url=$(echo "$PR" | jq -r .url)"
+            echo "title<<TITLE_EOF"; echo "$PR" | jq -r .title; echo "TITLE_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          # Un commit plus récent existe : l'échec concerne une version dépassée de la PR
+          if [ "$(echo "$PR" | jq -r .headRefOid)" != "$HEAD_SHA" ]; then
+            echo "Échec sur un commit dépassé ($HEAD_SHA) : rien à faire."; echo "action=none" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+
+          # Historique : un commentaire marqueur par décision, « <!-- ai-autofix sha=<commit> action=<fix|human> --> »
+          MARKERS=$(gh api "repos/$REPO/issues/$NUMBER/comments?per_page=100" \
+            --jq '[.[] | .body | capture("<!-- ai-autofix sha=(?<sha>[0-9a-f]+) action=(?<action>[a-z]+) -->")]')
+          if echo "$MARKERS" | jq -e --arg s "$HEAD_SHA" 'any(.[]; .sha == $s)' > /dev/null; then
+            echo "Ce commit a déjà été traité (autre workflow en échec sur le même commit) : rien à faire."
+            echo "action=none" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          DONE=$(echo "$MARKERS" | jq '[.[] | select(.action == "fix")] | length')
+          if [ "$DONE" -lt "$MAX_AUTOFIX" ]; then ACTION=fix; else ACTION=human; fi
+          echo "Corrections automatiques déjà faites : $DONE / $MAX_AUTOFIX => $ACTION"
+          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
+          echo "done=$DONE" >> "$GITHUB_OUTPUT"
+
+      # ---------------- Correction automatique ----------------
+      - name: Annoncer la correction automatique
+        if: steps.decide.outputs.action == 'fix'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.decide.outputs.number }}
+        run: |
+          N=$(( ${{ steps.decide.outputs.done }} + 1 ))
+          {
+            echo "<!-- ai-autofix sha=$HEAD_SHA action=fix -->"
+            echo "🛠 **« $FAILED » a échoué** sur le commit \`${HEAD_SHA:0:7}\` ([exécution]($FAILED_URL)) : correction automatique lancée ($N / $MAX_AUTOFIX)."
+            echo
+            echo "Les agents reçoivent les journaux d'erreur de la CI et la dernière relecture IA. Si une vérification échoue encore après cette correction, une intervention humaine sera demandée."
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$NUMBER" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Jeton de l'application des agents
+        id: app-token
+        if: steps.decide.outputs.action == 'fix'
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+
+      # Avec le jeton de l'application : déclenche « agent-fix » (label « ai-fix »)
+      - name: Lancer agent-fix
+        if: steps.decide.outputs.action == 'fix'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          NUMBER: ${{ steps.decide.outputs.number }}
+        run: |
+          # Retirer un éventuel ancien label, pour que l'ajout produise bien l'événement « labeled »
+          gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/ai-fix" > /dev/null 2>&1 || true
+          gh api -X POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=ai-fix" > /dev/null
+          echo "Label ai-fix posé sur la PR #$NUMBER."
+
+      # ---------------- Intervention humaine ----------------
+      - name: Demander une intervention humaine
+        if: steps.decide.outputs.action == 'human'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.decide.outputs.number }}
+        run: |
+          gh label create ai-needs-human --repo "$REPO" --color B60205 \
+            --description "Échec persistant après correction automatique : intervention humaine" > /dev/null 2>&1 || true
+          gh api -X POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=ai-needs-human" > /dev/null || true
+          {
+            echo "<!-- ai-autofix sha=$HEAD_SHA action=human -->"
+            echo "⛔ **« $FAILED » échoue encore** sur le commit \`${HEAD_SHA:0:7}\` ([exécution]($FAILED_URL)), après $MAX_AUTOFIX correction(s) automatique(s)."
+            echo
+            echo "**Intervention humaine nécessaire.** Pour relancer malgré tout une correction par les agents, ajoute tes consignes en commentaire puis pose le label \`ai-fix\` à la main."
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$NUMBER" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Notification Telegram
+        if: steps.decide.outputs.action == 'fix' || steps.decide.outputs.action == 'human'
+        uses: kitchncare-dev/kitchn-projetc/.github/actions/telegram-notify@dev
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          text: "${{ steps.decide.outputs.action == 'fix' && '🛠' || '⛔' }} PR #${{ steps.decide.outputs.number }} : « ${{ github.event.workflow_run.name }} » a échoué. ${{ steps.decide.outputs.action == 'fix' && 'Correction automatique lancée.' || 'Échec après correction automatique : intervention humaine nécessaire.' }}\n${{ steps.decide.outputs.title }}"
+          buttons: '[[{"text":"Voir la PR","url":"${{ steps.decide.outputs.url }}"},{"text":"Voir l’échec","url":"${{ github.event.workflow_run.html_url }}"}]]'

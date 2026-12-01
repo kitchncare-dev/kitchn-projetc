@@ -33,8 +33,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    # Base PostgreSQL 16 jetable : le reviewer peut relancer les tests e2e de l'API comme la CI.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: app
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      # Base de test du job uniquement (jamais une base Cloud SQL)
+      DATABASE_URL: postgresql://app@localhost:5432/app?schema=app
 
     steps:
       - name: Heure de début
@@ -222,7 +240,7 @@ jobs:
             echo
             echo "---"
             if [ "$VERDICT" = "CHANGES_REQUESTED" ]; then
-              echo "👉 Pour faire corriger ces points par les agents, pose le label \`ai-fix\` sur cette PR."
+              echo "👉 Sur une PR des agents (\`ai/*\`), une correction automatique est lancée au premier échec (workflow \`agent-autofix\`). Ensuite, ou pour une autre PR, pose le label \`ai-fix\` à la main."
               echo
             fi
             echo "_Relecture automatique ([exécution]($RUN_URL)). Elle ne remplace pas la relecture humaine._"
@@ -240,7 +258,7 @@ jobs:
         with:
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
-          text: "${{ env.verdict == 'APPROVE' && '✅' || '🔴' }} Relecture IA de la PR #${{ github.event.pull_request.number }} : ${{ env.verdict || 'pas de verdict' }}\n${{ github.event.pull_request.title }}${{ env.verdict == 'CHANGES_REQUESTED' && ' — pour corriger : label ai-fix sur la PR' || '' }}"
+          text: "${{ env.verdict == 'APPROVE' && '✅' || '🔴' }} Relecture IA de la PR #${{ github.event.pull_request.number }} : ${{ env.verdict || 'pas de verdict' }}\n${{ github.event.pull_request.title }}${{ env.verdict == 'CHANGES_REQUESTED' && ' — correction automatique si c’est le premier échec, sinon intervention humaine' || '' }}"
           buttons: '[[{"text":"Voir la PR","url":"${{ github.event.pull_request.html_url }}"}]]'
 
       # Le check « agent-review / reviewer » échoue si des changements sont demandés.

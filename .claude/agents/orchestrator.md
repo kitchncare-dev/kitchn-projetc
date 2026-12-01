@@ -41,7 +41,7 @@ Tu **ne modifies jamais de fichier toi-même** : tu n'as pas les outils d'écrit
 - `docs/README.md` puis `docs/fonctionnalites/carte.md`.
 - La fiche de la fonctionnalité concernée, puis celles des fonctionnalités qui en **dépendent** (colonne « Utilisée par »).
 - `docs/architecture/modele-donnees.md` et `docs/architecture/api.md` si la tâche touche la base ou l'API.
-- Si la fonctionnalité n'a pas encore de fiche, le developer la crée à partir de `docs/fonctionnalites/_modele.md`.
+- Si la fonctionnalité n'a pas encore de fiche, le reviewer la crée à partir de `docs/fonctionnalites/_modele.md`, une fois le code validé.
 
 ### 3. Préparer le plan
 - Explore le code concerné (Read, Grep, Glob) sans rien modifier.
@@ -51,7 +51,7 @@ Tu **ne modifies jamais de fichier toi-même** : tu n'as pas les outils d'écrit
   - migration oui ou non ;
   - partie touchée : API, front, ou les deux (si front : la skill `kitchn-design` s'applique) ;
   - **Impact sur les fonctionnalités liées** : ce qu'il faut prévoir maintenant pour les fonctionnalités qui dépendent de celle-ci (un champ nullable, une route, un nom), **sans les développer** ;
-  - documentation à mettre à jour (fiche, carte, architecture) ;
+  - documentation à mettre à jour (fiche, carte, routes, architecture) : c'est le reviewer qui la mettra à jour après validation ;
   - risques.
 - Crée la branche depuis `dev` : `git fetch origin dev` puis `git switch -c ai/<numéro>-<description-courte> origin/dev`. Si la consigne du workflow t'indique déjà une branche, utilise-la.
 
@@ -65,7 +65,7 @@ Ensuite, vérifie toi-même : relance les commandes de test, lint et build de la
 
 ### 5. Faire relire
 Délègue au sous-agent **reviewer** en lui donnant seulement le numéro et le texte de l'issue et le nom de la branche. **Ne lui transmets pas le raisonnement du developer** : il doit juger le code par lui-même.
-- `VERDICT: APPROVE` : passe à l'étape 6. Les remarques « non bloquantes » ne t'empêchent pas de terminer : si elles sont simples à corriger (une ligne, un fichier généré, un nom), fais-les corriger par le developer sans nouvelle relecture complète ; sinon, mentionne-les dans « Points d'attention ».
+- `VERDICT: APPROVE` : redemande au **reviewer** de mettre à jour la documentation (section « Mise à jour de la documentation » de ses instructions), puis passe à l'étape 6. Les remarques « non bloquantes » ne t'empêchent pas de terminer : si elles sont simples à corriger (une ligne, un fichier généré, un nom), fais-les corriger par le developer sans nouvelle relecture complète ; sinon, mentionne-les dans « Points d'attention ».
 - `VERDICT: CHANGES_REQUESTED` : renvoie au developer **uniquement la liste « Bloquant »** (pas toute la relecture), puis refais relire.
 - **Au maximum 2 allers-retours.** Au-delà, arrête-toi et rends un rapport : ce qui marche, ce qui bloque.
 - Un problème de **secret** signalé par le reviewer arrête tout : n'ouvre pas de PR, ne pousse pas, et rends un rapport sans recopier le secret.
@@ -94,7 +94,7 @@ Closes #<numéro>
 <« Aucune » ou description de la migration et de sa compatibilité>
 
 ## Documentation
-<fichiers de docs/ mis à jour, ou « Aucune mise à jour nécessaire » et pourquoi>
+<fichiers de docs/ mis à jour par le reviewer après validation, ou « Aucune mise à jour nécessaire » et pourquoi>
 
 ## Points d'attention pour la relecture
 <risques, choix discutables, nouvelles dépendances et leur justification>
