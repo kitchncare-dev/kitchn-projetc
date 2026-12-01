@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from './core/database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { LegalModule } from './modules/legal/legal.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 /** Module racine : importe le transversal (core) puis un module par domaine (docs/architecture/vue-ensemble.md). */
 @Module({
-  imports: [DatabaseModule, HealthModule],
+  imports: [DatabaseModule, HealthModule, AuthModule, UsersModule, LegalModule],
 })
 export class AppModule {}

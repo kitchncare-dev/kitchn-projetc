@@ -32,22 +32,22 @@ Règles de mise à jour :
 | F01 | GET | `/dbup` | Accès de l'API à la base avec ses droits réels | public | OK | Yes |
 | F01 | GET | `/docs`, `/openapi.json` | Contrat OpenAPI (hors production) | public | OK | Yes |
 | **F02 Comptes et authentification** | | | | | | |
-| F02 | POST | `/v1/auth/register` | Créer un compte (e-mail, mot de passe, nom, acceptation des CGU) | public | TODO | TODO |
-| F02 | POST | `/v1/auth/login` | Se connecter : access token + refresh token, création d'une session | public | TODO | TODO |
-| F02 | POST | `/v1/auth/refresh` | Renouveler les jetons (rotation, détection de réutilisation) | public | TODO | TODO |
-| F02 | POST | `/v1/auth/logout` | Révoquer la session courante | connecté | TODO | TODO |
-| F02 | POST | `/v1/auth/logout-all` | Révoquer toutes les sessions de l'utilisateur | connecté | TODO | TODO |
-| F02 | GET | `/v1/auth/sessions` | Lister ses sessions et appareils connectés | connecté | TODO | TODO |
-| F02 | DELETE | `/v1/auth/sessions/{id}` | Révoquer une session précise | connecté | TODO | TODO |
+| F02 | POST | `/v1/auth/register` | Créer un compte (e-mail, mot de passe, nom, acceptation des CGU) | public | OK | Yes |
+| F02 | POST | `/v1/auth/login` | Se connecter : access token + refresh token, création d'une session | public | OK | Yes |
+| F02 | POST | `/v1/auth/refresh` | Renouveler les jetons (rotation, détection de réutilisation) | public | OK | Yes |
+| F02 | POST | `/v1/auth/logout` | Révoquer la session courante | connecté | OK | Yes |
+| F02 | POST | `/v1/auth/logout-all` | Révoquer toutes les sessions de l'utilisateur | connecté | OK | Yes |
+| F02 | GET | `/v1/auth/sessions` | Lister ses sessions et appareils connectés | connecté | OK | Yes |
+| F02 | DELETE | `/v1/auth/sessions/{id}` | Révoquer une session précise | connecté | OK | Yes |
 | F02 | POST | `/v1/auth/email-verification/request` | Renvoyer l'e-mail de vérification | connecté | TODO | TODO |
 | F02 | POST | `/v1/auth/email-verification/confirm` | Confirmer l'adresse e-mail (jeton reçu par e-mail) | public | TODO | TODO |
 | F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe | public | TODO | TODO |
 | F02 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe (jeton reçu par e-mail) | public | TODO | TODO |
-| F02 | POST | `/v1/me/password` | Changer son mot de passe (ancien mot de passe exigé) | connecté | TODO | TODO |
-| F02 | GET | `/v1/me` | Son profil, ses organisations et ses rôles | connecté | TODO | TODO |
-| F02 | PATCH | `/v1/me` | Modifier son profil (nom, téléphone) | connecté | TODO | TODO |
-| F02 | GET | `/v1/legal-documents/current` | Versions en vigueur des CGU et de la politique de confidentialité | public | TODO | TODO |
-| F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | TODO | TODO |
+| F02 | POST | `/v1/me/password` | Changer son mot de passe (ancien mot de passe exigé) | connecté | OK | Yes |
+| F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) | connecté | OK | Yes |
+| F02 | PATCH | `/v1/me` | Modifier son profil (nom, téléphone) | connecté | OK | Yes |
+| F02 | GET | `/v1/legal-documents/current` | Versions en vigueur des CGU et de la politique de confidentialité | public | OK | Yes |
+| F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | OK | Yes |
 | **F03 Rôles, permissions et périmètre** | | | | | | |
 | F03 | GET | `/v1/me/permissions` | Permissions effectives de l'utilisateur, par organisation | connecté | TODO | TODO |
 | F03 | GET | `/v1/admin/roles` | Lister les rôles et leurs permissions | admin:role.read | TODO | TODO |

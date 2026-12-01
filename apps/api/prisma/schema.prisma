@@ -12,3 +12,111 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ---------------------------------------------------------------------------
+// F02 : comptes, sessions et documents légaux (docs/fonctionnalites/F02-comptes-authentification.md)
+// ---------------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("user_status")
+}
+
+enum DeviceType {
+  WEB
+  IOS
+  ANDROID
+
+  @@map("device_type")
+}
+
+enum LegalDocumentType {
+  TERMS
+  PRIVACY
+
+  @@map("legal_document_type")
+}
+
+/// Compte individuel (distinct d'une organisation, F04).
+model User {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String     @unique @db.Citext
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  passwordHash     String     @map("password_hash")
+  firstName        String     @map("first_name") @db.VarChar(100)
+  lastName         String     @map("last_name") @db.VarChar(100)
+  phone            String?    @db.VarChar(30)
+  status           UserStatus @default(ACTIVE)
+  suspendedAt      DateTime?  @map("suspended_at") @db.Timestamptz(6)
+  suspensionReason String?    @map("suspension_reason")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions         AuthSession[]
+  legalAcceptances UserLegalAcceptance[]
+
+  @@map("users")
+}
+
+/// Un refresh token = une ligne. Une « session » (un appareil) = une famille de rotation (token_family_id).
+/// Le refresh token n'est jamais stocké en clair : uniquement son empreinte SHA-256.
+model AuthSession {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String     @map("user_id") @db.Uuid
+  tokenFamilyId     String     @map("token_family_id") @db.Uuid
+  refreshTokenHash  String     @unique @map("refresh_token_hash")
+  deviceName        String?    @map("device_name") @db.VarChar(100)
+  deviceType        DeviceType @default(WEB) @map("device_type")
+  userAgent         String?    @map("user_agent") @db.VarChar(500)
+  ipAddress         String?    @map("ip_address") @db.Inet
+  sessionStartedAt  DateTime   @map("session_started_at") @db.Timestamptz(6)
+  absoluteExpiresAt DateTime   @map("absolute_expires_at") @db.Timestamptz(6)
+  expiresAt         DateTime   @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt        DateTime   @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  rotatedAt         DateTime?  @map("rotated_at") @db.Timestamptz(6)
+  revokedAt         DateTime?  @map("revoked_at") @db.Timestamptz(6)
+  revocationReason  String?    @map("revocation_reason") @db.VarChar(50)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([tokenFamilyId])
+  @@map("auth_sessions")
+}
+
+/// Versions des CGU et de la politique de confidentialité. Gérées par migration (ou back-office plus tard).
+model LegalDocument {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type        LegalDocumentType
+  version     String            @db.VarChar(50)
+  url         String?
+  publishedAt DateTime          @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  acceptances UserLegalAcceptance[]
+
+  @@unique([type, version])
+  @@map("legal_documents")
+}
+
+/// Acceptation d'une version de document légal : historique en ajout seul.
+model UserLegalAcceptance {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  legalDocumentId String   @map("legal_document_id") @db.Uuid
+  acceptedAt      DateTime @default(now()) @map("accepted_at") @db.Timestamptz(6)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  legalDocument LegalDocument @relation(fields: [legalDocumentId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, legalDocumentId])
+  @@index([legalDocumentId])
+  @@map("user_legal_acceptances")
+}

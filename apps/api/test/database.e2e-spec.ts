@@ -88,6 +88,31 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       });
     });
 
+    it('donne à app_runtime les droits prévus sur les tables de F02, sans DELETE', async () => {
+      const privileges = async (table: string) => {
+        const { rows } = await client.query<{
+          privilege: string;
+          granted: boolean;
+        }>(
+          `SELECT p AS privilege, has_table_privilege('app_runtime', $1, p) AS granted
+           FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) AS p`,
+          [`app.${table}`],
+        );
+        return rows.filter((row) => row.granted).map((row) => row.privilege);
+      };
+      expect(await privileges('users')).toEqual(['SELECT', 'INSERT', 'UPDATE']);
+      expect(await privileges('auth_sessions')).toEqual([
+        'SELECT',
+        'INSERT',
+        'UPDATE',
+      ]);
+      expect(await privileges('legal_documents')).toEqual(['SELECT']);
+      expect(await privileges('user_legal_acceptances')).toEqual([
+        'SELECT',
+        'INSERT',
+      ]);
+    });
+
     it('n’a aucune migration en échec', async () => {
       const { rows } = await client.query<{ failed: string }>(
         'SELECT count(*)::text AS failed FROM app._prisma_migrations WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL',

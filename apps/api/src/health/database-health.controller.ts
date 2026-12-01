@@ -5,12 +5,14 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Public } from '../core/auth/public.decorator.js';
 import { DatabaseHealthService } from './database-health.service.js';
 
 /**
  * Route technique de test (hors /v1, sans authentification) : l'API atteint-elle la base avec ses droits ?
  * Distincte de /health, qui ne dépend jamais de la base (CI et déploiement).
  */
+@Public()
 @ApiTags('technique')
 @Controller()
 export class DatabaseHealthController {
