@@ -91,17 +91,19 @@ Règles de mise à jour :
 | F06 | POST | `/v1/admin/organizations/{id}/suspend` | Suspendre une organisation (motif, audité) | admin:organization.suspend | OK | Yes |
 | F06 | POST | `/v1/admin/organizations/{id}/reactivate` | Réactiver une organisation (motif, audité) | admin:organization.suspend | OK | Yes |
 | **F07 Catalogue Chaud / Froid** | | | | | | |
-| F07 | GET | `/v1/catalog/categories` | Arborescence des catégories (Chaud, Froid, sous-catégories) | connecté | TODO | TODO |
-| F07 | GET | `/v1/catalog/equipment-types` | Types d'équipements (filtre par catégorie, recherche) | connecté | TODO | TODO |
-| F07 | GET | `/v1/catalog/equipment-types/{id}` | Détail d'un type et de ses caractéristiques attendues | connecté | TODO | TODO |
-| F07 | POST | `/v1/admin/catalog/categories` | Créer une catégorie | admin:catalog.manage | TODO | TODO |
-| F07 | PATCH | `/v1/admin/catalog/categories/{id}` | Modifier ou désactiver une catégorie | admin:catalog.manage | TODO | TODO |
-| F07 | POST | `/v1/admin/catalog/equipment-types` | Créer un type d'équipement | admin:catalog.manage | TODO | TODO |
-| F07 | PATCH | `/v1/admin/catalog/equipment-types/{id}` | Modifier ou désactiver un type | admin:catalog.manage | TODO | TODO |
-| F07 | GET | `/v1/admin/catalog/attribute-definitions` | Lister les caractéristiques dynamiques | admin:catalog.manage | TODO | TODO |
-| F07 | POST | `/v1/admin/catalog/attribute-definitions` | Créer une caractéristique (puissance, capacité…) | admin:catalog.manage | TODO | TODO |
-| F07 | PATCH | `/v1/admin/catalog/attribute-definitions/{id}` | Modifier une caractéristique | admin:catalog.manage | TODO | TODO |
-| F07 | PUT | `/v1/admin/catalog/equipment-types/{id}/attributes` | Définir les caractéristiques d'un type (obligatoires, ordre) | admin:catalog.manage | TODO | TODO |
+| F07 | GET | `/v1/catalog/categories` | Arborescence des catégories actives (Chaud, Froid, sous-catégories) | connecté | OK | Yes |
+| F07 | GET | `/v1/catalog/equipment-types` | Types d'équipements actifs (filtres : catégorie et sous-catégories, Chaud / Froid, recherche) | connecté | OK | Yes |
+| F07 | GET | `/v1/catalog/equipment-types/{id}` | Détail d'un type et de ses caractéristiques attendues (lisible même désactivé) | connecté | OK | Yes |
+| F07 | GET | `/v1/admin/catalog/categories` | Toutes les catégories, désactivées comprises | admin:catalog.manage | OK | Yes |
+| F07 | POST | `/v1/admin/catalog/categories` | Créer une sous-catégorie (classe thermique héritée) | admin:catalog.manage | OK | Yes |
+| F07 | PATCH | `/v1/admin/catalog/categories/{id}` | Renommer, ordonner, désactiver une sous-catégorie | admin:catalog.manage | OK | Yes |
+| F07 | GET | `/v1/admin/catalog/equipment-types` | Tous les types, désactivés compris (filtre `is_active`) | admin:catalog.manage | OK | Yes |
+| F07 | POST | `/v1/admin/catalog/equipment-types` | Créer un type d'équipement | admin:catalog.manage | OK | Yes |
+| F07 | PATCH | `/v1/admin/catalog/equipment-types/{id}` | Modifier, déplacer (même classe thermique) ou désactiver un type | admin:catalog.manage | OK | Yes |
+| F07 | GET | `/v1/admin/catalog/attribute-definitions` | Lister les caractéristiques dynamiques | admin:catalog.manage | OK | Yes |
+| F07 | POST | `/v1/admin/catalog/attribute-definitions` | Créer une caractéristique (puissance, capacité…) | admin:catalog.manage | OK | Yes |
+| F07 | PATCH | `/v1/admin/catalog/attribute-definitions/{id}` | Modifier libellé, unité, valeurs permises (code et type figés) | admin:catalog.manage | OK | Yes |
+| F07 | PUT | `/v1/admin/catalog/equipment-types/{id}/attributes` | Définir les caractéristiques d'un type (obligatoires, ordre) | admin:catalog.manage | OK | Yes |
 | **F08 Bibliothèques, équipements et unités** | | | | | | |
 | F08 | GET | `/v1/establishments/{id}/libraries` | Bibliothèques d'un établissement | library.read | TODO | TODO |
 | F08 | POST | `/v1/establishments/{id}/libraries` | Créer une bibliothèque | library.create | TODO | TODO |
