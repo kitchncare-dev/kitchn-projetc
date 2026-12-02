@@ -76,10 +76,10 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 `id`, `user_id` → `users`, `legal_document_id` → `legal_documents` (unique ensemble), `accepted_at`, `created_at`, `updated_at`. Historique en ajout seul : droits `app_runtime` `SELECT, INSERT`.
 
 #### `roles` (F03)
-`id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`).
+`id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`).
 
 #### `permissions` (F03)
-`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`.
+`id`, `code` (unique), `description` (pas de colonnes de dates). Mêmes droits, pas de RLS. Seed : `admin:role.read`.
 
 #### `role_permissions` et `user_roles` (F03)
 Clé primaire composite (`role_id`, `permission_id`) et (`user_id`, `role_id`). Mêmes droits, pas de RLS. Le seed lie `SUPER_ADMIN` à `admin:role.read`. `user_roles` ne porte que des rôles plateforme.

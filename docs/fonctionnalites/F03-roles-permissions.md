@@ -1,7 +1,7 @@
 # F03 : Rôles, permissions et contrôle de périmètre
 
 - **Statut** : en cours
-- **Issue(s)** : à renseigner
+- **Issue(s)** : #43
 - **Dépend de** : F02
 - **Utilisée par / prévue pour** : F04 (rôles d'organisation, remplit `organizations`), toutes les routes métier (`@RequirePermission`)
 
