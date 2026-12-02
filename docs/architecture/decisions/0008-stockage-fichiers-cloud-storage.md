@@ -28,6 +28,9 @@ Contraintes : tout tourne sur Google Cloud (Cloud Run, Cloud SQL) ; le navigateu
 - **Traitement des images** (miniatures, conversion HEIC, retrait des métadonnées EXIF dont la position GPS) : à décider avec le front ; les photos sont servies telles qu'envoyées.
 - **Conservation** : un fichier suit la durée de vie de l'objet qui le porte ; pas de purge tant que la politique RGPD par donnée n'est pas fixée.
 
+## Mise en œuvre
+F08 (module `files`, `apps/api/src/modules/files/`) : `FileStorage` (Cloud Storage ou mémoire), détection du type réel, liens signés de 5 minutes ; documents d'équipement dans le module `equipment`.
+
 ## Conséquences
 - Terraform (`infra/modules/app/storage.tf`) : APIs `storage` et `iamcredentials`, bucket, droits de l'API, variable `FILES_BUCKET`. À appliquer par un humain **avant** de déployer F08.
 - Coût : stockage standard en région (environ 0,02 € par Go et par mois) et opérations ; négligeable au lancement.

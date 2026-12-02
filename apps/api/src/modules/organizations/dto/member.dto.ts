@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, Matches, MaxLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEmail,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 export class MemberDto {
   @ApiProperty({ format: 'uuid' }) user_id!: string;
@@ -52,4 +59,43 @@ export class InvitationDto {
   status!: string;
   @ApiProperty() expires_at!: string;
   @ApiProperty() created_at!: string;
+}
+
+/** Permissions d'un membre : rôle, délégations, et ce qu'on peut lui déléguer. */
+export class MemberPermissionsDto {
+  @ApiProperty({ format: 'uuid' }) user_id!: string;
+  @ApiProperty({ example: 'CUSTOMER_EMPLOYEE' }) role!: string;
+  @ApiProperty({ type: [String], example: ['equipment.read'] })
+  role_permissions!: string[];
+  @ApiProperty({
+    type: [String],
+    example: ['equipment.manage'],
+    description: 'Accordées en plus du rôle',
+  })
+  delegated_permissions!: string[];
+  @ApiProperty({ type: [String], description: 'Rôle et délégations réunis' })
+  effective_permissions!: string[];
+  @ApiProperty({
+    type: [String],
+    example: ['equipment.manage'],
+    description: 'Permissions qu’un propriétaire peut accorder à un membre',
+  })
+  delegable_permissions!: string[];
+}
+
+export class SetMemberPermissionsDto {
+  @ApiProperty({
+    type: [String],
+    example: ['equipment.manage'],
+    description:
+      'Ensemble complet des permissions déléguées au membre (vide : aucune)',
+  })
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @Matches(/^[a-z_]+\.[a-z_]+$/, {
+    each: true,
+    message: 'code de permission invalide',
+  })
+  delegated_permissions!: string[];
 }

@@ -84,7 +84,7 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 `id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`), qui possède **implicitement** toutes les permissions (garde de permissions) : aucun lien `role_permissions` n'est nécessaire pour lui. Rôles d'organisation (F04, catalogue provisoire R18) : `CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE` (`CUSTOMER`), `TECHNICIAN_OWNER`, `TECHNICIAN_MEMBER` (`TECHNICIAN`) ; leurs permissions sont dans `securite.md`.
 
 #### `permissions` (F03)
-`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`, `admin:audit.read` (F05), `admin:user.read`, `admin:user.suspend`, `admin:organization.read`, `admin:organization.suspend` (F06), `admin:catalog.manage` (F07) ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
+`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`, `admin:audit.read` (F05), `admin:user.read`, `admin:user.suspend`, `admin:organization.read`, `admin:organization.suspend` (F06), `admin:catalog.manage` (F07), `equipment.read`, `equipment.manage`, `library.manage` (F08) ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
 
 #### `role_permissions` (F03)
 Clé primaire composite (`role_id`, `permission_id`), `revoked_at` (nullable), `created_at`, `updated_at`. Une permission retirée d'un rôle garde sa ligne, datée par `revoked_at` (l'API n'a pas le droit `DELETE`) ; la remettre efface `revoked_at`. Mêmes droits, pas de RLS.
@@ -147,6 +147,50 @@ Données de référence communes, sans organisation : **pas de RLS**. Droits `ap
 #### `equipment_type_attributes`
 Clé primaire (`equipment_type_id`, `attribute_definition_id`), `is_required`, `position` (≥ 0), `removed_at` (retrait logique), `created_at`, `updated_at` ; index sur `attribute_definition_id`.
 
+### F08 (migration `f08_equipment`)
+Les tables d'organisation ci-dessous portent `organization_id`, ont la **RLS** (périmètre de l'organisation ; le détail des droits reste dans l'API) et des **clés étrangères composites** `(…_id, organization_id)` vers leur parent : une bibliothèque, un équipement, son historique et ses documents restent dans la même organisation. Pour cela, `establishments` et `organization_memberships` ont reçu une unicité `(id, organization_id)`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`, sauf `equipment_events` et `files` (`SELECT, INSERT` : ajout seul) ; jamais de `DELETE`.
+
+#### `equipment_brands`, `equipment_brand_types` (référence, sans RLS)
+`equipment_brands` : `id`, `name` (`citext`, unique, 1 à 100 caractères), `is_active`, `created_at`, `updated_at`. `equipment_brand_types` : clé primaire (`brand_id`, `equipment_type_id`), `removed_at` (retrait logique), `created_at`, `updated_at` ; types de produits proposés pour une marque. Données de départ : 73 marques courantes en France et 170 liens ; catalogue de départ : 8 sous-catégories et 38 types (Cuisson, Laverie, Boissons chaudes ; Réfrigération, Congélation, Chambres froides, Cellules et glace, Groupes frigorifiques).
+
+#### `organization_member_permissions`
+Permissions déléguées à un membre en plus de son rôle. Clé primaire (`membership_id`, `permission_id`), `organization_id` (clé composite vers `organization_memberships`), `granted_at`, `granted_by`, `revoked_at`, `revoked_by` (→ `users`), `created_at`, `updated_at`. Retrait logique ; `CHECK revoked_by ⇒ revoked_at`. Délégable aujourd'hui : `equipment.manage`.
+
+#### `libraries`
+`id`, `organization_id`, `establishment_id` (clé composite → `establishments`), `name` (`citext`, unique par établissement, 1 à 100 caractères), `created_by` → `users`, `created_at`, `updated_at`.
+
+#### `equipment`
+| Colonne | Type | Règles |
+|---|---|---|
+| `id`, `organization_id`, `library_id` | `uuid` | clé composite (`library_id`, `organization_id`) → `libraries` |
+| `thermal_class` | enum `thermal_class` | celle du type s'il y en a un (déclencheur `equipment_thermal_class_check`) |
+| `equipment_type_id` / `custom_type_name` | `uuid` → `equipment_types` / `varchar(150)` | exactement un des deux (`CHECK`) |
+| `name` | `varchar(150)` | nullable |
+| `brand_id` / `custom_brand_name` | `uuid` → `equipment_brands` / `varchar(100)` | au plus un des deux |
+| `model`, `serial_number` | `varchar(100)` | nullable |
+| `purchase_date`, `purchase_date_precision` | `date`, enum `date_precision` (`DAY`, `MONTH`, `YEAR`) | ensemble ou absents ; `MONTH` → le 1er ; `YEAR` → le 1er janvier (`CHECK`) |
+| `purchase_condition` | enum `purchase_condition` (`NEW`, `USED`) | nullable |
+| `warranty_status` | enum `yes_no_unknown` | défaut `UNKNOWN` |
+| `warranty_end_date` | `date` | seulement si `warranty_status = YES` (`CHECK`) |
+| `power_kw` | `numeric(8,2)` | nullable, > 0 |
+| `known_issues` | enum `yes_no_unknown` | défaut `UNKNOWN` |
+| `issue_frequency`, `replaced_parts` | enum `issue_frequency` (`ONCE`, `SEVERAL`, `FREQUENT`), `varchar(1000)` | seulement si `known_issues = YES` (`CHECK`) |
+| `description`, `location_in_establishment` | `varchar(2000)`, `varchar(200)` | nullable |
+| `attributes` | `jsonb` | objet ; vide pour un type saisi (`CHECK`) ; valeurs validées par le catalogue |
+| `archived_at` | `timestamptz` | archivage logique |
+| `version` | `integer` | ≥ 1, contrôle de concurrence |
+| `created_by` | `uuid` → `users` | |
+| `created_at`, `updated_at` | `timestamptz` | index (`organization_id`, `created_at` desc) |
+
+#### `equipment_events`
+`id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `event_type` (enum `equipment_event_type` : `CREATED`, `UPDATED`, `MOVED`, `ARCHIVED`, `RESTORED`, `DOCUMENT_ADDED`, `DOCUMENT_ARCHIVED`), `actor_user_id` (sans clé étrangère, comme l'audit), `details jsonb`, `occurred_at`, `created_at`, `updated_at`. Ajout seul.
+
+#### `files`
+`id`, `organization_id` → `organizations`, `storage_key` (unique : `org/<organisation>/<uuid>` dans le bucket privé, ADR 0008), `original_name` (`varchar(255)`, nettoyé), `mime_type`, `size_bytes` (1 octet à 10 Mo, `CHECK`), `sha256` (`CHECK` hexadécimal), `uploaded_by` → `users`, `scan_status` (enum `file_scan_status` : `NOT_SCANNED` par défaut, `CLEAN`, `INFECTED`), `created_at`, `updated_at`. Ajout seul.
+
+#### `equipment_documents`
+`id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `file_id` (clé composite → `files`, unique), `kind` (enum `equipment_document_kind` : `PHOTO`, `SERIAL_PLATE`, `WARRANTY`, `INVOICE`, `MANUAL`, `OTHER`), `title` (`varchar(150)`, nullable), `archived_at`, `created_by` → `users`, `created_at`, `updated_at`.
+
 ## Tables prévues
 
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
@@ -186,16 +230,11 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
 ### Catalogue (F07) — **créées**, voir « Tables actuelles »
 
-### Équipements (F08, F09, F19, F20)
-- `libraries` : `organization_id`, `establishment_id`, `name`.
-- `equipment` (fiche logique) : `library_id`, `equipment_type_id` (nullable si personnalisé), `custom_type_name`, `thermal_class`, `name`, `brand`, `model`, `description`, `attributes jsonb` (valeurs des caractéristiques dynamiques), `location_in_establishment`, `archived_at`, `version`.
-- `equipment_units` (unité physique) : `equipment_id`, `serial_number`, `purchase_date`, `installation_date`, `condition` (`NEW`, `USED_GOOD`, `USED_WORN`, `DEFECTIVE`), `notes`, `archived_at`.
-- `equipment_documents` (F09) : `equipment_id` ou `equipment_unit_id`, `kind` (`INVOICE`, `WARRANTY`, `PHOTO`, `MANUAL`, `OTHER`), `file_id` → `files`.
-- `equipment_events` (F09) : historique technique ; `equipment_unit_id`, `event_type`, `occurred_on` + `date_precision`, `description`, `source` (`DECLARED` par le restaurateur ou `VERIFIED` par une intervention de la plateforme), `intervention_id` (nullable).
+### Équipements et fichiers (F08) — **créées**, voir « Tables actuelles »
+Restent prévus :
+- `equipment_events` (F09) : colonnes `occurred_on` + `date_precision`, `description`, `source` (`DECLARED` par le restaurateur ou `VERIFIED` par une intervention), `intervention_id` (nullable), à ajouter pour l'historique déclaré.
 - `library_members` (F19) : partage ; `library_id`, `user_id` ou `organization_id`, `role` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`).
-
-### Fichiers (F09, F10)
-- `files` : `organization_id`, `storage_key` (nom aléatoire dans le bucket privé), `original_name`, `mime_type`, `size_bytes`, `sha256`, `uploaded_by`, `scan_status`.
+- `equipment_units` : **abandonnée** (R12 : une fiche = une machine physique).
 
 ### Techniciens (F10, F11)
 - `technician_profiles` : `organization_id` (organisation `TECHNICIAN`), `user_id`, `bio`, `verification_status` (`DRAFT`, `SUBMITTED`, `IN_REVIEW`, `ACCEPTED`, `REFUSED`, `SUSPENDED`), `is_available`.

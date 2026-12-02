@@ -77,8 +77,8 @@ Règles de dépendance :
 | `audit` | F05 | `payments` | F17 |
 | `admin` | F06 | `notifications` | F12 |
 | `catalog` | F07 | `scheduling` | F18, F21 |
-| `equipment` (bibliothèques, unités) | F08, F09 | `messaging` | F22 |
-| `files` | F09, F10 | `reviews` | F23 |
+| `equipment` (bibliothèques, équipements, documents, historique) | F08, F09 | `messaging` | F22 |
+| `files` (stockage Cloud Storage, ADR 0008) | F08, F10 | `reviews` | F23 |
 | `technicians` (profil, validation, zones) | F10, F11 | `disputes` | F24 |
 
 Un module n'est créé qu'avec la fonctionnalité qui en a besoin.

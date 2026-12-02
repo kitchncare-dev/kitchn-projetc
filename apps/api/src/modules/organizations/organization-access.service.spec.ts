@@ -31,11 +31,15 @@ function serviceWith(
   return new OrganizationAccessService(prisma, permissionsService);
 }
 
-const activeMembership = (org: object = organization) => ({
+const activeMembership = (
+  org: object = organization,
+  delegated: string[] = [],
+) => ({
   roleId: 'role-1',
   revokedAt: null,
   organization: org,
   role: { code: 'CUSTOMER_MANAGER' },
+  delegatedPermissions: delegated.map((code) => ({ permission: { code } })),
 });
 
 describe('OrganizationAccessService.require', () => {
@@ -155,5 +159,30 @@ describe('OrganizationAccessService.canAccessEstablishment', () => {
         'e',
       ),
     ).toBe(false);
+  });
+});
+
+describe('OrganizationAccessService : permissions déléguées', () => {
+  it('ajoute les permissions déléguées à celles du rôle, sans les compter comme permissions du rôle', async () => {
+    const service = serviceWith(
+      activeMembership(organization, ['equipment.manage']),
+      ['equipment.read'],
+    );
+    const access = await service.require('u', 'org-1', 'equipment.manage');
+    expect([...access.permissions].sort()).toEqual([
+      'equipment.manage',
+      'equipment.read',
+    ]);
+    expect([...access.rolePermissions]).toEqual(['equipment.read']);
+  });
+
+  it('refuse une permission ni donnée par le rôle ni déléguée', async () => {
+    await expect(
+      serviceWith(activeMembership(), ['equipment.read']).require(
+        'u',
+        'org-1',
+        'equipment.manage',
+      ),
+    ).rejects.toMatchObject({ status: 403 });
   });
 });

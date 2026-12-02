@@ -30,6 +30,10 @@ const DEFAULT_ERRORS: Record<number, ApiError> = {
     detail: 'Conflit avec l’état actuel de la ressource',
     code: 'conflict',
   },
+  [HttpStatus.PAYLOAD_TOO_LARGE]: {
+    detail: 'Requête ou fichier trop volumineux',
+    code: 'payload_too_large',
+  },
   [HttpStatus.UNPROCESSABLE_ENTITY]: {
     detail: 'Données invalides',
     code: 'validation_error',

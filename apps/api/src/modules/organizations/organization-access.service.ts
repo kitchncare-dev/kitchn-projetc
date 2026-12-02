@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
+import type { ScopeSource } from '../../core/auth/permissions.decorator.js';
 import type { Organization } from '../../generated/prisma/client.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 
@@ -9,24 +10,64 @@ export interface OrganizationAccess {
   organization: Organization;
   roleId: string;
   roleCode: string;
+  /** Permissions effectives : celles du rôle et celles déléguées au membre */
   permissions: Set<string>;
+  /** Permissions du rôle seul (on ne délègue que ce que son rôle donne) */
+  rolePermissions: Set<string>;
 }
 
+/**
+ * Permissions qu'un membre peut recevoir en plus de son rôle (R11, 2026-12-02) : par défaut seuls les propriétaires
+ * gèrent les équipements ; ils peuvent l'autoriser à d'autres membres.
+ */
+export const DELEGABLE_PERMISSIONS = ['equipment.manage'] as const;
+
+/** Permissions déléguées actives d'une appartenance (à inclure dans une requête Prisma). */
+export const ACTIVE_DELEGATIONS = {
+  delegatedPermissions: {
+    where: { revokedAt: null },
+    select: { permission: { select: { code: true } } },
+  },
+} as const;
+
+/** Union des permissions du rôle et des permissions déléguées, triée. */
+export function effectivePermissions(
+  rolePermissions: Iterable<string>,
+  delegations: { permission: { code: string } }[],
+): string[] {
+  return [
+    ...new Set([
+      ...rolePermissions,
+      ...delegations.map((link) => link.permission.code),
+    ]),
+  ].sort();
+}
+
+/** Messages « introuvable » de chaque ressource rattachée à une organisation. */
+const NOT_FOUND: Record<ScopeSource, [string, string]> = {
+  organization: ['Organisation introuvable', 'organization_not_found'],
+  establishment: ['Établissement introuvable', 'establishment_not_found'],
+  library: ['Bibliothèque introuvable', 'library_not_found'],
+  equipment: ['Équipement introuvable', 'equipment_not_found'],
+  equipment_document: ['Document introuvable', 'equipment_document_not_found'],
+};
+
 /** Ressource hors périmètre : 404, pour ne pas révéler son existence (docs/architecture/securite.md). */
-export const OUT_OF_SCOPE = (
-  kind: 'organization' | 'establishment' = 'organization',
-) =>
-  kind === 'organization'
-    ? new ApiException(
-        HttpStatus.NOT_FOUND,
-        'Organisation introuvable',
-        'organization_not_found',
-      )
-    : new ApiException(
-        HttpStatus.NOT_FOUND,
-        'Établissement introuvable',
-        'establishment_not_found',
-      );
+export const OUT_OF_SCOPE = (kind: ScopeSource = 'organization') =>
+  new ApiException(
+    HttpStatus.NOT_FOUND,
+    NOT_FOUND[kind][0],
+    NOT_FOUND[kind][1],
+  );
+
+/** Organisation (et établissement, s'il y en a un) d'une ressource désignée par une route. */
+export interface ResolvedScope {
+  organizationId: string;
+  establishmentId: string | null;
+}
+
+/** Trouve l'organisation d'une ressource (null : inexistante ou hors périmètre, la RLS la masquant). */
+export type ScopeResolver = (id: string) => Promise<ResolvedScope | null>;
 
 /** Format d'un identifiant (UUID). */
 export const UUID_PATTERN =
@@ -36,7 +77,8 @@ export const UUID_PATTERN =
 export const ESTABLISHMENT_ACCESS_ALL = 'establishment.access_all';
 
 /**
- * Contrôle de périmètre des organisations (F04) : appartenance active + permissions du rôle.
+ * Contrôle de périmètre des organisations (F04) : appartenance active + permissions du rôle et permissions
+ * déléguées au membre (F08).
  * Toute lecture ou écriture d'une donnée d'organisation passe par ici.
  */
 @Injectable()
@@ -54,7 +96,7 @@ export class OrganizationAccessService {
     const membership =
       await this.prisma.client.organizationMembership.findUnique({
         where: { organizationId_userId: { organizationId, userId } },
-        include: { organization: true, role: true },
+        include: { organization: true, role: true, ...ACTIVE_DELEGATIONS },
       });
     if (
       !membership ||
@@ -62,13 +104,17 @@ export class OrganizationAccessService {
       membership.organization.archivedAt
     )
       return null;
+    const rolePermissions = await this.permissions.getRolePermissionCodes(
+      membership.roleId,
+    );
     return {
       organization: membership.organization,
       roleId: membership.roleId,
       roleCode: membership.role.code,
       permissions: new Set(
-        await this.permissions.getRolePermissionCodes(membership.roleId),
+        effectivePermissions(rolePermissions, membership.delegatedPermissions),
       ),
+      rolePermissions: new Set(rolePermissions),
     };
   }
 
@@ -80,7 +126,7 @@ export class OrganizationAccessService {
     userId: string,
     organizationId: string,
     permission: string,
-    kind: 'organization' | 'establishment' = 'organization',
+    kind: ScopeSource = 'organization',
   ): Promise<OrganizationAccess> {
     const access = await this.resolve(userId, organizationId);
     if (!access) throw OUT_OF_SCOPE(kind);
@@ -118,6 +164,53 @@ export class OrganizationAccessService {
     return link !== null && link.revokedAt === null;
   }
 
+  /**
+   * Résolveurs des ressources rattachées (bibliothèque, équipement…), enregistrés par les modules qui les possèdent
+   * (le module organizations ne dépend pas d'eux : pas de dépendance circulaire).
+   */
+  private readonly resolvers = new Map<ScopeSource, ScopeResolver>();
+
+  registerScopeResolver(source: ScopeSource, resolver: ScopeResolver): void {
+    this.resolvers.set(source, resolver);
+  }
+
+  /** Organisation et établissement de la ressource désignée par une route, ou null (inexistante / hors périmètre). */
+  async resolveScope(
+    source: ScopeSource,
+    id: string,
+  ): Promise<ResolvedScope | null> {
+    if (source === 'organization')
+      return { organizationId: id, establishmentId: null };
+    if (source === 'establishment') {
+      const organizationId = await this.organizationOfEstablishment(id);
+      return organizationId ? { organizationId, establishmentId: id } : null;
+    }
+    const resolver = this.resolvers.get(source);
+    if (!resolver)
+      throw new Error(`Aucun résolveur de périmètre pour « ${source} ».`);
+    return resolver(id);
+  }
+
+  /**
+   * Établissements visibles par l'utilisateur dans l'organisation : null = tous (establishment.access_all),
+   * sinon ceux qui lui sont attribués.
+   */
+  async accessibleEstablishmentIds(
+    access: OrganizationAccess,
+    userId: string,
+  ): Promise<string[] | null> {
+    if (access.permissions.has(ESTABLISHMENT_ACCESS_ALL)) return null;
+    const links = await this.prisma.client.establishmentMembership.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        establishment: { organizationId: access.organization.id },
+      },
+      select: { establishmentId: true },
+    });
+    return links.map((link) => link.establishmentId);
+  }
+
   /** Organisation d'un établissement (pour les routes /v1/establishments/{id}), ou null. */
   async organizationOfEstablishment(
     establishmentId: string,
@@ -138,15 +231,16 @@ export class OrganizationAccessService {
     const memberships =
       await this.prisma.client.organizationMembership.findMany({
         where: { userId, revokedAt: null, organization: { archivedAt: null } },
-        include: { role: true },
+        include: { role: true, ...ACTIVE_DELEGATIONS },
         orderBy: { createdAt: 'asc' },
       });
     return Promise.all(
       memberships.map(async (membership) => ({
         organizationId: membership.organizationId,
         roles: [membership.role.code],
-        permissions: await this.permissions.getRolePermissionCodes(
-          membership.roleId,
+        permissions: effectivePermissions(
+          await this.permissions.getRolePermissionCodes(membership.roleId),
+          membership.delegatedPermissions,
         ),
       })),
     );

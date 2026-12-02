@@ -16,8 +16,8 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F05 | Journal d'audit | P0 | faite | F04 | F06, F10, F14, F15, F17, F24 | `F05-journal-audit.md` |
 | F06 | Back-office initial (MFA admin, utilisateurs, organisations, suspension) | P0 | faite (API ; écrans à faire) | F04, F05 | F07, F10, F24 | `F06-back-office.md` |
 | F07 | Catalogue Chaud / Froid et caractéristiques dynamiques | P0 | faite (API ; écrans à faire) | F06 | F08, F11 | `F07-catalogue.md` |
-| F08 | Bibliothèques, équipements et unités physiques | P1 | prévue | F04, F07 | F09, F13, F19, F20 | à rédiger |
-| F09 | Documents et historique des équipements (stockage de fichiers) | P1 | prévue | F08 | F10, F16, F20 | à rédiger |
+| F08 | Bibliothèques, équipements, photos et documents (une fiche = une machine) | P1 | faite (API ; écrans à faire) | F04, F07 | F09, F13, F19, F20 | `F08-bibliotheques-equipements.md` |
+| F09 | Historique déclaré des équipements (pannes et réparations passées) ; stockage des fichiers et documents faits avec F08 | P1 | prévue | F08 | F10, F16, F20 | à rédiger |
 | F10 | Inscription et validation des techniciens | P1 | prévue | F04, F05, F09 | F11, F14 | à rédiger |
 | F11 | Compétences, zones et disponibilités des techniciens (PostGIS) | P1 | prévue | F07, F10 | F14, F18, F21 | à rédiger |
 | F12 | Notifications essentielles (centre interne + email) | P1 | prévue | F02 | F13 à F17 | à rédiger |

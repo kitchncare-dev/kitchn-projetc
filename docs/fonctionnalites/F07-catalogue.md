@@ -53,8 +53,10 @@ Tables `equipment_categories`, `equipment_types`, `equipment_attribute_definitio
 - [x] Catalogue public : seulement les éléments actifs ; filtres par catégorie (sous-catégories comprises), classe thermique et nom.
 - [x] Désactivation sans suppression ; détail d'un type désactivé lisible ; gestion réservée et auditée.
 - [ ] Écrans du back-office.
-- [ ] Contenu initial du catalogue (sous-catégories, types, caractéristiques) saisi par l'administration.
+- [x] Catalogue de départ inséré avec F08 (8 sous-catégories, 38 types courants en CHR), modifiable par l'administration.
+- [ ] Caractéristiques des types (puissance, cuves, fluide…) à saisir par l'administration.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F08 : `equipment.equipment_type_id` (nullable pour un équipement personnalisé) → `equipment_types` ; `thermal_class` recopiée du type, ou choisie pour un équipement personnalisé ; `attributes jsonb` validé par `validateAttributeValues` avec `CatalogService.attributeSpecs` (importer `CatalogModule`). Les filtres « Chaud / Froid, catégorie » de `GET /v1/equipment` s'appuieront sur la classe thermique et l'arborescence des catégories.
 - F11 : compétences des techniciens sur `thermal_class` (et plus tard sur les catégories).
+- Marques (F08) : liste de référence et types de produits par marque, dans le même module, gérées avec `admin:catalog.manage`.

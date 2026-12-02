@@ -19,7 +19,14 @@ import type {
   UpdateOrganizationDto,
 } from './dto/organization.dto.js';
 import type { MemberDto } from './dto/member.dto.js';
-import { OrganizationAccessService } from './organization-access.service.js';
+import type { MemberPermissionsDto } from './dto/member.dto.js';
+import {
+  ACTIVE_DELEGATIONS,
+  DELEGABLE_PERMISSIONS,
+  effectivePermissions,
+  OrganizationAccessService,
+  type OrganizationAccess,
+} from './organization-access.service.js';
 
 /** Rôle donné au créateur d'une organisation, selon son type. */
 export const OWNER_ROLE: Record<Organization['type'], string> = {
@@ -147,7 +154,7 @@ export class OrganizationsService {
     const [memberships, total] = await Promise.all([
       this.prisma.client.organizationMembership.findMany({
         where,
-        include: { organization: true, role: true },
+        include: { organization: true, role: true, ...ACTIVE_DELEGATIONS },
         orderBy: { createdAt: 'asc' },
         ...page,
       }),
@@ -157,8 +164,9 @@ export class OrganizationsService {
       memberships.map(async (membership) => ({
         organization: membership.organization,
         role: membership.role.code,
-        permissions: await this.permissions.getRolePermissionCodes(
-          membership.roleId,
+        permissions: effectivePermissions(
+          await this.permissions.getRolePermissionCodes(membership.roleId),
+          membership.delegatedPermissions,
         ),
       })),
     );
@@ -381,6 +389,11 @@ export class OrganizationsService {
         },
         data: { revokedAt: now },
       });
+      // Les droits délégués tombent avec l'appartenance (non rendus si la personne revient)
+      await tx.organizationMemberPermission.updateMany({
+        where: { membershipId: membership.id, revokedAt: null },
+        data: { revokedAt: now, revokedById },
+      });
       await this.audit.record(
         {
           action: AuditAction.MemberRevoked,
@@ -393,6 +406,142 @@ export class OrganizationsService {
         tx,
       );
     });
+  }
+
+  /** Permissions d'un membre : celles de son rôle, celles qui lui sont déléguées, et celles qu'on peut lui déléguer. */
+  async getMemberPermissions(
+    organization: Organization,
+    userId: string,
+  ): Promise<MemberPermissionsDto> {
+    const membership =
+      await this.prisma.client.organizationMembership.findUnique({
+        where: {
+          organizationId_userId: { organizationId: organization.id, userId },
+        },
+        include: { role: true, ...ACTIVE_DELEGATIONS },
+      });
+    if (!membership || membership.revokedAt) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Membre introuvable',
+        'member_not_found',
+      );
+    }
+    const rolePermissions = await this.permissions.getRolePermissionCodes(
+      membership.roleId,
+    );
+    return {
+      user_id: userId,
+      role: membership.role.code,
+      role_permissions: rolePermissions,
+      delegated_permissions: membership.delegatedPermissions
+        .map((link) => link.permission.code)
+        .sort(),
+      effective_permissions: effectivePermissions(
+        rolePermissions,
+        membership.delegatedPermissions,
+      ),
+      delegable_permissions: [...DELEGABLE_PERMISSIONS],
+    };
+  }
+
+  /**
+   * Définit les permissions déléguées à un membre (ensemble complet). On ne délègue que des permissions
+   * délégables (422) que son propre rôle donne (403) : pas de délégation en cascade. Audité.
+   */
+  async setMemberPermissions(
+    access: OrganizationAccess,
+    userId: string,
+    codes: string[],
+    actorId: string,
+  ): Promise<MemberPermissionsDto> {
+    const wanted = [...new Set(codes)].sort();
+    const notDelegable = wanted.filter(
+      (code) => !(DELEGABLE_PERMISSIONS as readonly string[]).includes(code),
+    );
+    if (notDelegable.length > 0) {
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        `Permission non délégable : ${notDelegable.join(', ')}`,
+        'permission_not_delegable',
+      );
+    }
+    const before = await this.getMemberPermissions(access.organization, userId);
+    const added = wanted.filter(
+      (code) => !before.delegated_permissions.includes(code),
+    );
+    if (added.some((code) => !access.rolePermissions.has(code))) {
+      throw new ApiException(
+        HttpStatus.FORBIDDEN,
+        'On ne peut déléguer qu’une permission que son propre rôle donne',
+        'cannot_delegate_permission',
+      );
+    }
+    const permissions = await this.permissions.getPermissionsByCodes(wanted);
+    const now = new Date();
+    await this.prisma.client.$transaction(async (tx) => {
+      const membership = await this.getActiveMembership(
+        tx,
+        access.organization.id,
+        userId,
+      );
+      await tx.organizationMemberPermission.updateMany({
+        where: {
+          membershipId: membership.id,
+          revokedAt: null,
+          permissionId: {
+            notIn: permissions.map((permission) => permission.id),
+          },
+        },
+        data: { revokedAt: now, revokedById: actorId },
+      });
+      for (const permission of permissions) {
+        await tx.organizationMemberPermission.upsert({
+          where: {
+            membershipId_permissionId: {
+              membershipId: membership.id,
+              permissionId: permission.id,
+            },
+          },
+          create: {
+            membershipId: membership.id,
+            permissionId: permission.id,
+            organizationId: access.organization.id,
+            grantedById: actorId,
+          },
+          update: {},
+        });
+        // Délégation retirée puis redonnée : nouvelle attribution datée
+        await tx.organizationMemberPermission.updateMany({
+          where: {
+            membershipId: membership.id,
+            permissionId: permission.id,
+            revokedAt: { not: null },
+          },
+          data: {
+            revokedAt: null,
+            revokedById: null,
+            grantedAt: now,
+            grantedById: actorId,
+          },
+        });
+      }
+      if (before.delegated_permissions.join() !== wanted.join()) {
+        await this.audit.record(
+          {
+            action: AuditAction.MemberPermissionsUpdated,
+            resourceType: AuditResource.User,
+            resourceId: userId,
+            actorUserId: actorId,
+            organizationId: access.organization.id,
+            before: { delegated_permissions: before.delegated_permissions },
+            after: { delegated_permissions: wanted },
+          },
+          tx,
+        );
+      }
+    });
+    return this.getMemberPermissions(access.organization, userId);
   }
 
   /**

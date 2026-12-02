@@ -6,7 +6,10 @@ import {
   SetMetadata,
   UseGuards,
 } from '@nestjs/common';
-import { REQUIRED_ORGANIZATION_PERMISSION_KEY } from '../../core/auth/permissions.decorator.js';
+import {
+  REQUIRED_ORGANIZATION_PERMISSION_KEY,
+  type ScopeSource,
+} from '../../core/auth/permissions.decorator.js';
 import {
   OrganizationAccessGuard,
   type OrganizationRequest,
@@ -16,12 +19,13 @@ import type { OrganizationAccess } from './organization-access.service.js';
 /**
  * Route réservée aux membres d'une organisation ayant la permission donnée.
  * - source « organization » : le paramètre de route (défaut « id ») est l'organisation ;
- * - source « establishment » : c'est un établissement, dont l'accès est aussi vérifié.
+ * - source « establishment », « library », « equipment », « equipment_document » : une ressource rattachée,
+ *   dont l'organisation est retrouvée et l'établissement vérifié (résolveurs enregistrés par les modules).
  * Pose la métadonnée (lue par la garde globale) ET la garde qui fait la vérification : impossible d'oublier l'une.
  */
 export const RequireOrganizationPermission = (
   permission: string,
-  source: 'organization' | 'establishment' = 'organization',
+  source: ScopeSource = 'organization',
   param = 'id',
 ): MethodDecorator & ClassDecorator =>
   applyDecorators(
