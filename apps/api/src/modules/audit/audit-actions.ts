@@ -17,6 +17,14 @@ export const AuditAction = {
   MfaEnabled: 'auth.mfa_enabled',
   MfaFailed: 'auth.mfa_failed',
   MfaRecovered: 'auth.mfa_recovered',
+  /** Catalogue de référence (F07) */
+  CategoryCreated: 'equipment_category.created',
+  CategoryUpdated: 'equipment_category.updated',
+  EquipmentTypeCreated: 'equipment_type.created',
+  EquipmentTypeUpdated: 'equipment_type.updated',
+  EquipmentTypeAttributesUpdated: 'equipment_type.attributes_updated',
+  AttributeDefinitionCreated: 'attribute_definition.created',
+  AttributeDefinitionUpdated: 'attribute_definition.updated',
   /** Ensemble des permissions d'un rôle modifié */
   RolePermissionsUpdated: 'role.permissions_updated',
   /** Rôle plateforme attribué ou retiré à un compte */
@@ -40,6 +48,9 @@ export const AuditResource = {
   Organization: 'organization',
   Invitation: 'organization_invitation',
   Establishment: 'establishment',
+  Category: 'equipment_category',
+  EquipmentType: 'equipment_type',
+  AttributeDefinition: 'attribute_definition',
 } as const;
 
 export type AuditResourceType =

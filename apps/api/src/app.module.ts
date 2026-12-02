@@ -8,6 +8,7 @@ import { RequestContextMiddleware } from './core/database/request-context.js';
 import { HealthModule } from './health/health.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { LegalModule } from './modules/legal/legal.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
@@ -26,6 +27,7 @@ import { UsersModule } from './modules/users/users.module.js';
     OrganizationsModule,
     AuditModule,
     AdminModule,
+    CatalogModule,
   ],
 })
 export class AppModule implements NestModule {

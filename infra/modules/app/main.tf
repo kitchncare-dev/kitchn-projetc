@@ -228,6 +228,11 @@ resource "google_cloud_run_v2_service" "my_api" {
           }
         }
       }
+      # Bucket privé des fichiers (storage.tf, ADR 0008)
+      env {
+        name  = "FILES_BUCKET"
+        value = google_storage_bucket.files.name
+      }
       env {
         name = "MFA_ENCRYPTION_KEY"
         value_source {
@@ -255,6 +260,9 @@ resource "google_cloud_run_v2_service" "my_api" {
     google_secret_manager_secret_iam_member.runtime_reads_mfa,
     google_secret_manager_secret_version.jwt_secret,
     google_secret_manager_secret_version.mfa_encryption_key,
+    google_storage_bucket_iam_member.runtime_creates_files,
+    google_storage_bucket_iam_member.runtime_reads_files,
+    google_service_account_iam_member.runtime_signs_urls,
   ]
 }
 

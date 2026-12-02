@@ -429,3 +429,99 @@ model AuditLog {
   @@index([action])
   @@map("audit_logs")
 }
+
+// ---------------------------------------------------------------------------
+// F07 : catalogue de référence Chaud / Froid et caractéristiques dynamiques
+// Données de référence communes à toute la plateforme : pas d'organisation, pas de RLS.
+// Ajouter un type d'équipement = des lignes, jamais une migration. Désactivation, jamais de suppression.
+// ---------------------------------------------------------------------------
+
+enum ThermalClass {
+  HOT
+  COLD
+
+  @@map("thermal_class")
+}
+
+enum AttributeValueType {
+  TEXT
+  NUMBER
+  BOOLEAN
+  ENUM
+
+  @@map("attribute_value_type")
+}
+
+/// Catégorie du catalogue. Racines fixes (Chaud, Froid) créées par migration ; les sous-catégories
+/// héritent de la classe thermique de leur parent et ne changent pas de parent.
+model EquipmentCategory {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId     String?      @map("parent_id") @db.Uuid
+  thermalClass ThermalClass @map("thermal_class")
+  name         String       @db.Citext
+  position     Int          @default(0)
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent         EquipmentCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children       EquipmentCategory[] @relation("CategoryTree")
+  equipmentTypes EquipmentType[]
+
+  @@unique([parentId, name])
+  @@map("equipment_categories")
+}
+
+/// Type d'équipement prédéfini (four mixte, chambre froide positive…), rattaché à une catégorie.
+model EquipmentType {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  name        String   @db.Citext
+  description String?  @db.VarChar(1000)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category   EquipmentCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  attributes EquipmentTypeAttribute[]
+
+  @@unique([categoryId, name])
+  @@map("equipment_types")
+}
+
+/// Caractéristique dynamique (puissance, capacité…). Le code et le type de valeur ne changent jamais :
+/// les valeurs saisies sur les équipements (F08) y sont rattachées par le code.
+model EquipmentAttributeDefinition {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code          String             @unique @db.VarChar(50)
+  label         String             @db.VarChar(100)
+  valueType     AttributeValueType @map("value_type")
+  /// Unité affichée (kW, L, °C…), pour une valeur NUMBER
+  unit          String?            @db.VarChar(20)
+  /// Valeurs permises, pour une valeur ENUM (tableau de chaînes)
+  allowedValues Json?              @map("allowed_values")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  equipmentTypes EquipmentTypeAttribute[]
+
+  @@map("equipment_attribute_definitions")
+}
+
+/// Caractéristiques attendues pour un type, ordonnées. Retrait logique (removed_at) : pas de DELETE.
+model EquipmentTypeAttribute {
+  equipmentTypeId       String    @map("equipment_type_id") @db.Uuid
+  attributeDefinitionId String    @map("attribute_definition_id") @db.Uuid
+  isRequired            Boolean   @default(false) @map("is_required")
+  position              Int       @default(0)
+  removedAt             DateTime? @map("removed_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  equipmentType       EquipmentType                @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+  attributeDefinition EquipmentAttributeDefinition @relation(fields: [attributeDefinitionId], references: [id], onDelete: Restrict)
+
+  @@id([equipmentTypeId, attributeDefinitionId])
+  @@index([attributeDefinitionId])
+  @@map("equipment_type_attributes")
+}

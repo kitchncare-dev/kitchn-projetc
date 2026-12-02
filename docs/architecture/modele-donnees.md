@@ -84,7 +84,7 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 `id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`), qui possède **implicitement** toutes les permissions (garde de permissions) : aucun lien `role_permissions` n'est nécessaire pour lui. Rôles d'organisation (F04, catalogue provisoire R18) : `CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE` (`CUSTOMER`), `TECHNICIAN_OWNER`, `TECHNICIAN_MEMBER` (`TECHNICIAN`) ; leurs permissions sont dans `securite.md`.
 
 #### `permissions` (F03)
-`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`, `admin:audit.read` (F05), `admin:user.read`, `admin:user.suspend`, `admin:organization.read`, `admin:organization.suspend` (F06) ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
+`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`, `admin:audit.read` (F05), `admin:user.read`, `admin:user.suspend`, `admin:organization.read`, `admin:organization.suspend` (F06), `admin:catalog.manage` (F07) ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
 
 #### `role_permissions` (F03)
 Clé primaire composite (`role_id`, `permission_id`), `revoked_at` (nullable), `created_at`, `updated_at`. Une permission retirée d'un rôle garde sa ligne, datée par `revoked_at` (l'API n'a pas le droit `DELETE`) ; la remettre efface `revoked_at`. Mêmes droits, pas de RLS.
@@ -132,6 +132,21 @@ Clé primaire (`establishment_id`, `user_id`), `granted_by`, `revoked_at`, `crea
 
 Sans clé étrangère : une ligne du journal ne bloque ni ne suit aucune autre table. Droits `app_runtime` : `INSERT, SELECT` seulement (ajout seul). **RLS** : lecture si `app.has_platform_permission('admin:audit.read')` (fonction `SECURITY DEFINER` : rôle plateforme actif `SUPER_ADMIN`, ou rôle ayant la permission) ; insertion ouverte à l'API.
 
+### F07 (migration `f07_catalog`)
+Données de référence communes, sans organisation : **pas de RLS**. Droits `app_runtime` : `SELECT, INSERT, UPDATE` (désactivation et retrait logique, jamais de `DELETE`). Ajouter un type d'équipement = des lignes, jamais une migration.
+
+#### `equipment_categories`
+`id`, `parent_id` (→ `equipment_categories`, nullable pour les racines), `thermal_class` (enum `thermal_class` : `HOT`, `COLD`), `name` (`citext`, 1 à 100 caractères, unique avec `parent_id`), `position` (≥ 0), `is_active`, `created_at`, `updated_at`. Racines « Chaud » et « Froid » insérées par la migration. Déclencheur `equipment_categories_tree_check` : une sous-catégorie a la classe thermique de son parent ; ni le parent ni la classe ne changent.
+
+#### `equipment_types`
+`id`, `category_id` → `equipment_categories`, `name` (`citext`, 1 à 150 caractères, unique avec `category_id`), `description` (`varchar(1000)`, nullable), `is_active`, `created_at`, `updated_at`.
+
+#### `equipment_attribute_definitions`
+`id`, `code` (`varchar(50)`, unique, `CHECK ^[a-z][a-z0-9_]{1,49}$`), `label` (`varchar(100)`), `value_type` (enum `attribute_value_type` : `TEXT`, `NUMBER`, `BOOLEAN`, `ENUM`), `unit` (`varchar(20)`, `CHECK` : seulement pour `NUMBER`), `allowed_values` (`jsonb`, `CHECK` : tableau non vide pour `ENUM`, absent sinon), `created_at`, `updated_at`.
+
+#### `equipment_type_attributes`
+Clé primaire (`equipment_type_id`, `attribute_definition_id`), `is_required`, `position` (≥ 0), `removed_at` (retrait logique), `created_at`, `updated_at` ; index sur `attribute_definition_id`.
+
 ## Tables prévues
 
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
@@ -169,13 +184,7 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
 ### Audit (F05) — **créée**, voir « Tables actuelles »
 
-### Catalogue (F07)
-- `equipment_categories` : `parent_id` (nullable), `thermal_class` (`HOT`, `COLD`), `name`, `position`.
-- `equipment_types` : `category_id`, `name`, `is_active`.
-- `equipment_attribute_definitions` : `code`, `label`, `value_type` (`TEXT`, `NUMBER`, `BOOLEAN`, `ENUM`), `unit`, `allowed_values jsonb`.
-- `equipment_type_attributes` : (`equipment_type_id`, `attribute_definition_id`), `is_required`, `position`.
-
-Ajouter un type d'équipement = des lignes, jamais une migration.
+### Catalogue (F07) — **créées**, voir « Tables actuelles »
 
 ### Équipements (F08, F09, F19, F20)
 - `libraries` : `organization_id`, `establishment_id`, `name`.
