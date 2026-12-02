@@ -32,13 +32,21 @@ export class TokenService {
     return { sub: payload.sub, sid: payload.sid };
   }
 
-  /** Nouveau refresh token : 32 octets aléatoires. */
-  generateRefreshToken(): string {
+  /** Jeton opaque : 32 octets aléatoires (refresh token, réinitialisation du mot de passe…). */
+  generateOpaqueToken(): string {
     return randomBytes(32).toString('base64url');
   }
 
   /** Empreinte stockée en base (le jeton est aléatoire et long : un hachage rapide suffit). */
-  hashRefreshToken(token: string): string {
+  hashOpaqueToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
+  }
+
+  generateRefreshToken(): string {
+    return this.generateOpaqueToken();
+  }
+
+  hashRefreshToken(token: string): string {
+    return this.hashOpaqueToken(token);
   }
 }

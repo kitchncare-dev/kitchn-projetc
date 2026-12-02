@@ -3,32 +3,43 @@ import {
   ExecutionContext,
   HttpStatus,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { AuthenticatedRequest } from '../../core/auth/auth-context.js';
+import {
+  AUTHENTICATED_ONLY_KEY,
+  REQUIRED_PERMISSION_KEY,
+} from '../../core/auth/permissions.decorator.js';
 import { IS_PUBLIC_KEY } from '../../core/auth/public.decorator.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
+import { PermissionsService } from '../permissions/permissions.service.js';
 import { AuthService } from './auth.service.js';
 import { TokenService } from './token.service.js';
 
 /**
- * Garde globale : toute route exige un access token valide d'une session active, sauf @Public().
- * La session et le statut du compte sont relus en base à chaque requête (révocation immédiate).
+ * Garde globale :
+ * 1. @Public() : accès libre ;
+ * 2. sinon, access token valide d'une session active (session et statut du compte relus en base) ;
+ * 3. puis @RequirePermission(code) : permission plateforme exigée (SUPER_ADMIN les a toutes),
+ *    ou @AuthenticatedOnly() : tout utilisateur connecté.
+ * Une route qui ne déclare rien est refusée (erreur de développement, signalée dans les journaux).
  */
 @Injectable()
 export class AccessTokenGuard implements CanActivate {
+  private readonly logger = new Logger(AccessTokenGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly tokens: TokenService,
     private readonly auth: AuthService,
+    private readonly permissions: PermissionsService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
+    const targets = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets))
+      return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const [scheme, token] = (request.headers.authorization ?? '').split(' ');
@@ -58,6 +69,32 @@ export class AccessTokenGuard implements CanActivate {
       );
     }
     request.auth = { userId: payload.sub, sessionId: payload.sid };
-    return true;
+
+    const permission = this.reflector.getAllAndOverride<string | undefined>(
+      REQUIRED_PERMISSION_KEY,
+      targets,
+    );
+    if (permission) {
+      if (
+        !(await this.permissions.hasPlatformPermission(payload.sub, permission))
+      ) {
+        throw new ApiException(
+          HttpStatus.FORBIDDEN,
+          'Accès interdit',
+          'forbidden',
+        );
+      }
+      return true;
+    }
+    if (
+      this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_ONLY_KEY, targets)
+    )
+      return true;
+
+    this.logger.error(
+      `Route sans déclaration d'accès : ${context.getClass().name}.${context.getHandler().name} ` +
+        '(ajouter @Public(), @AuthenticatedOnly() ou @RequirePermission(...))',
+    );
+    throw new ApiException(HttpStatus.FORBIDDEN, 'Accès interdit', 'forbidden');
   }
 }

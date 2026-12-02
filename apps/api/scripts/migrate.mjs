@@ -10,35 +10,13 @@
 import { spawnSync } from 'node:child_process';
 import net from 'node:net';
 import { join } from 'node:path';
-import pg from 'pg';
+import { databaseUrl, ownerClient } from './owner-connection.mjs';
 
-const SCHEMA = 'app';
 // Le réseau du conteneur (Direct VPC egress) peut ne pas être prêt dès le démarrage :
 // on attend que le port de la base réponde, jusqu'à TCP_ATTEMPTS × TCP_DELAY_MS.
 const TCP_ATTEMPTS = 12;
 const TCP_DELAY_MS = 5000;
 const TCP_TIMEOUT_MS = 5000;
-
-function databaseUrl() {
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
-  const host = process.env.DB_HOST;
-  if (!host)
-    throw new Error(
-      'DB_HOST (ou DATABASE_URL) doit être défini pour lancer les migrations.',
-    );
-  const url = new URL('postgresql://localhost');
-  url.hostname = host;
-  url.port = process.env.DB_PORT ?? '5432';
-  url.username = process.env.DB_USER ?? 'app';
-  url.password = process.env.DB_PASSWORD ?? '';
-  url.pathname = `/${process.env.DB_NAME ?? 'app'}`;
-  url.searchParams.set('schema', SCHEMA);
-  // Cloud SQL impose TLS (ssl_mode ENCRYPTED_ONLY) ; connexion sur le réseau privé.
-  url.searchParams.set('sslmode', 'require');
-  // Délai de connexion de Prisma (5 s par défaut) allongé pour le premier accès réseau.
-  url.searchParams.set('connect_timeout', '20');
-  return url.toString();
-}
 
 /** Tente une connexion TCP au port de la base ; résout le message d'erreur, ou null si le port répond. */
 function probeTcp(host, port) {
@@ -107,19 +85,8 @@ async function grantRuntimeRole(url) {
     );
     return;
   }
-  const parsed = new URL(url);
-  const client = new pg.Client({
-    host: parsed.hostname,
-    port: Number(parsed.port || 5432),
-    user: decodeURIComponent(parsed.username),
-    password: decodeURIComponent(parsed.password),
-    database: parsed.pathname.slice(1),
-    // Réseau privé + TLS imposé par Cloud SQL ; le certificat du serveur n'est pas vérifié.
-    ssl:
-      parsed.searchParams.get('sslmode') === 'require'
-        ? { rejectUnauthorized: false }
-        : undefined,
-  });
+  const client = ownerClient(url);
+
   await client.connect();
   try {
     const { rowCount } = await client.query(

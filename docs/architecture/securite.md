@@ -21,7 +21,15 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 ### Permissions
 - Nommées `<ressource>.<action>` en anglais : `request.read`, `request.update_status`, `quote.approve`, `payment.refund`, `technician.verify`, `library.share`, `equipment.update`.
 - Déclarées dans le code (une constante par permission) et en base (`permissions`, `role_permissions`) par migration de données.
-- Chaque route déclare sa permission par un décorateur (`@RequirePermission('quote.approve')`) vérifié par un *guard* NestJS global ; une route sans décorateur est refusée par défaut, sauf si elle est marquée `@Public()` (routes publiques listées dans `api.md`).
+- Chaque route déclare son accès par un décorateur, vérifié par la garde globale du module `auth` :
+  - `@Public()` : sans authentification ;
+  - `@AuthenticatedOnly()` : tout utilisateur connecté, sur ses propres données (« connecté » dans `routes.md`) ;
+  - `@RequirePermission('quote.approve')` : permission exigée (aujourd'hui permissions **plateforme** ; les permissions par organisation arrivent avec F04).
+  Une route sans aucun de ces décorateurs est **refusée** (403) et signalée dans les journaux.
+- `SUPER_ADMIN` possède implicitement toutes les permissions plateforme ; son ensemble de permissions ne se modifie pas.
+- **Premier super-administrateur** : aucun compte n'a de rôle au départ. L'humain l'attribue une fois par environnement, avec la même image que l'API, dans le Job de migration (seul à joindre la base) :
+  `gcloud run jobs execute my-api-migrate --region europe-west9 --wait --args=scripts/grant-role.mjs,<email>,SUPER_ADMIN`.
+  Les rôles suivants s'attribuent par `POST /v1/admin/users/{id}/roles`. Le dernier `SUPER_ADMIN` actif ne peut pas être retiré, et un administrateur ne retire pas ses propres rôles.
 - Masquer un bouton côté front n'est **jamais** une protection.
 
 ### Isolation des organisations

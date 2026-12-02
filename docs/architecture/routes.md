@@ -9,7 +9,7 @@ Conventions (nommage, `/v1`, actions métier en `POST /{id}/<verbe>`, erreurs, p
 |---|---|---|
 | **F** | `F02`… | Fonctionnalité qui livre la route (`../fonctionnalites/carte.md`) |
 | **Accès** | `public` | Sans authentification |
-| | `connecté` | Tout utilisateur authentifié, sur ses propres données |
+| | `connecté` | Tout utilisateur authentifié, sur ses propres données (`@AuthenticatedOnly()`) |
 | | `request.read`… | Permission exigée (`securite.md`), en plus du contrôle de périmètre |
 | | `admin:<permission>` | Route du back-office, réservée aux rôles plateforme ayant la permission |
 | | `interne` | Appelée uniquement par la plateforme (tâches planifiées, Cloud Tasks), authentifiée par un compte de service, jamais exposée au front |
@@ -41,8 +41,8 @@ Règles de mise à jour :
 | F02 | DELETE | `/v1/auth/sessions/{id}` | Révoquer une session précise | connecté | OK | Yes |
 | F02 | POST | `/v1/auth/email-verification/request` | Renvoyer l'e-mail de vérification | connecté | TODO | TODO |
 | F02 | POST | `/v1/auth/email-verification/confirm` | Confirmer l'adresse e-mail (jeton reçu par e-mail) | public | TODO | TODO |
-| F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe | public | TODO | TODO |
-| F02 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe (jeton reçu par e-mail) | public | TODO | TODO |
+| F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe (réponse identique si le compte n'existe pas ; envoi de l'e-mail à brancher) | public | OK | Yes |
+| F02 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe (jeton reçu par e-mail) | public | OK | Yes |
 | F02 | POST | `/v1/me/password` | Changer son mot de passe (ancien mot de passe exigé) | connecté | OK | Yes |
 | F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) | connecté | OK | Yes |
 | F02 | PATCH | `/v1/me` | Modifier son profil (nom, téléphone) | connecté | OK | Yes |
@@ -50,11 +50,11 @@ Règles de mise à jour :
 | F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | OK | Yes |
 | **F03 Rôles, permissions et périmètre** | | | | | | |
 | F03 | GET | `/v1/me/permissions` | Permissions effectives de l'utilisateur, par organisation (`{platform:{roles,permissions}, organizations:[]}`, `organizations` vide jusqu'à F04) | connecté | OK | Yes |
-| F03 | GET | `/v1/admin/roles` | Lister les rôles et leurs permissions | admin:role.read | OK | TODO |
-| F03 | GET | `/v1/admin/permissions` | Lister les permissions | admin:role.read | OK | TODO |
-| F03 | PUT | `/v1/admin/roles/{id}/permissions` | Définir les permissions d'un rôle (audité) | admin:role.update | OK | TODO |
-| F03 | POST | `/v1/admin/users/{id}/roles` | Donner un rôle plateforme à un utilisateur (audité) | admin:role.assign | OK | TODO |
-| F03 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | Retirer un rôle plateforme (audité) | admin:role.assign | OK | TODO |
+| F03 | GET | `/v1/admin/roles` | Lister les rôles et leurs permissions | admin:role.read | OK | Yes |
+| F03 | GET | `/v1/admin/permissions` | Lister les permissions | admin:role.read | OK | Yes |
+| F03 | PUT | `/v1/admin/roles/{id}/permissions` | Définir les permissions d'un rôle (auteur et date conservés ; journal d'audit avec F05) | admin:role.update | OK | Yes |
+| F03 | POST | `/v1/admin/users/{id}/roles` | Donner un rôle plateforme à un utilisateur (auteur et date conservés ; journal d'audit avec F05) | admin:role.assign | OK | Yes |
+| F03 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | Retirer un rôle plateforme (auteur et date conservés ; journal d'audit avec F05) | admin:role.assign | OK | Yes |
 | **F04 Organisations, établissements et membres** | | | | | | |
 | F04 | POST | `/v1/organizations` | Créer une organisation (cliente ou technicienne), le créateur en devient propriétaire | connecté | TODO | TODO |
 | F04 | GET | `/v1/me/organizations` | Ses organisations et son rôle dans chacune | connecté | TODO | TODO |

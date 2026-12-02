@@ -39,3 +39,69 @@ describe('PermissionsService', () => {
     });
   });
 });
+
+describe('PermissionsService.hasPlatformPermission', () => {
+  it('accorde la permission quand un rôle actif la contient', async () => {
+    const service = serviceWith([
+      {
+        role: {
+          code: 'SUPPORT',
+          permissions: [{ permission: { code: 'admin:user.read' } }],
+        },
+      },
+    ]);
+    expect(
+      await service.hasPlatformPermission('user-1', 'admin:user.read'),
+    ).toBe(true);
+    expect(
+      await service.hasPlatformPermission('user-1', 'admin:role.assign'),
+    ).toBe(false);
+  });
+
+  it('accorde toutes les permissions à SUPER_ADMIN', async () => {
+    const service = serviceWith([
+      { role: { code: 'SUPER_ADMIN', permissions: [] } },
+    ]);
+    expect(await service.hasPlatformPermission('user-1', 'nimporte:quoi')).toBe(
+      true,
+    );
+  });
+
+  it('refuse sans rôle', async () => {
+    expect(
+      await serviceWith([]).hasPlatformPermission('user-1', 'admin:role.read'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService.revokePlatformRole', () => {
+  it('refuse de retirer le dernier super-administrateur actif', async () => {
+    const tx = {
+      userRole: { count: vi.fn().mockResolvedValue(0), updateMany: vi.fn() },
+    };
+    const prisma = {
+      client: {
+        role: {
+          findUnique: vi
+            .fn()
+            .mockResolvedValue({
+              id: 'role-sa',
+              code: 'SUPER_ADMIN',
+              scope: 'PLATFORM',
+            }),
+        },
+        $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+      },
+    } as unknown as PrismaService;
+    await expect(
+      new PermissionsService(prisma).revokePlatformRole(
+        'user-1',
+        'role-sa',
+        'admin-1',
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'last_super_admin' },
+    });
+    expect(tx.userRole.updateMany).not.toHaveBeenCalled();
+  });
+});

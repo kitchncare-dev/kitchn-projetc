@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -20,9 +21,15 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
+import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import { Public } from '../../core/auth/public.decorator.js';
 import { AuthThrottlerGuard } from './auth-throttler.guard.js';
 import { AuthService, type ClientInfo } from './auth.service.js';
+import {
+  ConfirmPasswordResetDto,
+  RequestPasswordResetDto,
+} from './dto/password-reset.dto.js';
+import { PasswordResetService } from './password-reset.service.js';
 import {
   AuthResponseDto,
   SessionDto,
@@ -40,7 +47,10 @@ function clientInfo(userAgent: string | undefined): ClientInfo {
 @ApiTags('authentification')
 @Controller('v1')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
+  ) {}
 
   @Public()
   @UseGuards(AuthThrottlerGuard)
@@ -87,6 +97,33 @@ export class AuthController {
     return this.auth.refresh(body.refresh_token, clientInfo(userAgent));
   }
 
+  @Public()
+  @UseGuards(AuthThrottlerGuard)
+  @Post('auth/password-reset/request')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Demander un lien de réinitialisation du mot de passe',
+    description:
+      'Réponse identique que le compte existe ou non. Lien valable 30 minutes, envoyé par e-mail.',
+  })
+  @ApiAcceptedResponse()
+  requestPasswordReset(@Body() body: RequestPasswordResetDto): Promise<void> {
+    return this.passwordReset.request(body.email);
+  }
+
+  @Public()
+  @Post('auth/password-reset/confirm')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Définir un nouveau mot de passe avec le jeton reçu (ferme toutes les sessions)',
+  })
+  @ApiNoContentResponse()
+  confirmPasswordReset(@Body() body: ConfirmPasswordResetDto): Promise<void> {
+    return this.passwordReset.confirm(body.token, body.new_password);
+  }
+
+  @AuthenticatedOnly()
   @Post('auth/logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
@@ -96,6 +133,7 @@ export class AuthController {
     return this.auth.logout(auth);
   }
 
+  @AuthenticatedOnly()
   @Post('auth/logout-all')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
@@ -105,6 +143,7 @@ export class AuthController {
     return this.auth.logoutAll(auth.userId);
   }
 
+  @AuthenticatedOnly()
   @Get('auth/sessions')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Lister ses sessions actives' })
@@ -113,6 +152,7 @@ export class AuthController {
     return this.auth.listSessions(auth);
   }
 
+  @AuthenticatedOnly()
   @Delete('auth/sessions/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
@@ -126,6 +166,7 @@ export class AuthController {
   }
 
   @UseGuards(AuthThrottlerGuard)
+  @AuthenticatedOnly()
   @Post('me/password')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()

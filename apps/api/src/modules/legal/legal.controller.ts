@@ -14,6 +14,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
+import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import { Public } from '../../core/auth/public.decorator.js';
 import { AcceptLegalDocumentsDto } from './dto/accept-legal-documents.dto.js';
 import { LegalDocumentDto } from './dto/legal-document.dto.js';
@@ -37,6 +38,7 @@ export class LegalController {
     );
   }
 
+  @AuthenticatedOnly()
   @Post('me/legal-acceptances')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()

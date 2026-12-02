@@ -6,13 +6,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
+import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import { LegalService } from '../legal/legal.service.js';
-import { MyPermissionsDto } from '../permissions/dto/my-permissions.dto.js';
-import { PermissionsService } from '../permissions/permissions.service.js';
 import { MeDto, UserDto } from './dto/user.dto.js';
 import { UpdateMeDto } from './dto/update-me.dto.js';
 import { UsersService } from './users.service.js';
 
+@AuthenticatedOnly()
 @ApiTags('profil')
 @ApiBearerAuth()
 @Controller('v1/me')
@@ -20,7 +20,6 @@ export class MeController {
   constructor(
     private readonly users: UsersService,
     private readonly legal: LegalService,
-    private readonly permissions: PermissionsService,
   ) {}
 
   @Get()
@@ -31,18 +30,6 @@ export class MeController {
     return Object.assign(UserDto.from(user), {
       pending_legal_document_ids: await this.legal.pendingDocumentIds(user.id),
     });
-  }
-
-  @Get('permissions')
-  @ApiOperation({ summary: 'Ses rôles et permissions effectives' })
-  @ApiOkResponse({ type: MyPermissionsDto })
-  async myPermissions(
-    @CurrentAuth() auth: AuthContext,
-  ): Promise<MyPermissionsDto> {
-    return {
-      platform: await this.permissions.getEffectiveForUser(auth.userId),
-      organizations: [],
-    };
   }
 
   @Patch()
