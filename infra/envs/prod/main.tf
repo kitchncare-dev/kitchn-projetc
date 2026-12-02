@@ -49,3 +49,6 @@ output "api_url" {
 output "web_url" {
   value = module.app.web_url
 }
+output "files_bucket" {
+  value = module.app.files_bucket
+}
