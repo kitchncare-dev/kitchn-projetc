@@ -25,7 +25,7 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 
 1. **`produit/` est réservé à l'humain.** Les agents n'ont pas le droit d'y écrire (bloqué dans `.claude/settings.json`). S'ils constatent une incohérence, ils la signalent dans la PR.
 2. **Une PR qui change le comportement met à jour la doc dans la même PR** : fiche de la fonctionnalité (statut, routes, données), `carte.md` (statut), `architecture/routes.md` (colonnes Schéma et Implémentée), `modele-donnees.md` si le schéma change, `api.md` si une convention change. Dans le pipeline des agents, **c'est le reviewer qui fait cette mise à jour, une fois le code validé**.
-3. La relecture officielle de la PR vérifie que la doc est à jour et cohérente avec le code.
+3. Le reviewer documente ce que le code fait réellement, après l'avoir vérifié dans le code et les migrations ; l'humain qui fusionne la PR contrôle la doc avec le reste.
 4. Les fiches suivent **toujours** le modèle `fonctionnalites/_modele.md`.
 5. Une information n'est écrite qu'à un seul endroit : les autres fichiers y font référence par un lien.
 6. Statuts possibles d'une fonctionnalité : `prévue`, `en cours`, `faite`, `abandonnée`.

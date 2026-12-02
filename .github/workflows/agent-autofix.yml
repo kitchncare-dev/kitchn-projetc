@@ -2,12 +2,13 @@ name: agent-autofix
 
 # Correction automatique des PR des agents (branches ai/*), sans intervention humaine :
 #
-#   - quand « ci » ou « agent-review » échoue sur le DERNIER commit d'une PR ai/* ouverte,
-#     ce workflow pose le label « ai-fix » => « agent-fix » corrige, avec les journaux d'erreur de la CI
-#     et la dernière relecture IA, puis pousse => la CI et la relecture repartent ;
+#   - quand « ci » échoue sur le DERNIER commit d'une PR ai/* ouverte, ce workflow pose le label « ai-fix »
+#     => « agent-fix » corrige avec les journaux d'erreur de la CI, fait relire (relecture IA du pipeline),
+#     puis pousse => la CI repart ;
 #   - une seule correction automatique par PR (MAX_AUTOFIX) : au deuxième échec, il prévient l'humain
 #     (commentaire, label « ai-needs-human », Telegram) et ne relance plus rien ;
-#   - plusieurs échecs sur le même commit (CI et relecture) ne déclenchent qu'une seule action.
+#   - un même commit ne déclenche qu'une seule action (relance manuelle de la CI comprise).
+# La relecture IA à la demande (« agent-review », label ai-review) ne déclenche pas de correction automatique.
 #
 # Le label est posé avec le jeton de l'application « kitchn-agents » : une action faite avec le jeton
 # par défaut (GITHUB_TOKEN) ne déclencherait pas « agent-fix ».
@@ -16,7 +17,7 @@ name: agent-autofix
 
 on:
   workflow_run:
-    workflows: [ci, agent-review]
+    workflows: [ci]
     types: [completed]
 
 permissions:
@@ -93,7 +94,7 @@ jobs:
             echo "<!-- ai-autofix sha=$HEAD_SHA action=fix -->"
             echo "🛠 **« $FAILED » a échoué** sur le commit \`${HEAD_SHA:0:7}\` ([exécution]($FAILED_URL)) : correction automatique lancée ($N / $MAX_AUTOFIX)."
             echo
-            echo "Les agents reçoivent les journaux d'erreur de la CI et la dernière relecture IA. Si une vérification échoue encore après cette correction, une intervention humaine sera demandée."
+            echo "Les agents reçoivent les journaux d'erreur de la CI ; leur correction est relue par la relecture IA du pipeline. Si la CI échoue encore après cette correction, une intervention humaine sera demandée."
           } > "$RUNNER_TEMP/comment.md"
           gh pr comment "$NUMBER" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
 

@@ -1,0 +1,59 @@
+name: security-scan
+
+# Recherche de secrets dans TOUT l'historique git (Gitleaks), une fois par semaine et à la demande.
+# Les secrets sont aussi contrôlés à chaque PR (ci-security, fichiers actuels) et à chaque publication
+# des agents (commits de l'agent) ; ce scan rattrape un secret passé dans un ancien commit.
+# Les faux positifs vérifiés par un humain sont déclarés dans .gitleaksignore (décision humaine).
+#
+# Sécurité : pas d'« environment: », aucun accès Google Cloud ; le rapport est masqué (--redact).
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # lundi 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Gitleaks sur tout l'historique
+        id: gitleaks
+        run: |
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
+            ghcr.io/gitleaks/gitleaks:latest \
+            git --redact --no-banner --exit-code 1 \
+            --report-format json --report-path /repo/.gitleaks-report.json /repo
+          CODE=$?
+          set -e
+          COUNT=$(jq 'length' .gitleaks-report.json 2>/dev/null || echo 0)
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Gitleaks (historique complet) : $COUNT résultat(s)"
+            jq -r '.[] | "- `\(.File):\(.StartLine)` règle `\(.RuleID)`, commit `\(.Commit[0:7])`"' .gitleaks-report.json 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Code 1 = secrets trouvés ; autre code non nul = erreur de l'outil
+          if [ "$CODE" -ne 0 ] && [ "$CODE" -ne 1 ]; then exit "$CODE"; fi
+
+      - name: Notification Telegram
+        if: always() && steps.gitleaks.outputs.count != '0'
+        uses: kitchncare-dev/kitchn-projetc/.github/actions/telegram-notify@dev
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          text: "⛔ Scan de sécurité hebdomadaire : ${{ steps.gitleaks.outputs.count || 'erreur,' }} secret(s) potentiel(s) dans l'historique git. Vérifie, révoque d'abord, puis nettoie."
+          buttons: '[[{"text":"Voir le rapport","url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}]]'
+
+      - name: Résultat
+        run: |
+          [ "${{ steps.gitleaks.outputs.count }}" = "0" ] || { echo "::error::Secrets potentiels dans l'historique : voir le résumé."; exit 1; }

@@ -62,7 +62,7 @@ Tu as deux missions, lancées par le workflow dans des étapes séparées :
 - Un test ou une règle de lint désactivé pour faire passer la CI.
 - Un fichier généré est commité (cache, build, dépendances, journal…) : vérifie avec `git diff --name-only origin/dev...HEAD` et `git ls-files -ci --exclude-standard`. Indique le motif à ajouter au `.gitignore`. Un motif trop large dans le `.gitignore` (qui ignorerait du code source ou un fichier de verrouillage) est aussi bloquant.
 - La route `/health` (API) ou `/api/health` (front) est cassée ou modifiée.
-- **Relecture d'une PR** (relecture officielle) : le comportement a changé mais la fiche de la fonctionnalité, `carte.md` ou `routes.md` n'a pas été mise à jour, ou la doc contredit le code. (Pendant la pré-relecture du pipeline, la doc n'est pas encore à jour : c'est toi qui la mettras à jour après ton `APPROVE`, ne bloque pas pour elle.)
+- **Relecture à la demande d'une PR** (label `ai-review`) : le comportement a changé mais la fiche de la fonctionnalité, `carte.md` ou `routes.md` n'a pas été mise à jour, ou la doc contredit le code. (Dans le pipeline des agents, la doc n'est pas encore à jour au moment de ta relecture : c'est toi qui la mettras à jour après ton `APPROVE`, ne bloque pas pour elle.)
 
 **Non bloquant** (à signaler sans bloquer) :
 - Conformité de l'interface à la skill `kitchn-design` (états, accessibilité, interdits « effet généré », valeurs en dur). *Ce point deviendra bloquant quand l'identité visuelle sera définie dans la skill.*

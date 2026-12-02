@@ -1,6 +1,9 @@
 name: agent-review
 
-# Relecture IA de chaque PR vers dev venant d'une branche ai/* (ou portant le label « ai-review »).
+# Relecture IA À LA DEMANDE d'une PR vers dev : uniquement si la PR porte le label « ai-review »
+# (PR humaine, ou deuxième avis sur une PR des agents).
+# Les PR des agents (ai/*) ne sont plus relues ici automatiquement : elles ont déjà été relues (Opus) dans
+# le pipeline « agent-dev » / « agent-fix », qui publie cette relecture dans la PR. Une seule relecture IA par PR.
 # Le reviewer est en lecture seule : il rend un verdict, et c'est CE workflow qui publie la relecture.
 # Une analyse Gitleaks de TOUT l'historique git est faite avant, et son rapport (masqué) est donné au reviewer.
 #
@@ -27,8 +30,7 @@ jobs:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.draft == false &&
-      (startsWith(github.event.pull_request.head.ref, 'ai/') ||
-       contains(github.event.pull_request.labels.*.name, 'ai-review')) &&
+      contains(github.event.pull_request.labels.*.name, 'ai-review') &&
       (github.event.action != 'labeled' || github.event.label.name == 'ai-review')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -240,7 +242,7 @@ jobs:
             echo
             echo "---"
             if [ "$VERDICT" = "CHANGES_REQUESTED" ]; then
-              echo "👉 Sur une PR des agents (\`ai/*\`), une correction automatique est lancée au premier échec (workflow \`agent-autofix\`). Ensuite, ou pour une autre PR, pose le label \`ai-fix\` à la main."
+              echo "👉 Pour faire corriger ces points par les agents (PR \`ai/*\`), pose le label \`ai-fix\`."
               echo
             fi
             echo "_Relecture automatique ([exécution]($RUN_URL)). Elle ne remplace pas la relecture humaine._"
@@ -258,7 +260,7 @@ jobs:
         with:
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
-          text: "${{ env.verdict == 'APPROVE' && '✅' || '🔴' }} Relecture IA de la PR #${{ github.event.pull_request.number }} : ${{ env.verdict || 'pas de verdict' }}\n${{ github.event.pull_request.title }}${{ env.verdict == 'CHANGES_REQUESTED' && ' — correction automatique si c’est le premier échec, sinon intervention humaine' || '' }}"
+          text: "${{ env.verdict == 'APPROVE' && '✅' || '🔴' }} Relecture IA de la PR #${{ github.event.pull_request.number }} : ${{ env.verdict || 'pas de verdict' }}\n${{ github.event.pull_request.title }}${{ env.verdict == 'CHANGES_REQUESTED' && ' — pour corriger : label ai-fix sur la PR' || '' }}"
           buttons: '[[{"text":"Voir la PR","url":"${{ github.event.pull_request.html_url }}"}]]'
 
       # Le check « agent-review / reviewer » échoue si des changements sont demandés.
