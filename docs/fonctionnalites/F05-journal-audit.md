@@ -20,6 +20,7 @@ Garder une trace infalsifiable des opérations sensibles (qui a fait quoi, sur q
 |---|---|---|---|
 | `auth.admin_login` | `user` | connexion réussie d'un compte ayant un rôle plateforme | après : rôles, type d'appareil |
 | `auth.login_failed` | `user` | échec de connexion sur un compte **existant** (mot de passe faux, compte suspendu) ; une adresse inconnue n'est pas journalisée | après : `invalid_password` ou `account_suspended` |
+| `user.suspended`, `user.reactivated` | `user` | suspension / réactivation par l'administration (F06), motif obligatoire | statut ; sessions fermées |
 | `role.permissions_updated` | `role` | `PUT /v1/admin/roles/{id}/permissions` qui change quelque chose | permissions avant / après |
 | `user_role.granted`, `user_role.revoked` | `user` | attribution / retrait d'un rôle plateforme | rôle |
 | `organization_member.invited` | `organization_invitation` | invitation (ou réinvitation) | adresse, rôle |

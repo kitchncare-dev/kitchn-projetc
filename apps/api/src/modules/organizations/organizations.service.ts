@@ -165,6 +165,27 @@ export class OrganizationsService {
     return { items, total };
   }
 
+  /** Appartenances actives d'un compte, toutes organisations (back-office ; RLS : admin:user.read). */
+  async listMembershipsOfUser(userId: string): Promise<
+    {
+      organization: Organization;
+      role: string;
+      memberSince: Date;
+    }[]
+  > {
+    const memberships =
+      await this.prisma.client.organizationMembership.findMany({
+        where: { userId, revokedAt: null },
+        include: { organization: true, role: { select: { code: true } } },
+        orderBy: { createdAt: 'asc' },
+      });
+    return memberships.map((membership) => ({
+      organization: membership.organization,
+      role: membership.role.code,
+      memberSince: membership.createdAt,
+    }));
+  }
+
   async listMembers(
     organizationId: string,
     page: Page,

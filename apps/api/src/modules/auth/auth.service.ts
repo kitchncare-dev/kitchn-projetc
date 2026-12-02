@@ -234,6 +234,24 @@ export class AuthService {
     }));
   }
 
+  /** Ferme toutes les sessions d'un compte (suspension par l'administration) ; renvoie le nombre de jetons révoqués. */
+  async revokeAllSessions(
+    userId: string,
+    reason: 'account_suspended',
+    tx: Tx,
+  ): Promise<number> {
+    const { count } = await tx.authSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date(), revocationReason: reason },
+    });
+    return count;
+  }
+
+  /** Sessions ouvertes d'un compte (back-office). */
+  async listOpenSessions(userId: string): Promise<SessionDto[]> {
+    return this.listSessions({ userId, sessionId: '' });
+  }
+
   async revokeSession(userId: string, sessionId: string): Promise<void> {
     const count = await this.revokeFamily(sessionId, 'revoked_by_user', userId);
     if (count === 0) {
