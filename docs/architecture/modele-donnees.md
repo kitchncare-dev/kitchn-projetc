@@ -76,13 +76,21 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 `id`, `user_id` → `users`, `legal_document_id` → `legal_documents` (unique ensemble), `accepted_at`, `created_at`, `updated_at`. Historique en ajout seul : droits `app_runtime` `SELECT, INSERT`.
 
 #### `roles` (F03)
-`id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`).
+`id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`), qui possède **implicitement** toutes les permissions (garde de permissions) : aucun lien `role_permissions` n'est nécessaire pour lui.
 
 #### `permissions` (F03)
-`id`, `code` (unique), `description` (pas de colonnes de dates). Mêmes droits, pas de RLS. Seed : `admin:role.read`.
+`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`.
 
-#### `role_permissions` et `user_roles` (F03)
-Clé primaire composite (`role_id`, `permission_id`) et (`user_id`, `role_id`). Mêmes droits, pas de RLS. Le seed lie `SUPER_ADMIN` à `admin:role.read`. `user_roles` ne porte que des rôles plateforme.
+#### `role_permissions` (F03)
+Clé primaire composite (`role_id`, `permission_id`), `revoked_at` (nullable), `created_at`, `updated_at`. Une permission retirée d'un rôle garde sa ligne, datée par `revoked_at` (l'API n'a pas le droit `DELETE`) ; la remettre efface `revoked_at`. Mêmes droits, pas de RLS.
+
+#### `user_roles` (F03)
+Rôles **plateforme** d'un compte. Clé primaire composite (`user_id`, `role_id`), `granted_at`, `granted_by` (→ `users`, nullable : amorçage par script), `revoked_at`, `revoked_by` (→ `users`, nullable), `created_at`, `updated_at`. `CHECK` : `revoked_by` renseigné ⇒ `revoked_at` renseigné. Retrait logique (pas de `DELETE`), qui garde l'historique en attendant le journal d'audit (F05). Mêmes droits, pas de RLS.
+
+### F02b (migration `f03_admin_roles_f02b_password_reset`)
+
+#### `password_reset_tokens`
+`id`, `user_id` → `users` (indexée), `token_hash` (unique, SHA-256 du jeton envoyé par e-mail), `expires_at` (30 minutes ; `CHECK expires_at > created_at`), `used_at` (jeton utilisé, ou rendu caduc par une nouvelle demande), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`.
 
 ## Tables prévues
 

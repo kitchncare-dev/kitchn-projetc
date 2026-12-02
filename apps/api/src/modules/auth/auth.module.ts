@@ -3,12 +3,18 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LegalModule } from '../legal/legal.module.js';
+import { PermissionsModule } from '../permissions/permissions.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AccessTokenGuard } from './access-token.guard.js';
 import { authRateLimit, resolveJwtSecret } from './auth-config.js';
 import { AuthThrottlerGuard } from './auth-throttler.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import {
+  PasswordResetNotifier,
+  UnconfiguredPasswordResetNotifier,
+} from './password-reset.notifier.js';
+import { PasswordResetService } from './password-reset.service.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
 
@@ -16,6 +22,7 @@ import { TokenService } from './token.service.js';
   imports: [
     UsersModule,
     LegalModule,
+    PermissionsModule,
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: resolveJwtSecret(),
@@ -28,6 +35,12 @@ import { TokenService } from './token.service.js';
   providers: [
     AuthService,
     PasswordService,
+    PasswordResetService,
+    // Remplacé par l'implémentation e-mail quand le fournisseur sera choisi (ADR)
+    {
+      provide: PasswordResetNotifier,
+      useClass: UnconfiguredPasswordResetNotifier,
+    },
     TokenService,
     AuthThrottlerGuard,
     // Garde globale : toute route de l'application exige une session, sauf @Public().

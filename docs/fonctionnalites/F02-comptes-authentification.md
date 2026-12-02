@@ -1,6 +1,6 @@
 # F02 : Comptes et authentification
 
-- **Statut** : en cours (sessions, profil et documents légaux faits ; e-mails de vérification et de réinitialisation à faire dans F02b, après le choix du fournisseur d'e-mail)
+- **Statut** : en cours (sessions, profil, documents légaux et réinitialisation du mot de passe faits ; reste l'envoi réel des e-mails et la vérification d'adresse, après le choix du fournisseur d'e-mail)
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F01
 - **Utilisée par / prévue pour** : F03 (rôles, permissions), F04 (organisations et membres), F06 (suspension, MFA admin) et toutes les routes protégées
@@ -19,6 +19,8 @@ Un utilisateur crée son compte en acceptant les documents légaux en vigueur, s
 - **Documents légaux** : une version « 0-provisoire » de chaque document est créée par la migration (décision du propriétaire du 2026-12-01). Publier une nouvelle version = migration qui insère la ligne ; `GET /v1/me` renvoie alors les documents à accepter (`pending_legal_document_ids`).
 - **Limitation des tentatives** : 10 par minute (variable `AUTH_RATE_LIMIT`) par adresse e-mail visée sur l'inscription et la connexion, par utilisateur sur le changement de mot de passe ; compteurs en mémoire par instance (Redis plus tard). Pas de limitation par adresse IP tant que le BFF ne transmet pas l'adresse du client.
 - **Clé de signature** : variable `JWT_SECRET` (au moins 32 caractères, Secret Manager). Obligatoire sur Cloud Run (`ENV` = `dev` ou `prod`) : l'API refuse de démarrer sans elle.
+- **Réinitialisation du mot de passe (F02b)** : `POST /v1/auth/password-reset/request` répond toujours 202, que le compte existe ou non (pas d'énumération). Pour un compte actif, il crée un jeton aléatoire de 32 octets, valable **30 minutes**, à usage unique, stocké sous forme d'empreinte SHA-256 ; une nouvelle demande rend caducs les jetons précédents. `POST /v1/auth/password-reset/confirm` définit le nouveau mot de passe, consomme le jeton (`invalid_reset_token`, 400, sinon) et **ferme toutes les sessions** du compte.
+- **Envoi de l'e-mail** : passe par l'interface `PasswordResetNotifier` (`apps/api/src/modules/auth/password-reset.notifier.ts`). Tant qu'aucun fournisseur n'est choisi, l'implémentation par défaut n'envoie rien et le signale dans les journaux **sans jamais écrire le jeton**. Le module d'e-mail remplacera ce fournisseur dans `AuthModule`, sans toucher aux routes.
 - **Données personnelles** : l'adresse IP n'est pas enregistrée pour l'instant (elle serait celle du BFF) ; l'agent utilisateur est tronqué à 500 caractères.
 
 ## Données concernées
@@ -41,7 +43,8 @@ Droits de `app_runtime` : `SELECT, INSERT, UPDATE` sur `users` et `auth_sessions
 | GET | `/v1/legal-documents/current` | Documents légaux en vigueur | faite |
 | POST | `/v1/me/legal-acceptances` | Accepter des documents légaux | faite |
 | POST | `/v1/auth/email-verification/request` et `/confirm` | Vérification de l'adresse e-mail | prévue (F02b) |
-| POST | `/v1/auth/password-reset/request` et `/confirm` | Réinitialisation du mot de passe | prévue (F02b) |
+| POST | `/v1/auth/password-reset/request` | Demander un lien de réinitialisation | faite (envoi de l'e-mail à brancher) |
+| POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe avec le jeton | faite |
 
 ## Écrans
 Aucun dans cette PR (les écrans de connexion et d'inscription viendront avec le BFF Next.js).
@@ -53,10 +56,13 @@ Aucun dans cette PR (les écrans de connexion et d'inscription viendront avec le
 - [x] Champs inconnus refusés (422), mot de passe jamais renvoyé.
 - [x] `app_runtime` sans `DELETE` ni `TRUNCATE` sur les tables de F02 (test e2e).
 - [ ] Secret `jwt-secret` et variable `JWT_SECRET` sur `my-api` (Terraform, humain) avant le déploiement.
-- [ ] F02b : vérification d'adresse et réinitialisation du mot de passe par e-mail (après ADR du fournisseur d'e-mail).
+- [x] Réinitialisation du mot de passe : jeton haché, usage unique, 30 minutes, ancien jeton caduc, sessions fermées (tests e2e).
+- [ ] Envoi réel de l'e-mail de réinitialisation (implémentation de `PasswordResetNotifier`, après ADR du fournisseur d'e-mail).
+- [ ] Vérification de l'adresse e-mail (`email_verification_tokens`, même mécanisme).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F03 ajoutera `@RequirePermission(...)` à côté de la garde d'authentification (contexte `AuthContext` : `userId`, `sessionId`), et `GET /v1/me` renverra les rôles.
 - F04 ajoutera les organisations de l'utilisateur à `GET /v1/me`.
 - F06 suspend un compte en passant `users.status` à `SUSPENDED` (avec `suspended_at`) puis en révoquant ses sessions : la garde refuse alors toute requête.
-- F02b créera `email_verification_tokens` et `password_reset_tokens` (empreinte du jeton, expiration, `used_at`).
+- La vérification d'adresse créera `email_verification_tokens` sur le modèle de `password_reset_tokens`.
+- Le module d'e-mail implémentera `PasswordResetNotifier` (lien vers une page du front qui appelle `/confirm`).
