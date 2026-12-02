@@ -24,6 +24,9 @@ Garder une trace infalsifiable des opérations sensibles (qui a fait quoi, sur q
 | `organization.suspended`, `organization.reactivated` | `organization` | suspension / réactivation d'une organisation (F06), motif obligatoire | statut |
 | `auth.mfa_enabled`, `auth.mfa_failed`, `auth.mfa_recovered` | `user` | activation du second facteur ; code faux ou rejoué, phrase de secours fausse ; usage de la phrase de secours (F06) | après : motif de l'échec |
 | `equipment_category.created` / `.updated`, `equipment_type.created` / `.updated` / `.attributes_updated`, `attribute_definition.created` / `.updated` | `equipment_category`, `equipment_type`, `attribute_definition` | gestion du catalogue (F07) | état avant / après |
+| `organization_member.permissions_updated` | `user` | permissions déléguées à un membre (F08) | délégations avant / après |
+| `equipment.moved`, `equipment.archived`, `equipment.restored` | `equipment` | déplacement (de / vers), archivage, restauration (F08) | emplacements |
+| `equipment_brand.created` / `.updated` / `.equipment_types_updated` | `equipment_brand` | gestion des marques (F08) | état avant / après |
 | `role.permissions_updated` | `role` | `PUT /v1/admin/roles/{id}/permissions` qui change quelque chose | permissions avant / après |
 | `user_role.granted`, `user_role.revoked` | `user` | attribution / retrait d'un rôle plateforme | rôle |
 | `organization_member.invited` | `organization_invitation` | invitation (ou réinvitation) | adresse, rôle |

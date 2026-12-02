@@ -104,29 +104,34 @@ Règles de mise à jour :
 | F07 | POST | `/v1/admin/catalog/attribute-definitions` | Créer une caractéristique (puissance, capacité…) | admin:catalog.manage | OK | Yes |
 | F07 | PATCH | `/v1/admin/catalog/attribute-definitions/{id}` | Modifier libellé, unité, valeurs permises (code et type figés) | admin:catalog.manage | OK | Yes |
 | F07 | PUT | `/v1/admin/catalog/equipment-types/{id}/attributes` | Définir les caractéristiques d'un type (obligatoires, ordre) | admin:catalog.manage | OK | Yes |
-| **F08 Bibliothèques, équipements et unités** | | | | | | |
-| F08 | GET | `/v1/establishments/{id}/libraries` | Bibliothèques d'un établissement | library.read | TODO | TODO |
-| F08 | POST | `/v1/establishments/{id}/libraries` | Créer une bibliothèque | library.create | TODO | TODO |
-| F08 | GET | `/v1/libraries/{id}` | Détail d'une bibliothèque | library.read | TODO | TODO |
-| F08 | PATCH | `/v1/libraries/{id}` | Renommer une bibliothèque | library.update | TODO | TODO |
-| F08 | GET | `/v1/equipment` | Rechercher et filtrer les équipements (chaud/froid, catégorie, état, établissement, bibliothèque) | equipment.read | TODO | TODO |
-| F08 | POST | `/v1/libraries/{id}/equipment` | Ajouter un équipement (depuis le catalogue ou personnalisé) | equipment.create | TODO | TODO |
-| F08 | GET | `/v1/equipment/{id}` | Fiche d'un équipement avec ses unités | equipment.read | TODO | TODO |
-| F08 | PATCH | `/v1/equipment/{id}` | Modifier une fiche (contrôle de `version`) | equipment.update | TODO | TODO |
-| F08 | POST | `/v1/equipment/{id}/archive` | Archiver un équipement (historique conservé) | equipment.update | TODO | TODO |
-| F08 | GET | `/v1/equipment/{id}/units` | Unités physiques d'un équipement | equipment.read | TODO | TODO |
-| F08 | POST | `/v1/equipment/{id}/units` | Ajouter une unité (n° de série, dates, état) | equipment.update | TODO | TODO |
-| F08 | PATCH | `/v1/equipment-units/{id}` | Modifier une unité | equipment.update | TODO | TODO |
-| F08 | POST | `/v1/equipment-units/{id}/archive` | Archiver une unité | equipment.update | TODO | TODO |
-| **F09 Documents et historique des équipements** | | | | | | |
-| F09 | POST | `/v1/files` | Demander une URL de dépôt signée (type, taille contrôlés) | connecté | TODO | TODO |
-| F09 | POST | `/v1/files/{id}/complete` | Confirmer le dépôt (vérification du type réel, analyse) | connecté | TODO | TODO |
-| F09 | GET | `/v1/files/{id}/download-url` | Obtenir une URL de lecture signée et courte | file.read (périmètre) | TODO | TODO |
-| F09 | GET | `/v1/equipment/{id}/documents` | Documents d'un équipement ou de ses unités | equipment.read | TODO | TODO |
-| F09 | POST | `/v1/equipment/{id}/documents` | Rattacher un document (facture, garantie, photo, notice) | equipment.update | TODO | TODO |
-| F09 | POST | `/v1/equipment-documents/{id}/archive` | Retirer un document | equipment.update | TODO | TODO |
-| F09 | GET | `/v1/equipment-units/{id}/events` | Historique technique d'une unité | equipment.read | TODO | TODO |
-| F09 | POST | `/v1/equipment-units/{id}/events` | Déclarer une panne ou réparation antérieure (source `DECLARED`) | equipment.update | TODO | TODO |
+| **F08 Bibliothèques, équipements, photos et documents** | | | | | | |
+| F08 | GET | `/v1/establishments/{id}/libraries` | Bibliothèques d'un établissement | equipment.read | OK | Yes |
+| F08 | POST | `/v1/establishments/{id}/libraries` | Créer une bibliothèque | library.manage | OK | Yes |
+| F08 | GET | `/v1/organizations/{id}/libraries` | Bibliothèques des établissements accessibles (destination d'un déplacement) | equipment.read | OK | Yes |
+| F08 | GET | `/v1/libraries/{id}` | Détail d'une bibliothèque | equipment.read | OK | Yes |
+| F08 | PATCH | `/v1/libraries/{id}` | Renommer une bibliothèque | library.manage | OK | Yes |
+| F08 | GET | `/v1/organizations/{id}/equipment` | Rechercher les équipements (établissement, bibliothèque, Chaud / Froid, catégorie, type, marque, garantie, texte, archivés) | equipment.read | OK | Yes |
+| F08 | POST | `/v1/libraries/{id}/equipment` | Ajouter un équipement (type du catalogue ou saisi, marque de la liste ou saisie) | equipment.manage | OK | Yes |
+| F08 | POST | `/v1/libraries/{id}/equipment/batch` | Ajouter plusieurs appareils identiques (quantité, une fiche par machine) | equipment.manage | OK | Yes |
+| F08 | GET | `/v1/equipment/{id}` | Fiche d'un équipement (avec `allowed_actions`) | equipment.read | OK | Yes |
+| F08 | PATCH | `/v1/equipment/{id}` | Modifier une fiche (contrôle de `version`) | equipment.manage | OK | Yes |
+| F08 | POST | `/v1/equipment/{id}/move` | Déplacer vers une autre bibliothèque de l'organisation (autre site possible, audité) | equipment.manage | OK | Yes |
+| F08 | POST | `/v1/equipment/{id}/archive` | Archiver un équipement (historique conservé, audité) | equipment.manage | OK | Yes |
+| F08 | POST | `/v1/equipment/{id}/restore` | Restaurer un équipement archivé (audité) | equipment.manage | OK | Yes |
+| F08 | GET | `/v1/equipment/{id}/events` | Historique (création, modifications, déplacements, archivage, documents) | equipment.read | OK | Yes |
+| F08 | GET | `/v1/equipment/{id}/documents` | Photos et documents d'un équipement | equipment.read | OK | Yes |
+| F08 | POST | `/v1/equipment/{id}/documents` | Ajouter une photo ou un document (multipart, type réel, 10 Mo) | equipment.manage | OK | Yes |
+| F08 | GET | `/v1/equipment-documents/{id}/download` | Lien temporaire de lecture (5 minutes) | equipment.read | OK | Yes |
+| F08 | POST | `/v1/equipment-documents/{id}/archive` | Archiver un document (fichier conservé) | equipment.manage | OK | Yes |
+| F08 | GET | `/v1/organizations/{id}/members/{userId}/permissions` | Permissions d'un membre (rôle, délégations, délégables) | organization.read | OK | Yes |
+| F08 | PUT | `/v1/organizations/{id}/members/{userId}/permissions` | Déléguer des permissions à un membre (ex. `equipment.manage`, audité) | organization.manage_members | OK | Yes |
+| F08 | GET | `/v1/catalog/brands` | Marques proposées (suggestions, éventuellement pour un type) | connecté | OK | Yes |
+| F08 | GET | `/v1/admin/catalog/brands` | Marques, désactivées comprises, avec leurs types de produits | admin:catalog.manage | OK | Yes |
+| F08 | POST | `/v1/admin/catalog/brands` | Ajouter une marque (auditée) | admin:catalog.manage | OK | Yes |
+| F08 | PATCH | `/v1/admin/catalog/brands/{id}` | Renommer ou désactiver une marque (auditée) | admin:catalog.manage | OK | Yes |
+| F08 | PUT | `/v1/admin/catalog/brands/{id}/equipment-types` | Types de produits d'une marque (auditée) | admin:catalog.manage | OK | Yes |
+| **F09 Historique déclaré des équipements** | | | | | | |
+| F09 | POST | `/v1/equipment/{id}/events` | Déclarer une panne ou réparation antérieure (source `DECLARED`, date approximative) | equipment.manage | TODO | TODO |
 | F09 | GET | `/v1/equipment/{id}/history` | Historique complet : événements, demandes et interventions liées | equipment.read | TODO | TODO |
 | **F10 Inscription et validation des techniciens** | | | | | | |
 | F10 | POST | `/v1/technician-profiles` | Créer son profil professionnel (rattaché à une organisation technicienne) | connecté | TODO | TODO |

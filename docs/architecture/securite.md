@@ -49,8 +49,13 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 | `establishment.create` | ✓ | | | | |
 | `establishment.update` | ✓ | ✓ | | | |
 | `establishment.access_all` | ✓ | | | | |
+| `equipment.read` | ✓ | ✓ | ✓ | | |
+| `equipment.manage` | ✓ (délégable) | | | | |
+| `library.manage` | ✓ | | | | |
 
-Sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués. Ce tableau est créé par la migration F04 et modifiable par migration ; il reste à valider par le propriétaire (`../fonctionnalites/regles-a-valider.md`, R18).
+Sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (et leurs bibliothèques, équipements et documents). Ce tableau est créé par les migrations F04 et F08 et modifiable par migration ; il reste à valider par le propriétaire (`../fonctionnalites/regles-a-valider.md`, R18).
+
+**Permissions déléguées** (F08, R11) : un propriétaire peut accorder à un membre une permission délégable (aujourd'hui `equipment.manage`) en plus de son rôle (`organization_member_permissions`). Les permissions effectives d'un membre sont celles de son rôle et celles qui lui sont déléguées. On ne délègue que ce que son propre rôle donne (pas de cascade) ; les délégations tombent avec l'appartenance ; chaque changement est audité.
 
 ## Mesures obligatoires
 | Sujet | Règle |
@@ -78,7 +83,7 @@ Table `audit_logs` (F05). Sont **obligatoirement** audités :
 
 Le journal d'audit n'est pas l'historique métier visible par le client (ex. `equipment_events`). Aucun secret, mot de passe ni jeton n'y est écrit (masquage par `redact()` dans le module `audit`).
 
-Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `AuditService.record()` dans la transaction de l'opération ; table en ajout seul (`INSERT, SELECT`) ; lecture réservée à `admin:audit.read`, par l'API et par la RLS ; chaque requête porte un identifiant de corrélation `X-Request-Id`, enregistré avec la trace. Déjà audités : connexions administrateur, échecs de connexion, suspensions et réactivations de compte et d'organisation, activation et échecs du second facteur, usage de la phrase de secours, rôles plateforme et permissions des rôles, membres et invitations d'organisation, accès aux établissements.
+Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `AuditService.record()` dans la transaction de l'opération ; table en ajout seul (`INSERT, SELECT`) ; lecture réservée à `admin:audit.read`, par l'API et par la RLS ; chaque requête porte un identifiant de corrélation `X-Request-Id`, enregistré avec la trace. Déjà audités : connexions administrateur, échecs de connexion, suspensions et réactivations de compte et d'organisation, activation et échecs du second facteur, usage de la phrase de secours, permissions déléguées, déplacements et archivages d'équipements, rôles plateforme et permissions des rôles, membres et invitations d'organisation, accès aux établissements.
 
 ## Données personnelles (RGPD)
 - Collecter le minimum ; durée de conservation définie pour chaque donnée personnelle (sessions, IP, messages).

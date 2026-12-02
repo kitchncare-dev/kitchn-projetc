@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   HttpStatus,
   NotFoundException,
+  PayloadTooLargeException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { HttpExceptionFilter } from './http-exception.filter.js';
@@ -13,6 +14,18 @@ describe('HttpExceptionFilter', () => {
     expect(filter.toApiError(new NotFoundException())).toEqual({
       status: HttpStatus.NOT_FOUND,
       body: { detail: 'Ressource introuvable', code: 'not_found' },
+    });
+  });
+
+  it('renvoie un message clair pour un fichier trop volumineux (413)', () => {
+    expect(
+      filter.toApiError(new PayloadTooLargeException('File too large')),
+    ).toEqual({
+      status: HttpStatus.PAYLOAD_TOO_LARGE,
+      body: {
+        detail: 'Requête ou fichier trop volumineux',
+        code: 'payload_too_large',
+      },
     });
   });
 
