@@ -78,7 +78,7 @@ Table `audit_logs` (F05). Sont **obligatoirement** audités :
 
 Le journal d'audit n'est pas l'historique métier visible par le client (ex. `equipment_events`). Aucun secret, mot de passe ni jeton n'y est écrit (masquage par `redact()` dans le module `audit`).
 
-Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `AuditService.record()` dans la transaction de l'opération ; table en ajout seul (`INSERT, SELECT`) ; lecture réservée à `admin:audit.read`, par l'API et par la RLS ; chaque requête porte un identifiant de corrélation `X-Request-Id`, enregistré avec la trace. Déjà audités : connexions administrateur, échecs de connexion, rôles plateforme et permissions des rôles, membres et invitations d'organisation, accès aux établissements.
+Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `AuditService.record()` dans la transaction de l'opération ; table en ajout seul (`INSERT, SELECT`) ; lecture réservée à `admin:audit.read`, par l'API et par la RLS ; chaque requête porte un identifiant de corrélation `X-Request-Id`, enregistré avec la trace. Déjà audités : connexions administrateur, échecs de connexion, suspensions et réactivations de compte et d'organisation, rôles plateforme et permissions des rôles, membres et invitations d'organisation, accès aux établissements.
 
 ## Données personnelles (RGPD)
 - Collecter le minimum ; durée de conservation définie pour chaque donnée personnelle (sessions, IP, messages).

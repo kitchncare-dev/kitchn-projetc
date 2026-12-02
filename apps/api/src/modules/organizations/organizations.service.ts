@@ -165,6 +165,97 @@ export class OrganizationsService {
     return { items, total };
   }
 
+  /** Recherche d'organisations (back-office ; RLS : admin:organization.read), de la plus récente à la plus ancienne. */
+  async search(
+    filters: {
+      q?: string;
+      type?: Organization['type'];
+      status?: Organization['status'];
+    },
+    page: Page,
+  ): Promise<Paginated<Organization>> {
+    const q = filters.q?.trim();
+    const where: Prisma.OrganizationWhereInput = {
+      type: filters.type,
+      status: filters.status,
+      OR: q
+        ? [
+            { legalName: { contains: q, mode: 'insensitive' } },
+            { tradeName: { contains: q, mode: 'insensitive' } },
+            { siret: { startsWith: q } },
+            { city: { contains: q, mode: 'insensitive' } },
+          ]
+        : undefined,
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.client.organization.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...page,
+      }),
+      this.prisma.client.organization.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  /** Organisation par identifiant, dans la limite de ce que la RLS laisse voir (sinon 404). */
+  async getById(id: string, tx?: Tx): Promise<Organization> {
+    const organization = await (
+      tx ?? this.prisma.client
+    ).organization.findUnique({ where: { id } });
+    if (!organization)
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Organisation introuvable',
+        'organization_not_found',
+      );
+    return organization;
+  }
+
+  /**
+   * Suspend (motif) ou réactive (null) une organisation (back-office). Mise à jour conditionnelle : renvoie false
+   * si l'organisation n'était pas dans l'état attendu. Une organisation suspendue reste lisible par ses membres,
+   * mais toute écriture y est refusée (OrganizationAccessService).
+   */
+  async setSuspension(
+    id: string,
+    suspension: { reason: string } | null,
+    tx: Tx,
+  ): Promise<boolean> {
+    const { count } = await tx.organization.updateMany({
+      where: { id, status: suspension ? 'ACTIVE' : 'SUSPENDED' },
+      data: suspension
+        ? {
+            status: 'SUSPENDED',
+            suspendedAt: new Date(),
+            suspensionReason: suspension.reason,
+          }
+        : { status: 'ACTIVE', suspendedAt: null, suspensionReason: null },
+    });
+    return count === 1;
+  }
+
+  /** Appartenances actives d'un compte, toutes organisations (back-office ; RLS : admin:user.read). */
+  async listMembershipsOfUser(userId: string): Promise<
+    {
+      organization: Organization;
+      role: string;
+      memberSince: Date;
+    }[]
+  > {
+    const memberships =
+      await this.prisma.client.organizationMembership.findMany({
+        where: { userId, revokedAt: null },
+        include: { organization: true, role: { select: { code: true } } },
+        orderBy: { createdAt: 'asc' },
+      });
+    return memberships.map((membership) => ({
+      organization: membership.organization,
+      role: membership.role.code,
+      memberSince: membership.createdAt,
+    }));
+  }
+
   async listMembers(
     organizationId: string,
     page: Page,

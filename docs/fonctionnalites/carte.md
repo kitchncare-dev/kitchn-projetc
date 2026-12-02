@@ -14,7 +14,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F03 | Rôles, permissions et contrôle de périmètre | P0 | en cours | F02 | toutes les routes métier | `F03-roles-permissions.md` |
 | F04 | Organisations, établissements et membres | P0 | faite | F03 | F05, F06, F08, F10, F13 | `F04-organisations-etablissements.md` |
 | F05 | Journal d'audit | P0 | faite | F04 | F06, F10, F14, F15, F17, F24 | `F05-journal-audit.md` |
-| F06 | Back-office initial (MFA admin, utilisateurs, organisations, suspension) | P0 | prévue | F04, F05 | F07, F10, F24 | à rédiger |
+| F06 | Back-office initial (MFA admin, utilisateurs, organisations, suspension) | P0 | en cours | F04, F05 | F07, F10, F24 | `F06-back-office.md` |
 | F07 | Catalogue Chaud / Froid et caractéristiques dynamiques | P0 | prévue | F06 | F08, F11 | à rédiger |
 | F08 | Bibliothèques, équipements et unités physiques | P1 | prévue | F04, F07 | F09, F13, F19, F20 | à rédiger |
 | F09 | Documents et historique des équipements (stockage de fichiers) | P1 | prévue | F08 | F10, F16, F20 | à rédiger |

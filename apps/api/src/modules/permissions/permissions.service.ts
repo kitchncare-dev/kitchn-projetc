@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
+import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Permission, Role } from '../../generated/prisma/client.js';
 import { AuditAction, AuditResource } from '../audit/audit-actions.js';
@@ -74,6 +75,19 @@ export class PermissionsService {
     const role = await this.prisma.client.role.findUnique({ where: { code } });
     if (!role) throw new Error(`Rôle de référence absent : ${code}`);
     return role;
+  }
+
+  /** Ce compte est-il le dernier super-administrateur actif (rôle actif et compte non suspendu) ? */
+  async isLastActiveSuperAdmin(userId: string, tx: Tx): Promise<boolean> {
+    const holders = await tx.userRole.findMany({
+      where: {
+        revokedAt: null,
+        role: { code: SUPER_ADMIN },
+        user: { status: 'ACTIVE' },
+      },
+      select: { userId: true },
+    });
+    return holders.length === 1 && holders[0].userId === userId;
   }
 
   /** L'utilisateur a-t-il cette permission plateforme ? SUPER_ADMIN les a toutes. */

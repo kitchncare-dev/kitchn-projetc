@@ -7,6 +7,12 @@ export const AuditAction = {
   AdminLogin: 'auth.admin_login',
   /** Échec de connexion sur un compte existant (mot de passe faux ou compte suspendu) */
   LoginFailed: 'auth.login_failed',
+  /** Compte suspendu ou réactivé par l'administration (motif obligatoire) */
+  UserSuspended: 'user.suspended',
+  UserReactivated: 'user.reactivated',
+  /** Organisation suspendue ou réactivée par l'administration (motif obligatoire) */
+  OrganizationSuspended: 'organization.suspended',
+  OrganizationReactivated: 'organization.reactivated',
   /** Ensemble des permissions d'un rôle modifié */
   RolePermissionsUpdated: 'role.permissions_updated',
   /** Rôle plateforme attribué ou retiré à un compte */

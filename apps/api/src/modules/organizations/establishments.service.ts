@@ -107,6 +107,23 @@ export class EstablishmentsService {
     return { items, total };
   }
 
+  /** Tous les établissements d'une organisation, archivés compris (back-office ; RLS : admin:organization.read). */
+  async listForOrganization(
+    organizationId: string,
+    page: Page,
+  ): Promise<Paginated<Establishment>> {
+    const where = { organizationId };
+    const [items, total] = await Promise.all([
+      this.prisma.client.establishment.findMany({
+        where,
+        orderBy: { name: 'asc' },
+        ...page,
+      }),
+      this.prisma.client.establishment.count({ where }),
+    ]);
+    return { items, total };
+  }
+
   /** L'accès a déjà été vérifié par OrganizationAccessGuard (source « establishment »). */
   get(id: string): Promise<Establishment> {
     return this.prisma.client.establishment.findUniqueOrThrow({

@@ -265,22 +265,25 @@ enum InvitationStatus {
 
 /// Société ou structure (cliente : restaurateur ; technicienne : indépendant ou entreprise). Distincte d'un compte.
 model Organization {
-  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  type         OrganizationType
-  legalName    String             @map("legal_name") @db.VarChar(200)
-  tradeName    String?            @map("trade_name") @db.VarChar(200)
-  siret        String?            @unique @db.VarChar(14)
-  legalForm    String?            @map("legal_form") @db.VarChar(50)
-  addressLine1 String?            @map("address_line1") @db.VarChar(200)
-  addressLine2 String?            @map("address_line2") @db.VarChar(200)
-  postalCode   String?            @map("postal_code") @db.VarChar(20)
-  city         String?            @db.VarChar(100)
-  countryCode  String             @default("FR") @map("country_code") @db.Char(2)
-  status       OrganizationStatus @default(ACTIVE)
-  createdById  String             @map("created_by") @db.Uuid
-  archivedAt   DateTime?          @map("archived_at") @db.Timestamptz(6)
-  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type             OrganizationType
+  legalName        String             @map("legal_name") @db.VarChar(200)
+  tradeName        String?            @map("trade_name") @db.VarChar(200)
+  siret            String?            @unique @db.VarChar(14)
+  legalForm        String?            @map("legal_form") @db.VarChar(50)
+  addressLine1     String?            @map("address_line1") @db.VarChar(200)
+  addressLine2     String?            @map("address_line2") @db.VarChar(200)
+  postalCode       String?            @map("postal_code") @db.VarChar(20)
+  city             String?            @db.VarChar(100)
+  countryCode      String             @default("FR") @map("country_code") @db.Char(2)
+  status           OrganizationStatus @default(ACTIVE)
+  /// Suspension par l'administration (F06) : date et motif, effacés à la réactivation
+  suspendedAt      DateTime?          @map("suspended_at") @db.Timestamptz(6)
+  suspensionReason String?            @map("suspension_reason") @db.VarChar(1000)
+  createdById      String             @map("created_by") @db.Uuid
+  archivedAt       DateTime?          @map("archived_at") @db.Timestamptz(6)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   createdBy      User                     @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   memberships    OrganizationMembership[]

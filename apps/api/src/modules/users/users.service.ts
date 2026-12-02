@@ -2,7 +2,8 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
-import type { User } from '../../generated/prisma/client.js';
+import type { Page, Paginated } from '../../core/pagination/pagination.js';
+import type { Prisma, User } from '../../generated/prisma/client.js';
 
 export interface NewUser {
   email: string;
@@ -10,6 +11,12 @@ export interface NewUser {
   firstName: string;
   lastName: string;
   phone?: string | null;
+}
+
+export interface UserSearch {
+  /** Recherche dans l'adresse e-mail, le prénom et le nom (sans tenir compte de la casse) */
+  q?: string;
+  status?: User['status'];
 }
 
 export interface ProfileChanges {
@@ -79,5 +86,51 @@ export class UsersService {
     tx: Tx,
   ): Promise<void> {
     await tx.user.update({ where: { id }, data: { passwordHash } });
+  }
+
+  /** Recherche de comptes (back-office), du plus récent au plus ancien. */
+  async search(filters: UserSearch, page: Page): Promise<Paginated<User>> {
+    const q = filters.q?.trim();
+    const where: Prisma.UserWhereInput = {
+      status: filters.status,
+      OR: q
+        ? [
+            { email: { contains: q, mode: 'insensitive' } },
+            { firstName: { contains: q, mode: 'insensitive' } },
+            { lastName: { contains: q, mode: 'insensitive' } },
+          ]
+        : undefined,
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.client.user.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...page,
+      }),
+      this.prisma.client.user.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  /**
+   * Suspend (motif) ou réactive (null) un compte. Mise à jour conditionnelle : renvoie false si le compte
+   * n'était pas dans l'état attendu (déjà suspendu, ou pas suspendu).
+   */
+  async setSuspension(
+    id: string,
+    suspension: { reason: string } | null,
+    tx: Tx,
+  ): Promise<boolean> {
+    const { count } = await tx.user.updateMany({
+      where: { id, status: suspension ? 'ACTIVE' : 'SUSPENDED' },
+      data: suspension
+        ? {
+            status: 'SUSPENDED',
+            suspendedAt: new Date(),
+            suspensionReason: suspension.reason,
+          }
+        : { status: 'ACTIVE', suspendedAt: null, suspensionReason: null },
+    });
+    return count === 1;
   }
 }
