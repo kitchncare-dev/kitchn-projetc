@@ -84,9 +84,10 @@ Règles de mise à jour :
 | F06 | GET | `/v1/admin/users/{id}` | Détail d'un utilisateur (organisations, sessions, rôles) | admin:user.read | OK | Yes |
 | F06 | POST | `/v1/admin/users/{id}/suspend` | Suspendre un compte, révoque ses sessions (motif obligatoire, audité) | admin:user.suspend | OK | Yes |
 | F06 | POST | `/v1/admin/users/{id}/reactivate` | Réactiver un compte (motif, audité) | admin:user.suspend | OK | Yes |
-| F06 | GET | `/v1/admin/organizations` | Rechercher des organisations | admin:organization.read | TODO | TODO |
-| F06 | GET | `/v1/admin/organizations/{id}` | Détail d'une organisation, ses établissements et membres | admin:organization.read | TODO | TODO |
-| F06 | POST | `/v1/admin/organizations/{id}/suspend` | Suspendre une organisation (motif, audité) | admin:organization.suspend | TODO | TODO |
+| F06 | GET | `/v1/admin/organizations` | Rechercher des organisations | admin:organization.read | OK | Yes |
+| F06 | GET | `/v1/admin/organizations/{id}` | Détail d'une organisation, ses établissements et membres | admin:organization.read | OK | Yes |
+| F06 | POST | `/v1/admin/organizations/{id}/suspend` | Suspendre une organisation (motif, audité) | admin:organization.suspend | OK | Yes |
+| F06 | POST | `/v1/admin/organizations/{id}/reactivate` | Réactiver une organisation (motif, audité) | admin:organization.suspend | OK | Yes |
 | **F07 Catalogue Chaud / Froid** | | | | | | |
 | F07 | GET | `/v1/catalog/categories` | Arborescence des catégories (Chaud, Froid, sous-catégories) | connecté | TODO | TODO |
 | F07 | GET | `/v1/catalog/equipment-types` | Types d'équipements (filtre par catégorie, recherche) | connecté | TODO | TODO |

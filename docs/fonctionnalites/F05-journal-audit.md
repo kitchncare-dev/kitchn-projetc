@@ -21,6 +21,7 @@ Garder une trace infalsifiable des opérations sensibles (qui a fait quoi, sur q
 | `auth.admin_login` | `user` | connexion réussie d'un compte ayant un rôle plateforme | après : rôles, type d'appareil |
 | `auth.login_failed` | `user` | échec de connexion sur un compte **existant** (mot de passe faux, compte suspendu) ; une adresse inconnue n'est pas journalisée | après : `invalid_password` ou `account_suspended` |
 | `user.suspended`, `user.reactivated` | `user` | suspension / réactivation par l'administration (F06), motif obligatoire | statut ; sessions fermées |
+| `organization.suspended`, `organization.reactivated` | `organization` | suspension / réactivation d'une organisation (F06), motif obligatoire | statut |
 | `role.permissions_updated` | `role` | `PUT /v1/admin/roles/{id}/permissions` qui change quelque chose | permissions avant / après |
 | `user_role.granted`, `user_role.revoked` | `user` | attribution / retrait d'un rôle plateforme | rôle |
 | `organization_member.invited` | `organization_invitation` | invitation (ou réinvitation) | adresse, rôle |
@@ -33,7 +34,7 @@ Garder une trace infalsifiable des opérations sensibles (qui a fait quoi, sur q
 - **Consultation** : `GET /v1/admin/audit-logs`, permission `admin:audit.read` (`SUPER_ADMIN` l'a implicitement). Filtres facultatifs, combinés : `actor_user_id`, `action`, `resource_type`, `resource_id`, `organization_id`, `from` (inclus), `to` (exclu) ; tri du plus récent au plus ancien ; pagination `limit` / `offset`, réponse `{ items, total }`.
 - **Row-Level Security** : seule une personne ayant `admin:audit.read` lit les lignes, même par une requête directe avec le rôle de l'API (fonction `app.has_platform_permission`). L'insertion est ouverte à l'API (une connexion échouée n'a pas d'utilisateur) et se fait sans `RETURNING`.
 - **Motif** (`reason`) : prévu pour les opérations administratives qui l'exigeront (F06, F24…) ; aucune route actuelle n'en demande.
-- **Durée de conservation** : non fixée (voir R19 dans `regles-a-valider.md`) ; aucune purge pour l'instant.
+- **Durée de conservation** (R19, décision provisoire) : 1 an pour la sécurité des connexions (`auth.*`) et pour les droits et comptes (rôles, membres, suspensions) ; 5 ans pour les opérations financières et les litiges (à venir). Purge **hebdomadaire**, par le propriétaire `app` (l'API n'a pas le droit `DELETE`) : script et planification à faire (Job Cloud Run et Cloud Scheduler dans `infra/`).
 
 ## Données concernées
 Table `audit_logs` (migration `f05_audit_logs`), permission `admin:audit.read`, fonction `app.has_platform_permission(text)`. Voir `../architecture/modele-donnees.md`.
@@ -56,7 +57,8 @@ Table `audit_logs` (migration `f05_audit_logs`), permission `admin:audit.read`, 
 - [x] Une opération sans effet n'écrit rien (attribution idempotente).
 - [x] Filtres, tri et pagination de la consultation.
 - [ ] Écran du back-office (F06).
-- [ ] Durée de conservation (R19).
+- [x] Durée de conservation décidée (R19, provisoire).
+- [ ] Purge hebdomadaire (script et planification).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - Toute nouvelle opération sensible : ajouter son action dans `audit-actions.ts` et appeler `AuditService.record(entry, tx)` dans la transaction de l'opération (importer `AuditModule`).
