@@ -1,6 +1,11 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
-/** Avant les tests e2e : applique toutes les migrations sur la base de test, si DATABASE_URL est définie. */
+/**
+ * Avant les tests e2e, si DATABASE_URL est définie (base de test uniquement) :
+ * 1. applique toutes les migrations ;
+ * 2. vérifie que la base migrée correspond exactement à prisma/schema.prisma : une migration écrite à la main
+ *    qui oublie une colonne, ou un schéma modifié sans migration, fait échouer les tests.
+ */
 export default function setup(): void {
   if (!process.env.DATABASE_URL) {
     console.warn(
@@ -11,4 +16,31 @@ export default function setup(): void {
   execFileSync('npx', ['--no-install', 'prisma', 'migrate', 'deploy'], {
     stdio: 'inherit',
   });
+
+  const diff = spawnSync(
+    'npx',
+    [
+      '--no-install',
+      'prisma',
+      'migrate',
+      'diff',
+      '--from-config-datasource',
+      '--to-schema',
+      'prisma/schema.prisma',
+      '--exit-code',
+    ],
+    { encoding: 'utf8' },
+  );
+  if (diff.status === 2) {
+    throw new Error(
+      'Les migrations ne correspondent pas à prisma/schema.prisma. Différences (base migrée → schéma) :\n' +
+        diff.stdout +
+        '\nCrée la migration avec « npm run db:migration -- --name <nom> » au lieu de l’écrire à la main.',
+    );
+  }
+  if (diff.status !== 0) {
+    throw new Error(
+      `prisma migrate diff a échoué :\n${diff.stdout}\n${diff.stderr}`,
+    );
+  }
 }

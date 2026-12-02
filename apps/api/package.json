@@ -20,7 +20,8 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "prisma generate && vitest run --config ./vitest.config.e2e.ts",
     "db:migrate": "node scripts/migrate.mjs",
-    "prisma:validate": "prisma validate"
+    "prisma:validate": "prisma validate",
+    "db:migration": "prisma migrate dev --create-only"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

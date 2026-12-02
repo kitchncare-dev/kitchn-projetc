@@ -18,7 +18,9 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else f".github/workflows/agent-{MODE}.yml
 
 READ_TOOLS = "Read,Grep,Glob,Bash(git status*),Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git branch*),Bash(git ls-files*),Bash(git grep *)"
 TEST_TOOLS = "Bash(npm --prefix apps/api run lint),Bash(npm --prefix apps/api run test),Bash(npm --prefix apps/api run test:e2e),Bash(npm --prefix apps/api run build),Bash(npm --prefix apps/web run lint),Bash(npm --prefix apps/web run build)"
-DEV_TOOLS = READ_TOOLS + "," + TEST_TOOLS + ",Bash(git add *),Bash(git commit *),Bash(git rm --cached *),Bash(git rm -r --cached *),Bash(git restore *),Bash(git mv *),Edit,Write"
+# Migrations : générées par Prisma à partir du schéma (base PostgreSQL jetable du job), puis complétées à la main
+MIGRATION_TOOLS = "Bash(npm --prefix apps/api run db:migration -- --name *),Bash(npm --prefix apps/api run prisma:validate)"
+DEV_TOOLS = READ_TOOLS + "," + TEST_TOOLS + "," + MIGRATION_TOOLS + ",Bash(git add *),Bash(git commit *),Bash(git rm --cached *),Bash(git rm -r --cached *),Bash(git restore *),Bash(git mv *),Edit,Write"
 REVIEW_TOOLS = READ_TOOLS + "," + TEST_TOOLS
 # Étape « Documentation » : le reviewer écrit dans docs/ (le workflow refuse tout autre fichier)
 DOC_TOOLS = READ_TOOLS + ",Bash(git add docs/*),Bash(git commit *),Edit(docs/**),Write(docs/**)"
@@ -62,6 +64,10 @@ def agent_step(step_id, name, agent, model, turns, budget, tools, schema, prompt
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{{{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}}}
+          # Le label peut être posé par l'application des agents (correction automatique, agent-autofix) :
+          # sans cette option, l'action refuse de démarrer pour un auteur « bot ». Acceptable ici : seuls
+          # les comptes ayant les droits d'écriture (humains ou notre application) peuvent poser ces labels.
+          allowed_bots: "*"
           prompt: |
 {prompt}
           claude_args: |
@@ -306,7 +312,8 @@ for r in range(1, ROUNDS + 1):
             "- les échecs de la CI sur le dernier commit (extraits des journaux) : `.agent-context/ci-failures.md` ;\n"
             "- les points bloquants de la dernière relecture IA et les demandes humaines : `.agent-context/review-0.md`.\n"
             "Reproduis d'abord chaque échec avec la commande correspondante (une base PostgreSQL de test est disponible "
-            "via DATABASE_URL), puis corrige. La description de la PR (plan initial) est dans `.agent-context/plan.md`.\n")
+            "via DATABASE_URL), puis corrige. Les points qui ne concernent que `docs/` ne sont pas pour toi : le reviewer "
+            "les corrigera après validation. La description de la PR (plan initial) est dans `.agent-context/plan.md`.\n")
         title = "Développement" if MODE == "dev" else "Correction demandée"
     else:
         dev_cond = f"fromJSON(steps.review{r-1}.outputs.structured_output || '{{}}').verdict == 'CHANGES_REQUESTED' && fromJSON(steps.dev{r-1}.outputs.structured_output || '{{}}').status == 'done'"
@@ -433,7 +440,9 @@ doc_prompt = indent(f"""
 Le code de la branche courante est **validé** (ta relecture : APPROVE). Ta tâche maintenant : mettre la
 documentation à jour, selon ta section « Mise à jour de la documentation ».
 Contexte (avec Read) : `.agent-context/issue.md`, `.agent-context/plan.md`, `.agent-context/to-document.md`,
-et les changements : `git diff origin/dev...HEAD`.
+et les changements : `git diff origin/dev...HEAD`. Si `.agent-context/review-0.md` existe (correction d'une PR),
+corrige aussi les points de documentation qu'il signale. Vérifie chaque affirmation de la doc dans le code
+et dans les migrations (colonnes, types, droits) : n'écris rien que tu n'as pas lu.
 {ISSUE_GUARD.replace(chr(10) + '            ', chr(10))}
 
 Ne modifie **que** des fichiers de `docs/` (jamais `docs/produit/`) : tout autre fichier fait annuler ton travail.

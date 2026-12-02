@@ -116,7 +116,7 @@ Chaque agent a un nombre de tours maximal. Pour ne pas le gaspiller :
 ## Base de données
 
 - Terraform crée l'instance, la base vide, les utilisateurs et le Job de migration. Le **schéma** est décrit dans `apps/api/prisma/schema.prisma` et géré par des migrations **Prisma Migrate** (`apps/api/prisma/migrations/`), appliquées par le Job `my-api-migrate` (`docs/architecture/decisions/0002-migrations-prisma.md`).
-- Une migration générée par Prisma est **relue et complétée à la main** : extensions, contraintes `CHECK`, index partiels, politiques RLS et droits ne sont pas produits par Prisma.
+- Une migration est **toujours générée** par `npm --prefix apps/api run db:migration -- --name <nom>` après modification de `schema.prisma`, jamais écrite de zéro. Elle est ensuite **complétée à la main, à la fin du fichier** : extensions, contraintes `CHECK`, index partiels, politiques RLS et droits ne sont pas produits par Prisma. Les tests e2e échouent si la base migrée ne correspond pas exactement au schéma.
 - **Droits** (`docs/architecture/decisions/0006-acces-base-moindre-privilege.md`) : toute migration qui crée une table donne explicitement ses droits au rôle `app_runtime` (`SELECT, INSERT, UPDATE` en règle générale ; pas de `DELETE` ; `INSERT, SELECT` seulement pour les tables d'historique comme `audit_logs`). Jamais de droit de structure pour `app_runtime`.
 - **Isolation** : à partir de F04, toute table portant `organization_id` a une politique Row-Level Security.
 - SQL brut uniquement par `$queryRaw` en gabarit (paramétré). **`$queryRawUnsafe` et `$executeRawUnsafe` sont interdits**, comme toute concaténation de SQL.
