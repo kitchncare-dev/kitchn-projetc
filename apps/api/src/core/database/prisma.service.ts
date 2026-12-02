@@ -7,6 +7,7 @@ import {
 import { PrismaPg } from '@prisma/adapter-pg';
 import { GoogleAuth } from 'google-auth-library';
 import { PrismaClient } from '../../generated/prisma/client.js';
+import { RlsPool } from './rls-pool.js';
 import {
   buildPoolConfig,
   CLOUD_SQL_LOGIN_SCOPE,
@@ -40,7 +41,8 @@ export async function createPrismaClient(
 ): Promise<PrismaClient> {
   const poolConfig = await buildPoolConfig(env, googleIamCredentials());
   return new PrismaClient({
-    adapter: new PrismaPg(poolConfig, { schema: DB_SCHEMA }),
+    // Pool qui pose l'utilisateur de la requête sur chaque connexion (Row-Level Security, ADR 0007)
+    adapter: new PrismaPg(new RlsPool(poolConfig), { schema: DB_SCHEMA }),
   });
 }
 

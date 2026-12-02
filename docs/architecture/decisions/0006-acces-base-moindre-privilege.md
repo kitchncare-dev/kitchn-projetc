@@ -45,7 +45,7 @@ Connexion de l'API : `pg` + `@prisma/adapter-pg`, en TCP + TLS vers l'IP privée
 ### 3. Intégrité garantie par la base, pas seulement par le code
 Contraintes `NOT NULL`, `CHECK` (statuts, montants positifs), clés étrangères, **index uniques partiels** (une seule affectation active par demande), déclencheurs pour `updated_at` et pour interdire la modification d'un devis accepté. Même un bug de l'API ne peut pas produire ces incohérences.
 
-### 4. Isolation des organisations par Row-Level Security (à partir de F04)
+### 4. Isolation des organisations par Row-Level Security (en place depuis F04 : mécanisme détaillé dans `0007-row-level-security.md`)
 - Les tables portant `organization_id` ont une politique RLS : une ligne n'est visible et modifiable que si son organisation fait partie du périmètre de la requête.
 - L'API fixe ce périmètre au début de chaque transaction (`set_config('app.organization_ids', …, true)`) via une extension du client Prisma. Le propriétaire `app` n'est pas soumis à RLS ; `app_runtime` l'est.
 - Effet : un filtre `organization_id` oublié dans le code ne provoque **pas** de fuite entre clients. Les tests de fuite de `../securite.md` restent obligatoires.

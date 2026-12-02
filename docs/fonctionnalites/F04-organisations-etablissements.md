@@ -1,6 +1,6 @@
 # F04 : Organisations, établissements et membres
 
-- **Statut** : en cours (routes faites ; reste la Row-Level Security en base, et l'e-mail de notification des invitations)
+- **Statut** : faite (la notification des invitations par e-mail viendra avec le module d'e-mail ; l'audit avec F05)
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F03
 - **Utilisée par / prévue pour** : F05 (audit des changements de membres), F06 (back-office), F08 (bibliothèques d'un établissement), F10 (organisation technicienne), F13 (demandes d'un établissement)
@@ -19,7 +19,7 @@ Un compte crée une organisation (cliente ou technicienne), en devient propriét
 - **Archivage** : un établissement archivé est masqué des listes (sauf `include_archived=true`) et n'est plus modifiable (`establishment_archived`, 409).
 - **Listes paginées** : `limit` (défaut 20, max 100) et `offset`, réponse `{ items, total }`.
 - **SIRET** : 14 chiffres, unique (`siret_taken`, 409). `country_code` : 2 lettres majuscules, défaut `FR` (R13 ouverte).
-- **Row-Level Security : pas encore en base.** L'isolation repose sur la garde et les services, avec des tests de fuite entre organisations. La RLS (périmètre posé dans chaque transaction Prisma, accès du back-office, visibilité des invitations) fera l'objet d'une migration et d'un ADR dédiés, avant les données métier (F08).
+- **Row-Level Security** (`../architecture/decisions/0007-row-level-security.md`) : en plus de la garde, la base elle-même ne rend que les organisations, membres, invitations et établissements du périmètre de l'utilisateur. Une invitation en attente rend l'organisation lisible par la personne invitée (son nom), pas ses membres ni ses établissements. Pour accepter, l'appartenance est créée **avant** de marquer l'invitation acceptée (la politique exige une invitation en attente).
 
 ## Données concernées
 Tables `organizations`, `organization_memberships`, `organization_invitations`, `establishments`, `establishment_memberships` ; rôles et permissions d'organisation (seed). Voir `../architecture/modele-donnees.md`.
@@ -58,7 +58,7 @@ Aucun dans cette PR.
 - [x] Employé limité aux établissements attribués ; changement de rôle effectif immédiatement ; dernier propriétaire protégé.
 - [x] Archivage, pagination, SIRET unique, organisation technicienne sans établissement.
 - [x] Tests unitaires du contrôle d'accès (404 / 403, organisation suspendue ou archivée, accès aux établissements).
-- [ ] Row-Level Security sur les tables portant `organization_id` (migration et ADR dédiés).
+- [x] Row-Level Security sur les 5 tables, vérifiée directement en base avec le rôle de l'API (`test/rls.e2e-spec.ts`), et API de test connectée avec un rôle soumis à la RLS.
 - [ ] Notification par e-mail des invitations (module d'e-mail).
 - [ ] Audit des changements de membres (F05).
 

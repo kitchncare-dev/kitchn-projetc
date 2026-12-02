@@ -17,6 +17,7 @@ Règles générales : `CLAUDE.md` à la racine. Architecture : `docs/architectur
 - Schéma PostgreSQL **`app`** (pas `public`) : `?schema=app` dans `DATABASE_URL`, option `schema` de l'adaptateur.
 - Accès uniquement par `PrismaService` dans les services. SQL brut seulement par `$queryRaw` en gabarit ; `$queryRawUnsafe` / `$executeRawUnsafe` bloqués par `npm run lint`.
 - Nouvelle migration (jamais écrite de zéro) : modifier `prisma/schema.prisma`, puis `npm run db:migration -- --name <nom>` sur une base **de test** (`DATABASE_URL`, utilisateur autorisé à créer une base fantôme), compléter **à la fin** du fichier généré (droits `GRANT … TO app_runtime`, contraintes `CHECK`, RLS, données de référence), puis `npm run test:e2e` : il échoue si la base migrée ne correspond pas exactement au schéma (`prisma migrate diff`).
+- **Row-Level Security** (ADR 0007) : l'utilisateur de la requête est posé sur chaque connexion par `RlsPool` (`src/core/database/rls-pool.ts`). Une nouvelle table d'organisation active la RLS dans sa migration ; hors requête authentifiée, ces tables sont vides. En e2e, l'API se connecte avec le rôle `e2e_runtime` (soumis à la RLS) ; `E2E_OWNER_DATABASE_URL` donne l'adresse du propriétaire pour inspecter la base.
 - `scripts/migrate.mjs` : utilisé par le Job Cloud Run `my-api-migrate` ; ne le lance jamais contre une base Cloud SQL.
 
 ## Commandes (depuis la racine du dépôt)
