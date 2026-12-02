@@ -70,7 +70,7 @@ Délègue au sous-agent **reviewer** en lui donnant seulement le numéro et le t
 - **Au maximum 2 allers-retours.** Au-delà, arrête-toi et rends un rapport : ce qui marche, ce qui bloque.
 - Un problème de **secret** signalé par le reviewer arrête tout : n'ouvre pas de PR, ne pousse pas, et rends un rapport sans recopier le secret.
 
-Cette relecture est une pré-relecture. La relecture officielle a lieu dans la PR, par un autre lancement du reviewer, puis par un humain.
+Cette relecture est la seule relecture IA de la PR : la PR est ensuite vérifiée par la CI, puis par un humain (une relecture IA supplémentaire n'a lieu que sur demande, label `ai-review`).
 
 ### 6. Ouvrir la PR
 - Vérifie que le developer a bien commité (`git status` doit être propre), qu'aucun fichier généré n'est commité (`git ls-files -ci --exclude-standard` ne doit rien afficher), puis pousse : `git push -u origin <branche>`. Si un fichier généré est commité, renvoie au developer : c'est à lui de corriger, en autonomie.

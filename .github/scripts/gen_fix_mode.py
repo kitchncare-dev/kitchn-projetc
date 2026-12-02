@@ -6,17 +6,17 @@ sinon la génération s'arrête (le générateur et ce fichier doivent rester co
 
 FIX_HEADER = """# Label « ai-fix » sur une PR ai/* => corrections par les agents, sur la même branche.
 # Le label est posé à la main, ou automatiquement par « agent-autofix » au premier échec de la CI
-# ou de la relecture officielle (une seule fois par PR ; ensuite, intervention humaine).
+# (une seule fois par PR ; ensuite, intervention humaine).
 #
 #   1. Contexte      : workflow (issue liée, description de la PR, journaux des échecs de la CI,
 #                      dernière relecture IA, demandes humaines)
 #   2. Correction    : developer (uniquement les points demandés)
 #   3. Vérification  : workflow (sans IA) : tests, lint, build, fichiers non commités ou générés
 #   4. Relecture     : reviewer, en lecture seule
-#   5. Corrections   : si la pré-relecture demande encore des changements, 2 fois au maximum
+#   5. Corrections   : si la relecture demande encore des changements, 2 fois au maximum
 #   6. Documentation : reviewer, une fois le code approuvé (docs/ uniquement)
-#   7. Publication   : workflow (contrôles, push sur la branche de la PR) => la relecture officielle
-#                      (agent-review) se relance automatiquement sur le nouveau commit
+#   7. Publication   : workflow (contrôles, push sur la branche de la PR) => la CI se relance sur le
+#                      nouveau commit ; la relecture IA est publiée en commentaire de la PR
 #
 # Le label est retiré au démarrage : le reposer relance une correction.
 """
@@ -44,7 +44,8 @@ FIX_CONTEXT = r"""      - name: Préparer le contexte des agents
           # Retours à traiter : dernière relecture IA + relectures et commentaires des humains (pas des bots)
           gh pr view "$COMMENT_ON" --repo "$REPO" --json reviews,comments --jq '
             "# Retours à traiter sur la PR\n\n## Dernière relecture IA\n\n"
-            + (([.reviews[] | select(.body | test("Relecture IA"))] | last | .body) // "Aucune")
+            + (([(.reviews[] | {body, at: .submittedAt}), (.comments[] | {body, at: .createdAt})]
+                | map(select(.body | test("Relecture IA"))) | sort_by(.at) | last | .body) // "Aucune")
             + "\n\n## Demandes humaines (relectures et commentaires)\n\n"
             + ([(.reviews[], .comments[])
                 | select((.author.login | test("\\[bot\\]$|^github-actions$")) | not)
@@ -124,6 +125,6 @@ def apply(text: str) -> str:
         text,
         """BUTTONS=$(jq -nc --arg u "$ISSUE_URL" --arg n "$ISSUE_NUMBER" '[[{text: "🔁 Relancer", callback_data: ("launch:" + $n)}, {text: "Voir l’issue", url: $u}]]')""",
         """BUTTONS=$(jq -nc --arg u "${{ github.event.pull_request.html_url }}" '[[{text: "Voir la PR", url: $u}]]')""")
-    text = replace_once(text, '✅ PR : $PR_URL (approuvée par la pré-relecture après',
-                        '✅ Corrections publiées sur $PR_URL (approuvées par la pré-relecture après')
+    text = replace_once(text, '✅ PR : $PR_URL (approuvée par la relecture IA après',
+                        '✅ Corrections publiées sur $PR_URL (approuvées par la relecture IA après')
     return text

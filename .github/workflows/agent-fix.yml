@@ -4,17 +4,17 @@ name: agent-fix
 
 # Label « ai-fix » sur une PR ai/* => corrections par les agents, sur la même branche.
 # Le label est posé à la main, ou automatiquement par « agent-autofix » au premier échec de la CI
-# ou de la relecture officielle (une seule fois par PR ; ensuite, intervention humaine).
+# (une seule fois par PR ; ensuite, intervention humaine).
 #
 #   1. Contexte      : workflow (issue liée, description de la PR, journaux des échecs de la CI,
 #                      dernière relecture IA, demandes humaines)
 #   2. Correction    : developer (uniquement les points demandés)
 #   3. Vérification  : workflow (sans IA) : tests, lint, build, fichiers non commités ou générés
 #   4. Relecture     : reviewer, en lecture seule
-#   5. Corrections   : si la pré-relecture demande encore des changements, 2 fois au maximum
+#   5. Corrections   : si la relecture demande encore des changements, 2 fois au maximum
 #   6. Documentation : reviewer, une fois le code approuvé (docs/ uniquement)
-#   7. Publication   : workflow (contrôles, push sur la branche de la PR) => la relecture officielle
-#                      (agent-review) se relance automatiquement sur le nouveau commit
+#   7. Publication   : workflow (contrôles, push sur la branche de la PR) => la CI se relance sur le
+#                      nouveau commit ; la relecture IA est publiée en commentaire de la PR
 #
 # Le label est retiré au démarrage : le reposer relance une correction.
 #
@@ -80,8 +80,9 @@ jobs:
       PLAN_BUDGET: "1"
       DEV_MODEL: claude-sonnet-5-5
       DEV_BUDGET: "3"
-      REVIEW_MODEL: claude-sonnet-5-5   # la relecture officielle de la PR (agent-review) reste sur Opus
-      REVIEW_BUDGET: "1.5"
+      REVIEW_MODEL: claude-opus-5-5     # seule relecture IA : le modèle le plus exigeant
+      REVIEW_BUDGET: "2.5"
+      DOC_MODEL: claude-sonnet-5-5      # rédaction de la documentation après validation
       DOC_BUDGET: "1"
       # Base de test du job uniquement (jamais une base Cloud SQL)
       DATABASE_URL: postgresql://app@localhost:5432/app?schema=app
@@ -168,7 +169,8 @@ jobs:
           # Retours à traiter : dernière relecture IA + relectures et commentaires des humains (pas des bots)
           gh pr view "$COMMENT_ON" --repo "$REPO" --json reviews,comments --jq '
             "# Retours à traiter sur la PR\n\n## Dernière relecture IA\n\n"
-            + (([.reviews[] | select(.body | test("Relecture IA"))] | last | .body) // "Aucune")
+            + (([(.reviews[] | {body, at: .submittedAt}), (.comments[] | {body, at: .createdAt})]
+                | map(select(.body | test("Relecture IA"))) | sort_by(.at) | last | .body) // "Aucune")
             + "\n\n## Demandes humaines (relectures et commentaires)\n\n"
             + ([(.reviews[], .comments[])
                 | select((.author.login | test("\\[bot\\]$|^github-actions$")) | not)
@@ -698,7 +700,7 @@ jobs:
           claude_args: |
             --agent reviewer
             --settings .claude/settings.json
-            --model ${{ env.REVIEW_MODEL }}
+            --model ${{ env.DOC_MODEL }}
             --max-turns 25
             --max-budget-usd ${{ env.DOC_BUDGET }}
             --allowedTools "Read,Grep,Glob,Bash(git status*),Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git branch*),Bash(git ls-files*),Bash(git grep *),Bash(git add docs/*),Bash(git commit *),Edit(docs/**),Write(docs/**)"
@@ -844,7 +846,7 @@ jobs:
             HEAD="⛔ L'application GitHub des agents ne peut pas pousser. **Agents non lancés, aucun token consommé.** Vérifie son installation (« Contents : Read and write »), puis relance le label."
             DETAIL=""
           elif [ -n "$PR_URL" ]; then
-            HEAD="✅ Corrections publiées sur $PR_URL (approuvées par la pré-relecture après $ROUND tour(s) de développement)"
+            HEAD="✅ Corrections publiées sur $PR_URL (approuvées par la relecture IA après $ROUND tour(s) de développement)"
             DETAIL="$DEV_REPORT"
           elif [ "$PUBLISH" = "failure" ]; then
             HEAD="⛔ Travail approuvé mais publication échouée (contrôles automatiques, secrets ou droits : voir l'étape « Contrôler et publier »)."$'\n\n'"$REPUBLISH"
@@ -869,6 +871,10 @@ jobs:
             echo
             if [ -n "$DETAIL" ]; then
               echo "<details open><summary>Détails</summary>"; echo; echo "$DETAIL"; echo; echo "</details>"; echo
+            fi
+            REVIEW_TXT=$(jq -r '.review // ""' "$R")
+            if [ -n "$REVIEW_TXT" ]; then
+              echo "<details><summary>Relecture IA (dernier tour)</summary>"; echo; echo "$REVIEW_TXT"; echo; echo "</details>"; echo
             fi
             cat "$RUNNER_TEMP/usage.md"
             echo

@@ -65,12 +65,13 @@ Toute tâche qui touche à l'interface (`apps/web`) suit la skill **`kitchn-desi
 
 ## Pipeline des agents (GitHub Actions)
 
-1. Issue (formulaire ou Telegram) + label `ai-dev` → `agent-dev` : plan (orchestrator) → développement (developer) → vérification automatique → pré-relecture (reviewer), avec 2 corrections au maximum.
+1. Issue (formulaire ou Telegram) + label `ai-dev` → `agent-dev` : plan (orchestrator) → développement (developer) → vérification automatique → **relecture IA** (reviewer, Opus), avec 2 corrections au maximum. C'est la **seule relecture IA** : elle est publiée dans la PR.
 2. Code approuvé → le **reviewer met à jour la documentation** (`docs/` uniquement) → le workflow ouvre la PR vers `dev`, sans approbation humaine préalable.
-3. La PR lance la CI (`ci`) et la relecture officielle (`agent-review`).
-4. Premier échec de l'une d'elles → `agent-autofix` lance **une** correction (`agent-fix`), avec les journaux d'erreur de la CI et la dernière relecture IA.
+3. La PR lance la CI (`ci`).
+4. Premier échec de la CI → `agent-autofix` lance **une** correction (`agent-fix` : correction avec les journaux d'erreur, nouvelle relecture IA, documentation).
 5. Nouvel échec après cette correction → label `ai-needs-human`, commentaire et Telegram : **un humain intervient**. Il peut relancer les agents en posant `ai-fix` à la main.
-6. La fusion dans `dev` reste humaine.
+6. La fusion dans `dev` reste humaine. Une relecture IA supplémentaire est possible à la demande (label `ai-review`, workflow `agent-review`).
+7. Tout l'historique git est analysé chaque semaine à la recherche de secrets (`security-scan`).
 
 ## Commandes (à lancer depuis la racine du dépôt)
 

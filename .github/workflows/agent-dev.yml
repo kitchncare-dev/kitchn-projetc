@@ -8,12 +8,13 @@ name: agent-dev
 #   2. Branche       : workflow (sans IA)
 #   3. Développement : developer (code, tests, commit ; pas la documentation)
 #   4. Vérification  : workflow (sans IA) : tests, lint, build, fichiers non commités ou générés
-#   5. Relecture     : reviewer, en lecture seule (verdict + points bloquants)
+#   5. Relecture     : reviewer (Opus), en lecture seule : verdict + points bloquants. C'est la SEULE relecture IA :
+#                      il n'y a plus de relecture automatique sur la PR (agent-review seulement avec le label ai-review)
 #   6. Corrections   : si changements demandés, developer puis vérification et relecture,
 #                      2 fois au maximum
 #   7. Documentation : reviewer, une fois le code approuvé : met à jour docs/ (tout autre fichier est refusé)
 #   8. Publication   : workflow (contrôles, push, PR), compte rendu dans l'issue et sur Telegram
-#   9. Après la PR   : si la CI ou la relecture officielle échoue, « agent-autofix » lance UNE correction
+#   9. Après la PR   : si la CI échoue, « agent-autofix » lance UNE correction
 #                      automatique (agent-fix) avec les journaux d'erreur ; au deuxième échec, intervention humaine.
 #
 # Chaque agent a ses propres limites (tours, budget, durée) : un agent qui s'arrête ne coupe plus les autres.
@@ -76,8 +77,9 @@ jobs:
       PLAN_BUDGET: "1"
       DEV_MODEL: claude-sonnet-5-5
       DEV_BUDGET: "3"
-      REVIEW_MODEL: claude-sonnet-5-5   # la relecture officielle de la PR (agent-review) reste sur Opus
-      REVIEW_BUDGET: "1.5"
+      REVIEW_MODEL: claude-opus-5-5     # seule relecture IA : le modèle le plus exigeant
+      REVIEW_BUDGET: "2.5"
+      DOC_MODEL: claude-sonnet-5-5      # rédaction de la documentation après validation
       DOC_BUDGET: "1"
       # Base de test du job uniquement (jamais une base Cloud SQL)
       DATABASE_URL: postgresql://app@localhost:5432/app?schema=app
@@ -718,7 +720,7 @@ jobs:
           claude_args: |
             --agent reviewer
             --settings .claude/settings.json
-            --model ${{ env.REVIEW_MODEL }}
+            --model ${{ env.DOC_MODEL }}
             --max-turns 25
             --max-budget-usd ${{ env.DOC_BUDGET }}
             --allowedTools "Read,Grep,Glob,Bash(git status*),Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git branch*),Bash(git ls-files*),Bash(git grep *),Bash(git add docs/*),Bash(git commit *),Edit(docs/**),Write(docs/**)"
@@ -780,10 +782,12 @@ jobs:
             echo "<details><summary>Vérifications automatiques</summary>"; echo; cat "$RUNNER_TEMP/last-verification.md"; echo "</details>"; echo
             echo "## Migration"; jq -r '.migration // "Aucune"' "$D"; echo
             echo "## Documentation (mise à jour par le reviewer après validation)"; echo "$DOC_SUMMARY"; echo
-            echo "## Points d'attention pour la relecture"
+            echo "## Points d'attention pour la relecture humaine"
             echo "- Dépendances : $(jq -r '.dependencies // "Aucune"' "$D")"
-            echo "- Remarques non bloquantes de la pré-relecture : $(jq -r '.non_blocking // "Aucune"' "$R")"
+            echo "- Remarques non bloquantes de la relecture IA : $(jq -r '.non_blocking // "Aucune"' "$R")"
             echo "- Tours de développement : ${{ steps.outcome.outputs.round }}"
+            echo
+            echo "<details><summary>Relecture IA (reviewer, verdict APPROVE)</summary>"; echo; jq -r '.review // "—"' "$R"; echo; echo "</details>"
           )
           jq -n --arg title "$(jq -r '.pr_title // empty' "$P")" --arg body "$BODY" \
             '{pr_title: $title, pr_body: $body}' > "$RUNNER_TEMP/pr.json"
@@ -888,7 +892,7 @@ jobs:
             HEAD="⛔ L'application GitHub des agents ne peut pas pousser. **Agents non lancés, aucun token consommé.** Vérifie son installation (« Contents : Read and write »), puis relance le label."
             DETAIL=""
           elif [ -n "$PR_URL" ]; then
-            HEAD="✅ PR : $PR_URL (approuvée par la pré-relecture après $ROUND tour(s) de développement)"
+            HEAD="✅ PR : $PR_URL (approuvée par la relecture IA après $ROUND tour(s) de développement)"
             DETAIL="$DEV_REPORT"
           elif [ "$PUBLISH" = "failure" ]; then
             HEAD="⛔ Travail approuvé mais publication échouée (contrôles automatiques, secrets ou droits : voir l'étape « Contrôler et publier »)."$'\n\n'"$REPUBLISH"
@@ -913,6 +917,10 @@ jobs:
             echo
             if [ -n "$DETAIL" ]; then
               echo "<details open><summary>Détails</summary>"; echo; echo "$DETAIL"; echo; echo "</details>"; echo
+            fi
+            REVIEW_TXT=$(jq -r '.review // ""' "$R")
+            if [ -n "$REVIEW_TXT" ]; then
+              echo "<details><summary>Relecture IA (dernier tour)</summary>"; echo; echo "$REVIEW_TXT"; echo; echo "</details>"; echo
             fi
             cat "$RUNNER_TEMP/usage.md"
             echo
