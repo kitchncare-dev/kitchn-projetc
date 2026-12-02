@@ -69,11 +69,11 @@ Règles de dépendance :
 
 | Module | Fonctionnalités | Module | Fonctionnalités |
 |---|---|---|---|
-| `auth` | F02 | `requests` | F13 |
+| `legal` (documents légaux et acceptations) | F02 | `requests` | F13 |
 | `users` | F02 | `pricing` | F13 |
-| `access` (rôles, permissions) | F03 | `dispatch` | F14 |
-| `organizations` (+ membres) | F04 | `quotes` | F15 |
-| `establishments` | F04 | `interventions` | F16 |
+| `auth` (garde globale, réinitialisation du mot de passe) | F02 | `dispatch` | F14 |
+| `organizations` (membres, invitations, établissements, contrôle d'accès par organisation) | F04 | `quotes` | F15 |
+| `permissions` (rôles, permissions, administration des rôles) | F03 | `interventions` | F16 |
 | `audit` | F05 | `payments` | F17 |
 | `admin` | F06 | `notifications` | F12 |
 | `catalog` | F07 | `scheduling` | F18, F21 |

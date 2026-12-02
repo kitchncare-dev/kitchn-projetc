@@ -12,7 +12,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F01 | Socle NestJS : remplace l'API de test FastAPI (`/health`, `/version`, `core/`, format d'erreur, pagination, Prisma, connexion IAM privée, rôle `app_runtime`) | P0 | faite | F00 | toutes les suivantes | `F01-socle-nestjs.md` |
 | F02 | Comptes et authentification (inscription, connexion, sessions, vérification email, mot de passe, CGU) | P0 | en cours | F01 | F03, F04, F06 et toutes les routes protégées | `F02-comptes-authentification.md` |
 | F03 | Rôles, permissions et contrôle de périmètre | P0 | en cours | F02 | toutes les routes métier | `F03-roles-permissions.md` |
-| F04 | Organisations, établissements et membres | P0 | prévue | F03 | F05, F06, F08, F10, F13 | à rédiger |
+| F04 | Organisations, établissements et membres | P0 | faite | F03 | F05, F06, F08, F10, F13 | `F04-organisations-etablissements.md` |
 | F05 | Journal d'audit | P0 | prévue | F04 | F06, F10, F14, F15, F17, F24 | à rédiger |
 | F06 | Back-office initial (MFA admin, utilisateurs, organisations, suspension) | P0 | prévue | F04, F05 | F07, F10, F24 | à rédiger |
 | F07 | Catalogue Chaud / Froid et caractéristiques dynamiques | P0 | prévue | F06 | F08, F11 | à rédiger |

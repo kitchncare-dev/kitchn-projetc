@@ -24,7 +24,8 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 - Chaque route déclare son accès par un décorateur, vérifié par la garde globale du module `auth` :
   - `@Public()` : sans authentification ;
   - `@AuthenticatedOnly()` : tout utilisateur connecté, sur ses propres données (« connecté » dans `routes.md`) ;
-  - `@RequirePermission('quote.approve')` : permission exigée (aujourd'hui permissions **plateforme** ; les permissions par organisation arrivent avec F04).
+  - `@RequirePermission('admin:role.read')` : permission **plateforme** exigée ;
+  - `@RequireOrganizationPermission('organization.read', 'organization' | 'establishment')` (module `organizations`) : membre actif de l'organisation de la route, dont le rôle a la permission ; pour un établissement, accès à cet établissement en plus. Non-membre : 404 ; permission manquante : 403.
   Une route sans aucun de ces décorateurs est **refusée** (403) et signalée dans les journaux.
 - `SUPER_ADMIN` possède implicitement toutes les permissions plateforme ; son ensemble de permissions ne se modifie pas.
 - **Premier super-administrateur** : aucun compte n'a de rôle au départ. L'humain l'attribue une fois par environnement, avec la même image que l'API, dans le Job de migration (seul à joindre la base) :
@@ -36,7 +37,20 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 - Toute table métier porte directement ou indirectement un `organization_id`.
 - Les requêtes passent par les services du module, qui reçoivent le **contexte de l'utilisateur** et appliquent le filtre de périmètre ; jamais de `findMany` sur une table métier sans ce filtre.
 - **Chaque module a un test de fuite** : un utilisateur de l'organisation A ne peut ni lire, ni modifier, ni lister une ressource de l'organisation B.
-- En plus, PostgreSQL Row-Level Security à partir de F04 (`decisions/0006-acces-base-moindre-privilege.md`) : un filtre oublié ne provoque pas de fuite.
+- En plus, PostgreSQL Row-Level Security (`decisions/0007-row-level-security.md`) : la base ne rend que les données des organisations de l'utilisateur de la requête ; un filtre oublié ne provoque pas de fuite.
+
+### Permissions des rôles d'organisation (catalogue provisoire, R18)
+| Permission | `CUSTOMER_OWNER` | `CUSTOMER_MANAGER` | `CUSTOMER_EMPLOYEE` | `TECHNICIAN_OWNER` | `TECHNICIAN_MEMBER` |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `organization.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `organization.update` | ✓ | | | ✓ | |
+| `organization.manage_members` | ✓ | | | ✓ | |
+| `establishment.read` | ✓ | ✓ | ✓ | | |
+| `establishment.create` | ✓ | | | | |
+| `establishment.update` | ✓ | ✓ | | | |
+| `establishment.access_all` | ✓ | | | | |
+
+Sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués. Ce tableau est créé par la migration F04 et modifiable par migration ; il reste à valider par le propriétaire (`../fonctionnalites/regles-a-valider.md`, R18).
 
 ## Mesures obligatoires
 | Sujet | Règle |

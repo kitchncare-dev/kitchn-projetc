@@ -1,0 +1,352 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { PrismaService } from '../../core/database/prisma.service.js';
+import type { Tx } from '../../core/database/transaction.js';
+import {
+  ApiException,
+  UNIQUE_VIOLATION,
+} from '../../core/errors/api-exceptions.js';
+import { type Page, type Paginated } from '../../core/pagination/pagination.js';
+import {
+  Prisma,
+  type Organization,
+  type Role,
+} from '../../generated/prisma/client.js';
+import { PermissionsService } from '../permissions/permissions.service.js';
+import type {
+  CreateOrganizationDto,
+  UpdateOrganizationDto,
+} from './dto/organization.dto.js';
+import type { MemberDto } from './dto/member.dto.js';
+import { OrganizationAccessService } from './organization-access.service.js';
+
+/** Rôle donné au créateur d'une organisation, selon son type. */
+export const OWNER_ROLE: Record<Organization['type'], string> = {
+  CUSTOMER: 'CUSTOMER_OWNER',
+  TECHNICIAN: 'TECHNICIAN_OWNER',
+};
+
+const SIRET_TAKEN = () =>
+  new ApiException(
+    HttpStatus.CONFLICT,
+    'Une organisation existe déjà avec ce SIRET',
+    'siret_taken',
+  );
+
+type OrganizationFields = Omit<UpdateOrganizationDto, 'legal_name'> & {
+  legal_name?: string;
+};
+
+/** Champs du DTO (snake_case) vers les colonnes Prisma ; undefined = inchangé, null = effacé. */
+function toData(fields: OrganizationFields): Prisma.OrganizationUpdateInput {
+  return {
+    legalName: fields.legal_name?.trim(),
+    tradeName:
+      fields.trade_name === undefined
+        ? undefined
+        : fields.trade_name?.trim() || null,
+    siret: fields.siret,
+    legalForm: fields.legal_form,
+    addressLine1: fields.address_line1,
+    addressLine2: fields.address_line2,
+    postalCode: fields.postal_code,
+    city: fields.city,
+    countryCode: fields.country_code,
+  };
+}
+
+/**
+ * Organisations et membres (F04). Seul module qui écrit dans organizations et organization_memberships.
+ * Le contrôle d'accès est fait avant, par OrganizationAccessGuard ; les listes « mes organisations »
+ * sont filtrées ici sur l'utilisateur.
+ */
+@Injectable()
+export class OrganizationsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly permissions: PermissionsService,
+    private readonly access: OrganizationAccessService,
+  ) {}
+
+  /** Crée l'organisation ; son créateur en devient propriétaire. */
+  async create(
+    userId: string,
+    input: CreateOrganizationDto,
+  ): Promise<Organization> {
+    const ownerRole = await this.permissions.getRoleByCode(
+      OWNER_ROLE[input.type],
+    );
+    try {
+      return await this.prisma.client.$transaction(async (tx) => {
+        const data = toData(input);
+        const organization = await tx.organization.create({
+          data: {
+            ...(data as Prisma.OrganizationCreateWithoutCreatedByInput),
+            type: input.type,
+            legalName: input.legal_name.trim(),
+            createdBy: { connect: { id: userId } },
+          },
+        });
+        await tx.organizationMembership.create({
+          data: {
+            organizationId: organization.id,
+            userId,
+            roleId: ownerRole.id,
+            grantedById: userId,
+          },
+        });
+        return organization;
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === UNIQUE_VIOLATION
+      )
+        throw SIRET_TAKEN();
+      throw error;
+    }
+  }
+
+  async update(
+    organizationId: string,
+    input: UpdateOrganizationDto,
+  ): Promise<Organization> {
+    try {
+      return await this.prisma.client.organization.update({
+        where: { id: organizationId },
+        data: toData(input),
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === UNIQUE_VIOLATION
+      )
+        throw SIRET_TAKEN();
+      throw error;
+    }
+  }
+
+  /** Organisations actives de l'utilisateur, avec son rôle et ses permissions dans chacune. */
+  async listForUser(
+    userId: string,
+    page: Page,
+  ): Promise<
+    Paginated<{
+      organization: Organization;
+      role: string;
+      permissions: string[];
+    }>
+  > {
+    const where = {
+      userId,
+      revokedAt: null,
+      organization: { archivedAt: null },
+    };
+    const [memberships, total] = await Promise.all([
+      this.prisma.client.organizationMembership.findMany({
+        where,
+        include: { organization: true, role: true },
+        orderBy: { createdAt: 'asc' },
+        ...page,
+      }),
+      this.prisma.client.organizationMembership.count({ where }),
+    ]);
+    const items = await Promise.all(
+      memberships.map(async (membership) => ({
+        organization: membership.organization,
+        role: membership.role.code,
+        permissions: await this.permissions.getRolePermissionCodes(
+          membership.roleId,
+        ),
+      })),
+    );
+    return { items, total };
+  }
+
+  async listMembers(
+    organizationId: string,
+    page: Page,
+  ): Promise<Paginated<MemberDto>> {
+    const where = { organizationId, revokedAt: null };
+    const [memberships, total] = await Promise.all([
+      this.prisma.client.organizationMembership.findMany({
+        where,
+        include: { user: true, role: true },
+        orderBy: { createdAt: 'asc' },
+        ...page,
+      }),
+      this.prisma.client.organizationMembership.count({ where }),
+    ]);
+    return {
+      items: memberships.map((membership) => ({
+        user_id: membership.userId,
+        email: membership.user.email,
+        first_name: membership.user.firstName,
+        last_name: membership.user.lastName,
+        role_id: membership.roleId,
+        role: membership.role.code,
+        member_since: membership.createdAt.toISOString(),
+      })),
+      total,
+    };
+  }
+
+  /** Rôle d'organisation (par son code) valide pour ce type d'organisation (sinon 422). */
+  async assertRoleForOrganization(
+    organization: Organization,
+    roleCode: string,
+  ): Promise<Role> {
+    const role = await this.permissions.findRoleByCode(roleCode);
+    if (!role || role.scope !== organization.type) {
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Ce rôle ne peut pas être attribué dans cette organisation',
+        'role_not_allowed',
+      );
+    }
+    return role;
+  }
+
+  async changeMemberRole(
+    organization: Organization,
+    userId: string,
+    roleCode: string,
+  ): Promise<MemberDto> {
+    const role = await this.assertRoleForOrganization(organization, roleCode);
+    await this.prisma.client.$transaction(async (tx) => {
+      const membership = await this.getActiveMembership(
+        tx,
+        organization.id,
+        userId,
+      );
+      if (membership.roleId !== role.id) {
+        await this.assertNotLastOwner(
+          tx,
+          organization,
+          userId,
+          membership.roleId,
+        );
+        await tx.organizationMembership.update({
+          where: { id: membership.id },
+          data: { roleId: role.id },
+        });
+      }
+    });
+    const page = await this.listMembers(organization.id, {
+      take: 1000,
+      skip: 0,
+    });
+    const member = page.items.find((item) => item.user_id === userId);
+    if (!member)
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Membre introuvable',
+        'member_not_found',
+      );
+    return member;
+  }
+
+  /** Retrait logique d'un membre ; ses accès aux établissements sont retirés aussi. */
+  async revokeMember(
+    organization: Organization,
+    userId: string,
+    revokedById: string,
+  ): Promise<void> {
+    const now = new Date();
+    await this.prisma.client.$transaction(async (tx) => {
+      const membership = await this.getActiveMembership(
+        tx,
+        organization.id,
+        userId,
+      );
+      await this.assertNotLastOwner(
+        tx,
+        organization,
+        userId,
+        membership.roleId,
+      );
+      await tx.organizationMembership.update({
+        where: { id: membership.id },
+        data: { revokedAt: now, revokedById },
+      });
+      await tx.establishmentMembership.updateMany({
+        where: {
+          userId,
+          revokedAt: null,
+          establishment: { organizationId: organization.id },
+        },
+        data: { revokedAt: now },
+      });
+    });
+  }
+
+  /**
+   * Ajoute (ou réactive) un membre : utilisé à l'acceptation d'une invitation.
+   * Un membre actif garde son appartenance, avec le rôle de l'invitation.
+   */
+  async addMember(
+    tx: Tx,
+    organizationId: string,
+    userId: string,
+    roleId: string,
+    grantedById: string,
+  ): Promise<void> {
+    await tx.organizationMembership.upsert({
+      where: { organizationId_userId: { organizationId, userId } },
+      create: { organizationId, userId, roleId, grantedById },
+      update: { roleId, grantedById, revokedAt: null, revokedById: null },
+    });
+  }
+
+  async isActiveMember(
+    organizationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    return (await this.access.resolve(userId, organizationId)) !== null;
+  }
+
+  private async getActiveMembership(
+    tx: Tx,
+    organizationId: string,
+    userId: string,
+  ) {
+    const membership = await tx.organizationMembership.findUnique({
+      where: { organizationId_userId: { organizationId, userId } },
+    });
+    if (!membership || membership.revokedAt) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Membre introuvable',
+        'member_not_found',
+      );
+    }
+    return membership;
+  }
+
+  /** Une organisation garde toujours au moins un propriétaire actif. */
+  private async assertNotLastOwner(
+    tx: Tx,
+    organization: Organization,
+    userId: string,
+    currentRoleId: string,
+  ) {
+    const ownerRole = await this.permissions.getRoleByCode(
+      OWNER_ROLE[organization.type],
+    );
+    if (currentRoleId !== ownerRole.id) return;
+    const otherOwners = await tx.organizationMembership.count({
+      where: {
+        organizationId: organization.id,
+        roleId: ownerRole.id,
+        revokedAt: null,
+        userId: { not: userId },
+      },
+    });
+    if (otherOwners === 0) {
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        'L’organisation doit garder au moins un propriétaire',
+        'last_owner',
+      );
+    }
+  }
+}

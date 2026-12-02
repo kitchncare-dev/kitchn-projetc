@@ -9,7 +9,8 @@ import { DatabaseHealthService } from '../src/health/database-health.service.js'
  * Vérifie le résultat des migrations sur la base de test (DATABASE_URL), appliquées par test/global-setup.ts.
  * Sans DATABASE_URL, ces tests sont ignorés (voir CLAUDE.md : la CI fournit une base PostgreSQL de test).
  */
-const url = process.env.DATABASE_URL;
+// Adresse du propriétaire : ces tests inspectent la base (rôles, droits, migrations)
+const url = process.env.E2E_OWNER_DATABASE_URL;
 
 describe.skipIf(!process.env.E2E_HAS_DATABASE)(
   'Migrations et droits de la base (e2e)',

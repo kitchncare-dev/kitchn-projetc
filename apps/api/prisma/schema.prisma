@@ -62,6 +62,14 @@ model User {
   rolesGranted        UserRole[]           @relation("UserRoleGrantedBy")
   rolesRevoked        UserRole[]           @relation("UserRoleRevokedBy")
 
+  organizationsCreated       Organization[]            @relation("OrganizationCreatedBy")
+  memberships                OrganizationMembership[]  @relation("MembershipUser")
+  membershipsGranted         OrganizationMembership[]  @relation("MembershipGrantedBy")
+  membershipsRevoked         OrganizationMembership[]  @relation("MembershipRevokedBy")
+  invitationsSent            OrganizationInvitation[]  @relation("InvitationInvitedBy")
+  establishmentAccesses      EstablishmentMembership[] @relation("EstablishmentMemberUser")
+  establishmentAccessGranted EstablishmentMembership[] @relation("EstablishmentMemberGrantedBy")
+
   @@map("users")
 }
 
@@ -148,6 +156,8 @@ model Role {
 
   permissions RolePermission[]
   users       UserRole[]
+  memberships OrganizationMembership[]
+  invitations OrganizationInvitation[]
 
   @@map("roles")
 }
@@ -224,4 +234,151 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// F04 : organisations, membres, invitations et établissements
+// ---------------------------------------------------------------------------
+
+enum OrganizationType {
+  CUSTOMER
+  TECHNICIAN
+
+  @@map("organization_type")
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("organization_status")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+
+  @@map("invitation_status")
+}
+
+/// Société ou structure (cliente : restaurateur ; technicienne : indépendant ou entreprise). Distincte d'un compte.
+model Organization {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type         OrganizationType
+  legalName    String             @map("legal_name") @db.VarChar(200)
+  tradeName    String?            @map("trade_name") @db.VarChar(200)
+  siret        String?            @unique @db.VarChar(14)
+  legalForm    String?            @map("legal_form") @db.VarChar(50)
+  addressLine1 String?            @map("address_line1") @db.VarChar(200)
+  addressLine2 String?            @map("address_line2") @db.VarChar(200)
+  postalCode   String?            @map("postal_code") @db.VarChar(20)
+  city         String?            @db.VarChar(100)
+  countryCode  String             @default("FR") @map("country_code") @db.Char(2)
+  status       OrganizationStatus @default(ACTIVE)
+  createdById  String             @map("created_by") @db.Uuid
+  archivedAt   DateTime?          @map("archived_at") @db.Timestamptz(6)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy      User                     @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  memberships    OrganizationMembership[]
+  invitations    OrganizationInvitation[]
+  establishments Establishment[]
+
+  @@index([createdById])
+  @@map("organizations")
+}
+
+/// Membre d'une organisation et son rôle (portée CUSTOMER ou TECHNICIAN). Retrait logique (revoked_at).
+model OrganizationMembership {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  roleId         String    @map("role_id") @db.Uuid
+  grantedById    String?   @map("granted_by") @db.Uuid
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedById    String?   @map("revoked_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation("MembershipUser", fields: [userId], references: [id], onDelete: Restrict)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  grantedBy    User?        @relation("MembershipGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
+  revokedBy    User?        @relation("MembershipRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@index([roleId])
+  @@map("organization_memberships")
+}
+
+/// Invitation d'une adresse e-mail dans une organisation. Une ligne par (organisation, adresse), réutilisée
+/// si l'adresse est réinvitée. Visible par le compte qui porte cette adresse (GET /v1/me/invitations).
+model OrganizationInvitation {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  email          String           @db.Citext
+  roleId         String           @map("role_id") @db.Uuid
+  status         InvitationStatus @default(PENDING)
+  invitedById    String           @map("invited_by") @db.Uuid
+  expiresAt      DateTime         @map("expires_at") @db.Timestamptz(6)
+  respondedAt    DateTime?        @map("responded_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy    User         @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, email])
+  @@index([email])
+  @@index([roleId])
+  @@index([invitedById])
+  @@map("organization_invitations")
+}
+
+/// Restaurant ou lieu d'intervention d'une organisation cliente.
+model Establishment {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  name               String    @db.VarChar(200)
+  addressLine1       String    @map("address_line1") @db.VarChar(200)
+  addressLine2       String?   @map("address_line2") @db.VarChar(200)
+  postalCode         String    @map("postal_code") @db.VarChar(20)
+  city               String    @db.VarChar(100)
+  countryCode        String    @default("FR") @map("country_code") @db.Char(2)
+  contactName        String?   @map("contact_name") @db.VarChar(200)
+  contactPhone       String?   @map("contact_phone") @db.VarChar(30)
+  accessInstructions String?   @map("access_instructions")
+  archivedAt         DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  members      EstablishmentMembership[]
+
+  @@index([organizationId])
+  @@map("establishments")
+}
+
+/// Accès d'un membre de l'organisation à un établissement précis (rôles sans accès à tous les établissements).
+model EstablishmentMembership {
+  establishmentId String    @map("establishment_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  grantedById     String?   @map("granted_by") @db.Uuid
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Restrict)
+  user          User          @relation("EstablishmentMemberUser", fields: [userId], references: [id], onDelete: Restrict)
+  grantedBy     User?         @relation("EstablishmentMemberGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
+
+  @@id([establishmentId, userId])
+  @@index([userId])
+  @@index([grantedById])
+  @@map("establishment_memberships")
 }

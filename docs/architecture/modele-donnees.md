@@ -22,7 +22,7 @@ Ce fichier décrit les tables **actuelles** en détail et les tables **prévues*
 | JSONB | Seulement pour les attributs réellement variables (caractéristiques d'équipement) et les **instantanés** (copie figée d'informations au moment d'une demande) |
 | Secrets | Jamais de jeton en clair : uniquement des hachages (`refresh_token_hash`) |
 | Concurrence | Colonne `version integer not null default 1` sur les ressources éditées par plusieurs personnes |
-| Isolation | Toute table métier porte `organization_id` (ou se rattache sans ambiguïté à une table qui le porte) ; politique RLS à partir de F04 |
+| Isolation | Toute table métier porte `organization_id` (ou se rattache sans ambiguïté à une table qui le porte) et active la RLS dans sa migration, sur le modèle de `decisions/0007-row-level-security.md` |
 | Droits | Chaque migration qui crée une table donne explicitement ses droits à `app_runtime` (`decisions/0006-acces-base-moindre-privilege.md`) |
 
 Extensions à activer par migration (une seule fois, SQL ajouté à la migration Prisma) : `citext` (F02), `postgis` (F11). `gen_random_uuid()` est natif depuis PostgreSQL 13.
@@ -76,10 +76,10 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 `id`, `user_id` → `users`, `legal_document_id` → `legal_documents` (unique ensemble), `accepted_at`, `created_at`, `updated_at`. Historique en ajout seul : droits `app_runtime` `SELECT, INSERT`.
 
 #### `roles` (F03)
-`id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`), qui possède **implicitement** toutes les permissions (garde de permissions) : aucun lien `role_permissions` n'est nécessaire pour lui.
+`id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`), qui possède **implicitement** toutes les permissions (garde de permissions) : aucun lien `role_permissions` n'est nécessaire pour lui. Rôles d'organisation (F04, catalogue provisoire R18) : `CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE` (`CUSTOMER`), `TECHNICIAN_OWNER`, `TECHNICIAN_MEMBER` (`TECHNICIAN`) ; leurs permissions sont dans `securite.md`.
 
 #### `permissions` (F03)
-`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`.
+`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign` ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
 
 #### `role_permissions` (F03)
 Clé primaire composite (`role_id`, `permission_id`), `revoked_at` (nullable), `created_at`, `updated_at`. Une permission retirée d'un rôle garde sa ligne, datée par `revoked_at` (l'API n'a pas le droit `DELETE`) ; la remettre efface `revoked_at`. Mêmes droits, pas de RLS.
@@ -91,6 +91,24 @@ Rôles **plateforme** d'un compte. Clé primaire composite (`user_id`, `role_id`
 
 #### `password_reset_tokens`
 `id`, `user_id` → `users` (indexée), `token_hash` (unique, SHA-256 du jeton envoyé par e-mail), `expires_at` (30 minutes ; `CHECK expires_at > created_at`), `used_at` (jeton utilisé, ou rendu caduc par une nouvelle demande), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`.
+
+### F04 (migration `f04_organizations_establishments`)
+Toutes ces tables : droits `app_runtime` `SELECT, INSERT, UPDATE` (retraits et archivages = mises à jour, jamais de `DELETE`). **Row-Level Security activée** (migration `f04_row_level_security`, politiques et fonctions `app.*` décrites dans `decisions/0007-row-level-security.md`), en plus du contrôle de l'API (`OrganizationAccessGuard`).
+
+#### `organizations`
+`id`, `type` (enum `organization_type` : `CUSTOMER`, `TECHNICIAN`), `legal_name` (`varchar(200)`), `trade_name`, `siret` (`varchar(14)`, unique, `CHECK` 14 chiffres), `legal_form`, `address_line1`, `address_line2`, `postal_code`, `city` (nullable), `country_code` (`char(2)`, défaut `FR`, `CHECK` 2 majuscules), `status` (enum `organization_status` : `ACTIVE`, `SUSPENDED`), `created_by` → `users`, `archived_at`, `created_at`, `updated_at`. Un technicien indépendant = une organisation `TECHNICIAN` d'un seul membre (F10).
+
+#### `organization_memberships`
+`id`, `organization_id` → `organizations`, `user_id` → `users` (unique ensemble), `role_id` → `roles` (portée égale au type de l'organisation), `granted_by`, `revoked_at`, `revoked_by` (`CHECK` : `revoked_by` ⇒ `revoked_at`), `created_at`, `updated_at`. Retrait logique ; une réinvitation acceptée réactive la ligne.
+
+#### `organization_invitations`
+`id`, `organization_id`, `email` (`citext`, unique avec `organization_id` : une ligne réutilisée si l'adresse est réinvitée), `role_id`, `status` (enum `invitation_status` : `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED` ; `CHECK` : `PENDING` ⇔ `responded_at` vide), `invited_by` → `users`, `expires_at` (14 jours), `responded_at`, `created_at`, `updated_at`.
+
+#### `establishments`
+`id`, `organization_id` → `organizations` (indexée), `name`, `address_line1`, `address_line2`, `postal_code`, `city`, `country_code` (`CHECK`), `contact_name`, `contact_phone`, `access_instructions`, `archived_at`, `created_at`, `updated_at`. **Prévu pour F11/F13** : `location geography(Point, 4326)` nullable, ajouté avec PostGIS.
+
+#### `establishment_memberships`
+Clé primaire (`establishment_id`, `user_id`), `granted_by`, `revoked_at`, `created_at`, `updated_at`. Accès d'un membre sans `establishment.access_all` à un établissement précis. Retirer un membre de l'organisation retire ses accès aux établissements.
 
 ## Tables prévues
 
@@ -125,11 +143,7 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 - `role_permissions` : (`role_id`, `permission_id`) unique.
 - `user_roles` : rôles **plateforme** uniquement (`user_id`, `role_id`).
 
-### Organisations et établissements (F04)
-- `organizations` : `type` (`CUSTOMER`, `TECHNICIAN`), `legal_name`, `trade_name`, `siret` (nullable, unique si présent), `legal_form`, `address_*`, `status`, `archived_at`. Prévoir pour F10 : un technicien indépendant = une organisation `TECHNICIAN` d'un seul membre.
-- `organization_memberships` : `organization_id`, `user_id`, `role_id` (rôle de portée `CUSTOMER` ou `TECHNICIAN`), `status` (`INVITED`, `ACTIVE`, `REVOKED`) ; unique (`organization_id`, `user_id`).
-- `establishments` : `organization_id`, `name`, `address_line1`, `address_line2`, `postal_code`, `city`, `country_code` (défaut `FR`), `contact_name`, `contact_phone`, `access_instructions`, `archived_at`. **Prévoir pour F11/F13** : `location geography(Point, 4326)` nullable, ajouté avec PostGIS.
-- `establishment_memberships` : `establishment_id`, `user_id` ; limite l'accès d'un `CUSTOMER_EMPLOYEE` / `CUSTOMER_MANAGER` à certains établissements.
+### Organisations et établissements (F04) — **créées**, voir « Tables actuelles »
 
 ### Audit (F05)
 - `audit_logs` : `actor_user_id` (nullable : système), `action` (`quote.accepted`…), `resource_type`, `resource_id`, `organization_id` (nullable), `before jsonb`, `after jsonb`, `reason text`, `request_id`, `created_at`. Table en ajout seul : aucune mise à jour ni suppression par l'application.

@@ -11,6 +11,7 @@ Conventions (nommage, `/v1`, actions métier en `POST /{id}/<verbe>`, erreurs, p
 | **Accès** | `public` | Sans authentification |
 | | `connecté` | Tout utilisateur authentifié, sur ses propres données (`@AuthenticatedOnly()`) |
 | | `request.read`… | Permission exigée (`securite.md`), en plus du contrôle de périmètre |
+| | `organization.read`… (permission d'organisation) | Membre de l'organisation de la route, dont le rôle a la permission (`@RequireOrganizationPermission`) ; hors périmètre : 404 |
 | | `admin:<permission>` | Route du back-office, réservée aux rôles plateforme ayant la permission |
 | | `interne` | Appelée uniquement par la plateforme (tâches planifiées, Cloud Tasks), authentifiée par un compte de service, jamais exposée au front |
 | | `webhook` | Appelée par un prestataire externe, signature vérifiée |
@@ -49,29 +50,31 @@ Règles de mise à jour :
 | F02 | GET | `/v1/legal-documents/current` | Versions en vigueur des CGU et de la politique de confidentialité | public | OK | Yes |
 | F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | OK | Yes |
 | **F03 Rôles, permissions et périmètre** | | | | | | |
-| F03 | GET | `/v1/me/permissions` | Permissions effectives de l'utilisateur, par organisation (`{platform:{roles,permissions}, organizations:[]}`, `organizations` vide jusqu'à F04) | connecté | OK | Yes |
+| F03 | GET | `/v1/me/permissions` | Rôles et permissions effectives : plateforme et par organisation (`{platform, organizations:[{organization_id, roles, permissions}]}`) | connecté | OK | Yes |
 | F03 | GET | `/v1/admin/roles` | Lister les rôles et leurs permissions | admin:role.read | OK | Yes |
 | F03 | GET | `/v1/admin/permissions` | Lister les permissions | admin:role.read | OK | Yes |
 | F03 | PUT | `/v1/admin/roles/{id}/permissions` | Définir les permissions d'un rôle (auteur et date conservés ; journal d'audit avec F05) | admin:role.update | OK | Yes |
 | F03 | POST | `/v1/admin/users/{id}/roles` | Donner un rôle plateforme à un utilisateur (auteur et date conservés ; journal d'audit avec F05) | admin:role.assign | OK | Yes |
 | F03 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | Retirer un rôle plateforme (auteur et date conservés ; journal d'audit avec F05) | admin:role.assign | OK | Yes |
 | **F04 Organisations, établissements et membres** | | | | | | |
-| F04 | POST | `/v1/organizations` | Créer une organisation (cliente ou technicienne), le créateur en devient propriétaire | connecté | TODO | TODO |
-| F04 | GET | `/v1/me/organizations` | Ses organisations et son rôle dans chacune | connecté | TODO | TODO |
-| F04 | GET | `/v1/organizations/{id}` | Détail d'une organisation | organization.read | TODO | TODO |
-| F04 | PATCH | `/v1/organizations/{id}` | Modifier les informations administratives | organization.update | TODO | TODO |
-| F04 | GET | `/v1/organizations/{id}/members` | Lister les membres | organization.read | TODO | TODO |
-| F04 | POST | `/v1/organizations/{id}/invitations` | Inviter un membre par e-mail avec un rôle | organization.manage_members | TODO | TODO |
-| F04 | POST | `/v1/invitations/{token}/accept` | Accepter une invitation | connecté | TODO | TODO |
-| F04 | POST | `/v1/invitations/{token}/decline` | Refuser une invitation | connecté | TODO | TODO |
-| F04 | PATCH | `/v1/organizations/{id}/members/{userId}` | Changer le rôle d'un membre (audité) | organization.manage_members | TODO | TODO |
-| F04 | POST | `/v1/organizations/{id}/members/{userId}/revoke` | Retirer un membre (audité) | organization.manage_members | TODO | TODO |
-| F04 | GET | `/v1/organizations/{id}/establishments` | Lister les établissements | establishment.read | TODO | TODO |
-| F04 | POST | `/v1/organizations/{id}/establishments` | Créer un établissement (adresse géocodée plus tard, F11) | establishment.create | TODO | TODO |
-| F04 | GET | `/v1/establishments/{id}` | Détail d'un établissement | establishment.read | TODO | TODO |
-| F04 | PATCH | `/v1/establishments/{id}` | Modifier un établissement | establishment.update | TODO | TODO |
-| F04 | POST | `/v1/establishments/{id}/archive` | Archiver un établissement | establishment.update | TODO | TODO |
-| F04 | PUT | `/v1/establishments/{id}/members` | Définir les membres ayant accès à l'établissement | organization.manage_members | TODO | TODO |
+| F04 | POST | `/v1/organizations` | Créer une organisation (cliente ou technicienne), le créateur en devient propriétaire | connecté | OK | Yes |
+| F04 | GET | `/v1/me/organizations` | Ses organisations et son rôle dans chacune | connecté | OK | Yes |
+| F04 | GET | `/v1/organizations/{id}` | Détail d'une organisation | organization.read | OK | Yes |
+| F04 | PATCH | `/v1/organizations/{id}` | Modifier les informations administratives | organization.update | OK | Yes |
+| F04 | GET | `/v1/organizations/{id}/members` | Lister les membres | organization.read | OK | Yes |
+| F04 | POST | `/v1/organizations/{id}/invitations` | Inviter une adresse e-mail avec un rôle (code), valable 14 jours ; e-mail de notification à brancher | organization.manage_members | OK | Yes |
+| F04 | GET | `/v1/organizations/{id}/invitations` | Invitations en attente de l'organisation | organization.manage_members | OK | Yes |
+| F04 | GET | `/v1/me/invitations` | Invitations en attente adressées à son adresse e-mail | connecté | OK | Yes |
+| F04 | POST | `/v1/invitations/{id}/accept` | Accepter une invitation adressée à son adresse e-mail (devient membre avec le rôle prévu) | connecté | OK | Yes |
+| F04 | POST | `/v1/invitations/{id}/decline` | Refuser une invitation adressée à son adresse e-mail | connecté | OK | Yes |
+| F04 | PATCH | `/v1/organizations/{id}/members/{userId}` | Changer le rôle d'un membre (audité) | organization.manage_members | OK | Yes |
+| F04 | POST | `/v1/organizations/{id}/members/{userId}/revoke` | Retirer un membre (audité) | organization.manage_members | OK | Yes |
+| F04 | GET | `/v1/organizations/{id}/establishments` | Lister les établissements (tous avec `establishment.access_all`, sinon ceux attribués ; `include_archived`) | establishment.read | OK | Yes |
+| F04 | POST | `/v1/organizations/{id}/establishments` | Créer un établissement (organisation cliente uniquement) | establishment.create | OK | Yes |
+| F04 | GET | `/v1/establishments/{id}` | Détail d'un établissement | establishment.read | OK | Yes |
+| F04 | PATCH | `/v1/establishments/{id}` | Modifier un établissement | establishment.update | OK | Yes |
+| F04 | POST | `/v1/establishments/{id}/archive` | Archiver un établissement | establishment.update | OK | Yes |
+| F04 | PUT | `/v1/establishments/{id}/members` | Définir les membres ayant accès à l'établissement | organization.manage_members | OK | Yes |
 | **F05 Journal d'audit** | | | | | | |
 | F05 | GET | `/v1/admin/audit-logs` | Consulter le journal (filtres : auteur, action, ressource, organisation, dates) | admin:audit.read | TODO | TODO |
 | **F06 Back-office initial** | | | | | | |

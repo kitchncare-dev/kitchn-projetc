@@ -56,7 +56,7 @@ Tu as deux missions, lancées par le workflow dans des étapes séparées :
 - Aucun test pour une nouvelle fonctionnalité ou une correction de bug de l'API.
 - Un fichier de `infra/`, `ops/`, `.github/`, `.claude/`, `docs/produit/` ou un `CLAUDE.md` est modifié.
 - Une faille de sécurité : SQL construit par concaténation, entrée non validée, secret ou `API_URL` exposé au navigateur, désactivation d'une protection.
-- API : route sans déclaration d'accès (`@RequirePermission`, `@AuthenticatedOnly` ou `@Public`), ou route métier en `@AuthenticatedOnly` alors qu'une permission s'impose, contrôleur qui accède à Prisma, entité Prisma renvoyée sans DTO de sortie, `$queryRawUnsafe` / `$executeRawUnsafe`, module sans test d'isolation entre organisations.
+- API : route sans déclaration d'accès (`@RequireOrganizationPermission`, `@RequirePermission`, `@AuthenticatedOnly` ou `@Public`), ou route métier en `@AuthenticatedOnly` alors qu'une permission s'impose, contrôleur qui accède à Prisma, entité Prisma renvoyée sans DTO de sortie, `$queryRawUnsafe` / `$executeRawUnsafe`, module sans test d'isolation entre organisations.
 - Migration qui crée une table sans `GRANT` explicite vers `app_runtime`, ou qui donne à `app_runtime` un droit de structure ou `DELETE` non justifié.
 - Une migration non compatible avec la version précédente, ou une suppression ou un renommage sans validation humaine dans l'issue.
 - Un test ou une règle de lint désactivé pour faire passer la CI.

@@ -9,9 +9,11 @@ import { Reflector } from '@nestjs/core';
 import type { AuthenticatedRequest } from '../../core/auth/auth-context.js';
 import {
   AUTHENTICATED_ONLY_KEY,
+  REQUIRED_ORGANIZATION_PERMISSION_KEY,
   REQUIRED_PERMISSION_KEY,
 } from '../../core/auth/permissions.decorator.js';
 import { IS_PUBLIC_KEY } from '../../core/auth/public.decorator.js';
+import { requestContext } from '../../core/database/request-context.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 import { AuthService } from './auth.service.js';
@@ -22,7 +24,8 @@ import { TokenService } from './token.service.js';
  * 1. @Public() : accès libre ;
  * 2. sinon, access token valide d'une session active (session et statut du compte relus en base) ;
  * 3. puis @RequirePermission(code) : permission plateforme exigée (SUPER_ADMIN les a toutes),
- *    ou @AuthenticatedOnly() : tout utilisateur connecté.
+ *    @AuthenticatedOnly() : tout utilisateur connecté,
+ *    ou @RequireOrganizationPermission(...) : permission dans une organisation, vérifiée par OrganizationAccessGuard.
  * Une route qui ne déclare rien est refusée (erreur de développement, signalée dans les journaux).
  */
 @Injectable()
@@ -69,6 +72,9 @@ export class AccessTokenGuard implements CanActivate {
       );
     }
     request.auth = { userId: payload.sub, sessionId: payload.sid };
+    // Utilisateur de la requête pour la base de données (Row-Level Security, ADR 0007)
+    const store = requestContext.getStore();
+    if (store) store.userId = payload.sub;
 
     const permission = this.reflector.getAllAndOverride<string | undefined>(
       REQUIRED_PERMISSION_KEY,
@@ -88,6 +94,14 @@ export class AccessTokenGuard implements CanActivate {
     }
     if (
       this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_ONLY_KEY, targets)
+    )
+      return true;
+    // Permission d'organisation : vérifiée ensuite par OrganizationAccessGuard (posée par le même décorateur)
+    if (
+      this.reflector.getAllAndOverride<unknown>(
+        REQUIRED_ORGANIZATION_PERMISSION_KEY,
+        targets,
+      )
     )
       return true;
 

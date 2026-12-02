@@ -18,3 +18,15 @@ export const RequirePermission = (
  */
 export const AuthenticatedOnly = (): MethodDecorator & ClassDecorator =>
   SetMetadata(AUTHENTICATED_ONLY_KEY, true);
+
+export const REQUIRED_ORGANIZATION_PERMISSION_KEY =
+  'requiredOrganizationPermission';
+
+/** Où trouver l'organisation d'une route : paramètre d'organisation ou d'établissement. */
+export interface OrganizationPermissionRequirement {
+  permission: string;
+  /** « organization » : le paramètre est l'identifiant de l'organisation ; « establishment » : celui d'un établissement. */
+  source: 'organization' | 'establishment';
+  /** Nom du paramètre de route (défaut : « id »). */
+  param: string;
+}

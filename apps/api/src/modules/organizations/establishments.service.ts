@@ -1,0 +1,183 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { PrismaService } from '../../core/database/prisma.service.js';
+import { ApiException } from '../../core/errors/api-exceptions.js';
+import { type Page, type Paginated } from '../../core/pagination/pagination.js';
+import type { Establishment, Prisma } from '../../generated/prisma/client.js';
+import type {
+  CreateEstablishmentDto,
+  UpdateEstablishmentDto,
+} from './dto/establishment.dto.js';
+import {
+  ESTABLISHMENT_ACCESS_ALL,
+  type OrganizationAccess,
+} from './organization-access.service.js';
+
+function toData(
+  input: UpdateEstablishmentDto,
+): Prisma.EstablishmentUpdateInput {
+  return {
+    name: input.name?.trim(),
+    addressLine1: input.address_line1,
+    addressLine2: input.address_line2,
+    postalCode: input.postal_code,
+    city: input.city,
+    countryCode: input.country_code,
+    contactName: input.contact_name,
+    contactPhone: input.contact_phone,
+    accessInstructions: input.access_instructions,
+  };
+}
+
+/**
+ * Établissements (F04) : lieux d'intervention d'une organisation cliente. Seul module qui écrit dans
+ * establishments et establishment_memberships. Un membre sans « establishment.access_all » ne voit que les
+ * établissements qui lui sont attribués.
+ */
+@Injectable()
+export class EstablishmentsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(
+    access: OrganizationAccess,
+    userId: string,
+    input: CreateEstablishmentDto,
+  ): Promise<Establishment> {
+    if (access.organization.type !== 'CUSTOMER') {
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Seule une organisation cliente a des établissements',
+        'organization_not_customer',
+      );
+    }
+    return this.prisma.client.$transaction(async (tx) => {
+      const establishment = await tx.establishment.create({
+        data: {
+          organizationId: access.organization.id,
+          name: input.name.trim(),
+          addressLine1: input.address_line1,
+          addressLine2: input.address_line2 ?? null,
+          postalCode: input.postal_code,
+          city: input.city,
+          countryCode: input.country_code ?? 'FR',
+          contactName: input.contact_name ?? null,
+          contactPhone: input.contact_phone ?? null,
+          accessInstructions: input.access_instructions ?? null,
+        },
+      });
+      // Le créateur sans accès à tous les établissements garde l'accès à celui qu'il crée
+      if (!access.permissions.has(ESTABLISHMENT_ACCESS_ALL)) {
+        await tx.establishmentMembership.create({
+          data: {
+            establishmentId: establishment.id,
+            userId,
+            grantedById: userId,
+          },
+        });
+      }
+      return establishment;
+    });
+  }
+
+  async list(
+    access: OrganizationAccess,
+    userId: string,
+    page: Page,
+    includeArchived: boolean,
+  ): Promise<Paginated<Establishment>> {
+    const where: Prisma.EstablishmentWhereInput = {
+      organizationId: access.organization.id,
+      ...(includeArchived ? {} : { archivedAt: null }),
+      ...(access.permissions.has(ESTABLISHMENT_ACCESS_ALL)
+        ? {}
+        : { members: { some: { userId, revokedAt: null } } }),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.client.establishment.findMany({
+        where,
+        orderBy: { name: 'asc' },
+        ...page,
+      }),
+      this.prisma.client.establishment.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  /** L'accès a déjà été vérifié par OrganizationAccessGuard (source « establishment »). */
+  get(id: string): Promise<Establishment> {
+    return this.prisma.client.establishment.findUniqueOrThrow({
+      where: { id },
+    });
+  }
+
+  async update(
+    id: string,
+    input: UpdateEstablishmentDto,
+  ): Promise<Establishment> {
+    const establishment = await this.get(id);
+    if (establishment.archivedAt) throw this.archived();
+    return this.prisma.client.establishment.update({
+      where: { id },
+      data: toData(input),
+    });
+  }
+
+  async archive(id: string): Promise<Establishment> {
+    const { count } = await this.prisma.client.establishment.updateMany({
+      where: { id, archivedAt: null },
+      data: { archivedAt: new Date() },
+    });
+    if (count === 0) throw this.archived();
+    return this.get(id);
+  }
+
+  /** Définit les membres ayant accès à l'établissement (ils doivent être membres actifs de l'organisation). */
+  async setMembers(
+    access: OrganizationAccess,
+    id: string,
+    userIds: string[],
+    grantedById: string,
+  ): Promise<string[]> {
+    const wanted = [...new Set(userIds)];
+    const members = await this.prisma.client.organizationMembership.count({
+      where: {
+        organizationId: access.organization.id,
+        userId: { in: wanted },
+        revokedAt: null,
+      },
+    });
+    if (members !== wanted.length) {
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Chaque personne doit être membre de l’organisation',
+        'not_a_member',
+      );
+    }
+    const now = new Date();
+    await this.prisma.client.$transaction(async (tx) => {
+      await tx.establishmentMembership.updateMany({
+        where: {
+          establishmentId: id,
+          revokedAt: null,
+          userId: { notIn: wanted },
+        },
+        data: { revokedAt: now },
+      });
+      for (const userId of wanted) {
+        await tx.establishmentMembership.upsert({
+          where: { establishmentId_userId: { establishmentId: id, userId } },
+          create: { establishmentId: id, userId, grantedById },
+          update: { revokedAt: null, grantedById },
+        });
+      }
+    });
+    return wanted.sort();
+  }
+
+  private archived() {
+    return new ApiException(
+      HttpStatus.CONFLICT,
+      'Cet établissement est archivé',
+      'establishment_archived',
+    );
+  }
+}
