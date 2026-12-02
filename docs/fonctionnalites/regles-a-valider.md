@@ -22,5 +22,6 @@ Quand le propriétaire tranche, il remplit la colonne « Décision » (ou crée 
 | R15 | Commissions | Fixe, pourcentage, abonnement ou formule hybride ? | F17, F25 | ouverte | |
 | R16 | Litiges | Qui peut suspendre un paiement, et à quelles conditions ? | F24 | ouverte | |
 | R17 | Vendeur contractuel | Qui vend la prestation et qui encaisse le déplacement (plateforme ou technicien) ? | F17 | ouverte | |
+| R18 | Catalogue des permissions (F03) | Le seed actuel (rôle `SUPER_ADMIN`, permission `admin:role.read`) est provisoire : quel est le catalogue complet de rôles et permissions ? | F03 | ouverte | |
 
 Les fonctionnalités P0 (F01 à F07) ne sont bloquées que par R13 et R14, et seulement pour des valeurs par défaut (pays, type d'organisation) : le modèle de données les prévoit déjà de façon ouverte.

@@ -56,6 +56,7 @@ model User {
 
   sessions         AuthSession[]
   legalAcceptances UserLegalAcceptance[]
+  roles            UserRole[]
 
   @@map("users")
 }
@@ -119,4 +120,65 @@ model UserLegalAcceptance {
   @@unique([userId, legalDocumentId])
   @@index([legalDocumentId])
   @@map("user_legal_acceptances")
+}
+
+// ---------------------------------------------------------------------------
+// F03 : rôles et permissions (docs/architecture/modele-donnees.md)
+// ---------------------------------------------------------------------------
+
+enum RoleScope {
+  PLATFORM
+  CUSTOMER
+  TECHNICIAN
+
+  @@map("role_scope")
+}
+
+/// Rôle (ensemble de permissions). Les rôles PLATFORM sont attribués à un compte via user_roles.
+model Role {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String    @unique @db.VarChar(100)
+  scope     RoleScope
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+/// Permission atomique, par exemple « admin:role.read ».
+model Permission {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String  @unique @db.VarChar(100)
+  description String?
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+/// Rôles plateforme attribués à un compte.
+model UserRole {
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
 }
