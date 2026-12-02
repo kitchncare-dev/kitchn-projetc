@@ -53,9 +53,9 @@ Règles de mise à jour :
 | F03 | GET | `/v1/me/permissions` | Rôles et permissions effectives : plateforme et par organisation (`{platform, organizations:[{organization_id, roles, permissions}]}`) | connecté | OK | Yes |
 | F03 | GET | `/v1/admin/roles` | Lister les rôles et leurs permissions | admin:role.read | OK | Yes |
 | F03 | GET | `/v1/admin/permissions` | Lister les permissions | admin:role.read | OK | Yes |
-| F03 | PUT | `/v1/admin/roles/{id}/permissions` | Définir les permissions d'un rôle (auteur et date conservés ; journal d'audit avec F05) | admin:role.update | OK | Yes |
-| F03 | POST | `/v1/admin/users/{id}/roles` | Donner un rôle plateforme à un utilisateur (auteur et date conservés ; journal d'audit avec F05) | admin:role.assign | OK | Yes |
-| F03 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | Retirer un rôle plateforme (auteur et date conservés ; journal d'audit avec F05) | admin:role.assign | OK | Yes |
+| F03 | PUT | `/v1/admin/roles/{id}/permissions` | Définir les permissions d'un rôle (auteur et date conservés ; audité) | admin:role.update | OK | Yes |
+| F03 | POST | `/v1/admin/users/{id}/roles` | Donner un rôle plateforme à un utilisateur (auteur et date conservés ; audité) | admin:role.assign | OK | Yes |
+| F03 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | Retirer un rôle plateforme (auteur et date conservés ; audité) | admin:role.assign | OK | Yes |
 | **F04 Organisations, établissements et membres** | | | | | | |
 | F04 | POST | `/v1/organizations` | Créer une organisation (cliente ou technicienne), le créateur en devient propriétaire | connecté | OK | Yes |
 | F04 | GET | `/v1/me/organizations` | Ses organisations et son rôle dans chacune | connecté | OK | Yes |
@@ -76,7 +76,7 @@ Règles de mise à jour :
 | F04 | POST | `/v1/establishments/{id}/archive` | Archiver un établissement | establishment.update | OK | Yes |
 | F04 | PUT | `/v1/establishments/{id}/members` | Définir les membres ayant accès à l'établissement | organization.manage_members | OK | Yes |
 | **F05 Journal d'audit** | | | | | | |
-| F05 | GET | `/v1/admin/audit-logs` | Consulter le journal (filtres : auteur, action, ressource, organisation, dates) | admin:audit.read | TODO | TODO |
+| F05 | GET | `/v1/admin/audit-logs` | Consulter le journal (filtres : auteur, action, ressource, organisation, dates) | admin:audit.read | OK | Yes |
 | **F06 Back-office initial** | | | | | | |
 | F06 | POST | `/v1/auth/mfa/setup` | Générer le secret TOTP d'un compte administrateur | connecté | TODO | TODO |
 | F06 | POST | `/v1/auth/mfa/verify` | Valider le code TOTP (activation, puis à chaque connexion admin) | connecté | TODO | TODO |

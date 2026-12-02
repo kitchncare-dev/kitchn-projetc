@@ -1,6 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
+import { AuditAction, AuditResource } from '../audit/audit-actions.js';
+import { AuditService } from '../audit/audit.service.js';
 import { type Page, type Paginated } from '../../core/pagination/pagination.js';
 import type { Establishment, Prisma } from '../../generated/prisma/client.js';
 import type {
@@ -35,7 +37,10 @@ function toData(
  */
 @Injectable()
 export class EstablishmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async create(
     access: OrganizationAccess,
@@ -154,6 +159,14 @@ export class EstablishmentsService {
     }
     const now = new Date();
     await this.prisma.client.$transaction(async (tx) => {
+      const previous = (
+        await tx.establishmentMembership.findMany({
+          where: { establishmentId: id, revokedAt: null },
+          select: { userId: true },
+        })
+      )
+        .map((row) => row.userId)
+        .sort();
       await tx.establishmentMembership.updateMany({
         where: {
           establishmentId: id,
@@ -168,6 +181,21 @@ export class EstablishmentsService {
           create: { establishmentId: id, userId, grantedById },
           update: { revokedAt: null, grantedById },
         });
+      }
+      const next = [...wanted].sort();
+      if (previous.join() !== next.join()) {
+        await this.audit.record(
+          {
+            action: AuditAction.EstablishmentMembersUpdated,
+            resourceType: AuditResource.Establishment,
+            resourceId: id,
+            actorUserId: grantedById,
+            organizationId: access.organization.id,
+            before: { user_ids: previous },
+            after: { user_ids: next },
+          },
+          tx,
+        );
       }
     });
     return wanted.sort();

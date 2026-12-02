@@ -11,6 +11,8 @@ import {
   type Organization,
   type Role,
 } from '../../generated/prisma/client.js';
+import { AuditAction, AuditResource } from '../audit/audit-actions.js';
+import { AuditService } from '../audit/audit.service.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 import type {
   CreateOrganizationDto,
@@ -65,6 +67,7 @@ export class OrganizationsService {
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
     private readonly access: OrganizationAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Crée l'organisation ; son créateur en devient propriétaire. */
@@ -229,6 +232,17 @@ export class OrganizationsService {
           where: { id: membership.id },
           data: { roleId: role.id },
         });
+        await this.audit.record(
+          {
+            action: AuditAction.MemberRoleChanged,
+            resourceType: AuditResource.User,
+            resourceId: userId,
+            organizationId: organization.id,
+            before: { role: membership.role.code },
+            after: { role: role.code },
+          },
+          tx,
+        );
       }
     });
     const page = await this.listMembers(organization.id, {
@@ -276,6 +290,17 @@ export class OrganizationsService {
         },
         data: { revokedAt: now },
       });
+      await this.audit.record(
+        {
+          action: AuditAction.MemberRevoked,
+          resourceType: AuditResource.User,
+          resourceId: userId,
+          actorUserId: revokedById,
+          organizationId: organization.id,
+          before: { role: membership.role.code },
+        },
+        tx,
+      );
     });
   }
 
@@ -311,6 +336,7 @@ export class OrganizationsService {
   ) {
     const membership = await tx.organizationMembership.findUnique({
       where: { organizationId_userId: { organizationId, userId } },
+      include: { role: { select: { code: true } } },
     });
     if (!membership || membership.revokedAt) {
       throw new ApiException(

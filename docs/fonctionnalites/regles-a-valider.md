@@ -23,5 +23,6 @@ Quand le propriétaire tranche, il remplit la colonne « Décision » (ou crée 
 | R16 | Litiges | Qui peut suspendre un paiement, et à quelles conditions ? | F24 | ouverte | |
 | R17 | Vendeur contractuel | Qui vend la prestation et qui encaisse le déplacement (plateforme ou technicien) ? | F17 | ouverte | |
 | R18 | Catalogue des rôles et permissions (F03, F04) | Le seed actuel est provisoire : `SUPER_ADMIN` et `admin:role.*` ; rôles d'organisation et leurs permissions (tableau de `architecture/securite.md`). Quel est le catalogue définitif ? | F03, F04 | ouverte | |
+| R19 | Conservation du journal d'audit (F05) | Combien de temps garder `audit_logs` (données personnelles : auteur, adresse invitée) ? Purge, archivage ou anonymisation au-delà ? | F05 (purge), F06 | ouverte | |
 
 Les fonctionnalités P0 (F01 à F07) ne sont bloquées que par R13 et R14, et seulement pour des valeurs par défaut (pays, type d'organisation) : le modèle de données les prévoit déjà de façon ouverte.
