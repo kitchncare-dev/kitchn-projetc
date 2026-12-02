@@ -11,6 +11,8 @@ import { authRateLimit, resolveJwtSecret } from './auth-config.js';
 import { AuthThrottlerGuard } from './auth-throttler.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { MfaController } from './mfa.controller.js';
+import { MfaService } from './mfa.service.js';
 import {
   PasswordResetNotifier,
   UnconfiguredPasswordResetNotifier,
@@ -33,9 +35,10 @@ import { TokenService } from './token.service.js';
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: authRateLimit() }]),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, MfaController],
   providers: [
     AuthService,
+    MfaService,
     PasswordService,
     PasswordResetService,
     // Remplacé par l'implémentation e-mail quand le fournisseur sera choisi (ADR)

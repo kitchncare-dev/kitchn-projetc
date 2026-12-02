@@ -133,4 +133,60 @@ export class UsersService {
     });
     return count === 1;
   }
+
+  /** Enregistre un secret TOTP en attente d'activation (refusé si la MFA est déjà active). */
+  async setPendingMfaSecret(id: string, encrypted: string): Promise<boolean> {
+    const { count } = await this.prisma.client.user.updateMany({
+      where: { id, mfaEnabledAt: null },
+      data: { mfaSecretEncrypted: encrypted, mfaLastUsedStep: null },
+    });
+    return count === 1;
+  }
+
+  /** Active la MFA au premier code valide, avec l'empreinte de la phrase de secours. */
+  async enableMfa(
+    id: string,
+    step: number,
+    recoveryHash: string,
+    tx: Tx,
+  ): Promise<boolean> {
+    const { count } = await tx.user.updateMany({
+      where: { id, mfaEnabledAt: null, mfaSecretEncrypted: { not: null } },
+      data: {
+        mfaEnabledAt: new Date(),
+        mfaLastUsedStep: step,
+        mfaRecoveryHash: recoveryHash,
+      },
+    });
+    return count === 1;
+  }
+
+  /**
+   * Consomme un pas TOTP : mise à jour conditionnelle, un code déjà utilisé (ou plus ancien) est refusé,
+   * même si deux requêtes arrivent en même temps.
+   */
+  async consumeMfaStep(id: string, step: number, tx: Tx): Promise<boolean> {
+    const { count } = await tx.user.updateMany({
+      where: {
+        id,
+        mfaEnabledAt: { not: null },
+        OR: [{ mfaLastUsedStep: null }, { mfaLastUsedStep: { lt: step } }],
+      },
+      data: { mfaLastUsedStep: step },
+    });
+    return count === 1;
+  }
+
+  /** Désactive la MFA (après usage de la phrase de secours) : un nouvel enrôlement sera exigé. */
+  async disableMfa(id: string, tx: Tx): Promise<void> {
+    await tx.user.update({
+      where: { id },
+      data: {
+        mfaSecretEncrypted: null,
+        mfaEnabledAt: null,
+        mfaLastUsedStep: null,
+        mfaRecoveryHash: null,
+      },
+    });
+  }
 }

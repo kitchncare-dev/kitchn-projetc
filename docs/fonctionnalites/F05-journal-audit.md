@@ -22,6 +22,7 @@ Garder une trace infalsifiable des opérations sensibles (qui a fait quoi, sur q
 | `auth.login_failed` | `user` | échec de connexion sur un compte **existant** (mot de passe faux, compte suspendu) ; une adresse inconnue n'est pas journalisée | après : `invalid_password` ou `account_suspended` |
 | `user.suspended`, `user.reactivated` | `user` | suspension / réactivation par l'administration (F06), motif obligatoire | statut ; sessions fermées |
 | `organization.suspended`, `organization.reactivated` | `organization` | suspension / réactivation d'une organisation (F06), motif obligatoire | statut |
+| `auth.mfa_enabled`, `auth.mfa_failed`, `auth.mfa_recovered` | `user` | activation du second facteur ; code faux ou rejoué, phrase de secours fausse ; usage de la phrase de secours (F06) | après : motif de l'échec |
 | `role.permissions_updated` | `role` | `PUT /v1/admin/roles/{id}/permissions` qui change quelque chose | permissions avant / après |
 | `user_role.granted`, `user_role.revoked` | `user` | attribution / retrait d'un rôle plateforme | rôle |
 | `organization_member.invited` | `organization_invitation` | invitation (ou réinvitation) | adresse, rôle |

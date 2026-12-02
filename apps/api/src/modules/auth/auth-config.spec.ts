@@ -1,4 +1,8 @@
-import { authRateLimit, resolveJwtSecret } from './auth-config.js';
+import {
+  authRateLimit,
+  resolveJwtSecret,
+  resolveMfaEncryptionKey,
+} from './auth-config.js';
 
 describe('resolveJwtSecret', () => {
   it('utilise JWT_SECRET quand elle est assez longue', () => {
@@ -27,5 +31,28 @@ describe('authRateLimit', () => {
     expect(authRateLimit({})).toBe(10);
     expect(authRateLimit({ AUTH_RATE_LIMIT: '50' })).toBe(50);
     expect(authRateLimit({ AUTH_RATE_LIMIT: 'abc' })).toBe(10);
+  });
+});
+
+describe('resolveMfaEncryptionKey', () => {
+  it('utilise MFA_ENCRYPTION_KEY quand elle est assez longue', () => {
+    const key = 'k'.repeat(40);
+    expect(resolveMfaEncryptionKey({ MFA_ENCRYPTION_KEY: key })).toBe(key);
+  });
+
+  it('refuse une clé trop courte', () => {
+    expect(() =>
+      resolveMfaEncryptionKey({ MFA_ENCRYPTION_KEY: 'court' }),
+    ).toThrow('au moins 32');
+  });
+
+  it('refuse de démarrer sur Cloud Run sans clé', () => {
+    expect(() => resolveMfaEncryptionKey({ ENV: 'prod' })).toThrow(
+      'obligatoire',
+    );
+  });
+
+  it('génère une clé temporaire hors de Cloud Run', () => {
+    expect(resolveMfaEncryptionKey({}).length).toBeGreaterThanOrEqual(32);
   });
 });

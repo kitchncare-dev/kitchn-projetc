@@ -33,7 +33,7 @@ Navigateur ──cookie HttpOnly──▶ Next.js (serveur) ──Authorization:
 - L'application appelle directement l'API `/v1` ; refresh token dans le Keychain / Keystore, access token en mémoire.
 
 ### Administration
-- MFA (TOTP) obligatoire pour les rôles `ADMIN_*`, `SUPER_ADMIN`, `SUPPORT`, `MODERATOR` (F06).
+- MFA (TOTP) obligatoire pour les rôles `ADMIN_*`, `SUPER_ADMIN`, `SUPPORT`, `MODERATOR` (F06). Mise en œuvre : exigée par session sur toute route à permission plateforme, quel que soit le rôle ; TOTP sans dépendance, secret chiffré par `MFA_ENCRYPTION_KEY` (Secret Manager), phrase de secours à usage unique (`../../fonctionnalites/F06-back-office.md`).
 
 ## Conséquences
 - Table `auth_sessions` dès F02 (voir `../modele-donnees.md`).

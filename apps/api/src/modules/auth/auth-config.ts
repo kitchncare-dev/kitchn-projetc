@@ -39,3 +39,32 @@ export function authRateLimit(env: NodeJS.ProcessEnv = process.env): number {
   const value = Number(env.AUTH_RATE_LIMIT ?? 10);
   return Number.isInteger(value) && value > 0 ? value : 10;
 }
+
+/**
+ * Clé de chiffrement des secrets TOTP (variable MFA_ENCRYPTION_KEY, issue de Secret Manager sur Cloud Run).
+ * Obligatoire sur Cloud Run (ENV = dev ou prod) : l'API refuse de démarrer sans elle.
+ * En local, en test et en CI, une clé aléatoire propre au processus est générée (secrets MFA illisibles au redémarrage).
+ * Changer cette clé rend illisibles les secrets déjà enregistrés : les administrateurs devront utiliser leur phrase de secours.
+ */
+export function resolveMfaEncryptionKey(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const key = env.MFA_ENCRYPTION_KEY;
+  if (key) {
+    if (key.length < MIN_SECRET_LENGTH) {
+      throw new Error(
+        `MFA_ENCRYPTION_KEY doit contenir au moins ${MIN_SECRET_LENGTH} caractères.`,
+      );
+    }
+    return key;
+  }
+  if (env.ENV === 'dev' || env.ENV === 'prod') {
+    throw new Error(
+      'MFA_ENCRYPTION_KEY est obligatoire sur Cloud Run (Secret Manager → variable MFA_ENCRYPTION_KEY).',
+    );
+  }
+  new Logger('AuthConfig').warn(
+    'MFA_ENCRYPTION_KEY absente : clé temporaire générée (local, test ou CI uniquement).',
+  );
+  return randomBytes(48).toString('base64url');
+}

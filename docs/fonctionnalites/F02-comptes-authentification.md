@@ -55,7 +55,7 @@ Aucun dans cette PR (les écrans de connexion et d'inscription viendront avec le
 - [x] Message identique pour un compte inconnu et un mauvais mot de passe.
 - [x] Champs inconnus refusés (422), mot de passe jamais renvoyé.
 - [x] `app_runtime` sans `DELETE` ni `TRUNCATE` sur les tables de F02 (test e2e).
-- [ ] Secret `jwt-secret` et variable `JWT_SECRET` sur `my-api` (Terraform, humain) avant le déploiement.
+- [x] Secret `jwt-secret` et variable `JWT_SECRET` sur `my-api` (Terraform, ajoutés avec F06 lot 3).
 - [x] Réinitialisation du mot de passe : jeton haché, usage unique, 30 minutes, ancien jeton caduc, sessions fermées (tests e2e).
 - [ ] Envoi réel de l'e-mail de réinitialisation (implémentation de `PasswordResetNotifier`, après ADR du fournisseur d'e-mail).
 - [ ] Vérification de l'adresse e-mail (`email_verification_tokens`, même mécanisme).

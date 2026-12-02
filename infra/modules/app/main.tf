@@ -115,6 +115,65 @@ resource "google_secret_manager_secret_iam_member" "runtime_reads_db" {
 }
 
 # ---------------------------------------------------------------------------
+# Secrets de l'API (lus uniquement par sa-app-runtime), générés par Terraform comme db-password.
+# - jwt-secret : signature des access tokens (variable JWT_SECRET, ADR 0004, F02) ;
+# - mfa-encryption-key : chiffrement des secrets TOTP des administrateurs (variable MFA_ENCRYPTION_KEY, F06).
+# L'API refuse de démarrer sur Cloud Run sans ces deux variables.
+# Attention : changer mfa-encryption-key rend illisibles les seconds facteurs déjà enregistrés
+# (les administrateurs devront utiliser leur phrase de secours) ; changer jwt-secret déconnecte
+# seulement les access tokens en cours (10 minutes), pas les sessions.
+# ---------------------------------------------------------------------------
+resource "random_password" "jwt_secret" {
+  length  = 64
+  special = false
+}
+
+resource "google_secret_manager_secret" "jwt_secret" {
+  project   = var.project_id
+  secret_id = "jwt-secret"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "jwt_secret" {
+  secret      = google_secret_manager_secret.jwt_secret.id
+  secret_data = random_password.jwt_secret.result
+}
+
+resource "google_secret_manager_secret_iam_member" "runtime_reads_jwt" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.jwt_secret.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime.email}"
+}
+
+resource "random_password" "mfa_encryption_key" {
+  length  = 64
+  special = false
+}
+
+resource "google_secret_manager_secret" "mfa_encryption_key" {
+  project   = var.project_id
+  secret_id = "mfa-encryption-key"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "mfa_encryption_key" {
+  secret      = google_secret_manager_secret.mfa_encryption_key.id
+  secret_data = random_password.mfa_encryption_key.result
+}
+
+resource "google_secret_manager_secret_iam_member" "runtime_reads_mfa" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.mfa_encryption_key.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime.email}"
+}
+
+# ---------------------------------------------------------------------------
 # Service Cloud Run : API (nom Cloud Run "my-api")
 # Attention : un nom de service Cloud Run n'accepte pas "_", seulement
 # minuscules, chiffres et tirets. Le nom Terraform (my_api) peut en contenir.
@@ -158,6 +217,26 @@ resource "google_cloud_run_v2_service" "my_api" {
         value = google_sql_database_instance.db.private_ip_address
       }
       # Pas de mot de passe : l'API se connecte avec l'identité IAM de sa-app-runtime (ADR 0006).
+
+      # Secrets lus au démarrage (version « latest » : une nouvelle version s'applique au prochain déploiement)
+      env {
+        name = "JWT_SECRET"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.jwt_secret.secret_id
+            version = "latest"
+          }
+        }
+      }
+      env {
+        name = "MFA_ENCRYPTION_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.mfa_encryption_key.secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
 
@@ -170,7 +249,13 @@ resource "google_cloud_run_v2_service" "my_api" {
     ]
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.runtime_reads_db]
+  depends_on = [
+    google_secret_manager_secret_iam_member.runtime_reads_db,
+    google_secret_manager_secret_iam_member.runtime_reads_jwt,
+    google_secret_manager_secret_iam_member.runtime_reads_mfa,
+    google_secret_manager_secret_version.jwt_secret,
+    google_secret_manager_secret_version.mfa_encryption_key,
+  ]
 }
 
 # ---------------------------------------------------------------------------

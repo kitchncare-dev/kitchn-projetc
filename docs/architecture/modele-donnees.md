@@ -50,6 +50,10 @@ La base de dev contient encore `table_01` et `alembic_version` (API de test) dan
 | `phone` | `varchar(30)` | nullable |
 | `status` | enum `user_status` (`ACTIVE`, `SUSPENDED`) | défaut `ACTIVE` ; `CHECK` : `SUSPENDED` ⇔ `suspended_at` renseigné |
 | `suspended_at`, `suspension_reason` | `timestamptz`, `text` | nullable (F06) |
+| `mfa_secret_encrypted` | `text` | nullable (F06) ; secret TOTP chiffré AES-256-GCM (`v1.iv.tag.données`), jamais en clair |
+| `mfa_enabled_at` | `timestamptz` | nullable ; `CHECK` : renseigné ⇒ secret et phrase de secours présents |
+| `mfa_last_used_step` | `integer` | nullable ; dernier pas TOTP accepté (refus du rejeu) |
+| `mfa_recovery_hash` | `text` | nullable ; Argon2id de la phrase de secours ; `CHECK` : renseigné ⇒ MFA activée |
 | `created_at`, `updated_at` | `timestamptz` | |
 Droits `app_runtime` : `SELECT, INSERT, UPDATE`.
 
@@ -65,7 +69,8 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE`.
 | `ip_address` | `inet` | nullable, non renseignée pour l'instant |
 | `session_started_at`, `absolute_expires_at`, `expires_at` | `timestamptz` | `CHECK` : `expires_at` ≤ `absolute_expires_at` |
 | `last_used_at`, `rotated_at`, `revoked_at` | `timestamptz` | `rotated_at` : jeton remplacé ; `revoked_at` : session fermée |
-| `revocation_reason` | `varchar(50)` | `logout`, `logout_all`, `revoked_by_user`, `password_changed`, `reuse_detected`, `account_suspended` |
+| `revocation_reason` | `varchar(50)` | `logout`, `logout_all`, `revoked_by_user`, `password_changed`, `reuse_detected`, `account_suspended`, `mfa_recovered` |
+| `mfa_verified_at` | `timestamptz` | nullable (F06) ; second facteur validé pour la session, recopié à chaque rotation |
 | `created_at`, `updated_at` | `timestamptz` | |
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 
