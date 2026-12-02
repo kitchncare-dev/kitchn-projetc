@@ -133,6 +133,32 @@ resource "google_secret_manager_secret_iam_member" "runtime_reads_jwt" {
   member    = "serviceAccount:${google_service_account.runtime.email}"
 }
 
+# Clé de chiffrement des secrets du second facteur admin (F06) : générée par Terraform, jamais dans le dépôt.
+resource "random_password" "mfa_encryption_key" {
+  length  = 64
+  special = false
+}
+
+resource "google_secret_manager_secret" "mfa_encryption_key" {
+  project   = var.project_id
+  secret_id = "mfa-encryption-key"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "mfa_encryption_key" {
+  secret      = google_secret_manager_secret.mfa_encryption_key.id
+  secret_data = random_password.mfa_encryption_key.result
+}
+
+resource "google_secret_manager_secret_iam_member" "runtime_reads_mfa" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.mfa_encryption_key.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime.email}"
+}
+
 resource "google_secret_manager_secret_iam_member" "runtime_reads_db" {
   project   = var.project_id
   secret_id = google_secret_manager_secret.db_password.secret_id
@@ -194,6 +220,16 @@ resource "google_cloud_run_v2_service" "my_api" {
           }
         }
       }
+      # Clé de chiffrement du second facteur admin (F06).
+      env {
+        name = "MFA_ENCRYPTION_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.mfa_encryption_key.secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
 
@@ -210,6 +246,8 @@ resource "google_cloud_run_v2_service" "my_api" {
     google_secret_manager_secret_iam_member.runtime_reads_db,
     google_secret_manager_secret_iam_member.runtime_reads_jwt,
     google_secret_manager_secret_version.jwt_secret,
+    google_secret_manager_secret_iam_member.runtime_reads_mfa,
+    google_secret_manager_secret_version.mfa_encryption_key,
   ]
 }
 
