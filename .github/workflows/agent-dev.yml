@@ -270,7 +270,8 @@ jobs:
             Avant de rendre ton résultat : `git status --short` vide et `git ls-files -ci --exclude-standard` vide.
 
             Rends dans la sortie structurée :
-            - status : "done" si le travail est commité et que les vérifications passent, sinon "blocked" ;
+            - status : "done" si le travail est commité (ou s'il n'y avait rien à changer dans le code) et que les vérifications
+              passent ; "blocked" seulement si tu ne peux pas terminer une correction de code ;
             - report : ton rapport final en français ;
             - tests : tests ajoutés ou modifiés, commandes lancées et résultat ;
             - documentation : ce qui devra être documenté (routes, règles, données, statut) : le reviewer mettra docs/
@@ -400,7 +401,8 @@ jobs:
             Avant de rendre ton résultat : `git status --short` vide et `git ls-files -ci --exclude-standard` vide.
 
             Rends dans la sortie structurée :
-            - status : "done" si le travail est commité et que les vérifications passent, sinon "blocked" ;
+            - status : "done" si le travail est commité (ou s'il n'y avait rien à changer dans le code) et que les vérifications
+              passent ; "blocked" seulement si tu ne peux pas terminer une correction de code ;
             - report : ton rapport final en français ;
             - tests : tests ajoutés ou modifiés, commandes lancées et résultat ;
             - documentation : ce qui devra être documenté (routes, règles, données, statut) : le reviewer mettra docs/
@@ -530,7 +532,8 @@ jobs:
             Avant de rendre ton résultat : `git status --short` vide et `git ls-files -ci --exclude-standard` vide.
 
             Rends dans la sortie structurée :
-            - status : "done" si le travail est commité et que les vérifications passent, sinon "blocked" ;
+            - status : "done" si le travail est commité (ou s'il n'y avait rien à changer dans le code) et que les vérifications
+              passent ; "blocked" seulement si tu ne peux pas terminer une correction de code ;
             - report : ton rapport final en français ;
             - tests : tests ajoutés ou modifiés, commandes lancées et résultat ;
             - documentation : ce qui devra être documenté (routes, règles, données, statut) : le reviewer mettra docs/

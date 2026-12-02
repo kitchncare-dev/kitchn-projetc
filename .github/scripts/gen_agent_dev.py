@@ -313,7 +313,9 @@ for r in range(1, ROUNDS + 1):
             "- les points bloquants de la dernière relecture IA et les demandes humaines : `.agent-context/review-0.md`.\n"
             "Reproduis d'abord chaque échec avec la commande correspondante (une base PostgreSQL de test est disponible "
             "via DATABASE_URL), puis corrige. Les points qui ne concernent que `docs/` ne sont pas pour toi : le reviewer "
-            "les corrigera après validation. La description de la PR (plan initial) est dans `.agent-context/plan.md`.\n")
+            "les corrigera juste après sa relecture. **S'il ne reste que des points de documentation (ou aucun échec), "
+            "ne modifie rien et rends status = \"done\"** : ce n'est pas un blocage, et c'est ce qui permet au reviewer "
+            "de corriger la doc. La description de la PR (plan initial) est dans `.agent-context/plan.md`.\n")
         title = "Développement" if MODE == "dev" else "Correction demandée"
     else:
         dev_cond = f"fromJSON(steps.review{r-1}.outputs.structured_output || '{{}}').verdict == 'CHANGES_REQUESTED' && fromJSON(steps.dev{r-1}.outputs.structured_output || '{{}}').status == 'done'"
@@ -344,7 +346,8 @@ ne lance ni `npm install` ni `npm ci`. Commite ton travail (fichiers ajoutés un
 Avant de rendre ton résultat : `git status --short` vide et `git ls-files -ci --exclude-standard` vide.
 
 Rends dans la sortie structurée :
-- status : "done" si le travail est commité et que les vérifications passent, sinon "blocked" ;
+- status : "done" si le travail est commité (ou s'il n'y avait rien à changer dans le code) et que les vérifications
+  passent ; "blocked" seulement si tu ne peux pas terminer une correction de code ;
 - report : ton rapport final en français ;
 - tests : tests ajoutés ou modifiés, commandes lancées et résultat ;
 - documentation : ce qui devra être documenté (routes, règles, données, statut) : le reviewer mettra docs/
