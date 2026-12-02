@@ -78,6 +78,13 @@ model User {
   establishmentAccesses      EstablishmentMembership[] @relation("EstablishmentMemberUser")
   establishmentAccessGranted EstablishmentMembership[] @relation("EstablishmentMemberGrantedBy")
 
+  memberPermissionsGranted OrganizationMemberPermission[] @relation("MemberPermissionGrantedBy")
+  memberPermissionsRevoked OrganizationMemberPermission[] @relation("MemberPermissionRevokedBy")
+  librariesCreated         Library[]                      @relation("LibraryCreatedBy")
+  equipmentCreated         Equipment[]                    @relation("EquipmentCreatedBy")
+  filesUploaded            File[]                         @relation("FileUploadedBy")
+  equipmentDocumentsAdded  EquipmentDocument[]            @relation("EquipmentDocumentCreatedBy")
+
   @@map("users")
 }
 
@@ -180,7 +187,8 @@ model Permission {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  roles RolePermission[]
+  roles        RolePermission[]
+  memberGrants OrganizationMemberPermission[]
 
   @@map("permissions")
 }
@@ -299,6 +307,7 @@ model Organization {
   memberships    OrganizationMembership[]
   invitations    OrganizationInvitation[]
   establishments Establishment[]
+  files          File[]
 
   @@index([createdById])
   @@map("organizations")
@@ -322,7 +331,11 @@ model OrganizationMembership {
   grantedBy    User?        @relation("MembershipGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
   revokedBy    User?        @relation("MembershipRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
 
+  delegatedPermissions OrganizationMemberPermission[]
+
   @@unique([organizationId, userId])
+  /// Cible de la clé étrangère composite des permissions déléguées (même organisation)
+  @@unique([id, organizationId])
   @@index([userId])
   @@index([roleId])
   @@map("organization_memberships")
@@ -372,7 +385,10 @@ model Establishment {
 
   organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   members      EstablishmentMembership[]
+  libraries    Library[]
 
+  /// Cible des clés étrangères composites (établissement, organisation) : une bibliothèque reste dans l'organisation de son établissement
+  @@unique([id, organizationId])
   @@index([organizationId])
   @@map("establishments")
 }
@@ -484,6 +500,8 @@ model EquipmentType {
 
   category   EquipmentCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   attributes EquipmentTypeAttribute[]
+  brands     EquipmentBrandType[]
+  equipment  Equipment[]
 
   @@unique([categoryId, name])
   @@map("equipment_types")
@@ -524,4 +542,268 @@ model EquipmentTypeAttribute {
   @@id([equipmentTypeId, attributeDefinitionId])
   @@index([attributeDefinitionId])
   @@map("equipment_type_attributes")
+}
+
+/// Marque d'équipement (référence F08) : suggestions à la saisie. « Autre » = nom libre sur l'équipement.
+model EquipmentBrand {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @unique @db.Citext
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  equipmentTypes EquipmentBrandType[]
+  equipment      Equipment[]
+
+  @@map("equipment_brands")
+}
+
+/// Types de produits d'une marque (marque X : friteuse, réfrigérateur…), pour les suggestions. Retrait logique.
+model EquipmentBrandType {
+  brandId         String    @map("brand_id") @db.Uuid
+  equipmentTypeId String    @map("equipment_type_id") @db.Uuid
+  removedAt       DateTime? @map("removed_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  brand         EquipmentBrand @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  equipmentType EquipmentType  @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+
+  @@id([brandId, equipmentTypeId])
+  @@index([equipmentTypeId])
+  @@map("equipment_brand_types")
+}
+
+// ---------------------------------------------------------------------------
+// F08 : droits délégués, bibliothèques, équipements, historique, fichiers et documents
+// ---------------------------------------------------------------------------
+
+/// Permission accordée à un membre en plus de celles de son rôle (ex. equipment.manage, délégable par un propriétaire).
+/// Retrait logique (revoked_at). organization_id recopié pour la RLS, cohérent par clé étrangère composite.
+model OrganizationMemberPermission {
+  membershipId   String    @map("membership_id") @db.Uuid
+  permissionId   String    @map("permission_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  grantedAt      DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  grantedById    String?   @map("granted_by") @db.Uuid
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedById    String?   @map("revoked_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  membership OrganizationMembership @relation(fields: [membershipId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  permission Permission             @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  grantedBy  User?                  @relation("MemberPermissionGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
+  revokedBy  User?                  @relation("MemberPermissionRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@id([membershipId, permissionId])
+  @@index([membershipId, organizationId])
+  @@index([organizationId])
+  @@index([permissionId])
+  @@index([grantedById])
+  @@index([revokedById])
+  @@map("organization_member_permissions")
+}
+
+enum DatePrecision {
+  DAY
+  MONTH
+  YEAR
+
+  @@map("date_precision")
+}
+
+enum PurchaseCondition {
+  NEW
+  USED
+
+  @@map("purchase_condition")
+}
+
+enum YesNoUnknown {
+  YES
+  NO
+  UNKNOWN
+
+  @@map("yes_no_unknown")
+}
+
+enum IssueFrequency {
+  ONCE
+  SEVERAL
+  FREQUENT
+
+  @@map("issue_frequency")
+}
+
+enum EquipmentEventType {
+  CREATED
+  UPDATED
+  MOVED
+  ARCHIVED
+  RESTORED
+  DOCUMENT_ADDED
+  DOCUMENT_ARCHIVED
+
+  @@map("equipment_event_type")
+}
+
+enum EquipmentDocumentKind {
+  PHOTO
+  SERIAL_PLATE
+  WARRANTY
+  INVOICE
+  MANUAL
+  OTHER
+
+  @@map("equipment_document_kind")
+}
+
+enum FileScanStatus {
+  NOT_SCANNED
+  CLEAN
+  INFECTED
+
+  @@map("file_scan_status")
+}
+
+/// Bibliothèque d'équipements d'un établissement (site physique). Même organisation que l'établissement
+/// (clé étrangère composite).
+model Library {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  establishmentId String   @map("establishment_id") @db.Uuid
+  name            String   @db.Citext
+  createdById     String   @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  establishment Establishment @relation(fields: [establishmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy     User          @relation("LibraryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  equipment     Equipment[]
+
+  @@unique([establishmentId, name])
+  @@unique([id, organizationId])
+  @@index([establishmentId, organizationId])
+  @@index([organizationId])
+  @@index([createdById])
+  @@map("libraries")
+}
+
+/// Équipement = UNE machine physique (R12). Type du catalogue OU type personnalisé ; marque de la liste OU libre.
+/// Champs fixes validés avec le propriétaire ; caractéristiques propres au type dans attributes (validées par le catalogue).
+model Equipment {
+  id                      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String             @map("organization_id") @db.Uuid
+  libraryId               String             @map("library_id") @db.Uuid
+  thermalClass            ThermalClass       @map("thermal_class")
+  equipmentTypeId         String?            @map("equipment_type_id") @db.Uuid
+  customTypeName          String?            @map("custom_type_name") @db.VarChar(150)
+  name                    String?            @db.VarChar(150)
+  brandId                 String?            @map("brand_id") @db.Uuid
+  customBrandName         String?            @map("custom_brand_name") @db.VarChar(100)
+  model                   String?            @db.VarChar(100)
+  serialNumber            String?            @map("serial_number") @db.VarChar(100)
+  purchaseDate            DateTime?          @map("purchase_date") @db.Date
+  purchaseDatePrecision   DatePrecision?     @map("purchase_date_precision")
+  purchaseCondition       PurchaseCondition? @map("purchase_condition")
+  warrantyStatus          YesNoUnknown       @default(UNKNOWN) @map("warranty_status")
+  warrantyEndDate         DateTime?          @map("warranty_end_date") @db.Date
+  powerKw                 Decimal?           @map("power_kw") @db.Decimal(8, 2)
+  knownIssues             YesNoUnknown       @default(UNKNOWN) @map("known_issues")
+  issueFrequency          IssueFrequency?    @map("issue_frequency")
+  replacedParts           String?            @map("replaced_parts") @db.VarChar(1000)
+  description             String?            @db.VarChar(2000)
+  locationInEstablishment String?            @map("location_in_establishment") @db.VarChar(200)
+  attributes              Json               @default("{}")
+  archivedAt              DateTime?          @map("archived_at") @db.Timestamptz(6)
+  version                 Int                @default(1)
+  createdById             String             @map("created_by") @db.Uuid
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  library       Library             @relation(fields: [libraryId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  equipmentType EquipmentType?      @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+  brand         EquipmentBrand?     @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  createdBy     User                @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events        EquipmentEvent[]
+  documents     EquipmentDocument[]
+
+  @@unique([id, organizationId])
+  @@index([libraryId, organizationId])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([equipmentTypeId])
+  @@index([brandId])
+  @@index([createdById])
+  @@map("equipment")
+}
+
+/// Historique d'un équipement (création, modification, déplacement, archivage, documents). Ajout seul.
+/// F09 y ajoutera les événements déclarés par le restaurateur et ceux vérifiés par une intervention.
+model EquipmentEvent {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  equipmentId    String             @map("equipment_id") @db.Uuid
+  eventType      EquipmentEventType @map("event_type")
+  /// Auteur (null : système) ; pas de clé étrangère, comme le journal d'audit
+  actorUserId    String?            @map("actor_user_id") @db.Uuid
+  details        Json?
+  occurredAt     DateTime           @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  equipment Equipment @relation(fields: [equipmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([equipmentId, organizationId])
+  @@index([equipmentId, occurredAt(sort: Desc)])
+  @@index([organizationId])
+  @@map("equipment_events")
+}
+
+/// Fichier stocké dans le bucket privé (ADR 0008). Le contenu n'est jamais en base ; nom aléatoire dans le bucket.
+model File {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  storageKey     String         @unique @map("storage_key") @db.VarChar(300)
+  originalName   String         @map("original_name") @db.VarChar(255)
+  mimeType       String         @map("mime_type") @db.VarChar(100)
+  sizeBytes      Int            @map("size_bytes")
+  sha256         String         @db.Char(64)
+  uploadedById   String         @map("uploaded_by") @db.Uuid
+  scanStatus     FileScanStatus @default(NOT_SCANNED) @map("scan_status")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  uploadedBy        User               @relation("FileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  equipmentDocument EquipmentDocument?
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@index([uploadedById])
+  @@map("files")
+}
+
+/// Document d'un équipement : photo, plaque signalétique (n° de série), garantie, facture, notice… Archivage logique.
+model EquipmentDocument {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                @map("organization_id") @db.Uuid
+  equipmentId    String                @map("equipment_id") @db.Uuid
+  fileId         String                @map("file_id") @db.Uuid
+  kind           EquipmentDocumentKind
+  title          String?               @db.VarChar(150)
+  archivedAt     DateTime?             @map("archived_at") @db.Timestamptz(6)
+  createdById    String                @map("created_by") @db.Uuid
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  equipment Equipment @relation(fields: [equipmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  file      File      @relation(fields: [fileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy User      @relation("EquipmentDocumentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([fileId, organizationId])
+  @@index([equipmentId, organizationId])
+  @@index([organizationId])
+  @@index([createdById])
+  @@map("equipment_documents")
 }

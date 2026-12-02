@@ -65,6 +65,13 @@ export class PermissionsService {
     return links.map((link) => link.permission.code).sort();
   }
 
+  /** Permissions par code (celles qui existent) ; à comparer au nombre demandé pour détecter un code inconnu. */
+  getPermissionsByCodes(codes: string[]): Promise<Permission[]> {
+    return this.prisma.client.permission.findMany({
+      where: { code: { in: codes } },
+    });
+  }
+
   /** Rôle par code (null s'il n'existe pas). */
   findRoleByCode(code: string): Promise<Role | null> {
     return this.prisma.client.role.findUnique({ where: { code } });

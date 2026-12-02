@@ -7,7 +7,9 @@ import {
 } from '@nestjs/swagger';
 import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import { toPage } from '../../core/pagination/pagination.js';
+import { BrandsService, toBrandDto } from './brands.service.js';
 import { CatalogService, toEquipmentTypeDto } from './catalog.service.js';
+import { BrandQueryDto, PaginatedBrandsDto } from './dto/brand.dto.js';
 import {
   CategoryTreeDto,
   EquipmentTypeDetailDto,
@@ -20,7 +22,10 @@ import {
 @ApiBearerAuth()
 @Controller('v1/catalog')
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly brands: BrandsService,
+  ) {}
 
   @Get('categories')
   @AuthenticatedOnly()
@@ -67,5 +72,22 @@ export class CatalogController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ): Promise<EquipmentTypeDetailDto> {
     return this.catalog.typeDetail(id);
+  }
+
+  @Get('brands')
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'Marques proposées (suggestions à la saisie, éventuellement pour un type de produit)',
+  })
+  @ApiOkResponse({ type: PaginatedBrandsDto })
+  async brandSuggestions(
+    @Query() query: BrandQueryDto,
+  ): Promise<PaginatedBrandsDto> {
+    const page = await this.brands.suggest(
+      { equipmentTypeId: query.equipment_type_id, q: query.q },
+      toPage(query),
+    );
+    return { items: page.items.map(toBrandDto), total: page.total };
   }
 }

@@ -18,7 +18,8 @@ export type OrganizationRequest = AuthenticatedRequest & {
 
 /**
  * Vérifie la permission d'organisation déclarée par @RequireOrganizationPermission, après la garde globale
- * (qui a déjà authentifié l'utilisateur). Pour une route d'établissement, vérifie aussi l'accès à cet établissement.
+ * (qui a déjà authentifié l'utilisateur). Pour une ressource rattachée à un établissement (établissement, bibliothèque,
+ * équipement, document), vérifie aussi l'accès à cet établissement.
  * Pose le résultat sur la requête (request.organizationAccess) pour les contrôleurs.
  */
 @Injectable()
@@ -40,27 +41,24 @@ export class OrganizationAccessGuard implements CanActivate {
 
     const id = String(request.params[requirement.param] ?? '');
     if (!UUID_PATTERN.test(id)) throw OUT_OF_SCOPE(requirement.source);
-    const organizationId =
-      requirement.source === 'organization'
-        ? id
-        : await this.access.organizationOfEstablishment(id);
-    if (!organizationId) throw OUT_OF_SCOPE('establishment');
+    const scope = await this.access.resolveScope(requirement.source, id);
+    if (!scope) throw OUT_OF_SCOPE(requirement.source);
 
     const access = await this.access.require(
       request.auth.userId,
-      organizationId,
+      scope.organizationId,
       requirement.permission,
       requirement.source,
     );
     if (
-      requirement.source === 'establishment' &&
+      scope.establishmentId &&
       !(await this.access.canAccessEstablishment(
         access,
         request.auth.userId,
-        id,
+        scope.establishmentId,
       ))
     ) {
-      throw OUT_OF_SCOPE('establishment');
+      throw OUT_OF_SCOPE(requirement.source);
     }
     request.organizationAccess = access;
     return true;

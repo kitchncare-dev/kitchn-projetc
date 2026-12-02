@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -27,7 +28,9 @@ import {
   InvitationDto,
   InviteMemberDto,
   MemberDto,
+  MemberPermissionsDto,
   PaginatedMembersDto,
+  SetMemberPermissionsDto,
 } from './dto/member.dto.js';
 import {
   OrganizationDto,
@@ -104,6 +107,41 @@ export class OrganizationsController {
       access.organization,
       userId,
       body.role,
+    );
+  }
+
+  @Get('members/:userId/permissions')
+  @RequireOrganizationPermission('organization.read')
+  @ApiOperation({
+    summary:
+      'Permissions d’un membre : celles de son rôle, celles qui lui sont déléguées, celles qu’on peut déléguer',
+  })
+  @ApiOkResponse({ type: MemberPermissionsDto })
+  memberPermissions(
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Param('userId', UUID_PARAM) userId: string,
+  ): Promise<MemberPermissionsDto> {
+    return this.organizations.getMemberPermissions(access.organization, userId);
+  }
+
+  @Put('members/:userId/permissions')
+  @RequireOrganizationPermission('organization.manage_members')
+  @ApiOperation({
+    summary:
+      'Déléguer des permissions à un membre en plus de son rôle (ex. equipment.manage), audité',
+  })
+  @ApiOkResponse({ type: MemberPermissionsDto })
+  setMemberPermissions(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Param('userId', UUID_PARAM) userId: string,
+    @Body() body: SetMemberPermissionsDto,
+  ): Promise<MemberPermissionsDto> {
+    return this.organizations.setMemberPermissions(
+      access,
+      userId,
+      body.delegated_permissions,
+      auth.userId,
     );
   }
 

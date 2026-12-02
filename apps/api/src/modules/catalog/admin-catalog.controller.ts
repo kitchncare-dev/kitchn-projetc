@@ -22,6 +22,7 @@ import {
   AttributeDefinitionsService,
   toAttributeDefinitionDto,
 } from './attribute-definitions.service.js';
+import { BrandsService } from './brands.service.js';
 import {
   CatalogService,
   toCategoryDto,
@@ -42,6 +43,14 @@ import {
   UpdateCategoryDto,
   UpdateEquipmentTypeDto,
 } from './dto/catalog.dto.js';
+import {
+  AdminBrandDto,
+  AdminBrandQueryDto,
+  CreateBrandDto,
+  PaginatedAdminBrandsDto,
+  SetBrandTypesDto,
+  UpdateBrandDto,
+} from './dto/brand.dto.js';
 
 const MANAGE = 'admin:catalog.manage';
 const UUID = new ParseUUIDPipe();
@@ -54,6 +63,7 @@ export class AdminCatalogController {
   constructor(
     private readonly catalog: CatalogService,
     private readonly attributes: AttributeDefinitionsService,
+    private readonly brands: BrandsService,
   ) {}
 
   @Get('categories')
@@ -179,5 +189,57 @@ export class AdminCatalogController {
     @Body() body: UpdateAttributeDefinitionDto,
   ): Promise<AttributeDefinitionDto> {
     return toAttributeDefinitionDto(await this.attributes.update(id, body));
+  }
+
+  @Get('brands')
+  @RequirePermission(MANAGE)
+  @ApiOperation({
+    summary: 'Marques, désactivées comprises, avec leurs types de produits',
+  })
+  @ApiOkResponse({ type: PaginatedAdminBrandsDto })
+  brandList(
+    @Query() query: AdminBrandQueryDto,
+  ): Promise<PaginatedAdminBrandsDto> {
+    return this.brands.listForAdmin(
+      {
+        equipmentTypeId: query.equipment_type_id,
+        q: query.q,
+        isActive: query.is_active,
+      },
+      toPage(query),
+    );
+  }
+
+  @Post('brands')
+  @RequirePermission(MANAGE)
+  @ApiOperation({ summary: 'Ajouter une marque' })
+  @ApiCreatedResponse({ type: AdminBrandDto })
+  createBrand(@Body() body: CreateBrandDto): Promise<AdminBrandDto> {
+    return this.brands.create(body);
+  }
+
+  @Patch('brands/:id')
+  @RequirePermission(MANAGE)
+  @ApiOperation({ summary: 'Renommer, désactiver ou réactiver une marque' })
+  @ApiOkResponse({ type: AdminBrandDto })
+  updateBrand(
+    @Param('id', UUID) id: string,
+    @Body() body: UpdateBrandDto,
+  ): Promise<AdminBrandDto> {
+    return this.brands.update(id, body);
+  }
+
+  @Put('brands/:id/equipment-types')
+  @RequirePermission(MANAGE)
+  @ApiOperation({
+    summary:
+      'Définir les types de produits d’une marque (marque X : friteuse, réfrigérateur…)',
+  })
+  @ApiOkResponse({ type: AdminBrandDto })
+  setBrandTypes(
+    @Param('id', UUID) id: string,
+    @Body() body: SetBrandTypesDto,
+  ): Promise<AdminBrandDto> {
+    return this.brands.setEquipmentTypes(id, body.equipment_type_ids);
   }
 }

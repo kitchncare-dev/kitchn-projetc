@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
-import { UNIQUE_VIOLATION } from '../../core/errors/api-exceptions.js';
+import {
+  ApiException,
+  UNIQUE_VIOLATION,
+} from '../../core/errors/api-exceptions.js';
 import type { Page, Paginated } from '../../core/pagination/pagination.js';
 import {
   Prisma,
@@ -253,6 +256,37 @@ export class CatalogService {
         }),
       ),
     });
+  }
+
+  /**
+   * Type proposé à la saisie d'un équipement (F08) : actif, dans une branche de catégories active.
+   * 422 sinon (un équipement existant garde son type, même désactivé ensuite).
+   */
+  async getSelectableType(id: string): Promise<EquipmentTypeDetailDto> {
+    const type = await this.prisma.client.equipmentType.findUnique({
+      where: { id },
+    });
+    const categories = await this.listCategories();
+    if (
+      !type ||
+      !type.isActive ||
+      !this.visibleCategoryIds(categories).has(type.categoryId)
+    ) {
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Type de produit inconnu ou plus proposé : choisir « Autre » et saisir son nom',
+        'unknown_equipment_type',
+      );
+    }
+    return this.typeDetail(id);
+  }
+
+  /** Une catégorie et toutes ses sous-catégories (filtre « catégorie » des équipements, F08) ; 404 si inconnue. */
+  async categoryWithDescendants(categoryId: string): Promise<string[]> {
+    const categories = await this.listCategories();
+    if (!categories.some((category) => category.id === categoryId))
+      throw CatalogErrors.categoryNotFound();
+    return [...this.descendantIds(categories, categoryId)];
   }
 
   /** Caractéristiques attendues d'un type, pour valider les valeurs d'un équipement (F08, validateAttributeValues). */

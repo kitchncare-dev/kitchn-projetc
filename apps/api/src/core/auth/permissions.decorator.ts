@@ -19,14 +19,25 @@ export const RequirePermission = (
 export const AuthenticatedOnly = (): MethodDecorator & ClassDecorator =>
   SetMetadata(AUTHENTICATED_ONLY_KEY, true);
 
+/** Ressources qu'une route d'organisation peut désigner par son paramètre. */
+export type ScopeSource =
+  | 'organization'
+  | 'establishment'
+  | 'library'
+  | 'equipment'
+  | 'equipment_document';
+
 export const REQUIRED_ORGANIZATION_PERMISSION_KEY =
   'requiredOrganizationPermission';
 
 /** Où trouver l'organisation d'une route : paramètre d'organisation ou d'établissement. */
 export interface OrganizationPermissionRequirement {
   permission: string;
-  /** « organization » : le paramètre est l'identifiant de l'organisation ; « establishment » : celui d'un établissement. */
-  source: 'organization' | 'establishment';
+  /**
+   * Ce que désigne le paramètre de route : l'organisation elle-même, ou une ressource qui y est rattachée
+   * (établissement, bibliothèque, équipement, document d'équipement), dont l'établissement est alors vérifié.
+   */
+  source: ScopeSource;
   /** Nom du paramètre de route (défaut : « id »). */
   param: string;
 }

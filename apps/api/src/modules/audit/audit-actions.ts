@@ -25,6 +25,13 @@ export const AuditAction = {
   EquipmentTypeAttributesUpdated: 'equipment_type.attributes_updated',
   AttributeDefinitionCreated: 'attribute_definition.created',
   AttributeDefinitionUpdated: 'attribute_definition.updated',
+  BrandCreated: 'equipment_brand.created',
+  BrandUpdated: 'equipment_brand.updated',
+  BrandTypesUpdated: 'equipment_brand.equipment_types_updated',
+  /** Équipements (F08) : déplacement entre bibliothèques, archivage, restauration */
+  EquipmentMoved: 'equipment.moved',
+  EquipmentArchived: 'equipment.archived',
+  EquipmentRestored: 'equipment.restored',
   /** Ensemble des permissions d'un rôle modifié */
   RolePermissionsUpdated: 'role.permissions_updated',
   /** Rôle plateforme attribué ou retiré à un compte */
@@ -35,6 +42,8 @@ export const AuditAction = {
   MemberJoined: 'organization_member.joined',
   MemberRoleChanged: 'organization_member.role_changed',
   MemberRevoked: 'organization_member.revoked',
+  /** Permissions déléguées à un membre en plus de son rôle (F08) */
+  MemberPermissionsUpdated: 'organization_member.permissions_updated',
   /** Accès des membres à un établissement */
   EstablishmentMembersUpdated: 'establishment.members_updated',
 } as const;
@@ -51,6 +60,8 @@ export const AuditResource = {
   Category: 'equipment_category',
   EquipmentType: 'equipment_type',
   AttributeDefinition: 'attribute_definition',
+  Brand: 'equipment_brand',
+  Equipment: 'equipment',
 } as const;
 
 export type AuditResourceType =
