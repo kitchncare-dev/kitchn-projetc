@@ -16,7 +16,7 @@ Règles générales : `CLAUDE.md` à la racine. Architecture : `docs/architectur
 ## Base de données
 - Schéma PostgreSQL **`app`** (pas `public`) : `?schema=app` dans `DATABASE_URL`, option `schema` de l'adaptateur.
 - Accès uniquement par `PrismaService` dans les services. SQL brut seulement par `$queryRaw` en gabarit ; `$queryRawUnsafe` / `$executeRawUnsafe` bloqués par `npm run lint`.
-- Nouvelle migration : modifier `prisma/schema.prisma`, puis `npx prisma migrate dev --create-only --name <nom>` sur une base **locale**, compléter le SQL (droits `GRANT … TO app_runtime`, contraintes, RLS), puis `npm run test:e2e`.
+- Nouvelle migration (jamais écrite de zéro) : modifier `prisma/schema.prisma`, puis `npm run db:migration -- --name <nom>` sur une base **de test** (`DATABASE_URL`, utilisateur autorisé à créer une base fantôme), compléter **à la fin** du fichier généré (droits `GRANT … TO app_runtime`, contraintes `CHECK`, RLS, données de référence), puis `npm run test:e2e` : il échoue si la base migrée ne correspond pas exactement au schéma (`prisma migrate diff`).
 - `scripts/migrate.mjs` : utilisé par le Job Cloud Run `my-api-migrate` ; ne le lance jamais contre une base Cloud SQL.
 
 ## Commandes (depuis la racine du dépôt)

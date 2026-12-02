@@ -13,7 +13,8 @@ Le schéma doit évoluer sans que personne ne se connecte à la base, avec le m�
 - Le **Cloud Run Job** `my-api-migrate` exécute `node scripts/migrate.mjs` avec la **même image que l'API** : `prisma migrate deploy` avec l'utilisateur **propriétaire du schéma** (`app`, mot de passe `DB_PASSWORD`, TLS sur l'IP privée `DB_HOST`), puis rattachement de l'utilisateur IAM de l'API au rôle `app_runtime` (`0006`).
 - Les tables sont dans un schéma PostgreSQL dédié, **`app`**, créé et possédé par l'utilisateur `app` : pas de conflit avec ce qui reste dans `public`, et pas de problème de droits sur `public` (PostgreSQL 15+).
 - `deploy.yml` enchaîne : image → mise à jour du Job → **exécution du Job (`--wait`)** → déploiement de l'API → vérification. Si la migration échoue, l'API n'est pas déployée.
-- La CI applique toutes les migrations sur un PostgreSQL 16 jetable, puis vérifie que `schema.prisma` et les migrations concordent (`prisma migrate diff --exit-code`).
+- Une migration est **générée** par `npm --prefix apps/api run db:migration -- --name <nom>` (`prisma migrate dev --create-only`, sur une base de test), jamais écrite de zéro ; le SQL que Prisma ne sait pas produire est ajouté à la fin du fichier.
+- Les tests e2e (CI et jobs des agents, PostgreSQL 16 jetable) appliquent toutes les migrations, puis vérifient que la base migrée correspond exactement à `schema.prisma` (`prisma migrate diff --from-config-datasource --to-schema … --exit-code`) : tout écart fait échouer les tests.
 - Les agents écrivent les migrations ; un humain les relit toujours.
 
 ## Conséquences

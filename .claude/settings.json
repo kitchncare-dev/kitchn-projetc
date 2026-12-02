@@ -43,6 +43,7 @@
       "Bash(npm --prefix apps/api run test:e2e)",
       "Bash(npm --prefix apps/api run build)",
       "Bash(npm --prefix apps/api run prisma:validate)",
+      "Bash(npm --prefix apps/api run db:migration -- --name *)",
 
       "Bash(npm --prefix apps/web ci)",
       "Bash(npm --prefix apps/web run lint)",
