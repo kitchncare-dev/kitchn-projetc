@@ -182,6 +182,17 @@ export class InvitationsService {
           'invitation_expired',
         );
       }
+      // Membre ajouté AVANT de marquer l'invitation acceptée : la politique RLS d'insertion exige
+      // une invitation en attente (ADR 0007). Si l'invitation a déjà reçu une réponse, la transaction annule tout.
+      if (status === 'ACCEPTED') {
+        await this.organizations.addMember(
+          tx,
+          current.organizationId,
+          userId,
+          current.roleId,
+          current.invitedById,
+        );
+      }
       const { count } = await tx.organizationInvitation.updateMany({
         where: { id: current.id, status: 'PENDING' },
         data: { status, respondedAt: now },
@@ -191,15 +202,6 @@ export class InvitationsService {
           HttpStatus.CONFLICT,
           'Cette invitation a déjà reçu une réponse',
           'invitation_not_pending',
-        );
-      }
-      if (status === 'ACCEPTED') {
-        await this.organizations.addMember(
-          tx,
-          current.organizationId,
-          userId,
-          current.roleId,
-          current.invitedById,
         );
       }
       return tx.organizationInvitation.findUniqueOrThrow({

@@ -13,6 +13,7 @@ import {
   REQUIRED_PERMISSION_KEY,
 } from '../../core/auth/permissions.decorator.js';
 import { IS_PUBLIC_KEY } from '../../core/auth/public.decorator.js';
+import { requestContext } from '../../core/database/request-context.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 import { AuthService } from './auth.service.js';
@@ -71,6 +72,9 @@ export class AccessTokenGuard implements CanActivate {
       );
     }
     request.auth = { userId: payload.sub, sessionId: payload.sid };
+    // Utilisateur de la requête pour la base de données (Row-Level Security, ADR 0007)
+    const store = requestContext.getStore();
+    if (store) store.userId = payload.sub;
 
     const permission = this.reflector.getAllAndOverride<string | undefined>(
       REQUIRED_PERMISSION_KEY,

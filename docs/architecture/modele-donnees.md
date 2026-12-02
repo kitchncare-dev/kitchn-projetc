@@ -22,7 +22,7 @@ Ce fichier décrit les tables **actuelles** en détail et les tables **prévues*
 | JSONB | Seulement pour les attributs réellement variables (caractéristiques d'équipement) et les **instantanés** (copie figée d'informations au moment d'une demande) |
 | Secrets | Jamais de jeton en clair : uniquement des hachages (`refresh_token_hash`) |
 | Concurrence | Colonne `version integer not null default 1` sur les ressources éditées par plusieurs personnes |
-| Isolation | Toute table métier porte `organization_id` (ou se rattache sans ambiguïté à une table qui le porte) ; politique RLS à partir de F04 |
+| Isolation | Toute table métier porte `organization_id` (ou se rattache sans ambiguïté à une table qui le porte) et active la RLS dans sa migration, sur le modèle de `decisions/0007-row-level-security.md` |
 | Droits | Chaque migration qui crée une table donne explicitement ses droits à `app_runtime` (`decisions/0006-acces-base-moindre-privilege.md`) |
 
 Extensions à activer par migration (une seule fois, SQL ajouté à la migration Prisma) : `citext` (F02), `postgis` (F11). `gen_random_uuid()` est natif depuis PostgreSQL 13.
@@ -93,7 +93,7 @@ Rôles **plateforme** d'un compte. Clé primaire composite (`user_id`, `role_id`
 `id`, `user_id` → `users` (indexée), `token_hash` (unique, SHA-256 du jeton envoyé par e-mail), `expires_at` (30 minutes ; `CHECK expires_at > created_at`), `used_at` (jeton utilisé, ou rendu caduc par une nouvelle demande), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`.
 
 ### F04 (migration `f04_organizations_establishments`)
-Toutes ces tables : droits `app_runtime` `SELECT, INSERT, UPDATE` (retraits et archivages = mises à jour, jamais de `DELETE`). **Row-Level Security : pas encore posée** (migration dédiée à venir, voir la fiche F04) ; l'isolation est faite par l'API (`OrganizationAccessGuard`) et vérifiée par des tests e2e.
+Toutes ces tables : droits `app_runtime` `SELECT, INSERT, UPDATE` (retraits et archivages = mises à jour, jamais de `DELETE`). **Row-Level Security activée** (migration `f04_row_level_security`, politiques et fonctions `app.*` décrites dans `decisions/0007-row-level-security.md`), en plus du contrôle de l'API (`OrganizationAccessGuard`).
 
 #### `organizations`
 `id`, `type` (enum `organization_type` : `CUSTOMER`, `TECHNICIAN`), `legal_name` (`varchar(200)`), `trade_name`, `siret` (`varchar(14)`, unique, `CHECK` 14 chiffres), `legal_form`, `address_line1`, `address_line2`, `postal_code`, `city` (nullable), `country_code` (`char(2)`, défaut `FR`, `CHECK` 2 majuscules), `status` (enum `organization_status` : `ACTIVE`, `SUSPENDED`), `created_by` → `users`, `archived_at`, `created_at`, `updated_at`. Un technicien indépendant = une organisation `TECHNICIAN` d'un seul membre (F10).

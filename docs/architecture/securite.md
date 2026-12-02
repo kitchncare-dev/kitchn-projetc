@@ -37,7 +37,7 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 - Toute table métier porte directement ou indirectement un `organization_id`.
 - Les requêtes passent par les services du module, qui reçoivent le **contexte de l'utilisateur** et appliquent le filtre de périmètre ; jamais de `findMany` sur une table métier sans ce filtre.
 - **Chaque module a un test de fuite** : un utilisateur de l'organisation A ne peut ni lire, ni modifier, ni lister une ressource de l'organisation B.
-- En plus, PostgreSQL Row-Level Security (`decisions/0006-acces-base-moindre-privilege.md`) : un filtre oublié ne provoque pas de fuite. **Pas encore posée** : migration dédiée prévue avant F08 (fiche F04).
+- En plus, PostgreSQL Row-Level Security (`decisions/0007-row-level-security.md`) : la base ne rend que les données des organisations de l'utilisateur de la requête ; un filtre oublié ne provoque pas de fuite.
 
 ### Permissions des rôles d'organisation (catalogue provisoire, R18)
 | Permission | `CUSTOMER_OWNER` | `CUSTOMER_MANAGER` | `CUSTOMER_EMPLOYEE` | `TECHNICIAN_OWNER` | `TECHNICIAN_MEMBER` |
