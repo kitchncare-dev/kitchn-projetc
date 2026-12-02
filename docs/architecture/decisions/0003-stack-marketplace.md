@@ -55,7 +55,7 @@ Un ADR est écrit **avant** la fonctionnalité qui en a besoin ; un agent ne cho
 | Redis | F12, F14 | **Memorystore for Redis**, IP privée dans le VPC de `0005` | Taille, coût permanent |
 | Workers BullMQ | F12, F14 | Service Cloud Run séparé, CPU toujours alloué, `min_instances = 1` | Ou worker pool Cloud Run |
 | Socket.IO | F14 | Sur `my-api` avec affinité de session + adaptateur Redis | Limite de durée des connexions Cloud Run (60 min) |
-| Stockage de fichiers | F09, F10 | **Cloud Storage**, bucket privé, URLs signées courtes | Antivirus |
+| Stockage de fichiers | F08, F09, F10 | **Cloud Storage**, bucket privé, URLs signées courtes (décidé : `0008-stockage-fichiers-cloud-storage.md`) | Antivirus |
 | Cartographie | F11, F14 | — | Fournisseur (coût, couverture, conditions) |
 | Email / SMS / push | F02, F12 | — | Fournisseurs |
 | Paiement | F17 | Stripe Connect à étudier | Modèle économique (`../../fonctionnalites/regles-a-valider.md`) |

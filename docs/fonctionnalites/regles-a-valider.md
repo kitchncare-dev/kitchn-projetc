@@ -15,8 +15,8 @@ Quand le propriétaire tranche, il remplit la colonne « Décision » (ou crée 
 | R08 | Planification | Le premier technicien compatible obtient-il le créneau, ou le restaurateur confirme-t-il ? | F18 | ouverte | |
 | R09 | Conflits de planning | Durée de blocage et marge entre deux interventions ? | F18, F21 | ouverte | |
 | R10 | Bibliothèques partagées | Partage possible entre deux sociétés indépendantes ? | F19 | ouverte | |
-| R11 | Propriété des équipements | Qui peut transférer ou archiver un équipement ? | F08 | ouverte | |
-| R12 | Unités physiques | Toutes les quantités sont-elles individualisées dès la création ? | F08 | ouverte | |
+| R11 | Propriété des équipements | Qui peut transférer ou archiver un équipement ? | F08 | tranchée (en partie) | 2026-12-02 : par défaut, seuls les **propriétaires** de l'organisation modifient et déplacent les équipements ; ils peuvent **autoriser d'autres membres** à le faire. Déplacement possible entre bibliothèques et établissements **de la même organisation** (erreur de saisie, déménagement), tracé dans l'historique. Encore ouvert : archivage (même règle ?) et transfert vers une autre organisation (revente). |
+| R12 | Unités physiques | Toutes les quantités sont-elles individualisées dès la création ? | F08 | tranchée | 2026-12-02 : **un équipement = une machine physique** (suivi des interventions sans ambiguïté). Pour plusieurs appareils identiques, l'interface propose une quantité et ne fait saisir que ce qui diffère (date d'achat, garantie, numéro de série) ; chaque appareil reste une fiche distincte. |
 | R13 | Géographie | France uniquement au lancement ? | F04, F11 | ouverte | |
 | R14 | Prestataires | Indépendant, entreprise avec salariés, sous-traitance ? | F04, F10 | ouverte | |
 | R15 | Commissions | Fixe, pourcentage, abonnement ou formule hybride ? | F17, F25 | ouverte | |

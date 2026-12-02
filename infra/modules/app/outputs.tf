@@ -25,3 +25,7 @@ output "db_private_ip" {
 output "db_runtime_iam_user" {
   value = google_sql_user.runtime_iam.name
 }
+
+output "files_bucket" {
+  value = google_storage_bucket.files.name
+}
