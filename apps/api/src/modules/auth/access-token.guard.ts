@@ -23,7 +23,8 @@ import { TokenService } from './token.service.js';
  * Garde globale :
  * 1. @Public() : accès libre ;
  * 2. sinon, access token valide d'une session active (session et statut du compte relus en base) ;
- * 3. puis @RequirePermission(code) : permission plateforme exigée (SUPER_ADMIN les a toutes),
+ * 3. puis @RequirePermission(code) : permission plateforme exigée (SUPER_ADMIN les a toutes) et second facteur
+ *    validé pour la session (MFA, F06),
  *    @AuthenticatedOnly() : tout utilisateur connecté,
  *    ou @RequireOrganizationPermission(...) : permission dans une organisation, vérifiée par OrganizationAccessGuard.
  * Une route qui ne déclare rien est refusée (erreur de développement, signalée dans les journaux).
@@ -64,7 +65,8 @@ export class AccessTokenGuard implements CanActivate {
         'invalid_token',
       );
     }
-    if (!(await this.auth.isSessionActive(payload.sub, payload.sid))) {
+    const session = await this.auth.getActiveSession(payload.sub, payload.sid);
+    if (!session) {
       throw new ApiException(
         HttpStatus.UNAUTHORIZED,
         'Session expirée ou révoquée',
@@ -89,6 +91,20 @@ export class AccessTokenGuard implements CanActivate {
           'Accès interdit',
           'forbidden',
         );
+      }
+      // Routes d'administration : second facteur validé pour cette session (F06)
+      if (!session.mfaVerified) {
+        throw session.mfaEnabled
+          ? new ApiException(
+              HttpStatus.FORBIDDEN,
+              'Second facteur à valider pour cette session',
+              'mfa_required',
+            )
+          : new ApiException(
+              HttpStatus.FORBIDDEN,
+              'Second facteur à activer pour accéder à l’administration',
+              'mfa_setup_required',
+            );
       }
       return true;
     }

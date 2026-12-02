@@ -1,6 +1,6 @@
 # F06 : Back-office initial
 
-- **Statut** : en cours (lots 1 « comptes » et 2 « organisations » faits ; lot 3 « MFA administrateur » à faire)
+- **Statut** : faite côté API (lots 1, 2 et 3) ; écrans du back-office à faire
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F04, F05
 - **Utilisée par / prévue pour** : F07 (gestion du catalogue), F10 (validation des techniciens), F24 (administration opérationnelle)
@@ -13,7 +13,7 @@ Donner à l'équipe de la plateforme les outils minimaux de gestion : retrouver 
 |---|---|---|
 | 1 | Comptes : recherche, détail, suspension, réactivation | fait |
 | 2 | Organisations : recherche, détail (établissements, membres), suspension, réactivation | fait |
-| 3 | MFA TOTP des comptes ayant un rôle plateforme, avec phrase de secours | à faire, après le déploiement du lot 2 |
+| 3 | MFA TOTP des comptes ayant un rôle plateforme, avec phrase de secours | fait (secrets Terraform : `jwt-secret`, `mfa-encryption-key`) |
 
 ## Règles métier (lot 1)
 - **Module `admin`** : n'a pas de table ; il orchestre les services propriétaires (`users`, `auth`, `permissions`, `organizations`, `audit`) dans une même transaction.
@@ -31,8 +31,18 @@ Donner à l'équipe de la plateforme les outils minimaux de gestion : retrouver 
 - **Réactivation** (`admin:organization.suspend`) : motif obligatoire ; route ajoutée au catalogue pour que la suspension soit réversible. Non suspendue : `organization_not_suspended` (409). Audité `organization.reactivated`.
 - **Base** : `CHECK` « statut `SUSPENDED` ⇔ `suspended_at` renseigné » ; motif non vide. **RLS** : lecture seule de `organizations`, `organization_memberships` et `establishments` pour `admin:organization.read` ou `admin:organization.suspend` ; mise à jour de `organizations` pour `admin:organization.suspend` (l'API n'y change que le statut et la suspension). Un administrateur reste un utilisateur ordinaire sur `/v1/organizations/*`.
 
+## Règles métier (lot 3 : second facteur)
+- **TOTP RFC 6238** (HMAC-SHA1, 6 chiffres, pas de 30 s, tolérance d'un pas avant et après), implémenté avec `node:crypto`, **sans dépendance** (`apps/api/src/modules/auth/totp.ts`, testé sur les vecteurs de la RFC). Compatible avec les applications d'authentification courantes.
+- **Où il est exigé** : toute route `@RequirePermission(...)` (routes d'administration `/v1/admin/*`). La garde vérifie d'abord la permission (`forbidden`), puis le second facteur de la **session** : non activé sur le compte → 403 `mfa_setup_required` ; activé mais pas validé pour cette session → 403 `mfa_required`. Les autres routes n'en dépendent pas.
+- **Activation** : `POST /v1/auth/mfa/setup` génère un secret (160 bits) **en attente**, renvoyé une fois en base32 avec l'adresse `otpauth://` (QR code) ; refusé si déjà activé (`mfa_already_enabled`, 409). `POST /v1/auth/mfa/verify` avec un premier code valide active la MFA, valide la session et renvoie **une seule fois** la **phrase de secours** (6 groupes de 4 caractères, ≈ 117 bits, sans caractères ambigus).
+- **À chaque nouvelle session** (connexion) : `POST /v1/auth/mfa/verify` avec un code valide. La validation suit la session à la rotation du refresh token. Un code déjà utilisé (ou plus ancien que le dernier accepté) est refusé (`invalid_mfa_code`, 422) ; sans secret : `mfa_not_set_up` (409). Limitation de débit des routes d'authentification.
+- **Phrase de secours** (téléphone perdu) : `POST /v1/auth/mfa/recover` ; insensible à la casse, aux espaces et aux tirets. Elle **désactive** la MFA, ferme toutes les autres sessions du compte (`revocation_reason = mfa_recovered`) et ne valide pas la session : l'administrateur doit se réenrôler (nouveau secret, nouvelle phrase). Usage unique. Phrase fausse : `invalid_recovery_phrase` (422).
+- **Stockage** : secret chiffré en AES-256-GCM (clé dérivée de `MFA_ENCRYPTION_KEY`, Secret Manager ; identifiant du compte lié au chiffré) ; phrase de secours hachée en Argon2id ; rien en clair. Si la clé change, les secrets existants deviennent illisibles (`mfa_secret_unreadable`, 409) : seule la phrase de secours permet de repartir.
+- **État** : `GET /v1/auth/mfa` → `enabled`, `pending`, `session_verified`, `required` (le compte a un rôle plateforme), pour que le front guide l'administrateur.
+- **Audit** : `auth.mfa_enabled`, `auth.mfa_failed` (code faux ou rejoué, phrase fausse), `auth.mfa_recovered`.
+
 ## Données concernées
-Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspended_at`, `suspension_reason`) et `auth_sessions` ; permissions `admin:user.read`, `admin:user.suspend` et politiques RLS (migration `f06_admin_users`). Lot 2 : colonnes `organizations.suspended_at` et `suspension_reason` (nullable), permissions `admin:organization.read`, `admin:organization.suspend` et politiques RLS (migration `f06_admin_organizations`). Voir `../architecture/modele-donnees.md`.
+Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspended_at`, `suspension_reason`) et `auth_sessions` ; permissions `admin:user.read`, `admin:user.suspend` et politiques RLS (migration `f06_admin_users`). Lot 3 : colonnes `users.mfa_secret_encrypted`, `mfa_enabled_at`, `mfa_last_used_step`, `mfa_recovery_hash` et `auth_sessions.mfa_verified_at` (migration `f06_admin_mfa`). Lot 2 : colonnes `organizations.suspended_at` et `suspension_reason` (nullable), permissions `admin:organization.read`, `admin:organization.suspend` et politiques RLS (migration `f06_admin_organizations`). Voir `../architecture/modele-donnees.md`.
 
 ## Routes API
 | Méthode | Route | Accès | Statut |
@@ -45,14 +55,17 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 | GET | `/v1/admin/organizations/{id}` | admin:organization.read | faite |
 | POST | `/v1/admin/organizations/{id}/suspend` | admin:organization.suspend | faite |
 | POST | `/v1/admin/organizations/{id}/reactivate` | admin:organization.suspend | faite |
-| POST | `/v1/auth/mfa/setup` | connecté | prévue (lot 3) |
-| POST | `/v1/auth/mfa/verify` | connecté | prévue (lot 3) |
+| GET | `/v1/auth/mfa` | connecté | faite |
+| POST | `/v1/auth/mfa/setup` | connecté | faite |
+| POST | `/v1/auth/mfa/verify` | connecté | faite |
+| POST | `/v1/auth/mfa/recover` | connecté | faite |
 
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
 | Comptes (recherche, détail, suspension) | espace `(admin)`, à définir | à faire |
 | Organisations (recherche, détail, suspension) | espace `(admin)`, à définir | à faire |
+| Activation du second facteur (QR code, phrase de secours), saisie du code à la connexion, récupération | espace `(admin)`, à définir | à faire |
 | Journal d'audit (F05) | espace `(admin)`, à définir | à faire |
 
 ## Critères d'acceptation
@@ -61,9 +74,9 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 - [x] Une suspension ferme toutes les sessions immédiatement et bloque la connexion ; la réactivation permet de se reconnecter.
 - [x] Motif obligatoire, audité ; auto-suspension et suspension du dernier super-administrateur refusées.
 - [x] Lot 2 : recherche et détail d'une organisation hors du périmètre de l'administrateur ; suspension (lecture seule pour les membres) et réactivation avec motif, auditées.
-- [ ] Lot 3 : MFA administrateur.
+- [x] Lot 3 : routes d'administration refusées sans second facteur validé pour la session ; activation, validation par session (conservée à la rotation), refus du rejeu, phrase de secours à usage unique ; secret chiffré et phrase hachée (tests e2e et vecteurs RFC 6238).
 - [ ] Écrans du back-office.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
-- Lot 3 (décidé par le propriétaire) : TOTP RFC 6238 implémenté avec `node:crypto`, **sans dépendance** ; secret TOTP chiffré avec une clé fournie par Secret Manager (ajout dans `infra/`) ; une **phrase de secours** (stockée hachée) pour retrouver l'accès en cas de perte du téléphone ; routes `/v1/admin/*` refusées tant que la session n'a pas validé le second facteur. À faire après le déploiement du lot 2.
+- Écrans (F06, front) : s'appuyer sur `GET /v1/auth/mfa` et les codes `mfa_setup_required` / `mfa_required` pour rediriger vers l'activation ou la saisie du code ; afficher le QR code à partir de `otpauth_url` côté serveur (pas de service externe), et la phrase de secours une seule fois.
 - F10, F24 : réutiliser le module `admin` et `app.has_platform_permission()` pour l'accès transversal, avec motif obligatoire et audit.

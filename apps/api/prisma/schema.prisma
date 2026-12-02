@@ -41,18 +41,26 @@ enum LegalDocumentType {
 
 /// Compte individuel (distinct d'une organisation, F04).
 model User {
-  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email            String     @unique @db.Citext
-  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(6)
-  passwordHash     String     @map("password_hash")
-  firstName        String     @map("first_name") @db.VarChar(100)
-  lastName         String     @map("last_name") @db.VarChar(100)
-  phone            String?    @db.VarChar(30)
-  status           UserStatus @default(ACTIVE)
-  suspendedAt      DateTime?  @map("suspended_at") @db.Timestamptz(6)
-  suspensionReason String?    @map("suspension_reason")
-  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String     @unique @db.Citext
+  emailVerifiedAt    DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  passwordHash       String     @map("password_hash")
+  firstName          String     @map("first_name") @db.VarChar(100)
+  lastName           String     @map("last_name") @db.VarChar(100)
+  phone              String?    @db.VarChar(30)
+  status             UserStatus @default(ACTIVE)
+  suspendedAt        DateTime?  @map("suspended_at") @db.Timestamptz(6)
+  suspensionReason   String?    @map("suspension_reason")
+  /// MFA TOTP (F06) : secret chiffré (AES-256-GCM, clé MFA_ENCRYPTION_KEY), jamais en clair.
+  /// Renseigné sans mfa_enabled_at = activation en attente du premier code.
+  mfaSecretEncrypted String?    @map("mfa_secret_encrypted")
+  mfaEnabledAt       DateTime?  @map("mfa_enabled_at") @db.Timestamptz(6)
+  /// Dernier pas de temps TOTP accepté : un code déjà utilisé est refusé (rejeu)
+  mfaLastUsedStep    Int?       @map("mfa_last_used_step")
+  /// Empreinte Argon2id de la phrase de secours (usage unique)
+  mfaRecoveryHash    String?    @map("mfa_recovery_hash")
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   sessions         AuthSession[]
   legalAcceptances UserLegalAcceptance[]
@@ -91,6 +99,8 @@ model AuthSession {
   rotatedAt         DateTime?  @map("rotated_at") @db.Timestamptz(6)
   revokedAt         DateTime?  @map("revoked_at") @db.Timestamptz(6)
   revocationReason  String?    @map("revocation_reason") @db.VarChar(50)
+  /// Second facteur validé pour cette session (F06) ; recopié à chaque rotation du refresh token
+  mfaVerifiedAt     DateTime?  @map("mfa_verified_at") @db.Timestamptz(6)
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

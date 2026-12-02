@@ -294,8 +294,13 @@ export class AuthService {
   /**
    * Vérifie qu'une session est toujours active et que son utilisateur n'est pas suspendu.
    * Appelé par la garde à chaque requête authentifiée : une révocation ou une suspension prend effet immédiatement.
+   * Renvoie aussi l'état du second facteur (activé sur le compte, validé pour cette session) ; null si la session
+   * est fermée ou expirée, ou si le compte est suspendu.
    */
-  async isSessionActive(userId: string, sessionId: string): Promise<boolean> {
+  async getActiveSession(
+    userId: string,
+    sessionId: string,
+  ): Promise<{ mfaEnabled: boolean; mfaVerified: boolean } | null> {
     const session = await this.prisma.client.authSession.findFirst({
       where: {
         tokenFamilyId: sessionId,
@@ -305,9 +310,38 @@ export class AuthService {
         absoluteExpiresAt: { gt: new Date() },
         user: { status: 'ACTIVE' },
       },
-      select: { id: true },
+      select: { mfaVerifiedAt: true, user: { select: { mfaEnabledAt: true } } },
     });
-    return session !== null;
+    if (!session) return null;
+    return {
+      mfaEnabled: session.user.mfaEnabledAt !== null,
+      mfaVerified: session.mfaVerifiedAt !== null,
+    };
+  }
+
+  /** Marque la session courante comme ayant validé le second facteur. */
+  async markSessionMfaVerified(
+    userId: string,
+    sessionId: string,
+    tx: Tx,
+  ): Promise<void> {
+    await tx.authSession.updateMany({
+      where: { tokenFamilyId: sessionId, userId, revokedAt: null },
+      data: { mfaVerifiedAt: new Date() },
+    });
+  }
+
+  /** Ferme les autres sessions d'un compte (après usage de la phrase de secours). */
+  async revokeOtherSessions(
+    userId: string,
+    keepSessionId: string,
+    reason: 'mfa_recovered',
+    tx: Tx,
+  ): Promise<void> {
+    await tx.authSession.updateMany({
+      where: { userId, revokedAt: null, tokenFamilyId: { not: keepSessionId } },
+      data: { revokedAt: new Date(), revocationReason: reason },
+    });
   }
 
   private openSession(
@@ -325,6 +359,7 @@ export class AuthService {
         absoluteExpiresAt: new Date(now.getTime() + SESSION_ABSOLUTE_TTL_MS),
         deviceName: device?.name ?? null,
         deviceType: device?.type ?? 'WEB',
+        mfaVerifiedAt: null,
       },
       client,
       tx,
@@ -341,6 +376,7 @@ export class AuthService {
       | 'absoluteExpiresAt'
       | 'deviceName'
       | 'deviceType'
+      | 'mfaVerifiedAt'
     >,
     client: ClientInfo,
     tx: Tx,
@@ -355,6 +391,7 @@ export class AuthService {
         refreshTokenHash: this.tokens.hashRefreshToken(refreshToken),
         deviceName: family.deviceName,
         deviceType: family.deviceType,
+        mfaVerifiedAt: family.mfaVerifiedAt,
         userAgent: client.userAgent,
         sessionStartedAt: family.sessionStartedAt,
         absoluteExpiresAt: family.absoluteExpiresAt,

@@ -78,8 +78,10 @@ Règles de mise à jour :
 | **F05 Journal d'audit** | | | | | | |
 | F05 | GET | `/v1/admin/audit-logs` | Consulter le journal (filtres : auteur, action, ressource, organisation, dates) | admin:audit.read | OK | Yes |
 | **F06 Back-office initial** | | | | | | |
-| F06 | POST | `/v1/auth/mfa/setup` | Générer le secret TOTP d'un compte administrateur | connecté | TODO | TODO |
-| F06 | POST | `/v1/auth/mfa/verify` | Valider le code TOTP (activation, puis à chaque connexion admin) | connecté | TODO | TODO |
+| F06 | GET | `/v1/auth/mfa` | État du second facteur (compte, session en cours, exigé ou non) | connecté | OK | Yes |
+| F06 | POST | `/v1/auth/mfa/setup` | Générer le secret TOTP d'un compte administrateur | connecté | OK | Yes |
+| F06 | POST | `/v1/auth/mfa/verify` | Valider le code TOTP (activation avec phrase de secours, puis à chaque connexion admin) | connecté | OK | Yes |
+| F06 | POST | `/v1/auth/mfa/recover` | Utiliser la phrase de secours (désactive la MFA, ferme les autres sessions, audité) | connecté | OK | Yes |
 | F06 | GET | `/v1/admin/users` | Rechercher des utilisateurs | admin:user.read | OK | Yes |
 | F06 | GET | `/v1/admin/users/{id}` | Détail d'un utilisateur (organisations, sessions, rôles) | admin:user.read | OK | Yes |
 | F06 | POST | `/v1/admin/users/{id}/suspend` | Suspendre un compte, révoque ses sessions (motif obligatoire, audité) | admin:user.suspend | OK | Yes |

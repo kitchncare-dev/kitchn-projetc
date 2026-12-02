@@ -6,6 +6,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/core/database/prisma.service.js';
+import { enrollMfa } from './mfa-helper.js';
 
 type Account = {
   id: string;
@@ -49,6 +50,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         refresh_token: string;
         user: { id: string };
       };
+      // Second facteur activé dès l'inscription : exigé par les routes d'administration (F06)
+      await enrollMfa(http, { Authorization: `Bearer ${body.access_token}` });
       return {
         id: body.user.id,
         email,
