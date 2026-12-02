@@ -11,7 +11,10 @@ import {
   type AuthSession,
   type User,
 } from '../../generated/prisma/client.js';
+import { AuditAction, AuditResource } from '../audit/audit-actions.js';
+import { AuditService } from '../audit/audit.service.js';
 import { LegalService } from '../legal/legal.service.js';
+import { PermissionsService } from '../permissions/permissions.service.js';
 import { UserDto } from '../users/dto/user.dto.js';
 import { UsersService } from '../users/users.service.js';
 import {
@@ -65,6 +68,8 @@ export class AuthService {
     private readonly legal: LegalService,
     private readonly passwords: PasswordService,
     private readonly tokens: TokenService,
+    private readonly permissions: PermissionsService,
+    private readonly audit: AuditService,
   ) {}
 
   async register(
@@ -122,11 +127,32 @@ export class AuthService {
       user?.passwordHash ?? null,
       password,
     );
-    if (!user || !valid) throw INVALID_CREDENTIALS();
-    if (user.status !== 'ACTIVE') throw ACCOUNT_SUSPENDED();
+    if (!user) throw INVALID_CREDENTIALS();
+    // Échecs sur un compte existant : audités (une adresse inconnue n'est pas journalisée)
+    if (!valid || user.status !== 'ACTIVE') {
+      await this.audit.record({
+        action: AuditAction.LoginFailed,
+        resourceType: AuditResource.User,
+        resourceId: user.id,
+        actorUserId: null,
+        after: { reason: valid ? 'account_suspended' : 'invalid_password' },
+      });
+      throw valid ? ACCOUNT_SUSPENDED() : INVALID_CREDENTIALS();
+    }
     const tokens = await this.prisma.client.$transaction((tx) =>
       this.openSession(user, device, client, tx),
     );
+    // Connexion d'un compte ayant un rôle plateforme : auditée
+    const { roles } = await this.permissions.getEffectiveForUser(user.id);
+    if (roles.length > 0) {
+      await this.audit.record({
+        action: AuditAction.AdminLogin,
+        resourceType: AuditResource.User,
+        resourceId: user.id,
+        actorUserId: user.id,
+        after: { roles, device_type: device?.type ?? null },
+      });
+    }
     return Object.assign({}, tokens, { user: UserDto.from(user) });
   }
 

@@ -2,6 +2,8 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Organization } from '../../generated/prisma/client.js';
+import { AuditAction, AuditResource } from '../audit/audit-actions.js';
+import { AuditService } from '../audit/audit.service.js';
 import { UsersService } from '../users/users.service.js';
 import type { InvitationDto } from './dto/member.dto.js';
 import { OrganizationsService } from './organizations.service.js';
@@ -56,6 +58,7 @@ export class InvitationsService {
     private readonly prisma: PrismaService,
     private readonly organizations: OrganizationsService,
     private readonly users: UsersService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Invite une adresse (une nouvelle invitation de la même adresse remplace la précédente). */
@@ -84,28 +87,42 @@ export class InvitationsService {
       );
     }
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
-    const invitation = await this.prisma.client.organizationInvitation.upsert({
-      where: {
-        organizationId_email: {
+    const invitation = await this.prisma.client.$transaction(async (tx) => {
+      const saved = await tx.organizationInvitation.upsert({
+        where: {
+          organizationId_email: {
+            organizationId: organization.id,
+            email: normalized,
+          },
+        },
+        create: {
           organizationId: organization.id,
           email: normalized,
+          roleId,
+          invitedById,
+          expiresAt,
         },
-      },
-      create: {
-        organizationId: organization.id,
-        email: normalized,
-        roleId,
-        invitedById,
-        expiresAt,
-      },
-      update: {
-        roleId,
-        invitedById,
-        expiresAt,
-        status: 'PENDING',
-        respondedAt: null,
-      },
-      include: INCLUDE,
+        update: {
+          roleId,
+          invitedById,
+          expiresAt,
+          status: 'PENDING',
+          respondedAt: null,
+        },
+        include: INCLUDE,
+      });
+      await this.audit.record(
+        {
+          action: AuditAction.MemberInvited,
+          resourceType: AuditResource.Invitation,
+          resourceId: saved.id,
+          actorUserId: invitedById,
+          organizationId: organization.id,
+          after: { email: saved.email, role: saved.role.code },
+        },
+        tx,
+      );
+      return saved;
     });
     return toDto(invitation);
   }
@@ -164,7 +181,7 @@ export class InvitationsService {
       // Une invitation n'est visible que par le compte qui porte l'adresse invitée (sinon : introuvable)
       const current = await tx.organizationInvitation.findFirst({
         where: { id: invitationId, email: user.email },
-        include: { organization: true },
+        include: { organization: true, role: { select: { code: true } } },
       });
       if (!current || current.organization.archivedAt)
         throw INVITATION_NOT_FOUND();
@@ -191,6 +208,17 @@ export class InvitationsService {
           userId,
           current.roleId,
           current.invitedById,
+        );
+        await this.audit.record(
+          {
+            action: AuditAction.MemberJoined,
+            resourceType: AuditResource.User,
+            resourceId: userId,
+            actorUserId: userId,
+            organizationId: current.organizationId,
+            after: { invitation_id: current.id, role: current.role.code },
+          },
+          tx,
         );
       }
       const { count } = await tx.organizationInvitation.updateMany({

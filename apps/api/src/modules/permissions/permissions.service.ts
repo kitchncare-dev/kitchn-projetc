@@ -2,6 +2,8 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Permission, Role } from '../../generated/prisma/client.js';
+import { AuditAction, AuditResource } from '../audit/audit-actions.js';
+import { AuditService } from '../audit/audit.service.js';
 
 /** Rôle plateforme qui possède implicitement toutes les permissions. */
 export const SUPER_ADMIN = 'SUPER_ADMIN';
@@ -22,7 +24,10 @@ const ACTIVE_ROLE_PERMISSION = { revokedAt: null } as const;
  */
 @Injectable()
 export class PermissionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /** Rôles plateforme actifs d'un compte et leurs permissions, dédupliqués et triés. */
   async getEffectiveForUser(userId: string): Promise<EffectivePermissions> {
@@ -135,6 +140,8 @@ export class PermissionsService {
     }
     const wanted = new Set(permissions.map((permission) => permission.id));
     const now = new Date();
+    const previous = await this.getRolePermissionCodes(roleId);
+    const next = [...codes].sort();
     await this.prisma.client.$transaction(async (tx) => {
       // Retire les permissions qui ne sont plus voulues (retrait logique)
       await tx.rolePermission.updateMany({
@@ -153,6 +160,18 @@ export class PermissionsService {
           update: { revokedAt: null },
         });
       }
+      if (previous.join() !== next.join()) {
+        await this.audit.record(
+          {
+            action: AuditAction.RolePermissionsUpdated,
+            resourceType: AuditResource.Role,
+            resourceId: roleId,
+            before: { role: role.code, permissions: previous },
+            after: { role: role.code, permissions: next },
+          },
+          tx,
+        );
+      }
     });
     const updated = (await this.listRoles()).find(
       (candidate) => candidate.id === roleId,
@@ -166,27 +185,44 @@ export class PermissionsService {
     return updated;
   }
 
-  /** Attribue un rôle plateforme (idempotent). */
+  /** Attribue un rôle plateforme (idempotent : rien n'est écrit si le rôle est déjà actif). */
   async assignPlatformRole(
     userId: string,
     roleId: string,
     grantedById: string,
   ): Promise<EffectivePermissions> {
     const role = await this.getPlatformRole(roleId);
-    await this.prisma.client.userRole.upsert({
-      where: { userId_roleId: { userId, roleId: role.id } },
-      create: { userId, roleId: role.id, grantedById },
-      update: {},
-    });
-    // Réactivation d'un rôle retiré : nouvelle attribution datée
-    await this.prisma.client.userRole.updateMany({
-      where: { userId, roleId: role.id, revokedAt: { not: null } },
-      data: {
-        revokedAt: null,
-        revokedById: null,
-        grantedAt: new Date(),
-        grantedById,
-      },
+    await this.prisma.client.$transaction(async (tx) => {
+      const current = await tx.userRole.findUnique({
+        where: { userId_roleId: { userId, roleId: role.id } },
+      });
+      if (current && !current.revokedAt) return;
+      if (current) {
+        // Réactivation d'un rôle retiré : nouvelle attribution datée
+        await tx.userRole.update({
+          where: { userId_roleId: { userId, roleId: role.id } },
+          data: {
+            revokedAt: null,
+            revokedById: null,
+            grantedAt: new Date(),
+            grantedById,
+          },
+        });
+      } else {
+        await tx.userRole.create({
+          data: { userId, roleId: role.id, grantedById },
+        });
+      }
+      await this.audit.record(
+        {
+          action: AuditAction.UserRoleGranted,
+          resourceType: AuditResource.User,
+          resourceId: userId,
+          actorUserId: grantedById,
+          after: { role: role.code },
+        },
+        tx,
+      );
     });
     return this.getEffectiveForUser(userId);
   }
@@ -222,6 +258,16 @@ export class PermissionsService {
           'user_role_not_found',
         );
       }
+      await this.audit.record(
+        {
+          action: AuditAction.UserRoleRevoked,
+          resourceType: AuditResource.User,
+          resourceId: userId,
+          actorUserId: revokedById,
+          before: { role: role.code },
+        },
+        tx,
+      );
     });
     return this.getEffectiveForUser(userId);
   }

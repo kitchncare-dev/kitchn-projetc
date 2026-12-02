@@ -17,7 +17,7 @@ Savoir et contrôler ce qu'un utilisateur a le droit de faire : rôles plateform
 - Un administrateur ne retire pas ses propres rôles (`cannot_revoke_own_role`, 409) ; le dernier `SUPER_ADMIN` actif ne peut pas être retiré (`last_super_admin`, 409).
 - **Premier super-administrateur** : script `apps/api/scripts/grant-role.mjs`, lancé par l'humain dans le Job de migration (procédure dans `../architecture/securite.md`).
 - Le catalogue complet des rôles et permissions reste à valider (`regles-a-valider.md`, R18). Permissions existantes : `admin:role.read`, `admin:role.update`, `admin:role.assign`.
-- Journal d'audit des changements de droits : avec F05 (en attendant, auteur et date sont conservés dans `user_roles`).
+- Journal d'audit des changements de droits : fait avec F05 (`role.permissions_updated`, `user_role.granted`, `user_role.revoked`).
 
 ## Données concernées
 Tables `roles`, `permissions`, `role_permissions`, `user_roles` : voir `../architecture/modele-donnees.md`.
@@ -41,7 +41,7 @@ Aucun (back-office avec F06).
 - [x] Routes d'administration des rôles, testées en e2e (accès refusé sans permission, effet immédiat d'une attribution ou d'un retrait).
 - [x] Retrait logique daté, avec auteur ; protection du dernier super-administrateur (test unitaire).
 - [ ] Contrôle de périmètre par organisation (avec F04).
-- [ ] Audit des changements de droits (avec F05).
+- [x] Audit des changements de droits (avec F05).
 - [ ] Catalogue complet des rôles et permissions (R18).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées

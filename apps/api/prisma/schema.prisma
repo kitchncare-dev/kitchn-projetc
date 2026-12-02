@@ -382,3 +382,37 @@ model EstablishmentMembership {
   @@index([grantedById])
   @@map("establishment_memberships")
 }
+
+// ---------------------------------------------------------------------------
+// F05 : journal d'audit
+// ---------------------------------------------------------------------------
+
+/// Journal d'audit des opérations sensibles : qui a fait quoi, sur quoi, quand (docs/architecture/securite.md).
+/// Ajout seul : l'API n'a que INSERT et SELECT (ADR 0006). Lecture réservée aux administrateurs ayant
+/// admin:audit.read (RLS). Sans clé étrangère : une ligne du journal ne bloque ni ne suit jamais une autre table.
+/// Aucun secret, mot de passe ni jeton n'y est écrit (AuditService masque ces champs).
+model AuditLog {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Auteur (null : système, ou tentative de connexion anonyme)
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  /// Action au format « ressource.evenement » (ex. « user_role.granted »)
+  action         String   @db.VarChar(100)
+  resourceType   String   @map("resource_type") @db.VarChar(50)
+  resourceId     String?  @map("resource_id") @db.VarChar(100)
+  /// Organisation concernée, s'il y en a une
+  organizationId String?  @map("organization_id") @db.Uuid
+  before         Json?
+  after          Json?
+  /// Motif (obligatoire pour les opérations administratives qui le demandent)
+  reason         String?  @db.VarChar(1000)
+  /// Identifiant de corrélation de la requête (en-tête X-Request-Id)
+  requestId      String?  @map("request_id") @db.VarChar(100)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([resourceType, resourceId])
+  @@index([action])
+  @@map("audit_logs")
+}

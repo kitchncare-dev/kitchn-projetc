@@ -79,13 +79,13 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 `id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`), qui possède **implicitement** toutes les permissions (garde de permissions) : aucun lien `role_permissions` n'est nécessaire pour lui. Rôles d'organisation (F04, catalogue provisoire R18) : `CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE` (`CUSTOMER`), `TECHNICIAN_OWNER`, `TECHNICIAN_MEMBER` (`TECHNICIAN`) ; leurs permissions sont dans `securite.md`.
 
 #### `permissions` (F03)
-`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign` ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
+`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`, `admin:audit.read` (F05) ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
 
 #### `role_permissions` (F03)
 Clé primaire composite (`role_id`, `permission_id`), `revoked_at` (nullable), `created_at`, `updated_at`. Une permission retirée d'un rôle garde sa ligne, datée par `revoked_at` (l'API n'a pas le droit `DELETE`) ; la remettre efface `revoked_at`. Mêmes droits, pas de RLS.
 
 #### `user_roles` (F03)
-Rôles **plateforme** d'un compte. Clé primaire composite (`user_id`, `role_id`), `granted_at`, `granted_by` (→ `users`, nullable : amorçage par script), `revoked_at`, `revoked_by` (→ `users`, nullable), `created_at`, `updated_at`. `CHECK` : `revoked_by` renseigné ⇒ `revoked_at` renseigné. Retrait logique (pas de `DELETE`), qui garde l'historique en attendant le journal d'audit (F05). Mêmes droits, pas de RLS.
+Rôles **plateforme** d'un compte. Clé primaire composite (`user_id`, `role_id`), `granted_at`, `granted_by` (→ `users`, nullable : amorçage par script), `revoked_at`, `revoked_by` (→ `users`, nullable), `created_at`, `updated_at`. `CHECK` : `revoked_by` renseigné ⇒ `revoked_at` renseigné. Retrait logique (pas de `DELETE`) ; attributions et retraits sont aussi tracés dans `audit_logs` (F05). Mêmes droits, pas de RLS.
 
 ### F02b (migration `f03_admin_roles_f02b_password_reset`)
 
@@ -109,6 +109,23 @@ Toutes ces tables : droits `app_runtime` `SELECT, INSERT, UPDATE` (retraits et a
 
 #### `establishment_memberships`
 Clé primaire (`establishment_id`, `user_id`), `granted_by`, `revoked_at`, `created_at`, `updated_at`. Accès d'un membre sans `establishment.access_all` à un établissement précis. Retirer un membre de l'organisation retire ses accès aux établissements.
+
+### F05 (migration `f05_audit_logs`)
+
+#### `audit_logs`
+| Colonne | Type | Règles |
+|---|---|---|
+| `id` | `uuid` | clé primaire |
+| `actor_user_id` | `uuid` | nullable (système, connexion anonyme) ; pas de clé étrangère |
+| `action` | `varchar(100)` | `CHECK` format `ressource.evenement` (`^[a-z_]+\.[a-z_]+$`), indexée |
+| `resource_type`, `resource_id` | `varchar(50)`, `varchar(100)` | `resource_id` nullable ; index (`resource_type`, `resource_id`) |
+| `organization_id` | `uuid` | nullable ; pas de clé étrangère ; index (`organization_id`, `created_at` desc) |
+| `before`, `after` | `jsonb` | nullable ; sans secret (masqués par l'API) |
+| `reason` | `varchar(1000)` | nullable, `CHECK` non vide |
+| `request_id` | `varchar(100)` | nullable ; en-tête `X-Request-Id` |
+| `created_at` | `timestamptz` | index desc ; index (`actor_user_id`, `created_at` desc) |
+
+Sans clé étrangère : une ligne du journal ne bloque ni ne suit aucune autre table. Droits `app_runtime` : `INSERT, SELECT` seulement (ajout seul). **RLS** : lecture si `app.has_platform_permission('admin:audit.read')` (fonction `SECURITY DEFINER` : rôle plateforme actif `SUPER_ADMIN`, ou rôle ayant la permission) ; insertion ouverte à l'API.
 
 ## Tables prévues
 
@@ -145,8 +162,7 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
 ### Organisations et établissements (F04) — **créées**, voir « Tables actuelles »
 
-### Audit (F05)
-- `audit_logs` : `actor_user_id` (nullable : système), `action` (`quote.accepted`…), `resource_type`, `resource_id`, `organization_id` (nullable), `before jsonb`, `after jsonb`, `reason text`, `request_id`, `created_at`. Table en ajout seul : aucune mise à jour ni suppression par l'application.
+### Audit (F05) — **créée**, voir « Tables actuelles »
 
 ### Catalogue (F07)
 - `equipment_categories` : `parent_id` (nullable), `thermal_class` (`HOT`, `COLD`), `name`, `position`.

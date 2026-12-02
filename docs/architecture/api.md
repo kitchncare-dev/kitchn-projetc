@@ -33,6 +33,7 @@ Les routes `/` et `/bot` de l'API de test ne sont pas reprises.
 - Montants : **entiers en centimes** + devise : `{"amount_cents": 4500, "currency": "EUR"}`. Jamais de flottant.
 - Statuts et énumérations : chaînes en majuscules (`QUOTE_PENDING`).
 - Champs absents ou inconnus : `null`, jamais de chaîne vide.
+- Corrélation : chaque réponse porte l'en-tête `X-Request-Id` (repris de la requête s'il est sûr : 1 à 100 caractères `A-Z a-z 0-9 . _ : -` ; sinon un UUID). Il est enregistré dans le journal d'audit (`request_id`).
 
 ## Authentification
 - `Authorization: Bearer <access_token>` sur toutes les routes `/v1`, sauf les routes publiques : `POST /v1/auth/register`, `/login`, `/refresh`, `/password-reset/*`, `/email-verification/*`.

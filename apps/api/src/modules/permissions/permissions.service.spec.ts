@@ -1,11 +1,15 @@
 import type { PrismaService } from '../../core/database/prisma.service.js';
+import type { AuditService } from '../audit/audit.service.js';
 import { PermissionsService } from './permissions.service.js';
+
+const record = vi.fn();
+const audit = { record } as unknown as AuditService;
 
 function serviceWith(rows: unknown[]): PermissionsService {
   const prisma = {
     client: { userRole: { findMany: vi.fn().mockResolvedValue(rows) } },
   } as unknown as PrismaService;
-  return new PermissionsService(prisma);
+  return new PermissionsService(prisma, audit);
 }
 
 describe('PermissionsService', () => {
@@ -92,7 +96,7 @@ describe('PermissionsService.revokePlatformRole', () => {
       },
     } as unknown as PrismaService;
     await expect(
-      new PermissionsService(prisma).revokePlatformRole(
+      new PermissionsService(prisma, audit).revokePlatformRole(
         'user-1',
         'role-sa',
         'admin-1',
@@ -101,5 +105,6 @@ describe('PermissionsService.revokePlatformRole', () => {
       response: { code: 'last_super_admin' },
     });
     expect(tx.userRole.updateMany).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
   });
 });

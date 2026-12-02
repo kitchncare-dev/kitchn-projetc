@@ -1,6 +1,6 @@
 # F04 : Organisations, établissements et membres
 
-- **Statut** : faite (la notification des invitations par e-mail viendra avec le module d'e-mail ; l'audit avec F05)
+- **Statut** : faite (la notification des invitations par e-mail viendra avec le module d'e-mail )
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F03
 - **Utilisée par / prévue pour** : F05 (audit des changements de membres), F06 (back-office), F08 (bibliothèques d'un établissement), F10 (organisation technicienne), F13 (demandes d'un établissement)
@@ -60,7 +60,7 @@ Aucun dans cette PR.
 - [x] Tests unitaires du contrôle d'accès (404 / 403, organisation suspendue ou archivée, accès aux établissements).
 - [x] Row-Level Security sur les 5 tables, vérifiée directement en base avec le rôle de l'API (`test/rls.e2e-spec.ts`), et API de test connectée avec un rôle soumis à la RLS.
 - [ ] Notification par e-mail des invitations (module d'e-mail).
-- [ ] Audit des changements de membres (F05).
+- [x] Audit des invitations, entrées, changements de rôle, retraits de membres et accès aux établissements (F05).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F05 : écrire dans `audit_logs` les invitations, changements de rôle et retraits.
