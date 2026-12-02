@@ -75,6 +75,15 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 #### `user_legal_acceptances`
 `id`, `user_id` → `users`, `legal_document_id` → `legal_documents` (unique ensemble), `accepted_at`, `created_at`, `updated_at`. Historique en ajout seul : droits `app_runtime` `SELECT, INSERT`.
 
+#### `roles` (F03)
+`id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`).
+
+#### `permissions` (F03)
+`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`.
+
+#### `role_permissions` et `user_roles` (F03)
+Clé primaire composite (`role_id`, `permission_id`) et (`user_id`, `role_id`). Mêmes droits, pas de RLS. Le seed lie `SUPER_ADMIN` à `admin:role.read`. `user_roles` ne porte que des rôles plateforme.
+
 ## Tables prévues
 
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
@@ -102,7 +111,7 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 - `email_verification_tokens`, `password_reset_tokens` : `user_id`, `token_hash`, `expires_at`, `used_at`.
 - `legal_documents` (type `TERMS` / `PRIVACY`, `version`, `published_at`) et `user_legal_acceptances` (`user_id`, `legal_document_id`, `accepted_at`).
 
-#### F03
+#### F03 — tables **créées**, voir « Tables actuelles »
 - `roles` : `code` unique (`SUPER_ADMIN`, `CUSTOMER_OWNER`…), `scope` (`PLATFORM`, `CUSTOMER`, `TECHNICIAN`).
 - `permissions` : `code` unique (`quote.approve`…), `description`.
 - `role_permissions` : (`role_id`, `permission_id`) unique.

@@ -49,12 +49,12 @@ Règles de mise à jour :
 | F02 | GET | `/v1/legal-documents/current` | Versions en vigueur des CGU et de la politique de confidentialité | public | OK | Yes |
 | F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | OK | Yes |
 | **F03 Rôles, permissions et périmètre** | | | | | | |
-| F03 | GET | `/v1/me/permissions` | Permissions effectives de l'utilisateur, par organisation | connecté | TODO | TODO |
-| F03 | GET | `/v1/admin/roles` | Lister les rôles et leurs permissions | admin:role.read | TODO | TODO |
-| F03 | GET | `/v1/admin/permissions` | Lister les permissions | admin:role.read | TODO | TODO |
-| F03 | PUT | `/v1/admin/roles/{id}/permissions` | Définir les permissions d'un rôle (audité) | admin:role.update | TODO | TODO |
-| F03 | POST | `/v1/admin/users/{id}/roles` | Donner un rôle plateforme à un utilisateur (audité) | admin:role.assign | TODO | TODO |
-| F03 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | Retirer un rôle plateforme (audité) | admin:role.assign | TODO | TODO |
+| F03 | GET | `/v1/me/permissions` | Permissions effectives de l'utilisateur, par organisation (`{platform:{roles,permissions}, organizations:[]}`, `organizations` vide jusqu'à F04) | connecté | OK | Yes |
+| F03 | GET | `/v1/admin/roles` | Lister les rôles et leurs permissions | admin:role.read | OK | TODO |
+| F03 | GET | `/v1/admin/permissions` | Lister les permissions | admin:role.read | OK | TODO |
+| F03 | PUT | `/v1/admin/roles/{id}/permissions` | Définir les permissions d'un rôle (audité) | admin:role.update | OK | TODO |
+| F03 | POST | `/v1/admin/users/{id}/roles` | Donner un rôle plateforme à un utilisateur (audité) | admin:role.assign | OK | TODO |
+| F03 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | Retirer un rôle plateforme (audité) | admin:role.assign | OK | TODO |
 | **F04 Organisations, établissements et membres** | | | | | | |
 | F04 | POST | `/v1/organizations` | Créer une organisation (cliente ou technicienne), le créateur en devient propriétaire | connecté | TODO | TODO |
 | F04 | GET | `/v1/me/organizations` | Ses organisations et son rôle dans chacune | connecté | TODO | TODO |
