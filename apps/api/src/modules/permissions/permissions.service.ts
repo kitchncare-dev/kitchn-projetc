@@ -50,6 +50,27 @@ export class PermissionsService {
     return { roles: [...roles].sort(), permissions: [...permissions].sort() };
   }
 
+  /** Permissions actives d'un rôle (rôles d'organisation : utilisé par le module organizations). */
+  async getRolePermissionCodes(roleId: string): Promise<string[]> {
+    const links = await this.prisma.client.rolePermission.findMany({
+      where: { roleId, ...ACTIVE_ROLE_PERMISSION },
+      select: { permission: { select: { code: true } } },
+    });
+    return links.map((link) => link.permission.code).sort();
+  }
+
+  /** Rôle par code (null s'il n'existe pas). */
+  findRoleByCode(code: string): Promise<Role | null> {
+    return this.prisma.client.role.findUnique({ where: { code } });
+  }
+
+  /** Rôle de référence par code (créé par migration). */
+  async getRoleByCode(code: string): Promise<Role> {
+    const role = await this.prisma.client.role.findUnique({ where: { code } });
+    if (!role) throw new Error(`Rôle de référence absent : ${code}`);
+    return role;
+  }
+
   /** L'utilisateur a-t-il cette permission plateforme ? SUPER_ADMIN les a toutes. */
   async hasPlatformPermission(
     userId: string,

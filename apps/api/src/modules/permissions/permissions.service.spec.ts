@@ -82,13 +82,11 @@ describe('PermissionsService.revokePlatformRole', () => {
     const prisma = {
       client: {
         role: {
-          findUnique: vi
-            .fn()
-            .mockResolvedValue({
-              id: 'role-sa',
-              code: 'SUPER_ADMIN',
-              scope: 'PLATFORM',
-            }),
+          findUnique: vi.fn().mockResolvedValue({
+            id: 'role-sa',
+            code: 'SUPER_ADMIN',
+            scope: 'PLATFORM',
+          }),
         },
         $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
       },

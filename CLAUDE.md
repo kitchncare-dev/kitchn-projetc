@@ -49,7 +49,7 @@ Règles :
 - `controller` → `service` → Prisma. Un contrôleur n'accède jamais à Prisma. Un module n'écrit jamais dans les tables d'un autre : il appelle son service exporté.
 - Routes métier sous `/v1`, conventions de `docs/architecture/api.md` (nommage, format d'erreur unique, pagination, montants en centimes).
 - Validation : un DTO d'entrée par opération (`class-validator`), `ValidationPipe` global avec `whitelist` et `forbidNonWhitelisted`. Toujours un DTO de sortie : on ne renvoie jamais une entité Prisma telle quelle.
-- Autorisation : chaque route déclare son accès : `@RequirePermission(...)`, `@AuthenticatedOnly()` (tout utilisateur connecté, sur ses propres données) ou `@Public()` ; une route sans déclaration est refusée. Chaque module a un test prouvant qu'une organisation ne voit pas les données d'une autre (`docs/architecture/securite.md`).
+- Autorisation : chaque route déclare son accès : `@RequireOrganizationPermission(...)` (permission dans l'organisation de la route, module `organizations`), `@RequirePermission(...)` (permission plateforme), `@AuthenticatedOnly()` (tout utilisateur connecté, sur ses propres données) ou `@Public()` ; une route sans déclaration est refusée. Chaque module a un test prouvant qu'une organisation ne voit pas les données d'une autre (`docs/architecture/securite.md`).
 - OpenAPI : chaque route est documentée (`@nestjs/swagger`).
 
 ## Interface
