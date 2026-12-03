@@ -108,6 +108,12 @@ export class OrganizationDto {
   @ApiProperty({ nullable: true, type: String }) city!: string | null;
   @ApiProperty() country_code!: string;
   @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) status!: string;
+  @ApiProperty({
+    enum: ['INDEPENDENT', 'COMPANY'],
+    nullable: true,
+    description: 'Organisation technicienne : indépendant ou société (F10)',
+  })
+  technician_structure!: string | null;
   @ApiProperty() created_at!: string;
 
   static from(organization: Organization): OrganizationDto {
@@ -124,6 +130,7 @@ export class OrganizationDto {
       city: organization.city,
       country_code: organization.countryCode,
       status: organization.status,
+      technician_structure: organization.technicianStructure,
       created_at: organization.createdAt.toISOString(),
     };
   }

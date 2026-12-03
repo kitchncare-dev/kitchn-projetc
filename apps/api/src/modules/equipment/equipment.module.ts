@@ -8,21 +8,25 @@ import { EquipmentDocumentsService } from './documents.service.js';
 import { EquipmentScopeResolvers } from './equipment-scope.resolvers.js';
 import { EquipmentController } from './equipment.controller.js';
 import { EquipmentService } from './equipment.service.js';
+import { EquipmentHistoryController } from './history.controller.js';
+import { EquipmentHistoryService } from './history.service.js';
 import { LibrariesController } from './libraries.controller.js';
 import { LibrariesService } from './libraries.service.js';
 
-/** Bibliothèques, équipements, photos et documents (F08). */
+/** Bibliothèques, équipements, photos et documents (F08), historique technique (F09). */
 @Module({
   imports: [AuditModule, CatalogModule, FilesModule, OrganizationsModule],
   controllers: [
     LibrariesController,
     EquipmentController,
     EquipmentDocumentsController,
+    EquipmentHistoryController,
   ],
   providers: [
     LibrariesService,
     EquipmentService,
     EquipmentDocumentsService,
+    EquipmentHistoryService,
     EquipmentScopeResolvers,
   ],
   exports: [EquipmentService],

@@ -84,7 +84,7 @@ Droits `app_runtime` : `SELECT, INSERT, UPDATE` (révocation = mise à jour).
 `id`, `code` (unique), `scope` (enum `role_scope` : `PLATFORM`, `CUSTOMER`, `TECHNICIAN`), `created_at`, `updated_at`. Droits `app_runtime` : `SELECT, INSERT, UPDATE`. Pas de RLS. Seed : `SUPER_ADMIN` (`PLATFORM`), qui possède **implicitement** toutes les permissions (garde de permissions) : aucun lien `role_permissions` n'est nécessaire pour lui. Rôles d'organisation (F04, catalogue provisoire R18) : `CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE` (`CUSTOMER`), `TECHNICIAN_OWNER`, `TECHNICIAN_MEMBER` (`TECHNICIAN`) ; leurs permissions sont dans `securite.md`.
 
 #### `permissions` (F03)
-`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`, `admin:audit.read` (F05), `admin:user.read`, `admin:user.suspend`, `admin:organization.read`, `admin:organization.suspend` (F06), `admin:catalog.manage` (F07), `equipment.read`, `equipment.manage`, `library.manage` (F08) ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
+`id`, `code` (unique), `description`, `created_at`, `updated_at`. Mêmes droits, pas de RLS. Seed : `admin:role.read`, `admin:role.update`, `admin:role.assign`, `admin:audit.read` (F05), `admin:user.read`, `admin:user.suspend`, `admin:organization.read`, `admin:organization.suspend` (F06), `admin:catalog.manage` (F07), `equipment.read`, `equipment.manage`, `library.manage` (F08), `admin:technician.read`, `admin:technician.verify` (F10) ; F04 : `organization.read`, `organization.update`, `organization.manage_members`, `establishment.read`, `establishment.create`, `establishment.update`, `establishment.access_all`.
 
 #### `role_permissions` (F03)
 Clé primaire composite (`role_id`, `permission_id`), `revoked_at` (nullable), `created_at`, `updated_at`. Une permission retirée d'un rôle garde sa ligne, datée par `revoked_at` (l'API n'a pas le droit `DELETE`) ; la remettre efface `revoked_at`. Mêmes droits, pas de RLS.
@@ -183,13 +183,49 @@ Permissions déléguées à un membre en plus de son rôle. Clé primaire (`memb
 | `created_at`, `updated_at` | `timestamptz` | index (`organization_id`, `created_at` desc) |
 
 #### `equipment_events`
-`id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `event_type` (enum `equipment_event_type` : `CREATED`, `UPDATED`, `MOVED`, `ARCHIVED`, `RESTORED`, `DOCUMENT_ADDED`, `DOCUMENT_ARCHIVED`), `actor_user_id` (sans clé étrangère, comme l'audit), `details jsonb`, `occurred_at`, `created_at`, `updated_at`. Ajout seul.
+`id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `event_type` (enum `equipment_event_type` : `CREATED`, `UPDATED`, `MOVED`, `ARCHIVED`, `RESTORED`, `DOCUMENT_ADDED`, `DOCUMENT_ARCHIVED`, `HISTORY_ENTRY_ADDED`, `HISTORY_ENTRY_WITHDRAWN` (F09)), `actor_user_id` (sans clé étrangère, comme l'audit), `details jsonb`, `occurred_at`, `created_at`, `updated_at`. Ajout seul.
 
 #### `files`
 `id`, `organization_id` → `organizations`, `storage_key` (unique : `org/<organisation>/<uuid>` dans le bucket privé, ADR 0008), `original_name` (`varchar(255)`, nettoyé), `mime_type`, `size_bytes` (1 octet à 10 Mo, `CHECK`), `sha256` (`CHECK` hexadécimal), `uploaded_by` → `users`, `scan_status` (enum `file_scan_status` : `NOT_SCANNED` par défaut, `CLEAN`, `INFECTED`), `created_at`, `updated_at`. Ajout seul.
 
 #### `equipment_documents`
 `id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `file_id` (clé composite → `files`, unique), `kind` (enum `equipment_document_kind` : `PHOTO`, `SERIAL_PLATE`, `WARRANTY`, `INVOICE`, `MANUAL`, `OTHER`), `title` (`varchar(150)`, nullable), `archived_at`, `created_by` → `users`, `created_at`, `updated_at`.
+
+### F09 (migration `f09_equipment_history`)
+
+#### `equipment_history_entries`
+Historique **technique** d'un équipement, distinct de l'historique des modifications (`equipment_events`) et du journal d'audit.
+| Colonne | Type | Règles |
+|---|---|---|
+| `id`, `organization_id`, `equipment_id` | `uuid` | clé composite (`equipment_id`, `organization_id`) → `equipment` |
+| `source` | enum `history_source` (`DECLARED`, `VERIFIED`) | défaut `DECLARED` |
+| `kind` | enum `history_entry_kind` (`BREAKDOWN`, `REPAIR`, `MAINTENANCE`, `PART_REPLACEMENT`, `OTHER`) | |
+| `occurred_on`, `occurred_on_precision` | `date`, enum `date_precision` | ensemble ou absents (date inconnue) ; `MONTH` → le 1er, `YEAR` → le 1er janvier (`CHECK`) |
+| `description` | `varchar(2000)` | non vide |
+| `replaced_parts` | `varchar(1000)` | nullable, non vide |
+| `document_id` | `uuid` → `equipment_documents` | nullable ; document du même équipement (déclencheur) |
+| `withdrawn_at`, `withdrawn_by` (→ `users`), `withdrawal_reason` (`varchar(500)`) | | retrait d'une déclaration : date et motif ensemble ; jamais pour `VERIFIED` (`CHECK`) |
+| `created_by` | `uuid` → `users` | |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+Déclencheur `equipment_history_entries_guard` : une entrée ne se réécrit pas (seul le retrait, une fois, est permis) et son document appartient au même équipement. Droits `app_runtime` : `SELECT, INSERT, UPDATE` (mise à jour limitée au retrait par le déclencheur), pas de `DELETE`. **RLS** : périmètre de l'organisation. `equipment_event_type` reçoit `HISTORY_ENTRY_ADDED` et `HISTORY_ENTRY_WITHDRAWN`.
+
+### F10 (migration `f10_technicians`)
+`organizations.technician_structure` (enum `technician_structure` : `INDEPENDENT`, `COMPANY`), nullable ; `CHECK` : seulement pour une organisation `TECHNICIAN`.
+
+#### `technician_profiles`
+`id`, `organization_id` → `organizations` (déclencheur : organisation `TECHNICIAN`), `user_id` → `users` (**unique** : un profil par compte), `bio` (`varchar(2000)`), `phone` (`varchar(30)`), `verification_status` (enum `technician_verification_status` : `DRAFT`, `SUBMITTED`, `IN_REVIEW`, `CHANGES_REQUESTED`, `ACCEPTED`, `REFUSED`, `SUSPENDED`), `submitted_at`, `decided_at`, `decided_by` → `users`, `decision_reason` (`varchar(1000)`, obligatoire pour `CHANGES_REQUESTED`, `REFUSED`, `SUSPENDED`), `is_available` (F11, défaut faux), `created_at`, `updated_at`. Unicité (`id`, `organization_id`) pour les clés composites.
+
+#### `technician_document_types` (référence, sans RLS)
+`id`, `code` (unique, `^[A-Z][A-Z0-9_]{1,49}$`), `label`, `description`, `is_required`, `requires_expiry`, `is_active`, `position`, `created_at`, `updated_at`. Départ : `REGISTRATION` (exigé), `IDENTITY` (exigé, expiration), `INSURANCE` (exigé, expiration), `REFRIGERANT_CERTIFICATE`, `ELECTRICAL_CLEARANCE` (expiration), `OTHER`. Expiration des justificatifs exigés (R20) : calculée à la lecture, sans colonne.
+
+#### `technician_documents`
+`id`, `organization_id`, `technician_profile_id` (clé composite → `technician_profiles`), `document_type_id` → `technician_document_types`, `file_id` (clé composite → `files`, unique), `expires_on` (`date`), `status` (enum `technician_document_status` : `PENDING`, `ACCEPTED`, `REJECTED`), `reviewed_at`, `reviewed_by` → `users`, `rejection_reason` (⇔ `REJECTED`), `archived_at`, `created_by` → `users`, `created_at`, `updated_at`.
+
+#### `technician_verifications` (ajout seul)
+`id`, `organization_id`, `technician_profile_id` (clé composite), `from_status`, `to_status`, `reason`, `actor_user_id` (sans clé étrangère, comme l'audit), `created_at`, `updated_at`.
+
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` (profils, types, justificatifs), `SELECT, INSERT` (historique) ; jamais de `DELETE`. **RLS** : membres de l'organisation ; lecture par l'administration (`admin:technician.read` ou `.verify`) des dossiers, justificatifs, historiques, organisations techniciennes et fichiers de justificatifs ; décisions (`admin:technician.verify`).
 
 ## Tables prévues
 
@@ -232,17 +268,15 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
 ### Équipements et fichiers (F08) — **créées**, voir « Tables actuelles »
 Restent prévus :
-- `equipment_events` (F09) : colonnes `occurred_on` + `date_precision`, `description`, `source` (`DECLARED` par le restaurateur ou `VERIFIED` par une intervention), `intervention_id` (nullable), à ajouter pour l'historique déclaré.
+- `equipment_history_entries.intervention_id` (F16) : rattachement d'une entrée `VERIFIED` à l'intervention qui l'a constatée.
 - `library_members` (F19) : partage ; `library_id`, `user_id` ou `organization_id`, `role` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`).
 - `equipment_units` : **abandonnée** (R12 : une fiche = une machine physique).
 
-### Techniciens (F10, F11)
-- `technician_profiles` : `organization_id` (organisation `TECHNICIAN`), `user_id`, `bio`, `verification_status` (`DRAFT`, `SUBMITTED`, `IN_REVIEW`, `ACCEPTED`, `REFUSED`, `SUSPENDED`), `is_available`.
-- `technician_documents` : `technician_profile_id`, `kind` (`SIRET`, `INSURANCE`, `QUALIFICATION`, `OTHER`), `file_id`, `expires_on`, `status`.
-- `technician_verifications` : historique de validation (`status`, `reason`, `decided_by`, `decided_at`).
+### Techniciens (F10 — **créées**, voir « Tables actuelles » ; F11)
 - `skills` (référentiel) et `technician_skills`.
 - `technician_zones` : `area geography(Polygon, 4326)` ou centre + `radius_km`.
 - `technician_availability`, `technician_calendar_blocks` (F11, F21).
+- Sociétés de réparation (`technician_structure = COMPANY`) : plusieurs `technician_profiles` dans la même organisation ; à préciser : justificatifs de société ou personnels, supervision.
 
 ### Demandes, diffusion, devis, interventions (F13 à F16, F18)
 - `pricing_rules` : barème du déplacement (F13).

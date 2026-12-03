@@ -84,6 +84,12 @@ model User {
   equipmentCreated         Equipment[]                    @relation("EquipmentCreatedBy")
   filesUploaded            File[]                         @relation("FileUploadedBy")
   equipmentDocumentsAdded  EquipmentDocument[]            @relation("EquipmentDocumentCreatedBy")
+  historyEntriesCreated    EquipmentHistoryEntry[]        @relation("HistoryEntryCreatedBy")
+  historyEntriesWithdrawn  EquipmentHistoryEntry[]        @relation("HistoryEntryWithdrawnBy")
+  technicianProfile        TechnicianProfile?             @relation("TechnicianProfileUser")
+  technicianDecisions      TechnicianProfile[]            @relation("TechnicianProfileDecidedBy")
+  technicianDocsReviewed   TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
+  technicianDocsAdded      TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
 
   @@map("users")
 }
@@ -283,31 +289,34 @@ enum InvitationStatus {
 
 /// Société ou structure (cliente : restaurateur ; technicienne : indépendant ou entreprise). Distincte d'un compte.
 model Organization {
-  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  type             OrganizationType
-  legalName        String             @map("legal_name") @db.VarChar(200)
-  tradeName        String?            @map("trade_name") @db.VarChar(200)
-  siret            String?            @unique @db.VarChar(14)
-  legalForm        String?            @map("legal_form") @db.VarChar(50)
-  addressLine1     String?            @map("address_line1") @db.VarChar(200)
-  addressLine2     String?            @map("address_line2") @db.VarChar(200)
-  postalCode       String?            @map("postal_code") @db.VarChar(20)
-  city             String?            @db.VarChar(100)
-  countryCode      String             @default("FR") @map("country_code") @db.Char(2)
-  status           OrganizationStatus @default(ACTIVE)
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type                OrganizationType
+  legalName           String               @map("legal_name") @db.VarChar(200)
+  tradeName           String?              @map("trade_name") @db.VarChar(200)
+  siret               String?              @unique @db.VarChar(14)
+  legalForm           String?              @map("legal_form") @db.VarChar(50)
+  addressLine1        String?              @map("address_line1") @db.VarChar(200)
+  addressLine2        String?              @map("address_line2") @db.VarChar(200)
+  postalCode          String?              @map("postal_code") @db.VarChar(20)
+  city                String?              @db.VarChar(100)
+  countryCode         String               @default("FR") @map("country_code") @db.Char(2)
+  status              OrganizationStatus   @default(ACTIVE)
+  /// Organisation technicienne (F10) : indépendant (un seul membre) ou société (plusieurs techniciens, plus tard)
+  technicianStructure TechnicianStructure? @map("technician_structure")
   /// Suspension par l'administration (F06) : date et motif, effacés à la réactivation
-  suspendedAt      DateTime?          @map("suspended_at") @db.Timestamptz(6)
-  suspensionReason String?            @map("suspension_reason") @db.VarChar(1000)
-  createdById      String             @map("created_by") @db.Uuid
-  archivedAt       DateTime?          @map("archived_at") @db.Timestamptz(6)
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  suspendedAt         DateTime?            @map("suspended_at") @db.Timestamptz(6)
+  suspensionReason    String?              @map("suspension_reason") @db.VarChar(1000)
+  createdById         String               @map("created_by") @db.Uuid
+  archivedAt          DateTime?            @map("archived_at") @db.Timestamptz(6)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  createdBy      User                     @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  memberships    OrganizationMembership[]
-  invitations    OrganizationInvitation[]
-  establishments Establishment[]
-  files          File[]
+  createdBy          User                     @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  memberships        OrganizationMembership[]
+  invitations        OrganizationInvitation[]
+  establishments     Establishment[]
+  files              File[]
+  technicianProfiles TechnicianProfile[]
 
   @@index([createdById])
   @@map("organizations")
@@ -644,6 +653,8 @@ enum EquipmentEventType {
   RESTORED
   DOCUMENT_ADDED
   DOCUMENT_ARCHIVED
+  HISTORY_ENTRY_ADDED
+  HISTORY_ENTRY_WITHDRAWN
 
   @@map("equipment_event_type")
 }
@@ -722,12 +733,13 @@ model Equipment {
   createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  library       Library             @relation(fields: [libraryId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  equipmentType EquipmentType?      @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
-  brand         EquipmentBrand?     @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  createdBy     User                @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  events        EquipmentEvent[]
-  documents     EquipmentDocument[]
+  library        Library                 @relation(fields: [libraryId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  equipmentType  EquipmentType?          @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+  brand          EquipmentBrand?         @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  createdBy      User                    @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events         EquipmentEvent[]
+  documents      EquipmentDocument[]
+  historyEntries EquipmentHistoryEntry[]
 
   @@unique([id, organizationId])
   @@index([libraryId, organizationId])
@@ -774,9 +786,10 @@ model File {
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  uploadedBy        User               @relation("FileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
-  equipmentDocument EquipmentDocument?
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  uploadedBy         User                @relation("FileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  equipmentDocument  EquipmentDocument?
+  technicianDocument TechnicianDocument?
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -801,9 +814,204 @@ model EquipmentDocument {
   file      File      @relation(fields: [fileId, organizationId], references: [id, organizationId], onDelete: Restrict)
   createdBy User      @relation("EquipmentDocumentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
+  historyEntries EquipmentHistoryEntry[]
+
   @@unique([fileId, organizationId])
   @@index([equipmentId, organizationId])
   @@index([organizationId])
   @@index([createdById])
   @@map("equipment_documents")
+}
+
+// ---------------------------------------------------------------------------
+// F09 : historique technique des équipements (séparé de l'historique des modifications, equipment_events)
+// ---------------------------------------------------------------------------
+
+/// Provenance d'une entrée : déclarée par le restaurateur, ou vérifiée par une intervention de la plateforme (F16).
+enum HistorySource {
+  DECLARED
+  VERIFIED
+
+  @@map("history_source")
+}
+
+enum HistoryEntryKind {
+  BREAKDOWN
+  REPAIR
+  MAINTENANCE
+  PART_REPLACEMENT
+  OTHER
+
+  @@map("history_entry_kind")
+}
+
+/// Entrée de l'historique technique : panne, réparation, entretien, remplacement de pièce. Jamais réécrite :
+/// une entrée déclarée par erreur est retirée (motif conservé), une entrée vérifiée ne l'est jamais.
+model EquipmentHistoryEntry {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String           @map("organization_id") @db.Uuid
+  equipmentId         String           @map("equipment_id") @db.Uuid
+  source              HistorySource    @default(DECLARED)
+  kind                HistoryEntryKind
+  /// Date éventuellement approximative (null : inconnue)
+  occurredOn          DateTime?        @map("occurred_on") @db.Date
+  occurredOnPrecision DatePrecision?   @map("occurred_on_precision")
+  description         String           @db.VarChar(2000)
+  replacedParts       String?          @map("replaced_parts") @db.VarChar(1000)
+  /// Document joint (facture de réparation…), du même équipement (déclencheur)
+  documentId          String?          @map("document_id") @db.Uuid
+  withdrawnAt         DateTime?        @map("withdrawn_at") @db.Timestamptz(6)
+  withdrawnById       String?          @map("withdrawn_by") @db.Uuid
+  withdrawalReason    String?          @map("withdrawal_reason") @db.VarChar(500)
+  createdById         String           @map("created_by") @db.Uuid
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  equipment   Equipment          @relation(fields: [equipmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  document    EquipmentDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  createdBy   User               @relation("HistoryEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  withdrawnBy User?              @relation("HistoryEntryWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: Restrict)
+
+  @@index([equipmentId, organizationId])
+  @@index([equipmentId, occurredOn(sort: Desc)])
+  @@index([organizationId])
+  @@index([documentId])
+  @@index([createdById])
+  @@index([withdrawnById])
+  @@map("equipment_history_entries")
+}
+
+// ---------------------------------------------------------------------------
+// F10 : techniciens (profil, justificatifs, validation). Un technicien est une personne (compte) rattachée à une
+// organisation technicienne : indépendant = organisation d'un seul membre ; société = plusieurs techniciens (plus tard).
+// ---------------------------------------------------------------------------
+
+enum TechnicianStructure {
+  INDEPENDENT
+  COMPANY
+
+  @@map("technician_structure")
+}
+
+enum TechnicianVerificationStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  CHANGES_REQUESTED
+  ACCEPTED
+  REFUSED
+  SUSPENDED
+
+  @@map("technician_verification_status")
+}
+
+enum TechnicianDocumentStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+
+  @@map("technician_document_status")
+}
+
+/// Profil professionnel d'un technicien (une personne, une seule organisation technicienne).
+model TechnicianProfile {
+  id                 String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String                       @map("organization_id") @db.Uuid
+  userId             String                       @unique @map("user_id") @db.Uuid
+  bio                String?                      @db.VarChar(2000)
+  phone              String?                      @db.VarChar(30)
+  verificationStatus TechnicianVerificationStatus @default(DRAFT) @map("verification_status")
+  submittedAt        DateTime?                    @map("submitted_at") @db.Timestamptz(6)
+  /// Dernière décision de l'administration (date, auteur, motif)
+  decidedAt          DateTime?                    @map("decided_at") @db.Timestamptz(6)
+  decidedById        String?                      @map("decided_by") @db.Uuid
+  decisionReason     String?                      @map("decision_reason") @db.VarChar(1000)
+  /// Disponibilité (F11) : sans effet tant que le profil n'est pas accepté
+  isAvailable        Boolean                      @default(false) @map("is_available")
+  createdAt          DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization  Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user          User                     @relation("TechnicianProfileUser", fields: [userId], references: [id], onDelete: Restrict)
+  decidedBy     User?                    @relation("TechnicianProfileDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  documents     TechnicianDocument[]
+  verifications TechnicianVerification[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@index([verificationStatus])
+  @@index([decidedById])
+  @@map("technician_profiles")
+}
+
+/// Type de justificatif (référence configurable par l'administration) : immatriculation, assurance, qualifications…
+model TechnicianDocumentType {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code           String   @unique @db.VarChar(50)
+  label          String   @db.VarChar(150)
+  description    String?  @db.VarChar(1000)
+  /// Exigé pour soumettre le dossier
+  isRequired     Boolean  @default(false) @map("is_required")
+  /// Date d'expiration à saisir (assurance, habilitations)
+  requiresExpiry Boolean  @default(false) @map("requires_expiry")
+  isActive       Boolean  @default(true) @map("is_active")
+  position       Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  documents TechnicianDocument[]
+
+  @@map("technician_document_types")
+}
+
+/// Justificatif déposé par un technicien (fichier du bucket privé), revu par l'administration.
+model TechnicianDocument {
+  id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                   @map("organization_id") @db.Uuid
+  technicianProfileId String                   @map("technician_profile_id") @db.Uuid
+  documentTypeId      String                   @map("document_type_id") @db.Uuid
+  fileId              String                   @map("file_id") @db.Uuid
+  expiresOn           DateTime?                @map("expires_on") @db.Date
+  status              TechnicianDocumentStatus @default(PENDING)
+  reviewedAt          DateTime?                @map("reviewed_at") @db.Timestamptz(6)
+  reviewedById        String?                  @map("reviewed_by") @db.Uuid
+  rejectionReason     String?                  @map("rejection_reason") @db.VarChar(1000)
+  archivedAt          DateTime?                @map("archived_at") @db.Timestamptz(6)
+  createdById         String                   @map("created_by") @db.Uuid
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile      TechnicianProfile      @relation(fields: [technicianProfileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  documentType TechnicianDocumentType @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+  file         File                   @relation(fields: [fileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  reviewedBy   User?                  @relation("TechnicianDocumentReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+  createdBy    User                   @relation("TechnicianDocumentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([fileId, organizationId])
+  @@index([technicianProfileId, organizationId])
+  @@index([organizationId])
+  @@index([documentTypeId])
+  @@index([reviewedById])
+  @@index([createdById])
+  @@map("technician_documents")
+}
+
+/// Historique de validation d'un profil (chaque changement de statut, son auteur et son motif). Ajout seul.
+model TechnicianVerification {
+  id                  String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                       @map("organization_id") @db.Uuid
+  technicianProfileId String                       @map("technician_profile_id") @db.Uuid
+  fromStatus          TechnicianVerificationStatus @map("from_status")
+  toStatus            TechnicianVerificationStatus @map("to_status")
+  reason              String?                      @db.VarChar(1000)
+  /// Auteur (technicien pour une soumission, administrateur pour une décision) ; sans clé étrangère, comme l'audit
+  actorUserId         String?                      @map("actor_user_id") @db.Uuid
+  createdAt           DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile TechnicianProfile @relation(fields: [technicianProfileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([technicianProfileId, organizationId])
+  @@index([organizationId])
+  @@map("technician_verifications")
 }

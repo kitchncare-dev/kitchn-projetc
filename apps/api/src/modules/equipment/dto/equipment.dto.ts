@@ -506,6 +506,8 @@ export class EquipmentEventDto {
       'RESTORED',
       'DOCUMENT_ADDED',
       'DOCUMENT_ARCHIVED',
+      'HISTORY_ENTRY_ADDED',
+      'HISTORY_ENTRY_WITHDRAWN',
     ],
   })
   event_type!: string;

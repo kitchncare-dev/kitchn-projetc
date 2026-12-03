@@ -32,6 +32,17 @@ export const AuditAction = {
   EquipmentMoved: 'equipment.moved',
   EquipmentArchived: 'equipment.archived',
   EquipmentRestored: 'equipment.restored',
+  /** Dossiers des techniciens (F10) : décisions de l'administration */
+  TechnicianReviewStarted: 'technician.review_started',
+  TechnicianChangesRequested: 'technician.changes_requested',
+  TechnicianAccepted: 'technician.accepted',
+  TechnicianRefused: 'technician.refused',
+  TechnicianSuspended: 'technician.suspended',
+  TechnicianReinstated: 'technician.reinstated',
+  TechnicianDocumentAccepted: 'technician_document.accepted',
+  TechnicianDocumentRejected: 'technician_document.rejected',
+  TechnicianDocumentTypeCreated: 'technician_document_type.created',
+  TechnicianDocumentTypeUpdated: 'technician_document_type.updated',
   /** Ensemble des permissions d'un rôle modifié */
   RolePermissionsUpdated: 'role.permissions_updated',
   /** Rôle plateforme attribué ou retiré à un compte */
@@ -62,6 +73,9 @@ export const AuditResource = {
   AttributeDefinition: 'attribute_definition',
   Brand: 'equipment_brand',
   Equipment: 'equipment',
+  TechnicianProfile: 'technician_profile',
+  TechnicianDocument: 'technician_document',
+  TechnicianDocumentType: 'technician_document_type',
 } as const;
 
 export type AuditResourceType =

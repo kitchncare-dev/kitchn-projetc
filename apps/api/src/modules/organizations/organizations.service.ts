@@ -41,7 +41,7 @@ const SIRET_TAKEN = () =>
     'siret_taken',
   );
 
-type OrganizationFields = Omit<UpdateOrganizationDto, 'legal_name'> & {
+export type OrganizationFields = Omit<UpdateOrganizationDto, 'legal_name'> & {
   legal_name?: string;
 };
 
@@ -120,6 +120,23 @@ export class OrganizationsService {
     organizationId: string,
     input: UpdateOrganizationDto,
   ): Promise<Organization> {
+    // Identité légale d'un technicien : vérifiée par l'administration, modifiable seulement par son dossier (F10)
+    const current = await this.prisma.client.organization.findUnique({
+      where: { id: organizationId },
+      select: { technicianStructure: true },
+    });
+    if (
+      current?.technicianStructure &&
+      (input.legal_name !== undefined ||
+        input.siret !== undefined ||
+        input.legal_form !== undefined)
+    ) {
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        'L’identité légale d’un technicien se modifie depuis son dossier technicien',
+        'technician_identity_locked',
+      );
+    }
     try {
       return await this.prisma.client.organization.update({
         where: { id: organizationId },
@@ -133,6 +150,51 @@ export class OrganizationsService {
         throw SIRET_TAKEN();
       throw error;
     }
+  }
+
+  /**
+   * Organisation d'un technicien indépendant (F10) : organisation TECHNICIAN d'un seul membre, son créateur, qui en
+   * devient propriétaire. Dans la transaction de l'inscription ; SIRET déjà pris : 409.
+   */
+  async createIndependentTechnicianOrganization(
+    tx: Tx,
+    userId: string,
+    fields: OrganizationFields & { legal_name: string; siret: string },
+  ): Promise<Organization> {
+    const ownerRole = await this.permissions.getRoleByCode(
+      OWNER_ROLE.TECHNICIAN,
+    );
+    const data = toData(fields);
+    const organization = await tx.organization.create({
+      data: {
+        ...(data as Prisma.OrganizationCreateWithoutCreatedByInput),
+        type: 'TECHNICIAN',
+        technicianStructure: 'INDEPENDENT',
+        legalName: fields.legal_name.trim(),
+        createdBy: { connect: { id: userId } },
+      },
+    });
+    await tx.organizationMembership.create({
+      data: {
+        organizationId: organization.id,
+        userId,
+        roleId: ownerRole.id,
+        grantedById: userId,
+      },
+    });
+    return organization;
+  }
+
+  /** Identité et coordonnées d'un technicien, modifiées depuis son dossier (F10), dans sa transaction. */
+  updateTechnicianIdentity(
+    tx: Tx,
+    organizationId: string,
+    fields: OrganizationFields,
+  ): Promise<Organization> {
+    return tx.organization.update({
+      where: { id: organizationId },
+      data: toData(fields),
+    });
   }
 
   /** Organisations actives de l'utilisateur, avec son rôle et ses permissions dans chacune. */
