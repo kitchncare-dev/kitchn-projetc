@@ -88,6 +88,7 @@ model User {
   historyEntriesWithdrawn  EquipmentHistoryEntry[]        @relation("HistoryEntryWithdrawnBy")
   technicianProfile        TechnicianProfile?             @relation("TechnicianProfileUser")
   technicianDecisions      TechnicianProfile[]            @relation("TechnicianProfileDecidedBy")
+  technicianCalendarBlocks TechnicianCalendarBlock[]      @relation("TechnicianCalendarBlockCreatedBy")
   technicianDocsReviewed   TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
   technicianDocsAdded      TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
 
@@ -377,20 +378,23 @@ model OrganizationInvitation {
 
 /// Restaurant ou lieu d'intervention d'une organisation cliente.
 model Establishment {
-  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId     String    @map("organization_id") @db.Uuid
-  name               String    @db.VarChar(200)
-  addressLine1       String    @map("address_line1") @db.VarChar(200)
-  addressLine2       String?   @map("address_line2") @db.VarChar(200)
-  postalCode         String    @map("postal_code") @db.VarChar(20)
-  city               String    @db.VarChar(100)
-  countryCode        String    @default("FR") @map("country_code") @db.Char(2)
-  contactName        String?   @map("contact_name") @db.VarChar(200)
-  contactPhone       String?   @map("contact_phone") @db.VarChar(30)
-  accessInstructions String?   @map("access_instructions")
-  archivedAt         DateTime? @map("archived_at") @db.Timestamptz(6)
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 String                                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String                                 @map("organization_id") @db.Uuid
+  name               String                                 @db.VarChar(200)
+  addressLine1       String                                 @map("address_line1") @db.VarChar(200)
+  addressLine2       String?                                @map("address_line2") @db.VarChar(200)
+  postalCode         String                                 @map("postal_code") @db.VarChar(20)
+  city               String                                 @db.VarChar(100)
+  countryCode        String                                 @default("FR") @map("country_code") @db.Char(2)
+  contactName        String?                                @map("contact_name") @db.VarChar(200)
+  contactPhone       String?                                @map("contact_phone") @db.VarChar(30)
+  accessInstructions String?                                @map("access_instructions")
+  /// Position géocodée de l'adresse (F11, PostGIS) : lue et écrite par $queryRaw. Nulle si le géocodage a échoué.
+  location           Unsupported("geography(Point, 4326)")?
+  geocodedAt         DateTime?                              @map("geocoded_at") @db.Timestamptz(6)
+  archivedAt         DateTime?                              @map("archived_at") @db.Timestamptz(6)
+  createdAt          DateTime                               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   members      EstablishmentMembership[]
@@ -399,6 +403,7 @@ model Establishment {
   /// Cible des clés étrangères composites (établissement, organisation) : une bibliothèque reste dans l'organisation de son établissement
   @@unique([id, organizationId])
   @@index([organizationId])
+  @@index([location], type: Gist)
   @@map("establishments")
 }
 
@@ -489,9 +494,10 @@ model EquipmentCategory {
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  parent         EquipmentCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children       EquipmentCategory[] @relation("CategoryTree")
-  equipmentTypes EquipmentType[]
+  parent           EquipmentCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children         EquipmentCategory[] @relation("CategoryTree")
+  equipmentTypes   EquipmentType[]
+  technicianSkills TechnicianSkill[]
 
   @@unique([parentId, name])
   @@map("equipment_categories")
@@ -507,10 +513,11 @@ model EquipmentType {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category   EquipmentCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  attributes EquipmentTypeAttribute[]
-  brands     EquipmentBrandType[]
-  equipment  Equipment[]
+  category         EquipmentCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  attributes       EquipmentTypeAttribute[]
+  brands           EquipmentBrandType[]
+  equipment        Equipment[]
+  technicianSkills TechnicianSkill[]
 
   @@unique([categoryId, name])
   @@map("equipment_types")
@@ -931,11 +938,15 @@ model TechnicianProfile {
   createdAt          DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization  Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  user          User                     @relation("TechnicianProfileUser", fields: [userId], references: [id], onDelete: Restrict)
-  decidedBy     User?                    @relation("TechnicianProfileDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
-  documents     TechnicianDocument[]
-  verifications TechnicianVerification[]
+  organization   Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user           User                      @relation("TechnicianProfileUser", fields: [userId], references: [id], onDelete: Restrict)
+  decidedBy      User?                     @relation("TechnicianProfileDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  documents      TechnicianDocument[]
+  verifications  TechnicianVerification[]
+  skills         TechnicianSkill[]
+  serviceArea    TechnicianServiceArea?
+  availability   TechnicianAvailability?
+  calendarBlocks TechnicianCalendarBlock[]
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -1014,4 +1025,110 @@ model TechnicianVerification {
   @@index([technicianProfileId, organizationId])
   @@index([organizationId])
   @@map("technician_verifications")
+}
+
+// ---------------------------------------------------------------------------
+// F11 : compétences, zone d'intervention et disponibilités des techniciens (PostGIS).
+// organization_id recopié pour la RLS, cohérent par clé étrangère composite vers le profil.
+// ---------------------------------------------------------------------------
+
+enum TechnicianCalendarBlockKind {
+  TIME_OFF
+
+  @@map("technician_calendar_block_kind")
+}
+
+/// Compétence déclarée : une catégorie du catalogue (couvre ses sous-catégories et leurs types) ou un type précis.
+/// Retrait logique (removed_at) : pas de DELETE (ADR 0006).
+model TechnicianSkill {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  technicianProfileId String    @map("technician_profile_id") @db.Uuid
+  categoryId          String?   @map("category_id") @db.Uuid
+  equipmentTypeId     String?   @map("equipment_type_id") @db.Uuid
+  removedAt           DateTime? @map("removed_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile       TechnicianProfile  @relation(fields: [technicianProfileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  category      EquipmentCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  equipmentType EquipmentType?     @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([technicianProfileId, categoryId])
+  @@unique([technicianProfileId, equipmentTypeId])
+  @@index([technicianProfileId, organizationId])
+  @@index([organizationId])
+  @@index([categoryId])
+  @@index([equipmentTypeId])
+  @@map("technician_skills")
+}
+
+/// Zone d'intervention d'un technicien : adresse de départ géocodée + rayon, et départements entiers en plus.
+/// France métropolitaine uniquement au lancement (R13).
+model TechnicianServiceArea {
+  technicianProfileId String                                @id @map("technician_profile_id") @db.Uuid
+  organizationId      String                                @map("organization_id") @db.Uuid
+  addressLine1        String                                @map("address_line1") @db.VarChar(200)
+  addressLine2        String?                               @map("address_line2") @db.VarChar(200)
+  postalCode          String                                @map("postal_code") @db.VarChar(20)
+  city                String                                @db.VarChar(100)
+  countryCode         String                                @default("FR") @map("country_code") @db.Char(2)
+  /// Département de l'adresse de départ (déduit du code postal)
+  departmentCode      String                                @map("department_code") @db.VarChar(3)
+  /// Position géocodée de l'adresse de départ : lue et écrite par $queryRaw
+  location            Unsupported("geography(Point, 4326)")
+  radiusKm            Int                                   @map("radius_km")
+  /// Départements couverts en entier, en plus du rayon
+  departmentCodes     String[]                              @default([]) @map("department_codes") @db.VarChar(3)
+  geocodedAt          DateTime                              @map("geocoded_at") @db.Timestamptz(6)
+  createdAt           DateTime                              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile TechnicianProfile @relation(fields: [technicianProfileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([technicianProfileId, organizationId])
+  @@index([organizationId])
+  @@index([location], type: Gist)
+  @@map("technician_service_areas")
+}
+
+/// Horaires habituels (heure de Paris) : liste de créneaux { weekday 1-7 (lundi = 1), start, end "HH:MM" }.
+/// Liste vide = pas d'horaires fixes. L'interrupteur « disponible » reste technician_profiles.is_available.
+model TechnicianAvailability {
+  technicianProfileId String   @id @map("technician_profile_id") @db.Uuid
+  organizationId      String   @map("organization_id") @db.Uuid
+  weeklyHours         Json     @default("[]") @map("weekly_hours")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile TechnicianProfile @relation(fields: [technicianProfileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([technicianProfileId, organizationId])
+  @@index([organizationId])
+  @@map("technician_availability")
+}
+
+/// Période où le technicien n'est pas disponible (congés, absence). Annulation logique (cancelled_at).
+/// Les créneaux réservés par les interventions planifiées (F18, F21) s'ajouteront ici avec un autre kind.
+model TechnicianCalendarBlock {
+  id                  String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                      @map("organization_id") @db.Uuid
+  technicianProfileId String                      @map("technician_profile_id") @db.Uuid
+  kind                TechnicianCalendarBlockKind @default(TIME_OFF)
+  startsAt            DateTime                    @map("starts_at") @db.Timestamptz(6)
+  endsAt              DateTime                    @map("ends_at") @db.Timestamptz(6)
+  reason              String?                     @db.VarChar(200)
+  createdById         String                      @map("created_by") @db.Uuid
+  cancelledAt         DateTime?                   @map("cancelled_at") @db.Timestamptz(6)
+  createdAt           DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile   TechnicianProfile @relation(fields: [technicianProfileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy User              @relation("TechnicianCalendarBlockCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([technicianProfileId, organizationId])
+  @@index([organizationId])
+  @@index([technicianProfileId, endsAt])
+  @@index([createdById])
+  @@map("technician_calendar_blocks")
 }

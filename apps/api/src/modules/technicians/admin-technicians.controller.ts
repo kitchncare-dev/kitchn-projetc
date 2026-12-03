@@ -35,6 +35,8 @@ import {
   TechnicianDocumentDto,
   UpdateDocumentTypeDto,
 } from './dto/technician.dto.js';
+import { TechnicianCoverageDto } from './dto/coverage.dto.js';
+import { TechnicianCoverageService } from './technician-coverage.service.js';
 import { toDocumentTypeDto } from './technician.mapper.js';
 
 const READ = 'admin:technician.read';
@@ -49,6 +51,7 @@ export class AdminTechniciansController {
   constructor(
     private readonly technicians: AdminTechniciansService,
     private readonly documentTypes: DocumentTypesService,
+    private readonly coverage: TechnicianCoverageService,
   ) {}
 
   @Get('technician-profiles')
@@ -73,6 +76,19 @@ export class AdminTechniciansController {
   @ApiOkResponse({ type: AdminTechnicianProfileDto })
   detail(@Param('id', UUID) id: string): Promise<AdminTechnicianProfileDto> {
     return this.technicians.detail(id);
+  }
+
+  @Get('technician-profiles/:id/coverage')
+  @RequirePermission(READ)
+  @ApiOperation({
+    summary:
+      'Compétences, zone d’intervention et disponibilités d’un technicien (F11)',
+  })
+  @ApiOkResponse({ type: TechnicianCoverageDto })
+  coverageDetail(
+    @Param('id', UUID) id: string,
+  ): Promise<TechnicianCoverageDto> {
+    return this.coverage.getForAdmin(id);
   }
 
   @Post('technician-profiles/:id/start-review')

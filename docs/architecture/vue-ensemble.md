@@ -80,6 +80,7 @@ Règles de dépendance :
 | `equipment` (bibliothèques, équipements, documents, historique) | F08, F09 | `messaging` | F22 |
 | `files` (stockage Cloud Storage, ADR 0008) | F08, F10 | `reviews` | F23 |
 | `technicians` (profil, validation, zones) | F10, F11 | `disputes` | F24 |
+| `geocoding` (Google Maps Geocoding, ADR 0009) | F11, F14 | | |
 
 Un module n'est créé qu'avec la fonctionnalité qui en a besoin.
 

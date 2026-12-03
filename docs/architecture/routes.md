@@ -159,15 +159,14 @@ Règles de mise à jour :
 | F10 | PATCH | `/v1/admin/technician-document-types/{id}` | Modifier un type (exigé, expiration, activation ; audité) | admin:technician.verify | OK | Yes |
 | F10 | POST | `/v1/internal/technician-documents/expire` | Envoyer les alertes d'expiration (J-21) et de blocage (tâche quotidienne, avec F12 ; le blocage lui-même est calculé, R20) | interne | TODO | TODO |
 | **F11 Compétences, zones et disponibilités** | | | | | | |
-| F11 | GET | `/v1/skills` | Référentiel des compétences | connecté | TODO | TODO |
-| F11 | PUT | `/v1/me/technician-profile/skills` | Déclarer ses compétences | connecté | TODO | TODO |
-| F11 | GET | `/v1/me/technician-profile/zones` | Ses zones d'intervention | connecté | TODO | TODO |
-| F11 | POST | `/v1/me/technician-profile/zones` | Ajouter une zone (centre + rayon, ou polygone) | connecté | TODO | TODO |
-| F11 | PATCH | `/v1/me/technician-profile/zones/{id}` | Modifier une zone | connecté | TODO | TODO |
-| F11 | DELETE | `/v1/me/technician-profile/zones/{id}` | Retirer une zone | connecté | TODO | TODO |
-| F11 | PUT | `/v1/me/technician-profile/availability` | Passer disponible / indisponible | connecté | TODO | TODO |
-| F11 | GET | `/v1/me/calendar-blocks` | Ses indisponibilités | connecté | TODO | TODO |
-| F11 | POST | `/v1/me/calendar-blocks` | Déclarer une indisponibilité | connecté | TODO | TODO |
+| F11 | GET | `/v1/me/technician-profile/coverage` | Ses compétences, sa zone, sa disponibilité, ce qui manque pour recevoir des demandes | connecté | OK | Yes |
+| F11 | PUT | `/v1/me/technician-profile/skills` | Remplacer ses compétences (catégories et types du catalogue) | connecté | OK | Yes |
+| F11 | PUT | `/v1/me/technician-profile/service-area` | Définir sa zone : adresse géocodée, rayon, départements entiers (métropole) | connecté | OK | Yes |
+| F11 | PUT | `/v1/me/technician-profile/availability` | Disponible ou non, horaires habituels | connecté | OK | Yes |
+| F11 | GET | `/v1/me/technician-profile/time-off` | Ses absences (à venir ; `include_past` pour l'historique) | connecté | OK | Yes |
+| F11 | POST | `/v1/me/technician-profile/time-off` | Déclarer une absence | connecté | OK | Yes |
+| F11 | POST | `/v1/me/technician-profile/time-off/{id}/cancel` | Annuler une absence en cours ou à venir | connecté | OK | Yes |
+| F11 | GET | `/v1/admin/technician-profiles/{id}/coverage` | Couverture d'un technicien | admin:technician.read | OK | Yes |
 | F11 | DELETE | `/v1/me/calendar-blocks/{id}` | Retirer une indisponibilité | connecté | TODO | TODO |
 | **F12 Notifications essentielles** | | | | | | |
 | F12 | GET | `/v1/me/notifications` | Centre de notifications (non lues d'abord) | connecté | TODO | TODO |
