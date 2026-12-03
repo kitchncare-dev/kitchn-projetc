@@ -19,6 +19,8 @@ import type {
   TechnicianDocumentDto,
 } from './dto/technician.dto.js';
 import {
+  complianceOf,
+  DOCUMENTS_INCLUDE,
   missingRequirements,
   PROFILE_INCLUDE,
   startOfToday,
@@ -119,6 +121,7 @@ export class AdminTechniciansService {
         where,
         include: {
           organization: true,
+          documents: DOCUMENTS_INCLUDE,
           user: {
             select: { id: true, email: true, firstName: true, lastName: true },
           },
@@ -132,6 +135,8 @@ export class AdminTechniciansService {
       }),
       this.prisma.client.technicianProfile.count({ where }),
     ]);
+    const types = await this.documentTypes.list();
+    const today = startOfToday();
     return {
       items: items.map((profile) => ({
         id: profile.id,
@@ -146,6 +151,7 @@ export class AdminTechniciansService {
         technician_structure:
           profile.organization.technicianStructure ?? 'INDEPENDENT',
         verification_status: profile.verificationStatus,
+        compliance_status: complianceOf(profile, types, today).status,
         submitted_at: profile.submittedAt?.toISOString() ?? null,
         created_at: profile.createdAt.toISOString(),
       })),
@@ -156,11 +162,8 @@ export class AdminTechniciansService {
   async detail(id: string): Promise<AdminTechnicianProfileDto> {
     const profile = await this.find(id);
     const today = startOfToday();
-    const missing = missingRequirements(
-      profile,
-      await this.documentTypes.list(),
-      today,
-    );
+    const types = await this.documentTypes.list();
+    const missing = missingRequirements(profile, types, today);
     return {
       id: profile.id,
       user_id: profile.userId,
@@ -181,6 +184,7 @@ export class AdminTechniciansService {
         toDocumentDto(document, today, documentActions(document)),
       ),
       missing_requirements: missing,
+      compliance: complianceOf(profile, types, today),
       allowed_actions: availableActions(
         profile.verificationStatus,
         ADMIN_ACTIONS,

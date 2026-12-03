@@ -249,11 +249,12 @@ INSERT INTO "permissions" ("code", "description") VALUES
   ('admin:technician.verify', 'Instruire et décider les dossiers des techniciens, configurer les justificatifs')
 ON CONFLICT ("code") DO NOTHING;
 
--- Justificatifs (spécification 2.8), configurables ensuite par l'administration
+-- Justificatifs (spécification 2.8 ; exigés : immatriculation, identité, assurance, décision du 2026-12-03), configurables ensuite
 INSERT INTO "technician_document_types" ("code", "label", "description", "is_required", "requires_expiry", "position") VALUES
   ('REGISTRATION', 'Justificatif d''immatriculation', 'Extrait Kbis, avis de situation INSEE ou justificatif d''inscription au répertoire des métiers, correspondant au SIRET déclaré', true, false, 0),
-  ('INSURANCE', 'Assurance responsabilité civile professionnelle', 'Attestation en cours de validité', true, true, 1),
-  ('REFRIGERANT_CERTIFICATE', 'Attestation de capacité (fluides frigorigènes)', 'Nécessaire pour intervenir sur les circuits frigorifiques', false, true, 2),
-  ('ELECTRICAL_CLEARANCE', 'Habilitation électrique', NULL, false, true, 3),
-  ('OTHER', 'Autre justificatif', NULL, false, false, 4)
+  ('IDENTITY', 'Pièce d''identité', 'Carte d''identité, passeport ou titre de séjour en cours de validité', true, true, 1),
+  ('INSURANCE', 'Assurance responsabilité civile professionnelle', 'Attestation en cours de validité', true, true, 2),
+  ('REFRIGERANT_CERTIFICATE', 'Attestation de capacité (fluides frigorigènes)', 'Nécessaire pour intervenir sur les circuits frigorifiques', false, true, 3),
+  ('ELECTRICAL_CLEARANCE', 'Habilitation électrique', NULL, false, true, 4),
+  ('OTHER', 'Autre justificatif', NULL, false, false, 5)
 ON CONFLICT ("code") DO NOTHING;

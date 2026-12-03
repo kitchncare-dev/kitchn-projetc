@@ -23,6 +23,7 @@ import type {
 } from './dto/technician.dto.js';
 import { isValidSiret } from './siret.js';
 import {
+  complianceOf,
   missingRequirements,
   PROFILE_INCLUDE,
   startOfToday,
@@ -300,12 +301,28 @@ export class TechniciansService {
     return this.getOwn(userId);
   }
 
-  /** Profil accepté d'un compte, ou null : seul un technicien validé reçoit des demandes réelles (F14). */
-  async findAcceptedProfile(userId: string) {
-    return this.prisma.client.technicianProfile.findFirst({
+  /**
+   * Profil d'un technicien qui peut opérer, ou null : accepté et non bloqué par un justificatif exigé expiré depuis
+   * plus de 7 jours (R20). Seul un tel technicien reçoit des demandes réelles et intervient (F14, F16).
+   */
+  async findOperatingProfile(userId: string) {
+    const profile = await this.prisma.client.technicianProfile.findFirst({
       where: { userId, verificationStatus: 'ACCEPTED' },
-      select: { id: true, organizationId: true, isAvailable: true },
+      include: PROFILE_INCLUDE,
     });
+    if (!profile) return null;
+    const compliance = complianceOf(
+      profile,
+      await this.documentTypes.list(),
+      startOfToday(),
+    );
+    return compliance.can_operate
+      ? {
+          id: profile.id,
+          organizationId: profile.organizationId,
+          isAvailable: profile.isAvailable,
+        }
+      : null;
   }
 
   // ------------------------------------------------------------------ interne
@@ -363,11 +380,8 @@ export class TechniciansService {
   }
 
   private async toDto(profile: ProfileRow): Promise<TechnicianProfileDto> {
-    const missing = missingRequirements(
-      profile,
-      await this.documentTypes.list(),
-      startOfToday(),
-    );
+    const types = await this.documentTypes.list();
+    const missing = missingRequirements(profile, types, startOfToday());
     const actions: string[] = [];
     if (EDITABLE_STATUSES.includes(profile.verificationStatus))
       actions.push('update');
@@ -392,6 +406,7 @@ export class TechniciansService {
         this.documentDto(profile, document),
       ),
       missing_requirements: missing,
+      compliance: complianceOf(profile, types, startOfToday()),
       allowed_actions: actions,
       created_at: profile.createdAt.toISOString(),
     };

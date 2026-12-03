@@ -18,7 +18,7 @@ Un technicien s'inscrit, complète son dossier professionnel (entreprise, SIRET,
 ## Règles métier
 - **Inscription** (`POST /v1/me/technician-profile`) : raison sociale, SIRET (14 chiffres, **clé de Luhn contrôlée**, cas de La Poste compris : `invalid_siret`, 422 ; déjà utilisé : `siret_taken`, 409), adresse, présentation et téléphone facultatifs. Crée en une fois l'organisation `TECHNICIAN` / `INDEPENDENT`, l'appartenance de propriétaire et le dossier en `DRAFT`. Un second dossier : `technician_profile_exists` (409). L'existence réelle de l'entreprise est vérifiée par l'administration sur le justificatif d'immatriculation (aucun service externe interrogé).
 - **Identité légale** (raison sociale, SIRET, forme juridique) d'une organisation technicienne : modifiable seulement depuis le dossier, en brouillon ou complément demandé (`technician_identity_locked` sur `PATCH /v1/organizations/{id}`, 409).
-- **Justificatifs** : types configurables par l'administration (`technician_document_types` : exigé ou non, expiration à saisir ou non, actif). Types de départ : immatriculation (Kbis, avis INSEE… exigé), assurance responsabilité civile professionnelle (exigée, avec expiration), attestation de capacité fluides frigorigènes et habilitation électrique (facultatives, avec expiration), autre. Envoi multipart (type réel, 10 Mo, ADR 0008). Expiration obligatoire si le type l'exige (`expiry_date_required`) ; déjà expiré : `document_expired`. Statuts : `PENDING`, `ACCEPTED`, `REJECTED` (motif). Le technicien retire un justificatif déposé par erreur, jamais un justificatif accepté (`document_locked`).
+- **Justificatifs** : types configurables par l'administration (`technician_document_types` : exigé ou non, expiration à saisir ou non, actif). Types de départ (décision du 2026-12-03) : **3 exigés** : justificatif d'immatriculation correspondant au SIRET (Kbis, avis INSEE…), pièce d'identité (avec expiration), assurance responsabilité civile professionnelle (avec expiration) ; facultatifs : attestation de capacité fluides frigorigènes et habilitation électrique (avec expiration), autre. Envoi multipart (type réel, 10 Mo, ADR 0008). Expiration obligatoire si le type l'exige (`expiry_date_required`) ; déjà expiré : `document_expired`. Statuts : `PENDING`, `ACCEPTED`, `REJECTED` (motif). Le technicien retire un justificatif déposé par erreur, jamais un justificatif accepté (`document_locked`).
 - **Dossier complet** (`missing_requirements`) : SIRET valide, et pour chaque type exigé et actif, au moins un justificatif non refusé et non expiré. Exigé pour soumettre (`incomplete_profile`, 422 avec le détail), accepter et réintégrer (409).
 - **Statuts** (spécification 2.8, plus `CHANGES_REQUESTED` pour le complément) :
 
@@ -33,9 +33,16 @@ Un technicien s'inscrit, complète son dossier professionnel (entreprise, SIRET,
 | `reinstate` (motif) | `SUSPENDED` | `ACCEPTED` | idem |
 
   Autre transition : `invalid_transition` (409). Chaque changement est daté, signé, motivé quand il le faut, historisé (`technician_verifications`) et audité (`technician.*`). Le dossier se modifie en `DRAFT` / `CHANGES_REQUESTED` ; les justificatifs se déposent aussi une fois accepté ou suspendu (renouvellement), revus un par un (`technician_document.accepted` / `.rejected`).
+- **Correspondance avec les états du dossier** : « en cours d'évaluation » = `start-review` ; « admis » = `accept` ; « pièce manquante ou incorrecte » = `request-changes` (motif ; le technicien complète et resoumet), éventuellement avec le refus d'un justificatif précis (`technician-documents/{id}/reject`, motif) ; « refus total » = `refuse` (motif, définitif).
+- **Expiration des justificatifs exigés** (R20) : conformité calculée à chaque lecture, sans tâche planifiée (`compliance` dans le dossier, `compliance_status` dans la liste, `expires_soon` par justificatif) :
+  - `EXPIRING_SOON` : expiration dans moins de 3 semaines (alerte à envoyer quand les notifications existeront, F12) ;
+  - `GRACE_PERIOD` : expiré depuis moins de 7 jours, compte encore actif ;
+  - `BLOCKED` : au-delà, **suspension temporaire** : `can_operate` faux, aucune demande ni intervention (`TechniciansService.findOperatingProfile`, F14 / F16) ; le statut de validation reste `ACCEPTED` et le blocage se lève **dès le dépôt** d'un justificatif valable ;
+  - `MISSING_DOCUMENTS` : un type exigé sans justificatif (par exemple ajouté après l'acceptation) : signalé, sans blocage automatique.
+  Les justificatifs facultatifs ne comptent pas. Délais : `EXPIRY_WARNING_DAYS = 21`, `EXPIRY_GRACE_DAYS = 7` (`apps/api/src/modules/technicians/compliance.ts`).
 - **Organisation suspendue** (F06) : le dossier n'est plus modifiable (`organization_suspended`, 403).
 - **Accès** : le technicien voit son dossier (`/v1/me/technician-profile`) ; l'administration le lit avec `admin:technician.read` et décide avec `admin:technician.verify` (second facteur exigé). Politiques RLS dédiées : l'administration lit les dossiers, justificatifs, organisations techniciennes et fichiers de justificatifs, rien d'autre.
-- **Pour F14** : `TechniciansService.findAcceptedProfile(userId)` : seul un profil `ACCEPTED` pourra recevoir des demandes.
+- **Pour F14 / F16** : `TechniciansService.findOperatingProfile(userId)` : seul un profil `ACCEPTED` et non bloqué (R20) reçoit des demandes et intervient.
 
 ## Données concernées
 Colonne `organizations.technician_structure` ; tables `technician_profiles`, `technician_document_types`, `technician_documents`, `technician_verifications` (migration `f10_technicians`) ; permissions `admin:technician.read`, `admin:technician.verify`. Voir `../architecture/modele-donnees.md`.
@@ -72,10 +79,12 @@ Colonne `organizations.technician_structure` ; tables `technician_profiles`, `te
 - [x] Revue des justificatifs ; renouvellement après acceptation.
 - [x] Isolation : dossier invisible pour un autre compte ; lecture transversale réservée à l'administration.
 - [ ] Sociétés de réparation (`COMPANY`) et supervision de leurs techniciens.
-- [ ] Expiration des justificatifs : alerte et effet automatique (suspension ?) par une tâche planifiée (à décider, voir R20).
+- [x] Expiration des justificatifs exigés (R20) : alerte à 3 semaines (indicateur), 7 jours de grâce, puis blocage jusqu'au dépôt d'un justificatif valable.
+- [ ] Envoi de l'alerte d'expiration (e-mail / notification, F12).
 - [ ] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F11 : compétences (Chaud / Froid, catégories), zones, disponibilité (`technician_profiles.is_available` existe déjà, sans effet tant que le profil n'est pas accepté).
-- F14 : ne proposer une demande qu'à un profil `ACCEPTED`, disponible, compétent et dans la zone.
+- F14 : ne proposer une demande qu'à un profil pouvant opérer (`findOperatingProfile`), disponible, compétent et dans la zone.
+- F12 : envoyer l'alerte « justificatif bientôt expiré » (J-21) et l'avis de blocage, par une tâche quotidienne.
 - Sociétés : `POST /v1/organizations/{id}/technician-profiles` (ajout d'un technicien par la société), permissions de supervision, justificatifs de société ou personnels.

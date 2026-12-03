@@ -176,7 +176,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Techniciens (e2e)', () => {
       allowed_actions: ['update', 'upload_document'],
     });
     expect(profile.missing_requirements.map((item) => item.field)).toEqual(
-      expect.arrayContaining(['documents.REGISTRATION', 'documents.INSURANCE']),
+      expect.arrayContaining([
+        'documents.REGISTRATION',
+        'documents.IDENTITY',
+        'documents.INSURANCE',
+      ]),
     );
 
     await http()
@@ -245,6 +249,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Techniciens (e2e)', () => {
       'unknown_document_type',
     );
     await upload(tech, 'REGISTRATION').expect(201);
+    await upload(
+      tech,
+      'IDENTITY',
+      `${new Date().getUTCFullYear() + 5}-01-01`,
+    ).expect(201);
     insuranceId = (
       (await upload(tech, 'INSURANCE', nextYear).expect(201)).body as {
         id: string;
@@ -396,6 +405,72 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Techniciens (e2e)', () => {
       (await decide('reinstate', { reason: 'Assurance vérifiée' }))
         .verification_status,
     ).toBe('ACCEPTED');
+  });
+
+  it('R20 : prévient avant l’expiration, laisse 7 jours, puis bloque jusqu’au dépôt d’un justificatif valable', async () => {
+    const compliance = async () =>
+      (await own()) as Profile & {
+        compliance: {
+          status: string;
+          can_operate: boolean;
+          document_types: string[];
+        };
+      };
+    expect((await compliance()).compliance).toMatchObject({
+      status: 'OK',
+      can_operate: true,
+    });
+    const owners = new pg.Client({
+      connectionString: process.env.E2E_OWNER_DATABASE_URL?.replace(
+        '?schema=app',
+        '',
+      ),
+    });
+    await owners.connect();
+    const setInsuranceExpiry = (offsetDays: number) =>
+      owners.query(
+        `UPDATE app.technician_documents d SET expires_on = (current_date + $2::int)
+         FROM app.technician_document_types t
+         WHERE d.document_type_id = t.id AND t.code = 'INSURANCE' AND d.technician_profile_id = $1`,
+        [profile.id, offsetDays],
+      );
+    try {
+      await setInsuranceExpiry(10);
+      expect((await compliance()).compliance).toMatchObject({
+        status: 'EXPIRING_SOON',
+        can_operate: true,
+      });
+      await setInsuranceExpiry(-3);
+      expect((await compliance()).compliance).toMatchObject({
+        status: 'GRACE_PERIOD',
+        can_operate: true,
+      });
+      await setInsuranceExpiry(-10);
+      const blocked = await compliance();
+      expect(blocked.compliance).toMatchObject({
+        status: 'BLOCKED',
+        can_operate: false,
+        document_types: ['INSURANCE'],
+      });
+      expect(blocked.verification_status).toBe('ACCEPTED');
+      const list = await http()
+        .get('/v1/admin/technician-profiles')
+        .query({ q: siret })
+        .set(admin.auth)
+        .expect(200);
+      expect(
+        (list.body as { items: { compliance_status: string }[] }).items[0]
+          .compliance_status,
+      ).toBe('BLOCKED');
+      // Dépôt d'une attestation valable : déblocage immédiat
+      await upload(tech, 'INSURANCE', nextYear).expect(201);
+      expect((await compliance()).compliance).toMatchObject({
+        status: 'OK',
+        can_operate: true,
+      });
+    } finally {
+      await owners.end();
+    }
   });
 
   it('les types de justificatifs se configurent ; un nouveau type exigé apparaît dans ce qui manque', async () => {

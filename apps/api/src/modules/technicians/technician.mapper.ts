@@ -3,7 +3,9 @@ import type {
   Prisma,
   TechnicianDocumentType,
 } from '../../generated/prisma/client.js';
+import { computeCompliance, expiresSoon } from './compliance.js';
 import type {
+  ComplianceDto,
   DocumentTypeDto,
   MissingRequirementDto,
   TechnicianDocumentDto,
@@ -104,6 +106,7 @@ export function toDocumentDto(
     size_bytes: document.file.sizeBytes,
     expires_on: formatDate(document.expiresOn),
     is_expired: isExpired(document, today),
+    expires_soon: expiresSoon(document.expiresOn, today),
     status: document.status,
     rejection_reason: document.rejectionReason,
     reviewed_at: document.reviewedAt?.toISOString() ?? null,
@@ -128,5 +131,22 @@ export function toOrganizationDto(
     postal_code: organization.postalCode,
     city: organization.city,
     status: organization.status,
+  };
+}
+
+/** Conformité R20 d'un dossier ; seul un technicien accepté et non bloqué peut opérer. */
+export function complianceOf(
+  profile: { verificationStatus: string; documents: ProfileRow['documents'] },
+  types: TechnicianDocumentType[],
+  today: Date,
+): ComplianceDto {
+  const compliance = computeCompliance(profile.documents, types, today);
+  return {
+    status: compliance.status,
+    deadline: formatDate(compliance.deadline),
+    document_types: compliance.document_types,
+    can_operate:
+      profile.verificationStatus === 'ACCEPTED' &&
+      compliance.status !== 'BLOCKED',
   };
 }

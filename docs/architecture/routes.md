@@ -157,7 +157,7 @@ Règles de mise à jour :
 | F10 | GET | `/v1/admin/technician-document-types` | Types de justificatifs (désactivés sur demande) | admin:technician.read | OK | Yes |
 | F10 | POST | `/v1/admin/technician-document-types` | Ajouter un type de justificatif (audité) | admin:technician.verify | OK | Yes |
 | F10 | PATCH | `/v1/admin/technician-document-types/{id}` | Modifier un type (exigé, expiration, activation ; audité) | admin:technician.verify | OK | Yes |
-| F10 | POST | `/v1/internal/technician-documents/expire` | Marquer les justificatifs expirés et prévenir (tâche planifiée, R20) | interne | TODO | TODO |
+| F10 | POST | `/v1/internal/technician-documents/expire` | Envoyer les alertes d'expiration (J-21) et de blocage (tâche quotidienne, avec F12 ; le blocage lui-même est calculé, R20) | interne | TODO | TODO |
 | **F11 Compétences, zones et disponibilités** | | | | | | |
 | F11 | GET | `/v1/skills` | Référentiel des compétences | connecté | TODO | TODO |
 | F11 | PUT | `/v1/me/technician-profile/skills` | Déclarer ses compétences | connecté | TODO | TODO |

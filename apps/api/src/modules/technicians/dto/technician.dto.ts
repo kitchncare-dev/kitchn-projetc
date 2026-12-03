@@ -327,6 +327,8 @@ export class TechnicianDocumentDto {
   @ApiProperty({ nullable: true, type: String }) expires_on!: string | null;
   @ApiProperty({ description: 'Date d’expiration dépassée' })
   is_expired!: boolean;
+  @ApiProperty({ description: 'Expire dans les 3 semaines (R20)' })
+  expires_soon!: boolean;
   @ApiProperty({ enum: ['PENDING', 'ACCEPTED', 'REJECTED'] }) status!: string;
   @ApiProperty({ nullable: true, type: String }) rejection_reason!:
     string | null;
@@ -359,6 +361,34 @@ export class MissingRequirementDto {
   @ApiProperty() message!: string;
 }
 
+export class ComplianceDto {
+  @ApiProperty({
+    enum: [
+      'OK',
+      'EXPIRING_SOON',
+      'GRACE_PERIOD',
+      'BLOCKED',
+      'MISSING_DOCUMENTS',
+    ],
+    description:
+      'R20 : EXPIRING_SOON (moins de 3 semaines), GRACE_PERIOD (expiré depuis moins de 7 jours, encore actif), BLOCKED (suspension temporaire jusqu’au dépôt d’un justificatif valable), MISSING_DOCUMENTS (justificatif exigé absent)',
+  })
+  status!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Expiration à venir, ou date du blocage',
+  })
+  deadline!: string | null;
+  @ApiProperty({ type: [String], example: ['INSURANCE'] })
+  document_types!: string[];
+  @ApiProperty({
+    description:
+      'Peut recevoir des demandes et intervenir (accepté et non bloqué)',
+  })
+  can_operate!: boolean;
+}
+
 export class TechnicianProfileDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) user_id!: string;
@@ -386,6 +416,11 @@ export class TechnicianProfileDto {
       'Ce qui manque pour soumettre (ou pour rester valide une fois accepté)',
   })
   missing_requirements!: MissingRequirementDto[];
+  @ApiProperty({
+    type: ComplianceDto,
+    description: 'Validité des justificatifs exigés (R20)',
+  })
+  compliance!: ComplianceDto;
   @ApiProperty({
     type: [String],
     example: ['update', 'upload_document', 'submit'],
@@ -424,6 +459,16 @@ export class AdminTechnicianSummaryDto {
   @ApiProperty({ enum: ['INDEPENDENT', 'COMPANY'] })
   technician_structure!: string;
   @ApiProperty({ enum: VERIFICATION_STATUSES }) verification_status!: string;
+  @ApiProperty({
+    enum: [
+      'OK',
+      'EXPIRING_SOON',
+      'GRACE_PERIOD',
+      'BLOCKED',
+      'MISSING_DOCUMENTS',
+    ],
+  })
+  compliance_status!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   submitted_at!: string | null;
   @ApiProperty({ format: 'date-time' }) created_at!: string;
