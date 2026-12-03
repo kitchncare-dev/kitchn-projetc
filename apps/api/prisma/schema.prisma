@@ -84,6 +84,8 @@ model User {
   equipmentCreated         Equipment[]                    @relation("EquipmentCreatedBy")
   filesUploaded            File[]                         @relation("FileUploadedBy")
   equipmentDocumentsAdded  EquipmentDocument[]            @relation("EquipmentDocumentCreatedBy")
+  historyEntriesCreated    EquipmentHistoryEntry[]        @relation("HistoryEntryCreatedBy")
+  historyEntriesWithdrawn  EquipmentHistoryEntry[]        @relation("HistoryEntryWithdrawnBy")
 
   @@map("users")
 }
@@ -644,6 +646,8 @@ enum EquipmentEventType {
   RESTORED
   DOCUMENT_ADDED
   DOCUMENT_ARCHIVED
+  HISTORY_ENTRY_ADDED
+  HISTORY_ENTRY_WITHDRAWN
 
   @@map("equipment_event_type")
 }
@@ -722,12 +726,13 @@ model Equipment {
   createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  library       Library             @relation(fields: [libraryId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  equipmentType EquipmentType?      @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
-  brand         EquipmentBrand?     @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  createdBy     User                @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  events        EquipmentEvent[]
-  documents     EquipmentDocument[]
+  library        Library                 @relation(fields: [libraryId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  equipmentType  EquipmentType?          @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+  brand          EquipmentBrand?         @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  createdBy      User                    @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events         EquipmentEvent[]
+  documents      EquipmentDocument[]
+  historyEntries EquipmentHistoryEntry[]
 
   @@unique([id, organizationId])
   @@index([libraryId, organizationId])
@@ -801,9 +806,69 @@ model EquipmentDocument {
   file      File      @relation(fields: [fileId, organizationId], references: [id, organizationId], onDelete: Restrict)
   createdBy User      @relation("EquipmentDocumentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
+  historyEntries EquipmentHistoryEntry[]
+
   @@unique([fileId, organizationId])
   @@index([equipmentId, organizationId])
   @@index([organizationId])
   @@index([createdById])
   @@map("equipment_documents")
+}
+
+// ---------------------------------------------------------------------------
+// F09 : historique technique des équipements (séparé de l'historique des modifications, equipment_events)
+// ---------------------------------------------------------------------------
+
+/// Provenance d'une entrée : déclarée par le restaurateur, ou vérifiée par une intervention de la plateforme (F16).
+enum HistorySource {
+  DECLARED
+  VERIFIED
+
+  @@map("history_source")
+}
+
+enum HistoryEntryKind {
+  BREAKDOWN
+  REPAIR
+  MAINTENANCE
+  PART_REPLACEMENT
+  OTHER
+
+  @@map("history_entry_kind")
+}
+
+/// Entrée de l'historique technique : panne, réparation, entretien, remplacement de pièce. Jamais réécrite :
+/// une entrée déclarée par erreur est retirée (motif conservé), une entrée vérifiée ne l'est jamais.
+model EquipmentHistoryEntry {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String           @map("organization_id") @db.Uuid
+  equipmentId         String           @map("equipment_id") @db.Uuid
+  source              HistorySource    @default(DECLARED)
+  kind                HistoryEntryKind
+  /// Date éventuellement approximative (null : inconnue)
+  occurredOn          DateTime?        @map("occurred_on") @db.Date
+  occurredOnPrecision DatePrecision?   @map("occurred_on_precision")
+  description         String           @db.VarChar(2000)
+  replacedParts       String?          @map("replaced_parts") @db.VarChar(1000)
+  /// Document joint (facture de réparation…), du même équipement (déclencheur)
+  documentId          String?          @map("document_id") @db.Uuid
+  withdrawnAt         DateTime?        @map("withdrawn_at") @db.Timestamptz(6)
+  withdrawnById       String?          @map("withdrawn_by") @db.Uuid
+  withdrawalReason    String?          @map("withdrawal_reason") @db.VarChar(500)
+  createdById         String           @map("created_by") @db.Uuid
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  equipment   Equipment          @relation(fields: [equipmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  document    EquipmentDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  createdBy   User               @relation("HistoryEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  withdrawnBy User?              @relation("HistoryEntryWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: Restrict)
+
+  @@index([equipmentId, organizationId])
+  @@index([equipmentId, occurredOn(sort: Desc)])
+  @@index([organizationId])
+  @@index([documentId])
+  @@index([createdById])
+  @@index([withdrawnById])
+  @@map("equipment_history_entries")
 }

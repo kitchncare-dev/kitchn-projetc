@@ -183,13 +183,32 @@ Permissions déléguées à un membre en plus de son rôle. Clé primaire (`memb
 | `created_at`, `updated_at` | `timestamptz` | index (`organization_id`, `created_at` desc) |
 
 #### `equipment_events`
-`id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `event_type` (enum `equipment_event_type` : `CREATED`, `UPDATED`, `MOVED`, `ARCHIVED`, `RESTORED`, `DOCUMENT_ADDED`, `DOCUMENT_ARCHIVED`), `actor_user_id` (sans clé étrangère, comme l'audit), `details jsonb`, `occurred_at`, `created_at`, `updated_at`. Ajout seul.
+`id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `event_type` (enum `equipment_event_type` : `CREATED`, `UPDATED`, `MOVED`, `ARCHIVED`, `RESTORED`, `DOCUMENT_ADDED`, `DOCUMENT_ARCHIVED`, `HISTORY_ENTRY_ADDED`, `HISTORY_ENTRY_WITHDRAWN` (F09)), `actor_user_id` (sans clé étrangère, comme l'audit), `details jsonb`, `occurred_at`, `created_at`, `updated_at`. Ajout seul.
 
 #### `files`
 `id`, `organization_id` → `organizations`, `storage_key` (unique : `org/<organisation>/<uuid>` dans le bucket privé, ADR 0008), `original_name` (`varchar(255)`, nettoyé), `mime_type`, `size_bytes` (1 octet à 10 Mo, `CHECK`), `sha256` (`CHECK` hexadécimal), `uploaded_by` → `users`, `scan_status` (enum `file_scan_status` : `NOT_SCANNED` par défaut, `CLEAN`, `INFECTED`), `created_at`, `updated_at`. Ajout seul.
 
 #### `equipment_documents`
 `id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `file_id` (clé composite → `files`, unique), `kind` (enum `equipment_document_kind` : `PHOTO`, `SERIAL_PLATE`, `WARRANTY`, `INVOICE`, `MANUAL`, `OTHER`), `title` (`varchar(150)`, nullable), `archived_at`, `created_by` → `users`, `created_at`, `updated_at`.
+
+### F09 (migration `f09_equipment_history`)
+
+#### `equipment_history_entries`
+Historique **technique** d'un équipement, distinct de l'historique des modifications (`equipment_events`) et du journal d'audit.
+| Colonne | Type | Règles |
+|---|---|---|
+| `id`, `organization_id`, `equipment_id` | `uuid` | clé composite (`equipment_id`, `organization_id`) → `equipment` |
+| `source` | enum `history_source` (`DECLARED`, `VERIFIED`) | défaut `DECLARED` |
+| `kind` | enum `history_entry_kind` (`BREAKDOWN`, `REPAIR`, `MAINTENANCE`, `PART_REPLACEMENT`, `OTHER`) | |
+| `occurred_on`, `occurred_on_precision` | `date`, enum `date_precision` | ensemble ou absents (date inconnue) ; `MONTH` → le 1er, `YEAR` → le 1er janvier (`CHECK`) |
+| `description` | `varchar(2000)` | non vide |
+| `replaced_parts` | `varchar(1000)` | nullable, non vide |
+| `document_id` | `uuid` → `equipment_documents` | nullable ; document du même équipement (déclencheur) |
+| `withdrawn_at`, `withdrawn_by` (→ `users`), `withdrawal_reason` (`varchar(500)`) | | retrait d'une déclaration : date et motif ensemble ; jamais pour `VERIFIED` (`CHECK`) |
+| `created_by` | `uuid` → `users` | |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+Déclencheur `equipment_history_entries_guard` : une entrée ne se réécrit pas (seul le retrait, une fois, est permis) et son document appartient au même équipement. Droits `app_runtime` : `SELECT, INSERT, UPDATE` (mise à jour limitée au retrait par le déclencheur), pas de `DELETE`. **RLS** : périmètre de l'organisation. `equipment_event_type` reçoit `HISTORY_ENTRY_ADDED` et `HISTORY_ENTRY_WITHDRAWN`.
 
 ## Tables prévues
 
@@ -232,7 +251,7 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
 ### Équipements et fichiers (F08) — **créées**, voir « Tables actuelles »
 Restent prévus :
-- `equipment_events` (F09) : colonnes `occurred_on` + `date_precision`, `description`, `source` (`DECLARED` par le restaurateur ou `VERIFIED` par une intervention), `intervention_id` (nullable), à ajouter pour l'historique déclaré.
+- `equipment_history_entries.intervention_id` (F16) : rattachement d'une entrée `VERIFIED` à l'intervention qui l'a constatée.
 - `library_members` (F19) : partage ; `library_id`, `user_id` ou `organization_id`, `role` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`).
 - `equipment_units` : **abandonnée** (R12 : une fiche = une machine physique).
 

@@ -31,7 +31,7 @@ Un restaurateur déclare ses équipements, rangés par site physique (établisse
 - **Modification** (`PATCH`) : seuls les champs fournis changent (`null` efface) ; `version` obligatoire, refus si la fiche a changé entre-temps (`version_conflict`, 409). Un changement sans effet n'écrit rien.
 - **Déplacement** (`POST /v1/equipment/{id}/move`) : vers une autre bibliothèque **de la même organisation**, même dans un autre établissement (erreur de saisie, déménagement). La destination doit être accessible à l'utilisateur, sinon elle est introuvable (404) ; même bibliothèque : `same_library` (409) ; `version` obligatoire. Tracé dans l'historique (de / vers) et dans le journal d'audit (`equipment.moved`). Le transfert vers une autre organisation n'existe pas (R11).
 - **Archivage** (suppression logique) et **restauration** : historique et documents conservés ; un équipement archivé ne se modifie, ne se déplace et ne reçoit de document qu'après restauration (`equipment_archived`, 409). Audité (`equipment.archived`, `equipment.restored`).
-- **Historique** (`equipment_events`, ajout seul) : `CREATED` (emplacement), `UPDATED` (champs modifiés), `MOVED` (de / vers), `ARCHIVED`, `RESTORED`, `DOCUMENT_ADDED`, `DOCUMENT_ARCHIVED`, avec l'auteur.
+- **Historique des modifications** (`equipment_events`, ajout seul) : `CREATED` (emplacement), `UPDATED` (champs modifiés), `MOVED` (de / vers), `ARCHIVED`, `RESTORED`, `DOCUMENT_ADDED`, `DOCUMENT_ARCHIVED`, `HISTORY_ENTRY_ADDED`, `HISTORY_ENTRY_WITHDRAWN` (F09), avec l'auteur. L'historique technique (pannes, réparations) est à part : F09.
 - **Photos et documents** (ADR 0008) : envoi multipart (`file` + `kind` + `title` facultatif), 10 Mo au plus (`payload_too_large`, 413), **type réel** vérifié sur les premiers octets : JPEG, PNG, WebP, HEIC, PDF (`unsupported_file_type`, 422). Types : `PHOTO`, `SERIAL_PLATE`, `WARRANTY`, `INVOICE`, `MANUAL`, `OTHER`. Fichier stocké sous un nom aléatoire dans le bucket privé, nom d'origine nettoyé, empreinte SHA-256. Lecture par un **lien temporaire de 5 minutes**. Archivage d'un document : le fichier est conservé.
 - **Recherche** (`GET /v1/organizations/{id}/equipment`) : établissement, bibliothèque, Chaud / Froid, catégorie du catalogue (sous-catégories comprises), type, marque, garantie, texte (nom, type, marque, modèle, n° de série) ; archivés exclus sauf `include_archived=true` ; toujours limitée aux établissements accessibles à l'utilisateur.
 - **Droits** (R11, tranchée en partie le 2026-12-02) :
@@ -94,7 +94,7 @@ Tables `libraries`, `equipment`, `equipment_events`, `files`, `equipment_documen
 - [ ] Antivirus des fichiers et traitement des images (ADR 0008, reporté).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
-- F09 : événements déclarés par le restaurateur (pannes et réparations passées) dans `equipment_events`, avec `occurred_on` + `date_precision` et `source` (`DECLARED` / `VERIFIED`) : colonnes à ajouter (nullable) ; vue d'historique complète avec les demandes et interventions.
+- F09 (faite) : historique technique dans une table dédiée, `equipment_history_entries` (`F09-historique-technique.md`).
 - F13 : une demande d'intervention vise un `equipment_id` (copie figée de la fiche dans la demande) ; la classe thermique sert au matching (F14).
 - F19 : partage d'une bibliothèque avec d'autres membres ou organisations (`library_members`).
 - F20 : alertes de fin de garantie (`warranty_end_date`), QR code par équipement, export.

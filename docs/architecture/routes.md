@@ -130,9 +130,10 @@ Règles de mise à jour :
 | F08 | POST | `/v1/admin/catalog/brands` | Ajouter une marque (auditée) | admin:catalog.manage | OK | Yes |
 | F08 | PATCH | `/v1/admin/catalog/brands/{id}` | Renommer ou désactiver une marque (auditée) | admin:catalog.manage | OK | Yes |
 | F08 | PUT | `/v1/admin/catalog/brands/{id}/equipment-types` | Types de produits d'une marque (auditée) | admin:catalog.manage | OK | Yes |
-| **F09 Historique déclaré des équipements** | | | | | | |
-| F09 | POST | `/v1/equipment/{id}/events` | Déclarer une panne ou réparation antérieure (source `DECLARED`, date approximative) | equipment.manage | TODO | TODO |
-| F09 | GET | `/v1/equipment/{id}/history` | Historique complet : événements, demandes et interventions liées | equipment.read | TODO | TODO |
+| **F09 Historique technique des équipements** | | | | | | |
+| F09 | GET | `/v1/equipment/{id}/history` | Historique technique (déclaré / vérifié), du plus récent au plus ancien ; filtres `source`, `kind`, `include_withdrawn` | equipment.read | OK | Yes |
+| F09 | POST | `/v1/equipment/{id}/history` | Déclarer une panne, réparation, entretien ou pièce changée (date approximative ou inconnue, document joint) | equipment.manage | OK | Yes |
+| F09 | POST | `/v1/equipment/{id}/history/{entryId}/withdraw` | Retirer une déclaration erronée (motif conservé ; une entrée vérifiée ne se retire pas) | equipment.manage | OK | Yes |
 | **F10 Inscription et validation des techniciens** | | | | | | |
 | F10 | POST | `/v1/technician-profiles` | Créer son profil professionnel (rattaché à une organisation technicienne) | connecté | TODO | TODO |
 | F10 | GET | `/v1/me/technician-profile` | Son profil technicien et son statut de validation | connecté | TODO | TODO |
