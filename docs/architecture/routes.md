@@ -135,20 +135,29 @@ Règles de mise à jour :
 | F09 | POST | `/v1/equipment/{id}/history` | Déclarer une panne, réparation, entretien ou pièce changée (date approximative ou inconnue, document joint) | equipment.manage | OK | Yes |
 | F09 | POST | `/v1/equipment/{id}/history/{entryId}/withdraw` | Retirer une déclaration erronée (motif conservé ; une entrée vérifiée ne se retire pas) | equipment.manage | OK | Yes |
 | **F10 Inscription et validation des techniciens** | | | | | | |
-| F10 | POST | `/v1/technician-profiles` | Créer son profil professionnel (rattaché à une organisation technicienne) | connecté | TODO | TODO |
-| F10 | GET | `/v1/me/technician-profile` | Son profil technicien et son statut de validation | connecté | TODO | TODO |
-| F10 | PATCH | `/v1/me/technician-profile` | Modifier son profil (statut brouillon ou complément demandé) | connecté | TODO | TODO |
-| F10 | GET | `/v1/me/technician-profile/documents` | Ses justificatifs et leur statut | connecté | TODO | TODO |
-| F10 | POST | `/v1/me/technician-profile/documents` | Déposer un justificatif (SIRET, assurance, qualification) | connecté | TODO | TODO |
-| F10 | POST | `/v1/me/technician-profile/submit` | Soumettre le dossier à validation | connecté | TODO | TODO |
-| F10 | GET | `/v1/admin/technician-profiles` | Dossiers à traiter (filtre par statut) | admin:technician.read | TODO | TODO |
-| F10 | GET | `/v1/admin/technician-profiles/{id}` | Détail d'un dossier et de ses justificatifs | admin:technician.read | TODO | TODO |
-| F10 | POST | `/v1/admin/technician-profiles/{id}/start-review` | Passer en vérification | admin:technician.verify | TODO | TODO |
-| F10 | POST | `/v1/admin/technician-profiles/{id}/request-changes` | Demander un complément (motif) | admin:technician.verify | TODO | TODO |
-| F10 | POST | `/v1/admin/technician-profiles/{id}/accept` | Accepter le technicien (audité) | admin:technician.verify | TODO | TODO |
-| F10 | POST | `/v1/admin/technician-profiles/{id}/refuse` | Refuser (motif obligatoire, audité) | admin:technician.verify | TODO | TODO |
-| F10 | POST | `/v1/admin/technician-profiles/{id}/suspend` | Suspendre un technicien validé (motif, audité) | admin:technician.verify | TODO | TODO |
-| F10 | POST | `/v1/internal/technician-documents/expire` | Marquer les justificatifs expirés et prévenir | interne | TODO | TODO |
+| F10 | GET | `/v1/technician-document-types` | Types de justificatifs demandés | connecté | OK | Yes |
+| F10 | POST | `/v1/me/technician-profile` | S'inscrire comme technicien indépendant (SIRET obligatoire) : organisation + dossier en brouillon | connecté | OK | Yes |
+| F10 | GET | `/v1/me/technician-profile` | Son dossier, son statut, ce qui manque pour le soumettre | connecté | OK | Yes |
+| F10 | PATCH | `/v1/me/technician-profile` | Modifier son dossier (brouillon ou complément demandé) | connecté | OK | Yes |
+| F10 | POST | `/v1/me/technician-profile/documents` | Déposer un justificatif (multipart, type, expiration) | connecté | OK | Yes |
+| F10 | GET | `/v1/me/technician-profile/documents/{id}/download` | Lien temporaire vers un de ses justificatifs | connecté | OK | Yes |
+| F10 | POST | `/v1/me/technician-profile/documents/{id}/archive` | Retirer un justificatif déposé par erreur | connecté | OK | Yes |
+| F10 | POST | `/v1/me/technician-profile/submit` | Soumettre le dossier à validation | connecté | OK | Yes |
+| F10 | GET | `/v1/admin/technician-profiles` | Dossiers à traiter (statut, recherche) | admin:technician.read | OK | Yes |
+| F10 | GET | `/v1/admin/technician-profiles/{id}` | Dossier, justificatifs, historique de validation | admin:technician.read | OK | Yes |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/start-review` | Passer en vérification (audité) | admin:technician.verify | OK | Yes |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/request-changes` | Demander un complément (motif, audité) | admin:technician.verify | OK | Yes |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/accept` | Accepter le technicien (dossier complet, audité) | admin:technician.verify | OK | Yes |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/refuse` | Refuser (motif obligatoire, audité) | admin:technician.verify | OK | Yes |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/suspend` | Suspendre un technicien accepté (motif, audité) | admin:technician.verify | OK | Yes |
+| F10 | POST | `/v1/admin/technician-profiles/{id}/reinstate` | Réintégrer un technicien suspendu (motif, audité) | admin:technician.verify | OK | Yes |
+| F10 | GET | `/v1/admin/technician-documents/{id}/download` | Lien temporaire vers un justificatif | admin:technician.read | OK | Yes |
+| F10 | POST | `/v1/admin/technician-documents/{id}/accept` | Accepter un justificatif (audité) | admin:technician.verify | OK | Yes |
+| F10 | POST | `/v1/admin/technician-documents/{id}/reject` | Refuser un justificatif (motif, audité) | admin:technician.verify | OK | Yes |
+| F10 | GET | `/v1/admin/technician-document-types` | Types de justificatifs (désactivés sur demande) | admin:technician.read | OK | Yes |
+| F10 | POST | `/v1/admin/technician-document-types` | Ajouter un type de justificatif (audité) | admin:technician.verify | OK | Yes |
+| F10 | PATCH | `/v1/admin/technician-document-types/{id}` | Modifier un type (exigé, expiration, activation ; audité) | admin:technician.verify | OK | Yes |
+| F10 | POST | `/v1/internal/technician-documents/expire` | Marquer les justificatifs expirés et prévenir (tâche planifiée, R20) | interne | TODO | TODO |
 | **F11 Compétences, zones et disponibilités** | | | | | | |
 | F11 | GET | `/v1/skills` | Référentiel des compétences | connecté | TODO | TODO |
 | F11 | PUT | `/v1/me/technician-profile/skills` | Déclarer ses compétences | connecté | TODO | TODO |

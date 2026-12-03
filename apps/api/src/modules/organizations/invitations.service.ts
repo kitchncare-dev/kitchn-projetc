@@ -68,6 +68,13 @@ export class InvitationsService {
     roleCode: string,
     invitedById: string,
   ): Promise<InvitationDto> {
+    if (organization.technicianStructure === 'INDEPENDENT') {
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        'Un technicien indépendant travaille seul : son organisation n’accueille pas d’autre membre',
+        'independent_technician_single_member',
+      );
+    }
     const roleId = (
       await this.organizations.assertRoleForOrganization(organization, roleCode)
     ).id;

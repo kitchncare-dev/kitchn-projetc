@@ -82,33 +82,8 @@ export const FIELD_NAMES: Record<keyof EquipmentState, string> = {
 const invalid = (detail: string, code: string) =>
   new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, detail, code);
 
-/** Date AAAA-MM-JJ réelle (pas de 30 février), à minuit UTC. */
-export function parseDate(value: string, field: string): Date {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== value
-  ) {
-    throw invalid(`${field} n’est pas une date valide`, 'invalid_date');
-  }
-  return date;
-}
-
-/** Date approximative : le 1er du mois (MONTH) ou le 1er janvier (YEAR). */
-export function truncateDate(date: Date, precision: DatePrecisionValue): Date {
-  if (precision === 'DAY') return date;
-  return new Date(
-    Date.UTC(
-      date.getUTCFullYear(),
-      precision === 'YEAR' ? 0 : date.getUTCMonth(),
-      1,
-    ),
-  );
-}
-
-export function formatDate(date: Date | null): string | null {
-  return date ? date.toISOString().slice(0, 10) : null;
-}
+export { formatDate, parseDate, truncateDate } from '../../core/dates/dates.js';
+import { parseDate, truncateDate } from '../../core/dates/dates.js';
 
 /** Choisit la nouvelle valeur si le champ est fourni (null = effacer), sinon garde l'actuelle. */
 function pick<T>(provided: T | undefined, current: T): T {

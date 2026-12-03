@@ -16,13 +16,11 @@ function setup(options: { archived?: boolean; source?: string } = {}) {
       equipmentHistoryEntry: {
         create,
         updateMany,
-        findFirst: vi
-          .fn()
-          .mockResolvedValue({
-            id: 'e-1',
-            source: options.source ?? 'DECLARED',
-            kind: 'REPAIR',
-          }),
+        findFirst: vi.fn().mockResolvedValue({
+          id: 'e-1',
+          source: options.source ?? 'DECLARED',
+          kind: 'REPAIR',
+        }),
       },
       equipmentDocument: { findFirst: vi.fn().mockResolvedValue(null) },
       $transaction: (fn: (tx: object) => unknown) =>

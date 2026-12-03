@@ -27,6 +27,8 @@ Garder une trace infalsifiable des opérations sensibles (qui a fait quoi, sur q
 | `organization_member.permissions_updated` | `user` | permissions déléguées à un membre (F08) | délégations avant / après |
 | `equipment.moved`, `equipment.archived`, `equipment.restored` | `equipment` | déplacement (de / vers), archivage, restauration (F08) | emplacements |
 | `equipment_brand.created` / `.updated` / `.equipment_types_updated` | `equipment_brand` | gestion des marques (F08) | état avant / après |
+| `technician.review_started`, `.changes_requested`, `.accepted`, `.refused`, `.suspended`, `.reinstated` | `technician_profile` | décisions sur un dossier technicien (F10), motif quand il est exigé | statut avant / après |
+| `technician_document.accepted`, `.rejected` ; `technician_document_type.created`, `.updated` | `technician_document`, `technician_document_type` | revue des justificatifs, configuration des types (F10) | statut ou type avant / après |
 | `role.permissions_updated` | `role` | `PUT /v1/admin/roles/{id}/permissions` qui change quelque chose | permissions avant / après |
 | `user_role.granted`, `user_role.revoked` | `user` | attribution / retrait d'un rôle plateforme | rôle |
 | `organization_member.invited` | `organization_invitation` | invitation (ou réinvitation) | adresse, rôle |

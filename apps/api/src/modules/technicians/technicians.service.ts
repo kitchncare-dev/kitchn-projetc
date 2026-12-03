@@ -1,0 +1,399 @@
+import {
+  HttpStatus,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { parseDate } from '../../core/dates/dates.js';
+import { PrismaService } from '../../core/database/prisma.service.js';
+import {
+  ApiException,
+  UNIQUE_VIOLATION,
+} from '../../core/errors/api-exceptions.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { FilesService, type UploadedFileData } from '../files/files.service.js';
+import { OrganizationsService } from '../organizations/organizations.service.js';
+import { DocumentTypesService } from './document-types.service.js';
+import type {
+  DownloadLinkDto,
+  RegisterIndependentTechnicianDto,
+  TechnicianDocumentDto,
+  TechnicianProfileDto,
+  UpdateTechnicianProfileDto,
+  UploadTechnicianDocumentDto,
+} from './dto/technician.dto.js';
+import { isValidSiret } from './siret.js';
+import {
+  missingRequirements,
+  PROFILE_INCLUDE,
+  startOfToday,
+  toDocumentDto,
+  toOrganizationDto,
+  type DocumentRow,
+  type ProfileRow,
+} from './technician.mapper.js';
+import {
+  DOCUMENT_UPLOAD_STATUSES,
+  EDITABLE_STATUSES,
+  nextStatus,
+} from './verification-status.js';
+
+const conflict = (detail: string, code: string) =>
+  new ApiException(HttpStatus.CONFLICT, detail, code);
+const INVALID_SIRET = () =>
+  new ApiException(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'SIRET invalide : vérifier les 14 chiffres',
+    'invalid_siret',
+  );
+const LOCKED = () =>
+  conflict(
+    'Le dossier est en cours d’examen ou déjà décidé : il ne se modifie plus',
+    'technician_profile_locked',
+  );
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === UNIQUE_VIOLATION
+  );
+}
+
+/** Le technicien peut-il archiver ce justificatif ? Pas un justificatif accepté (il fait foi). */
+function canArchive(document: DocumentRow, profile: ProfileRow): boolean {
+  return (
+    document.status !== 'ACCEPTED' &&
+    DOCUMENT_UPLOAD_STATUSES.includes(profile.verificationStatus)
+  );
+}
+
+/**
+ * Dossier du technicien connecté (F10) : inscription en indépendant (organisation technicienne d'un seul membre,
+ * SIRET obligatoire), complétion, justificatifs, soumission. Seul module qui écrit dans les tables des techniciens.
+ * Une société de réparation et ses techniciens (structure COMPANY) viendront plus tard sur le même modèle.
+ */
+@Injectable()
+export class TechniciansService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly organizations: OrganizationsService,
+    private readonly files: FilesService,
+    private readonly documentTypes: DocumentTypesService,
+  ) {}
+
+  async registerIndependent(
+    userId: string,
+    input: RegisterIndependentTechnicianDto,
+  ): Promise<TechnicianProfileDto> {
+    if (await this.findOwn(userId))
+      throw conflict(
+        'Un dossier technicien existe déjà pour ce compte',
+        'technician_profile_exists',
+      );
+    if (!isValidSiret(input.siret)) throw INVALID_SIRET();
+    try {
+      await this.prisma.client.$transaction(async (tx) => {
+        const organization =
+          await this.organizations.createIndependentTechnicianOrganization(
+            tx,
+            userId,
+            {
+              legal_name: input.legal_name,
+              siret: input.siret,
+              trade_name: input.trade_name,
+              legal_form: input.legal_form,
+              address_line1: input.address_line1,
+              address_line2: input.address_line2,
+              postal_code: input.postal_code,
+              city: input.city,
+            },
+          );
+        await tx.technicianProfile.create({
+          data: {
+            organizationId: organization.id,
+            userId,
+            bio: input.bio ?? null,
+            phone: input.phone ?? null,
+          },
+          select: { id: true },
+        });
+      });
+    } catch (error) {
+      if (isUniqueViolation(error))
+        throw conflict(
+          'Ce SIRET est déjà utilisé, ou ce compte a déjà un dossier',
+          'siret_taken',
+        );
+      throw error;
+    }
+    return this.getOwn(userId);
+  }
+
+  async getOwn(userId: string): Promise<TechnicianProfileDto> {
+    return this.toDto(await this.requireOwn(userId));
+  }
+
+  /** Modifie le dossier (brouillon ou complément demandé) : identité, coordonnées, présentation. */
+  async updateOwn(
+    userId: string,
+    input: UpdateTechnicianProfileDto,
+  ): Promise<TechnicianProfileDto> {
+    const profile = await this.requireOwn(userId);
+    this.assertOrganizationActive(profile);
+    if (!EDITABLE_STATUSES.includes(profile.verificationStatus)) throw LOCKED();
+    if (input.siret !== undefined && !isValidSiret(input.siret))
+      throw INVALID_SIRET();
+    try {
+      await this.prisma.client.$transaction(async (tx) => {
+        await this.organizations.updateTechnicianIdentity(
+          tx,
+          profile.organizationId,
+          {
+            legal_name: input.legal_name,
+            siret: input.siret,
+            trade_name: input.trade_name,
+            legal_form: input.legal_form,
+            address_line1: input.address_line1,
+            address_line2: input.address_line2,
+            postal_code: input.postal_code,
+            city: input.city,
+          },
+        );
+        await tx.technicianProfile.update({
+          where: { id: profile.id },
+          data: { bio: input.bio, phone: input.phone },
+          select: { id: true },
+        });
+      });
+    } catch (error) {
+      if (isUniqueViolation(error))
+        throw conflict('Ce SIRET est déjà utilisé', 'siret_taken');
+      throw error;
+    }
+    return this.getOwn(userId);
+  }
+
+  async addDocument(
+    userId: string,
+    input: UploadTechnicianDocumentDto,
+    upload: UploadedFileData | undefined,
+  ): Promise<TechnicianDocumentDto> {
+    const profile = await this.requireOwn(userId);
+    this.assertOrganizationActive(profile);
+    if (!DOCUMENT_UPLOAD_STATUSES.includes(profile.verificationStatus))
+      throw LOCKED();
+    const type = await this.documentTypes.getActiveByCode(input.document_type);
+    let expiresOn: Date | null = null;
+    if (input.expires_on) {
+      expiresOn = parseDate(input.expires_on, 'expires_on');
+      if (expiresOn < startOfToday())
+        throw new ApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'Ce justificatif est déjà expiré : déposer un justificatif en cours de validité',
+          'document_expired',
+        );
+    } else if (type.requiresExpiry) {
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Date d’expiration obligatoire pour ce justificatif (expires_on)',
+        'expiry_date_required',
+      );
+    }
+    const documentId = await this.prisma.client.$transaction(async (tx) => {
+      const file = await this.files.store(
+        tx,
+        profile.organizationId,
+        userId,
+        upload,
+      );
+      const created = await tx.technicianDocument.create({
+        data: {
+          organizationId: profile.organizationId,
+          technicianProfileId: profile.id,
+          documentTypeId: type.id,
+          fileId: file.id,
+          expiresOn,
+          createdById: userId,
+        },
+        select: { id: true },
+      });
+      return created.id;
+    });
+    const refreshed = await this.requireOwn(userId);
+    return this.documentDto(
+      refreshed,
+      refreshed.documents.find((document) => document.id === documentId)!,
+    );
+  }
+
+  /** Retire un justificatif déposé par erreur (pas un justificatif déjà accepté). */
+  async archiveDocument(
+    userId: string,
+    documentId: string,
+  ): Promise<TechnicianDocumentDto> {
+    const profile = await this.requireOwn(userId);
+    const document = this.ownDocument(profile, documentId);
+    if (!canArchive(document, profile))
+      throw conflict(
+        'Ce justificatif ne peut plus être retiré',
+        'document_locked',
+      );
+    await this.prisma.client.technicianDocument.update({
+      where: { id: documentId },
+      data: { archivedAt: new Date() },
+      select: { id: true },
+    });
+    const archived = { ...document, archivedAt: new Date() };
+    return toDocumentDto(archived, startOfToday(), []);
+  }
+
+  async downloadDocument(
+    userId: string,
+    documentId: string,
+  ): Promise<DownloadLinkDto> {
+    const profile = await this.requireOwn(userId);
+    const document = this.ownDocument(profile, documentId);
+    const link = await this.files.signedUrl(document.fileId);
+    return { url: link.url, expires_at: link.expiresAt.toISOString() };
+  }
+
+  /** Soumet le dossier à l'administration : complet (SIRET, justificatifs exigés) sinon 422 détaillé. */
+  async submit(userId: string): Promise<TechnicianProfileDto> {
+    const profile = await this.requireOwn(userId);
+    this.assertOrganizationActive(profile);
+    const to = nextStatus(profile.verificationStatus, 'submit');
+    const missing = missingRequirements(
+      profile,
+      await this.documentTypes.list(),
+      startOfToday(),
+    );
+    if (missing.length > 0) {
+      throw new UnprocessableEntityException({
+        detail: 'Dossier incomplet',
+        code: 'incomplete_profile',
+        errors: missing.map((item) => ({
+          field: item.field,
+          messages: [item.message],
+        })),
+      });
+    }
+    await this.prisma.client.$transaction(async (tx) => {
+      const { count } = await tx.technicianProfile.updateMany({
+        where: {
+          id: profile.id,
+          verificationStatus: profile.verificationStatus,
+        },
+        data: { verificationStatus: to, submittedAt: new Date() },
+      });
+      if (count !== 1)
+        throw conflict('Le dossier a changé entre-temps', 'invalid_transition');
+      await tx.technicianVerification.create({
+        data: {
+          organizationId: profile.organizationId,
+          technicianProfileId: profile.id,
+          fromStatus: profile.verificationStatus,
+          toStatus: to,
+          actorUserId: userId,
+        },
+        select: { id: true },
+      });
+    });
+    return this.getOwn(userId);
+  }
+
+  /** Profil accepté d'un compte, ou null : seul un technicien validé reçoit des demandes réelles (F14). */
+  async findAcceptedProfile(userId: string) {
+    return this.prisma.client.technicianProfile.findFirst({
+      where: { userId, verificationStatus: 'ACCEPTED' },
+      select: { id: true, organizationId: true, isAvailable: true },
+    });
+  }
+
+  // ------------------------------------------------------------------ interne
+
+  private findOwn(userId: string): Promise<ProfileRow | null> {
+    return this.prisma.client.technicianProfile.findUnique({
+      where: { userId },
+      include: PROFILE_INCLUDE,
+    });
+  }
+
+  private async requireOwn(userId: string): Promise<ProfileRow> {
+    const profile = await this.findOwn(userId);
+    if (!profile) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Aucun dossier technicien pour ce compte',
+        'technician_profile_not_found',
+      );
+    }
+    return profile;
+  }
+
+  private ownDocument(profile: ProfileRow, documentId: string): DocumentRow {
+    const document = profile.documents.find((item) => item.id === documentId);
+    if (!document) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Justificatif introuvable',
+        'technician_document_not_found',
+      );
+    }
+    return document;
+  }
+
+  private assertOrganizationActive(profile: ProfileRow): void {
+    if (profile.organization.status === 'SUSPENDED') {
+      throw new ApiException(
+        HttpStatus.FORBIDDEN,
+        'Cette organisation est suspendue',
+        'organization_suspended',
+      );
+    }
+  }
+
+  private documentDto(
+    profile: ProfileRow,
+    document: DocumentRow,
+  ): TechnicianDocumentDto {
+    return toDocumentDto(
+      document,
+      startOfToday(),
+      canArchive(document, profile) ? ['download', 'archive'] : ['download'],
+    );
+  }
+
+  private async toDto(profile: ProfileRow): Promise<TechnicianProfileDto> {
+    const missing = missingRequirements(
+      profile,
+      await this.documentTypes.list(),
+      startOfToday(),
+    );
+    const actions: string[] = [];
+    if (EDITABLE_STATUSES.includes(profile.verificationStatus))
+      actions.push('update');
+    if (DOCUMENT_UPLOAD_STATUSES.includes(profile.verificationStatus))
+      actions.push('upload_document');
+    if (
+      EDITABLE_STATUSES.includes(profile.verificationStatus) &&
+      missing.length === 0
+    )
+      actions.push('submit');
+    return {
+      id: profile.id,
+      user_id: profile.userId,
+      organization: toOrganizationDto(profile.organization),
+      bio: profile.bio,
+      phone: profile.phone,
+      verification_status: profile.verificationStatus,
+      submitted_at: profile.submittedAt?.toISOString() ?? null,
+      decided_at: profile.decidedAt?.toISOString() ?? null,
+      decision_reason: profile.decisionReason,
+      documents: profile.documents.map((document) =>
+        this.documentDto(profile, document),
+      ),
+      missing_requirements: missing,
+      allowed_actions: actions,
+      created_at: profile.createdAt.toISOString(),
+    };
+  }
+}
