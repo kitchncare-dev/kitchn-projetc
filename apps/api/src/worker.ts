@@ -11,8 +11,8 @@ import { WorkerModule } from './worker/worker.module.js';
  * que dans l'API). Un serveur minimal répond seulement à /health, pour Cloud Run.
  */
 async function bootstrap(): Promise<void> {
-  // Configuration exigée sur Cloud Run : on échoue au démarrage plutôt qu'en silence.
-  resolveMailConfig(process.env);
+  // Configuration exigée sur Cloud Run (clé SendGrid comprise) : on échoue au démarrage plutôt qu'en silence.
+  resolveMailConfig(process.env, true);
   resolveRedisOptions();
   const app = await NestFactory.createApplicationContext(WorkerModule);
   app.enableShutdownHooks();

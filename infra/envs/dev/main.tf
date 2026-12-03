@@ -15,6 +15,15 @@ provider "google" {
   region  = "europe-west9"
 }
 
+# F12 (ADR 0010) : à fournir au plan, jamais dans le dépôt (TF_VAR_sendgrid_api_key, TF_VAR_mail_from).
+variable "sendgrid_api_key" {
+  type      = string
+  sensitive = true
+}
+variable "mail_from" {
+  type = string
+}
+
 module "app" {
   source        = "../../modules/app"
   project_id    = "kitchn-dev-515310"
@@ -23,6 +32,8 @@ module "app" {
   db_tier       = "db-f1-micro"
   min_instances = 0
   max_instances = 3
+  sendgrid_api_key = var.sendgrid_api_key
+  mail_from        = var.mail_from
   # Étape 2 de l'ADR 0005 : base sans IP publique (appliqué le 2026-12-01)
   db_public_ip  = false
 }

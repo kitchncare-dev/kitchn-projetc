@@ -252,7 +252,7 @@ resource "google_cloud_run_v2_service" "my_api" {
           }
         }
       }
-      # File des e-mails (notifications.tf, ADR 0010) : l'API dépose, le worker envoie (désactivé tant que SendGrid n'est pas configuré)
+      # File des e-mails (notifications.tf, ADR 0010) : l'API dépose, le worker envoie par SendGrid
       env {
         name  = "REDIS_HOST"
         value = google_redis_instance.queues.host
@@ -273,6 +273,14 @@ resource "google_cloud_run_v2_service" "my_api" {
             version = "latest"
           }
         }
+      }
+      env {
+        name  = "MAIL_FROM"
+        value = var.mail_from
+      }
+      env {
+        name  = "MAIL_FROM_NAME"
+        value = var.mail_from_name
       }
       # Liens des e-mails vers le front
       env {

@@ -8,30 +8,21 @@ describe('resolveMailConfig', () => {
     WEB_APP_URL: 'https://app.kitchn.fr/',
   };
 
-  it('sur Cloud Run : adresse du front obligatoire ; sans clé, envoi désactivé ; avec clé, expéditeur obligatoire', () => {
+  it('sur Cloud Run : expéditeur et adresse du front obligatoires ; clé exigée par le worker seul', () => {
     expect(resolveMailConfig(cloud)).toMatchObject({
       sendgridApiKey: null,
-      onCloudRun: true,
       from: { email: 'no-reply@kitchn.fr', name: 'Kitchn' },
       webAppUrl: 'https://app.kitchn.fr',
     });
-    expect(
-      resolveMailConfig({ ENV: 'dev', WEB_APP_URL: 'https://app.kitchn.fr' }),
-    ).toMatchObject({ sendgridApiKey: null, onCloudRun: true });
-    expect(() => resolveMailConfig({ ENV: 'dev' })).toThrow(/WEB_APP_URL/);
-    expect(() =>
-      resolveMailConfig({
-        ENV: 'dev',
-        WEB_APP_URL: 'https://app.kitchn.fr',
-        SENDGRID_API_KEY: 'SG.k',
-      }),
-    ).toThrow(/MAIL_FROM/);
+    expect(() => resolveMailConfig(cloud, true)).toThrow(/SENDGRID_API_KEY/);
+    expect(() => resolveMailConfig({ ENV: 'dev' })).toThrow(
+      /MAIL_FROM, WEB_APP_URL/,
+    );
   });
 
   it('en local : valeurs par défaut, sans clé', () => {
     expect(resolveMailConfig({})).toMatchObject({
       sendgridApiKey: null,
-      onCloudRun: false,
       webAppUrl: 'http://localhost:3000',
     });
   });
