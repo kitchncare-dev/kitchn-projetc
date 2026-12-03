@@ -242,6 +242,16 @@ resource "google_cloud_run_v2_service" "my_api" {
           }
         }
       }
+      # Clé Google Maps Geocoding (geocoding.tf, ADR 0009) : sans elle, l'API refuse les zones des techniciens (503)
+      env {
+        name = "GOOGLE_MAPS_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.google_maps_api_key.secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
 
@@ -260,6 +270,8 @@ resource "google_cloud_run_v2_service" "my_api" {
     google_secret_manager_secret_iam_member.runtime_reads_mfa,
     google_secret_manager_secret_version.jwt_secret,
     google_secret_manager_secret_version.mfa_encryption_key,
+    google_secret_manager_secret_iam_member.runtime_reads_google_maps,
+    google_secret_manager_secret_version.google_maps_api_key,
     google_storage_bucket_iam_member.runtime_creates_files,
     google_storage_bucket_iam_member.runtime_reads_files,
     google_service_account_iam_member.runtime_signs_urls,
