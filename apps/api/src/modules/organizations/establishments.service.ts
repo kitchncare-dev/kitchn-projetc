@@ -1,10 +1,11 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
 import { type Page, type Paginated } from '../../core/pagination/pagination.js';
 import type { Establishment, Prisma } from '../../generated/prisma/client.js';
+import { Geocoder } from '../geocoding/geocoder.js';
 import type {
   CreateEstablishmentDto,
   UpdateEstablishmentDto,
@@ -37,9 +38,12 @@ function toData(
  */
 @Injectable()
 export class EstablishmentsService {
+  private readonly logger = new Logger(EstablishmentsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly geocoder: Geocoder,
   ) {}
 
   async create(
@@ -54,7 +58,7 @@ export class EstablishmentsService {
         'organization_not_customer',
       );
     }
-    return this.prisma.client.$transaction(async (tx) => {
+    const created = await this.prisma.client.$transaction(async (tx) => {
       const establishment = await tx.establishment.create({
         data: {
           organizationId: access.organization.id,
@@ -81,6 +85,8 @@ export class EstablishmentsService {
       }
       return establishment;
     });
+    await this.locate(created);
+    return created;
   }
 
   async list(
@@ -137,10 +143,49 @@ export class EstablishmentsService {
   ): Promise<Establishment> {
     const establishment = await this.get(id);
     if (establishment.archivedAt) throw this.archived();
-    return this.prisma.client.establishment.update({
+    const updated = await this.prisma.client.establishment.update({
       where: { id },
       data: toData(input),
     });
+    const addressChanged = (
+      [
+        'addressLine1',
+        'addressLine2',
+        'postalCode',
+        'city',
+        'countryCode',
+      ] as const
+    ).some((field) => updated[field] !== establishment[field]);
+    if (addressChanged) await this.locate(updated);
+    return updated;
+  }
+
+  /**
+   * Géocode l'adresse (F11, pour la recherche des techniciens, F14), sans bloquer la saisie : une adresse
+   * introuvable, hors de France ou un service indisponible laisse la position vide (à géocoder plus tard).
+   */
+  private async locate(establishment: Establishment): Promise<void> {
+    let point: { latitude: number; longitude: number } | null = null;
+    if (establishment.countryCode === 'FR') {
+      try {
+        point = await this.geocoder.geocode(establishment);
+      } catch (error) {
+        this.logger.warn(
+          `Établissement ${establishment.id} non géocodé : ${error instanceof Error ? error.message : 'erreur'}`,
+        );
+      }
+    }
+    if (point) {
+      await this.prisma.client.$executeRaw`
+        UPDATE app.establishments
+        SET location = app.ST_SetSRID(app.ST_MakePoint(${point.longitude}::float8, ${point.latitude}::float8), 4326)::app.geography,
+            geocoded_at = now()
+        WHERE id = ${establishment.id}::uuid`;
+    } else {
+      await this.prisma.client.$executeRaw`
+        UPDATE app.establishments SET location = NULL, geocoded_at = NULL
+        WHERE id = ${establishment.id}::uuid AND location IS NOT NULL`;
+    }
   }
 
   async archive(id: string): Promise<Establishment> {

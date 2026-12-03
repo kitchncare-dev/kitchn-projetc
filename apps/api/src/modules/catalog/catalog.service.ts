@@ -281,6 +281,41 @@ export class CatalogService {
     return this.typeDetail(id);
   }
 
+  /**
+   * Compétences d'un technicien (F11) : catégories et types proposés (actifs, dans une branche active).
+   * 422 avec la liste des identifiants inconnus ou plus proposés.
+   */
+  async assertSelectableSkillTargets(
+    categoryIds: readonly string[],
+    typeIds: readonly string[],
+  ): Promise<void> {
+    const categories = await this.listCategories();
+    const visible = this.visibleCategoryIds(categories);
+    const types =
+      typeIds.length === 0
+        ? []
+        : await this.prisma.client.equipmentType.findMany({
+            where: { id: { in: [...typeIds] } },
+            select: { id: true, isActive: true, categoryId: true },
+          });
+    const selectableTypes = new Set(
+      types
+        .filter((type) => type.isActive && visible.has(type.categoryId))
+        .map((type) => type.id),
+    );
+    const unknown = [
+      ...categoryIds.filter((id) => !visible.has(id)),
+      ...typeIds.filter((id) => !selectableTypes.has(id)),
+    ];
+    if (unknown.length > 0) {
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        `Catégorie ou type d’équipement inconnu ou plus proposé : ${unknown.join(', ')}`,
+        'unknown_skill',
+      );
+    }
+  }
+
   /** Une catégorie et toutes ses sous-catégories (filtre « catégorie » des équipements, F08) ; 404 si inconnue. */
   async categoryWithDescendants(categoryId: string): Promise<string[]> {
     const categories = await this.listCategories();

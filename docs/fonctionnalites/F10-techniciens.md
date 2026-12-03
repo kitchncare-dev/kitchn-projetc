@@ -3,7 +3,7 @@
 - **Statut** : faite pour les **indépendants** (API ; écrans à faire). Sociétés de réparation et leurs techniciens : modèle prêt, à faire.
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-03)
 - **Dépend de** : F04 (organisations), F05 (audit), F06 (back-office), F08 (stockage des fichiers, ADR 0008)
-- **Utilisée par / prévue pour** : F11 (compétences, zones, disponibilité), F14 (seuls les techniciens acceptés reçoivent des demandes), F16 (interventions), F23 (avis)
+- **Utilisée par / prévue pour** : F11 (compétences, zones, disponibilité : faite, `F11-competences-zones-disponibilites.md`), F14 (seuls les techniciens acceptés reçoivent des demandes), F16 (interventions), F23 (avis)
 
 ## Objectif
 Un technicien s'inscrit, complète son dossier professionnel (entreprise, SIRET, justificatifs) et le soumet ; l'administration l'instruit et l'accepte, le refuse ou demande un complément. Un technicien non validé ne reçoit pas de demandes réelles.
@@ -84,7 +84,7 @@ Colonne `organizations.technician_structure` ; tables `technician_profiles`, `te
 - [ ] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
-- F11 : compétences (Chaud / Froid, catégories), zones, disponibilité (`technician_profiles.is_available` existe déjà, sans effet tant que le profil n'est pas accepté).
+- F11 : **faite** (`F11-competences-zones-disponibilites.md`) ; `is_available` se règle par `PUT /v1/me/technician-profile/availability`.
 - F14 : ne proposer une demande qu'à un profil pouvant opérer (`findOperatingProfile`), disponible, compétent et dans la zone.
 - F12 : envoyer l'alerte « justificatif bientôt expiré » (J-21) et l'avis de blocage, par une tâche quotidienne.
 - Sociétés : `POST /v1/organizations/{id}/technician-profiles` (ajout d'un technicien par la société), permissions de supervision, justificatifs de société ou personnels.

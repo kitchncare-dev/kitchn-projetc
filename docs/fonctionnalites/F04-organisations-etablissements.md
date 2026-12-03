@@ -67,4 +67,4 @@ Aucun dans cette PR.
 - F05 : écrire dans `audit_logs` les invitations, changements de rôle et retraits.
 - F06 : `organizations.status = SUSPENDED` bloque déjà les écritures ; routes `/v1/admin/organizations/*`.
 - F08 : les bibliothèques sont rattachées à un établissement ; réutiliser `@RequireOrganizationPermission(…, 'establishment')` ou une source « bibliothèque ».
-- F11 : géocodage des établissements (`location`, PostGIS).
+- F11 : géocodage des établissements (`location`, PostGIS) : **fait** (à la création et au changement d'adresse, sans bloquer la saisie ; ADR 0009).

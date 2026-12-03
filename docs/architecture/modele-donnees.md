@@ -110,7 +110,7 @@ Toutes ces tables : droits `app_runtime` `SELECT, INSERT, UPDATE` (retraits et a
 `id`, `organization_id`, `email` (`citext`, unique avec `organization_id` : une ligne réutilisée si l'adresse est réinvitée), `role_id`, `status` (enum `invitation_status` : `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED` ; `CHECK` : `PENDING` ⇔ `responded_at` vide), `invited_by` → `users`, `expires_at` (14 jours), `responded_at`, `created_at`, `updated_at`.
 
 #### `establishments`
-`id`, `organization_id` → `organizations` (indexée), `name`, `address_line1`, `address_line2`, `postal_code`, `city`, `country_code` (`CHECK`), `contact_name`, `contact_phone`, `access_instructions`, `archived_at`, `created_at`, `updated_at`. **Prévu pour F11/F13** : `location geography(Point, 4326)` nullable, ajouté avec PostGIS.
+`id`, `organization_id` → `organizations` (indexée), `name`, `address_line1`, `address_line2`, `postal_code`, `city`, `country_code` (`CHECK`), `contact_name`, `contact_phone`, `access_instructions`, `location` (`geography(Point, 4326)`, nullable, index GiST ; F11), `geocoded_at` (F11), `archived_at`, `created_at`, `updated_at`. La position est géocodée à la création et au changement d'adresse, sans bloquer la saisie (vide si introuvable).
 
 #### `establishment_memberships`
 Clé primaire (`establishment_id`, `user_id`), `granted_by`, `revoked_at`, `created_at`, `updated_at`. Accès d'un membre sans `establishment.access_all` à un établissement précis. Retirer un membre de l'organisation retire ses accès aux établissements.
@@ -227,6 +227,23 @@ Déclencheur `equipment_history_entries_guard` : une entrée ne se réécrit pas
 
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` (profils, types, justificatifs), `SELECT, INSERT` (historique) ; jamais de `DELETE`. **RLS** : membres de l'organisation ; lecture par l'administration (`admin:technician.read` ou `.verify`) des dossiers, justificatifs, historiques, organisations techniciennes et fichiers de justificatifs ; décisions (`admin:technician.verify`).
 
+### F11 (migration `f11_technician_coverage`) — extension `postgis` dans le schéma `app`
+Colonnes `establishments.location` et `establishments.geocoded_at` (voir F04). Géocodage : ADR `decisions/0009-geocodage-google-maps.md`.
+
+#### `technician_skills`
+`id`, `organization_id`, `technician_profile_id` (clé composite → `technician_profiles`), `category_id` → `equipment_categories` **ou** `equipment_type_id` → `equipment_types` (`CHECK` : exactement un), `removed_at` (retrait logique), `created_at`, `updated_at`. Uniques (`technician_profile_id`, `category_id`) et (`technician_profile_id`, `equipment_type_id`).
+
+#### `technician_service_areas` (une par profil)
+Clé primaire `technician_profile_id` (clé composite → `technician_profiles`), `organization_id`, `address_line1`, `address_line2`, `postal_code`, `city`, `country_code` (`CHECK` : `FR`, R13), `department_code` (déduit du code postal), `location` (`geography(Point, 4326)`, index GiST), `radius_km` (`CHECK` 1 à 200), `department_codes` (`varchar(3)[]`, départements couverts en entier ; `CHECK` : métropole), `geocoded_at`, `created_at`, `updated_at`.
+
+#### `technician_availability` (une par profil)
+Clé primaire `technician_profile_id` (clé composite), `organization_id`, `weekly_hours` (`jsonb`, tableau de `{ weekday, start, end }` en heure de Paris ; vide = pas d'horaires fixes), `created_at`, `updated_at`. L'interrupteur reste `technician_profiles.is_available`.
+
+#### `technician_calendar_blocks`
+`id`, `organization_id`, `technician_profile_id` (clé composite), `kind` (enum `technician_calendar_block_kind` : `TIME_OFF` ; les réservations de F18 / F21 s'ajouteront), `starts_at`, `ends_at` (`CHECK` : fin après début), `reason`, `created_by` → `users`, `cancelled_at` (annulation logique), `created_at`, `updated_at`.
+
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les 4 tables, jamais de `DELETE`. **RLS** : membres de l'organisation ; lecture par l'administration (`admin:technician.read` ou `.verify`). Fonction `app.find_technician_candidates(location, department_code, equipment_type_id, category_id, at)` (`SECURITY DEFINER`, exécutable par `app_runtime`) : recherche des techniciens compatibles pour F14, ne renvoie que des identifiants et une distance.
+
 ## Tables prévues
 
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
@@ -272,10 +289,10 @@ Restent prévus :
 - `library_members` (F19) : partage ; `library_id`, `user_id` ou `organization_id`, `role` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`).
 - `equipment_units` : **abandonnée** (R12 : une fiche = une machine physique).
 
-### Techniciens (F10 — **créées**, voir « Tables actuelles » ; F11)
-- `skills` (référentiel) et `technician_skills`.
-- `technician_zones` : `area geography(Polygon, 4326)` ou centre + `radius_km`.
-- `technician_availability`, `technician_calendar_blocks` (F11, F21).
+### Techniciens (F10, F11 — **créées**, voir « Tables actuelles »)
+- Compétences : pas de référentiel `skills` séparé, les compétences renvoient au catalogue (F07).
+- Zones dessinées (`geography(Polygon, 4326)`) : écartées pour l'instant (rayon + départements, décision du 2026-12-03).
+- `technician_calendar_blocks` : réservations des interventions planifiées (F18, F21) à ajouter (nouveau `kind`).
 - Sociétés de réparation (`technician_structure = COMPANY`) : plusieurs `technician_profiles` dans la même organisation ; à préciser : justificatifs de société ou personnels, supervision.
 
 ### Demandes, diffusion, devis, interventions (F13 à F16, F18)

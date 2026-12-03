@@ -56,7 +56,7 @@ Un ADR est écrit **avant** la fonctionnalité qui en a besoin ; un agent ne cho
 | Workers BullMQ | F12, F14 | Service Cloud Run séparé, CPU toujours alloué, `min_instances = 1` | Ou worker pool Cloud Run |
 | Socket.IO | F14 | Sur `my-api` avec affinité de session + adaptateur Redis | Limite de durée des connexions Cloud Run (60 min) |
 | Stockage de fichiers | F08, F09, F10 | **Cloud Storage**, bucket privé, URLs signées courtes (décidé : `0008-stockage-fichiers-cloud-storage.md`) | Antivirus |
-| Cartographie | F11, F14 | — | Fournisseur (coût, couverture, conditions) |
+| Cartographie | F11, F14 | **Google Maps Geocoding** + PostGIS (décidé : `0009-geocodage-google-maps.md`) | Fond de carte, temps de trajet (F14) |
 | Email / SMS / push | F02, F12 | — | Fournisseurs |
 | Paiement | F17 | Stripe Connect à étudier | Modèle économique (`../../fonctionnalites/regles-a-valider.md`) |
 | Observabilité | avant la prod | Cloud Logging (logs JSON) + Sentry | Sentry ou Error Reporting seul |
