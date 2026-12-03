@@ -126,3 +126,125 @@ def test_unconfigured_owner_only_gives_id(calls, monkeypatch, value):
     post(message("bonjour", user=5555))
     assert calls["github"] == []
     assert "5555" in sent_texts(calls)[0]
+
+
+# ---------------------------------------------------------------------------
+# Interrupteur de l'environnement dev
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def cloud(calls, monkeypatch):
+    """Faux Google Cloud : garde l'état des services et de la base, enregistre les appels."""
+    state = {
+        "my-api": {"name": "my-api", "ingress": "INGRESS_TRAFFIC_ALL", "template": {}},
+        "my-web-app": {"name": "my-web-app", "ingress": "INGRESS_TRAFFIC_ALL", "template": {}},
+        "my-api-worker": {
+            "name": "my-api-worker",
+            "ingress": "INGRESS_TRAFFIC_INTERNAL_ONLY",
+            "template": {"scaling": {"minInstanceCount": 1, "maxInstanceCount": 1}},
+        },
+        "sql": {"state": "RUNNABLE", "settings": {"activationPolicy": "ALWAYS"}},
+        "calls": [],
+        "refuse": set(),
+    }
+
+    def fake_gcp(method, url, payload=None):
+        state["calls"].append((method, url, payload))
+        key = "sql" if "sqladmin" in url else url.rsplit("/", 1)[1]
+        if key in state["refuse"]:
+            return FakeResponse(403)
+        if method == "GET":
+            return FakeResponse(200, state[key])
+        if key == "sql":
+            state["sql"]["settings"].update(payload["settings"])
+        else:
+            state[key] = payload
+        return FakeResponse(200, {"name": "operations/1"})
+
+    monkeypatch.setattr(main, "gcp", fake_gcp)
+    monkeypatch.setenv("GCP_PROJECT_ID", "kitchn-dev")
+    monkeypatch.setenv("GCP_REGION", "europe-west9")
+    monkeypatch.setenv("SQL_INSTANCE", "monapp-dev-db")
+    return state
+
+
+def press(data, user=OWNER):
+    return post({"callback_query": {"id": "cb", "from": {"id": user}, "data": data,
+                                    "message": {"chat": {"id": user}}}})
+
+
+def test_shutdown_asks_confirmation_first(cloud, calls):
+    post(message("/shutdown"))
+    assert cloud["calls"] == []
+    payload = [p for m, p in calls["telegram"] if m == "sendMessage"][0]
+    assert payload["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "power:off"
+    press("power:cancel")
+    assert cloud["calls"] == []
+    assert "annulé" in sent_texts(calls)[-1]
+
+
+def test_shutdown_closes_access_stops_worker_and_database(cloud, calls):
+    press("power:off")
+    assert cloud["my-api"]["ingress"] == "INGRESS_TRAFFIC_INTERNAL_ONLY"
+    assert cloud["my-web-app"]["ingress"] == "INGRESS_TRAFFIC_INTERNAL_ONLY"
+    assert cloud["my-api-worker"]["template"]["scaling"] == {"minInstanceCount": 0, "maxInstanceCount": 1}
+    assert cloud["sql"]["settings"]["activationPolicy"] == "NEVER"
+    # L'accès public est coupé avant le reste
+    patches = [url.rsplit("/", 1)[1] for method, url, _ in cloud["calls"] if method == "PATCH"]
+    assert patches == ["my-api", "my-web-app", "my-api-worker", "monapp-dev-db"]
+    assert "éteint" in sent_texts(calls)[-1]
+
+
+def test_start_all_reopens_everything_database_first(cloud, calls):
+    press("power:off")
+    cloud["calls"].clear()
+    post(message("/start_all"))
+    assert cloud["sql"]["settings"]["activationPolicy"] == "ALWAYS"
+    assert cloud["my-api-worker"]["template"]["scaling"]["minInstanceCount"] == 1
+    assert cloud["my-api"]["ingress"] == "INGRESS_TRAFFIC_ALL"
+    assert cloud["my-web-app"]["ingress"] == "INGRESS_TRAFFIC_ALL"
+    patches = [url.rsplit("/", 1)[1] for method, url, _ in cloud["calls"] if method == "PATCH"]
+    assert patches == ["monapp-dev-db", "my-api-worker", "my-api", "my-web-app"]
+
+
+@pytest.mark.parametrize("text", ["/start-all", "/startall", "/start_all@kitchn_bot"])
+def test_start_all_variants_are_not_help(cloud, calls, text):
+    post(message(text))
+    assert any(method == "PATCH" for method, _, _ in cloud["calls"])
+    assert "rallumage" in sent_texts(calls)[-1]
+
+
+def test_status_reports_each_part(cloud, calls):
+    post(message("/etat"))
+    text = sent_texts(calls)[-1]
+    assert "🟢 my-api : accessible" in text
+    assert "🟢 my-api-worker : 1 instance(s) minimum" in text
+    assert "🟢 base : RUNNABLE" in text
+    assert not any(method == "PATCH" for method, _, _ in cloud["calls"])
+
+
+def test_partial_failure_is_reported(cloud, calls):
+    cloud["refuse"].add("my-web-app")
+    press("power:off")
+    text = sent_texts(calls)[-1]
+    assert text.startswith("⚠️ Arrêt incomplet")
+    assert "⛔ my-web-app" in text
+    # Le reste est quand même éteint
+    assert cloud["sql"]["settings"]["activationPolicy"] == "NEVER"
+
+
+def test_power_commands_ignored_for_stranger(cloud, calls):
+    press("power:off", user=9999)
+    post(message("/start_all", user=9999))
+    assert cloud["calls"] == []
+
+
+def test_power_not_configured(cloud, calls, monkeypatch):
+    monkeypatch.delenv("SQL_INSTANCE")
+    press("power:off")
+    assert cloud["calls"] == []
+    assert "non configuré" in sent_texts(calls)[-1]
+
+
+def test_start_still_shows_help(calls):
+    post(message("/start"))
+    assert "Envoie-moi une tâche" in sent_texts(calls)[0]

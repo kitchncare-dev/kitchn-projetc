@@ -3,12 +3,15 @@
 Reçoit les messages du bot Telegram (webhook) et les transforme en actions sur les issues GitHub :
 - un message texte crée une issue (sans label) et propose un bouton « Lancer l'agent » ;
 - le bouton pose le label « ai-dev », ce qui lance le workflow agent-dev ;
-- /r <n°> <texte>, ou une réponse à une notification qui contient « #<n°> », ajoute un commentaire.
+- /r <n°> <texte>, ou une réponse à une notification qui contient « #<n°> », ajoute un commentaire ;
+- /shutdown, /start_all, /etat : éteint, rallume ou décrit l'environnement dev (voir « Interrupteur »).
 
 Sécurité :
 - Telegram signe chaque appel avec un jeton secret (en-tête X-Telegram-Bot-Api-Secret-Token) ;
 - seul l'identifiant Telegram du propriétaire est accepté, tout le reste est ignoré ;
 - le jeton GitHub n'a que les droits « Issues » sur ce dépôt ;
+- l'interrupteur utilise l'identité Cloud Run du bridge (serveur de métadonnées), avec des droits limités aux
+  services my-api, my-web-app, my-api-worker et à l'arrêt / démarrage de la base (infra/modules/telegram-bridge) ;
 - les secrets viennent de Secret Manager (variables d'environnement Cloud Run), jamais du code.
 """
 
@@ -32,7 +35,11 @@ HELP_TEXT = (
     "Je crée l'issue, puis tu cliques sur « 🚀 Lancer l'agent ».\n\n"
     "Autres commandes :\n"
     "• /r <n°> <texte> : répondre dans l'issue n° (par exemple aux questions de l'orchestrateur)\n"
-    "• répondre à une de mes notifications : ajoute ton texte en commentaire de l'issue concernée\n"
+    "• répondre à une de mes notifications : ajoute ton texte en commentaire de l'issue concernée\n\n"
+    "Environnement dev :\n"
+    "• /shutdown : tout éteindre (accès public coupé, worker arrêté, base arrêtée), après confirmation\n"
+    "• /start_all : tout rallumer (la base met 2 à 5 minutes)\n"
+    "• /etat : allumé ou éteint\n\n"
     "• /aide : ce message"
 )
 
@@ -78,6 +85,27 @@ def github(method: str, path: str, payload: dict | None = None) -> httpx.Respons
     )
     if response.status_code >= 400 and response.status_code != 404:
         log.error("GitHub %s %s : HTTP %s", method, path, response.status_code)
+    return response
+
+
+def metadata_token() -> str:
+    """Jeton d'accès Google du compte de service du bridge (serveur de métadonnées de Cloud Run)."""
+    response = httpx.get(
+        "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        headers={"Metadata-Flavor": "Google"},
+        timeout=5,
+    )
+    response.raise_for_status()
+    return response.json()["access_token"]
+
+
+def gcp(method: str, url: str, payload: dict | None = None) -> httpx.Response:
+    """Appel d'une API Google Cloud (Cloud Run, Cloud SQL Admin) avec l'identité du bridge."""
+    response = httpx.request(
+        method, url, json=payload, headers={"Authorization": f"Bearer {metadata_token()}"}, timeout=15
+    )
+    if response.status_code >= 400:
+        log.error("Google Cloud %s %s : HTTP %s", method, url.split("?")[0], response.status_code)
     return response
 
 
@@ -147,6 +175,168 @@ def comment_issue(chat_id: int, number: int, text: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Interrupteur de l'environnement dev (/shutdown, /start_all, /etat)
+# Éteint :
+# - my-api et my-web-app n'acceptent plus que le trafic interne : Internet reçoit une erreur, aucune
+#   instance ne démarre (sans requête, Cloud Run descend à 0) ;
+# - my-api-worker passe à 0 instance minimum (il n'a déjà que le trafic interne) ;
+# - la base Cloud SQL est arrêtée (activation NEVER : seul le stockage reste facturé).
+# Redis (Memorystore) ne s'arrête pas (seulement supprimable) : il reste allumé, sur le réseau privé.
+# Terraform ignore ces réglages (lifecycle) et deploy.yml refuse de déployer un environnement éteint.
+# ---------------------------------------------------------------------------
+INGRESS_OPEN = "INGRESS_TRAFFIC_ALL"
+INGRESS_CLOSED = "INGRESS_TRAFFIC_INTERNAL_ONLY"
+
+
+def run_service_url(name: str) -> str:
+    return (
+        f"https://run.googleapis.com/v2/projects/{setting('GCP_PROJECT_ID')}"
+        f"/locations/{setting('GCP_REGION')}/services/{name}"
+    )
+
+
+def sql_instance_url() -> str:
+    return (
+        f"https://sqladmin.googleapis.com/v1/projects/{setting('GCP_PROJECT_ID')}"
+        f"/instances/{setting('SQL_INSTANCE')}"
+    )
+
+
+def public_services() -> list[str]:
+    return [setting("API_SERVICE") or "my-api", setting("WEB_SERVICE") or "my-web-app"]
+
+
+def worker_service() -> str:
+    return setting("WORKER_SERVICE") or "my-api-worker"
+
+
+def update_service(name: str, change) -> str:
+    """Lit le service, applique « change » et le réécrit (comme gcloud). Renvoie une ligne de compte rendu."""
+    url = run_service_url(name)
+    current = gcp("GET", url)
+    if current.status_code != 200:
+        return f"⛔ {name} : lecture impossible (HTTP {current.status_code})"
+    service = current.json()
+    change(service)
+    response = gcp("PATCH", url, service)
+    if response.status_code != 200:
+        return f"⛔ {name} : modification refusée (HTTP {response.status_code})"
+    return f"✅ {name}"
+
+
+def set_ingress(value: str):
+    def change(service: dict) -> None:
+        service["ingress"] = value
+
+    return change
+
+
+def set_min_instances(count: int):
+    def change(service: dict) -> None:
+        service.setdefault("template", {}).setdefault("scaling", {})["minInstanceCount"] = count
+
+    return change
+
+
+def set_database(policy: str) -> str:
+    instance = setting("SQL_INSTANCE")
+    response = gcp("PATCH", sql_instance_url(), {"settings": {"activationPolicy": policy}})
+    if response.status_code != 200:
+        return f"⛔ base {instance} : refusé (HTTP {response.status_code})"
+    return f"✅ base {instance}"
+
+
+def power_configured() -> bool:
+    return all(setting(name) for name in ("GCP_PROJECT_ID", "GCP_REGION", "SQL_INSTANCE"))
+
+
+NOT_CONFIGURED = "⛔ Interrupteur non configuré (GCP_PROJECT_ID, GCP_REGION, SQL_INSTANCE : Terraform du bridge)."
+
+
+def shutdown(chat_id: int) -> None:
+    if not power_configured():
+        send(chat_id, NOT_CONFIGURED)
+        return
+    # D'abord fermer l'accès public, puis arrêter ce qui tourne derrière
+    lines = [update_service(name, set_ingress(INGRESS_CLOSED)) for name in public_services()]
+    lines.append(update_service(worker_service(), set_min_instances(0)))
+    lines.append(set_database("NEVER"))
+    ok = all(line.startswith("✅") for line in lines)
+    title = "🌙 Environnement dev éteint." if ok else "⚠️ Arrêt incomplet :"
+    send(
+        chat_id,
+        f"{title}\n" + "\n".join(lines) + "\n\nRedis reste allumé (privé). /start_all pour tout rallumer.",
+    )
+
+
+def start_all(chat_id: int) -> None:
+    if not power_configured():
+        send(chat_id, NOT_CONFIGURED)
+        return
+    # D'abord la base (la plus longue à démarrer) et le worker, puis l'accès public
+    lines = [set_database("ALWAYS"), update_service(worker_service(), set_min_instances(1))]
+    lines += [update_service(name, set_ingress(INGRESS_OPEN)) for name in public_services()]
+    ok = all(line.startswith("✅") for line in lines)
+    title = "☀️ Environnement dev en cours de rallumage." if ok else "⚠️ Rallumage incomplet :"
+    send(
+        chat_id,
+        f"{title}\n" + "\n".join(lines) + "\n\nLa base met 2 à 5 minutes à redémarrer : /etat pour suivre.",
+    )
+
+
+def status(chat_id: int) -> None:
+    if not power_configured():
+        send(chat_id, NOT_CONFIGURED)
+        return
+    lines = []
+    for name in public_services():
+        response = gcp("GET", run_service_url(name))
+        if response.status_code != 200:
+            lines.append(f"❔ {name} : HTTP {response.status_code}")
+            continue
+        open_ = response.json().get("ingress", INGRESS_OPEN) == INGRESS_OPEN
+        lines.append(f"{'🟢' if open_ else '🔴'} {name} : {'accessible' if open_ else 'fermé'}")
+    response = gcp("GET", run_service_url(worker_service()))
+    if response.status_code == 200:
+        count = ((response.json().get("template") or {}).get("scaling") or {}).get("minInstanceCount", 0)
+        lines.append(f"{'🟢' if count else '🔴'} {worker_service()} : {count} instance(s) minimum")
+    else:
+        lines.append(f"❔ {worker_service()} : HTTP {response.status_code}")
+    response = gcp("GET", sql_instance_url())
+    if response.status_code == 200:
+        instance = response.json()
+        policy = (instance.get("settings") or {}).get("activationPolicy", "?")
+        running = policy == "ALWAYS" and instance.get("state") == "RUNNABLE"
+        lines.append(
+            f"{'🟢' if running else '🔴'} base : {instance.get('state', '?')} (activation {policy})"
+        )
+    else:
+        lines.append(f"❔ base : HTTP {response.status_code}")
+    send(chat_id, "État de l'environnement dev :\n" + "\n".join(lines))
+
+
+def confirm_shutdown(chat_id: int) -> None:
+    send(
+        chat_id,
+        "Éteindre l'environnement dev ? L'application ne sera plus accessible et la base sera arrêtée.",
+        [[
+            {"text": "🌙 Oui, tout éteindre", "callback_data": "power:off"},
+            {"text": "Annuler", "callback_data": "power:cancel"},
+        ]],
+    )
+
+
+POWER_COMMANDS = {
+    "/shutdown": confirm_shutdown,
+    "/start_all": start_all,
+    "/startall": start_all,
+    "/start-all": start_all,  # Telegram ne reconnaît pas le tiret comme commande, mais le texte arrive tel quel
+    "/etat": status,
+    "/status": status,
+}
+
+
+# ---------------------------------------------------------------------------
 # Traitement des messages Telegram
 # ---------------------------------------------------------------------------
 ISSUE_REF = re.compile(r"#(\d+)")
@@ -158,6 +348,12 @@ def handle_message(message: dict) -> None:
     text = (message.get("text") or "").strip()
     if not text:
         send(chat_id, "Je ne comprends que les messages texte.")
+        return
+
+    # Avant /start : « /start_all » commence aussi par « /start »
+    command = text.split()[0].split("@")[0].lower()
+    if command in POWER_COMMANDS:
+        POWER_COMMANDS[command](chat_id)
         return
 
     if text.startswith(("/start", "/aide", "/help")):
@@ -189,6 +385,10 @@ def handle_callback(callback: dict) -> None:
     action, _, value = (callback.get("data") or "").partition(":")
     if action == "launch" and value.isdigit():
         launch_agent(chat_id, int(value))
+    elif action == "power" and value == "off":
+        shutdown(chat_id)
+    elif action == "power" and value == "cancel":
+        send(chat_id, "Arrêt annulé : rien n'a changé.")
 
 
 def sender_id(update: dict) -> int | None:

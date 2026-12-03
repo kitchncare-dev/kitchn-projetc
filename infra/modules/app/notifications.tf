@@ -165,10 +165,11 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
     }
   }
 
-  # Important : Terraform ne doit pas écraser l'image déployée par le CI
+  # Image déployée par le CI ; instances minimum (0 / 1) changées par l'interrupteur du bot Telegram
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
+      template[0].scaling[0].min_instance_count,
       client,
       client_version,
     ]

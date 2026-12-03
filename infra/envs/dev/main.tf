@@ -46,6 +46,9 @@ module "telegram_bridge" {
   region          = "europe-west9"
   github_repo     = "kitchncare-dev/kitchn-projetc"
   deploy_sa_email = module.github_deploy.deploy_service_account
+  # Interrupteur /shutdown, /start_all
+  sql_instance_name          = module.app.db_instance_name
+  app_service_account_emails = [module.app.runtime_sa_email, module.app.web_runtime_sa_email]
 }
 
 output "wif_provider" {
