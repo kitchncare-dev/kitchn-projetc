@@ -56,6 +56,9 @@ test-results/
 # Fichiers générés (ne jamais les commiter)
 # Les agents complètent cette liste quand une nouvelle technologie produit d'autres fichiers.
 # ---------------------------------------------
+# Redis lancé en local (sauvegarde de la base de test)
+dump.rdb
+
 # Python
 __pycache__/
 *.py[cod]
