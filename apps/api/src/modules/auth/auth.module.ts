@@ -13,9 +13,11 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { MfaController } from './mfa.controller.js';
 import { MfaService } from './mfa.service.js';
+import { MailModule } from '../mail/mail.module.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import {
+  MailPasswordResetNotifier,
   PasswordResetNotifier,
-  UnconfiguredPasswordResetNotifier,
 } from './password-reset.notifier.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { PasswordService } from './password.service.js';
@@ -26,6 +28,7 @@ import { TokenService } from './token.service.js';
     AuditModule,
     UsersModule,
     LegalModule,
+    MailModule,
     PermissionsModule,
     JwtModule.registerAsync({
       useFactory: () => ({
@@ -41,11 +44,9 @@ import { TokenService } from './token.service.js';
     MfaService,
     PasswordService,
     PasswordResetService,
-    // Remplacé par l'implémentation e-mail quand le fournisseur sera choisi (ADR)
-    {
-      provide: PasswordResetNotifier,
-      useClass: UnconfiguredPasswordResetNotifier,
-    },
+    EmailVerificationService,
+    // Lien de réinitialisation envoyé par e-mail (F12, ADR 0010)
+    { provide: PasswordResetNotifier, useClass: MailPasswordResetNotifier },
     TokenService,
     AuthThrottlerGuard,
     // Garde globale : toute route de l'application exige une session, sauf @Public().

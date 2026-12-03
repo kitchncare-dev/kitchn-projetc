@@ -29,3 +29,11 @@ output "db_runtime_iam_user" {
 output "files_bucket" {
   value = google_storage_bucket.files.name
 }
+
+output "redis_host" {
+  value = google_redis_instance.queues.host
+}
+
+output "web_app_url_for_emails" {
+  value = local.web_app_url
+}

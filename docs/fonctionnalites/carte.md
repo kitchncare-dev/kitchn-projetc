@@ -10,7 +10,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 |---|---|---|---|---|---|---|
 | F00 | Socle technique (routes de santé, déploiement, version) | P0 | faite | — | toutes | `F00-socle.md` |
 | F01 | Socle NestJS : remplace l'API de test FastAPI (`/health`, `/version`, `core/`, format d'erreur, pagination, Prisma, connexion IAM privée, rôle `app_runtime`) | P0 | faite | F00 | toutes les suivantes | `F01-socle-nestjs.md` |
-| F02 | Comptes et authentification (inscription, connexion, sessions, vérification email, mot de passe, CGU) | P0 | en cours | F01 | F03, F04, F06 et toutes les routes protégées | `F02-comptes-authentification.md` |
+| F02 | Comptes et authentification (inscription, connexion, sessions, vérification email, mot de passe, CGU) | P0 | faite (API ; écrans à faire) | F01 | F03, F04, F06 et toutes les routes protégées | `F02-comptes-authentification.md` |
 | F03 | Rôles, permissions et contrôle de périmètre | P0 | en cours | F02 | toutes les routes métier | `F03-roles-permissions.md` |
 | F04 | Organisations, établissements et membres | P0 | faite | F03 | F05, F06, F08, F10, F13 | `F04-organisations-etablissements.md` |
 | F05 | Journal d'audit | P0 | faite | F04 | F06, F10, F14, F15, F17, F24 | `F05-journal-audit.md` |
@@ -20,7 +20,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F09 | Historique technique des équipements (pannes, réparations, entretiens déclarés ; vérifiés avec F16) | P1 | faite (API ; écrans à faire) | F08 | F10, F16, F20 | `F09-historique-technique.md` |
 | F10 | Inscription et validation des techniciens (indépendants ; sociétés à venir) | P1 | faite (API, indépendants ; écrans à faire) | F04, F05, F08 | F11, F14 | `F10-techniciens.md` |
 | F11 | Compétences, zones et disponibilités des techniciens (PostGIS) | P1 | faite (API ; écrans et clé Google Maps à faire) | F07, F10 | F14, F18, F21 | `F11-competences-zones-disponibilites.md` |
-| F12 | Notifications essentielles (centre interne + email) | P1 | prévue | F02 | F13 à F17 | à rédiger |
+| F12 | Notifications essentielles (centre interne + email) | P1 | faite (API ; écrans et Terraform à faire ; envoi des e-mails désactivé en attendant le domaine) | F02 | F13 à F17 | `F12-notifications.md` |
 | F13 | Demande d'intervention immédiate et tarification du déplacement | P1 | prévue | F08, F12 | F14, F15, F16, F18 | à rédiger |
 | F14 | Matching, diffusion et choix du technicien | P1 | prévue | F11, F13 | F15, F16, F26 | à rédiger |
 | F15 | Diagnostic et devis (versions, acceptation, refus) | P1 | prévue | F14 | F16, F17, F18 | à rédiger |

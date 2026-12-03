@@ -16,3 +16,21 @@ variable "db_public_ip" {
   type    = bool
   default = true
 }
+
+# ---------------- Notifications et e-mails (F12, ADR 0010) ----------------
+
+# Adresse publique du front pour les liens des e-mails ; vide = URL Cloud Run de my-web-app.
+variable "web_app_url" {
+  type    = string
+  default = ""
+}
+
+variable "redis_tier" {
+  type    = string
+  default = "BASIC"
+}
+
+variable "redis_memory_size_gb" {
+  type    = number
+  default = 1
+}

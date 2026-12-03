@@ -1,6 +1,6 @@
 # F02 : Comptes et authentification
 
-- **Statut** : en cours (sessions, profil, documents légaux et réinitialisation du mot de passe faits ; reste l'envoi réel des e-mails et la vérification d'adresse, après le choix du fournisseur d'e-mail)
+- **Statut** : faite (API ; écrans à faire). E-mails préparés par F12 ; envoi réel par SendGrid quand le domaine sera disponible (ADR 0010).
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F01
 - **Utilisée par / prévue pour** : F03 (rôles, permissions), F04 (organisations et membres), F06 (suspension, MFA admin) et toutes les routes protégées
@@ -20,7 +20,8 @@ Un utilisateur crée son compte en acceptant les documents légaux en vigueur, s
 - **Limitation des tentatives** : 10 par minute (variable `AUTH_RATE_LIMIT`) par adresse e-mail visée sur l'inscription et la connexion, par utilisateur sur le changement de mot de passe ; compteurs en mémoire par instance (Redis plus tard). Pas de limitation par adresse IP tant que le BFF ne transmet pas l'adresse du client.
 - **Clé de signature** : variable `JWT_SECRET` (au moins 32 caractères, Secret Manager). Obligatoire sur Cloud Run (`ENV` = `dev` ou `prod`) : l'API refuse de démarrer sans elle.
 - **Réinitialisation du mot de passe (F02b)** : `POST /v1/auth/password-reset/request` répond toujours 202, que le compte existe ou non (pas d'énumération). Pour un compte actif, il crée un jeton aléatoire de 32 octets, valable **30 minutes**, à usage unique, stocké sous forme d'empreinte SHA-256 ; une nouvelle demande rend caducs les jetons précédents. `POST /v1/auth/password-reset/confirm` définit le nouveau mot de passe, consomme le jeton (`invalid_reset_token`, 400, sinon) et **ferme toutes les sessions** du compte.
-- **Envoi de l'e-mail** : passe par l'interface `PasswordResetNotifier` (`apps/api/src/modules/auth/password-reset.notifier.ts`). Tant qu'aucun fournisseur n'est choisi, l'implémentation par défaut n'envoie rien et le signale dans les journaux **sans jamais écrire le jeton**. Le module d'e-mail remplacera ce fournisseur dans `AuthModule`, sans toucher aux routes.
+- **Envoi de l'e-mail** : interface `PasswordResetNotifier`, implémentée par `MailPasswordResetNotifier` (F12) : lien `/reset-password?token=…` déposé dans la file des e-mails, envoyé par SendGrid (ADR 0010). Le jeton n'apparaît jamais dans les journaux.
+- **Vérification de l'adresse e-mail** (F12) : lien `/verify-email?token=…` envoyé à l'inscription et sur demande (`/v1/auth/email-verification/request`, 409 `email_already_verified`) ; jeton de 48 heures, usage unique, empreinte stockée avec l'adresse visée ; `/confirm` positionne `email_verified_at` (`invalid_verification_token`, 400). Détails : `F12-notifications.md`.
 - **Données personnelles** : l'adresse IP n'est pas enregistrée pour l'instant (elle serait celle du BFF) ; l'agent utilisateur est tronqué à 500 caractères.
 
 ## Données concernées
@@ -42,8 +43,8 @@ Droits de `app_runtime` : `SELECT, INSERT, UPDATE` sur `users` et `auth_sessions
 | PATCH | `/v1/me` | Modifier son profil | faite |
 | GET | `/v1/legal-documents/current` | Documents légaux en vigueur | faite |
 | POST | `/v1/me/legal-acceptances` | Accepter des documents légaux | faite |
-| POST | `/v1/auth/email-verification/request` et `/confirm` | Vérification de l'adresse e-mail | prévue (F02b) |
-| POST | `/v1/auth/password-reset/request` | Demander un lien de réinitialisation | faite (envoi de l'e-mail à brancher) |
+| POST | `/v1/auth/email-verification/request` et `/confirm` | Vérification de l'adresse e-mail | faite (F12) |
+| POST | `/v1/auth/password-reset/request` | Demander un lien de réinitialisation | faite (e-mail envoyé, F12) |
 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe avec le jeton | faite |
 
 ## Écrans
@@ -57,8 +58,8 @@ Aucun dans cette PR (les écrans de connexion et d'inscription viendront avec le
 - [x] `app_runtime` sans `DELETE` ni `TRUNCATE` sur les tables de F02 (test e2e).
 - [x] Secret `jwt-secret` et variable `JWT_SECRET` sur `my-api` (Terraform, ajoutés avec F06 lot 3).
 - [x] Réinitialisation du mot de passe : jeton haché, usage unique, 30 minutes, ancien jeton caduc, sessions fermées (tests e2e).
-- [ ] Envoi réel de l'e-mail de réinitialisation (implémentation de `PasswordResetNotifier`, après ADR du fournisseur d'e-mail).
-- [ ] Vérification de l'adresse e-mail (`email_verification_tokens`, même mécanisme).
+- [x] Envoi réel de l'e-mail de réinitialisation (`MailPasswordResetNotifier`, F12, ADR 0010).
+- [x] Vérification de l'adresse e-mail (`email_verification_tokens`, F12).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F03 ajoutera `@RequirePermission(...)` à côté de la garde d'authentification (contexte `AuthContext` : `userId`, `sessionId`), et `GET /v1/me` renverra les rôles.

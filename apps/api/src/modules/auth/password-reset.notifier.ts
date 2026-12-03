@@ -1,4 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { MailQueue } from '../mail/mail-queue.js';
+import { passwordResetEmail } from '../mail/mail-templates.js';
+import { MailSettings } from '../mail/mail.module.js';
 
 export interface PasswordResetRecipient {
   id: string;
@@ -7,9 +10,9 @@ export interface PasswordResetRecipient {
 }
 
 /**
- * Envoi du lien de réinitialisation du mot de passe. Contrat stable : le module d'e-mail (fournisseur à choisir
- * par ADR) fournira l'implémentation réelle en remplaçant ce fournisseur dans AuthModule.
- * Le jeton est un secret : il ne doit apparaître que dans l'e-mail, jamais dans un journal.
+ * Envoi du lien de réinitialisation du mot de passe. Implémentation : MailPasswordResetNotifier (F12, SendGrid
+ * par la file des e-mails, ADR 0010). Le jeton est un secret : il ne doit apparaître que dans l'e-mail, jamais
+ * dans un journal.
  */
 export abstract class PasswordResetNotifier {
   abstract send(
@@ -19,15 +22,34 @@ export abstract class PasswordResetNotifier {
   ): Promise<void>;
 }
 
-/** Implémentation par défaut tant qu'aucun fournisseur d'e-mail n'est configuré : rien n'est envoyé. */
-@Injectable()
-export class UnconfiguredPasswordResetNotifier extends PasswordResetNotifier {
-  private readonly logger = new Logger('PasswordReset');
+/** Page du front qui reçoit le jeton et appelle /v1/auth/password-reset/confirm. */
+export const PASSWORD_RESET_PATH = '/reset-password';
 
-  send(recipient: PasswordResetRecipient): Promise<void> {
-    this.logger.warn(
-      `Envoi d'e-mail non configuré : lien de réinitialisation non envoyé (utilisateur ${recipient.id}).`,
+/** Envoi par e-mail (file des e-mails, ADR 0010). */
+@Injectable()
+export class MailPasswordResetNotifier extends PasswordResetNotifier {
+  constructor(
+    private readonly mailQueue: MailQueue,
+    private readonly mailSettings: MailSettings,
+  ) {
+    super();
+  }
+
+  async send(
+    recipient: PasswordResetRecipient,
+    token: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.mailQueue.enqueue(
+      passwordResetEmail({
+        to: recipient.email,
+        firstName: recipient.firstName,
+        url: this.mailSettings.link(PASSWORD_RESET_PATH, { token }),
+        validMinutes: Math.max(
+          1,
+          Math.round((expiresAt.getTime() - Date.now()) / 60_000),
+        ),
+      }),
     );
-    return Promise.resolve();
   }
 }

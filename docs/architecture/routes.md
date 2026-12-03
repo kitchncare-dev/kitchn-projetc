@@ -40,9 +40,9 @@ Règles de mise à jour :
 | F02 | POST | `/v1/auth/logout-all` | Révoquer toutes les sessions de l'utilisateur | connecté | OK | Yes |
 | F02 | GET | `/v1/auth/sessions` | Lister ses sessions et appareils connectés | connecté | OK | Yes |
 | F02 | DELETE | `/v1/auth/sessions/{id}` | Révoquer une session précise | connecté | OK | Yes |
-| F02 | POST | `/v1/auth/email-verification/request` | Renvoyer l'e-mail de vérification | connecté | TODO | TODO |
-| F02 | POST | `/v1/auth/email-verification/confirm` | Confirmer l'adresse e-mail (jeton reçu par e-mail) | public | TODO | TODO |
-| F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe (réponse identique si le compte n'existe pas ; envoi de l'e-mail à brancher) | public | OK | Yes |
+| F02 | POST | `/v1/auth/email-verification/request` | Renvoyer l'e-mail de vérification (envoyé aussi à l'inscription, F12) | connecté | OK | Yes |
+| F02 | POST | `/v1/auth/email-verification/confirm` | Confirmer l'adresse e-mail (jeton reçu par e-mail) | public | OK | Yes |
+| F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe (réponse identique si le compte n'existe pas ; lien envoyé par e-mail, F12) | public | OK | Yes |
 | F02 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe (jeton reçu par e-mail) | public | OK | Yes |
 | F02 | POST | `/v1/me/password` | Changer son mot de passe (ancien mot de passe exigé) | connecté | OK | Yes |
 | F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) | connecté | OK | Yes |
@@ -157,7 +157,7 @@ Règles de mise à jour :
 | F10 | GET | `/v1/admin/technician-document-types` | Types de justificatifs (désactivés sur demande) | admin:technician.read | OK | Yes |
 | F10 | POST | `/v1/admin/technician-document-types` | Ajouter un type de justificatif (audité) | admin:technician.verify | OK | Yes |
 | F10 | PATCH | `/v1/admin/technician-document-types/{id}` | Modifier un type (exigé, expiration, activation ; audité) | admin:technician.verify | OK | Yes |
-| F10 | POST | `/v1/internal/technician-documents/expire` | Envoyer les alertes d'expiration (J-21) et de blocage (tâche quotidienne, avec F12 ; le blocage lui-même est calculé, R20) | interne | TODO | TODO |
+| F10 | — | ~~`/v1/internal/technician-documents/expire`~~ | Remplacée par la tâche planifiée du worker (alertes J-21, expiration, blocage ; F12, ADR 0010) : pas de route | — | OK | Yes |
 | **F11 Compétences, zones et disponibilités** | | | | | | |
 | F11 | GET | `/v1/me/technician-profile/coverage` | Ses compétences, sa zone, sa disponibilité, ce qui manque pour recevoir des demandes | connecté | OK | Yes |
 | F11 | PUT | `/v1/me/technician-profile/skills` | Remplacer ses compétences (catégories et types du catalogue) | connecté | OK | Yes |
@@ -169,12 +169,13 @@ Règles de mise à jour :
 | F11 | GET | `/v1/admin/technician-profiles/{id}/coverage` | Couverture d'un technicien | admin:technician.read | OK | Yes |
 | F11 | DELETE | `/v1/me/calendar-blocks/{id}` | Retirer une indisponibilité | connecté | TODO | TODO |
 | **F12 Notifications essentielles** | | | | | | |
-| F12 | GET | `/v1/me/notifications` | Centre de notifications (non lues d'abord) | connecté | TODO | TODO |
-| F12 | POST | `/v1/me/notifications/{id}/read` | Marquer une notification comme lue | connecté | TODO | TODO |
-| F12 | POST | `/v1/me/notifications/read-all` | Tout marquer comme lu | connecté | TODO | TODO |
+| F12 | GET | `/v1/me/notifications` | Centre de notifications (plus récentes d'abord, filtre `unread_only`, `unread_count`) | connecté | OK | Yes |
+| F12 | GET | `/v1/me/notifications/unread-count` | Nombre de notifications non lues | connecté | OK | Yes |
+| F12 | POST | `/v1/me/notifications/{id}/read` | Marquer une notification comme lue | connecté | OK | Yes |
+| F12 | POST | `/v1/me/notifications/read-all` | Tout marquer comme lu | connecté | OK | Yes |
 | F12 | GET | `/v1/me/notification-preferences` | Préférences par canal (e-mail, SMS, push) | connecté | TODO | TODO |
 | F12 | PUT | `/v1/me/notification-preferences` | Modifier ses préférences | connecté | TODO | TODO |
-| F12 | POST | `/v1/internal/notifications/deliver` | Envoyer une notification en attente (tâche asynchrone) | interne | TODO | TODO |
+| F12 | — | ~~`/v1/internal/notifications/deliver`~~ | Remplacée par la file `mail` du worker (BullMQ, ADR 0010) : pas de route | — | OK | Yes |
 | **F13 Demande d'intervention immédiate** | | | | | | |
 | F13 | POST | `/v1/service-requests/travel-fee-estimate` | Estimer le tarif de déplacement et le délai avant de créer la demande | request.create | TODO | TODO |
 | F13 | POST | `/v1/service-requests` | Créer une demande en brouillon (établissement, équipements, description, urgence) | request.create | TODO | TODO |

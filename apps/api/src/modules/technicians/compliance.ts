@@ -100,3 +100,24 @@ export function expiresSoon(expiresOn: Date | null, today: Date): boolean {
     expiresOn.getTime() - today.getTime() <= EXPIRY_WARNING_DAYS * DAY_MS
   );
 }
+
+/** Étape d'échéance d'un justificatif exigé, pour les alertes (F12) : une alerte par étape et par échéance. */
+export type DeadlineStage = 'expiring_soon' | 'expired' | 'blocked';
+
+/**
+ * R20 : dans les 3 semaines avant l'expiration (expiring_soon), pendant les 7 jours de grâce (expired), puis
+ * au-delà (blocked) ; null si l'échéance est encore lointaine. Mêmes bornes que computeCompliance.
+ */
+export function deadlineStage(
+  expiresOn: Date,
+  today: Date,
+): DeadlineStage | null {
+  if (expiresOn >= today)
+    return expiresOn.getTime() - today.getTime() <= EXPIRY_WARNING_DAYS * DAY_MS
+      ? 'expiring_soon'
+      : null;
+  const blockedFrom = new Date(
+    expiresOn.getTime() + (EXPIRY_GRACE_DAYS + 1) * DAY_MS,
+  );
+  return today < blockedFrom ? 'expired' : 'blocked';
+}

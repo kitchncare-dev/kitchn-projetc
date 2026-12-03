@@ -192,7 +192,7 @@ resource "google_cloud_run_v2_service" "my_api" {
       max_instance_count = var.max_instances
     }
 
-    # Sorties vers les plages privées (base, plus tard Redis) par le VPC ; Internet en direct.
+    # Sorties vers les plages privées (base, Redis) par le VPC ; Internet en direct.
     vpc_access {
       network_interfaces {
         network    = google_compute_network.vpc.id
@@ -252,6 +252,33 @@ resource "google_cloud_run_v2_service" "my_api" {
           }
         }
       }
+      # File des e-mails (notifications.tf, ADR 0010) : l'API dépose, le worker envoie (désactivé tant que SendGrid n'est pas configuré)
+      env {
+        name  = "REDIS_HOST"
+        value = google_redis_instance.queues.host
+      }
+      env {
+        name  = "REDIS_PORT"
+        value = tostring(google_redis_instance.queues.port)
+      }
+      env {
+        name  = "REDIS_CA_CERT"
+        value = google_redis_instance.queues.server_ca_certs[0].cert
+      }
+      env {
+        name = "REDIS_AUTH"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.redis_auth.secret_id
+            version = "latest"
+          }
+        }
+      }
+      # Liens des e-mails vers le front
+      env {
+        name  = "WEB_APP_URL"
+        value = local.web_app_url
+      }
     }
   }
 
@@ -275,6 +302,8 @@ resource "google_cloud_run_v2_service" "my_api" {
     google_storage_bucket_iam_member.runtime_creates_files,
     google_storage_bucket_iam_member.runtime_reads_files,
     google_service_account_iam_member.runtime_signs_urls,
+    google_secret_manager_secret_iam_member.runtime_reads_redis,
+    google_secret_manager_secret_version.redis_auth,
   ]
 }
 

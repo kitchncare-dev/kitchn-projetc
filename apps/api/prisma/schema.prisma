@@ -89,6 +89,8 @@ model User {
   technicianProfile        TechnicianProfile?             @relation("TechnicianProfileUser")
   technicianDecisions      TechnicianProfile[]            @relation("TechnicianProfileDecidedBy")
   technicianCalendarBlocks TechnicianCalendarBlock[]      @relation("TechnicianCalendarBlockCreatedBy")
+  notifications            Notification[]
+  emailVerificationTokens  EmailVerificationToken[]
   technicianDocsReviewed   TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
   technicianDocsAdded      TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
 
@@ -1131,4 +1133,50 @@ model TechnicianCalendarBlock {
   @@index([technicianProfileId, endsAt])
   @@index([createdById])
   @@map("technician_calendar_blocks")
+}
+
+// ---------------------------------------------------------------------------
+// F12 : notifications (centre interne) et vérification de l'adresse e-mail
+// ---------------------------------------------------------------------------
+
+/// Notification du centre interne d'un utilisateur. Visible de son seul destinataire (RLS).
+/// dedupe_key : une même alerte n'est créée qu'une fois (alertes quotidiennes des justificatifs).
+model Notification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// Code « ressource.evenement » (technician_document.expiring_soon…)
+  type      String    @db.VarChar(100)
+  title     String    @db.VarChar(200)
+  body      String    @db.VarChar(2000)
+  /// Chemin du front où agir (/technicien/dossier…), facultatif
+  link      String?   @db.VarChar(500)
+  data      Json?
+  dedupeKey String?   @map("dedupe_key") @db.VarChar(200)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Jeton de vérification de l'adresse e-mail (même mécanisme que password_reset_tokens) : empreinte seulement.
+model EmailVerificationToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// Adresse vérifiée : le jeton ne vaut plus si l'adresse du compte change
+  email     String    @db.Citext
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
 }
