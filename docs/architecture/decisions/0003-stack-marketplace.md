@@ -52,12 +52,12 @@ Un ADR est écrit **avant** la fonctionnalité qui en a besoin ; un agent ne cho
 
 | Brique | Nécessaire pour | Piste privilégiée sur Google Cloud | À décider |
 |---|---|---|---|
-| Redis | F12, F14 | **Memorystore for Redis**, IP privée dans le VPC de `0005` | Taille, coût permanent |
-| Workers BullMQ | F12, F14 | Service Cloud Run séparé, CPU toujours alloué, `min_instances = 1` | Ou worker pool Cloud Run |
+| Redis | F12, F14 | **Memorystore for Redis** BASIC 1 Go, IP privée, AUTH + TLS (décidé : `0010-notifications-sendgrid-redis.md`) | Taille pour F14 |
+| Workers BullMQ | F12, F14 | Service Cloud Run `my-api-worker`, CPU toujours alloué, une instance (décidé : `0010`) | Nombre d'instances avec F14 |
 | Socket.IO | F14 | Sur `my-api` avec affinité de session + adaptateur Redis | Limite de durée des connexions Cloud Run (60 min) |
 | Stockage de fichiers | F08, F09, F10 | **Cloud Storage**, bucket privé, URLs signées courtes (décidé : `0008-stockage-fichiers-cloud-storage.md`) | Antivirus |
 | Cartographie | F11, F14 | **Google Maps Geocoding** + PostGIS (décidé : `0009-geocodage-google-maps.md`) | Fond de carte, temps de trajet (F14) |
-| Email / SMS / push | F02, F12 | — | Fournisseurs |
+| Email / SMS / push | F02, F12 | E-mail : **SendGrid** (décidé : `0010`) | SMS, push |
 | Paiement | F17 | Stripe Connect à étudier | Modèle économique (`../../fonctionnalites/regles-a-valider.md`) |
 | Observabilité | avant la prod | Cloud Logging (logs JSON) + Sentry | Sentry ou Error Reporting seul |
 

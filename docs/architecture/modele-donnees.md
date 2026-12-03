@@ -244,6 +244,17 @@ Clé primaire `technician_profile_id` (clé composite), `organization_id`, `week
 
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les 4 tables, jamais de `DELETE`. **RLS** : membres de l'organisation ; lecture par l'administration (`admin:technician.read` ou `.verify`). Fonction `app.find_technician_candidates(location, department_code, equipment_type_id, category_id, at)` (`SECURITY DEFINER`, exécutable par `app_runtime`) : recherche des techniciens compatibles pour F14, ne renvoie que des identifiants et une distance.
 
+### F12 (migration `f12_notifications`)
+Notifications et e-mails : ADR `decisions/0010-notifications-sendgrid-redis.md`.
+
+#### `notifications`
+`id`, `user_id` → `users` (destinataire), `type` (`varchar(100)`, `CHECK` : `domaine.événement` en minuscules), `title` (`varchar(200)`), `body` (`varchar(2000)`), `link` (`varchar(500)`, chemin du front, `CHECK` : commence par `/`), `data` (`jsonb`), `dedupe_key` (`varchar(200)`, unique avec `user_id` : une notification une seule fois), `read_at`, `created_at`, `updated_at`. Index (`user_id`, `created_at`).
+
+#### `email_verification_tokens`
+`id`, `user_id` → `users`, `email` (`citext`, adresse visée), `token_hash` (unique, SHA-256), `expires_at` (48 h), `used_at`, `created_at`, `updated_at`. Comme `password_reset_tokens` : sans RLS, écrite seulement par le module `auth`.
+
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les 2 tables, jamais de `DELETE`. **RLS** sur `notifications` : le destinataire seul (`user_id = app.current_user_id()`), en lecture comme en écriture. Fonction `app.technician_document_deadlines()` (`SECURITY DEFINER`, exécutable par `app_runtime` seulement) : échéance de chaque justificatif exigé des techniciens acceptés (adresse et prénom pour l'e-mail), lue par la tâche quotidienne des alertes.
+
 ## Tables prévues
 
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
@@ -268,7 +279,7 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 `id`, `user_id` → `users`, `refresh_token_hash` (unique), `token_family_id uuid`, `replaced_by_id` (nullable, → `auth_sessions`), `device_name`, `device_type` (`WEB`, `IOS`, `ANDROID`), `user_agent`, `ip_address inet`, `created_at`, `last_used_at`, `expires_at`, `revoked_at` (nullable), `revocation_reason`.
 
 #### Autres tables F02
-- `email_verification_tokens`, `password_reset_tokens` : `user_id`, `token_hash`, `expires_at`, `used_at`.
+- `email_verification_tokens` (F12), `password_reset_tokens` : **créées**, voir « Tables actuelles ».
 - `legal_documents` (type `TERMS` / `PRIVACY`, `version`, `published_at`) et `user_legal_acceptances` (`user_id`, `legal_document_id`, `accepted_at`).
 
 #### F03 — tables **créées**, voir « Tables actuelles »
@@ -306,7 +317,7 @@ Restent prévus :
 
 ### Paiements, communication, administration (F12, F17, F22 à F25)
 - `payments`, `refunds`, `commissions`, `payouts` (F17, F25), `payment_events` (webhooks reçus, unique par identifiant d'événement du prestataire : idempotence).
-- `notifications`, `notification_deliveries` (F12).
+- `notifications` (F12, **créée**) ; `notification_preferences` (préférences par canal, à venir).
 - `conversations`, `messages` (F22).
 - `reviews` (F23), `disputes` (F24).
 - `outbox_events` : événements métier enregistrés dans la même transaction que le changement, puis publiés vers les tâches asynchrones (voir `decisions/0003-stack-marketplace.md`).

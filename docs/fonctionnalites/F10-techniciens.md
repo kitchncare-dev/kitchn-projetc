@@ -35,7 +35,7 @@ Un technicien s'inscrit, complète son dossier professionnel (entreprise, SIRET,
   Autre transition : `invalid_transition` (409). Chaque changement est daté, signé, motivé quand il le faut, historisé (`technician_verifications`) et audité (`technician.*`). Le dossier se modifie en `DRAFT` / `CHANGES_REQUESTED` ; les justificatifs se déposent aussi une fois accepté ou suspendu (renouvellement), revus un par un (`technician_document.accepted` / `.rejected`).
 - **Correspondance avec les états du dossier** : « en cours d'évaluation » = `start-review` ; « admis » = `accept` ; « pièce manquante ou incorrecte » = `request-changes` (motif ; le technicien complète et resoumet), éventuellement avec le refus d'un justificatif précis (`technician-documents/{id}/reject`, motif) ; « refus total » = `refuse` (motif, définitif).
 - **Expiration des justificatifs exigés** (R20) : conformité calculée à chaque lecture, sans tâche planifiée (`compliance` dans le dossier, `compliance_status` dans la liste, `expires_soon` par justificatif) :
-  - `EXPIRING_SOON` : expiration dans moins de 3 semaines (alerte à envoyer quand les notifications existeront, F12) ;
+  - `EXPIRING_SOON` : expiration dans moins de 3 semaines (alerte envoyée par F12, comme l'expiration et le blocage) ;
   - `GRACE_PERIOD` : expiré depuis moins de 7 jours, compte encore actif ;
   - `BLOCKED` : au-delà, **suspension temporaire** : `can_operate` faux, aucune demande ni intervention (`TechniciansService.findOperatingProfile`, F14 / F16) ; le statut de validation reste `ACCEPTED` et le blocage se lève **dès le dépôt** d'un justificatif valable ;
   - `MISSING_DOCUMENTS` : un type exigé sans justificatif (par exemple ajouté après l'acceptation) : signalé, sans blocage automatique.
@@ -80,11 +80,11 @@ Colonne `organizations.technician_structure` ; tables `technician_profiles`, `te
 - [x] Isolation : dossier invisible pour un autre compte ; lecture transversale réservée à l'administration.
 - [ ] Sociétés de réparation (`COMPANY`) et supervision de leurs techniciens.
 - [x] Expiration des justificatifs exigés (R20) : alerte à 3 semaines (indicateur), 7 jours de grâce, puis blocage jusqu'au dépôt d'un justificatif valable.
-- [ ] Envoi de l'alerte d'expiration (e-mail / notification, F12).
+- [x] Envoi des alertes d'expiration, de fin de grâce et de blocage (notification + e-mail, tâche quotidienne du worker, F12).
 - [ ] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F11 : **faite** (`F11-competences-zones-disponibilites.md`) ; `is_available` se règle par `PUT /v1/me/technician-profile/availability`.
 - F14 : ne proposer une demande qu'à un profil pouvant opérer (`findOperatingProfile`), disponible, compétent et dans la zone.
-- F12 : envoyer l'alerte « justificatif bientôt expiré » (J-21) et l'avis de blocage, par une tâche quotidienne.
+- F12 : fait (alertes J-21, expiration, blocage ; `DocumentAlertsService`, fonction `app.technician_document_deadlines()`).
 - Sociétés : `POST /v1/organizations/{id}/technician-profiles` (ajout d'un technicien par la société), permissions de supervision, justificatifs de société ou personnels.

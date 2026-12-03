@@ -80,6 +80,19 @@ export class UsersService {
     });
   }
 
+  /** Marque l'adresse comme vérifiée, si c'est toujours celle du compte (F12). */
+  async markEmailVerified(id: string, email: string, tx: Tx): Promise<boolean> {
+    const { count } = await tx.user.updateMany({
+      where: {
+        id,
+        email: UsersService.normalizeEmail(email),
+        emailVerifiedAt: null,
+      },
+      data: { emailVerifiedAt: new Date() },
+    });
+    return count === 1;
+  }
+
   async updatePasswordHash(
     id: string,
     passwordHash: string,

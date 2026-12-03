@@ -38,6 +38,17 @@ import {
   nextStatus,
 } from './verification-status.js';
 
+/** Échéance d'un type de justificatif exigé pour un technicien accepté. */
+export interface TechnicianDocumentDeadline {
+  userId: string;
+  email: string;
+  firstName: string;
+  technicianProfileId: string;
+  documentTypeCode: string;
+  documentTypeLabel: string;
+  expiresOn: Date;
+}
+
 const conflict = (detail: string, code: string) =>
   new ApiException(HttpStatus.CONFLICT, detail, code);
 const INVALID_SIRET = () =>
@@ -323,6 +334,33 @@ export class TechniciansService {
           isAvailable: profile.isAvailable,
         }
       : null;
+  }
+
+  /**
+   * Échéances des justificatifs exigés de tous les techniciens acceptés (alertes quotidiennes, F12, R20).
+   * Lecture transversale par la fonction SQL app.technician_document_deadlines (SECURITY DEFINER).
+   */
+  async documentDeadlines(): Promise<TechnicianDocumentDeadline[]> {
+    const rows = await this.prisma.client.$queryRaw<
+      {
+        user_id: string;
+        email: string;
+        first_name: string;
+        technician_profile_id: string;
+        document_type_code: string;
+        document_type_label: string;
+        expires_on: Date;
+      }[]
+    >`SELECT * FROM app.technician_document_deadlines()`;
+    return rows.map((row) => ({
+      userId: row.user_id,
+      email: row.email,
+      firstName: row.first_name,
+      technicianProfileId: row.technician_profile_id,
+      documentTypeCode: row.document_type_code,
+      documentTypeLabel: row.document_type_label,
+      expiresOn: row.expires_on,
+    }));
   }
 
   // ------------------------------------------------------------------ interne

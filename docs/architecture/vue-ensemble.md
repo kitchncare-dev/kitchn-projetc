@@ -75,12 +75,14 @@ Règles de dépendance :
 | `organizations` (membres, invitations, établissements, contrôle d'accès par organisation) | F04 | `quotes` | F15 |
 | `permissions` (rôles, permissions, administration des rôles) | F03 | `interventions` | F16 |
 | `audit` | F05 | `payments` | F17 |
-| `admin` | F06 | `notifications` | F12 |
+| `admin` | F06 | `notifications` (centre, alertes planifiées ; faite) | F12 |
 | `catalog` | F07 | `scheduling` | F18, F21 |
 | `equipment` (bibliothèques, équipements, documents, historique) | F08, F09 | `messaging` | F22 |
 | `files` (stockage Cloud Storage, ADR 0008) | F08, F10 | `reviews` | F23 |
 | `technicians` (profil, validation, zones) | F10, F11 | `disputes` | F24 |
-| `geocoding` (Google Maps Geocoding, ADR 0009) | F11, F14 | | |
+| `geocoding` (Google Maps Geocoding, ADR 0009) | F11, F14 | `mail` (SendGrid, file `mail`, ADR 0010 ; faite) | F02, F12 |
+
+**Worker** (`src/worker.ts`, `src/worker/worker.module.ts`, service Cloud Run `my-api-worker`, ADR 0010) : même image que l'API, sans route HTTP métier ; traite les files Redis (BullMQ) `mail` (envoi SendGrid) et `maintenance` (tâches planifiées, alertes des justificatifs à 7 h). Sans `REDIS_HOST` (local, tests, CI), l'API envoie sur place, en mémoire.
 
 Un module n'est créé qu'avec la fonctionnalité qui en a besoin.
 

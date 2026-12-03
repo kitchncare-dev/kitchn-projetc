@@ -72,6 +72,8 @@ Sans `establishment.access_all`, un membre ne voit que les établissements qui l
 | Concurrence | Affectations et acceptations dans une transaction avec verrou (`SELECT … FOR UPDATE`) ou contrainte d'unicité ; test de double acceptation |
 | Idempotence | Les `POST` sensibles (paiement, affectation) acceptent un en-tête `Idempotency-Key` |
 | CORS | Aucune origine navigateur autorisée tant que seul le BFF appelle l'API |
+| E-mails | Liens à jeton aléatoire, à usage unique et à durée courte (empreinte seule en base) ; suivi des clics désactivé chez SendGrid ; ni adresse, ni contenu, ni jeton dans les journaux (`decisions/0010-notifications-sendgrid-redis.md`) |
+| Worker | `my-api-worker` n'expose aucune route métier (seulement `/health`) et n'accepte que le trafic interne ; Redis sur réseau privé, avec mot de passe et TLS |
 
 ## Journal d'audit
 Table `audit_logs` (F05). Sont **obligatoirement** audités :
@@ -88,3 +90,4 @@ Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `Audi
 ## Données personnelles (RGPD)
 - Collecter le minimum ; durée de conservation définie pour chaque donnée personnelle (sessions, IP, messages).
 - Les conditions d'utilisation et politiques de confidentialité acceptées sont versionnées et leur acceptation conservée (F02).
+- Sous-traitants recevant des données personnelles : Google Maps (adresses, ADR 0009), SendGrid (adresse e-mail, prénom et contenu des e-mails, ADR 0010) : à mentionner dans la politique de confidentialité.

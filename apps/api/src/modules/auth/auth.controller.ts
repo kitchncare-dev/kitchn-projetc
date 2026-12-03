@@ -30,6 +30,8 @@ import {
   RequestPasswordResetDto,
 } from './dto/password-reset.dto.js';
 import { PasswordResetService } from './password-reset.service.js';
+import { ConfirmEmailVerificationDto } from './dto/email-verification.dto.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import {
   AuthResponseDto,
   SessionDto,
@@ -50,6 +52,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly passwordReset: PasswordResetService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   @Public()
@@ -57,11 +60,14 @@ export class AuthController {
   @Post('auth/register')
   @ApiOperation({ summary: 'Créer un compte et ouvrir une session' })
   @ApiCreatedResponse({ type: AuthResponseDto })
-  register(
+  async register(
     @Body() body: RegisterDto,
     @Headers('user-agent') userAgent?: string,
   ): Promise<AuthResponseDto> {
-    return this.auth.register(body, clientInfo(userAgent));
+    const response = await this.auth.register(body, clientInfo(userAgent));
+    // Lien de vérification de l'adresse envoyé dès l'inscription (F12)
+    await this.emailVerification.requestAfterRegistration(response.user.id);
+    return response;
   }
 
   @Public()
@@ -121,6 +127,33 @@ export class AuthController {
   @ApiNoContentResponse()
   confirmPasswordReset(@Body() body: ConfirmPasswordResetDto): Promise<void> {
     return this.passwordReset.confirm(body.token, body.new_password);
+  }
+
+  @UseGuards(AuthThrottlerGuard)
+  @AuthenticatedOnly()
+  @Post('auth/email-verification/request')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Recevoir un nouveau lien de vérification de l'adresse e-mail",
+    description:
+      'Lien valable 48 heures ; les liens précédents deviennent caducs. 409 email_already_verified si déjà vérifiée.',
+  })
+  @ApiAcceptedResponse()
+  requestEmailVerification(@CurrentAuth() auth: AuthContext): Promise<void> {
+    return this.emailVerification.request(auth.userId);
+  }
+
+  @Public()
+  @UseGuards(AuthThrottlerGuard)
+  @Post('auth/email-verification/confirm')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Confirmer l'adresse e-mail avec le jeton reçu" })
+  @ApiNoContentResponse()
+  confirmEmailVerification(
+    @Body() body: ConfirmEmailVerificationDto,
+  ): Promise<void> {
+    return this.emailVerification.confirm(body.token);
   }
 
   @AuthenticatedOnly()
