@@ -101,6 +101,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test
+
+      # L'image postgis/postgis préinstalle PostGIS dans le schéma « public » : on l'en retire pour que la
+      # migration F11 le crée dans le schéma « app », comme sur Cloud SQL (où rien n'est préinstallé).
+      - name: Retirer le PostGIS préinstallé par l'image
+        run: psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS postgis_tiger_geocoder, postgis_topology, fuzzystrmatch, postgis CASCADE;"
+
       - run: npm run test:e2e
       - run: npm run build
 
