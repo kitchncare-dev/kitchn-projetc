@@ -2,10 +2,12 @@
 # Notifications et e-mails (F12). Voir docs/architecture/decisions/0010-notifications-sendgrid-redis.md
 # - Redis (Memorystore) : files BullMQ « mail » et « maintenance », sur le réseau privé (accès aux services
 #   privés déjà créé pour Cloud SQL, network.tf), avec mot de passe AUTH et chiffrement TLS ;
-# - clé SendGrid : fournie par un humain (variable sensible sendgrid_api_key), rangée dans Secret Manager ;
+# - e-mails (SendGrid) : DÉSACTIVÉS tant que le domaine d'expédition n'existe pas. Sans SENDGRID_API_KEY, l'API
+#   et le worker démarrent et abandonnent les e-mails (journalisé) ; les notifications internes fonctionnent.
+#   La clé, l'expéditeur et leur secret arrivent avec la branche « SendGrid » (ADR 0010, « En attente »).
 # - service my-api-worker : même image que l'API, lancé par « node dist/worker.js », CPU toujours alloué,
 #   une instance au moins (traitement des files et tâche planifiée du matin), sans accès public.
-# Comme les autres secrets, le mot de passe Redis et la clé SendGrid figurent dans l'état Terraform.
+# Comme les autres secrets, le mot de passe Redis figure dans l'état Terraform.
 # ---------------------------------------------------------------------------
 
 data "google_project" "this" {
@@ -66,26 +68,6 @@ resource "google_secret_manager_secret_version" "redis_auth" {
 resource "google_secret_manager_secret_iam_member" "runtime_reads_redis" {
   project   = var.project_id
   secret_id = google_secret_manager_secret.redis_auth.secret_id
-  role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.runtime.email}"
-}
-
-resource "google_secret_manager_secret" "sendgrid_api_key" {
-  project   = var.project_id
-  secret_id = "sendgrid-api-key"
-  replication {
-    auto {}
-  }
-}
-
-resource "google_secret_manager_secret_version" "sendgrid_api_key" {
-  secret      = google_secret_manager_secret.sendgrid_api_key.id
-  secret_data = var.sendgrid_api_key
-}
-
-resource "google_secret_manager_secret_iam_member" "runtime_reads_sendgrid" {
-  project   = var.project_id
-  secret_id = google_secret_manager_secret.sendgrid_api_key.secret_id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.runtime.email}"
 }
@@ -168,23 +150,6 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
         }
       }
       env {
-        name = "SENDGRID_API_KEY"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.sendgrid_api_key.secret_id
-            version = "latest"
-          }
-        }
-      }
-      env {
-        name  = "MAIL_FROM"
-        value = var.mail_from
-      }
-      env {
-        name  = "MAIL_FROM_NAME"
-        value = var.mail_from_name
-      }
-      env {
         name  = "WEB_APP_URL"
         value = local.web_app_url
       }
@@ -212,10 +177,8 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
   depends_on = [
     google_secret_manager_secret_iam_member.runtime_reads_db,
     google_secret_manager_secret_iam_member.runtime_reads_redis,
-    google_secret_manager_secret_iam_member.runtime_reads_sendgrid,
     google_secret_manager_secret_iam_member.runtime_reads_google_maps,
     google_secret_manager_secret_version.redis_auth,
-    google_secret_manager_secret_version.sendgrid_api_key,
     google_secret_manager_secret_version.google_maps_api_key,
     google_storage_bucket_iam_member.runtime_creates_files,
     google_storage_bucket_iam_member.runtime_reads_files,

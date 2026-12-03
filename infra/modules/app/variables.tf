@@ -19,23 +19,6 @@ variable "db_public_ip" {
 
 # ---------------- Notifications et e-mails (F12, ADR 0010) ----------------
 
-# Clé d'API SendGrid (droit « Mail Send » seulement). Jamais dans le dépôt : à fournir au moment du plan,
-# par exemple avec la variable d'environnement TF_VAR_sendgrid_api_key.
-variable "sendgrid_api_key" {
-  type      = string
-  sensitive = true
-}
-
-# Adresse d'expédition, vérifiée dans SendGrid (expéditeur ou domaine authentifié).
-variable "mail_from" {
-  type = string
-}
-
-variable "mail_from_name" {
-  type    = string
-  default = "Kitchn"
-}
-
 # Adresse publique du front pour les liens des e-mails ; vide = URL Cloud Run de my-web-app.
 variable "web_app_url" {
   type    = string

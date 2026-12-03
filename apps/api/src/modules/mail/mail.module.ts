@@ -2,6 +2,7 @@ import { Module, type OnApplicationShutdown } from '@nestjs/common';
 import { resolveRedisOptions } from '../../core/queue/redis-config.js';
 import { resolveMailConfig, type MailConfig } from './mail-config.js';
 import { BullMqMailQueue, InlineMailQueue, MailQueue } from './mail-queue.js';
+import { DisabledMailer } from './disabled-mailer.js';
 import { Mailer } from './mailer.js';
 import { MemoryMailer } from './memory-mailer.js';
 import { SendGridMailer } from './sendgrid-mailer.js';
@@ -38,7 +39,9 @@ export class MailSettings {
               settings.config.sendgridApiKey,
               settings.config.from,
             )
-          : new MemoryMailer(),
+          : settings.config.onCloudRun
+            ? new DisabledMailer()
+            : new MemoryMailer(),
     },
     {
       provide: MailQueue,

@@ -1,6 +1,6 @@
 # F02 : Comptes et authentification
 
-- **Statut** : faite (API ; écrans à faire). E-mails envoyés par SendGrid depuis F12 (ADR 0010).
+- **Statut** : faite (API ; écrans à faire). E-mails préparés par F12 ; envoi réel par SendGrid quand le domaine sera disponible (ADR 0010).
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F01
 - **Utilisée par / prévue pour** : F03 (rôles, permissions), F04 (organisations et membres), F06 (suspension, MFA admin) et toutes les routes protégées

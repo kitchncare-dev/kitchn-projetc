@@ -1,6 +1,6 @@
 # F12 : Notifications essentielles (centre interne + e-mail)
 
-- **Statut** : faite (API ; écrans à faire). Compte SendGrid et `terraform apply` à faire avant le déploiement (ADR 0010).
+- **Statut** : faite (API ; écrans à faire). **Envoi réel des e-mails désactivé** en attendant le domaine : branche `claude/f12-sendgrid-domaine` (ADR 0010). `terraform apply` à faire avant le déploiement.
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-03)
 - **Dépend de** : F02 (comptes), F10 (justificatifs des techniciens)
 - **Utilisée par / prévue pour** : F13 à F17 (notifier demandes, devis, interventions, paiements), F04 (e-mail d'invitation), F24 (modèles administrables)
@@ -23,7 +23,7 @@ Chaque utilisateur dispose d'un centre de notifications dans l'application et re
   - `technician_document.expired` : pendant les 7 jours de grâce, avec la date de blocage ;
   - `technician_document.blocked` : au-delà, jusqu'au dépôt d'un justificatif valable.
   Une alerte par étape et par échéance (notification + e-mail, lien `/technicien/dossier`) ; un nouveau justificatif (nouvelle échéance) relance le cycle.
-- **Envoi** : l'API dépose les e-mails dans la file `mail` ; le worker les envoie par SendGrid avec reprises (ADR 0010). En local, en test et en CI : envoi en mémoire, aucun e-mail réel.
+- **Envoi** : l'API dépose les e-mails dans la file `mail` ; le worker les envoie par SendGrid avec reprises (ADR 0010). En local, en test et en CI : envoi en mémoire, aucun e-mail réel. **Sur Cloud Run sans clé SendGrid (en attendant le domaine) : envoi désactivé**, e-mails abandonnés et journalisés ; les notifications internes sont créées normalement.
 
 ## Données concernées
 Tables `notifications` et `email_verification_tokens`, fonction `app.technician_document_deadlines()` (migration `f12_notifications`). Voir `../architecture/modele-donnees.md`.
@@ -52,7 +52,8 @@ Tables `notifications` et `email_verification_tokens`, fonction `app.technician_
 - [x] Lien de réinitialisation envoyé par e-mail.
 - [x] Alertes J-21, expiration et blocage, une seule fois par étape, avec e-mail.
 - [x] File Redis + BullMQ, worker séparé sans route métier, tâche planifiée idempotente.
-- [ ] Compte SendGrid, expéditeur vérifié, `terraform apply` (dev, prod).
+- [ ] `terraform apply` (Redis, worker) en dev et prod.
+- [ ] Domaine, compte SendGrid, fusion de `claude/f12-sendgrid-domaine` (envoi réel des e-mails).
 - [ ] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
