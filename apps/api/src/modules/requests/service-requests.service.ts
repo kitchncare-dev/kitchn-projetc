@@ -64,6 +64,16 @@ const ATTACHMENT_NOT_FOUND = () =>
     'attachment_not_found',
   );
 
+const OPEN_REQUEST_EXISTS = () =>
+  conflict(
+    'Une demande est déjà en cours pour cet équipement : la terminer ou l’annuler avant d’en créer une autre',
+    'equipment_has_open_request',
+  );
+
+/** Erreur d'unicité Prisma (deux demandes ouvertes créées en même temps). */
+const isUniqueViolation = (error: unknown) =>
+  (error as { code?: string } | null)?.code === 'P2002';
+
 /** Statuts depuis lesquels une demande peut être annulée (F13 A : aucun technicien n'est encore engagé). */
 const CANCELLABLE: ServiceRequestStatus[] = ['DRAFT', 'SUBMITTED'];
 
@@ -188,23 +198,28 @@ export class ServiceRequestsService {
       ? new Date(input.scheduled_for)
       : null;
     checkSchedule(input.urgency, scheduledFor, new Date());
+    await this.ensureNoOpenRequest(input.equipment_id);
 
-    const id = await this.prisma.client.$transaction(async (tx) => {
-      const created = await tx.serviceRequest.create({
-        data: {
-          organizationId: access.organization.id,
-          establishmentId,
-          equipmentId: input.equipment_id,
-          urgency: input.urgency,
-          scheduledFor,
-          description: input.description,
-          createdById: userId,
-        },
-        select: { id: true, organizationId: true },
+    const id = await this.prisma.client
+      .$transaction(async (tx) => {
+        const created = await tx.serviceRequest.create({
+          data: {
+            organizationId: access.organization.id,
+            establishmentId,
+            equipmentId: input.equipment_id,
+            urgency: input.urgency,
+            scheduledFor,
+            description: input.description,
+            createdById: userId,
+          },
+          select: { id: true, organizationId: true },
+        });
+        await this.addHistory(tx, created, null, 'DRAFT', userId);
+        return created.id;
+      })
+      .catch((error: unknown) => {
+        throw isUniqueViolation(error) ? OPEN_REQUEST_EXISTS() : error;
       });
-      await this.addHistory(tx, created, null, 'DRAFT', userId);
-      return created.id;
-    });
     return this.get(access, id);
   }
 
@@ -215,8 +230,10 @@ export class ServiceRequestsService {
   ): Promise<ServiceRequestDto> {
     const current = await this.find(id);
     if (current.status !== 'DRAFT') throw NOT_EDITABLE();
-    if (input.equipment_id && input.equipment_id !== current.equipmentId)
+    if (input.equipment_id && input.equipment_id !== current.equipmentId) {
       await this.usableEquipment(input.equipment_id, current.establishmentId);
+      await this.ensureNoOpenRequest(input.equipment_id);
+    }
 
     const urgency = input.urgency ?? current.urgency;
     // Passer à « urgente » ou « normale » sans préciser de date efface la date planifiée
@@ -230,15 +247,19 @@ export class ServiceRequestsService {
           : null;
     checkSchedule(urgency, scheduledFor, new Date());
 
-    const { count } = await this.prisma.client.serviceRequest.updateMany({
-      where: { id, status: 'DRAFT' },
-      data: {
-        equipmentId: input.equipment_id,
-        urgency,
-        scheduledFor,
-        description: input.description,
-      },
-    });
+    const { count } = await this.prisma.client.serviceRequest
+      .updateMany({
+        where: { id, status: 'DRAFT' },
+        data: {
+          equipmentId: input.equipment_id,
+          urgency,
+          scheduledFor,
+          description: input.description,
+        },
+      })
+      .catch((error: unknown) => {
+        throw isUniqueViolation(error) ? OPEN_REQUEST_EXISTS() : error;
+      });
     if (count !== 1) throw NOT_EDITABLE();
     return this.get(access, id);
   }
@@ -432,6 +453,15 @@ export class ServiceRequestsService {
       access.permissions,
       access.organization.status === 'SUSPENDED',
     );
+  }
+
+  /** Une seule demande en cours (non annulée) par équipement. */
+  private async ensureNoOpenRequest(equipmentId: string): Promise<void> {
+    const open = await this.prisma.client.serviceRequest.findFirst({
+      where: { equipmentId, status: { not: 'CANCELLED' } },
+      select: { id: true },
+    });
+    if (open) throw OPEN_REQUEST_EXISTS();
   }
 
   /** Établissement de la demande, non archivé. */

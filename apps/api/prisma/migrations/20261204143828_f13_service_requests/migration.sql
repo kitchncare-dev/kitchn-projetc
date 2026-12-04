@@ -194,3 +194,8 @@ FROM (VALUES
 JOIN "roles" r ON r."code" = m."role_code"
 JOIN "permissions" p ON p."code" = m."permission_code"
 ON CONFLICT ("role_id", "permission_id") DO NOTHING;
+
+-- Une seule demande en cours par équipement (décision du propriétaire, 2026-12-04) : brouillon compris.
+-- Seule l'annulation libère l'équipement ; F16 ajoutera ici les statuts de clôture (index à recréer).
+CREATE UNIQUE INDEX "service_requests_one_open_per_equipment"
+  ON "service_requests" ("equipment_id") WHERE "status" NOT IN ('CANCELLED');

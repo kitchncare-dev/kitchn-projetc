@@ -673,6 +673,24 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).toBe('request_not_cancellable');
     });
 
+    it('une seule demande en cours par équipement ; l’annulation le libère', async () => {
+      expect(
+        code(
+          await create(owner, parisId, {
+            equipment_id: ovenId,
+            urgency: 'NORMAL',
+            description: 'Deuxième panne',
+          }).expect(409),
+        ),
+      ).toBe('equipment_has_open_request');
+      // La demande de Lyon a été annulée : la chambre froide est libre
+      await create(employee, lyonId, {
+        equipment_id: fridgeId,
+        urgency: 'URGENT',
+        description: 'Le compresseur ne démarre plus',
+      }).expect(201);
+    });
+
     it('isole les organisations, par l’API et en base (RLS)', async () => {
       for (const call of [
         http().get(`/v1/service-requests/${draftId}`),

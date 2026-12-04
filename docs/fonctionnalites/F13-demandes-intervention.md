@@ -13,10 +13,13 @@ Un membre d'une organisation cliente signale une panne ou demande une interventi
 - **Urgence (R04)** : `URGENT`, `NORMAL` ou `SCHEDULED` (planifiée à **une date et une heure précises**).
 - **Équipement** : **exactement un** équipement référencé par demande.
 - **Droits** : les trois rôles clients (`CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE`) créent, suivent et annulent les demandes des établissements auxquels ils ont accès.
+- **Une seule demande en cours par équipement** (brouillon compris) : seule l'annulation (plus tard la clôture, F16) libère l'équipement.
+- **Délais (R04)** : calculés selon l'heure et le nombre de techniciens disponibles en ligne (F14), pas de délai fixe par niveau.
 - **À l'envoi** : statut `SUBMITTED` (« envoyée »), demande figée, en attente de tarification (B) et de diffusion (F14). Annulation gratuite tant qu'aucun technicien n'est engagé ; R01 et R02 restent ouvertes pour B et F14.
 
 ## Règles métier (A)
 - **Création** (`POST /v1/establishments/{id}/service-requests`, `request.create`, établissement accessible) : brouillon (`DRAFT`) avec un équipement, une urgence et une description (1 à 4 000 caractères, espaces de début et de fin retirés).
+  - Une demande non annulée existe déjà pour cet équipement : `equipment_has_open_request` (409), aussi en modifiant l'équipement d'un brouillon (index unique partiel en base).
   - L'équipement doit appartenir à l'organisation (sinon `equipment_not_found`, 404), être rangé dans **cet** établissement (`equipment_not_in_establishment`, 422) et ne pas être archivé (`equipment_archived`, 409). Établissement archivé : `establishment_archived` (409).
   - `SCHEDULED` exige `scheduled_for`, date **et heure** avec fuseau (`2027-01-15T09:30:00+01:00`), dans le futur : `scheduled_for_required`, `scheduled_for_in_past` (422) ; une date seule est refusée (`validation_error`). `URGENT` et `NORMAL` n'en ont pas : `scheduled_for_not_allowed` (422).
 - **Brouillon** : modifiable (`PATCH`, équipement du même établissement, urgence, date, description) ; repasser à `URGENT` ou `NORMAL` sans date efface la date planifiée. L'établissement ne change pas (nouvelle demande).
@@ -68,6 +71,7 @@ Tables `service_requests`, `service_request_attachments`, `service_request_statu
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **F13 B** : colonnes `travel_fee_cents`, `currency` et `pricing_snapshot jsonb` sur `service_requests` (règles et montants figés à l'envoi), table `pricing_rules` (selon R03), route d'estimation. L'envoi (`ServiceRequestsService.submit`) est l'endroit où figer le tarif. Si la demande doit attendre une validation du tarif, ajouter un statut entre `DRAFT` et la diffusion.
 - **F14** : nouveaux statuts après `SUBMITTED` (`ALTER TYPE service_request_status ADD VALUE`) ; les contraintes `CHECK` couvrent déjà tout statut autre que `DRAFT` et `CANCELLED` (`submitted_at` obligatoire). L'annulation n'est permise aujourd'hui que depuis `DRAFT` et `SUBMITTED` (`CANCELLABLE`) : les conditions après engagement d'un technicien dépendent de R01 et R02. Ajouter une politique RLS de lecture pour le technicien affecté (et l'administration) ; la recherche des candidats utilise `app.find_technician_candidates` (F11) avec la position de l'établissement et le type de l'équipement de la copie.
+- **F16** : ajouter les statuts de clôture à l'exclusion de l'index `service_requests_one_open_per_equipment` (recréer l'index).
 - **F18** : une demande `SCHEDULED` porte déjà sa date et son heure (`scheduled_for`) ; délai minimal, horizon maximal et conflits de planning restent à décider (R08, R09).
 - **F09 / F16** : l'intervention pourra rattacher ses entrées d'historique technique à `service_request_id`.
 - **Notifications** : liens `/demandes/{id}` à faire correspondre à la route du front quand l'écran existera.
