@@ -21,6 +21,8 @@ import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import { UUID_PARAM } from '../organizations/require-organization-permission.decorator.js';
 import {
   CreateTimeOffDto,
+  OnlineStatusDto,
+  SetOnlineStatusDto,
   ReplaceSkillsDto,
   SetAvailabilityDto,
   SetServiceAreaDto,
@@ -87,6 +89,28 @@ export class MeTechnicianCoverageController {
     @Body() body: SetAvailabilityDto,
   ): Promise<TechnicianCoverageDto> {
     return this.coverage.setAvailability(auth.userId, body);
+  }
+
+  @Put('online-status')
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'Se mettre en ligne ou hors ligne (F14) : hors ligne, les propositions restent visibles mais ne sont notifiées que pour les urgences sans technicien',
+  })
+  @ApiOkResponse({ type: OnlineStatusDto })
+  setOnline(
+    @CurrentAuth() auth: AuthContext,
+    @Body() body: SetOnlineStatusDto,
+  ): Promise<OnlineStatusDto> {
+    return this.coverage.setOnline(auth.userId, body.online);
+  }
+
+  @Get('online-status')
+  @AuthenticatedOnly()
+  @ApiOperation({ summary: 'Son statut en ligne / hors ligne' })
+  @ApiOkResponse({ type: OnlineStatusDto })
+  getOnline(@CurrentAuth() auth: AuthContext): Promise<OnlineStatusDto> {
+    return this.coverage.getOnline(auth.userId);
   }
 
   @Get('time-off')

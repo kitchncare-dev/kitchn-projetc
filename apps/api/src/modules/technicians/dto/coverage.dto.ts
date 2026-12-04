@@ -274,3 +274,16 @@ export class TechnicianCoverageDto {
   @ApiProperty({ type: [String], example: ['update'] })
   allowed_actions!: string[];
 }
+
+/** Statut en ligne du technicien (F14). */
+export class SetOnlineStatusDto {
+  @ApiProperty({ example: true })
+  @IsBoolean()
+  online!: boolean;
+}
+
+export class OnlineStatusDto {
+  @ApiProperty() online!: boolean;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  changed_at!: string | null;
+}

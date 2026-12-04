@@ -228,6 +228,34 @@ export class ServiceRequestsController {
     return this.requests.cancel(access, id, body, auth.userId);
   }
 
+  @Post('service-requests/:id/price-increase/accept')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(REQUEST_CREATE, 'service_request')
+  @ApiOperation({
+    summary:
+      'Accepter la relance plus chère : nouveaux frais, recherche relancée en zone A',
+  })
+  @ApiOkResponse({ type: ServiceRequestDto })
+  acceptPriceIncrease(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<ServiceRequestDto> {
+    return this.requests.acceptPriceIncrease(access, id, auth.userId);
+  }
+
+  @Post('service-requests/:id/price-increase/decline')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(REQUEST_CREATE, 'service_request')
+  @ApiOperation({ summary: 'Refuser la relance plus chère' })
+  @ApiOkResponse({ type: ServiceRequestDto })
+  declinePriceIncrease(
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<ServiceRequestDto> {
+    return this.requests.declinePriceIncrease(access, id);
+  }
+
   @Get('service-requests/:id/status-history')
   @RequireOrganizationPermission(REQUEST_READ, 'service_request')
   @ApiOperation({

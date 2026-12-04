@@ -7,9 +7,17 @@ import type { Request, Response } from 'express';
 export interface RequestContext {
   /** Utilisateur authentifié, posé par la garde d'authentification ; absent pour une route publique. */
   userId?: string;
+  /**
+   * Traitement système explicite (ADR 0011) : « dispatch » ouvre les politiques RLS de la diffusion des demandes
+   * (lecture et écriture entre l'organisation cliente et les techniciens). Jamais posé depuis une donnée reçue.
+   */
+  system?: SystemContext;
   /** Identifiant de corrélation de la requête (en-tête X-Request-Id), repris dans le journal d'audit. */
   requestId?: string;
 }
+
+/** Traitements système connus des politiques RLS (fonction app.current_system()). */
+export type SystemContext = 'dispatch';
 
 export const requestContext = new AsyncLocalStorage<RequestContext>();
 
@@ -36,4 +44,15 @@ export class RequestContextMiddleware implements NestMiddleware {
 /** Utilisateur de la requête en cours, ou chaîne vide (aucun accès aux tables protégées par RLS). */
 export function currentRlsUserId(): string {
   return requestContext.getStore()?.userId ?? '';
+}
+
+/** Traitement système en cours, ou chaîne vide. */
+export function currentRlsSystem(): string {
+  return requestContext.getStore()?.system ?? '';
+}
+
+/** Exécute fn dans le contexte système « dispatch » (en gardant l'utilisateur éventuel). Attendre dans fn. */
+export function asDispatchSystem<T>(fn: () => Promise<T>): Promise<T> {
+  const parent = requestContext.getStore() ?? {};
+  return requestContext.run({ ...parent, system: 'dispatch' }, fn);
 }

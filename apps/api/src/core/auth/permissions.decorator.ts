@@ -26,7 +26,8 @@ export type ScopeSource =
   | 'library'
   | 'equipment'
   | 'equipment_document'
-  | 'service_request';
+  | 'service_request'
+  | 'technician_offer';
 
 export const REQUIRED_ORGANIZATION_PERMISSION_KEY =
   'requiredOrganizationPermission';

@@ -1,0 +1,741 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { randomInt, randomUUID } from 'node:crypto';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { PrismaService } from '../src/core/database/prisma.service.js';
+import { DispatchService } from '../src/modules/dispatch/dispatch.service.js';
+import { Geocoder } from '../src/modules/geocoding/geocoder.js';
+import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
+import { enrollMfa } from './mfa-helper.js';
+
+type Auth = { Authorization: string };
+type Account = { id: string; auth: Auth };
+type Technician = Account & { profileId: string };
+type Offer = {
+  id: string;
+  status: string;
+  service_request_id: string;
+  urgency: string;
+  equipment: Record<string, unknown>;
+  place: Record<string, string | null>;
+  distance_km: number | null;
+  travel_fee_cents: number;
+  zone: string;
+  price_increased: boolean;
+  allowed_actions: string[];
+};
+type ServiceRequest = {
+  id: string;
+  status: string;
+  travel_fee_cents: number | null;
+  allowed_actions: string[];
+  price_increase: {
+    status: string;
+    percent: number;
+    new_travel_fee_cents: number | null;
+  } | null;
+  assignment: { id: string; technician: { id: string } } | null;
+  dispatch: {
+    round: number;
+    zone: string;
+    price_increased: boolean;
+    round_ends_at: string;
+  } | null;
+};
+type Settings = {
+  id: string;
+  version: number;
+  zone_a_km: number;
+  zone_b_km: number;
+  urgent_wave_minutes: number;
+  normal_wave_minutes: number;
+  scheduled_wave_minutes: number;
+  scheduled_cutoff_hours: number;
+  price_increase_percent: number;
+};
+
+const PDF = Buffer.from('%PDF-1.7\n% justificatif\n');
+
+/** SIRET valide aléatoire (clé de Luhn), pour des tests rejouables sur une base partagée. */
+function randomSiret(): string {
+  const digits = [
+    1 + randomInt(9),
+    ...Array.from({ length: 12 }, () => randomInt(10)),
+  ];
+  const sum = digits.reduce((total, digit, index) => {
+    if (index % 2 === 0) {
+      const doubled = digit * 2;
+      return total + (doubled > 9 ? doubled - 9 : doubled);
+    }
+    return total + digit;
+  }, 0);
+  return [...digits, (10 - (sum % 10)) % 10].join('');
+}
+
+/** Code postal fictif propre à ce passage (position enregistrée dans le géocodeur en mémoire). */
+function randomPostalCode(department: string): string {
+  return `${department}${String(100 + randomInt(800)).padStart(3, '0')}`;
+}
+
+const minutesFrom = (start: number, minutes: number) =>
+  new Date(start + minutes * 60_000);
+
+/**
+ * Diffusion des demandes (F14) : vagues par zone, techniciens en ligne / hors ligne, relance plus chère, premier
+ * technicien qui accepte, fin sans technicien, cloisonnement des propositions. Ignoré sans base.
+ *
+ * Établissement à Créteil (94) ; techniciens à Sucy-en-Brie (~5 km, zone A), Évry (~18 km, zone B) et Melun
+ * (~32 km, zone C), avec des rayons qui ne couvrent pas les adresses des autres tests (Paris, Lyon).
+ */
+describe.skipIf(!process.env.E2E_HAS_DATABASE)(
+  'Diffusion des demandes (e2e)',
+  () => {
+    let app: INestApplication<App>;
+    let dispatch: DispatchService;
+    let legalIds: string[];
+    let admin: Account;
+    let client: Account;
+    let outsider: Account;
+    let near: Technician;
+    let nearOffline: Technician;
+    let middle: Technician;
+    let far: Technician;
+    let establishmentId: string;
+    let typeId: string;
+    let urgentId: string;
+    let normalId: string;
+
+    const creteil = { latitude: 48.7904, longitude: 2.4556 };
+    const sucy = { latitude: 48.7697, longitude: 2.5228 };
+    const evry = { latitude: 48.629, longitude: 2.441 };
+    const melun = { latitude: 48.5393, longitude: 2.6608 };
+    const postal = {
+      creteil: randomPostalCode('94'),
+      sucy: randomPostalCode('94'),
+      evry: randomPostalCode('91'),
+      melun: randomPostalCode('77'),
+    };
+
+    const http = () => request(app.getHttpServer());
+    const nextYear = `${new Date().getUTCFullYear() + 1}-12-31`;
+    const code = (res: request.Response) => (res.body as { code: string }).code;
+
+    async function register(prefix: string): Promise<Account> {
+      const res = await http()
+        .post('/v1/auth/register')
+        .send({
+          email: `${prefix}.${randomUUID()}@example.com`,
+          password: 'mot de passe très solide',
+          first_name: 'Camille',
+          last_name: 'Martin',
+          accepted_legal_document_ids: legalIds,
+        })
+        .expect(201);
+      const body = res.body as { access_token: string; user: { id: string } };
+      return {
+        id: body.user.id,
+        auth: { Authorization: `Bearer ${body.access_token}` },
+      };
+    }
+
+    /** Technicien validé, compétent sur le type de l'équipement, disponible, positionné. */
+    async function technician(
+      prefix: string,
+      postalCode: string,
+      radiusKm: number,
+    ): Promise<Technician> {
+      const account = await register(prefix);
+      const profile = await http()
+        .post('/v1/me/technician-profile')
+        .set(account.auth)
+        .send({
+          legal_name: `Froid ${prefix}`,
+          siret: randomSiret(),
+          address_line1: '4 rue des Artisans',
+          postal_code: postalCode,
+          city: 'Ville',
+        })
+        .expect(201);
+      const profileId = (profile.body as { id: string }).id;
+      for (const [type, expiresOn] of [
+        ['REGISTRATION', undefined],
+        ['IDENTITY', nextYear],
+        ['INSURANCE', nextYear],
+      ] as const) {
+        const req = http()
+          .post('/v1/me/technician-profile/documents')
+          .set(account.auth)
+          .field('document_type', type);
+        if (expiresOn) req.field('expires_on', expiresOn);
+        await req
+          .attach('file', PDF, {
+            filename: `${type.toLowerCase()}.pdf`,
+            contentType: 'application/pdf',
+          })
+          .expect(201);
+      }
+      await http()
+        .post('/v1/me/technician-profile/submit')
+        .set(account.auth)
+        .expect(200);
+      for (const action of ['start-review', 'accept'])
+        await http()
+          .post(`/v1/admin/technician-profiles/${profileId}/${action}`)
+          .set(admin.auth)
+          .send({})
+          .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/skills')
+        .set(account.auth)
+        .send({ category_ids: [], equipment_type_ids: [typeId] })
+        .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/service-area')
+        .set(account.auth)
+        .send({
+          address_line1: '4 rue des Artisans',
+          postal_code: postalCode,
+          city: 'Ville',
+          radius_km: radiusKm,
+        })
+        .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/availability')
+        .set(account.auth)
+        .send({ is_available: true, weekly_hours: [] })
+        .expect(200);
+      return { ...account, profileId };
+    }
+
+    async function equipment(libraryId: string, name: string): Promise<string> {
+      const res = await http()
+        .post(`/v1/libraries/${libraryId}/equipment`)
+        .set(client.auth)
+        .send({
+          equipment_type_id: typeId,
+          name,
+          thermal_class: 'HOT',
+        })
+        .expect(201);
+      return (res.body as { id: string }).id;
+    }
+
+    async function submitRequest(
+      equipmentId: string,
+      urgency: string,
+    ): Promise<ServiceRequest> {
+      const draft = await http()
+        .post(`/v1/establishments/${establishmentId}/service-requests`)
+        .set(client.auth)
+        .send({
+          equipment_id: equipmentId,
+          urgency,
+          description: 'Le four ne chauffe plus',
+        })
+        .expect(201);
+      return (
+        await http()
+          .post(
+            `/v1/service-requests/${(draft.body as { id: string }).id}/submit`,
+          )
+          .set(client.auth)
+          .expect(200)
+      ).body as ServiceRequest;
+    }
+
+    const detail = async (id: string) =>
+      (
+        await http()
+          .get(`/v1/service-requests/${id}`)
+          .set(client.auth)
+          .expect(200)
+      ).body as ServiceRequest;
+
+    /** Propositions du technicien pour une demande donnée (la base est partagée entre les tests). */
+    const offersOf = async (
+      account: Account,
+      serviceRequestId: string,
+      status = 'PENDING',
+    ) =>
+      (
+        (
+          await http()
+            .get('/v1/me/offers')
+            .query({ status, limit: 100 })
+            .set(account.auth)
+            .expect(200)
+        ).body as { items: Offer[] }
+      ).items.filter((offer) => offer.service_request_id === serviceRequestId);
+
+    const notifications = async (account: Account, type: string) =>
+      (
+        (
+          await http()
+            .get('/v1/me/notifications')
+            .query({ limit: 100 })
+            .set(account.auth)
+            .expect(200)
+        ).body as {
+          items: { type: string; data: Record<string, unknown> | null }[];
+        }
+      ).items.filter((item) => item.type === type);
+
+    const offerNotices = async (account: Account, offers: Offer[]) => {
+      const ids = new Set(offers.map((offer) => offer.id));
+      return (await notifications(account, 'offer.received')).filter((item) =>
+        ids.has(item.data?.offer_id as string),
+      );
+    };
+
+    beforeAll(async () => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [AppModule],
+      }).compile();
+      app = moduleRef.createNestApplication();
+      configureApp(app);
+      await app.init();
+      dispatch = app.get(DispatchService);
+      const geocoder = app.get(Geocoder) as MemoryGeocoder;
+      geocoder.register(postal.creteil, creteil);
+      geocoder.register(postal.sucy, sucy);
+      geocoder.register(postal.evry, evry);
+      geocoder.register(postal.melun, melun);
+
+      const legal = await http().get('/v1/legal-documents/current').expect(200);
+      legalIds = (legal.body as { id: string }[]).map((doc) => doc.id);
+      admin = await register('dispatch.admin');
+      await enrollMfa(http, admin.auth);
+      const prisma = app.get(PrismaService);
+      const superAdmin = await prisma.client.role.findUniqueOrThrow({
+        where: { code: 'SUPER_ADMIN' },
+      });
+      await prisma.client.userRole.create({
+        data: { userId: admin.id, roleId: superAdmin.id },
+      });
+
+      // Type d'équipement propre à ce passage : seuls nos techniciens en ont la compétence
+      const tree = (
+        await http().get('/v1/catalog/categories').set(admin.auth).expect(200)
+      ).body as { name: string; children: { id: string; name: string }[] }[];
+      const cooking = tree
+        .find((root) => root.name === 'Chaud')!
+        .children.find((child) => child.name === 'Cuisson')!;
+      typeId = (
+        (
+          await http()
+            .post('/v1/admin/catalog/equipment-types')
+            .set(admin.auth)
+            .send({
+              category_id: cooking.id,
+              name: `Four diffusion ${randomUUID().slice(0, 8)}`,
+            })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+
+      client = await register('dispatch.client');
+      outsider = await register('dispatch.outsider');
+      const organization = await http()
+        .post('/v1/organizations')
+        .set(client.auth)
+        .send({ type: 'CUSTOMER', legal_name: 'Brasserie de Créteil' })
+        .expect(201);
+      const establishment = await http()
+        .post(
+          `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,
+        )
+        .set(client.auth)
+        .send({
+          name: 'Brasserie du Lac',
+          address_line1: '1 rue du Lac',
+          postal_code: postal.creteil,
+          city: 'Créteil',
+          contact_name: 'Léa Bernard',
+          contact_phone: '0102030405',
+          access_instructions: 'Porte de service',
+        })
+        .expect(201);
+      establishmentId = (establishment.body as { id: string }).id;
+      const library = await http()
+        .post(`/v1/establishments/${establishmentId}/libraries`)
+        .set(client.auth)
+        .send({ name: 'Cuisine' })
+        .expect(201);
+      const libraryId = (library.body as { id: string }).id;
+      urgentId = await equipment(libraryId, 'Four à sole');
+      normalId = await equipment(libraryId, 'Four mixte');
+
+      near = await technician('dispatch.near', postal.sucy, 6);
+      nearOffline = await technician('dispatch.near2', postal.sucy, 6);
+      middle = await technician('dispatch.middle', postal.evry, 20);
+      far = await technician('dispatch.far', postal.melun, 35);
+    });
+
+    afterAll(async () => {
+      // Base partagée et conservée : nos techniciens ne doivent plus recevoir les demandes des autres passages
+      for (const tech of [near, nearOffline, middle, far].filter(Boolean))
+        await http()
+          .put('/v1/me/technician-profile/availability')
+          .set(tech.auth)
+          .send({ is_available: false, weekly_hours: [] });
+      await app.close();
+    });
+
+    it('bouton en ligne / hors ligne du technicien', async () => {
+      expect(
+        (
+          await http()
+            .get('/v1/me/technician-profile/online-status')
+            .set(near.auth)
+            .expect(200)
+        ).body,
+      ).toEqual({ online: false, changed_at: null });
+      const res = await http()
+        .put('/v1/me/technician-profile/online-status')
+        .set(near.auth)
+        .send({ online: true })
+        .expect(200);
+      expect(res.body).toMatchObject({ online: true });
+      expect((res.body as { changed_at: string }).changed_at).not.toBeNull();
+      await http()
+        .put('/v1/me/technician-profile/online-status')
+        .set(near.auth)
+        .send({ online: 'oui' })
+        .expect(422);
+      // Sans dossier technicien
+      await http()
+        .get('/v1/me/technician-profile/online-status')
+        .set(client.auth)
+        .expect(404);
+    });
+
+    it('paramètres de diffusion : lecture et modification par l’administration, versionnées', async () => {
+      const current = (
+        await http()
+          .get('/v1/admin/dispatch-settings')
+          .set(admin.auth)
+          .expect(200)
+      ).body as Settings;
+      expect(current.zone_a_km).toBeLessThan(current.zone_b_km);
+      await http()
+        .get('/v1/admin/dispatch-settings')
+        .set(client.auth)
+        .expect(403);
+      const values = {
+        zone_a_km: current.zone_a_km,
+        zone_b_km: current.zone_b_km,
+        urgent_wave_minutes: current.urgent_wave_minutes,
+        normal_wave_minutes: current.normal_wave_minutes,
+        scheduled_wave_minutes: current.scheduled_wave_minutes,
+        scheduled_cutoff_hours: current.scheduled_cutoff_hours,
+        price_increase_percent: current.price_increase_percent,
+      };
+      expect(
+        code(
+          await http()
+            .put('/v1/admin/dispatch-settings')
+            .set(admin.auth)
+            .send({ ...values, zone_a_km: values.zone_b_km })
+            .expect(422),
+        ),
+      ).toBe('invalid_dispatch_zones');
+      await http()
+        .put('/v1/admin/dispatch-settings')
+        .set(admin.auth)
+        .send({ ...values, price_increase_percent: 0 })
+        .expect(422);
+      await http()
+        .put('/v1/admin/dispatch-settings')
+        .set(client.auth)
+        .send(values)
+        .expect(403);
+      // Mêmes valeurs (la base est partagée) : nouvelle version, tracée
+      const saved = (
+        await http()
+          .put('/v1/admin/dispatch-settings')
+          .set(admin.auth)
+          .send(values)
+          .expect(200)
+      ).body as Settings;
+      expect(saved.version).toBeGreaterThan(current.version);
+      expect(saved).toMatchObject(values);
+      const audit = (
+        await http()
+          .get('/v1/admin/audit-logs')
+          .query({ action: 'dispatch_settings.updated', limit: 100 })
+          .set(admin.auth)
+          .expect(200)
+      ).body as { items: { resource_id: string | null }[] };
+      expect(audit.items.map((item) => item.resource_id)).toContain(saved.id);
+    });
+
+    it('demande urgente : vague A, puis B, puis C avec relance plus chère proposée', async () => {
+      const start = Date.now();
+      const submitted = await submitRequest(urgentId, 'URGENT');
+      urgentId = submitted.id;
+      expect(submitted).toMatchObject({
+        status: 'SUBMITTED',
+        dispatch: { round: 1, zone: 'A', price_increased: false },
+        price_increase: null,
+      });
+      const fee = submitted.travel_fee_cents!;
+
+      // Vague A : les deux techniciens proches, même hors ligne ; seul celui en ligne est prévenu
+      const [nearOffer] = await offersOf(near, urgentId);
+      const [offlineOffer] = await offersOf(nearOffline, urgentId);
+      expect(nearOffer).toMatchObject({
+        urgency: 'URGENT',
+        zone: 'A',
+        travel_fee_cents: fee,
+        price_increased: false,
+        allowed_actions: ['accept', 'decline'],
+        equipment: expect.objectContaining({ display_name: 'Four à sole' }),
+        place: {
+          city: 'Créteil',
+          postal_code: postal.creteil,
+          name: null,
+          address_line1: null,
+          address_line2: null,
+          contact_name: null,
+          contact_phone: null,
+          access_instructions: null,
+        },
+      });
+      expect(nearOffer.distance_km).toBeGreaterThan(4);
+      expect(nearOffer.distance_km).toBeLessThan(7);
+      expect(offlineOffer).toBeDefined();
+      expect(await offersOf(middle, urgentId)).toEqual([]);
+      expect(await offerNotices(near, [nearOffer])).toHaveLength(1);
+      expect(await offerNotices(nearOffline, [offlineOffer])).toHaveLength(0);
+
+      // Vague encore ouverte : rien ne bouge
+      await dispatch.advance(urgentId, minutesFrom(start, 5));
+      expect((await detail(urgentId)).dispatch).toMatchObject({ round: 1 });
+
+      // Vague B (cumulative : les propositions de la zone A restent ouvertes)
+      await dispatch.advance(urgentId, minutesFrom(start, 11));
+      expect((await detail(urgentId)).dispatch).toMatchObject({
+        round: 2,
+        zone: 'B',
+      });
+      const [middleOffer] = await offersOf(middle, urgentId);
+      expect(middleOffer).toMatchObject({ zone: 'B' });
+      expect(await offerNotices(middle, [middleOffer])).toHaveLength(0);
+      expect(await offersOf(near, urgentId)).toHaveLength(1);
+
+      // Vague C : technicien hors ligne prévenu (urgence sans technicien), relance plus chère proposée
+      await dispatch.advance(urgentId, minutesFrom(start, 22));
+      const atC = await detail(urgentId);
+      expect(atC).toMatchObject({
+        status: 'SUBMITTED',
+        dispatch: { round: 3, zone: 'C' },
+        price_increase: { status: 'PROPOSED', percent: 15 },
+      });
+      expect(atC.price_increase!.new_travel_fee_cents).toBe(
+        Math.round((fee * 115) / 10000) * 100,
+      );
+      expect(atC.allowed_actions).toEqual(
+        expect.arrayContaining([
+          'cancel',
+          'accept_price_increase',
+          'decline_price_increase',
+        ]),
+      );
+      const [farOffer] = await offersOf(far, urgentId);
+      expect(farOffer).toMatchObject({ zone: 'C' });
+      expect(await offerNotices(far, [farOffer])).toHaveLength(1);
+      expect(
+        await notifications(client, 'service_request.price_increase_proposed'),
+      ).toHaveLength(1);
+    });
+
+    it('les propositions ne sont visibles que du technicien concerné', async () => {
+      const [nearOffer] = await offersOf(near, urgentId);
+      for (const account of [client, outsider, middle])
+        expect(
+          code(
+            await http()
+              .get(`/v1/offers/${nearOffer.id}`)
+              .set(account.auth)
+              .expect(404),
+          ),
+        ).toBe('offer_not_found');
+      await http()
+        .post(`/v1/offers/${nearOffer.id}/accept`)
+        .set(middle.auth)
+        .expect(404);
+      expect(await offersOf(client, urgentId)).toEqual([]);
+      // Le client ne lit pas les propositions en base (RLS), même par la demande
+      const prisma = app.get(PrismaService);
+      expect(
+        await prisma.client.technicianOffer.count({
+          where: { serviceRequestId: urgentId },
+        }),
+      ).toBe(0);
+    });
+
+    it('relance acceptée : nouveaux frais, recherche relancée en zone A, techniciens hors ligne prévenus', async () => {
+      const before = await detail(urgentId);
+      const accepted = (
+        await http()
+          .post(`/v1/service-requests/${urgentId}/price-increase/accept`)
+          .set(client.auth)
+          .expect(200)
+      ).body as ServiceRequest;
+      expect(accepted).toMatchObject({
+        status: 'SUBMITTED',
+        travel_fee_cents: before.price_increase!.new_travel_fee_cents,
+        price_increase: { status: 'ACCEPTED' },
+        dispatch: { round: 4, zone: 'A', price_increased: true },
+      });
+      expect(
+        code(
+          await http()
+            .post(`/v1/service-requests/${urgentId}/price-increase/accept`)
+            .set(client.auth)
+            .expect(409),
+        ),
+      ).toBe('no_price_increase_proposed');
+
+      // Anciennes propositions retirées, nouvelles au nouveau prix
+      expect(await offersOf(middle, urgentId)).toEqual([]);
+      expect(await offersOf(far, urgentId)).toEqual([]);
+      expect(await offersOf(far, urgentId, 'WITHDRAWN')).toHaveLength(1);
+      const [offlineOffer] = await offersOf(nearOffline, urgentId);
+      expect(offlineOffer).toMatchObject({
+        zone: 'A',
+        price_increased: true,
+        travel_fee_cents: accepted.travel_fee_cents,
+      });
+      expect(await offerNotices(nearOffline, [offlineOffer])).toHaveLength(1);
+    });
+
+    it('le premier technicien qui accepte obtient la demande ; les autres ne peuvent plus', async () => {
+      const [nearOffer] = await offersOf(near, urgentId);
+      const [offlineOffer] = await offersOf(nearOffline, urgentId);
+      const res = await http()
+        .post(`/v1/offers/${nearOffer.id}/accept`)
+        .set(near.auth)
+        .expect(200);
+      expect(res.body).toMatchObject({
+        status: 'ACCEPTED',
+        allowed_actions: [],
+        place: {
+          name: 'Brasserie du Lac',
+          address_line1: '1 rue du Lac',
+          contact_name: 'Léa Bernard',
+          contact_phone: '0102030405',
+          access_instructions: 'Porte de service',
+        },
+      });
+      expect(
+        code(
+          await http()
+            .post(`/v1/offers/${offlineOffer.id}/accept`)
+            .set(nearOffline.auth)
+            .expect(409),
+        ),
+      ).toBe('offer_not_available');
+      expect(await offersOf(nearOffline, urgentId, 'TAKEN')).toHaveLength(1);
+
+      const assigned = await detail(urgentId);
+      expect(assigned).toMatchObject({
+        status: 'ASSIGNED',
+        assignment: { technician: { id: near.id } },
+        dispatch: null,
+      });
+      expect(assigned.allowed_actions).not.toContain('cancel');
+      expect(
+        await notifications(client, 'service_request.assigned'),
+      ).toHaveLength(1);
+      // Plus de vague : le passage périodique ne fait rien
+      await dispatch.advance(urgentId, minutesFrom(Date.now(), 120));
+      expect((await detail(urgentId)).status).toBe('ASSIGNED');
+    });
+
+    it('demande normale sans preneur : techniciens hors ligne non prévenus, puis aucun technicien et annulation', async () => {
+      const start = Date.now();
+      const submitted = await submitRequest(normalId, 'NORMAL');
+      normalId = submitted.id;
+      expect(submitted.dispatch).toMatchObject({ round: 1, zone: 'A' });
+      const [offlineOffer] = await offersOf(nearOffline, normalId);
+      const declined = await http()
+        .post(`/v1/offers/${offlineOffer.id}/decline`)
+        .set(nearOffline.auth)
+        .expect(200);
+      expect(declined.body).toMatchObject({
+        status: 'DECLINED',
+        allowed_actions: [],
+      });
+      await http()
+        .post(`/v1/offers/${offlineOffer.id}/accept`)
+        .set(nearOffline.auth)
+        .expect(409);
+
+      await dispatch.advance(normalId, minutesFrom(start, 41));
+      await dispatch.advance(normalId, minutesFrom(start, 82));
+      const atC = await detail(normalId);
+      expect(atC).toMatchObject({
+        dispatch: { round: 3, zone: 'C' },
+        price_increase: null,
+      });
+      const [farOffer] = await offersOf(far, normalId);
+      expect(await offerNotices(far, [farOffer])).toHaveLength(0);
+
+      await dispatch.advance(normalId, minutesFrom(start, 123));
+      const ended = await detail(normalId);
+      expect(ended).toMatchObject({
+        status: 'NO_TECHNICIAN',
+        dispatch: null,
+        allowed_actions: ['cancel'],
+      });
+      expect(await offersOf(far, normalId, 'EXPIRED')).toHaveLength(1);
+      expect(await offersOf(near, normalId, 'EXPIRED')).toHaveLength(1);
+      expect(
+        (await notifications(client, 'service_request.no_technician')).filter(
+          (item) => item.data?.service_request_id === normalId,
+        ),
+      ).toHaveLength(1);
+
+      const cancelled = await http()
+        .post(`/v1/service-requests/${normalId}/cancel`)
+        .set(client.auth)
+        .send({ reason: 'Réparé en interne' })
+        .expect(200);
+      expect(cancelled.body).toMatchObject({ status: 'CANCELLED' });
+    });
+
+    it('le passage périodique reprend les demandes dont la vague est terminée', async () => {
+      // L'équipement « Four mixte » est libéré par l'annulation : nouvelle demande, puis passage à +41 min
+      const start = Date.now();
+      const again = await submitRequest(
+        (
+          (
+            await http()
+              .get(`/v1/service-requests/${normalId}`)
+              .set(client.auth)
+              .expect(200)
+          ).body as { equipment: { id: string } }
+        ).equipment.id,
+        'NORMAL',
+      );
+      expect(again.dispatch).toMatchObject({ round: 1, zone: 'A' });
+      expect(
+        await dispatch.sweep(minutesFrom(start, 41)),
+      ).toBeGreaterThanOrEqual(1);
+      expect((await detail(again.id)).dispatch).toMatchObject({
+        round: 2,
+        zone: 'B',
+      });
+      await http()
+        .post(`/v1/service-requests/${again.id}/cancel`)
+        .set(client.auth)
+        .send({})
+        .expect(200);
+      expect(await offersOf(middle, again.id, 'WITHDRAWN')).toHaveLength(1);
+    });
+  },
+);
