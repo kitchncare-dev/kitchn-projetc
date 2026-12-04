@@ -1,0 +1,952 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { randomInt, randomUUID } from 'node:crypto';
+import pg from 'pg';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { requestContext } from '../src/core/database/request-context.js';
+import { PrismaService } from '../src/core/database/prisma.service.js';
+import { AssignmentsService } from '../src/modules/dispatch/assignments.service.js';
+import { Geocoder } from '../src/modules/geocoding/geocoder.js';
+import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
+import { QuotesService } from '../src/modules/quotes/quotes.service.js';
+import { enrollMfa } from './mfa-helper.js';
+
+type Auth = { Authorization: string };
+type Account = { id: string; auth: Auth };
+type Technician = Account & { profileId: string };
+type Assignment = {
+  id: string;
+  status: string;
+  travel_started_at: string | null;
+  arrival: {
+    status: string;
+    radius_m: number;
+    required_minutes: number;
+    on_site_since: string | null;
+    confirms_at: string | null;
+    arrived_at: string | null;
+    confirmed_at: string | null;
+    last_distance_m: number | null;
+  };
+  service_request: {
+    id: string;
+    status: string;
+    place: Record<string, string | null>;
+    attachments: { id: string }[];
+  };
+  allowed_actions: string[];
+};
+type Slot = { id: string; starts_at: string; ends_at: string };
+type Quote = {
+  id: string;
+  status: string;
+  version: {
+    number: number;
+    immediate_available: boolean;
+    lines: { quantity: number; total_cents: number }[];
+    slots: Slot[];
+    subtotal_cents: number;
+    vat_cents: number;
+    total_cents: number;
+    travel_fee_cents: number;
+    total_with_travel_fee_cents: number;
+  };
+  decision_deadline: string;
+  scheduling_deadline: string | null;
+  chosen_slot: Slot | null;
+  travel_fee_included: boolean | null;
+  history: {
+    from_status: string | null;
+    to_status: string;
+    actor_user_id: string | null;
+  }[];
+  allowed_actions: string[];
+};
+
+const PDF = Buffer.from('%PDF-1.7\n% justificatif\n');
+const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.from('photo de la panne'),
+]);
+
+function randomSiret(): string {
+  const digits = [
+    1 + randomInt(9),
+    ...Array.from({ length: 12 }, () => randomInt(10)),
+  ];
+  const sum = digits.reduce((total, digit, index) => {
+    if (index % 2 === 0) {
+      const doubled = digit * 2;
+      return total + (doubled > 9 ? doubled - 9 : doubled);
+    }
+    return total + digit;
+  }, 0);
+  return [...digits, (10 - (sum % 10)) % 10].join('');
+}
+
+const randomPostalCode = (department: string) =>
+  `${department}${String(100 + randomInt(800)).padStart(3, '0')}`;
+const minutesFrom = (start: number, minutes: number) =>
+  new Date(start + minutes * 60_000);
+const hoursAhead = (hours: number) =>
+  new Date(Date.now() + hours * 3_600_000).toISOString();
+
+/**
+ * Sur place (F14 suite, F15) : affectation vue par le technicien, départ, arrivée validée par géolocalisation
+ * (10 min à 200 m), rapport de diagnostic, devis (lignes, créneaux), choix du restaurateur, délais (15 min,
+ * 48 h), réouverture, nouvelle version, créneau choisi ; cloisonnement. Ignoré sans base.
+ *
+ * Établissement à Vincennes (94) ; techniciens à Saint-Mandé (~1,5 km), compétents sur un type d'équipement
+ * propre à ce passage.
+ */
+describe.skipIf(!process.env.E2E_HAS_DATABASE)(
+  'Sur place : arrivée, diagnostic et devis (e2e)',
+  () => {
+    let app: INestApplication<App>;
+    let assignmentsService: AssignmentsService;
+    let quotesService: QuotesService;
+    let runtime: pg.Client;
+    let legalIds: string[];
+    let admin: Account;
+    let client: Account;
+    let tech: Technician;
+    let rival: Technician;
+    let establishmentId: string;
+    let libraryId: string;
+    let typeId: string;
+
+    const vincennes = { latitude: 48.8473, longitude: 2.4393 };
+    const saintMande = { latitude: 48.8421, longitude: 2.4186 };
+    const postal = {
+      vincennes: randomPostalCode('94'),
+      saintMande: randomPostalCode('94'),
+    };
+    /** Positions : à ~110 m (dans le rayon) et à ~1,1 km de l'établissement */
+    const near = { latitude: 48.8483, longitude: 2.4393, accuracy_m: 12 };
+    const away = { latitude: 48.8573, longitude: 2.4393, accuracy_m: 12 };
+
+    const http = () => request(app.getHttpServer());
+    const nextYear = `${new Date().getUTCFullYear() + 1}-12-31`;
+    const code = (res: request.Response) => (res.body as { code: string }).code;
+
+    async function register(prefix: string): Promise<Account> {
+      const res = await http()
+        .post('/v1/auth/register')
+        .send({
+          email: `${prefix}.${randomUUID()}@example.com`,
+          password: 'mot de passe très solide',
+          first_name: 'Alex',
+          last_name: 'Durand',
+          accepted_legal_document_ids: legalIds,
+        })
+        .expect(201);
+      const body = res.body as { access_token: string; user: { id: string } };
+      return {
+        id: body.user.id,
+        auth: { Authorization: `Bearer ${body.access_token}` },
+      };
+    }
+
+    async function technician(prefix: string): Promise<Technician> {
+      const account = await register(prefix);
+      const profile = await http()
+        .post('/v1/me/technician-profile')
+        .set(account.auth)
+        .send({
+          legal_name: `Froid ${prefix}`,
+          siret: randomSiret(),
+          address_line1: '4 rue des Artisans',
+          postal_code: postal.saintMande,
+          city: 'Saint-Mandé',
+        })
+        .expect(201);
+      const profileId = (profile.body as { id: string }).id;
+      for (const [type, expiresOn] of [
+        ['REGISTRATION', undefined],
+        ['IDENTITY', nextYear],
+        ['INSURANCE', nextYear],
+      ] as const) {
+        const req = http()
+          .post('/v1/me/technician-profile/documents')
+          .set(account.auth)
+          .field('document_type', type);
+        if (expiresOn) req.field('expires_on', expiresOn);
+        await req
+          .attach('file', PDF, {
+            filename: `${type.toLowerCase()}.pdf`,
+            contentType: 'application/pdf',
+          })
+          .expect(201);
+      }
+      await http()
+        .post('/v1/me/technician-profile/submit')
+        .set(account.auth)
+        .expect(200);
+      for (const action of ['start-review', 'accept'])
+        await http()
+          .post(`/v1/admin/technician-profiles/${profileId}/${action}`)
+          .set(admin.auth)
+          .send({})
+          .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/skills')
+        .set(account.auth)
+        .send({ category_ids: [], equipment_type_ids: [typeId] })
+        .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/service-area')
+        .set(account.auth)
+        .send({
+          address_line1: '4 rue des Artisans',
+          postal_code: postal.saintMande,
+          city: 'Saint-Mandé',
+          radius_km: 4,
+        })
+        .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/availability')
+        .set(account.auth)
+        .send({ is_available: true, weekly_hours: [] })
+        .expect(200);
+      return { ...account, profileId };
+    }
+
+    /** Demande urgente envoyée (avec une photo), acceptée par `tech` : renvoie demande et affectation. */
+    async function assignedRequest(
+      name: string,
+    ): Promise<{ requestId: string; assignmentId: string }> {
+      const equipment = await http()
+        .post(`/v1/libraries/${libraryId}/equipment`)
+        .set(client.auth)
+        .send({ equipment_type_id: typeId, name, thermal_class: 'HOT' })
+        .expect(201);
+      const draft = await http()
+        .post(`/v1/establishments/${establishmentId}/service-requests`)
+        .set(client.auth)
+        .send({
+          equipment_id: (equipment.body as { id: string }).id,
+          urgency: 'URGENT',
+          description: 'Le four ne chauffe plus',
+        })
+        .expect(201);
+      const requestId = (draft.body as { id: string }).id;
+      await http()
+        .post(`/v1/service-requests/${requestId}/attachments`)
+        .set(client.auth)
+        .attach('file', PNG, { filename: 'panne.png' })
+        .expect(201);
+      await http()
+        .post(`/v1/service-requests/${requestId}/submit`)
+        .set(client.auth)
+        .expect(200);
+      const offers = (
+        await http()
+          .get('/v1/me/offers')
+          .query({ limit: 100 })
+          .set(tech.auth)
+          .expect(200)
+      ).body as { items: { id: string; service_request_id: string }[] };
+      const offer = offers.items.find(
+        (o) => o.service_request_id === requestId,
+      );
+      expect(offer).toBeDefined();
+      await http()
+        .post(`/v1/offers/${offer!.id}/accept`)
+        .set(tech.auth)
+        .expect(200);
+      const mine = (
+        await http().get('/v1/me/assignments').set(tech.auth).expect(200)
+      ).body as { items: Assignment[] };
+      const assignment = mine.items.find(
+        (a) => a.service_request.id === requestId,
+      );
+      expect(assignment).toBeDefined();
+      return { requestId, assignmentId: assignment!.id };
+    }
+
+    /** Position envoyée à une heure donnée (le délai de présence ne s'attend pas dans un test). */
+    const positionAt = (assignmentId: string, at: Date) =>
+      requestContext.run({ userId: tech.id }, () =>
+        assignmentsService.recordPosition(assignmentId, tech.id, near, at),
+      );
+
+    const arrive = async (assignmentId: string) => {
+      const start = Date.now();
+      await positionAt(assignmentId, minutesFrom(start, 0));
+      const arrived = await positionAt(assignmentId, minutesFrom(start, 11));
+      expect(arrived.arrival.status).toBe('CONFIRMED');
+    };
+
+    const quoteBody = (immediate: boolean) => ({
+      immediate_available: immediate,
+      note: 'Pièce en stock dans le véhicule',
+      lines: [
+        {
+          kind: 'PART',
+          label: 'Résistance de sole 3 kW',
+          quantity: 1,
+          unit_price_cents: 12_550,
+          vat_rate_bp: 2000,
+        },
+        {
+          kind: 'LABOR',
+          label: 'Main-d’œuvre',
+          quantity: 1.5,
+          unit_price_cents: 6000,
+          vat_rate_bp: 2000,
+        },
+      ],
+      slots: [
+        { starts_at: hoursAhead(24), ends_at: hoursAhead(26) },
+        { starts_at: hoursAhead(48), ends_at: hoursAhead(50) },
+      ],
+    });
+
+    const diagnose = (assignmentId: string) =>
+      http()
+        .post(`/v1/assignments/${assignmentId}/diagnosis`)
+        .set(tech.auth)
+        .send({
+          cause_identified: true,
+          findings: 'Résistance de sole hors service (circuit ouvert).',
+        });
+
+    const clientQuote = async (requestId: string) =>
+      (
+        await http()
+          .get(`/v1/service-requests/${requestId}/quote`)
+          .set(client.auth)
+          .expect(200)
+      ).body as Quote;
+
+    const notifications = async (account: Account, type: string) =>
+      (
+        (
+          await http()
+            .get('/v1/me/notifications')
+            .query({ limit: 100 })
+            .set(account.auth)
+            .expect(200)
+        ).body as {
+          items: { type: string; data: Record<string, unknown> | null }[];
+        }
+      ).items.filter((item) => item.type === type);
+
+    const audited = async (action: string) =>
+      (
+        (
+          await http()
+            .get('/v1/admin/audit-logs')
+            .query({ action, limit: 100 })
+            .set(admin.auth)
+            .expect(200)
+        ).body as { items: { resource_id: string | null }[] }
+      ).items.map((item) => item.resource_id);
+
+    beforeAll(async () => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [AppModule],
+      }).compile();
+      app = moduleRef.createNestApplication();
+      configureApp(app);
+      await app.init();
+      assignmentsService = app.get(AssignmentsService);
+      quotesService = app.get(QuotesService);
+      const geocoder = app.get(Geocoder) as MemoryGeocoder;
+      geocoder.register(postal.vincennes, vincennes);
+      geocoder.register(postal.saintMande, saintMande);
+      const url = new URL(process.env.DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      runtime = new pg.Client({ connectionString: url.toString() });
+      await runtime.connect();
+
+      const legal = await http().get('/v1/legal-documents/current').expect(200);
+      legalIds = (legal.body as { id: string }[]).map((doc) => doc.id);
+      admin = await register('onsite.admin');
+      await enrollMfa(http, admin.auth);
+      const prisma = app.get(PrismaService);
+      const superAdmin = await prisma.client.role.findUniqueOrThrow({
+        where: { code: 'SUPER_ADMIN' },
+      });
+      await prisma.client.userRole.create({
+        data: { userId: admin.id, roleId: superAdmin.id },
+      });
+
+      const tree = (
+        await http().get('/v1/catalog/categories').set(admin.auth).expect(200)
+      ).body as { name: string; children: { id: string; name: string }[] }[];
+      const cooking = tree
+        .find((root) => root.name === 'Chaud')!
+        .children.find((child) => child.name === 'Cuisson')!;
+      typeId = (
+        (
+          await http()
+            .post('/v1/admin/catalog/equipment-types')
+            .set(admin.auth)
+            .send({
+              category_id: cooking.id,
+              name: `Four sur place ${randomUUID().slice(0, 8)}`,
+            })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+
+      client = await register('onsite.client');
+      const organization = await http()
+        .post('/v1/organizations')
+        .set(client.auth)
+        .send({ type: 'CUSTOMER', legal_name: 'Bistrot de Vincennes' })
+        .expect(201);
+      const establishment = await http()
+        .post(
+          `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,
+        )
+        .set(client.auth)
+        .send({
+          name: 'Bistrot du Château',
+          address_line1: '2 avenue de Paris',
+          postal_code: postal.vincennes,
+          city: 'Vincennes',
+          contact_name: 'Inès Leroy',
+          contact_phone: '0102030405',
+          access_instructions: 'Entrée côté cour',
+        })
+        .expect(201);
+      establishmentId = (establishment.body as { id: string }).id;
+      libraryId = (
+        (
+          await http()
+            .post(`/v1/establishments/${establishmentId}/libraries`)
+            .set(client.auth)
+            .send({ name: 'Cuisine' })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+      tech = await technician('onsite.tech');
+      rival = await technician('onsite.rival');
+    });
+
+    afterAll(async () => {
+      for (const account of [tech, rival].filter(Boolean))
+        await http()
+          .put('/v1/me/technician-profile/availability')
+          .set(account.auth)
+          .send({ is_available: false, weekly_hours: [] });
+      await runtime?.end();
+      await app.close();
+    });
+
+    let requestA: string;
+    let assignmentA: string;
+
+    it('le technicien affecté voit la demande complète ; personne d’autre', async () => {
+      ({ requestId: requestA, assignmentId: assignmentA } =
+        await assignedRequest('Four à sole'));
+      const detail = (
+        await http()
+          .get(`/v1/assignments/${assignmentA}`)
+          .set(tech.auth)
+          .expect(200)
+      ).body as Assignment;
+      expect(detail).toMatchObject({
+        status: 'ACTIVE',
+        travel_started_at: null,
+        arrival: {
+          status: 'NOT_ON_SITE',
+          radius_m: expect.any(Number) as number,
+          required_minutes: expect.any(Number) as number,
+        },
+        service_request: {
+          status: 'ASSIGNED',
+          place: {
+            name: 'Bistrot du Château',
+            address_line1: '2 avenue de Paris',
+            contact_phone: '0102030405',
+            access_instructions: 'Entrée côté cour',
+          },
+        },
+        allowed_actions: ['start_travel', 'send_position'],
+      });
+      const [attachment] = detail.service_request.attachments;
+      const link = await http()
+        .get(
+          `/v1/assignments/${assignmentA}/attachments/${attachment.id}/download`,
+        )
+        .set(tech.auth)
+        .expect(200);
+      expect((link.body as { url: string }).url).toBeTruthy();
+
+      // Ni le restaurateur (route du technicien), ni le concurrent
+      await http()
+        .get(`/v1/assignments/${assignmentA}`)
+        .set(client.auth)
+        .expect(404);
+      await http()
+        .get(`/v1/assignments/${assignmentA}`)
+        .set(rival.auth)
+        .expect(404);
+      await http()
+        .get(`/v1/service-requests/${requestA}`)
+        .set(rival.auth)
+        .expect(404);
+      // Le technicien n'utilise pas les routes du restaurateur
+      await http()
+        .get(`/v1/service-requests/${requestA}`)
+        .set(tech.auth)
+        .expect(404);
+    });
+
+    it('départ puis arrivée : 10 minutes à 200 m au plus, une sortie du rayon remet à zéro', async () => {
+      await http()
+        .post(`/v1/assignments/${assignmentA}/diagnosis`)
+        .set(tech.auth)
+        .send({ cause_identified: false, findings: 'Trop tôt' })
+        .expect(409);
+      await http()
+        .post(`/v1/assignments/${assignmentA}/start-travel`)
+        .set(rival.auth)
+        .expect(404);
+      const started = await http()
+        .post(`/v1/assignments/${assignmentA}/start-travel`)
+        .set(tech.auth)
+        .expect(200);
+      expect((started.body as Assignment).allowed_actions).toEqual([
+        'send_position',
+      ]);
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${assignmentA}/start-travel`)
+            .set(tech.auth)
+            .expect(409),
+        ),
+      ).toBe('travel_already_started');
+      expect(
+        await notifications(client, 'service_request.technician_on_the_way'),
+      ).toHaveLength(1);
+
+      await http()
+        .post(`/v1/assignments/${assignmentA}/positions`)
+        .set(tech.auth)
+        .send({ latitude: 91, longitude: 2 })
+        .expect(422);
+      const far = (
+        await http()
+          .post(`/v1/assignments/${assignmentA}/positions`)
+          .set(tech.auth)
+          .send(away)
+          .expect(200)
+      ).body as Assignment;
+      expect(far.arrival).toMatchObject({
+        status: 'NOT_ON_SITE',
+        on_site_since: null,
+      });
+      expect(far.arrival.last_distance_m).toBeGreaterThan(1000);
+      const checking = (
+        await http()
+          .post(`/v1/assignments/${assignmentA}/positions`)
+          .set(tech.auth)
+          .send(near)
+          .expect(200)
+      ).body as Assignment;
+      expect(checking.arrival.status).toBe('CHECKING');
+      expect(checking.arrival.confirms_at).not.toBeNull();
+      // Simple passage : sortie du rayon avant 10 minutes
+      const left = (
+        await http()
+          .post(`/v1/assignments/${assignmentA}/positions`)
+          .set(tech.auth)
+          .send(away)
+          .expect(200)
+      ).body as Assignment;
+      expect(left.arrival.status).toBe('NOT_ON_SITE');
+
+      const start = Date.now();
+      expect(
+        (await positionAt(assignmentA, minutesFrom(start, 0))).arrival.status,
+      ).toBe('CHECKING');
+      expect(
+        (await positionAt(assignmentA, minutesFrom(start, 9))).arrival.status,
+      ).toBe('CHECKING');
+      const arrived = await positionAt(assignmentA, minutesFrom(start, 10));
+      expect(arrived).toMatchObject({
+        arrival: {
+          status: 'CONFIRMED',
+          last_distance_m: expect.any(Number) as number,
+        },
+        service_request: { status: 'IN_PROGRESS' },
+        allowed_actions: [],
+      });
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${assignmentA}/positions`)
+            .set(tech.auth)
+            .send(near)
+            .expect(409),
+        ),
+      ).toBe('already_arrived');
+
+      const seen = (
+        await http()
+          .get(`/v1/service-requests/${requestA}`)
+          .set(client.auth)
+          .expect(200)
+      ).body as {
+        status: string;
+        allowed_actions: string[];
+        assignment: {
+          arrived_at: string | null;
+          travel_started_at: string | null;
+        };
+      };
+      expect(seen.status).toBe('IN_PROGRESS');
+      expect(seen.assignment.arrived_at).not.toBeNull();
+      expect(seen.assignment.travel_started_at).not.toBeNull();
+      expect(seen.allowed_actions).toEqual([]);
+      expect(
+        await notifications(client, 'service_request.technician_arrived'),
+      ).toHaveLength(1);
+      expect(await audited('assignment.arrived')).toContain(assignmentA);
+      expect(await audited('assignment.created')).toContain(assignmentA);
+    });
+
+    it('rapport de diagnostic : une fois, après l’arrivée, visible du restaurateur', async () => {
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${assignmentA}/quote`)
+            .set(tech.auth)
+            .send(quoteBody(true))
+            .expect(409),
+        ),
+      ).toBe('diagnosis_required');
+      await diagnose(assignmentA).set(rival.auth).expect(404);
+      await http()
+        .post(`/v1/assignments/${assignmentA}/diagnosis`)
+        .set(tech.auth)
+        .send({ cause_identified: true, findings: '   ' })
+        .expect(422);
+      const created = await diagnose(assignmentA).expect(201);
+      expect(created.body).toMatchObject({
+        cause_identified: true,
+        service_request_id: requestA,
+      });
+      expect(code(await diagnose(assignmentA).expect(409))).toBe(
+        'diagnosis_already_submitted',
+      );
+      const seen = await http()
+        .get(`/v1/service-requests/${requestA}/diagnosis`)
+        .set(client.auth)
+        .expect(200);
+      expect(seen.body).toMatchObject({
+        findings: 'Résistance de sole hors service (circuit ouvert).',
+      });
+    });
+
+    let quoteA: Quote;
+
+    it('devis : lignes, totaux, créneaux ; 15 minutes pour choisir', async () => {
+      const past = quoteBody(true);
+      past.slots = [{ starts_at: hoursAhead(-1), ends_at: hoursAhead(1) }];
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${assignmentA}/quote`)
+            .set(tech.auth)
+            .send(past)
+            .expect(422),
+        ),
+      ).toBe('invalid_quote_slots');
+      const decimals = quoteBody(true);
+      decimals.lines[1].quantity = 1.555;
+      await http()
+        .post(`/v1/assignments/${assignmentA}/quote`)
+        .set(tech.auth)
+        .send(decimals)
+        .expect(422);
+
+      const created = await http()
+        .post(`/v1/assignments/${assignmentA}/quote`)
+        .set(tech.auth)
+        .send(quoteBody(true))
+        .expect(201);
+      quoteA = created.body as Quote;
+      expect(quoteA).toMatchObject({
+        status: 'SUBMITTED',
+        travel_fee_included: null,
+        allowed_actions: [],
+        version: {
+          number: 1,
+          subtotal_cents: 21_550,
+          vat_cents: 4310,
+          total_cents: 25_860,
+        },
+      });
+      expect(quoteA.version.lines[1]).toMatchObject({
+        quantity: 1.5,
+        total_cents: 9000,
+      });
+      expect(quoteA.version.total_with_travel_fee_cents).toBe(
+        25_860 + quoteA.version.travel_fee_cents,
+      );
+      expect(quoteA.version.travel_fee_cents).toBeGreaterThan(0);
+      const minutes =
+        (new Date(quoteA.decision_deadline).getTime() - Date.now()) / 60_000;
+      expect(minutes).toBeGreaterThan(13);
+      expect(minutes).toBeLessThanOrEqual(15);
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${assignmentA}/quote`)
+            .set(tech.auth)
+            .send(quoteBody(true))
+            .expect(409),
+        ),
+      ).toBe('quote_already_exists');
+
+      const seen = await clientQuote(requestA);
+      expect(seen.allowed_actions).toEqual(['accept', 'schedule', 'refuse']);
+      expect(await notifications(client, 'quote.submitted')).toHaveLength(1);
+      // Pas de créneau tant que le restaurateur n'a pas choisi de planifier
+      expect(
+        code(
+          await http()
+            .post(`/v1/quotes/${quoteA.id}/choose-slot`)
+            .set(client.auth)
+            .send({ slot_id: quoteA.version.slots[0].id })
+            .expect(409),
+        ),
+      ).toBe('quote_action_not_allowed');
+      // Le technicien ne décide pas pour le restaurateur
+      await http()
+        .post(`/v1/quotes/${quoteA.id}/accept`)
+        .set(tech.auth)
+        .expect(404);
+    });
+
+    it('sans réponse en 15 minutes : à planifier ; sans créneau en 48 h : expiré ; réouverture et nouvelle version', async () => {
+      const decided = new Date(quoteA.decision_deadline).getTime();
+      expect(
+        await quotesService.sweep(minutesFrom(decided, 1)),
+      ).toBeGreaterThanOrEqual(1);
+      const toSchedule = await clientQuote(requestA);
+      expect(toSchedule).toMatchObject({
+        status: 'TO_SCHEDULE',
+        travel_fee_included: false,
+        allowed_actions: ['choose_slot', 'refuse'],
+      });
+      expect(new Date(toSchedule.scheduling_deadline!).getTime()).toBe(
+        decided + 48 * 3_600_000,
+      );
+      expect(toSchedule.history.at(-1)).toMatchObject({
+        from_status: 'SUBMITTED',
+        to_status: 'TO_SCHEDULE',
+        actor_user_id: null,
+      });
+      await http()
+        .post(`/v1/quotes/${quoteA.id}/accept`)
+        .set(client.auth)
+        .expect(409);
+      expect(await notifications(tech, 'quote.to_schedule')).toHaveLength(1);
+
+      await quotesService.sweep(minutesFrom(decided, 48 * 60 + 1));
+      const expired = await clientQuote(requestA);
+      expect(expired).toMatchObject({
+        status: 'EXPIRED',
+        allowed_actions: ['reopen'],
+      });
+      expect(await notifications(client, 'quote.expired')).toHaveLength(1);
+
+      await http()
+        .post(`/v1/assignments/${assignmentA}/quote/revise`)
+        .set(tech.auth)
+        .send(quoteBody(false))
+        .expect(409);
+      const reopened = await http()
+        .post(`/v1/quotes/${quoteA.id}/reopen`)
+        .set(client.auth)
+        .expect(200);
+      expect(reopened.body).toMatchObject({
+        status: 'REOPENED',
+        allowed_actions: [],
+      });
+      expect(await notifications(tech, 'quote.reopened')).toHaveLength(1);
+
+      const revised = (
+        await http()
+          .post(`/v1/assignments/${assignmentA}/quote/revise`)
+          .set(tech.auth)
+          .send(quoteBody(false))
+          .expect(200)
+      ).body as Quote;
+      expect(revised).toMatchObject({
+        status: 'TO_SCHEDULE',
+        version: { number: 2, immediate_available: false },
+      });
+      expect(await notifications(client, 'quote.revised')).toHaveLength(1);
+
+      // Un créneau de l'ancienne version n'est plus proposé
+      expect(
+        code(
+          await http()
+            .post(`/v1/quotes/${quoteA.id}/choose-slot`)
+            .set(client.auth)
+            .send({ slot_id: quoteA.version.slots[0].id })
+            .expect(422),
+        ),
+      ).toBe('invalid_quote_slot');
+      const chosen = (
+        await http()
+          .post(`/v1/quotes/${quoteA.id}/choose-slot`)
+          .set(client.auth)
+          .send({ slot_id: revised.version.slots[1].id })
+          .expect(200)
+      ).body as Quote;
+      expect(chosen).toMatchObject({
+        status: 'SCHEDULED',
+        chosen_slot: { id: revised.version.slots[1].id },
+        travel_fee_included: false,
+        allowed_actions: [],
+      });
+      expect(await audited('quote.slot_chosen')).toContain(quoteA.id);
+    });
+
+    it('intervention immédiate : déplacement compris ; à planifier puis refus', async () => {
+      const immediate = await assignedRequest('Four mixte');
+      await arrive(immediate.assignmentId);
+      await diagnose(immediate.assignmentId).expect(201);
+      const created = (
+        await http()
+          .post(`/v1/assignments/${immediate.assignmentId}/quote`)
+          .set(tech.auth)
+          .send(quoteBody(true))
+          .expect(201)
+      ).body as Quote;
+      const accepted = (
+        await http()
+          .post(`/v1/quotes/${created.id}/accept`)
+          .set(client.auth)
+          .expect(200)
+      ).body as Quote;
+      expect(accepted).toMatchObject({
+        status: 'ACCEPTED',
+        travel_fee_included: true,
+        allowed_actions: [],
+      });
+      await http()
+        .post(`/v1/quotes/${created.id}/refuse`)
+        .set(client.auth)
+        .send({})
+        .expect(409);
+      expect(await audited('quote.accepted')).toContain(created.id);
+      expect(await notifications(tech, 'quote.accepted')).toHaveLength(1);
+
+      const later = await assignedRequest('Salamandre');
+      await arrive(later.assignmentId);
+      await diagnose(later.assignmentId).expect(201);
+      const noStock = (
+        await http()
+          .post(`/v1/assignments/${later.assignmentId}/quote`)
+          .set(tech.auth)
+          .send(quoteBody(false))
+          .expect(201)
+      ).body as Quote;
+      expect((await clientQuote(later.requestId)).allowed_actions).toEqual([
+        'schedule',
+        'refuse',
+      ]);
+      expect(
+        code(
+          await http()
+            .post(`/v1/quotes/${noStock.id}/accept`)
+            .set(client.auth)
+            .expect(409),
+        ),
+      ).toBe('quote_action_not_allowed');
+      const scheduled = (
+        await http()
+          .post(`/v1/quotes/${noStock.id}/schedule`)
+          .set(client.auth)
+          .expect(200)
+      ).body as Quote;
+      expect(scheduled).toMatchObject({
+        status: 'TO_SCHEDULE',
+        travel_fee_included: false,
+      });
+      const refused = (
+        await http()
+          .post(`/v1/quotes/${noStock.id}/refuse`)
+          .set(client.auth)
+          .send({ reason: 'Trop cher' })
+          .expect(200)
+      ).body as Quote;
+      expect(refused).toMatchObject({
+        status: 'REFUSED',
+        travel_fee_included: false,
+      });
+      expect(refused.history.at(-1)).toMatchObject({ to_status: 'REFUSED' });
+      expect(await audited('quote.refused')).toContain(noStock.id);
+    });
+
+    it('cloisonnement en base : ni un tiers ni un autre technicien ne lisent rapports, devis et positions', async () => {
+      for (const outsider of [rival.id, randomUUID()]) {
+        await runtime.query('BEGIN');
+        try {
+          await runtime.query("SELECT set_config('app.user_id', $1, true)", [
+            outsider,
+          ]);
+          for (const table of [
+            'diagnostic_reports',
+            'quotes',
+            'quote_versions',
+            'quote_lines',
+            'quote_slots',
+            'quote_status_history',
+            'assignment_positions',
+          ]) {
+            // Aucune ligne visible : le concurrent n'a ni affectation ni devis, l'inconnu n'est membre de rien
+            const rows = await runtime.query<{ count: string }>(
+              `SELECT count(*) FROM app.${table}`,
+            );
+            expect(rows.rows[0].count).toBe('0');
+          }
+        } finally {
+          await runtime.query('ROLLBACK');
+        }
+      }
+    });
+
+    it('délais des devis : lecture et modification par l’administration, versionnées', async () => {
+      const current = (
+        await http().get('/v1/admin/quote-settings').set(admin.auth).expect(200)
+      ).body as {
+        version: number;
+        decision_minutes: number;
+        scheduling_hours: number;
+      };
+      await http().get('/v1/admin/quote-settings').set(client.auth).expect(403);
+      const values = {
+        decision_minutes: current.decision_minutes,
+        scheduling_hours: current.scheduling_hours,
+      };
+      await http()
+        .put('/v1/admin/quote-settings')
+        .set(admin.auth)
+        .send({ ...values, decision_minutes: 0 })
+        .expect(422);
+      const saved = (
+        await http()
+          .put('/v1/admin/quote-settings')
+          .set(admin.auth)
+          .send(values)
+          .expect(200)
+      ).body as { id: string; version: number };
+      expect(saved.version).toBeGreaterThan(current.version);
+      expect(await audited('quote_settings.updated')).toContain(saved.id);
+    });
+  },
+);

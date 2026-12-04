@@ -202,22 +202,30 @@ Règles de mise à jour :
 | F14 | PUT | `/v1/me/technician-profile/online-status` | Passer en ligne / hors ligne (hors ligne : propositions sans notification, sauf urgence sans technicien) | connecté | OK | Yes |
 | F14 | GET | `/v1/admin/dispatch-settings` | Paramètres de diffusion en vigueur (zones, durées des vagues, hausse de relance) | admin:dispatch.manage | OK | Yes |
 | F14 | PUT | `/v1/admin/dispatch-settings` | Nouveaux paramètres (nouvelle version, audité) | admin:dispatch.manage | OK | Yes |
-| F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part (statut déplacement) | assignment.update | TODO | TODO |
-| F14 | POST | `/v1/assignments/{id}/arrive` | Le technicien est sur place (géolocalisation, R05 : distance maximale à trancher) | assignment.update | TODO | TODO |
+| F14 | GET | `/v1/me/assignments` | Ses affectations en cours (demande complète, départ, arrivée) | connecté | OK | Yes |
+| F14 | GET | `/v1/assignments/{id}` | Détail d'une affectation : adresse, contact, équipement, pièces jointes, arrivée | assignment.read | OK | Yes |
+| F14 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe de la demande affectée | assignment.read | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part vers l'établissement (restaurateur prévenu) | assignment.update | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/positions` | Position du technicien : arrivée acquise après 10 min à 200 m au plus (R05), demande « en cours » | assignment.update | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste (conséquences à définir) | assignment.update | TODO | TODO |
 | F14 | GET | `/v1/me/events` | Flux temps réel (SSE puis Socket.IO) des changements de statut | connecté | TODO | TODO |
 | **F15 Diagnostic et devis** | | | | | | |
-| F15 | POST | `/v1/service-requests/{id}/start-diagnosis` | Déclarer le début du diagnostic | assignment.update | TODO | TODO |
-| F15 | PUT | `/v1/service-requests/{id}/diagnosis` | Saisir le diagnostic | assignment.update | TODO | TODO |
-| F15 | POST | `/v1/service-requests/{id}/quotes` | Créer un devis (première version en brouillon) | quote.create | TODO | TODO |
-| F15 | GET | `/v1/quotes/{id}` | Détail d'un devis et de sa version courante | quote.read | TODO | TODO |
-| F15 | GET | `/v1/quotes/{id}/versions` | Versions successives | quote.read | TODO | TODO |
-| F15 | POST | `/v1/quotes/{id}/versions` | Nouvelle version (après refus ou demande de précision) | quote.create | TODO | TODO |
-| F15 | PUT | `/v1/quote-versions/{id}/lines` | Définir les lignes d'une version brouillon (main-d'œuvre, pièces, frais, taxes) | quote.create | TODO | TODO |
-| F15 | POST | `/v1/quotes/{id}/send` | Envoyer la version courante au restaurateur | quote.create | TODO | TODO |
-| F15 | POST | `/v1/quotes/{id}/accept` | Accepter (version figée, audité) | quote.approve | TODO | TODO |
-| F15 | POST | `/v1/quotes/{id}/refuse` | Refuser (motif) | quote.approve | TODO | TODO |
-| F15 | POST | `/v1/quotes/{id}/request-clarification` | Demander une précision (commentaire) | quote.approve | TODO | TODO |
+| F15 | — | file `quotes` (worker, chaque minute) | Délais des devis : à planifier après 15 min sans choix, expiré après 48 h (pas de route : tâche BullMQ, ADR 0012) | worker | OK | Yes |
+| F15 | POST | `/v1/assignments/{id}/diagnosis` | Rapport rapide : cause identifiée ou non (une fois, après l'arrivée) | quote.write | OK | Yes |
+| F15 | GET | `/v1/assignments/{id}/diagnosis` | Rapport de diagnostic (technicien) | assignment.read | OK | Yes |
+| F15 | POST | `/v1/assignments/{id}/quote` | Envoyer le devis (lignes, créneaux, réparation immédiate possible ou non) : 15 min pour choisir | quote.write | OK | Yes |
+| F15 | GET | `/v1/assignments/{id}/quote` | Devis (technicien) | assignment.read | OK | Yes |
+| F15 | POST | `/v1/assignments/{id}/quote/revise` | Nouvelle version d'un devis rouvert (nouveaux créneaux) : à planifier, nouveau délai | quote.write | OK | Yes |
+| F15 | GET | `/v1/service-requests/{id}/diagnosis` | Rapport de diagnostic (restaurateur) | request.read | OK | Yes |
+| F15 | GET | `/v1/service-requests/{id}/quote` | Devis de la demande (restaurateur) | request.read | OK | Yes |
+| F15 | GET | `/v1/quotes/{id}` | Détail d'un devis (version en vigueur, historique, actions permises) | request.read | OK | Yes |
+| F15 | POST | `/v1/quotes/{id}/accept` | Intervention immédiate : déplacement compris dans le total (audité) | quote.approve | OK | Yes |
+| F15 | POST | `/v1/quotes/{id}/schedule` | À planifier : déplacement prélevé seul, 48 h pour choisir un créneau ou refuser | quote.approve | OK | Yes |
+| F15 | POST | `/v1/quotes/{id}/choose-slot` | Choisir un créneau proposé (devis accepté pour une intervention planifiée, audité) | quote.approve | OK | Yes |
+| F15 | POST | `/v1/quotes/{id}/refuse` | Refuser (motif facultatif ; déplacement prélevé seul, audité) | quote.approve | OK | Yes |
+| F15 | POST | `/v1/quotes/{id}/reopen` | Rouvrir un devis expiré (technicien prévenu) | quote.approve | OK | Yes |
+| F15 | GET | `/v1/admin/quote-settings` | Délais en vigueur (choix, planification) | admin:quote.manage | OK | Yes |
+| F15 | PUT | `/v1/admin/quote-settings` | Nouveaux délais (nouvelle version, auditée) | admin:quote.manage | OK | Yes |
 | **F16 Intervention et clôture** | | | | | | |
 | F16 | GET | `/v1/interventions/{id}` | Détail d'une intervention | intervention.read | TODO | TODO |
 | F16 | POST | `/v1/service-requests/{id}/interventions` | Démarrer l'intervention après acceptation du devis | intervention.update | TODO | TODO |

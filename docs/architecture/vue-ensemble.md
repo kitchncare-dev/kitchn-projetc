@@ -19,7 +19,7 @@ Résumé des choix : `decisions/0001-architecture-generale.md` (infrastructure),
   ┌──────────────── réseau privé (app-vpc) ────────────────┐
   │ Cloud SQL PostgreSQL 16 + PostGIS (IP privée, RLS)      │
   │ Memorystore Redis (AUTH + TLS) : files « mail »,        │
-  │   « maintenance », « dispatch »                         │
+  │   « maintenance », « dispatch », « quotes »             │
   └─────────────────────────────────────────────────────────┘
        ▲                         ▲
        │                         │ consomme les files, tâches planifiées (matin ; vagues chaque minute)
@@ -52,7 +52,7 @@ apps/api/
 │   ├── app.setup.ts         # ValidationPipe global, filtre d'erreurs, Swagger (hors production)
 │   ├── app.module.ts        # importe les modules
 │   ├── worker.ts            # démarrage du worker (my-api-worker) : contexte Nest sans HTTP + /health
-│   ├── worker/              # WorkerModule : processeurs des files « mail », « maintenance » et « dispatch »
+│   ├── worker/              # WorkerModule : processeurs des files « mail », « maintenance », « dispatch » et « quotes »
 │   ├── health/              # /health, /version (F00), /dbup (F01)
 │   ├── generated/prisma/    # client Prisma généré (jamais commité)
 │   ├── core/                # transversal, sans logique métier
@@ -105,11 +105,12 @@ Faits (`apps/api/src/modules/`) :
 | `requests` | demandes d'intervention : brouillon, pièces jointes, envoi (copies figées), annulation, historique des statuts | F13 |
 
 | `pricing` | barème versionné des frais de déplacement, calcul des frais | F13 |
-| `dispatch` | diffusion par vagues (zones A, B, C), propositions aux techniciens, affectation au premier qui accepte, relance plus chère, paramètres de diffusion ; contexte système `dispatch` (ADR 0011) | F14 |
+| `dispatch` | diffusion par vagues (zones A, B, C), propositions aux techniciens, affectation au premier qui accepte, relance plus chère, paramètres de diffusion ; affectations du technicien : départ, positions, arrivée sur place (R05) ; contexte système `dispatch` (ADR 0011) | F14 |
+| `quotes` | rapport de diagnostic, devis versionné (lignes, TVA, créneaux), choix du restaurateur, délais (« à planifier », expiration), réouverture, paramètres ; contexte système `quotes` (ADR 0012) | F15 |
 
-Prévus : `quotes` (F15), `interventions` (F16), `payments` (F17), `scheduling` (F18, F21), `messaging` (F22), `reviews` (F23), `disputes` (F24).
+Prévus : `interventions` (F16), `payments` (F17), `scheduling` (F18, F21), `messaging` (F22), `reviews` (F23), `disputes` (F24).
 
-**Worker** (`src/worker.ts`, `src/worker/worker.module.ts`, service Cloud Run `my-api-worker`, ADR 0010) : même image que l'API, contexte Nest **sans route HTTP métier** (un serveur minimal ne répond qu'à `/health`), trafic interne uniquement ; traite les files Redis (BullMQ) `mail` (envoi SendGrid), `maintenance` (tâches planifiées : alertes des justificatifs à 7 h, heure de Paris) et `dispatch` (avancement des vagues de diffusion chaque minute, F14 ; l'API lance aussi la diffusion à l'envoi d'une demande). Sans `REDIS_HOST` (local, tests, CI), l'API envoie sur place, en mémoire. **Envoi réel des e-mails désactivé** tant que le domaine d'expédition n'existe pas (pas de clé SendGrid : e-mails abandonnés et journalisés) ; il sera activé par la branche `claude/f12-sendgrid-domaine`.
+**Worker** (`src/worker.ts`, `src/worker/worker.module.ts`, service Cloud Run `my-api-worker`, ADR 0010) : même image que l'API, contexte Nest **sans route HTTP métier** (un serveur minimal ne répond qu'à `/health`), trafic interne uniquement ; traite les files Redis (BullMQ) `mail` (envoi SendGrid), `maintenance` (tâches planifiées : alertes des justificatifs à 7 h, heure de Paris) `dispatch` (avancement des vagues de diffusion chaque minute, F14 ; l'API lance aussi la diffusion à l'envoi d'une demande) et `quotes` (délais des devis chaque minute, F15 ; aussi appliqués à la lecture). Sans `REDIS_HOST` (local, tests, CI), l'API envoie sur place, en mémoire. **Envoi réel des e-mails désactivé** tant que le domaine d'expédition n'existe pas (pas de clé SendGrid : e-mails abandonnés et journalisés) ; il sera activé par la branche `claude/f12-sendgrid-domaine`.
 
 Un module n'est créé qu'avec la fonctionnalité qui en a besoin.
 

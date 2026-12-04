@@ -22,6 +22,8 @@ function toDto(settings: DispatchSetting): DispatchSettingsDto {
     scheduled_wave_minutes: settings.scheduledWaveMinutes,
     scheduled_cutoff_hours: settings.scheduledCutoffHours,
     price_increase_percent: settings.priceIncreasePercent,
+    arrival_radius_m: settings.arrivalRadiusM,
+    arrival_minutes: settings.arrivalMinutes,
     created_by: settings.createdById,
     created_at: settings.createdAt.toISOString(),
   };
@@ -69,6 +71,8 @@ export class DispatchSettingsService {
           scheduledWaveMinutes: input.scheduled_wave_minutes,
           scheduledCutoffHours: input.scheduled_cutoff_hours,
           priceIncreasePercent: input.price_increase_percent,
+          arrivalRadiusM: input.arrival_radius_m,
+          arrivalMinutes: input.arrival_minutes,
           createdById: actorId,
         },
       });

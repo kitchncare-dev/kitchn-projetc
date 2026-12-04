@@ -46,6 +46,25 @@ import {
   type DetailRow,
 } from './service-request.mapper.js';
 
+/** Ce que voit le technicien affecté d'une demande (jamais l'adresse e-mail du client). */
+const ASSIGNED_SELECT = {
+  id: true,
+  organizationId: true,
+  status: true,
+  urgency: true,
+  scheduledFor: true,
+  description: true,
+  equipmentSnapshot: true,
+  establishmentSnapshot: true,
+  travelFeeCents: true,
+  currency: true,
+  createdById: true,
+  attachments: DETAIL_INCLUDE.attachments,
+} satisfies Prisma.ServiceRequestSelect;
+export type AssignedRequestRow = Prisma.ServiceRequestGetPayload<{
+  select: typeof ASSIGNED_SELECT;
+}>;
+
 /** Pièces jointes actives au plus par demande (limite technique, comme les 10 Mo par fichier). */
 export const MAX_ATTACHMENTS = 10;
 
@@ -597,6 +616,27 @@ export class ServiceRequestsService {
     return true;
   }
 
+  /** Arrivée du technicien acquise (R05) : la demande est en cours (auteur : le technicien). */
+  async markInProgress(
+    tx: Tx,
+    request: { id: string; organizationId: string },
+    technicianUserId: string,
+  ): Promise<boolean> {
+    const { count } = await tx.serviceRequest.updateMany({
+      where: { id: request.id, status: 'ASSIGNED' },
+      data: { status: 'IN_PROGRESS' },
+    });
+    if (count !== 1) return false;
+    await this.addHistory(
+      tx,
+      request,
+      'ASSIGNED',
+      'IN_PROGRESS',
+      technicianUserId,
+    );
+    return true;
+  }
+
   async markNoTechnician(
     tx: Tx,
     request: { id: string; organizationId: string },
@@ -625,6 +665,20 @@ export class ServiceRequestsService {
       },
     });
     return count === 1;
+  }
+
+  // ------------------------------------------------------------------ technicien affecté (F14, F15)
+
+  /**
+   * Demandes lues par le technicien affecté, sous sa propre identité : la RLS ne lui montre que les demandes dont
+   * son organisation a l'affectation active (et leurs pièces jointes non retirées).
+   */
+  async findAssigned(ids: string[]): Promise<AssignedRequestRow[]> {
+    if (!ids.length) return [];
+    return this.prisma.client.serviceRequest.findMany({
+      where: { id: { in: ids } },
+      select: ASSIGNED_SELECT,
+    });
   }
 
   // ------------------------------------------------------------------ interne

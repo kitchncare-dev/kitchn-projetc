@@ -4,6 +4,8 @@ import { PrismaService } from '../../core/database/prisma.service.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Page, Paginated } from '../../core/pagination/pagination.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { AuditAction, AuditResource } from '../audit/audit-actions.js';
+import { AuditService } from '../audit/audit.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
 import { ServiceRequestsService } from '../requests/service-requests.service.js';
@@ -118,6 +120,7 @@ export class OffersService {
     private readonly prisma: PrismaService,
     private readonly requests: ServiceRequestsService,
     private readonly notifications: NotificationsService,
+    private readonly audit: AuditService,
   ) {}
 
   async listMine(
@@ -194,7 +197,7 @@ export class OffersService {
             if (!(await this.requests.markAssigned(tx, target, userId)))
               throw UNAVAILABLE();
             const now = new Date();
-            await tx.assignment.create({
+            const assignment = await tx.assignment.create({
               data: {
                 organizationId: offer.organizationId,
                 serviceRequestId: offer.serviceRequestId,
@@ -204,6 +207,22 @@ export class OffersService {
                 technicianUserId: userId,
               },
             });
+            await this.audit.record(
+              {
+                action: AuditAction.AssignmentCreated,
+                resourceType: AuditResource.Assignment,
+                resourceId: assignment.id,
+                organizationId: offer.organizationId,
+                actorUserId: userId,
+                after: {
+                  service_request_id: offer.serviceRequestId,
+                  offer_id: offerId,
+                  technician_profile_id: offer.technicianProfileId,
+                  technician_organization_id: offer.technicianOrganizationId,
+                },
+              },
+              tx,
+            );
             await tx.technicianOffer.update({
               where: { id: offerId },
               data: { status: 'ACCEPTED', respondedAt: now },

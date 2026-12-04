@@ -1,0 +1,114 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { ServiceRequestAttachmentDto } from '../../requests/dto/service-request.dto.js';
+import { OfferPlaceDto } from './offer.dto.js';
+
+/** Position envoyée par l'application du technicien (au clic « je suis arrivé », puis chaque minute). */
+export class PositionDto {
+  @ApiProperty({ example: 48.7904 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  latitude!: number;
+
+  @ApiProperty({ example: 2.4556 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  longitude!: number;
+
+  @ApiPropertyOptional({
+    example: 15,
+    description: 'Précision annoncée par l’appareil, en mètres',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  accuracy_m?: number;
+}
+
+export class ArrivalDto {
+  @ApiProperty({
+    enum: ['NOT_ON_SITE', 'CHECKING', 'CONFIRMED'],
+    description:
+      'Absent du rayon, présence en cours de vérification, ou arrivée acquise',
+  })
+  status!: string;
+  @ApiProperty({ example: 200 }) radius_m!: number;
+  @ApiProperty({ example: 10 }) required_minutes!: number;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'Début de la présence en cours dans le rayon',
+  })
+  on_site_since!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'Heure à laquelle l’arrivée sera acquise si le technicien reste dans le rayon',
+  })
+  confirms_at!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  arrived_at!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  confirmed_at!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Distance de la dernière position à l’établissement (m)',
+  })
+  last_distance_m!: number | null;
+}
+
+export class AssignedPlaceDto extends OfferPlaceDto {}
+
+export class AssignedRequestDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() status!: string;
+  @ApiProperty({ enum: ['URGENT', 'NORMAL', 'SCHEDULED'] }) urgency!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  scheduled_for!: string | null;
+  @ApiProperty() description!: string;
+  @ApiProperty({
+    type: Object,
+    description: 'Fiche complète de l’équipement figée à l’envoi',
+  })
+  equipment!: Record<string, unknown>;
+  @ApiProperty({
+    type: AssignedPlaceDto,
+    description: 'Adresse, contact et consignes d’accès',
+  })
+  place!: AssignedPlaceDto;
+  @ApiProperty({ nullable: true, type: Number, example: 4200 })
+  travel_fee_cents!: number | null;
+  @ApiProperty({ example: 'EUR' }) currency!: string;
+  @ApiProperty({ type: [ServiceRequestAttachmentDto] })
+  attachments!: ServiceRequestAttachmentDto[];
+}
+
+export class AssignmentDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'ENDED'] }) status!: string;
+  @ApiProperty({ format: 'uuid' }) technician_user_id!: string;
+  @ApiProperty({ format: 'date-time' }) assigned_at!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  travel_started_at!: string | null;
+  @ApiProperty({ type: ArrivalDto }) arrival!: ArrivalDto;
+  @ApiProperty({ type: AssignedRequestDto })
+  service_request!: AssignedRequestDto;
+  @ApiProperty({
+    type: [String],
+    example: ['start_travel', 'send_position'],
+    description: 'Actions du technicien affecté (vides pour ses collègues)',
+  })
+  allowed_actions!: string[];
+}
+
+export class AssignmentListDto {
+  @ApiProperty({ type: [AssignmentDto] }) items!: AssignmentDto[];
+  @ApiProperty() total!: number;
+}

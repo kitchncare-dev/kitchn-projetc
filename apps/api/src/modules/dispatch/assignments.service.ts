@@ -1,0 +1,437 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { asDispatchSystem } from '../../core/database/request-context.js';
+import { PrismaService } from '../../core/database/prisma.service.js';
+import { ApiException } from '../../core/errors/api-exceptions.js';
+import type {
+  Assignment,
+  DispatchSetting,
+} from '../../generated/prisma/client.js';
+import { AuditAction, AuditResource } from '../audit/audit-actions.js';
+import { AuditService } from '../audit/audit.service.js';
+import {
+  NotificationsService,
+  type NotificationInput,
+} from '../notifications/notifications.service.js';
+import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
+import type { RequestDownloadLinkDto } from '../requests/dto/service-request.dto.js';
+import { toAttachmentDto } from '../requests/service-request.mapper.js';
+import {
+  ServiceRequestsService,
+  type AssignedRequestRow,
+} from '../requests/service-requests.service.js';
+import { arrivalState, distanceMeters, nextArrivalStep } from './arrival.js';
+import { DispatchSettingsService } from './dispatch-settings.service.js';
+import { equipmentOf, placeOf } from './dispatch.service.js';
+import type {
+  AssignmentDto,
+  AssignmentListDto,
+  PositionDto,
+} from './dto/assignment.dto.js';
+
+export const ASSIGNMENT_UPDATE = 'assignment.update';
+
+const conflict = (detail: string, code: string) =>
+  new ApiException(HttpStatus.CONFLICT, detail, code);
+
+const NOT_ASSIGNED_TECHNICIAN = () =>
+  new ApiException(
+    HttpStatus.FORBIDDEN,
+    'Seul le technicien affecté peut faire cette action',
+    'not_assigned_technician',
+  );
+
+/** Affectation en cours, demande pas encore commencée sur place. */
+const ON_THE_WAY_STATUSES = ['ASSIGNED'];
+
+/**
+ * Affectations vues par le technicien (F14, suite) : demande complète (adresse, contact, pièces jointes), départ,
+ * positions et arrivée sur place (R05 : présence de `arrival_minutes` à `arrival_radius_m` au plus). Les écritures
+ * (affectation, positions, statut de la demande) se font dans le contexte « dispatch » (ADR 0011) ; la demande
+ * est lue sous l'identité du technicien (RLS : affectation active de son organisation).
+ */
+@Injectable()
+export class AssignmentsService {
+  private readonly logger = new Logger(AssignmentsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly requests: ServiceRequestsService,
+    private readonly settings: DispatchSettingsService,
+    private readonly notifications: NotificationsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Affectations actives du technicien connecté, les plus récentes d'abord. */
+  async listMine(userId: string): Promise<AssignmentListDto> {
+    const assignments = await this.prisma.client.assignment.findMany({
+      where: { technicianUserId: userId, status: 'ACTIVE' },
+      orderBy: [{ assignedAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+    });
+    const items = await this.toDtos(assignments, userId);
+    return { items, total: items.length };
+  }
+
+  async get(id: string, userId: string): Promise<AssignmentDto> {
+    const [dto] = await this.toDtos([await this.find(id)], userId);
+    if (!dto) throw OUT_OF_SCOPE('assignment');
+    return dto;
+  }
+
+  /** Affectation lue sous RLS (organisation cliente ou organisation du technicien) ; 404 sinon. */
+  async find(id: string): Promise<Assignment> {
+    const assignment = await this.prisma.client.assignment.findUnique({
+      where: { id },
+    });
+    if (!assignment) throw OUT_OF_SCOPE('assignment');
+    return assignment;
+  }
+
+  /**
+   * Affectation active dont l'utilisateur est le technicien, arrivée acquise : préalable au rapport et au devis
+   * (F15). Renvoie aussi la demande, lue sous l'identité du technicien.
+   */
+  async requireArrived(
+    id: string,
+    userId: string,
+  ): Promise<{ assignment: Assignment; request: AssignedRequestRow }> {
+    const assignment = await this.find(id);
+    if (assignment.technicianUserId !== userId) throw NOT_ASSIGNED_TECHNICIAN();
+    if (assignment.status !== 'ACTIVE')
+      throw conflict('Cette affectation est terminée', 'assignment_ended');
+    if (!assignment.arrivalConfirmedAt)
+      throw conflict(
+        'L’arrivée sur place doit d’abord être validée (géolocalisation)',
+        'arrival_not_confirmed',
+      );
+    const [request] = await this.requests.findAssigned([
+      assignment.serviceRequestId,
+    ]);
+    if (!request) throw OUT_OF_SCOPE('assignment');
+    return { assignment, request };
+  }
+
+  /** Lien temporaire vers une pièce jointe de la demande affectée. */
+  async attachmentLink(
+    id: string,
+    attachmentId: string,
+  ): Promise<RequestDownloadLinkDto> {
+    const assignment = await this.find(id);
+    if (assignment.status !== 'ACTIVE') throw OUT_OF_SCOPE('assignment');
+    return this.requests.attachmentLink(
+      assignment.serviceRequestId,
+      attachmentId,
+    );
+  }
+
+  /** Le technicien part vers l'établissement : le restaurateur est prévenu. */
+  async startTravel(id: string, userId: string): Promise<AssignmentDto> {
+    const assignment = await this.ownActive(id, userId);
+    const request = await this.requestFor(assignment);
+    if (!ON_THE_WAY_STATUSES.includes(request.status))
+      throw conflict(
+        'Le technicien est déjà arrivé sur place',
+        'already_arrived',
+      );
+    const { count } = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.assignment.updateMany({
+          where: { id, status: 'ACTIVE', travelStartedAt: null },
+          data: { travelStartedAt: new Date() },
+        }),
+    );
+    if (count !== 1)
+      throw conflict('Le départ est déjà indiqué', 'travel_already_started');
+    const technician = await this.technicianName(userId);
+    await this.notifyClient(request, {
+      type: 'service_request.technician_on_the_way',
+      title: 'Le technicien est en route',
+      body: `${technician} est en route vers votre établissement pour « ${equipmentOf(request.equipmentSnapshot).displayName} ».`,
+      link: `/demandes/${request.id}`,
+      data: { service_request_id: request.id, assignment_id: id },
+      dedupeKey: `service_request.technician_on_the_way:${id}`,
+    });
+    return this.get(id, userId);
+  }
+
+  /**
+   * Position du technicien (R05). Une position hors du rayon interrompt la présence ; l'arrivée est acquise par
+   * une position dans le rayon reçue au moins `arrival_minutes` après le début de la présence. Alors la demande
+   * passe « en cours » (IN_PROGRESS), le déplacement est dû (R01) et le restaurateur est prévenu.
+   */
+  async recordPosition(
+    id: string,
+    userId: string,
+    input: PositionDto,
+    now = new Date(),
+  ): Promise<AssignmentDto> {
+    const assignment = await this.ownActive(id, userId);
+    const request = await this.requestFor(assignment);
+    if (
+      assignment.arrivalConfirmedAt ||
+      !ON_THE_WAY_STATUSES.includes(request.status)
+    )
+      throw conflict('L’arrivée sur place est déjà validée', 'already_arrived');
+    const target = placeOf(request.establishmentSnapshot).location;
+    if (!target)
+      throw conflict(
+        'L’adresse de l’établissement n’a pas pu être localisée : l’arrivée ne peut pas être vérifiée',
+        'establishment_not_located',
+      );
+    const rule = await this.settings.current();
+    const distanceM = distanceMeters(input, target);
+    const radius = {
+      radiusM: rule.arrivalRadiusM,
+      minutes: rule.arrivalMinutes,
+    };
+
+    const confirmed = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM app.assignments WHERE id = ${id}::uuid FOR UPDATE`;
+          const current = await tx.assignment.findUniqueOrThrow({
+            where: { id },
+          });
+          if (current.status !== 'ACTIVE' || current.arrivalConfirmedAt)
+            throw conflict(
+              'L’arrivée sur place est déjà validée',
+              'already_arrived',
+            );
+          const step = nextArrivalStep(
+            current.onSiteSince,
+            distanceM,
+            radius,
+            now,
+          );
+          await tx.assignmentPosition.create({
+            data: {
+              organizationId: current.organizationId,
+              assignmentId: id,
+              technicianOrganizationId: current.technicianOrganizationId,
+              latitude: input.latitude,
+              longitude: input.longitude,
+              accuracyM: input.accuracy_m ?? null,
+              distanceM,
+              withinRadius: step.onSiteSince !== null,
+              createdAt: now,
+            },
+          });
+          if (!step.confirmed) {
+            await tx.assignment.update({
+              where: { id },
+              data: { onSiteSince: step.onSiteSince },
+            });
+            return false;
+          }
+          await tx.assignment.update({
+            where: { id },
+            data: {
+              onSiteSince: step.onSiteSince,
+              arrivedAt: step.onSiteSince,
+              arrivalConfirmedAt: now,
+              arrivalDistanceM: distanceM,
+              arrivalAccuracyM: input.accuracy_m ?? null,
+            },
+          });
+          if (!(await this.requests.markInProgress(tx, request, userId)))
+            throw conflict(
+              'La demande n’est plus en attente du technicien',
+              'request_not_assigned',
+            );
+          await this.audit.record(
+            {
+              action: AuditAction.AssignmentArrived,
+              resourceType: AuditResource.Assignment,
+              resourceId: id,
+              organizationId: current.organizationId,
+              actorUserId: userId,
+              after: {
+                service_request_id: current.serviceRequestId,
+                arrived_at: step.onSiteSince?.toISOString() ?? null,
+                confirmed_at: now.toISOString(),
+                distance_m: distanceM,
+                accuracy_m: input.accuracy_m ?? null,
+                radius_m: radius.radiusM,
+                minutes: radius.minutes,
+              },
+            },
+            tx,
+          );
+          return true;
+        }),
+    );
+
+    if (confirmed) {
+      const technician = await this.technicianName(userId);
+      await this.notifyClient(request, {
+        type: 'service_request.technician_arrived',
+        title: 'Le technicien est arrivé',
+        body: `${technician} est arrivé dans votre établissement pour « ${equipmentOf(request.equipmentSnapshot).displayName} ». Il va vous transmettre son diagnostic.`,
+        link: `/demandes/${request.id}`,
+        data: { service_request_id: request.id, assignment_id: id },
+        dedupeKey: `service_request.technician_arrived:${id}`,
+      });
+    }
+    return this.get(id, userId);
+  }
+
+  // ------------------------------------------------------------------ interne
+
+  private async ownActive(id: string, userId: string): Promise<Assignment> {
+    const assignment = await this.find(id);
+    if (assignment.technicianUserId !== userId) throw NOT_ASSIGNED_TECHNICIAN();
+    if (assignment.status !== 'ACTIVE')
+      throw conflict('Cette affectation est terminée', 'assignment_ended');
+    return assignment;
+  }
+
+  private async requestFor(
+    assignment: Assignment,
+  ): Promise<AssignedRequestRow> {
+    const [request] = await this.requests.findAssigned([
+      assignment.serviceRequestId,
+    ]);
+    if (!request) throw OUT_OF_SCOPE('assignment');
+    return request;
+  }
+
+  private async toDtos(
+    assignments: Assignment[],
+    userId: string,
+  ): Promise<AssignmentDto[]> {
+    if (!assignments.length) return [];
+    const [requests, rule, lastPositions] = await Promise.all([
+      this.requests.findAssigned(
+        assignments
+          .filter((a) => a.status === 'ACTIVE')
+          .map((a) => a.serviceRequestId),
+      ),
+      this.settings.current(),
+      this.lastDistances(assignments.map((a) => a.id)),
+    ]);
+    const byId = new Map(requests.map((row) => [row.id, row]));
+    return assignments.flatMap((assignment) => {
+      const request = byId.get(assignment.serviceRequestId);
+      return request
+        ? [
+            toAssignmentDto(
+              assignment,
+              request,
+              rule,
+              lastPositions.get(assignment.id) ?? null,
+              userId,
+            ),
+          ]
+        : [];
+    });
+  }
+
+  /** Distance de la dernière position de chaque affectation (positions lisibles par la diffusion seulement). */
+  private async lastDistances(ids: string[]): Promise<Map<string, number>> {
+    const rows = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.assignmentPosition.findMany({
+          where: { assignmentId: { in: ids } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          distinct: ['assignmentId'],
+          select: { assignmentId: true, distanceM: true },
+        }),
+    );
+    return new Map(rows.map((row) => [row.assignmentId, row.distanceM]));
+  }
+
+  private async technicianName(userId: string): Promise<string> {
+    const user = await this.prisma.client.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { firstName: true, lastName: true },
+    });
+    return `${user.firstName} ${user.lastName.slice(0, 1)}.`;
+  }
+
+  /** Notification au créateur de la demande, après l'opération : un échec ne l'annule pas. */
+  private async notifyClient(
+    request: AssignedRequestRow,
+    input: NotificationInput,
+  ): Promise<void> {
+    try {
+      const creator = await this.prisma.client.user.findUniqueOrThrow({
+        where: { id: request.createdById },
+        select: { id: true, email: true, firstName: true },
+      });
+      await this.notifications.notify(creator, input);
+    } catch (error) {
+      this.logger.error(
+        `Notification ${input.type} non créée : ${(error as Error).message}`,
+      );
+    }
+  }
+}
+
+function toAssignmentDto(
+  assignment: Assignment,
+  request: AssignedRequestRow,
+  rule: DispatchSetting,
+  lastDistanceM: number | null,
+  userId: string,
+): AssignmentDto {
+  const place = (request.establishmentSnapshot ?? {}) as Record<
+    string,
+    string | null
+  >;
+  const field = (key: string) => place[key] ?? null;
+  const mine =
+    assignment.technicianUserId === userId && assignment.status === 'ACTIVE';
+  const onTheWay = ON_THE_WAY_STATUSES.includes(request.status);
+  const actions: string[] = [];
+  if (mine && onTheWay && !assignment.travelStartedAt)
+    actions.push('start_travel');
+  if (mine && onTheWay && !assignment.arrivalConfirmedAt)
+    actions.push('send_position');
+  return {
+    id: assignment.id,
+    status: assignment.status,
+    technician_user_id: assignment.technicianUserId,
+    assigned_at: assignment.assignedAt.toISOString(),
+    travel_started_at: assignment.travelStartedAt?.toISOString() ?? null,
+    arrival: {
+      status: arrivalState(
+        assignment.onSiteSince,
+        assignment.arrivalConfirmedAt,
+      ),
+      radius_m: rule.arrivalRadiusM,
+      required_minutes: rule.arrivalMinutes,
+      on_site_since: assignment.onSiteSince?.toISOString() ?? null,
+      confirms_at:
+        assignment.onSiteSince && !assignment.arrivalConfirmedAt
+          ? new Date(
+              assignment.onSiteSince.getTime() + rule.arrivalMinutes * 60_000,
+            ).toISOString()
+          : null,
+      arrived_at: assignment.arrivedAt?.toISOString() ?? null,
+      confirmed_at: assignment.arrivalConfirmedAt?.toISOString() ?? null,
+      last_distance_m: lastDistanceM,
+    },
+    service_request: {
+      id: request.id,
+      status: request.status,
+      urgency: request.urgency,
+      scheduled_for: request.scheduledFor?.toISOString() ?? null,
+      description: request.description,
+      equipment: (request.equipmentSnapshot ?? {}) as Record<string, unknown>,
+      place: {
+        city: field('city') ?? '',
+        postal_code: field('postal_code') ?? '',
+        name: field('name'),
+        address_line1: field('address_line1'),
+        address_line2: field('address_line2'),
+        contact_name: field('contact_name'),
+        contact_phone: field('contact_phone'),
+        access_instructions: field('access_instructions'),
+      },
+      travel_fee_cents: request.travelFeeCents,
+      currency: request.currency ?? 'EUR',
+      attachments: request.attachments.map(toAttachmentDto),
+    },
+    allowed_actions: actions,
+  };
+}

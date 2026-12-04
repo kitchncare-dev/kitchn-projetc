@@ -36,6 +36,8 @@ export const DETAIL_INCLUDE = {
     select: {
       id: true,
       assignedAt: true,
+      travelStartedAt: true,
+      arrivedAt: true,
       technicianUser: { select: { id: true, firstName: true, lastName: true } },
     },
   },
@@ -197,6 +199,9 @@ export function toDetailDto(
             first_name: request.assignments[0].technicianUser.firstName,
             last_name: request.assignments[0].technicianUser.lastName,
           },
+          travel_started_at:
+            request.assignments[0].travelStartedAt?.toISOString() ?? null,
+          arrived_at: request.assignments[0].arrivedAt?.toISOString() ?? null,
         }
       : null,
     dispatch: request.dispatchRounds[0]

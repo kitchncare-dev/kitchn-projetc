@@ -52,6 +52,8 @@ const NOT_FOUND: Record<ScopeSource, [string, string]> = {
   equipment_document: ['Document introuvable', 'equipment_document_not_found'],
   service_request: ['Demande introuvable', 'service_request_not_found'],
   technician_offer: ['Proposition introuvable', 'offer_not_found'],
+  assignment: ['Affectation introuvable', 'assignment_not_found'],
+  quote: ['Devis introuvable', 'quote_not_found'],
 };
 
 /** Ressource hors périmètre : 404, pour ne pas révéler son existence (docs/architecture/securite.md). */
