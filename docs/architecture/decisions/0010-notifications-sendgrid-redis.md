@@ -29,7 +29,7 @@ Le domaine d'expédition n'est pas encore acheté : SendGrid ne peut pas être c
 - Sans `REDIS_HOST` (local, tests, CI) : envoi **sur place**, par le distributeur **en mémoire** (aucun e-mail réel). Sur Cloud Run (`ENV` = `dev` ou `prod`), `REDIS_HOST`, `MAIL_FROM` et `WEB_APP_URL` sont obligatoires (l'API refuse de démarrer sans eux), et `SENDGRID_API_KEY` l'est pour le worker.
 
 ### Worker : service Cloud Run `my-api-worker`
-- **Même image** que l'API, lancée par `node dist/worker.js` (`src/worker.ts`, `WorkerModule`) : contexte Nest **sans route HTTP métier** (seul un serveur minimal répond à `/health`), CPU **toujours alloué**, **une instance** (min = max = 1), entrée **interne uniquement**, même compte de service `sa-app-runtime` et même accès à la base que l'API.
+- **Même image** que l'API, lancée avec la variable `APP_PROCESS=worker` (`src/main.ts` démarre alors `src/worker.ts`, `WorkerModule` ; pas de commande dédiée : l'image provisoire de Terraform ne la connaît pas) : contexte Nest **sans route HTTP métier** (seul un serveur minimal répond à `/health`), CPU **toujours alloué**, **une instance** (min = max = 1), entrée **interne uniquement**, même compte de service `sa-app-runtime` et même accès à la base que l'API.
 - Déployé par `deploy.yml` juste après l'API (même image, retour arrière avec elle).
 
 ### Notifications internes

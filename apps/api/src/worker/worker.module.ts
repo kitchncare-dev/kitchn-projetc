@@ -7,7 +7,7 @@ import { NotificationsModule } from '../modules/notifications/notifications.modu
 
 /**
  * Processus worker (service Cloud Run my-api-worker, ADR 0010) : même image que l'API, lancé par
- * `node dist/worker.js` (src/worker.ts, sans route HTTP métier). Il traite les files Redis :
+ * `node dist/main.js` avec APP_PROCESS=worker (src/worker.ts, sans route HTTP métier). Il traite les files Redis :
  * - « mail » : envoi des e-mails par SendGrid ;
  * - « maintenance » : tâches planifiées (alertes des justificatifs chaque matin).
  */

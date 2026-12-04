@@ -16,15 +16,44 @@ Toi (Telegram) ──► bot ──► telegram-bridge (Cloud Run) ──► iss
 | Clic sur « 🚀 Lancer l'agent » | Le label `ai-dev` est posé : le workflow `agent-dev` démarre. |
 | `/r 42 ta réponse` | Ta réponse est ajoutée en commentaire de l'issue #42, avec un bouton « 🔁 Relancer l'agent ». |
 | Une **réponse** (glisser vers la gauche) à une notification qui contient `#42` | Même chose que `/r 42`. |
+| `/shutdown` | Demande confirmation, puis **éteint l'environnement dev** (voir « Interrupteur »). |
+| `/start_all` | Rallume l'environnement dev (la base met 2 à 5 minutes). |
+| `/etat` | Indique ce qui est allumé ou éteint. |
 | `/aide` | Rappel des commandes. |
 
 Tu reçois une notification au démarrage et à la fin de l'orchestrateur (PR, questions, échec, consommation), au verdict de la relecture IA, lors d'une republication (`agent-publish`) et à chaque déploiement en dev.
+
+## Interrupteur de l'environnement dev (`/shutdown`, `/start_all`, `/etat`)
+
+Pour ne rien laisser d'exposé (ni de facturé) quand tu ne travailles pas, par exemple la nuit.
+
+| | Éteint (`/shutdown`) | Allumé (`/start_all`) |
+|---|---|---|
+| `my-api`, `my-web-app` | trafic **interne uniquement** : Internet reçoit une erreur, aucune instance ne démarre | accessibles |
+| `my-api-worker` | 0 instance (déjà fermé à Internet) | 1 instance |
+| Base Cloud SQL | **arrêtée** (seul le stockage est facturé) | démarrée (2 à 5 minutes) |
+| Redis (Memorystore) | reste allumé, sur le réseau privé (il ne peut pas être arrêté, seulement supprimé) | — |
+| `telegram-bridge` | reste allumé (protégé par le jeton secret et ton identifiant) : c'est lui qui rallume | — |
+
+- `/shutdown` ferme d'abord l'accès public, puis arrête le worker et la base ; `/start_all` démarre d'abord la base, puis le worker, puis rouvre l'accès. En cas d'échec partiel, le bot liste ce qui a réussi (✅) et échoué (⛔) : relance la commande.
+- Le nom avec tiret `/start-all` fonctionne aussi, mais Telegram ne le reconnaît pas comme commande (il ne sera pas cliquable) : préfère `/start_all`.
+- Pendant l'arrêt, **un déploiement est refusé** (`deploy.yml` s'arrête avec la marche à suivre) : envoie `/start_all`, attends que `/etat` soit tout vert, puis relance le workflow. La tâche planifiée du matin (alertes des justificatifs, F12) ne tourne pas tant que le worker est éteint.
+- Terraform ignore ces réglages (accès public, instances minimum du worker, activation de la base) : un `terraform apply` ne rallume ni n'éteint rien.
+- Droits du bridge (`infra/modules/telegram-bridge`) : `run.developer` sur ces 3 services seulement, droit d'agir au nom de leurs comptes de service (exigé par Cloud Run), et un rôle personnalisé limité à `cloudsql.instances.get` / `update`.
+- Facultatif : déclare les commandes à **@BotFather** (`/setcommands`) pour les voir dans le menu :
+```
+shutdown - Éteindre l'environnement dev
+start_all - Rallumer l'environnement dev
+etat - Voir ce qui est allumé
+aide - Rappel des commandes
+```
 
 ## Sécurité
 
 - Seul **ton** identifiant Telegram est accepté ; les autres messages sont ignorés sans réponse.
 - Telegram signe chaque appel avec un jeton secret (`telegram-webhook-secret`) : un appel sans ce jeton est refusé (403).
 - Le jeton GitHub du bridge n'a que les droits **Issues** sur ce dépôt : il ne peut ni pousser du code ni fusionner.
+- Pour l'interrupteur, le bridge peut modifier `my-api`, `my-web-app` et `my-api-worker` (dont leur image) et arrêter la base : la protection du webhook (jeton secret + identifiant du propriétaire) protège donc aussi l'environnement dev.
 - Les secrets sont dans **Secret Manager** (projet dev), jamais dans le dépôt ni dans l'état Terraform.
 - Ce dossier est réservé aux humains : les agents n'ont pas le droit de le modifier.
 - Un message devient une consigne pour les agents : le résultat peut arriver en dev, **jamais en prod sans ton approbation**.

@@ -1,6 +1,6 @@
 # Vue d'ensemble de l'architecture
 
-Résumé des choix : `decisions/0001-architecture-generale.md` (infrastructure), `decisions/0003-stack-marketplace.md` (stack), `decisions/0004-authentification-sessions.md` (sessions), `decisions/0005-reseau-prive-cloud-sql.md` (réseau), `decisions/0006-acces-base-moindre-privilege.md` (droits sur la base).
+Résumé des choix : `decisions/0001-architecture-generale.md` (infrastructure), `decisions/0002-migrations-prisma.md` (migrations), `decisions/0003-stack-marketplace.md` (stack), `decisions/0004-authentification-sessions.md` (sessions), `decisions/0005-reseau-prive-cloud-sql.md` (réseau), `decisions/0006-acces-base-moindre-privilege.md` (droits sur la base), `decisions/0007-row-level-security.md` (isolation en base), `decisions/0008-stockage-fichiers-cloud-storage.md` (fichiers), `decisions/0009-geocodage-google-maps.md` (géocodage), `decisions/0010-notifications-sendgrid-redis.md` (notifications, e-mails, files, worker).
 
 ## Schéma
 
@@ -12,15 +12,25 @@ Résumé des choix : `decisions/0001-architecture-generale.md` (infrastructure),
                     │  API_URL + Bearer                         │ Bearer
                     ▼                                           ▼
      my-api : NestJS, monolithe modulaire  ◀────────────────────┘
-          │  Direct VPC egress (app-vpc)
-          ▼
-  ┌─────────────── réseau privé ───────────────┐
-  │ Cloud SQL PostgreSQL 16 + PostGIS (IP privée)│      Plus tard : Cloud Storage, fournisseurs
-  │ Memorystore Redis (plus tard, BullMQ)        │      email/SMS, cartographie, paiement
-  └──────────────────────────────────────────────┘
-          ▲
+       │ dépose e-mails et tâches (BullMQ)      ├──▶ Cloud Storage (bucket privé, URL signées)
+       │                                        └──▶ Google Maps Geocoding
+       │  Direct VPC egress (app-vpc)
+       ▼
+  ┌──────────────── réseau privé (app-vpc) ────────────────┐
+  │ Cloud SQL PostgreSQL 16 + PostGIS (IP privée, RLS)      │
+  │ Memorystore Redis (AUTH + TLS) : files « mail »,        │
+  │   « maintenance »                                       │
+  └─────────────────────────────────────────────────────────┘
+       ▲                         ▲
+       │                         │ consomme les files, tâche planifiée du matin
+       │              my-api-worker (même image, sans route métier, trafic interne)
+       │                         └──▶ SendGrid (désactivé tant que le domaine manque)
   my-api-migrate (Cloud Run Job, prisma migrate deploy, utilisateur propriétaire) lancé par deploy.yml
+
+  telegram-bridge (dev) : bot Telegram → issues GitHub et agents ; interrupteur /shutdown, /start_all, /etat
 ```
+
+Services Cloud Run : `my-api`, `my-web-app`, `my-api-worker`, Job `my-api-migrate`, et en dev seulement `telegram-bridge` (`ops/telegram-bridge`). Infrastructure décrite par Terraform (`infra/`), appliquée à la main par un humain ; images déployées par `deploy.yml` (API, worker, front) et `deploy-bridge.yml` (bridge).
 
 ## Principes
 1. **L'API détient toutes les règles métier** : autorisations, tarification, attribution, transitions de statut. Le front affiche et relaie.
@@ -38,14 +48,19 @@ apps/api/
 │   ├── schema.prisma        # modèle de données (source pour le client Prisma)
 │   └── migrations/          # migrations SQL versionnées (relues à la main)
 ├── src/
-│   ├── main.ts              # démarrage, ValidationPipe global, filtre d'erreurs, Swagger
+│   ├── main.ts              # démarrage de l'API (port PORT)
+│   ├── app.setup.ts         # ValidationPipe global, filtre d'erreurs, Swagger (hors production)
 │   ├── app.module.ts        # importe les modules
-│   ├── health/              # /health et /version (F00)
+│   ├── worker.ts            # démarrage du worker (my-api-worker) : contexte Nest sans HTTP + /health
+│   ├── worker/              # WorkerModule : processeurs des files « mail » et « maintenance »
+│   ├── health/              # /health, /version (F00), /dbup (F01)
+│   ├── generated/prisma/    # client Prisma généré (jamais commité)
 │   ├── core/                # transversal, sans logique métier
-│   │   ├── config/          # variables d'environnement validées au démarrage
-│   │   ├── prisma/          # PrismaService (connecteur Cloud SQL IAM, périmètre RLS)
+│   │   ├── database/        # PrismaService, connexion IAM Cloud SQL, RlsPool + contexte de requête (RLS)
 │   │   ├── errors/          # filtre d'exceptions, format d'erreur unique
-│   │   ├── auth/            # décorateurs @Public, @CurrentAuth (la garde JWT est dans modules/auth)
+│   │   ├── auth/            # décorateurs @Public, @AuthenticatedOnly, @CurrentAuth (la garde JWT est dans modules/auth)
+│   │   ├── queue/           # connexion Redis (Memorystore) pour BullMQ
+│   │   ├── dates/
 │   │   └── pagination/
 │   └── modules/
 │       └── <module>/
@@ -54,8 +69,9 @@ apps/api/
 │           ├── <module>.service.ts      # règles métier, transactions
 │           ├── dto/                     # DTO d'entrée et de sortie
 │           └── <module>.service.spec.ts # tests unitaires
+├── scripts/                 # migrate.mjs (Job de migration), grant-role.mjs, check-forbidden.mjs (lint)
 └── test/
-    └── <module>.e2e-spec.ts # tests HTTP (Supertest) sur une base PostgreSQL de test, dont isolation
+    └── <module>.e2e-spec.ts # tests HTTP (Supertest) sur une base PostgreSQL de test, avec le rôle soumis à la RLS
 ```
 
 Règles de dépendance :
@@ -63,30 +79,38 @@ Règles de dépendance :
 - Un module n'écrit **jamais** dans les tables d'un autre module : il importe ce module et appelle son service exporté.
 - `core/` ne dépend d'aucun module métier.
 - Pas de dépendance circulaire entre modules (`forwardRef` interdit sauf justification dans la PR).
-- Les événements internes (ex. « devis accepté ») passent par `@nestjs/event-emitter`, puis par la table `outbox_events` quand BullMQ existera.
+- Les événements internes (ex. « devis accepté ») passeront par `@nestjs/event-emitter`, puis par une table `outbox_events` publiée vers BullMQ (BullMQ existe depuis F12 ; la table `outbox_events` reste à créer quand un événement devra être garanti avec sa transaction).
+- Un fournisseur externe est toujours derrière une classe abstraite, avec une implémentation en mémoire pour le local, les tests et la CI (`Mailer`, `Geocoder`, stockage des fichiers), choisie selon les variables d'environnement.
 
-### Modules prévus
+### Modules (faits et prévus)
 
-| Module | Fonctionnalités | Module | Fonctionnalités |
-|---|---|---|---|
-| `legal` (documents légaux et acceptations) | F02 | `requests` | F13 |
-| `users` | F02 | `pricing` | F13 |
-| `auth` (garde globale, réinitialisation du mot de passe) | F02 | `dispatch` | F14 |
-| `organizations` (membres, invitations, établissements, contrôle d'accès par organisation) | F04 | `quotes` | F15 |
-| `permissions` (rôles, permissions, administration des rôles) | F03 | `interventions` | F16 |
-| `audit` | F05 | `payments` | F17 |
-| `admin` | F06 | `notifications` (centre, alertes planifiées ; faite) | F12 |
-| `catalog` | F07 | `scheduling` | F18, F21 |
-| `equipment` (bibliothèques, équipements, documents, historique) | F08, F09 | `messaging` | F22 |
-| `files` (stockage Cloud Storage, ADR 0008) | F08, F10 | `reviews` | F23 |
-| `technicians` (profil, validation, zones) | F10, F11 | `disputes` | F24 |
-| `geocoding` (Google Maps Geocoding, ADR 0009) | F11, F14 | `mail` (SendGrid, file `mail`, ADR 0010 ; faite) | F02, F12 |
+Faits (`apps/api/src/modules/`) :
 
-**Worker** (`src/worker.ts`, `src/worker/worker.module.ts`, service Cloud Run `my-api-worker`, ADR 0010) : même image que l'API, sans route HTTP métier ; traite les files Redis (BullMQ) `mail` (envoi SendGrid) et `maintenance` (tâches planifiées, alertes des justificatifs à 7 h). Sans `REDIS_HOST` (local, tests, CI), l'API envoie sur place, en mémoire.
+| Module | Rôle | Fonctionnalités |
+|---|---|---|
+| `legal` | documents légaux et acceptations | F02 |
+| `users` | comptes, profil | F02 |
+| `auth` | inscription, sessions, garde globale, MFA, réinitialisation du mot de passe, vérification de l'adresse | F02, F06, F12 |
+| `permissions` | rôles, permissions, administration des rôles | F03 |
+| `organizations` | membres, invitations, établissements, contrôle d'accès par organisation | F04 |
+| `audit` | journal d'audit | F05 |
+| `admin` | back-office (utilisateurs, organisations, suspension) | F06 |
+| `catalog` | catégories et types d'équipement, marques | F07 |
+| `equipment` | bibliothèques, équipements, documents, historique | F08, F09 |
+| `files` | stockage Cloud Storage (ADR 0008) | F08, F10 |
+| `technicians` | dossier, validation, justificatifs, compétences, zones, disponibilités, recherche des candidats | F10, F11 |
+| `geocoding` | Google Maps Geocoding (ADR 0009) | F11, F14 |
+| `mail` | e-mails (SendGrid, file `mail` ; ADR 0010) | F02, F12 |
+| `notifications` | centre de notifications, alertes planifiées des justificatifs | F12 |
+
+Prévus : `requests`, `pricing` (F13), `dispatch` (F14), `quotes` (F15), `interventions` (F16), `payments` (F17), `scheduling` (F18, F21), `messaging` (F22), `reviews` (F23), `disputes` (F24).
+
+**Worker** (`src/worker.ts`, `src/worker/worker.module.ts`, service Cloud Run `my-api-worker`, ADR 0010) : même image que l'API, contexte Nest **sans route HTTP métier** (un serveur minimal ne répond qu'à `/health`), trafic interne uniquement ; traite les files Redis (BullMQ) `mail` (envoi SendGrid) et `maintenance` (tâches planifiées : alertes des justificatifs à 7 h, heure de Paris). Sans `REDIS_HOST` (local, tests, CI), l'API envoie sur place, en mémoire. **Envoi réel des e-mails désactivé** tant que le domaine d'expédition n'existe pas (pas de clé SendGrid : e-mails abandonnés et journalisés) ; il sera activé par la branche `claude/f12-sendgrid-domaine`.
 
 Un module n'est créé qu'avec la fonctionnalité qui en a besoin.
 
 ## Organisation du front (`apps/web`)
+État : **squelette** (page d'accueil, `/api/health`) ; aucun écran métier encore (toutes les fiches indiquent « écrans à faire »). Organisation prévue :
 - App Router, avec un groupe de routes par espace : `(public)`, `(restaurateur)`, `(technicien)`, `(admin)`.
 - Appels à l'API **uniquement côté serveur** (Server Components, Server Actions, Route Handlers) via un client unique dans `lib/api/`, typé à partir du schéma OpenAPI de l'API.
 - Le front ne déduit jamais un droit : il affiche ce que l'API autorise (`allowed_actions`, voir `api.md`).
@@ -96,9 +120,11 @@ Un module n'est créé qu'avec la fonctionnalité qui en a besoin.
 
 | Environnement | Rôle | Base |
 |---|---|---|
-| local | développement ; PostgreSQL 16 + PostGIS en conteneur | locale |
-| CI | tests ; PostgreSQL jetable, toutes les migrations appliquées | jetable |
+| local | développement ; PostgreSQL 16 + PostGIS en conteneur ; sans Redis ni clés : e-mails, fichiers et géocodage en mémoire | locale |
+| CI | tests ; PostgreSQL 16 + PostGIS jetable (`postgis/postgis:16-3.5`), toutes les migrations appliquées, API connectée avec un rôle soumis à la RLS | jetable |
 | dev (projet `kitchn-dev-515310`) | intégration et recette (= « staging » de la spécification) | `monapp-dev-db` |
 | prod (projet `kitchn-prod-515310`) | production, déploiement après approbation humaine | `monapp-prod-db` |
 
 Secrets, bases et comptes de paiement sont séparés par environnement.
+
+L'environnement **dev** s'éteint et se rallume depuis le bot Telegram (`/shutdown`, `/start_all`, `/etat`) : accès public de `my-api` et `my-web-app` fermé, worker à 0 instance, base arrêtée ; Redis reste allumé (privé, il ne peut pas être arrêté). Un déploiement est refusé tant que l'environnement est éteint. Détails : `ops/telegram-bridge/README.md`.

@@ -76,6 +76,19 @@ resource "google_cloud_run_v2_service" "bridge" {
         name  = "GITHUB_REPO"
         value = var.github_repo
       }
+      # Interrupteur de l'environnement (/shutdown, /start_all, /etat)
+      env {
+        name  = "GCP_PROJECT_ID"
+        value = var.project_id
+      }
+      env {
+        name  = "GCP_REGION"
+        value = var.region
+      }
+      env {
+        name  = "SQL_INSTANCE"
+        value = var.sql_instance_name
+      }
 
       dynamic "env" {
         for_each = local.secrets
@@ -96,6 +109,7 @@ resource "google_cloud_run_v2_service" "bridge" {
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
+      scaling, # réécrit par gcloud à chaque déploiement
       client,
       client_version,
     ]
@@ -115,6 +129,42 @@ resource "google_cloud_run_v2_service_iam_member" "bridge_public" {
   name     = google_cloud_run_v2_service.bridge.name
   role     = "roles/run.invoker"
   member   = "allUsers"
+}
+
+# ---------------------------------------------------------------------------
+# Interrupteur de l'environnement : droits du bridge, limités au strict nécessaire
+# - lire et modifier les 3 services de l'application (accès public, instances minimum) ;
+# - agir au nom de leurs comptes de service (exigé par Cloud Run pour modifier un service) ;
+# - lire et arrêter / démarrer la base (rôle personnalisé : 2 permissions seulement).
+# ---------------------------------------------------------------------------
+resource "google_cloud_run_v2_service_iam_member" "bridge_switches_services" {
+  for_each = toset(var.switchable_services)
+  project  = var.project_id
+  location = var.region
+  name     = each.value
+  role     = "roles/run.developer"
+  member   = "serviceAccount:${google_service_account.bridge.email}"
+}
+
+resource "google_service_account_iam_member" "bridge_acts_as_app" {
+  for_each           = toset(var.app_service_account_emails)
+  service_account_id = "projects/${var.project_id}/serviceAccounts/${each.value}"
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.bridge.email}"
+}
+
+resource "google_project_iam_custom_role" "bridge_database_switch" {
+  project     = var.project_id
+  role_id     = "telegramBridgeDatabaseSwitch"
+  title       = "Interrupteur de la base (telegram-bridge)"
+  description = "Lire l'instance Cloud SQL et changer sa politique d'activation (arrêt / démarrage)"
+  permissions = ["cloudsql.instances.get", "cloudsql.instances.update"]
+}
+
+resource "google_project_iam_member" "bridge_switches_database" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.bridge_database_switch.id
+  member  = "serviceAccount:${google_service_account.bridge.email}"
 }
 
 # Le compte de déploiement GitHub peut déployer le bridge avec son identité

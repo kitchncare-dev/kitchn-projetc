@@ -117,6 +117,18 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
+      # Environnement éteint par le bot Telegram (/shutdown) : accès public fermé et base arrêtée.
+      # Un déploiement échouerait (migration, contrôle de santé) : on s'arrête tout de suite avec la marche à suivre.
+      - name: Vérifier que l'environnement est allumé
+        run: |
+          INGRESS=$(gcloud run services describe "$API_SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" --format=json \
+            | jq -r '.metadata.annotations["run.googleapis.com/ingress"] // "all"')
+          if [ "$INGRESS" != "all" ]; then
+            echo "::error::Environnement éteint ($API_SERVICE n'accepte que le trafic interne). Envoie /start_all au bot Telegram, attends que /etat soit tout vert, puis relance ce workflow."
+            exit 1
+          fi
+
       - name: Configurer Docker pour Artifact Registry
         run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
 

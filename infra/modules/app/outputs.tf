@@ -18,6 +18,10 @@ output "web_url" {
   value = google_cloud_run_v2_service.my_web_app.uri
 }
 
+output "db_instance_name" {
+  value = google_sql_database_instance.db.name
+}
+
 output "db_private_ip" {
   value = google_sql_database_instance.db.private_ip_address
 }
