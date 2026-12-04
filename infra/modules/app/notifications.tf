@@ -5,7 +5,7 @@
 # - e-mails (SendGrid) : DÉSACTIVÉS tant que le domaine d'expédition n'existe pas. Sans SENDGRID_API_KEY, l'API
 #   et le worker démarrent et abandonnent les e-mails (journalisé) ; les notifications internes fonctionnent.
 #   La clé, l'expéditeur et leur secret arrivent avec la branche « SendGrid » (ADR 0010, « En attente »).
-# - service my-api-worker : même image que l'API, lancé par « node dist/worker.js », CPU toujours alloué,
+# - service my-api-worker : même image que l'API, lancée avec APP_PROCESS=worker, CPU toujours alloué,
 #   une instance au moins (traitement des files et tâche planifiée du matin), sans accès public.
 # Comme les autres secrets, le mot de passe Redis figure dans l'état Terraform.
 # ---------------------------------------------------------------------------
@@ -101,9 +101,10 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
     }
 
     containers {
-      # Image provisoire : le CI la remplacera à chaque déploiement (même image que l'API)
-      image   = "us-docker.pkg.dev/cloudrun/container/hello"
-      command = ["node", "dist/worker.js"]
+      # Image provisoire : le CI la remplacera à chaque déploiement (même image que l'API).
+      # Pas de commande dédiée : l'image provisoire ne la connaît pas (échec à la création, ressource « tainted »).
+      # Le rôle est choisi par APP_PROCESS (voir apps/api/src/main.ts).
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
 
       ports { container_port = 8080 }
 
@@ -116,6 +117,10 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
         }
       }
 
+      env {
+        name  = "APP_PROCESS"
+        value = "worker"
+      }
       env {
         name  = "ENV"
         value = var.env_name
@@ -170,6 +175,7 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
     ignore_changes = [
       template[0].containers[0].image,
       template[0].scaling[0].min_instance_count,
+      scaling,
       client,
       client_version,
     ]

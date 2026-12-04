@@ -109,6 +109,7 @@ resource "google_cloud_run_v2_service" "bridge" {
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
+      scaling, # réécrit par gcloud à chaque déploiement
       client,
       client_version,
     ]

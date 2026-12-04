@@ -287,11 +287,13 @@ resource "google_cloud_run_v2_service" "my_api" {
     }
   }
 
-  # Image déployée par le CI ; accès public fermé / rouvert par l'interrupteur du bot Telegram
+  # Image déployée par le CI ; accès public fermé / rouvert par l'interrupteur du bot Telegram ;
+  # « scaling » du service (hors template) réécrit par gcloud à chaque déploiement
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
       ingress,
+      scaling,
       client,
       client_version,
     ]
@@ -348,11 +350,13 @@ resource "google_cloud_run_v2_service" "my_web_app" {
     }
   }
 
-  # Image déployée par le CI ; accès public fermé / rouvert par l'interrupteur du bot Telegram
+  # Image déployée par le CI ; accès public fermé / rouvert par l'interrupteur du bot Telegram ;
+  # « scaling » du service (hors template) réécrit par gcloud à chaque déploiement
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
       ingress,
+      scaling,
       client,
       client_version,
     ]
