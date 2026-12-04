@@ -6,7 +6,7 @@ Un chantier qui touche `infra/`, `ops/` ou `.github/` est fait par un humain (ce
 | # | Chantier | Priorité | Statut | Demandé le |
 |---|---|---|---|---|
 | T01 | Base PostgreSQL plus robuste : haute disponibilité et répliques en lecture | à fixer | prévu | 2026-12-04 |
-| T02 | Interrupteur Telegram : droits manquants (`/start_all` refusé en 403) et nombre d'instances dans `/etat` | haute | à faire par un humain (`ops/`, `infra/`) | 2026-12-04 |
+| T02 | Interrupteur Telegram : droits manquants (`/start_all` refusé en 403) et nombre d'instances dans `/etat` | haute | en cours : droits ajoutés dans `infra/` (à appliquer), code du bot à faire | 2026-12-04 |
 
 ## T01 : base PostgreSQL plus robuste
 
@@ -38,7 +38,7 @@ Constat du 2026-12-04 : `/start_all` démarre la base mais la modification des 3
 Cause certaine pour `my-api` et `my-api-worker` : ces services sont reliés au VPC (Direct VPC egress). Les modifier exige de pouvoir lire le réseau, droit donné au compte de déploiement (`roles/compute.networkViewer`, `infra/modules/github-deploy/main.tf`) mais **pas** au compte du bridge. Pour `my-web-app` (sans VPC), la cause n'est pas établie : le bridge n'affiche que le code HTTP, pas la raison donnée par Google.
 
 À faire (humain, `infra/modules/telegram-bridge/main.tf` puis `terraform apply` ; `ops/telegram-bridge` puis workflow `deploy-bridge`) :
-1. Donner `roles/compute.networkViewer` au compte `sa-telegram-bridge` (comme `deploy_network_viewer`).
+1. **Fait dans le code, à appliquer** (`terraform apply`) : `roles/compute.networkViewer` pour le compte `sa-telegram-bridge` (comme `deploy_network_viewer`), et rôle personnalisé `telegramBridgeStatusReader` (`monitoring.timeSeries.list`) pour l'étape 3.
 2. Afficher dans Telegram et dans les journaux le message d'erreur de Google (`error.message` de la réponse) à côté du code HTTP : il nomme la permission manquante, ce qui réglera le cas de `my-web-app`.
-3. `/etat` : nombre d'instances en marche par service (actives et en attente), avec le minimum et le maximum de la révision et une alerte « montée en charge » quand il y en a plus que le minimum. Source : métrique Cloud Monitoring `run.googleapis.com/container/instance_count` (regroupée par `service_name` et `state`, 1 à 3 minutes de retard). Droit nécessaire : `monitoring.timeSeries.list` (rôle personnalisé, ou `roles/monitoring.viewer`).
+3. `/etat` : nombre d'instances en marche par service (actives et en attente), avec le minimum et le maximum de la révision et une alerte « montée en charge » quand il y en a plus que le minimum. Source : métrique Cloud Monitoring `run.googleapis.com/container/instance_count` (regroupée par `service_name` et `state`, 1 à 3 minutes de retard). Droit nécessaire : `monitoring.timeSeries.list` (rôle personnalisé de l'étape 1).
 4. Noter que le worker est limité à **une instance** (`max_instance_count = 1`, `infra/modules/app/notifications.tf`) : il ne peut pas se multiplier tant que ce maximum n'est pas relevé. L'API et le front montent de 0 à 3 instances en dev (`min_instances`, `max_instances`).

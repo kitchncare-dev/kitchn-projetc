@@ -135,7 +135,9 @@ resource "google_cloud_run_v2_service_iam_member" "bridge_public" {
 # Interrupteur de l'environnement : droits du bridge, limités au strict nécessaire
 # - lire et modifier les 3 services de l'application (accès public, instances minimum) ;
 # - agir au nom de leurs comptes de service (exigé par Cloud Run pour modifier un service) ;
-# - lire et arrêter / démarrer la base (rôle personnalisé : 2 permissions seulement).
+# - lire le réseau VPC (exigé par Cloud Run pour modifier un service relié au VPC : my-api, my-api-worker) ;
+# - lire et arrêter / démarrer la base (rôle personnalisé : 2 permissions seulement) ;
+# - lire le nombre d'instances en marche pour /etat (rôle personnalisé : 1 permission).
 # ---------------------------------------------------------------------------
 resource "google_cloud_run_v2_service_iam_member" "bridge_switches_services" {
   for_each = toset(var.switchable_services)
@@ -151,6 +153,30 @@ resource "google_service_account_iam_member" "bridge_acts_as_app" {
   service_account_id = "projects/${var.project_id}/serviceAccounts/${each.value}"
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.bridge.email}"
+}
+
+# Modifier un service relié au VPC (Direct VPC egress) exige de pouvoir lire le réseau, comme pour le
+# compte de déploiement (deploy_network_viewer) : sans ce droit, /start_all et /shutdown reçoivent un 403.
+resource "google_project_iam_member" "bridge_network_viewer" {
+  project = var.project_id
+  role    = "roles/compute.networkViewer"
+  member  = "serviceAccount:${google_service_account.bridge.email}"
+}
+
+# /etat : nombre d'instances en marche par service (métrique Cloud Monitoring
+# run.googleapis.com/container/instance_count), en lecture seule.
+resource "google_project_iam_custom_role" "bridge_status_reader" {
+  project     = var.project_id
+  role_id     = "telegramBridgeStatusReader"
+  title       = "Lecture du nombre d'instances (telegram-bridge)"
+  description = "Lire les métriques Cloud Monitoring (nombre d'instances Cloud Run) pour la commande /etat"
+  permissions = ["monitoring.timeSeries.list"]
+}
+
+resource "google_project_iam_member" "bridge_reads_instance_count" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.bridge_status_reader.id
+  member  = "serviceAccount:${google_service_account.bridge.email}"
 }
 
 resource "google_project_iam_custom_role" "bridge_database_switch" {
