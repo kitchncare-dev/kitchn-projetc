@@ -19,6 +19,7 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 | `architecture/securite.md` | Rôles, permissions, isolation des organisations, audit, mesures obligatoires | Humain, agents |
 | `architecture/modele-donnees.md` | Conventions de la base, tables actuelles et prévues | Humain, agents |
 | `architecture/api.md` | Conventions des routes de l'API | Humain, agents |
+| `architecture/chantiers-techniques.md` | Chantiers d'infrastructure et de socle à venir (hors carte des fonctionnalités) | Humain, agents |
 | `architecture/decisions/` | Un fichier par décision importante (ADR) | Humain, agents (sur proposition) |
 
 ## Règles de mise à jour
