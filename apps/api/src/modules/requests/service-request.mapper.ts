@@ -1,0 +1,169 @@
+import type { Prisma } from '../../generated/prisma/client.js';
+import type {
+  ServiceRequestAttachmentDto,
+  ServiceRequestDto,
+  ServiceRequestSummaryDto,
+  StatusHistoryEntryDto,
+} from './dto/service-request.dto.js';
+
+export const REQUEST_CREATE = 'request.create';
+export const REQUEST_READ = 'request.read';
+export const REQUEST_CANCEL = 'request.cancel';
+
+/** Relations chargées avec une demande pour la liste. */
+export const SUMMARY_INCLUDE = {
+  establishment: { select: { id: true, name: true } },
+  equipment: {
+    select: {
+      id: true,
+      name: true,
+      customTypeName: true,
+      thermalClass: true,
+      equipmentType: { select: { name: true } },
+    },
+  },
+  createdBy: {
+    select: { id: true, firstName: true, lastName: true, email: true },
+  },
+} satisfies Prisma.ServiceRequestInclude;
+
+/** Relations chargées avec une demande pour son détail. */
+export const DETAIL_INCLUDE = {
+  ...SUMMARY_INCLUDE,
+  cancelledBy: { select: { id: true, firstName: true, lastName: true } },
+  attachments: {
+    where: { archivedAt: null },
+    include: {
+      file: { select: { originalName: true, mimeType: true, sizeBytes: true } },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  },
+} satisfies Prisma.ServiceRequestInclude;
+
+export type SummaryRow = Prisma.ServiceRequestGetPayload<{
+  include: typeof SUMMARY_INCLUDE;
+}>;
+export type DetailRow = Prisma.ServiceRequestGetPayload<{
+  include: typeof DETAIL_INCLUDE;
+}>;
+type AttachmentRow = DetailRow['attachments'][number];
+
+/**
+ * Actions permises (le front n'en déduit aucune) : un brouillon se modifie, se complète, s'envoie et s'annule ;
+ * une demande envoyée ne peut plus qu'être annulée (tant qu'aucun technicien n'est engagé : F14). Aucune écriture
+ * dans une organisation suspendue.
+ */
+export function allowedActions(
+  status: string,
+  permissions: ReadonlySet<string>,
+  organizationSuspended: boolean,
+): string[] {
+  if (organizationSuspended) return [];
+  const actions: string[] = [];
+  if (status === 'DRAFT' && permissions.has(REQUEST_CREATE))
+    actions.push('update', 'add_attachment', 'submit');
+  if (
+    (status === 'DRAFT' || status === 'SUBMITTED') &&
+    permissions.has(REQUEST_CANCEL)
+  )
+    actions.push('cancel');
+  return actions;
+}
+
+/** Nom affiché d'un équipement : son nom, sinon son type (catalogue ou saisi). */
+export function equipmentDisplayName(equipment: SummaryRow['equipment']) {
+  return (
+    equipment.name ??
+    equipment.equipmentType?.name ??
+    equipment.customTypeName ??
+    ''
+  );
+}
+
+export function toSummaryDto(
+  request: SummaryRow,
+  actions: string[],
+): ServiceRequestSummaryDto {
+  return {
+    id: request.id,
+    organization_id: request.organizationId,
+    establishment: {
+      id: request.establishment.id,
+      name: request.establishment.name,
+    },
+    equipment: {
+      id: request.equipment.id,
+      display_name: equipmentDisplayName(request.equipment),
+      thermal_class: request.equipment.thermalClass,
+    },
+    urgency: request.urgency,
+    scheduled_for: request.scheduledFor?.toISOString() ?? null,
+    description: request.description,
+    status: request.status,
+    created_by: {
+      id: request.createdBy.id,
+      first_name: request.createdBy.firstName,
+      last_name: request.createdBy.lastName,
+    },
+    submitted_at: request.submittedAt?.toISOString() ?? null,
+    cancelled_at: request.cancelledAt?.toISOString() ?? null,
+    allowed_actions: actions,
+    created_at: request.createdAt.toISOString(),
+    updated_at: request.updatedAt.toISOString(),
+  };
+}
+
+export function toAttachmentDto(
+  attachment: AttachmentRow,
+): ServiceRequestAttachmentDto {
+  return {
+    id: attachment.id,
+    original_name: attachment.file.originalName,
+    mime_type: attachment.file.mimeType,
+    size_bytes: attachment.file.sizeBytes,
+    created_at: attachment.createdAt.toISOString(),
+  };
+}
+
+export function toDetailDto(
+  request: DetailRow,
+  actions: string[],
+): ServiceRequestDto {
+  return Object.assign(toSummaryDto(request, actions), {
+    attachments: request.attachments.map(toAttachmentDto),
+    equipment_snapshot: request.equipmentSnapshot as Record<
+      string,
+      unknown
+    > | null,
+    establishment_snapshot: request.establishmentSnapshot as Record<
+      string,
+      unknown
+    > | null,
+    cancelled_by: request.cancelledBy
+      ? {
+          id: request.cancelledBy.id,
+          first_name: request.cancelledBy.firstName,
+          last_name: request.cancelledBy.lastName,
+        }
+      : null,
+    cancel_reason: request.cancelReason,
+  });
+}
+
+export function toHistoryDto(entry: {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  actorUserId: string | null;
+  reason: string | null;
+  occurredAt: Date;
+}): StatusHistoryEntryDto {
+  return {
+    id: entry.id,
+    from_status: entry.fromStatus,
+    to_status: entry.toStatus,
+    actor_user_id: entry.actorUserId,
+    reason: entry.reason,
+    occurred_at: entry.occurredAt.toISOString(),
+  };
+}

@@ -16,6 +16,7 @@ import { LegalModule } from './modules/legal/legal.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { PermissionsModule } from './modules/permissions/permissions.module.js';
+import { RequestsModule } from './modules/requests/requests.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 /** Module racine : importe le transversal (core) puis un module par domaine (docs/architecture/vue-ensemble.md). */
@@ -34,6 +35,7 @@ import { UsersModule } from './modules/users/users.module.js';
     EquipmentModule,
     TechniciansModule,
     NotificationsModule,
+    RequestsModule,
   ],
 })
 export class AppModule implements NestModule {

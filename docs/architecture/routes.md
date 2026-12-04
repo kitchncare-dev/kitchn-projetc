@@ -176,16 +176,18 @@ Règles de mise à jour :
 | F12 | GET | `/v1/me/notification-preferences` | Préférences par canal (e-mail, SMS, push) | connecté | TODO | TODO |
 | F12 | PUT | `/v1/me/notification-preferences` | Modifier ses préférences | connecté | TODO | TODO |
 | F12 | — | ~~`/v1/internal/notifications/deliver`~~ | Remplacée par la file `mail` du worker (BullMQ, ADR 0010) : pas de route | — | OK | Yes |
-| **F13 Demande d'intervention immédiate** | | | | | | |
-| F13 | POST | `/v1/service-requests/travel-fee-estimate` | Estimer le tarif de déplacement et le délai avant de créer la demande | request.create | TODO | TODO |
-| F13 | POST | `/v1/service-requests` | Créer une demande en brouillon (établissement, équipements, description, urgence) | request.create | TODO | TODO |
-| F13 | PATCH | `/v1/service-requests/{id}` | Modifier un brouillon | request.create | TODO | TODO |
-| F13 | POST | `/v1/service-requests/{id}/attachments` | Joindre photos ou documents | request.create | TODO | TODO |
-| F13 | POST | `/v1/service-requests/{id}/submit` | Confirmer la demande : tarif figé, lancement de la diffusion | request.create | TODO | TODO |
-| F13 | GET | `/v1/service-requests` | Lister les demandes (filtres : statut, établissement, équipement, dates) | request.read | TODO | TODO |
-| F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`) | request.read | TODO | TODO |
-| F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | TODO | TODO |
-| F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (conditions selon le statut, R01–R02) | request.cancel | TODO | TODO |
+| **F13 Demandes d'intervention (A : faite ; B : tarification, prévue)** | | | | | | |
+| F13 | POST | `/v1/service-requests/travel-fee-estimate` | Estimer le tarif de déplacement et le délai avant de créer la demande (B) | request.create | TODO | TODO |
+| F13 | POST | `/v1/establishments/{id}/service-requests` | Créer une demande en brouillon (un équipement de l'établissement, urgence `URGENT` / `NORMAL` / `SCHEDULED` + date et heure, description) | request.create | OK | Yes |
+| F13 | PATCH | `/v1/service-requests/{id}` | Modifier un brouillon | request.create | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/attachments` | Joindre une photo ou un document à un brouillon (10 au plus) | request.create | OK | Yes |
+| F13 | GET | `/v1/service-requests/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe | request.read | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/attachments/{attachmentId}/remove` | Retirer une pièce jointe d'un brouillon | request.create | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/submit` | Envoyer la demande : figée (copies de l'équipement et de l'établissement) ; tarif figé et diffusion : B et F14 | request.create | OK | Yes |
+| F13 | GET | `/v1/organizations/{id}/service-requests` | Lister les demandes des établissements accessibles (filtres : statut, urgence, établissement, équipement, dates) | request.read | OK | Yes |
+| F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`, pièces jointes, copies figées) | request.read | OK | Yes |
+| F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (brouillon ou envoyée ; après engagement d'un technicien : R01–R02, F14) | request.cancel | OK | Yes |
 | **F14 Matching, diffusion et choix du technicien** | | | | | | |
 | F14 | POST | `/v1/internal/dispatch/rounds` | Lancer une vague de diffusion (techniciens compatibles) | interne | TODO | TODO |
 | F14 | POST | `/v1/internal/dispatch/expire` | Expirer les propositions sans réponse | interne | TODO | TODO |

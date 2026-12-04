@@ -255,6 +255,21 @@ Notifications et e-mails : ADR `decisions/0010-notifications-sendgrid-redis.md`.
 
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les 2 tables, jamais de `DELETE`. **RLS** sur `notifications` : le destinataire seul (`user_id = app.current_user_id()`), en lecture comme en écriture. Fonction `app.technician_document_deadlines()` (`SECURITY DEFINER`, exécutable par `app_runtime` seulement) : échéance de chaque justificatif exigé des techniciens acceptés (adresse et prénom pour l'e-mail), lue par la tâche quotidienne des alertes.
 
+### F13 A (migration `f13_service_requests`)
+Demandes d'intervention, fiche `../fonctionnalites/F13-demandes-intervention.md`. Types énumérés `service_request_urgency` (`URGENT`, `NORMAL`, `SCHEDULED`) et `service_request_status` (`DRAFT`, `SUBMITTED`, `CANCELLED` ; F13 B et F14 ajouteront les statuts suivants).
+
+#### `service_requests`
+`id`, `organization_id`, `establishment_id` (clé composite → `establishments`), `equipment_id` (clé composite → `equipment` : **exactement un** équipement, rangé dans l'établissement, vérifié par l'API), `urgency`, `scheduled_for` (`timestamptz`), `description` (`varchar(4000)`), `status` (défaut `DRAFT`), `equipment_snapshot` et `establishment_snapshot` (`jsonb`, copies figées à l'envoi), `submitted_at`, `cancelled_at`, `cancelled_by` → `users`, `cancel_reason` (`varchar(1000)`), `created_by` → `users`, `created_at`, `updated_at`. Unique (`id`, `organization_id`) pour les clés composites. Index (`organization_id`, `created_at DESC`), (`establishment_id`, `organization_id`), (`equipment_id`, `organization_id`) ; index unique partiel `service_requests_one_open_per_equipment` (`equipment_id`) `WHERE status NOT IN ('CANCELLED')` : une seule demande en cours par équipement (F16 y ajoutera les statuts de clôture).
+Contraintes `CHECK` : description non vide ; `scheduled_for` présente **si et seulement si** `urgency = 'SCHEDULED'` ; copies présentes si et seulement si `submitted_at` l'est ; un brouillon n'a pas de `submitted_at`, tout statut autre que `DRAFT` et `CANCELLED` en a un ; `cancelled_at` si et seulement si `CANCELLED` (`cancelled_by` et `cancel_reason` seulement alors).
+
+#### `service_request_attachments`
+`id`, `organization_id`, `service_request_id` (clé composite → `service_requests`), `file_id` (clé composite → `files`, unique), `archived_at` (retrait logique), `created_by` → `users`, `created_at`, `updated_at`.
+
+#### `service_request_status_history`
+`id`, `organization_id`, `service_request_id` (clé composite → `service_requests`), `from_status` (null à la création), `to_status`, `actor_user_id` (sans clé étrangère, comme le journal d'audit ; null : système), `reason` (`varchar(1000)`), `occurred_at`, `created_at`, `updated_at`. Index (`service_request_id`, `occurred_at`).
+
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur `service_requests` et `service_request_attachments`, `SELECT, INSERT` sur `service_request_status_history` (ajout seul), jamais de `DELETE`. **RLS** sur les 3 tables : membres de l'organisation (`organization_id IN app.user_organization_ids()`) ; les établissements attribués et les permissions `request.*` sont contrôlés par l'API. F14 ajoutera la lecture par le technicien affecté et l'administration.
+
 ## Tables prévues
 
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
@@ -307,9 +322,9 @@ Restent prévus :
 - Sociétés de réparation (`technician_structure = COMPANY`) : plusieurs `technician_profiles` dans la même organisation ; à préciser : justificatifs de société ou personnels, supervision.
 
 ### Demandes, diffusion, devis, interventions (F13 à F16, F18)
-- `pricing_rules` : barème du déplacement (F13).
-- `service_requests` : `organization_id`, `establishment_id`, `created_by`, `kind` (`IMMEDIATE`, `SCHEDULED`), `urgency`, `description`, `status`, `travel_fee_cents` + `currency` et `pricing_snapshot jsonb` (règles et montants figés à la confirmation), `establishment_snapshot jsonb`.
-- `request_equipment` : (`service_request_id`, `equipment_unit_id` ou `equipment_id`), `equipment_snapshot jsonb`.
+- `pricing_rules` : barème du déplacement (F13 B, selon R03).
+- `service_requests` (**créée** par F13 A, voir « Tables actuelles ») : F13 B ajoutera `travel_fee_cents` + `currency` et `pricing_snapshot jsonb` (règles et montants figés à l'envoi). Pas de colonne `kind` : l'urgence `SCHEDULED` porte la planification (R04).
+- `request_equipment` : **abandonnée** (un seul équipement par demande, décision du 2026-12-04 : `equipment_id` et `equipment_snapshot` sont sur `service_requests`).
 - `dispatch_rounds`, `technician_offers` (F14) : `technician_offers` unique (`service_request_id`, `technician_profile_id`).
 - `assignments` (F14) : **unique (`service_request_id`) parmi les affectations actives** (index unique partiel) : garantit qu'une demande n'a qu'un technicien.
 - `quotes`, `quote_versions`, `quote_lines` (F15) : une version acceptée n'est plus jamais modifiée.
@@ -326,5 +341,5 @@ Restent prévus :
 | Table | Contenu | Visible par |
 |---|---|---|
 | `equipment_events` | Historique technique d'un équipement | Client et technicien concerné |
-| Statuts et transitions d'une demande (`service_request_status_history`, à créer avec F13) | Historique de la commande | Client, technicien affecté, admin |
+| Statuts et transitions d'une demande (`service_request_status_history`, F13) | Historique de la commande | Client, technicien affecté, admin |
 | `audit_logs` | Qui a fait quoi, pour la sécurité | Administrateurs |
