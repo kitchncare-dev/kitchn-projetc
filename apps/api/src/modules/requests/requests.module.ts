@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { EquipmentModule } from '../equipment/equipment.module.js';
 import { FilesModule } from '../files/files.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { PricingModule } from '../pricing/pricing.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { ServiceRequestScopeResolver } from './service-request-scope.resolver.js';
 import { ServiceRequestsController } from './service-requests.controller.js';
@@ -14,6 +15,7 @@ import { ServiceRequestsService } from './service-requests.service.js';
     FilesModule,
     NotificationsModule,
     OrganizationsModule,
+    PricingModule,
   ],
   controllers: [ServiceRequestsController],
   providers: [ServiceRequestsService, ServiceRequestScopeResolver],

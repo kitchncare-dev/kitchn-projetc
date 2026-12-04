@@ -33,6 +33,10 @@ import {
   UUID_PARAM,
 } from '../organizations/require-organization-permission.decorator.js';
 import {
+  TravelFeeEstimateQueryDto,
+  TravelFeeQuoteDto,
+} from '../pricing/dto/travel-fee.dto.js';
+import {
   CancelServiceRequestDto,
   CreateServiceRequestDto,
   PaginatedServiceRequestsDto,
@@ -74,6 +78,20 @@ export class ServiceRequestsController {
     @Body() body: CreateServiceRequestDto,
   ): Promise<ServiceRequestDto> {
     return this.requests.create(access, establishmentId, body, auth.userId);
+  }
+
+  @Get('establishments/:id/travel-fee-estimate')
+  @RequireOrganizationPermission(REQUEST_CREATE, 'establishment')
+  @ApiOperation({
+    summary:
+      'Estimer les frais de déplacement (zone de l’établissement x urgence) avant de créer la demande',
+  })
+  @ApiOkResponse({ type: TravelFeeQuoteDto })
+  estimate(
+    @Param('id', UUID_PARAM) establishmentId: string,
+    @Query() query: TravelFeeEstimateQueryDto,
+  ): Promise<TravelFeeQuoteDto> {
+    return this.requests.estimate(establishmentId, query.urgency);
   }
 
   @Get('organizations/:id/service-requests')

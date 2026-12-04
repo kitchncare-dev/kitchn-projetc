@@ -39,6 +39,8 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 - **Chaque module a un test de fuite** : un utilisateur de l'organisation A ne peut ni lire, ni modifier, ni lister une ressource de l'organisation B.
 - En plus, PostgreSQL Row-Level Security (`decisions/0007-row-level-security.md`) : la base ne rend que les données des organisations de l'utilisateur de la requête ; un filtre oublié ne provoque pas de fuite.
 
+Permission plateforme `admin:pricing.manage` (F13 B) : lire et modifier le barème des frais de déplacement (`SUPER_ADMIN` l'a implicitement).
+
 ### Permissions des rôles d'organisation (catalogue provisoire, R18)
 | Permission | `CUSTOMER_OWNER` | `CUSTOMER_MANAGER` | `CUSTOMER_EMPLOYEE` | `TECHNICIAN_OWNER` | `TECHNICIAN_MEMBER` |
 |---|:-:|:-:|:-:|:-:|:-:|
@@ -88,7 +90,7 @@ Table `audit_logs` (F05). Sont **obligatoirement** audités :
 
 Le journal d'audit n'est pas l'historique métier visible par le client (ex. `equipment_events`). Aucun secret, mot de passe ni jeton n'y est écrit (masquage par `redact()` dans le module `audit`).
 
-Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `AuditService.record()` dans la transaction de l'opération ; table en ajout seul (`INSERT, SELECT`) ; lecture réservée à `admin:audit.read`, par l'API et par la RLS ; chaque requête porte un identifiant de corrélation `X-Request-Id`, enregistré avec la trace. Déjà audités : connexions administrateur, échecs de connexion, suspensions et réactivations de compte et d'organisation, activation et échecs du second facteur, usage de la phrase de secours, permissions déléguées, déplacements et archivages d'équipements, décisions sur les dossiers techniciens et leurs justificatifs, rôles plateforme et permissions des rôles, membres et invitations d'organisation, accès aux établissements.
+Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `AuditService.record()` dans la transaction de l'opération ; table en ajout seul (`INSERT, SELECT`) ; lecture réservée à `admin:audit.read`, par l'API et par la RLS ; chaque requête porte un identifiant de corrélation `X-Request-Id`, enregistré avec la trace. Déjà audités : connexions administrateur, échecs de connexion, suspensions et réactivations de compte et d'organisation, activation et échecs du second facteur, usage de la phrase de secours, permissions déléguées, déplacements et archivages d'équipements, décisions sur les dossiers techniciens et leurs justificatifs, rôles plateforme et permissions des rôles, membres et invitations d'organisation, accès aux établissements, modifications du barème des frais de déplacement (`travel_fee_settings.updated`, F13 B).
 
 ## Données personnelles (RGPD)
 - Collecter le minimum ; durée de conservation définie pour chaque donnée personnelle (sessions, IP, messages).

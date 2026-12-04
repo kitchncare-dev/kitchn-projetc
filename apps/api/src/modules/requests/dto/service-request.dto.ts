@@ -234,6 +234,23 @@ export class ServiceRequestDto extends ServiceRequestSummaryDto {
   cancelled_by!: RequestUserRefDto | null;
   @ApiProperty({ nullable: true, type: String })
   cancel_reason!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    example: 4200,
+    description:
+      'Frais de déplacement figés à l’envoi, en centimes (null en brouillon)',
+  })
+  travel_fee_cents!: number | null;
+  @ApiProperty({ nullable: true, type: String, example: 'EUR' })
+  currency!: string | null;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      'Détail du calcul figé à l’envoi : version du barème, zone, coefficients, bornes',
+  })
+  pricing_snapshot!: Record<string, unknown> | null;
 }
 
 export class StatusHistoryEntryDto {

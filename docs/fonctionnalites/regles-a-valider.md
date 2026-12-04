@@ -7,7 +7,7 @@ Quand le propriétaire tranche, il remplit la colonne « Décision » (ou crée 
 |---|---|---|---|---|---|
 | R01 | Frais de déplacement | Le déplacement est-il dû si le devis est refusé ? | F13, F15, F17 | ouverte | |
 | R02 | Absence de technicien | Aucun frais si aucun technicien n'accepte ? | F13, F14 | ouverte | |
-| R03 | Tarif du déplacement | Barème plateforme, tarif du technicien, ou base technicien + coefficient ? | F13 | ouverte | |
+| R03 | Tarif du déplacement | Barème plateforme, tarif du technicien, ou base technicien + coefficient ? | F13 | tranchée | 2026-12-04 : barème plateforme, **base x coefficient de zone x coefficient d'urgence**, borné entre **35 et 70 €** ; zones Paris, petite couronne, grande couronne ; coefficients et bornes modifiables par l'administration (versions conservées). |
 | R04 | Urgence | Quels niveaux d'urgence et quels délais sont proposés ? | F13 | tranchée (en partie) | 2026-12-04 : trois niveaux, **urgente**, **normale** et **planifiée** à une date et une heure précises (dans le futur). Délais : calculés selon l'heure et le nombre de techniciens disponibles en ligne (F14). Une seule demande en cours par équipement. Encore ouverts : délai minimal et horizon maximal d'une demande planifiée (avec R08, R09). |
 | R05 | Paiement du déplacement | Avant le déplacement, à l'arrivée ou après le diagnostic ? | F17 | ouverte | |
 | R06 | Paiement de la réparation | Autorisation préalable, capture après intervention ou autre ? | F17 | ouverte | |

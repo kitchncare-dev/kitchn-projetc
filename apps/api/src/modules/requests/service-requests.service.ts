@@ -10,6 +10,8 @@ import type {
 } from '../../generated/prisma/client.js';
 import { toEquipmentDto } from '../equipment/equipment.mapper.js';
 import { EquipmentService } from '../equipment/equipment.service.js';
+import { PricingService } from '../pricing/pricing.service.js';
+import type { TravelFeeQuote } from '../pricing/travel-fee.js';
 import { FilesService, type UploadedFileData } from '../files/files.service.js';
 import {
   NotificationsService,
@@ -74,6 +76,10 @@ const OPEN_REQUEST_EXISTS = () =>
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string } | null)?.code === 'P2002';
 
+/** Montant lisible : 4200 → « 42,00 € ». */
+const formatEuros = (cents: number) =>
+  `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+
 /** Statuts depuis lesquels une demande peut être annulée (F13 A : aucun technicien n'est encore engagé). */
 const CANCELLABLE: ServiceRequestStatus[] = ['DRAFT', 'SUBMITTED'];
 
@@ -119,6 +125,7 @@ export class ServiceRequestsService {
     private readonly equipment: EquipmentService,
     private readonly files: FilesService,
     private readonly notifications: NotificationsService,
+    private readonly pricing: PricingService,
   ) {}
 
   // ------------------------------------------------------------------ lecture
@@ -192,8 +199,10 @@ export class ServiceRequestsService {
     input: CreateServiceRequestDto,
     userId: string,
   ): Promise<ServiceRequestDto> {
-    await this.activeEstablishment(establishmentId);
+    const establishment = await this.activeEstablishment(establishmentId);
     await this.usableEquipment(input.equipment_id, establishmentId);
+    // Zone non desservie : refusée dès le brouillon
+    await this.pricing.quote(establishment, input.urgency);
     const scheduledFor = input.scheduled_for
       ? new Date(input.scheduled_for)
       : null;
@@ -323,6 +332,17 @@ export class ServiceRequestsService {
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
+  /** Estimation des frais de déplacement avant de créer la demande (même calcul qu'à l'envoi). */
+  async estimate(
+    establishmentId: string,
+    urgency: ServiceRequestUrgency,
+  ): Promise<TravelFeeQuote> {
+    return this.pricing.quote(
+      await this.activeEstablishment(establishmentId),
+      urgency,
+    );
+  }
+
   // ------------------------------------------------------------------ statuts
 
   /**
@@ -341,6 +361,8 @@ export class ServiceRequestsService {
     );
     await this.usableEquipment(current.equipmentId, current.establishmentId);
     checkSchedule(current.urgency, current.scheduledFor, new Date());
+    // Frais de déplacement figés au barème en vigueur (F13 B)
+    const fee = await this.pricing.quote(establishment, current.urgency);
 
     const equipmentSnapshot = this.equipmentSnapshot(
       await this.equipment.find(current.equipmentId),
@@ -366,6 +388,9 @@ export class ServiceRequestsService {
           submittedAt: new Date(),
           equipmentSnapshot: equipmentSnapshot as Prisma.InputJsonValue,
           establishmentSnapshot,
+          travelFeeCents: fee.travel_fee_cents,
+          currency: fee.currency,
+          pricingSnapshot: { ...fee },
         },
       });
       if (count !== 1) throw NOT_EDITABLE();
@@ -375,9 +400,14 @@ export class ServiceRequestsService {
     await this.notifyCreator(current, {
       type: 'service_request.submitted',
       title: 'Demande d’intervention envoyée',
-      body: `Votre demande pour « ${equipmentDisplayName(current.equipment)} » (${current.establishment.name}) a bien été envoyée.`,
+      body: `Votre demande pour « ${equipmentDisplayName(current.equipment)} » (${current.establishment.name}) a bien été envoyée. Frais de déplacement : ${formatEuros(fee.travel_fee_cents)}.`,
       link: `/demandes/${id}`,
-      data: { service_request_id: id, urgency: current.urgency },
+      data: {
+        service_request_id: id,
+        urgency: current.urgency,
+        travel_fee_cents: fee.travel_fee_cents,
+        currency: fee.currency,
+      },
       dedupeKey: `service_request.submitted:${id}`,
       email: true,
     });

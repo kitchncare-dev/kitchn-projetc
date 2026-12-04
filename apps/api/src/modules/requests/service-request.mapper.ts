@@ -147,6 +147,9 @@ export function toDetailDto(
         }
       : null,
     cancel_reason: request.cancelReason,
+    travel_fee_cents: request.travelFeeCents,
+    currency: request.currency,
+    pricing_snapshot: request.pricingSnapshot as Record<string, unknown> | null,
   });
 }
 

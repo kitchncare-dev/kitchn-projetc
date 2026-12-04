@@ -1229,6 +1229,10 @@ model ServiceRequest {
   cancelledAt           DateTime?             @map("cancelled_at") @db.Timestamptz(6)
   cancelledById         String?               @map("cancelled_by") @db.Uuid
   cancelReason          String?               @map("cancel_reason") @db.VarChar(1000)
+  /// Frais de déplacement figés à l'envoi (F13 B), en centimes, et détail du calcul (barème, zone, coefficients)
+  travelFeeCents        Int?                  @map("travel_fee_cents")
+  currency              String?               @db.Char(3)
+  pricingSnapshot       Json?                 @map("pricing_snapshot")
   createdById           String                @map("created_by") @db.Uuid
   createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1292,4 +1296,32 @@ model ServiceRequestStatusHistory {
   @@index([serviceRequestId, organizationId])
   @@index([organizationId])
   @@map("service_request_status_history")
+}
+
+// ---------------------------------------------------------------------------
+// F13 B : tarification du déplacement
+// ---------------------------------------------------------------------------
+
+/// Barème des frais de déplacement, versionné : chaque modification par l'administration crée une version
+/// (ajout seul). Le barème en vigueur est la version la plus haute. Coefficients en pourcentage (100 = x1).
+/// Frais = base x coefficient de zone x coefficient d'urgence, arrondi à l'euro, borné entre min et max.
+model TravelFeeSetting {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version                 Int      @unique
+  currency                String   @default("EUR") @db.Char(3)
+  baseCents               Int      @map("base_cents")
+  minCents                Int      @map("min_cents")
+  maxCents                Int      @map("max_cents")
+  parisCoefficient        Int      @map("paris_coefficient")
+  innerSuburbsCoefficient Int      @map("inner_suburbs_coefficient")
+  outerSuburbsCoefficient Int      @map("outer_suburbs_coefficient")
+  urgentCoefficient       Int      @map("urgent_coefficient")
+  normalCoefficient       Int      @map("normal_coefficient")
+  scheduledCoefficient    Int      @map("scheduled_coefficient")
+  /// Auteur (null : valeur initiale de la migration) ; sans clé étrangère, comme le journal d'audit
+  createdById             String?  @map("created_by") @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("travel_fee_settings")
 }

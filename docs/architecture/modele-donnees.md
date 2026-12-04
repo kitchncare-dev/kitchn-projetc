@@ -270,7 +270,10 @@ Contraintes `CHECK` : description non vide ; `scheduled_for` présente **si et s
 
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur `service_requests` et `service_request_attachments`, `SELECT, INSERT` sur `service_request_status_history` (ajout seul), jamais de `DELETE`. **RLS** sur les 3 tables : membres de l'organisation (`organization_id IN app.user_organization_ids()`) ; les établissements attribués et les permissions `request.*` sont contrôlés par l'API. F14 ajoutera la lecture par le technicien affecté et l'administration.
 
-## Tables prévues
+### F13 B (migration `f13b_travel_fees`)
+- `service_requests` : + `travel_fee_cents` (`integer`, ≥ 0), `currency` (`char(3)`), `pricing_snapshot` (`jsonb` : version du barème, zone, coefficients, bornes), posés à l'envoi ; `CHECK` : les trois ensemble, aucun sur un brouillon. Les demandes envoyées avant F13 B n'en ont pas.
+- `travel_fee_settings` : barème versionné, `id`, `version` (unique, ≥ 1 ; en vigueur : la plus haute), `currency`, `base_cents`, `min_cents`, `max_cents` (`CHECK` : > 0, min ≤ max ≤ 100 000), `paris_coefficient`, `inner_suburbs_coefficient`, `outer_suburbs_coefficient`, `urgent_coefficient`, `normal_coefficient`, `scheduled_coefficient` (en %, 50 à 300), `created_by` (sans clé étrangère ; null : valeur initiale), `created_at`, `updated_at`. Version 1 insérée par la migration (35 €, 35 à 70 €, zones 100 / 120 / 140, urgences 140 / 100 / 100). Droits `app_runtime` : `SELECT, INSERT` (ajout seul) ; sans RLS (référence lue par tous, écriture contrôlée par l'API).
+
 
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
@@ -322,8 +325,8 @@ Restent prévus :
 - Sociétés de réparation (`technician_structure = COMPANY`) : plusieurs `technician_profiles` dans la même organisation ; à préciser : justificatifs de société ou personnels, supervision.
 
 ### Demandes, diffusion, devis, interventions (F13 à F16, F18)
-- `pricing_rules` : barème du déplacement (F13 B, selon R03).
-- `service_requests` (**créée** par F13 A, voir « Tables actuelles ») : F13 B ajoutera `travel_fee_cents` + `currency` et `pricing_snapshot jsonb` (règles et montants figés à l'envoi). Pas de colonne `kind` : l'urgence `SCHEDULED` porte la planification (R04).
+- `pricing_rules` : remplacée par `travel_fee_settings` (F13 B, **créée**).
+- `service_requests` (**créée** par F13 A, voir « Tables actuelles ») : colonnes de frais ajoutées par F13 B. Pas de colonne `kind` : l'urgence `SCHEDULED` porte la planification (R04).
 - `request_equipment` : **abandonnée** (un seul équipement par demande, décision du 2026-12-04 : `equipment_id` et `equipment_snapshot` sont sur `service_requests`).
 - `dispatch_rounds`, `technician_offers` (F14) : `technician_offers` unique (`service_request_id`, `technician_profile_id`).
 - `assignments` (F14) : **unique (`service_request_id`) parmi les affectations actives** (index unique partiel) : garantit qu'une demande n'a qu'un technicien.
