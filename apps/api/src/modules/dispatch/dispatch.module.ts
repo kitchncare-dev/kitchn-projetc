@@ -5,6 +5,9 @@ import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { RequestsModule } from '../requests/requests.module.js';
 import { TechniciansModule } from '../technicians/technicians.module.js';
 import { AdminDispatchController } from './admin-dispatch.controller.js';
+import { AssignmentScopeResolver } from './assignment-scope.resolver.js';
+import { AssignmentsController } from './assignments.controller.js';
+import { AssignmentsService } from './assignments.service.js';
 import { DispatchSettingsService } from './dispatch-settings.service.js';
 import { DispatchService } from './dispatch.service.js';
 import { OfferScopeResolver } from './offer-scope.resolver.js';
@@ -13,7 +16,7 @@ import { OffersService } from './offers.service.js';
 
 /**
  * Diffusion des demandes (F14) : vagues par zone, propositions aux techniciens, affectation au premier qui
- * accepte, relance plus chère. La tâche périodique (DispatchProcessor) est déclarée par le worker.
+ * accepte, relance plus chère ; affectations (départ, arrivée sur place). La tâche périodique (DispatchProcessor) est déclarée par le worker.
  */
 @Module({
   imports: [
@@ -23,13 +26,19 @@ import { OffersService } from './offers.service.js';
     RequestsModule,
     TechniciansModule,
   ],
-  controllers: [OffersController, AdminDispatchController],
+  controllers: [
+    OffersController,
+    AssignmentsController,
+    AdminDispatchController,
+  ],
   providers: [
+    AssignmentsService,
+    AssignmentScopeResolver,
     DispatchService,
     DispatchSettingsService,
     OffersService,
     OfferScopeResolver,
   ],
-  exports: [DispatchService],
+  exports: [DispatchService, AssignmentsService],
 })
 export class DispatchModule {}

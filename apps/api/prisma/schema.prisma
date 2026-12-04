@@ -96,6 +96,10 @@ model User {
   serviceRequestsCreated   ServiceRequest[]               @relation("ServiceRequestCreatedBy")
   assignmentsAsTechnician  Assignment[]                   @relation("AssignmentTechnicianUser")
   serviceRequestsCancelled ServiceRequest[]               @relation("ServiceRequestCancelledBy")
+  diagnosticReports        DiagnosticReport[]             @relation("DiagnosticReportAuthor")
+  quotesAsTechnician       Quote[]                        @relation("QuoteTechnicianUser")
+  quotesRequested          Quote[]                        @relation("QuoteRequestedBy")
+  quoteVersionsCreated     QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
   requestAttachmentsAdded  ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
 
   @@map("users")
@@ -1218,6 +1222,8 @@ enum ServiceRequestStatus {
   ASSIGNED
   /// Recherche terminée sans technicien (F14)
   NO_TECHNICIAN
+  /// Arrivée du technicien validée sur place (F14, R05) : diagnostic, devis (F15), intervention (F16)
+  IN_PROGRESS
 
   @@map("service_request_status")
 }
@@ -1259,11 +1265,13 @@ model ServiceRequest {
   createdBy     User          @relation("ServiceRequestCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   cancelledBy   User?         @relation("ServiceRequestCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
 
-  attachments    ServiceRequestAttachment[]
-  statusHistory  ServiceRequestStatusHistory[]
-  dispatchRounds DispatchRound[]
-  offers         TechnicianOffer[]
-  assignments    Assignment[]
+  attachments       ServiceRequestAttachment[]
+  statusHistory     ServiceRequestStatusHistory[]
+  dispatchRounds    DispatchRound[]
+  offers            TechnicianOffer[]
+  assignments       Assignment[]
+  diagnosticReports DiagnosticReport[]
+  quotes            Quote[]
 
   @@unique([id, organizationId])
   @@index([organizationId, createdAt(sort: Desc)])
@@ -1417,6 +1425,10 @@ model DispatchSetting {
   scheduledCutoffHours Int      @map("scheduled_cutoff_hours")
   /// Hausse proposée pour relancer une demande urgente sans technicien (en %)
   priceIncreasePercent Int      @map("price_increase_percent")
+  /// Arrivée sur place (R05) : le technicien reste à arrival_radius_m au plus de l'établissement pendant
+  /// arrival_minutes au moins
+  arrivalRadiusM       Int      @default(200) @map("arrival_radius_m")
+  arrivalMinutes       Int      @default(10) @map("arrival_minutes")
   createdById          String?  @map("created_by") @db.Uuid
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1498,17 +1510,312 @@ model Assignment {
   status                   AssignmentStatus @default(ACTIVE)
   assignedAt               DateTime         @default(now()) @map("assigned_at") @db.Timestamptz(6)
   endedAt                  DateTime?        @map("ended_at") @db.Timestamptz(6)
+  /// Le technicien a indiqué partir vers l'établissement (le restaurateur est prévenu)
+  travelStartedAt          DateTime?        @map("travel_started_at") @db.Timestamptz(6)
+  /// Début de la présence en cours dans le rayon d'arrivée (remis à null par une position hors du rayon)
+  onSiteSince              DateTime?        @map("on_site_since") @db.Timestamptz(6)
+  /// Arrivée acquise (R05) : arrived_at = début de la présence, arrival_confirmed_at = fin du délai de présence.
+  /// Le déplacement est dû à partir de là (R01).
+  arrivedAt                DateTime?        @map("arrived_at") @db.Timestamptz(6)
+  arrivalConfirmedAt       DateTime?        @map("arrival_confirmed_at") @db.Timestamptz(6)
+  /// Position qui a validé l'arrivée : distance à l'établissement et précision annoncée par l'appareil
+  arrivalDistanceM         Int?             @map("arrival_distance_m")
+  arrivalAccuracyM         Int?             @map("arrival_accuracy_m")
   createdAt                DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  serviceRequest    ServiceRequest    @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  offer             TechnicianOffer   @relation(fields: [offerId], references: [id], onDelete: Restrict)
-  technicianProfile TechnicianProfile @relation(fields: [technicianProfileId, technicianOrganizationId], references: [id, organizationId], onDelete: Restrict)
-  technicianUser    User              @relation("AssignmentTechnicianUser", fields: [technicianUserId], references: [id], onDelete: Restrict)
+  serviceRequest    ServiceRequest       @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  offer             TechnicianOffer      @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  technicianProfile TechnicianProfile    @relation(fields: [technicianProfileId, technicianOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  technicianUser    User                 @relation("AssignmentTechnicianUser", fields: [technicianUserId], references: [id], onDelete: Restrict)
+  positions         AssignmentPosition[]
+  diagnosticReport  DiagnosticReport?
+  quote             Quote?
 
+  @@unique([id, organizationId, technicianOrganizationId])
   @@index([serviceRequestId, organizationId])
   @@index([technicianProfileId, technicianOrganizationId])
   @@index([technicianUserId])
   @@index([organizationId])
   @@map("assignments")
+}
+
+/// Positions envoyées par le technicien pour valider son arrivée (R05), jusqu'à l'arrivée acquise seulement.
+/// Ajout seul ; preuve en cas de contestation du déplacement (F24). Heure du serveur, pas celle de l'appareil.
+model AssignmentPosition {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Organisation cliente
+  organizationId           String   @map("organization_id") @db.Uuid
+  assignmentId             String   @map("assignment_id") @db.Uuid
+  technicianOrganizationId String   @map("technician_organization_id") @db.Uuid
+  latitude                 Float
+  longitude                Float
+  /// Précision annoncée par l'appareil, en mètres (null : inconnue)
+  accuracyM                Int?     @map("accuracy_m")
+  /// Distance à l'établissement, en mètres
+  distanceM                Int      @map("distance_m")
+  withinRadius             Boolean  @map("within_radius")
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignment Assignment @relation(fields: [assignmentId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+
+  @@index([assignmentId, createdAt])
+  @@index([assignmentId, organizationId, technicianOrganizationId])
+  @@index([organizationId])
+  @@map("assignment_positions")
+}
+
+// ---------------------------------------------------------------------------
+// F15 : diagnostic et devis (R05, R08). Le technicien, arrivé sur place, rédige un rapport rapide puis peut
+// proposer un devis (créneaux compris) ; le restaurateur choisit dans les 15 minutes : intervention immédiate,
+// à planifier (48 h pour choisir un créneau ou refuser) ou refus.
+// ---------------------------------------------------------------------------
+
+/**
+ * Statut d'un devis.
+ */
+enum QuoteStatus {
+  /**
+   * Envoyé : le restaurateur a decision_deadline pour choisir
+   */
+  SUBMITTED
+  /**
+   * Intervention immédiate acceptée (déplacement compris dans le total)
+   */
+  ACCEPTED
+  /**
+   * À planifier : choisi par le restaurateur ou faute de réponse ; scheduling_deadline pour choisir un créneau
+   */
+  TO_SCHEDULE
+  /**
+   * Créneau choisi : devis accepté pour une intervention planifiée
+   */
+  SCHEDULED
+  REFUSED
+  /**
+   * À planifier sans créneau choisi ni refus dans le délai ; le restaurateur peut le rouvrir
+   */
+  EXPIRED
+  /**
+   * Rouvert par le restaurateur après expiration : le technicien propose une nouvelle version
+   */
+  REOPENED
+
+  @@map("quote_status")
+}
+
+enum QuoteLineKind {
+  PART
+  LABOR
+  OTHER
+
+  @@map("quote_line_kind")
+}
+
+/**
+ * Paramètres des devis, versionnés comme le barème (administrables, ajout seul).
+ */
+model QuoteSetting {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version         Int      @unique
+  /// Délai de choix du restaurateur après l'envoi du devis (R05 : 15 min)
+  decisionMinutes Int      @map("decision_minutes")
+  /// Délai pour choisir un créneau ou refuser un devis à planifier (R05 : 48 h)
+  schedulingHours Int      @map("scheduling_hours")
+  createdById     String?  @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("quote_settings")
+}
+
+/**
+ * Rapport rapide du technicien sur place (R05) : cause du problème, identifiée ou non. Un par affectation, figé.
+ */
+model DiagnosticReport {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Organisation cliente
+  organizationId           String   @map("organization_id") @db.Uuid
+  serviceRequestId         String   @map("service_request_id") @db.Uuid
+  assignmentId             String   @unique @map("assignment_id") @db.Uuid
+  technicianOrganizationId String   @map("technician_organization_id") @db.Uuid
+  authorId                 String   @map("author_id") @db.Uuid
+  causeIdentified          Boolean  @map("cause_identified")
+  findings                 String   @db.VarChar(4000)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignment     Assignment     @relation(fields: [assignmentId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+  author         User           @relation("DiagnosticReportAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@unique([assignmentId, organizationId, technicianOrganizationId])
+  @@index([serviceRequestId, organizationId])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@index([authorId])
+  @@map("diagnostic_reports")
+}
+
+/**
+ * Devis du technicien affecté (un par affectation). Le contenu est dans des versions figées (quote_versions) :
+ * une version n'est jamais modifiée ; une nouvelle version la remplace (devis rouvert).
+ */
+model Quote {
+  id                       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Organisation cliente
+  organizationId           String      @map("organization_id") @db.Uuid
+  serviceRequestId         String      @map("service_request_id") @db.Uuid
+  assignmentId             String      @unique @map("assignment_id") @db.Uuid
+  technicianOrganizationId String      @map("technician_organization_id") @db.Uuid
+  technicianUserId         String      @map("technician_user_id") @db.Uuid
+  /// Destinataire côté client : créateur de la demande (notifications, y compris par le traitement des délais)
+  requestedById            String      @map("requested_by") @db.Uuid
+  status                   QuoteStatus @default(SUBMITTED)
+  /// Numéro de la version en vigueur ; sert aussi de version pour les modifications concurrentes
+  currentVersion           Int         @default(1) @map("current_version")
+  /// Fin du délai de choix (envoi + decision_minutes)
+  decisionDeadline         DateTime    @map("decision_deadline") @db.Timestamptz(6)
+  /// À planifier : fin du délai pour choisir un créneau ou refuser
+  schedulingDeadline       DateTime?   @map("scheduling_deadline") @db.Timestamptz(6)
+  /// Créneau choisi (statut SCHEDULED)
+  chosenSlotId             String?     @unique @map("chosen_slot_id") @db.Uuid
+  /// Facturation du déplacement (F17) : true = compris dans le total du devis (intervention immédiate) ;
+  /// false = prélevé seul, dès la décision (planifier, refus, absence de réponse) ; null = pas encore décidé
+  travelFeeIncluded        Boolean?    @map("travel_fee_included")
+  decidedAt                DateTime?   @map("decided_at") @db.Timestamptz(6)
+  createdAt                DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest       @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignment     Assignment           @relation(fields: [assignmentId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+  technicianUser User                 @relation("QuoteTechnicianUser", fields: [technicianUserId], references: [id], onDelete: Restrict)
+  requestedBy    User                 @relation("QuoteRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  chosenSlot     QuoteSlot?           @relation("QuoteChosenSlot", fields: [chosenSlotId], references: [id], onDelete: Restrict)
+  versions       QuoteVersion[]
+  statusHistory  QuoteStatusHistory[]
+
+  @@unique([id, organizationId, technicianOrganizationId])
+  @@unique([assignmentId, organizationId, technicianOrganizationId])
+  @@index([serviceRequestId, organizationId])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@index([technicianUserId])
+  @@index([requestedById])
+  @@index([status, decisionDeadline])
+  @@index([status, schedulingDeadline])
+  @@map("quotes")
+}
+
+/**
+ * Version figée d'un devis : lignes, créneaux proposés, totaux (montants en centimes).
+ */
+model QuoteVersion {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String   @map("organization_id") @db.Uuid
+  quoteId                  String   @map("quote_id") @db.Uuid
+  technicianOrganizationId String   @map("technician_organization_id") @db.Uuid
+  number                   Int
+  /// Le technicien peut réparer tout de suite (pièce et outils sur place) : sinon, seulement à planifier
+  immediateAvailable       Boolean  @map("immediate_available")
+  note                     String?  @db.VarChar(2000)
+  currency                 String   @db.Char(3)
+  /// Total hors taxes des lignes, TVA, total TTC
+  subtotalCents            Int      @map("subtotal_cents")
+  vatCents                 Int      @map("vat_cents")
+  totalCents               Int      @map("total_cents")
+  /// Frais de déplacement de la demande à l'envoi de la version (ajoutés au total si intervention immédiate)
+  travelFeeCents           Int      @map("travel_fee_cents")
+  createdById              String   @map("created_by") @db.Uuid
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quote     Quote       @relation(fields: [quoteId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+  createdBy User        @relation("QuoteVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  lines     QuoteLine[]
+  slots     QuoteSlot[]
+
+  @@unique([quoteId, number])
+  @@unique([id, organizationId, technicianOrganizationId])
+  @@index([quoteId, organizationId, technicianOrganizationId])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@index([createdById])
+  @@map("quote_versions")
+}
+
+/**
+ * Ligne d'une version de devis : pièce, main-d'œuvre ou autre. total_cents = arrondi(quantité x prix unitaire) HT.
+ */
+model QuoteLine {
+  id                       String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String        @map("organization_id") @db.Uuid
+  quoteVersionId           String        @map("quote_version_id") @db.Uuid
+  technicianOrganizationId String        @map("technician_organization_id") @db.Uuid
+  position                 Int
+  kind                     QuoteLineKind
+  label                    String        @db.VarChar(200)
+  quantity                 Decimal       @db.Decimal(10, 2)
+  unitPriceCents           Int           @map("unit_price_cents")
+  /// Taux de TVA en points de base (2000 = 20 % ; 0 : franchise en base)
+  vatRateBp                Int           @map("vat_rate_bp")
+  totalCents               Int           @map("total_cents")
+  createdAt                DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  version QuoteVersion @relation(fields: [quoteVersionId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+
+  @@unique([quoteVersionId, position])
+  @@index([quoteVersionId, organizationId, technicianOrganizationId])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@map("quote_lines")
+}
+
+/**
+ * Créneau d'intervention proposé par le technicien dans une version de devis (R08).
+ */
+model QuoteSlot {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String   @map("organization_id") @db.Uuid
+  quoteVersionId           String   @map("quote_version_id") @db.Uuid
+  technicianOrganizationId String   @map("technician_organization_id") @db.Uuid
+  startsAt                 DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt                   DateTime @map("ends_at") @db.Timestamptz(6)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  version  QuoteVersion @relation(fields: [quoteVersionId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+  chosenBy Quote?       @relation("QuoteChosenSlot")
+
+  @@index([quoteVersionId, organizationId, technicianOrganizationId])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@map("quote_slots")
+}
+
+/**
+ * Historique des statuts d'un devis (ajout seul). Auteur sans clé étrangère (null : délai écoulé, système).
+ */
+model QuoteStatusHistory {
+  id                       String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String       @map("organization_id") @db.Uuid
+  quoteId                  String       @map("quote_id") @db.Uuid
+  technicianOrganizationId String       @map("technician_organization_id") @db.Uuid
+  fromStatus               QuoteStatus? @map("from_status")
+  toStatus                 QuoteStatus  @map("to_status")
+  actorUserId              String?      @map("actor_user_id") @db.Uuid
+  reason                   String?      @db.VarChar(1000)
+  occurredAt               DateTime     @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt                DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quote Quote @relation(fields: [quoteId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+
+  @@index([quoteId, occurredAt])
+  @@index([quoteId, organizationId, technicianOrganizationId])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@map("quote_status_history")
 }

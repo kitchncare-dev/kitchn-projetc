@@ -8,8 +8,9 @@ export interface RequestContext {
   /** Utilisateur authentifié, posé par la garde d'authentification ; absent pour une route publique. */
   userId?: string;
   /**
-   * Traitement système explicite (ADR 0011) : « dispatch » ouvre les politiques RLS de la diffusion des demandes
-   * (lecture et écriture entre l'organisation cliente et les techniciens). Jamais posé depuis une donnée reçue.
+   * Traitement système explicite (ADR 0011, 0012) : « dispatch » ouvre les politiques RLS de la diffusion des
+   * demandes (lecture et écriture entre l'organisation cliente et les techniciens) ; « quotes » celles des délais
+   * des devis (passage périodique, sans utilisateur). Jamais posé depuis une donnée reçue.
    */
   system?: SystemContext;
   /** Identifiant de corrélation de la requête (en-tête X-Request-Id), repris dans le journal d'audit. */
@@ -17,7 +18,7 @@ export interface RequestContext {
 }
 
 /** Traitements système connus des politiques RLS (fonction app.current_system()). */
-export type SystemContext = 'dispatch';
+export type SystemContext = 'dispatch' | 'quotes';
 
 export const requestContext = new AsyncLocalStorage<RequestContext>();
 
@@ -55,4 +56,10 @@ export function currentRlsSystem(): string {
 export function asDispatchSystem<T>(fn: () => Promise<T>): Promise<T> {
   const parent = requestContext.getStore() ?? {};
   return requestContext.run({ ...parent, system: 'dispatch' }, fn);
+}
+
+/** Exécute fn dans le contexte système « quotes » (délais des devis, ADR 0012). Attendre dans fn. */
+export function asQuotesSystem<T>(fn: () => Promise<T>): Promise<T> {
+  const parent = requestContext.getStore() ?? {};
+  return requestContext.run({ ...parent, system: 'quotes' }, fn);
 }

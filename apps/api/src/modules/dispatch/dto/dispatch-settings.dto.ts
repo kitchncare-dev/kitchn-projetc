@@ -58,6 +58,26 @@ export class UpdateDispatchSettingsDto {
   @Min(1)
   @Max(100)
   price_increase_percent!: number;
+
+  @ApiProperty({
+    example: 200,
+    description:
+      'Arrivée sur place (R05) : distance maximale à l’établissement, en mètres',
+  })
+  @IsInt()
+  @Min(50)
+  @Max(2000)
+  arrival_radius_m!: number;
+
+  @ApiProperty({
+    example: 10,
+    description:
+      'Arrivée sur place (R05) : durée de présence dans ce rayon, en minutes',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  arrival_minutes!: number;
 }
 
 export class DispatchSettingsDto extends UpdateDispatchSettingsDto {

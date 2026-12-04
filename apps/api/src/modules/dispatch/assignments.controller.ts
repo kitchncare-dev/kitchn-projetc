@@ -1,0 +1,106 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
+import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
+import {
+  RequireOrganizationPermission,
+  UUID_PARAM,
+} from '../organizations/require-organization-permission.decorator.js';
+import { RequestDownloadLinkDto } from '../requests/dto/service-request.dto.js';
+import {
+  ASSIGNMENT_UPDATE,
+  AssignmentsService,
+} from './assignments.service.js';
+import {
+  AssignmentDto,
+  AssignmentListDto,
+  PositionDto,
+} from './dto/assignment.dto.js';
+
+export const ASSIGNMENT_READ = 'assignment.read';
+
+/** Demandes affectées au technicien (F14, suite) : détail complet, départ, arrivée sur place (R05). */
+@ApiTags('techniciens : affectations')
+@ApiBearerAuth()
+@Controller('v1')
+export class AssignmentsController {
+  constructor(private readonly assignments: AssignmentsService) {}
+
+  @Get('me/assignments')
+  @AuthenticatedOnly()
+  @ApiOperation({ summary: 'Ses affectations en cours' })
+  @ApiOkResponse({ type: AssignmentListDto })
+  list(@CurrentAuth() auth: AuthContext): Promise<AssignmentListDto> {
+    return this.assignments.listMine(auth.userId);
+  }
+
+  @Get('assignments/:id')
+  @RequireOrganizationPermission(ASSIGNMENT_READ, 'assignment')
+  @ApiOperation({
+    summary:
+      'Détail : demande complète (adresse, contact, équipement, pièces jointes), départ, arrivée',
+  })
+  @ApiOkResponse({ type: AssignmentDto })
+  get(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<AssignmentDto> {
+    return this.assignments.get(id, auth.userId);
+  }
+
+  @Get('assignments/:id/attachments/:attachmentId/download')
+  @RequireOrganizationPermission(ASSIGNMENT_READ, 'assignment')
+  @ApiOperation({
+    summary: 'Lien temporaire (5 minutes) vers une pièce jointe de la demande',
+  })
+  @ApiOkResponse({ type: RequestDownloadLinkDto })
+  download(
+    @Param('id', UUID_PARAM) id: string,
+    @Param('attachmentId', UUID_PARAM) attachmentId: string,
+  ): Promise<RequestDownloadLinkDto> {
+    return this.assignments.attachmentLink(id, attachmentId);
+  }
+
+  @Post('assignments/:id/start-travel')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')
+  @ApiOperation({
+    summary: 'Indiquer son départ vers l’établissement (restaurateur prévenu)',
+  })
+  @ApiOkResponse({ type: AssignmentDto })
+  startTravel(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<AssignmentDto> {
+    return this.assignments.startTravel(id, auth.userId);
+  }
+
+  @Post('assignments/:id/positions')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')
+  @ApiOperation({
+    summary:
+      'Envoyer sa position : l’arrivée est acquise après 10 min à 200 m au plus de l’établissement (R05)',
+  })
+  @ApiOkResponse({ type: AssignmentDto })
+  position(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Body() input: PositionDto,
+  ): Promise<AssignmentDto> {
+    return this.assignments.recordPosition(id, auth.userId, input);
+  }
+}

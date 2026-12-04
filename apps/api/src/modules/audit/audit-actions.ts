@@ -47,6 +47,16 @@ export const AuditAction = {
   TravelFeeSettingsUpdated: 'travel_fee_settings.updated',
   /** Paramètres de la diffusion (F14) : nouvelle version */
   DispatchSettingsUpdated: 'dispatch_settings.updated',
+  /** Affectation d'une demande au technicien qui l'accepte (F14) */
+  AssignmentCreated: 'assignment.created',
+  /** Arrivée sur place acquise : le déplacement est dû (F14, R01, R05) */
+  AssignmentArrived: 'assignment.arrived',
+  /** Devis (F15) : intervention immédiate acceptée, créneau choisi, refus */
+  QuoteAccepted: 'quote.accepted',
+  QuoteSlotChosen: 'quote.slot_chosen',
+  QuoteRefused: 'quote.refused',
+  /** Délais des devis (F15) : nouvelle version */
+  QuoteSettingsUpdated: 'quote_settings.updated',
   /** Ensemble des permissions d'un rôle modifié */
   RolePermissionsUpdated: 'role.permissions_updated',
   /** Rôle plateforme attribué ou retiré à un compte */
@@ -82,6 +92,9 @@ export const AuditResource = {
   TechnicianDocumentType: 'technician_document_type',
   TravelFeeSettings: 'travel_fee_settings',
   DispatchSettings: 'dispatch_settings',
+  Assignment: 'assignment',
+  Quote: 'quote',
+  QuoteSettings: 'quote_settings',
 } as const;
 
 export type AuditResourceType =

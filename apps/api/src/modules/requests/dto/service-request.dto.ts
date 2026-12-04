@@ -235,6 +235,21 @@ export class AssignmentSummaryDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'date-time' }) assigned_at!: string;
   @ApiProperty({ type: RequestUserRefDto }) technician!: RequestUserRefDto;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'Le technicien a indiqué partir vers l’établissement',
+  })
+  travel_started_at!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description:
+      'Arrivée sur place acquise (R05 : présence de 10 min à 200 m au plus) ; le déplacement est dû (R01)',
+  })
+  arrived_at!: string | null;
 }
 
 export class DispatchProgressDto {

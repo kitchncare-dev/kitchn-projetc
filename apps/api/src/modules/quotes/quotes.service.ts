@@ -1,0 +1,1060 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { asQuotesSystem } from '../../core/database/request-context.js';
+import { PrismaService } from '../../core/database/prisma.service.js';
+import type { Tx } from '../../core/database/transaction.js';
+import { ApiException } from '../../core/errors/api-exceptions.js';
+import type { Prisma, QuoteSetting } from '../../generated/prisma/client.js';
+import { AuditAction, AuditResource } from '../audit/audit-actions.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AssignmentsService } from '../dispatch/assignments.service.js';
+import {
+  NotificationsService,
+  type NotificationInput,
+  type NotificationRecipient,
+} from '../notifications/notifications.service.js';
+import {
+  OUT_OF_SCOPE,
+  type OrganizationAccess,
+} from '../organizations/organization-access.service.js';
+import type {
+  CreateDiagnosisDto,
+  CreateQuoteDto,
+  DiagnosisDto,
+  QuoteDto,
+} from './dto/quote.dto.js';
+import {
+  customerActions,
+  deadlineSteps,
+  lineTotal,
+  quoteTotals,
+  slotsProblem,
+  technicianActions,
+  type DeadlineStep,
+  type QuoteStatusValue,
+} from './quote-rules.js';
+import { QuoteSettingsService } from './quote-settings.service.js';
+
+export const QUOTE_WRITE = 'quote.write';
+export const QUOTE_APPROVE = 'quote.approve';
+
+const QUOTE_INCLUDE = {
+  technicianUser: {
+    select: { id: true, email: true, firstName: true, lastName: true },
+  },
+  requestedBy: { select: { id: true, email: true, firstName: true } },
+  chosenSlot: true,
+  versions: {
+    orderBy: { number: 'desc' },
+    take: 1,
+    include: {
+      lines: { orderBy: { position: 'asc' } },
+      slots: { orderBy: [{ startsAt: 'asc' }, { id: 'asc' }] },
+    },
+  },
+  statusHistory: { orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] },
+} satisfies Prisma.QuoteInclude;
+type QuoteRow = Prisma.QuoteGetPayload<{ include: typeof QUOTE_INCLUDE }>;
+type QuoteKey = {
+  id: string;
+  organizationId: string;
+  technicianOrganizationId: string;
+};
+
+/** Qui lit le devis : le restaurateur (permissions dans son organisation) ou un technicien. */
+type Viewer =
+  | { kind: 'customer'; permissions: ReadonlySet<string>; suspended: boolean }
+  | { kind: 'technician'; userId: string };
+
+type Notice = { recipient: NotificationRecipient; input: NotificationInput };
+
+const conflict = (detail: string, code: string) =>
+  new ApiException(HttpStatus.CONFLICT, detail, code);
+const invalid = (detail: string, code: string) =>
+  new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, detail, code);
+
+const NOT_ALLOWED = (status: string) =>
+  conflict(
+    `Action impossible : le devis est au statut ${status}`,
+    'quote_action_not_allowed',
+  );
+const DIAGNOSIS_NOT_FOUND = () =>
+  new ApiException(
+    HttpStatus.NOT_FOUND,
+    'Aucun rapport de diagnostic',
+    'diagnosis_not_found',
+  );
+const QUOTE_NOT_FOUND = () => OUT_OF_SCOPE('quote');
+
+const isUniqueViolation = (error: unknown) =>
+  (error as { code?: string } | null)?.code === 'P2002';
+
+const euros = (cents: number) =>
+  `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+const PARIS_TIME = new Intl.DateTimeFormat('fr-FR', {
+  dateStyle: 'full',
+  timeStyle: 'short',
+  timeZone: 'Europe/Paris',
+});
+const when = (date: Date) => PARIS_TIME.format(date);
+
+/**
+ * Diagnostic et devis (F15, R05, R08). Le technicien affecté, arrivé sur place, rédige un rapport rapide puis peut
+ * proposer un devis (lignes, créneaux) ; le restaurateur a `decision_minutes` pour choisir : intervention
+ * immédiate (déplacement compris dans le total), à planifier (déplacement prélevé seul, `scheduling_hours` pour
+ * choisir un créneau ou refuser) ou refus (déplacement prélevé). Délais appliqués à chaque lecture et action, et
+ * chaque minute par le worker (contexte système « quotes », ADR 0012). Seul module qui écrit dans
+ * diagnostic_reports, quotes, quote_versions, quote_lines, quote_slots et quote_status_history.
+ * Les prélèvements eux-mêmes viendront avec F17 (prestataire de paiement à choisir, ADR à valider).
+ */
+@Injectable()
+export class QuotesService {
+  private readonly logger = new Logger(QuotesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly assignments: AssignmentsService,
+    private readonly settings: QuoteSettingsService,
+    private readonly notifications: NotificationsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // ------------------------------------------------------------------ rapport de diagnostic
+
+  async diagnosisForAssignment(assignmentId: string): Promise<DiagnosisDto> {
+    await this.assignments.find(assignmentId);
+    const report = await this.prisma.client.diagnosticReport.findUnique({
+      where: { assignmentId },
+    });
+    if (!report) throw DIAGNOSIS_NOT_FOUND();
+    return toDiagnosisDto(report);
+  }
+
+  async diagnosisForRequest(serviceRequestId: string): Promise<DiagnosisDto> {
+    const report = await this.prisma.client.diagnosticReport.findFirst({
+      where: { serviceRequestId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    if (!report) throw DIAGNOSIS_NOT_FOUND();
+    return toDiagnosisDto(report);
+  }
+
+  /** Rapport rapide (R05), une fois par affectation, après l'arrivée validée ; le restaurateur est prévenu. */
+  async submitDiagnosis(
+    assignmentId: string,
+    userId: string,
+    input: CreateDiagnosisDto,
+  ): Promise<DiagnosisDto> {
+    const { assignment, request } = await this.assignments.requireArrived(
+      assignmentId,
+      userId,
+    );
+    if (request.status !== 'IN_PROGRESS')
+      throw conflict(
+        'La demande n’est plus en cours',
+        'request_not_in_progress',
+      );
+    const report = await this.prisma.client.diagnosticReport
+      .create({
+        data: {
+          organizationId: assignment.organizationId,
+          serviceRequestId: assignment.serviceRequestId,
+          assignmentId,
+          technicianOrganizationId: assignment.technicianOrganizationId,
+          authorId: userId,
+          causeIdentified: input.cause_identified,
+          findings: input.findings.trim(),
+        },
+      })
+      .catch((error: unknown) => {
+        throw isUniqueViolation(error)
+          ? conflict(
+              'Le rapport de diagnostic est déjà envoyé',
+              'diagnosis_already_submitted',
+            )
+          : error;
+      });
+    await this.send([
+      {
+        recipient: await this.user(request.createdById),
+        input: {
+          type: 'service_request.diagnosis_submitted',
+          title: 'Diagnostic du technicien',
+          body: input.cause_identified
+            ? 'Le technicien a identifié la cause du problème. Consultez son rapport.'
+            : 'Le technicien a transmis son rapport : la cause n’est pas encore identifiée.',
+          link: `/demandes/${request.id}`,
+          data: { service_request_id: request.id, diagnosis_id: report.id },
+          dedupeKey: `service_request.diagnosis_submitted:${report.id}`,
+        },
+      },
+    ]);
+    return toDiagnosisDto(report);
+  }
+
+  // ------------------------------------------------------------------ devis : technicien
+
+  async quoteForAssignment(
+    assignmentId: string,
+    userId: string,
+  ): Promise<QuoteDto> {
+    await this.assignments.find(assignmentId);
+    const quote = await this.prisma.client.quote.findUnique({
+      where: { assignmentId },
+      select: { id: true },
+    });
+    if (!quote) throw QUOTE_NOT_FOUND();
+    return this.read(quote.id, { kind: 'technician', userId });
+  }
+
+  /**
+   * Devis (version 1) après le rapport : le restaurateur a `decision_minutes` pour choisir. Les créneaux servent
+   * s'il choisit de planifier (ou faute de réponse).
+   */
+  async createQuote(
+    assignmentId: string,
+    userId: string,
+    input: CreateQuoteDto,
+    now = new Date(),
+  ): Promise<QuoteDto> {
+    const { assignment, request } = await this.assignments.requireArrived(
+      assignmentId,
+      userId,
+    );
+    if (request.status !== 'IN_PROGRESS')
+      throw conflict(
+        'La demande n’est plus en cours',
+        'request_not_in_progress',
+      );
+    const report = await this.prisma.client.diagnosticReport.findUnique({
+      where: { assignmentId },
+      select: { id: true },
+    });
+    if (!report)
+      throw conflict(
+        'Le rapport de diagnostic doit être envoyé avant le devis',
+        'diagnosis_required',
+      );
+    this.checkSlots(input, now);
+    const settings = await this.settings.current();
+    const decisionDeadline = new Date(
+      now.getTime() + settings.decisionMinutes * 60_000,
+    );
+    const key = {
+      organizationId: assignment.organizationId,
+      technicianOrganizationId: assignment.technicianOrganizationId,
+    };
+
+    const quoteId = await this.prisma.client
+      .$transaction(async (tx) => {
+        const quote = await tx.quote.create({
+          data: {
+            ...key,
+            serviceRequestId: assignment.serviceRequestId,
+            assignmentId,
+            technicianUserId: userId,
+            requestedById: request.createdById,
+            status: 'SUBMITTED',
+            currentVersion: 1,
+            decisionDeadline,
+          },
+        });
+        await this.createVersion(
+          tx,
+          { ...key, id: quote.id },
+          1,
+          input,
+          request.travelFeeCents ?? 0,
+          request.currency ?? 'EUR',
+          userId,
+        );
+        await this.addHistory(
+          tx,
+          { ...key, id: quote.id },
+          null,
+          'SUBMITTED',
+          userId,
+        );
+        return quote.id;
+      })
+      .catch((error: unknown) => {
+        throw isUniqueViolation(error)
+          ? conflict(
+              'Un devis existe déjà pour cette intervention',
+              'quote_already_exists',
+            )
+          : error;
+      });
+
+    const totals = quoteTotals(input.lines);
+    const fee = request.travelFeeCents ?? 0;
+    const options = input.immediate_available
+      ? `intervention immédiate (${euros(totals.total_cents + fee)} déplacement compris), à planifier, ou refus`
+      : 'à planifier, ou refus';
+    await this.send([
+      {
+        recipient: await this.user(request.createdById),
+        input: {
+          type: 'quote.submitted',
+          title: 'Devis à valider',
+          body: `Le technicien propose une réparation de ${euros(totals.total_cents)} TTC. Vous avez jusqu’à ${when(decisionDeadline)} pour choisir : ${options}. Sans réponse, le devis passera « à planifier ».`,
+          link: `/demandes/${request.id}`,
+          data: { service_request_id: request.id, quote_id: quoteId },
+          dedupeKey: `quote.submitted:${quoteId}`,
+          email: true,
+        },
+      },
+    ]);
+    return this.read(quoteId, { kind: 'technician', userId });
+  }
+
+  /**
+   * Nouvelle version d'un devis rouvert par le restaurateur : nouveaux créneaux (et contenu si besoin) ; le devis
+   * repasse « à planifier » avec un nouveau délai.
+   */
+  async reviseQuote(
+    assignmentId: string,
+    userId: string,
+    input: CreateQuoteDto,
+    now = new Date(),
+  ): Promise<QuoteDto> {
+    const { request } = await this.assignments.requireArrived(
+      assignmentId,
+      userId,
+    );
+    const existing = await this.prisma.client.quote.findUnique({
+      where: { assignmentId },
+      select: { id: true },
+    });
+    if (!existing) throw QUOTE_NOT_FOUND();
+    this.checkSlots(input, now);
+    const settings = await this.settings.current();
+    const schedulingDeadline = new Date(
+      now.getTime() + settings.schedulingHours * 3_600_000,
+    );
+    const notices = await this.prisma.client.$transaction(async (tx) => {
+      const quote = await this.lock(tx, existing.id);
+      const { status, notices: list } = await this.applyDeadlines(
+        tx,
+        quote,
+        settings,
+        now,
+      );
+      if (status !== 'REOPENED') throw NOT_ALLOWED(status);
+      const number = quote.currentVersion + 1;
+      await this.createVersion(
+        tx,
+        quote,
+        number,
+        input,
+        request.travelFeeCents ?? 0,
+        request.currency ?? 'EUR',
+        userId,
+      );
+      await tx.quote.update({
+        where: { id: quote.id },
+        data: {
+          status: 'TO_SCHEDULE',
+          currentVersion: number,
+          schedulingDeadline,
+        },
+      });
+      await this.addHistory(tx, quote, 'REOPENED', 'TO_SCHEDULE', userId);
+      list.push({
+        recipient: quote.requestedBy,
+        input: {
+          type: 'quote.revised',
+          title: 'Nouveaux créneaux proposés',
+          body: `Le technicien a mis à jour son devis. Vous avez jusqu’à ${when(schedulingDeadline)} pour choisir un créneau ou le refuser.`,
+          link: `/demandes/${quote.serviceRequestId}`,
+          data: {
+            service_request_id: quote.serviceRequestId,
+            quote_id: quote.id,
+          },
+          dedupeKey: `quote.revised:${quote.id}:${number}`,
+          email: true,
+        },
+      });
+      return list;
+    });
+    await this.send(notices);
+    return this.read(existing.id, { kind: 'technician', userId });
+  }
+
+  // ------------------------------------------------------------------ devis : restaurateur
+
+  async quoteForRequest(
+    serviceRequestId: string,
+    access: OrganizationAccess,
+  ): Promise<QuoteDto> {
+    const quote = await this.prisma.client.quote.findFirst({
+      where: { serviceRequestId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true },
+    });
+    if (!quote) throw QUOTE_NOT_FOUND();
+    return this.read(quote.id, customerViewer(access));
+  }
+
+  async get(quoteId: string, access: OrganizationAccess): Promise<QuoteDto> {
+    return this.read(quoteId, customerViewer(access));
+  }
+
+  /** Intervention immédiate : le technicien poursuit ; le déplacement est compris dans le total (R05). */
+  accept(quoteId: string, access: OrganizationAccess, userId: string) {
+    return this.decide(
+      quoteId,
+      access,
+      userId,
+      'accept',
+      async (tx, quote, now) => {
+        if (!quote.versions[0]?.immediateAvailable)
+          throw conflict(
+            'Le technicien ne peut pas intervenir tout de suite : choisir de planifier ou refuser',
+            'immediate_not_available',
+          );
+        await tx.quote.update({
+          where: { id: quote.id },
+          data: { status: 'ACCEPTED', travelFeeIncluded: true, decidedAt: now },
+        });
+        await this.addHistory(tx, quote, 'SUBMITTED', 'ACCEPTED', userId);
+        await this.recordAudit(tx, quote, AuditAction.QuoteAccepted, userId, {
+          version: quote.currentVersion,
+          total_cents: quote.versions[0].totalCents,
+          travel_fee_cents: quote.versions[0].travelFeeCents,
+          travel_fee_included: true,
+        });
+        return {
+          type: 'quote.accepted',
+          title: 'Devis accepté : intervention immédiate',
+          body: 'Le restaurateur accepte votre devis : vous pouvez réparer tout de suite.',
+        };
+      },
+    );
+  }
+
+  /** À planifier : déplacement prélevé seul ; `scheduling_hours` pour choisir un créneau ou refuser (R05). */
+  schedule(quoteId: string, access: OrganizationAccess, userId: string) {
+    return this.decide(
+      quoteId,
+      access,
+      userId,
+      'schedule',
+      async (tx, quote, now, settings) => {
+        const schedulingDeadline = new Date(
+          now.getTime() + settings.schedulingHours * 3_600_000,
+        );
+        await tx.quote.update({
+          where: { id: quote.id },
+          data: {
+            status: 'TO_SCHEDULE',
+            travelFeeIncluded: false,
+            decidedAt: now,
+            schedulingDeadline,
+          },
+        });
+        await this.addHistory(tx, quote, 'SUBMITTED', 'TO_SCHEDULE', userId);
+        return {
+          type: 'quote.to_schedule',
+          title: 'Devis à planifier',
+          body: `Le restaurateur choisit de planifier la réparation : il choisira l’un de vos créneaux avant le ${when(schedulingDeadline)}.`,
+        };
+      },
+    );
+  }
+
+  /** Refus (déplacement prélevé seul), possible aussi pour un devis à planifier. */
+  refuse(
+    quoteId: string,
+    access: OrganizationAccess,
+    userId: string,
+    reason: string | null,
+  ) {
+    return this.decide(
+      quoteId,
+      access,
+      userId,
+      'refuse',
+      async (tx, quote, now) => {
+        const from = quote.status as QuoteStatusValue;
+        await tx.quote.update({
+          where: { id: quote.id },
+          data:
+            from === 'SUBMITTED'
+              ? { status: 'REFUSED', travelFeeIncluded: false, decidedAt: now }
+              : { status: 'REFUSED' },
+        });
+        await this.addHistory(tx, quote, from, 'REFUSED', userId, reason);
+        await this.recordAudit(tx, quote, AuditAction.QuoteRefused, userId, {
+          version: quote.currentVersion,
+          from_status: from,
+          reason,
+        });
+        return {
+          type: 'quote.refused',
+          title: 'Devis refusé',
+          body: reason
+            ? `Le restaurateur a refusé votre devis : « ${reason} ».`
+            : 'Le restaurateur a refusé votre devis.',
+        };
+      },
+    );
+  }
+
+  /** Créneau choisi parmi ceux de la version en vigueur : devis accepté pour une intervention planifiée. */
+  chooseSlot(
+    quoteId: string,
+    access: OrganizationAccess,
+    userId: string,
+    slotId: string,
+  ) {
+    return this.decide(
+      quoteId,
+      access,
+      userId,
+      'choose_slot',
+      async (tx, quote, now) => {
+        const slot = quote.versions[0]?.slots.find((s) => s.id === slotId);
+        if (!slot)
+          throw invalid(
+            'Ce créneau ne fait pas partie du devis en vigueur',
+            'invalid_quote_slot',
+          );
+        if (slot.startsAt <= now)
+          throw conflict('Ce créneau est déjà passé', 'quote_slot_past');
+        await tx.quote.update({
+          where: { id: quote.id },
+          data: { status: 'SCHEDULED', chosenSlotId: slot.id },
+        });
+        await this.addHistory(tx, quote, 'TO_SCHEDULE', 'SCHEDULED', userId);
+        await this.recordAudit(tx, quote, AuditAction.QuoteSlotChosen, userId, {
+          version: quote.currentVersion,
+          slot_id: slot.id,
+          starts_at: slot.startsAt.toISOString(),
+          total_cents: quote.versions[0].totalCents,
+        });
+        return {
+          type: 'quote.slot_chosen',
+          title: 'Créneau choisi',
+          body: `Le restaurateur a choisi le créneau du ${when(slot.startsAt)}.`,
+        };
+      },
+    );
+  }
+
+  /** Réouverture d'un devis expiré : le technicien est prévenu et propose une nouvelle version. */
+  reopen(quoteId: string, access: OrganizationAccess, userId: string) {
+    return this.decide(quoteId, access, userId, 'reopen', async (tx, quote) => {
+      await tx.quote.update({
+        where: { id: quote.id },
+        data: { status: 'REOPENED' },
+      });
+      await this.addHistory(tx, quote, 'EXPIRED', 'REOPENED', userId);
+      return {
+        type: 'quote.reopened',
+        title: 'Devis rouvert',
+        body: 'Le restaurateur a rouvert votre devis expiré : proposez de nouveaux créneaux.',
+        email: true,
+      };
+    });
+  }
+
+  // ------------------------------------------------------------------ délais (worker)
+
+  /** Applique les délais écoulés (choix, planification) ; renvoie le nombre de devis traités. */
+  async sweep(now = new Date()): Promise<number> {
+    const due = await asQuotesSystem(
+      async () =>
+        await this.prisma.client.quote.findMany({
+          where: {
+            OR: [
+              { status: 'SUBMITTED', decisionDeadline: { lte: now } },
+              { status: 'TO_SCHEDULE', schedulingDeadline: { lte: now } },
+            ],
+          },
+          select: { id: true },
+          orderBy: { decisionDeadline: 'asc' },
+          take: 200,
+        }),
+    );
+    if (!due.length) return 0;
+    const settings = await this.settings.current();
+    let count = 0;
+    for (const { id } of due) {
+      try {
+        const notices = await asQuotesSystem(
+          async () =>
+            await this.prisma.client.$transaction(
+              async (tx) =>
+                (
+                  await this.applyDeadlines(
+                    tx,
+                    await this.lock(tx, id),
+                    settings,
+                    now,
+                  )
+                ).notices,
+            ),
+        );
+        await this.send(notices);
+        count += 1;
+      } catch (error) {
+        this.logger.error(
+          `Délais du devis ${id} non appliqués : ${(error as Error).message}`,
+        );
+      }
+    }
+    return count;
+  }
+
+  // ------------------------------------------------------------------ interne
+
+  private async decide(
+    quoteId: string,
+    access: OrganizationAccess,
+    userId: string,
+    action: string,
+    apply: (
+      tx: Tx,
+      quote: QuoteRow,
+      now: Date,
+      settings: QuoteSetting,
+    ) => Promise<{
+      type: string;
+      title: string;
+      body: string;
+      email?: boolean;
+    }>,
+  ): Promise<QuoteDto> {
+    if (access.organization.status === 'SUSPENDED')
+      throw conflict(
+        'Organisation suspendue : aucune décision possible',
+        'organization_suspended',
+      );
+    const settings = await this.settings.current();
+    const now = new Date();
+    const notices = await this.prisma.client.$transaction(async (tx) => {
+      const quote = await this.lock(tx, quoteId);
+      const { status, notices: list } = await this.applyDeadlines(
+        tx,
+        quote,
+        settings,
+        now,
+      );
+      if (
+        !customerActions(
+          status,
+          quote.versions[0]?.immediateAvailable ?? false,
+        ).includes(action)
+      ) {
+        // Les délais écoulés sont enregistrés malgré le refus de l'action
+        if (list.length) return { list, error: NOT_ALLOWED(status) };
+        throw NOT_ALLOWED(status);
+      }
+      const message = await apply(tx, { ...quote, status }, now, settings);
+      list.push({
+        recipient: technicianRecipient(quote),
+        input: {
+          type: message.type,
+          title: message.title,
+          body: message.body,
+          link: `/technicien/affectations/${quote.assignmentId}`,
+          data: {
+            service_request_id: quote.serviceRequestId,
+            quote_id: quote.id,
+          },
+          dedupeKey: `${message.type}:${quote.id}:${now.getTime()}`,
+          email: message.email ?? false,
+        },
+      });
+      return { list, error: null };
+    });
+    await this.send(notices.list);
+    if (notices.error) throw notices.error;
+    return this.get(quoteId, access);
+  }
+
+  /** Lecture d'un devis (délais écoulés appliqués d'abord) pour un lecteur donné. */
+  private async read(quoteId: string, viewer: Viewer): Promise<QuoteDto> {
+    const current = await this.prisma.client.quote.findUnique({
+      where: { id: quoteId },
+      select: {
+        status: true,
+        decisionDeadline: true,
+        schedulingDeadline: true,
+      },
+    });
+    if (!current) throw QUOTE_NOT_FOUND();
+    const now = new Date();
+    const settings = await this.settings.current();
+    if (
+      deadlineSteps(
+        { ...current, status: current.status as QuoteStatusValue },
+        settings.schedulingHours,
+        now,
+      ).length
+    ) {
+      const notices = await this.prisma.client.$transaction(
+        async (tx) =>
+          (
+            await this.applyDeadlines(
+              tx,
+              await this.lock(tx, quoteId),
+              settings,
+              now,
+            )
+          ).notices,
+      );
+      await this.send(notices);
+    }
+    const quote = await this.prisma.client.quote.findUniqueOrThrow({
+      where: { id: quoteId },
+      include: QUOTE_INCLUDE,
+    });
+    return toQuoteDto(quote, viewer);
+  }
+
+  /** Verrouille le devis (une décision à la fois) puis le lit. */
+  private async lock(tx: Tx, id: string): Promise<QuoteRow> {
+    await tx.$queryRaw`SELECT id FROM app.quotes WHERE id = ${id}::uuid FOR UPDATE`;
+    const quote = await tx.quote.findUnique({
+      where: { id },
+      include: QUOTE_INCLUDE,
+    });
+    if (!quote) throw QUOTE_NOT_FOUND();
+    return quote;
+  }
+
+  /**
+   * Délais écoulés (R05) : « à planifier » faute de choix (déplacement prélevé seul), puis expiré faute de créneau
+   * ou de refus. Renvoie le statut obtenu et les notifications à envoyer après la transaction.
+   */
+  private async applyDeadlines(
+    tx: Tx,
+    quote: QuoteRow,
+    settings: QuoteSetting,
+    now: Date,
+  ): Promise<{ status: QuoteStatusValue; notices: Notice[] }> {
+    const steps = deadlineSteps(
+      { ...quote, status: quote.status as QuoteStatusValue },
+      settings.schedulingHours,
+      now,
+    );
+    const notices: Notice[] = [];
+    for (const step of steps) {
+      await tx.quote.update({
+        where: { id: quote.id },
+        data:
+          step.to === 'TO_SCHEDULE'
+            ? {
+                status: 'TO_SCHEDULE',
+                travelFeeIncluded: false,
+                decidedAt: quote.decisionDeadline,
+                schedulingDeadline: step.schedulingDeadline,
+              }
+            : { status: 'EXPIRED' },
+      });
+      await this.addHistory(
+        tx,
+        quote,
+        step.from,
+        step.to,
+        null,
+        step.to === 'TO_SCHEDULE'
+          ? 'Sans choix dans le délai'
+          : 'Sans créneau choisi ni refus dans le délai',
+      );
+      notices.push(...deadlineNotices(quote, step));
+    }
+    return {
+      status: steps.at(-1)?.to ?? (quote.status as QuoteStatusValue),
+      notices,
+    };
+  }
+
+  private async createVersion(
+    tx: Tx,
+    quote: QuoteKey,
+    number: number,
+    input: CreateQuoteDto,
+    travelFeeCents: number,
+    currency: string,
+    userId: string,
+  ): Promise<void> {
+    const key = {
+      organizationId: quote.organizationId,
+      technicianOrganizationId: quote.technicianOrganizationId,
+    };
+    const totals = quoteTotals(input.lines);
+    const version = await tx.quoteVersion.create({
+      data: {
+        ...key,
+        quoteId: quote.id,
+        number,
+        immediateAvailable: input.immediate_available,
+        note: input.note?.trim() || null,
+        currency,
+        subtotalCents: totals.subtotal_cents,
+        vatCents: totals.vat_cents,
+        totalCents: totals.total_cents,
+        travelFeeCents,
+        createdById: userId,
+      },
+    });
+    await tx.quoteLine.createMany({
+      data: input.lines.map((line, index) => ({
+        ...key,
+        quoteVersionId: version.id,
+        position: index + 1,
+        kind: line.kind,
+        label: line.label.trim(),
+        quantity: line.quantity.toFixed(2),
+        unitPriceCents: line.unit_price_cents,
+        vatRateBp: line.vat_rate_bp,
+        totalCents: lineTotal(line),
+      })),
+    });
+    await tx.quoteSlot.createMany({
+      data: input.slots.map((slot) => ({
+        ...key,
+        quoteVersionId: version.id,
+        startsAt: new Date(slot.starts_at),
+        endsAt: new Date(slot.ends_at),
+      })),
+    });
+  }
+
+  private checkSlots(input: CreateQuoteDto, now: Date): void {
+    const problem = slotsProblem(
+      input.slots.map((slot) => ({
+        starts_at: new Date(slot.starts_at),
+        ends_at: new Date(slot.ends_at),
+      })),
+      now,
+    );
+    if (problem) throw invalid(problem, 'invalid_quote_slots');
+  }
+
+  private async addHistory(
+    tx: Tx,
+    quote: QuoteKey,
+    fromStatus: QuoteStatusValue | null,
+    toStatus: QuoteStatusValue,
+    actorUserId: string | null,
+    reason: string | null = null,
+  ): Promise<void> {
+    await tx.quoteStatusHistory.create({
+      data: {
+        organizationId: quote.organizationId,
+        technicianOrganizationId: quote.technicianOrganizationId,
+        quoteId: quote.id,
+        fromStatus,
+        toStatus,
+        actorUserId,
+        reason,
+      },
+    });
+  }
+
+  private async recordAudit(
+    tx: Tx,
+    quote: QuoteRow,
+    action: (typeof AuditAction)[keyof typeof AuditAction],
+    userId: string,
+    after: Record<string, unknown>,
+  ): Promise<void> {
+    await this.audit.record(
+      {
+        action,
+        resourceType: AuditResource.Quote,
+        resourceId: quote.id,
+        organizationId: quote.organizationId,
+        actorUserId: userId,
+        after: { service_request_id: quote.serviceRequestId, ...after },
+      },
+      tx,
+    );
+  }
+
+  private async user(id: string): Promise<NotificationRecipient> {
+    return this.prisma.client.user.findUniqueOrThrow({
+      where: { id },
+      select: { id: true, email: true, firstName: true },
+    });
+  }
+
+  /** Notifications après la transaction : un échec n'annule pas l'opération. */
+  private async send(notices: Notice[]): Promise<void> {
+    for (const notice of notices) {
+      try {
+        await this.notifications.notify(notice.recipient, notice.input);
+      } catch (error) {
+        this.logger.error(
+          `Notification ${notice.input.type} non créée : ${(error as Error).message}`,
+        );
+      }
+    }
+  }
+}
+
+function customerViewer(access: OrganizationAccess): Viewer {
+  return {
+    kind: 'customer',
+    permissions: access.permissions,
+    suspended: access.organization.status === 'SUSPENDED',
+  };
+}
+
+function technicianRecipient(quote: QuoteRow): NotificationRecipient {
+  return {
+    id: quote.technicianUser.id,
+    email: quote.technicianUser.email,
+    firstName: quote.technicianUser.firstName,
+  };
+}
+
+/** Notifications d'un délai écoulé, aux deux parties ; data.to_status sert à connaître le statut obtenu. */
+function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
+  const data = {
+    service_request_id: quote.serviceRequestId,
+    quote_id: quote.id,
+  };
+  const dedupe = `${quote.id}:${step.to}:${quote.currentVersion}`;
+  if (step.to === 'TO_SCHEDULE')
+    return [
+      {
+        recipient: quote.requestedBy,
+        input: {
+          type: 'quote.to_schedule',
+          title: 'Devis à planifier',
+          body: `Sans réponse de votre part, le devis est à planifier : choisissez un créneau ou refusez-le avant le ${step.schedulingDeadline ? when(step.schedulingDeadline) : 'la fin du délai'}. Le déplacement est facturé à part.`,
+          link: `/demandes/${quote.serviceRequestId}`,
+          data,
+          dedupeKey: `quote.to_schedule:${dedupe}`,
+          email: true,
+        },
+      },
+      {
+        recipient: technicianRecipient(quote),
+        input: {
+          type: 'quote.to_schedule',
+          title: 'Devis à planifier',
+          body: 'Le restaurateur n’a pas choisi dans le délai : le devis est à planifier.',
+          link: `/technicien/affectations/${quote.assignmentId}`,
+          data,
+          dedupeKey: `quote.to_schedule.technician:${dedupe}`,
+        },
+      },
+    ];
+  return [
+    {
+      recipient: quote.requestedBy,
+      input: {
+        type: 'quote.expired',
+        title: 'Devis expiré',
+        body: 'Aucun créneau n’a été choisi : le devis a expiré, sans autre frais que le déplacement. Vous pouvez le rouvrir.',
+        link: `/demandes/${quote.serviceRequestId}`,
+        data,
+        dedupeKey: `quote.expired:${dedupe}`,
+        email: true,
+      },
+    },
+    {
+      recipient: technicianRecipient(quote),
+      input: {
+        type: 'quote.expired',
+        title: 'Devis expiré',
+        body: 'Le restaurateur n’a choisi aucun créneau : le devis a expiré.',
+        link: `/technicien/affectations/${quote.assignmentId}`,
+        data,
+        dedupeKey: `quote.expired.technician:${dedupe}`,
+      },
+    },
+  ];
+}
+
+function toDiagnosisDto(report: {
+  id: string;
+  serviceRequestId: string;
+  assignmentId: string;
+  causeIdentified: boolean;
+  findings: string;
+  authorId: string;
+  createdAt: Date;
+}): DiagnosisDto {
+  return {
+    id: report.id,
+    service_request_id: report.serviceRequestId,
+    assignment_id: report.assignmentId,
+    cause_identified: report.causeIdentified,
+    findings: report.findings,
+    author_id: report.authorId,
+    created_at: report.createdAt.toISOString(),
+  };
+}
+
+function toQuoteDto(quote: QuoteRow, viewer: Viewer): QuoteDto {
+  const version = quote.versions[0];
+  const status = quote.status as QuoteStatusValue;
+  let actions: string[] = [];
+  if (
+    viewer.kind === 'customer' &&
+    !viewer.suspended &&
+    viewer.permissions.has(QUOTE_APPROVE)
+  )
+    actions = customerActions(status, version.immediateAvailable);
+  if (viewer.kind === 'technician' && viewer.userId === quote.technicianUserId)
+    actions = technicianActions(status);
+  const slot = (s: { id: string; startsAt: Date; endsAt: Date }) => ({
+    id: s.id,
+    starts_at: s.startsAt.toISOString(),
+    ends_at: s.endsAt.toISOString(),
+  });
+  return {
+    id: quote.id,
+    service_request_id: quote.serviceRequestId,
+    assignment_id: quote.assignmentId,
+    status,
+    technician: {
+      id: quote.technicianUser.id,
+      first_name: quote.technicianUser.firstName,
+      last_name: quote.technicianUser.lastName,
+    },
+    version: {
+      number: version.number,
+      immediate_available: version.immediateAvailable,
+      note: version.note,
+      currency: version.currency,
+      lines: version.lines.map((line) => ({
+        position: line.position,
+        kind: line.kind,
+        label: line.label,
+        quantity: line.quantity.toNumber(),
+        unit_price_cents: line.unitPriceCents,
+        vat_rate_bp: line.vatRateBp,
+        total_cents: line.totalCents,
+      })),
+      slots: version.slots.map(slot),
+      subtotal_cents: version.subtotalCents,
+      vat_cents: version.vatCents,
+      total_cents: version.totalCents,
+      travel_fee_cents: version.travelFeeCents,
+      total_with_travel_fee_cents: version.totalCents + version.travelFeeCents,
+      created_at: version.createdAt.toISOString(),
+    },
+    decision_deadline: quote.decisionDeadline.toISOString(),
+    scheduling_deadline: quote.schedulingDeadline?.toISOString() ?? null,
+    chosen_slot: quote.chosenSlot ? slot(quote.chosenSlot) : null,
+    travel_fee_included: quote.travelFeeIncluded,
+    decided_at: quote.decidedAt?.toISOString() ?? null,
+    history: quote.statusHistory.map((entry) => ({
+      from_status: entry.fromStatus,
+      to_status: entry.toStatus,
+      actor_user_id: entry.actorUserId,
+      reason: entry.reason,
+      occurred_at: entry.occurredAt.toISOString(),
+    })),
+    allowed_actions: actions,
+    created_at: quote.createdAt.toISOString(),
+    updated_at: quote.updatedAt.toISOString(),
+  };
+}

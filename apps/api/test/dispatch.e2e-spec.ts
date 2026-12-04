@@ -55,6 +55,8 @@ type Settings = {
   scheduled_wave_minutes: number;
   scheduled_cutoff_hours: number;
   price_increase_percent: number;
+  arrival_radius_m: number;
+  arrival_minutes: number;
 };
 
 const PDF = Buffer.from('%PDF-1.7\n% justificatif\n');
@@ -432,6 +434,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         scheduled_wave_minutes: current.scheduled_wave_minutes,
         scheduled_cutoff_hours: current.scheduled_cutoff_hours,
         price_increase_percent: current.price_increase_percent,
+        arrival_radius_m: current.arrival_radius_m,
+        arrival_minutes: current.arrival_minutes,
       };
       expect(
         code(
