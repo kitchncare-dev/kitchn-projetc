@@ -13,7 +13,13 @@ import {
 import { PaginationQueryDto } from '../../../core/pagination/pagination.js';
 
 export const URGENCIES = ['URGENT', 'NORMAL', 'SCHEDULED'] as const;
-export const REQUEST_STATUSES = ['DRAFT', 'SUBMITTED', 'CANCELLED'] as const;
+export const REQUEST_STATUSES = [
+  'DRAFT',
+  'SUBMITTED',
+  'ASSIGNED',
+  'NO_TECHNICIAN',
+  'CANCELLED',
+] as const;
 export type UrgencyValue = (typeof URGENCIES)[number];
 export type RequestStatusValue = (typeof REQUEST_STATUSES)[number];
 
@@ -214,6 +220,30 @@ export class ServiceRequestAttachmentDto {
   @ApiProperty({ format: 'date-time' }) created_at!: string;
 }
 
+export class PriceIncreaseDto {
+  @ApiProperty({ enum: ['PROPOSED', 'ACCEPTED', 'DECLINED'] }) status!: string;
+  @ApiProperty({ example: 15 }) percent!: number;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Frais après la hausse (proposée : montant qui sera appliqué)',
+  })
+  new_travel_fee_cents!: number | null;
+}
+
+export class AssignmentSummaryDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'date-time' }) assigned_at!: string;
+  @ApiProperty({ type: RequestUserRefDto }) technician!: RequestUserRefDto;
+}
+
+export class DispatchProgressDto {
+  @ApiProperty({ description: 'Numéro de la vague en cours' }) round!: number;
+  @ApiProperty({ enum: ['A', 'B', 'C'] }) zone!: string;
+  @ApiProperty() price_increased!: boolean;
+  @ApiProperty({ format: 'date-time' }) round_ends_at!: string;
+}
+
 export class ServiceRequestDto extends ServiceRequestSummaryDto {
   @ApiProperty({ type: [ServiceRequestAttachmentDto] })
   attachments!: ServiceRequestAttachmentDto[];
@@ -234,6 +264,38 @@ export class ServiceRequestDto extends ServiceRequestSummaryDto {
   cancelled_by!: RequestUserRefDto | null;
   @ApiProperty({ nullable: true, type: String })
   cancel_reason!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    example: 4200,
+    description:
+      'Frais de déplacement figés à l’envoi, en centimes (null en brouillon)',
+  })
+  travel_fee_cents!: number | null;
+  @ApiProperty({ nullable: true, type: String, example: 'EUR' })
+  currency!: string | null;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      'Détail du calcul figé à l’envoi : version du barème, zone, coefficients, bornes',
+  })
+  pricing_snapshot!: Record<string, unknown> | null;
+  @ApiProperty({
+    type: PriceIncreaseDto,
+    nullable: true,
+    description:
+      'Relance plus chère (demande urgente sans technicien après deux vagues)',
+  })
+  price_increase!: PriceIncreaseDto | null;
+  @ApiProperty({ type: AssignmentSummaryDto, nullable: true })
+  assignment!: AssignmentSummaryDto | null;
+  @ApiProperty({
+    type: DispatchProgressDto,
+    nullable: true,
+    description: 'Recherche en cours (vague ouverte)',
+  })
+  dispatch!: DispatchProgressDto | null;
 }
 
 export class StatusHistoryEntryDto {

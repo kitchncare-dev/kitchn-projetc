@@ -1,6 +1,6 @@
 # F13 : Demande d'intervention et tarification du déplacement
 
-- **Statut** : en cours. **A (création d'une demande) : faite** (API ; écrans à faire). **B (tarification du déplacement) : prévue**, en réflexion chez le propriétaire (R01, R02, R03 ouvertes).
+- **Statut** : faite (API ; écrans à faire). A : création d'une demande ; B : tarification du déplacement (R03 tranchée ; R01, R02 restent ouvertes pour F14, F15, F17).
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-04)
 - **Dépend de** : F08 (équipements), F12 (notifications)
 - **Utilisée par / prévue pour** : F13 B (tarif figé à l'envoi), F14 (diffusion aux techniciens, choix du technicien), F15 (devis), F16 (intervention), F18 (interventions planifiées), F27 (maintenance préventive)
@@ -15,9 +15,10 @@ Un membre d'une organisation cliente signale une panne ou demande une interventi
 - **Droits** : les trois rôles clients (`CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE`) créent, suivent et annulent les demandes des établissements auxquels ils ont accès.
 - **Une seule demande en cours par équipement** (brouillon compris) : seule l'annulation (plus tard la clôture, F16) libère l'équipement.
 - **Délais (R04)** : calculés selon l'heure et le nombre de techniciens disponibles en ligne (F14), pas de délai fixe par niveau.
+- **Tarification (B, R03)** : frais de déplacement = **base x coefficient de zone x coefficient d'urgence**, arrondis à l'euro, bornés entre un minimum et un maximum ; barème **modifiable par l'administration**. Barème de départ : base 35 €, bornes **35 à 70 €** ; zones Paris (75) x1, petite couronne (92, 93, 94) x1,2, grande couronne (77, 78, 91, 95) x1,4 ; urgente x1,4, normale x1, planifiée x1 (de 35 € à Paris en normale à 69 € en grande couronne en urgence).
 - **À l'envoi** : statut `SUBMITTED` (« envoyée »), demande figée, en attente de tarification (B) et de diffusion (F14). Annulation gratuite tant qu'aucun technicien n'est engagé ; R01 et R02 restent ouvertes pour B et F14.
 
-## Règles métier (A)
+## Règles métier
 - **Création** (`POST /v1/establishments/{id}/service-requests`, `request.create`, établissement accessible) : brouillon (`DRAFT`) avec un équipement, une urgence et une description (1 à 4 000 caractères, espaces de début et de fin retirés).
   - Une demande non annulée existe déjà pour cet équipement : `equipment_has_open_request` (409), aussi en modifiant l'équipement d'un brouillon (index unique partiel en base).
   - L'équipement doit appartenir à l'organisation (sinon `equipment_not_found`, 404), être rangé dans **cet** établissement (`equipment_not_in_establishment`, 422) et ne pas être archivé (`equipment_archived`, 409). Établissement archivé : `establishment_archived` (409).
@@ -27,14 +28,20 @@ Un membre d'une organisation cliente signale une panne ou demande une interventi
 - **Envoi** (`submit`) : l'établissement, l'équipement et la date sont vérifiés à nouveau ; la demande passe à `SUBMITTED` et est **figée** :
   - `equipment_snapshot` : fiche de l'équipement à cet instant (type, marque, modèle, numéro de série, classe thermique, emplacement, caractéristiques…) ;
   - `establishment_snapshot` : nom, adresse, contact, consignes d'accès.
-  Ensuite, plus de modification, de pièce jointe ni de nouvel envoi : `request_not_editable` (409). Le créateur reçoit la notification `service_request.submitted` (avec e-mail).
-- **Annulation** (`request.cancel`) : d'un brouillon ou d'une demande envoyée (aucun technicien n'est encore engagé en A), motif facultatif (1 000 caractères). Sinon `request_not_cancellable` (409). Si un autre membre annule, le créateur reçoit `service_request.cancelled` (avec e-mail).
+  Ensuite, plus de modification, de pièce jointe ni de nouvel envoi : `request_not_editable` (409). L'envoi lance la diffusion aux techniciens (F14, `F14-diffusion-matching.md`) ; sans aucun technicien compatible, la demande passe aussitôt à `NO_TECHNICIAN`. Le créateur reçoit la notification `service_request.submitted` (avec e-mail).
+- **Annulation** (`request.cancel`) : d'un brouillon, d'une demande envoyée ou restée sans technicien (`NO_TECHNICIAN`, F14) ; pas après l'affectation d'un technicien (`ASSIGNED`, règles à définir avec R01 et R05), motif facultatif (1 000 caractères). Sinon `request_not_cancellable` (409). Si un autre membre annule, le créateur reçoit `service_request.cancelled` (avec e-mail).
+- **Frais de déplacement (B)** :
+  - Zone tirée du code postal de l'établissement ; hors de ces départements (ou hors de France) : `zone_not_served` (422), dès la création du brouillon, à l'estimation et à l'envoi.
+  - Estimation avant création : `GET /v1/establishments/{id}/travel-fee-estimate?urgency=…` (même calcul).
+  - À l'envoi, les frais sont **figés** au barème en vigueur : `travel_fee_cents`, `currency` et `pricing_snapshot` (version du barème, zone, coefficients, bornes) ; une modification ultérieure du barème ne les change pas. La notification d'envoi indique le montant.
+  - Barème (`GET` / `PUT /v1/admin/travel-fees`, `admin:pricing.manage`) : base, minimum, maximum en centimes (1 à 100 000, minimum ≤ maximum, sinon `invalid_fee_bounds`), coefficients en % (50 à 300). Chaque modification crée une **nouvelle version** (les anciennes sont conservées) et est auditée (`travel_fee_settings.updated`). Les départements des zones sont fixés dans le code (`pricing/travel-fee.ts`).
+  - Qui paie et quand (déplacement dû si le devis est refusé, R01 ; aucun technicien, R02 ; paiement, R05) : F14, F15, F17.
 - **Historique des statuts** : chaque transition (création, envoi, annulation) est notée avec son auteur et son motif ; ajout seul.
 - **Lecture** : liste (`request.read`) limitée aux établissements accessibles (`establishment.access_all` ou établissements attribués), filtres `status`, `urgency`, `establishment_id`, `equipment_id`, `created_from` (inclus), `created_to` (exclu), plus récentes d'abord ; détail avec `allowed_actions` (`update`, `add_attachment`, `submit`, `cancel`), vide dans une organisation suspendue.
 - **Isolation** : une demande d'une autre organisation ou d'un établissement non accessible est introuvable (`service_request_not_found`, 404), dans l'API et en base (RLS).
 
 ## Données concernées
-Tables `service_requests`, `service_request_attachments`, `service_request_status_history` (migration `f13_service_requests`) ; lecture de `establishments`, `equipment`, `files`. Voir `../architecture/modele-donnees.md`.
+Tables `service_requests`, `service_request_attachments`, `service_request_status_history` (migration `f13_service_requests`), `travel_fee_settings` et colonnes de frais de `service_requests` (migration `f13b_travel_fees`) ; lecture de `establishments`, `equipment`, `files`. Voir `../architecture/modele-donnees.md`.
 
 ## Routes API
 | Méthode | Route | Accès | Statut |
@@ -49,12 +56,15 @@ Tables `service_requests`, `service_request_attachments`, `service_request_statu
 | POST | `/v1/service-requests/{id}/submit` | `request.create` | faite |
 | POST | `/v1/service-requests/{id}/cancel` | `request.cancel` | faite |
 | GET | `/v1/service-requests/{id}/status-history` | `request.read` | faite |
-| POST | `/v1/service-requests/travel-fee-estimate` | `request.create` | prévue (B) |
+| GET | `/v1/establishments/{id}/travel-fee-estimate` | `request.create` | faite |
+| GET | `/v1/admin/travel-fees` | `admin:pricing.manage` | faite |
+| PUT | `/v1/admin/travel-fees` | `admin:pricing.manage` | faite |
 
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
 | Nouvelle demande (établissement, équipement, urgence, date, description, photos) | espace `(restaurateur)`, à définir | à faire |
+| Barème des frais de déplacement (back-office) | espace administration, à définir | à faire |
 | Liste des demandes (filtres) | idem | à faire |
 | Détail d'une demande (historique, annulation) | `/demandes/{id}` (lien des notifications) | à faire |
 
@@ -65,12 +75,13 @@ Tables `service_requests`, `service_request_attachments`, `service_request_statu
 - [x] Envoi : demande figée avec copies de l'équipement et de l'établissement ; une modification ultérieure de la fiche ne change pas la copie.
 - [x] Annulation d'un brouillon ou d'une demande envoyée, historique des statuts, notifications.
 - [x] Membre limité à un établissement ; isolation des organisations vérifiée par l'API et en base avec le rôle de l'API.
-- [ ] F13 B : tarif du déplacement (R01, R02, R03).
+- [x] F13 B : frais estimés, figés à l'envoi, barème versionné et audité, zone non desservie refusée.
 - [ ] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
-- **F13 B** : colonnes `travel_fee_cents`, `currency` et `pricing_snapshot jsonb` sur `service_requests` (règles et montants figés à l'envoi), table `pricing_rules` (selon R03), route d'estimation. L'envoi (`ServiceRequestsService.submit`) est l'endroit où figer le tarif. Si la demande doit attendre une validation du tarif, ajouter un statut entre `DRAFT` et la diffusion.
-- **F14** : nouveaux statuts après `SUBMITTED` (`ALTER TYPE service_request_status ADD VALUE`) ; les contraintes `CHECK` couvrent déjà tout statut autre que `DRAFT` et `CANCELLED` (`submitted_at` obligatoire). L'annulation n'est permise aujourd'hui que depuis `DRAFT` et `SUBMITTED` (`CANCELLABLE`) : les conditions après engagement d'un technicien dépendent de R01 et R02. Ajouter une politique RLS de lecture pour le technicien affecté (et l'administration) ; la recherche des candidats utilise `app.find_technician_candidates` (F11) avec la position de l'établissement et le type de l'équipement de la copie.
+- **F14 à F17** (R01, R05 tranchées le 2026-12-04) : les frais figés (`travel_fee_cents`) deviennent dus quand le technicien valide son arrivée géolocalisée, quel que soit le devis ; intégrés au total si le devis est accepté, payés seuls s'il est refusé. Aucun frais avant l'arrivée (proposition R02).
+- **F14** : les délais (R04) seront calculés selon l'heure et le nombre de techniciens disponibles en ligne. Le technicien pourra voir les frais figés (`travel_fee_cents`) avant d'accepter.
+- **F14** (faite en partie, `F14-diffusion-matching.md`) : nouveaux statuts après `SUBMITTED` (`ALTER TYPE service_request_status ADD VALUE`) ; les contraintes `CHECK` couvrent déjà tout statut autre que `DRAFT` et `CANCELLED` (`submitted_at` obligatoire). L'annulation n'est permise aujourd'hui que depuis `DRAFT` et `SUBMITTED` (`CANCELLABLE`) : les conditions après engagement d'un technicien dépendent de R01 et R02. Ajouter une politique RLS de lecture pour le technicien affecté (et l'administration) ; la recherche des candidats utilise `app.find_technician_candidates` (F11) avec la position de l'établissement et le type de l'équipement de la copie.
 - **F16** : ajouter les statuts de clôture à l'exclusion de l'index `service_requests_one_open_per_equipment` (recréer l'index).
 - **F18** : une demande `SCHEDULED` porte déjà sa date et son heure (`scheduled_for`) ; délai minimal, horizon maximal et conflits de planning restent à décider (R08, R09).
 - **F09 / F16** : l'intervention pourra rattacher ses entrées d'historique technique à `service_request_id`.

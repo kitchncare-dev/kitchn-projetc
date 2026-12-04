@@ -47,7 +47,7 @@ describe('checkSchedule (R04)', () => {
 
 describe('allowedActions', () => {
   it('brouillon : modifier, joindre, envoyer, annuler', () => {
-    expect(allowedActions('DRAFT', all, false)).toEqual([
+    expect(allowedActions('DRAFT', null, all, false)).toEqual([
       'update',
       'add_attachment',
       'submit',
@@ -56,15 +56,22 @@ describe('allowedActions', () => {
   });
 
   it('envoyée : annuler seulement ; annulée : rien', () => {
-    expect(allowedActions('SUBMITTED', all, false)).toEqual(['cancel']);
-    expect(allowedActions('CANCELLED', all, false)).toEqual([]);
+    expect(allowedActions('SUBMITTED', null, all, false)).toEqual(['cancel']);
+    expect(allowedActions('CANCELLED', null, all, false)).toEqual([]);
   });
 
   it('suit les permissions et l’organisation suspendue', () => {
-    expect(allowedActions('DRAFT', new Set([REQUEST_READ]), false)).toEqual([]);
     expect(
-      allowedActions('DRAFT', new Set([REQUEST_READ, REQUEST_CANCEL]), false),
+      allowedActions('DRAFT', null, new Set([REQUEST_READ]), false),
+    ).toEqual([]);
+    expect(
+      allowedActions(
+        'DRAFT',
+        null,
+        new Set([REQUEST_READ, REQUEST_CANCEL]),
+        false,
+      ),
     ).toEqual(['cancel']);
-    expect(allowedActions('DRAFT', all, true)).toEqual([]);
+    expect(allowedActions('DRAFT', null, all, true)).toEqual([]);
   });
 });

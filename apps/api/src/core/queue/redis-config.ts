@@ -4,6 +4,8 @@ import type { RedisOptions } from 'bullmq';
 /** Files de tâches (BullMQ, ADR 0010). */
 export const MAIL_QUEUE = 'mail';
 export const MAINTENANCE_QUEUE = 'maintenance';
+/** File de la diffusion des demandes (F14) : tâche périodique qui fait avancer les vagues. */
+export const DISPATCH_QUEUE = 'dispatch';
 
 /**
  * Connexion à Redis (Memorystore, ADR 0010) : REDIS_HOST, REDIS_PORT, REDIS_AUTH (mot de passe AUTH) et

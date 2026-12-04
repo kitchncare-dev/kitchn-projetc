@@ -256,7 +256,7 @@ Notifications et e-mails : ADR `decisions/0010-notifications-sendgrid-redis.md`.
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les 2 tables, jamais de `DELETE`. **RLS** sur `notifications` : le destinataire seul (`user_id = app.current_user_id()`), en lecture comme en écriture. Fonction `app.technician_document_deadlines()` (`SECURITY DEFINER`, exécutable par `app_runtime` seulement) : échéance de chaque justificatif exigé des techniciens acceptés (adresse et prénom pour l'e-mail), lue par la tâche quotidienne des alertes.
 
 ### F13 A (migration `f13_service_requests`)
-Demandes d'intervention, fiche `../fonctionnalites/F13-demandes-intervention.md`. Types énumérés `service_request_urgency` (`URGENT`, `NORMAL`, `SCHEDULED`) et `service_request_status` (`DRAFT`, `SUBMITTED`, `CANCELLED` ; F13 B et F14 ajouteront les statuts suivants).
+Demandes d'intervention, fiche `../fonctionnalites/F13-demandes-intervention.md`. Types énumérés `service_request_urgency` (`URGENT`, `NORMAL`, `SCHEDULED`) et `service_request_status` (`DRAFT`, `SUBMITTED`, `CANCELLED` ; F14 ajoute `ASSIGNED` et `NO_TECHNICIAN` ; F15 et F16 ajouteront les suivants).
 
 #### `service_requests`
 `id`, `organization_id`, `establishment_id` (clé composite → `establishments`), `equipment_id` (clé composite → `equipment` : **exactement un** équipement, rangé dans l'établissement, vérifié par l'API), `urgency`, `scheduled_for` (`timestamptz`), `description` (`varchar(4000)`), `status` (défaut `DRAFT`), `equipment_snapshot` et `establishment_snapshot` (`jsonb`, copies figées à l'envoi), `submitted_at`, `cancelled_at`, `cancelled_by` → `users`, `cancel_reason` (`varchar(1000)`), `created_by` → `users`, `created_at`, `updated_at`. Unique (`id`, `organization_id`) pour les clés composites. Index (`organization_id`, `created_at DESC`), (`establishment_id`, `organization_id`), (`equipment_id`, `organization_id`) ; index unique partiel `service_requests_one_open_per_equipment` (`equipment_id`) `WHERE status NOT IN ('CANCELLED')` : une seule demande en cours par équipement (F16 y ajoutera les statuts de clôture).
@@ -268,9 +268,23 @@ Contraintes `CHECK` : description non vide ; `scheduled_for` présente **si et s
 #### `service_request_status_history`
 `id`, `organization_id`, `service_request_id` (clé composite → `service_requests`), `from_status` (null à la création), `to_status`, `actor_user_id` (sans clé étrangère, comme le journal d'audit ; null : système), `reason` (`varchar(1000)`), `occurred_at`, `created_at`, `updated_at`. Index (`service_request_id`, `occurred_at`).
 
-Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur `service_requests` et `service_request_attachments`, `SELECT, INSERT` sur `service_request_status_history` (ajout seul), jamais de `DELETE`. **RLS** sur les 3 tables : membres de l'organisation (`organization_id IN app.user_organization_ids()`) ; les établissements attribués et les permissions `request.*` sont contrôlés par l'API. F14 ajoutera la lecture par le technicien affecté et l'administration.
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur `service_requests` et `service_request_attachments`, `SELECT, INSERT` sur `service_request_status_history` (ajout seul), jamais de `DELETE`. **RLS** sur les 3 tables : membres de l'organisation (`organization_id IN app.user_organization_ids()`) ; les établissements attribués et les permissions `request.*` sont contrôlés par l'API. F14 ajoute l'accès du contexte système `dispatch` (ADR 0011) ; F15 ajoutera la lecture directe par le technicien affecté.
 
-## Tables prévues
+### F13 B (migration `f13b_travel_fees`)
+- `service_requests` : + `travel_fee_cents` (`integer`, ≥ 0), `currency` (`char(3)`), `pricing_snapshot` (`jsonb` : version du barème, zone, coefficients, bornes), posés à l'envoi ; `CHECK` : les trois ensemble, aucun sur un brouillon. Les demandes envoyées avant F13 B n'en ont pas.
+- `travel_fee_settings` : barème versionné, `id`, `version` (unique, ≥ 1 ; en vigueur : la plus haute), `currency`, `base_cents`, `min_cents`, `max_cents` (`CHECK` : > 0, min ≤ max ≤ 100 000), `paris_coefficient`, `inner_suburbs_coefficient`, `outer_suburbs_coefficient`, `urgent_coefficient`, `normal_coefficient`, `scheduled_coefficient` (en %, 50 à 300), `created_by` (sans clé étrangère ; null : valeur initiale), `created_at`, `updated_at`. Version 1 insérée par la migration (35 €, 35 à 70 €, zones 100 / 120 / 140, urgences 140 / 100 / 100). Droits `app_runtime` : `SELECT, INSERT` (ajout seul) ; sans RLS (référence lue par tous, écriture contrôlée par l'API).
+
+### F14 (migration `f14_dispatch`)
+Diffusion des demandes, fiche `../fonctionnalites/F14-diffusion-matching.md` ; contexte système `dispatch` : ADR 0011 (fonction `app.current_system()`). Types énumérés `dispatch_zone` (`A`, `B`, `C`), `dispatch_round_outcome` (`ACCEPTED`, `EXPIRED`, `SUPERSEDED`, `CANCELLED`), `technician_offer_status` (`PENDING`, `ACCEPTED`, `DECLINED`, `EXPIRED`, `TAKEN`, `WITHDRAWN`), `assignment_status` (`ACTIVE`, `ENDED`), `price_increase_status` (`PROPOSED`, `ACCEPTED`, `DECLINED`) ; `service_request_status` + `ASSIGNED`, `NO_TECHNICIAN`.
+- `service_requests` : + `price_increase_status`, `price_increase_percent` (1 à 100), `price_increase_proposed_at`, `price_increase_responded_at` ; `CHECK` : statut, pourcentage et date de proposition ensemble ; date de réponse si et seulement si `ACCEPTED` ou `DECLINED`. Index partiel « une demande en cours par équipement » inchangé (`ASSIGNED` et `NO_TECHNICIAN` comptent comme en cours).
+- `technician_profiles` : + `is_online` (défaut `false`), `online_changed_at`.
+- `dispatch_settings` : paramètres versionnés (`version` unique ≥ 1, en vigueur : la plus haute), `zone_a_km`, `zone_b_km` (1 ≤ A < B ≤ 200), `urgent_wave_minutes`, `normal_wave_minutes` (1 à 1 440), `scheduled_wave_minutes` (1 à 10 080), `scheduled_cutoff_hours` (0 à 168), `price_increase_percent` (1 à 100), `created_by` (sans clé étrangère), `created_at`, `updated_at`. Version 1 insérée par la migration : 10 km, 25 km, 10 min, 40 min, 6 h, 24 h, 15 %. Sans RLS ; droits `SELECT, INSERT` (ajout seul).
+- `dispatch_rounds` : une vague, `organization_id` (client), `service_request_id` (clé composite), `number` (≥ 1, unique par demande), `zone`, `price_increased`, `travel_fee_cents`, `offer_count`, `started_at`, `ends_at` (≥ `started_at`), `closed_at` et `outcome` (ensemble). Index unique partiel `dispatch_rounds_one_open_per_request` (`closed_at IS NULL`) ; index sur `ends_at` (passage périodique).
+- `technician_offers` : une proposition, `organization_id` (client), `service_request_id`, `dispatch_round_id` (clés composites), `technician_profile_id`, `technician_organization_id`, `distance_m`, `travel_fee_cents`, `status` (défaut `PENDING`), `notified`, `responded_at` (si et seulement si `ACCEPTED` ou `DECLINED`). Unique (`dispatch_round_id`, `technician_profile_id`) ; un technicien n'a qu'une proposition en attente par demande (contrôlé par la diffusion).
+- `assignments` : affectation, `organization_id` (client), `service_request_id`, `offer_id` (unique), `technician_profile_id`, `technician_organization_id`, `technician_user_id` → `users`, `status` (défaut `ACTIVE`), `assigned_at`, `ended_at` (si et seulement si `ENDED`). Index unique partiel `assignments_one_active_per_request` (`status = 'ACTIVE'`) : un seul technicien par demande.
+
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur `dispatch_rounds`, `technician_offers`, `assignments`, jamais de `DELETE`. **RLS** : politiques `*_dispatch` (`FOR ALL` quand `app.current_system() = 'dispatch'`) sur ces trois tables, `service_requests` et `service_request_status_history`, et `FOR SELECT` sur `technician_profiles` ; lecture des vagues par l'organisation cliente ; des propositions par l'organisation du **technicien** seulement ; des affectations par les deux organisations.
+
 
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
@@ -322,11 +336,10 @@ Restent prévus :
 - Sociétés de réparation (`technician_structure = COMPANY`) : plusieurs `technician_profiles` dans la même organisation ; à préciser : justificatifs de société ou personnels, supervision.
 
 ### Demandes, diffusion, devis, interventions (F13 à F16, F18)
-- `pricing_rules` : barème du déplacement (F13 B, selon R03).
-- `service_requests` (**créée** par F13 A, voir « Tables actuelles ») : F13 B ajoutera `travel_fee_cents` + `currency` et `pricing_snapshot jsonb` (règles et montants figés à l'envoi). Pas de colonne `kind` : l'urgence `SCHEDULED` porte la planification (R04).
+- `pricing_rules` : remplacée par `travel_fee_settings` (F13 B, **créée**).
+- `service_requests` (**créée** par F13 A, voir « Tables actuelles ») : colonnes de frais ajoutées par F13 B. Pas de colonne `kind` : l'urgence `SCHEDULED` porte la planification (R04).
 - `request_equipment` : **abandonnée** (un seul équipement par demande, décision du 2026-12-04 : `equipment_id` et `equipment_snapshot` sont sur `service_requests`).
-- `dispatch_rounds`, `technician_offers` (F14) : `technician_offers` unique (`service_request_id`, `technician_profile_id`).
-- `assignments` (F14) : **unique (`service_request_id`) parmi les affectations actives** (index unique partiel) : garantit qu'une demande n'a qu'un technicien.
+- `dispatch_rounds`, `technician_offers`, `assignments`, `dispatch_settings` (F14, **créées**, voir « Tables actuelles ») : F14 suite ajoutera à `assignments` l'arrivée sur place (date, position, distance ; R05).
 - `quotes`, `quote_versions`, `quote_lines` (F15) : une version acceptée n'est plus jamais modifiée.
 - `appointments` (F18), `interventions`, `intervention_reports`, `replaced_parts` (F16).
 

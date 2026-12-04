@@ -1,0 +1,77 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional } from 'class-validator';
+import { PaginationQueryDto } from '../../../core/pagination/pagination.js';
+
+export const OFFER_STATUSES = [
+  'PENDING',
+  'ACCEPTED',
+  'DECLINED',
+  'EXPIRED',
+  'TAKEN',
+  'WITHDRAWN',
+] as const;
+
+export class OfferQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    enum: OFFER_STATUSES,
+    default: 'PENDING',
+    description: 'Statut des propositions (par défaut : en attente de réponse)',
+  })
+  @IsOptional()
+  @IsIn(OFFER_STATUSES)
+  status?: (typeof OFFER_STATUSES)[number];
+}
+
+export class OfferPlaceDto {
+  @ApiProperty() city!: string;
+  @ApiProperty() postal_code!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Après acceptation seulement',
+  })
+  name!: string | null;
+  @ApiProperty({ nullable: true, type: String }) address_line1!: string | null;
+  @ApiProperty({ nullable: true, type: String }) address_line2!: string | null;
+  @ApiProperty({ nullable: true, type: String }) contact_name!: string | null;
+  @ApiProperty({ nullable: true, type: String }) contact_phone!: string | null;
+  @ApiProperty({ nullable: true, type: String })
+  access_instructions!: string | null;
+}
+
+export class OfferDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: OFFER_STATUSES }) status!: string;
+  @ApiProperty({ format: 'uuid' }) service_request_id!: string;
+  @ApiProperty({ enum: ['URGENT', 'NORMAL', 'SCHEDULED'] }) urgency!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  scheduled_for!: string | null;
+  @ApiProperty() description!: string;
+  @ApiProperty({
+    type: Object,
+    description:
+      'Équipement (copie figée à l’envoi) : type, marque, modèle… ; fiche complète après acceptation',
+  })
+  equipment!: Record<string, unknown>;
+  @ApiProperty({
+    type: OfferPlaceDto,
+    description:
+      'Ville et code postal ; adresse, contact et consignes d’accès après acceptation seulement',
+  })
+  place!: OfferPlaceDto;
+  @ApiProperty({ nullable: true, type: Number }) distance_km!: number | null;
+  @ApiProperty({ example: 4200 }) travel_fee_cents!: number;
+  @ApiProperty({ example: 'EUR' }) currency!: string;
+  @ApiProperty({ enum: ['A', 'B', 'C'] }) zone!: string;
+  @ApiProperty() price_increased!: boolean;
+  @ApiProperty({ format: 'date-time' }) offered_at!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  responded_at!: string | null;
+  @ApiProperty({ type: [String], example: ['accept', 'decline'] })
+  allowed_actions!: string[];
+}
+
+export class PaginatedOffersDto {
+  @ApiProperty({ type: [OfferDto] }) items!: OfferDto[];
+  @ApiProperty() total!: number;
+}

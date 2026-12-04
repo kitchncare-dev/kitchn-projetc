@@ -43,6 +43,10 @@ export const AuditAction = {
   TechnicianDocumentRejected: 'technician_document.rejected',
   TechnicianDocumentTypeCreated: 'technician_document_type.created',
   TechnicianDocumentTypeUpdated: 'technician_document_type.updated',
+  /** Barème des frais de déplacement (F13 B) : nouvelle version */
+  TravelFeeSettingsUpdated: 'travel_fee_settings.updated',
+  /** Paramètres de la diffusion (F14) : nouvelle version */
+  DispatchSettingsUpdated: 'dispatch_settings.updated',
   /** Ensemble des permissions d'un rôle modifié */
   RolePermissionsUpdated: 'role.permissions_updated',
   /** Rôle plateforme attribué ou retiré à un compte */
@@ -76,6 +80,8 @@ export const AuditResource = {
   TechnicianProfile: 'technician_profile',
   TechnicianDocument: 'technician_document',
   TechnicianDocumentType: 'technician_document_type',
+  TravelFeeSettings: 'travel_fee_settings',
+  DispatchSettings: 'dispatch_settings',
 } as const;
 
 export type AuditResourceType =

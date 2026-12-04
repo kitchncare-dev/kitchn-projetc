@@ -21,8 +21,8 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F10 | Inscription et validation des techniciens (indépendants ; sociétés à venir) | P1 | faite (API, indépendants ; écrans à faire) | F04, F05, F08 | F11, F14 | `F10-techniciens.md` |
 | F11 | Compétences, zones et disponibilités des techniciens (PostGIS) | P1 | faite (API ; écrans et clé Google Maps à faire) | F07, F10 | F14, F18, F21 | `F11-competences-zones-disponibilites.md` |
 | F12 | Notifications essentielles (centre interne + email) | P1 | faite (API ; écrans et Terraform à faire ; envoi des e-mails désactivé en attendant le domaine) | F02 | F13 à F17 | `F12-notifications.md` |
-| F13 | Demande d'intervention (A : création, envoi, annulation) et tarification du déplacement (B) | P1 | en cours (A faite, API ; B prévue ; écrans à faire) | F08, F12 | F14, F15, F16, F18 | `F13-demandes-intervention.md` |
-| F14 | Matching, diffusion et choix du technicien | P1 | prévue | F11, F13 | F15, F16, F26 | à rédiger |
+| F13 | Demande d'intervention (A : création, envoi, annulation) et tarification du déplacement (B) | P1 | faite (API, A et B ; écrans à faire) | F08, F12 | F14, F15, F16, F18 | `F13-demandes-intervention.md` |
+| F14 | Matching, diffusion et choix du technicien | P1 | en cours (API : vagues, propositions, premier qui accepte, relance plus chère, bouton en ligne ; arrivée sur place, désistement et écrans à faire) | F11, F13 | F15, F16, F26 | `F14-diffusion-matching.md` |
 | F15 | Diagnostic et devis (versions, acceptation, refus) | P1 | prévue | F14 | F16, F17, F18 | à rédiger |
 | F16 | Intervention, compte rendu et clôture | P1 | prévue | F15, F09 | F17, F23, F24 | à rédiger |
 | F17 | Paiement initial et suivi financier | P1 | prévue | F15, F16 | F24, F25 | à rédiger |

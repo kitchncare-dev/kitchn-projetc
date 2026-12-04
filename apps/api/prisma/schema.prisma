@@ -94,6 +94,7 @@ model User {
   technicianDocsReviewed   TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
   technicianDocsAdded      TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
   serviceRequestsCreated   ServiceRequest[]               @relation("ServiceRequestCreatedBy")
+  assignmentsAsTechnician  Assignment[]                   @relation("AssignmentTechnicianUser")
   serviceRequestsCancelled ServiceRequest[]               @relation("ServiceRequestCancelledBy")
   requestAttachmentsAdded  ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
 
@@ -943,6 +944,10 @@ model TechnicianProfile {
   decisionReason     String?                      @map("decision_reason") @db.VarChar(1000)
   /// Disponibilité (F11) : sans effet tant que le profil n'est pas accepté
   isAvailable        Boolean                      @default(false) @map("is_available")
+  /// En ligne : reçoit les notifications des propositions (F14). Hors ligne : les propositions restent visibles,
+  /// seules les urgentes sans technicien sont notifiées.
+  isOnline           Boolean                      @default(false) @map("is_online")
+  onlineChangedAt    DateTime?                    @map("online_changed_at") @db.Timestamptz(6)
   createdAt          DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -955,6 +960,9 @@ model TechnicianProfile {
   serviceArea    TechnicianServiceArea?
   availability   TechnicianAvailability?
   calendarBlocks TechnicianCalendarBlock[]
+
+  offers      TechnicianOffer[]
+  assignments Assignment[]
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -1206,6 +1214,10 @@ enum ServiceRequestStatus {
   DRAFT
   SUBMITTED
   CANCELLED
+  /// Un technicien a accepté (F14)
+  ASSIGNED
+  /// Recherche terminée sans technicien (F14)
+  NO_TECHNICIAN
 
   @@map("service_request_status")
 }
@@ -1213,33 +1225,45 @@ enum ServiceRequestStatus {
 /// Demande d'intervention d'un établissement, sur exactement un équipement référencé.
 /// Modifiable en brouillon ; figée à l'envoi (copies de l'équipement et de l'établissement à cet instant).
 model ServiceRequest {
-  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId        String                @map("organization_id") @db.Uuid
-  establishmentId       String                @map("establishment_id") @db.Uuid
-  equipmentId           String                @map("equipment_id") @db.Uuid
-  urgency               ServiceRequestUrgency
+  id                       String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String                @map("organization_id") @db.Uuid
+  establishmentId          String                @map("establishment_id") @db.Uuid
+  equipmentId              String                @map("equipment_id") @db.Uuid
+  urgency                  ServiceRequestUrgency
   /// Date et heure souhaitées : obligatoires pour une demande planifiée, absentes sinon (contrainte CHECK)
-  scheduledFor          DateTime?             @map("scheduled_for") @db.Timestamptz(6)
-  description           String                @db.VarChar(4000)
-  status                ServiceRequestStatus  @default(DRAFT)
+  scheduledFor             DateTime?             @map("scheduled_for") @db.Timestamptz(6)
+  description              String                @db.VarChar(4000)
+  status                   ServiceRequestStatus  @default(DRAFT)
   /// Copies figées à l'envoi (fiche de l'équipement, adresse et contact de l'établissement)
-  equipmentSnapshot     Json?                 @map("equipment_snapshot")
-  establishmentSnapshot Json?                 @map("establishment_snapshot")
-  submittedAt           DateTime?             @map("submitted_at") @db.Timestamptz(6)
-  cancelledAt           DateTime?             @map("cancelled_at") @db.Timestamptz(6)
-  cancelledById         String?               @map("cancelled_by") @db.Uuid
-  cancelReason          String?               @map("cancel_reason") @db.VarChar(1000)
-  createdById           String                @map("created_by") @db.Uuid
-  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  equipmentSnapshot        Json?                 @map("equipment_snapshot")
+  establishmentSnapshot    Json?                 @map("establishment_snapshot")
+  submittedAt              DateTime?             @map("submitted_at") @db.Timestamptz(6)
+  cancelledAt              DateTime?             @map("cancelled_at") @db.Timestamptz(6)
+  cancelledById            String?               @map("cancelled_by") @db.Uuid
+  cancelReason             String?               @map("cancel_reason") @db.VarChar(1000)
+  /// Frais de déplacement figés à l'envoi (F13 B), en centimes, et détail du calcul (barème, zone, coefficients)
+  travelFeeCents           Int?                  @map("travel_fee_cents")
+  currency                 String?               @db.Char(3)
+  pricingSnapshot          Json?                 @map("pricing_snapshot")
+  /// Relance plus chère proposée au restaurateur (demandes urgentes sans technicien, F14)
+  priceIncreaseStatus      PriceIncreaseStatus?  @map("price_increase_status")
+  priceIncreasePercent     Int?                  @map("price_increase_percent")
+  priceIncreaseProposedAt  DateTime?             @map("price_increase_proposed_at") @db.Timestamptz(6)
+  priceIncreaseRespondedAt DateTime?             @map("price_increase_responded_at") @db.Timestamptz(6)
+  createdById              String                @map("created_by") @db.Uuid
+  createdAt                DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   establishment Establishment @relation(fields: [establishmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
   equipment     Equipment     @relation(fields: [equipmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
   createdBy     User          @relation("ServiceRequestCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   cancelledBy   User?         @relation("ServiceRequestCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
 
-  attachments   ServiceRequestAttachment[]
-  statusHistory ServiceRequestStatusHistory[]
+  attachments    ServiceRequestAttachment[]
+  statusHistory  ServiceRequestStatusHistory[]
+  dispatchRounds DispatchRound[]
+  offers         TechnicianOffer[]
+  assignments    Assignment[]
 
   @@unique([id, organizationId])
   @@index([organizationId, createdAt(sort: Desc)])
@@ -1292,4 +1316,199 @@ model ServiceRequestStatusHistory {
   @@index([serviceRequestId, organizationId])
   @@index([organizationId])
   @@map("service_request_status_history")
+}
+
+// ---------------------------------------------------------------------------
+// F13 B : tarification du déplacement
+// ---------------------------------------------------------------------------
+
+/// Barème des frais de déplacement, versionné : chaque modification par l'administration crée une version
+/// (ajout seul). Le barème en vigueur est la version la plus haute. Coefficients en pourcentage (100 = x1).
+/// Frais = base x coefficient de zone x coefficient d'urgence, arrondi à l'euro, borné entre min et max.
+model TravelFeeSetting {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version                 Int      @unique
+  currency                String   @default("EUR") @db.Char(3)
+  baseCents               Int      @map("base_cents")
+  minCents                Int      @map("min_cents")
+  maxCents                Int      @map("max_cents")
+  parisCoefficient        Int      @map("paris_coefficient")
+  innerSuburbsCoefficient Int      @map("inner_suburbs_coefficient")
+  outerSuburbsCoefficient Int      @map("outer_suburbs_coefficient")
+  urgentCoefficient       Int      @map("urgent_coefficient")
+  normalCoefficient       Int      @map("normal_coefficient")
+  scheduledCoefficient    Int      @map("scheduled_coefficient")
+  /// Auteur (null : valeur initiale de la migration) ; sans clé étrangère, comme le journal d'audit
+  createdById             String?  @map("created_by") @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("travel_fee_settings")
+}
+
+// ---------------------------------------------------------------------------
+// F14 : diffusion aux techniciens (vagues par zone), propositions, affectation
+// ---------------------------------------------------------------------------
+
+enum PriceIncreaseStatus {
+  PROPOSED
+  ACCEPTED
+  DECLINED
+
+  @@map("price_increase_status")
+}
+
+/// Zone d'une vague, par distance à l'établissement : A (proche), B, C (tous les techniciens qui couvrent l'adresse).
+enum DispatchZone {
+  A
+  B
+  C
+
+  @@map("dispatch_zone")
+}
+
+enum DispatchRoundOutcome {
+  /// Un technicien a accepté pendant la vague
+  ACCEPTED
+  /// Durée écoulée sans acceptation : vague suivante ou fin de recherche
+  EXPIRED
+  /// Remplacée par une relance plus chère
+  SUPERSEDED
+  /// Demande annulée
+  CANCELLED
+
+  @@map("dispatch_round_outcome")
+}
+
+enum TechnicianOfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  /// Recherche terminée sans technicien
+  EXPIRED
+  /// Un autre technicien a accepté
+  TAKEN
+  /// Demande annulée ou relancée plus chère (nouvelle proposition)
+  WITHDRAWN
+
+  @@map("technician_offer_status")
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  /// Désistement du technicien ou annulation (F14 suite, conditions à définir)
+  ENDED
+
+  @@map("assignment_status")
+}
+
+/// Paramètres de la diffusion, versionnés comme le barème (administrables, ajout seul).
+model DispatchSetting {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version              Int      @unique
+  /// Rayons des zones A et B en km (C : au-delà, dans la zone couverte par chaque technicien)
+  zoneAKm              Int      @map("zone_a_km")
+  zoneBKm              Int      @map("zone_b_km")
+  /// Durée d'une vague selon l'urgence, en minutes
+  urgentWaveMinutes    Int      @map("urgent_wave_minutes")
+  normalWaveMinutes    Int      @map("normal_wave_minutes")
+  scheduledWaveMinutes Int      @map("scheduled_wave_minutes")
+  /// Demande planifiée : la recherche s'arrête ce nombre d'heures avant le créneau
+  scheduledCutoffHours Int      @map("scheduled_cutoff_hours")
+  /// Hausse proposée pour relancer une demande urgente sans technicien (en %)
+  priceIncreasePercent Int      @map("price_increase_percent")
+  createdById          String?  @map("created_by") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("dispatch_settings")
+}
+
+/// Vague de diffusion d'une demande (organisation cliente). Une seule vague ouverte à la fois.
+model DispatchRound {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String                @map("organization_id") @db.Uuid
+  serviceRequestId String                @map("service_request_id") @db.Uuid
+  number           Int
+  zone             DispatchZone
+  priceIncreased   Boolean               @default(false) @map("price_increased")
+  travelFeeCents   Int                   @map("travel_fee_cents")
+  offerCount       Int                   @default(0) @map("offer_count")
+  startedAt        DateTime              @map("started_at") @db.Timestamptz(6)
+  endsAt           DateTime              @map("ends_at") @db.Timestamptz(6)
+  closedAt         DateTime?             @map("closed_at") @db.Timestamptz(6)
+  outcome          DispatchRoundOutcome?
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest    @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  offers         TechnicianOffer[]
+
+  @@unique([serviceRequestId, number])
+  @@unique([id, organizationId])
+  @@index([serviceRequestId, organizationId])
+  @@index([organizationId])
+  @@index([endsAt])
+  @@map("dispatch_rounds")
+}
+
+/// Proposition d'une demande à un technicien (une par vague et par technicien).
+model TechnicianOffer {
+  id                       String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Organisation cliente
+  organizationId           String                @map("organization_id") @db.Uuid
+  serviceRequestId         String                @map("service_request_id") @db.Uuid
+  dispatchRoundId          String                @map("dispatch_round_id") @db.Uuid
+  technicianProfileId      String                @map("technician_profile_id") @db.Uuid
+  technicianOrganizationId String                @map("technician_organization_id") @db.Uuid
+  /// Distance entre la zone du technicien et l'établissement (null : adresse non géocodée)
+  distanceM                Int?                  @map("distance_m")
+  travelFeeCents           Int                   @map("travel_fee_cents")
+  status                   TechnicianOfferStatus @default(PENDING)
+  /// Notification envoyée (technicien en ligne, ou urgence sans technicien)
+  notified                 Boolean               @default(false)
+  respondedAt              DateTime?             @map("responded_at") @db.Timestamptz(6)
+  createdAt                DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  serviceRequest    ServiceRequest    @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  dispatchRound     DispatchRound     @relation(fields: [dispatchRoundId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  technicianProfile TechnicianProfile @relation(fields: [technicianProfileId, technicianOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  assignment        Assignment?
+
+  @@unique([dispatchRoundId, technicianProfileId])
+  @@index([serviceRequestId, organizationId])
+  @@index([dispatchRoundId, organizationId])
+  @@index([technicianProfileId, technicianOrganizationId])
+  @@index([technicianProfileId, status])
+  @@index([organizationId])
+  @@map("technician_offers")
+}
+
+/// Affectation d'une demande à un technicien : le premier qui accepte (R07). Une seule active par demande.
+model Assignment {
+  id                       String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String           @map("organization_id") @db.Uuid
+  serviceRequestId         String           @map("service_request_id") @db.Uuid
+  offerId                  String           @unique @map("offer_id") @db.Uuid
+  technicianProfileId      String           @map("technician_profile_id") @db.Uuid
+  technicianOrganizationId String           @map("technician_organization_id") @db.Uuid
+  /// Compte du technicien (nom affiché au restaurateur sans ouvrir son dossier)
+  technicianUserId         String           @map("technician_user_id") @db.Uuid
+  status                   AssignmentStatus @default(ACTIVE)
+  assignedAt               DateTime         @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  endedAt                  DateTime?        @map("ended_at") @db.Timestamptz(6)
+  createdAt                DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  serviceRequest    ServiceRequest    @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  offer             TechnicianOffer   @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  technicianProfile TechnicianProfile @relation(fields: [technicianProfileId, technicianOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  technicianUser    User              @relation("AssignmentTechnicianUser", fields: [technicianUserId], references: [id], onDelete: Restrict)
+
+  @@index([serviceRequestId, organizationId])
+  @@index([technicianProfileId, technicianOrganizationId])
+  @@index([technicianUserId])
+  @@index([organizationId])
+  @@map("assignments")
 }

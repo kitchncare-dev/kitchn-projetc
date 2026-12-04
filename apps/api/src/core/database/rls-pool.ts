@@ -1,10 +1,12 @@
 import pg from 'pg';
-import { currentRlsUserId } from './request-context.js';
+import { currentRlsSystem, currentRlsUserId } from './request-context.js';
 
 /** Paramètre de session lu par les politiques RLS (fonction app.current_user_id()). */
 export const RLS_USER_SETTING = 'app.user_id';
+/** Paramètre de session des traitements système (fonction app.current_system(), ADR 0011). */
+export const RLS_SYSTEM_SETTING = 'app.system';
 
-type ContextClient = pg.PoolClient & { rlsUserId?: string };
+type ContextClient = pg.PoolClient & { rlsKey?: string };
 type ConnectCallback = (
   err: Error | undefined,
   client: pg.PoolClient | undefined,
@@ -23,10 +25,11 @@ export class RlsPool extends pg.Pool {
   override connect(callback?: ConnectCallback): Promise<pg.PoolClient> | void {
     // Lu immédiatement : la file d'attente du pool peut rappeler plus tard, hors du contexte de la requête
     const userId = currentRlsUserId();
+    const system = currentRlsSystem();
     if (!callback) {
       return super.connect().then(async (client) => {
         try {
-          await applyUser(client, userId);
+          await applyUser(client, userId, system);
           return client;
         } catch (error) {
           client.release(error as Error);
@@ -39,7 +42,7 @@ export class RlsPool extends pg.Pool {
         callback(err, client, done);
         return;
       }
-      applyUser(client, userId).then(
+      applyUser(client, userId, system).then(
         () => callback(undefined, client, done),
         (error: Error) => {
           done(error);
@@ -50,11 +53,16 @@ export class RlsPool extends pg.Pool {
   }
 }
 
-async function applyUser(client: ContextClient, userId: string): Promise<void> {
-  if (client.rlsUserId === userId) return;
-  await client.query('SELECT set_config($1, $2, false)', [
-    RLS_USER_SETTING,
-    userId,
-  ]);
-  client.rlsUserId = userId;
+async function applyUser(
+  client: ContextClient,
+  userId: string,
+  system: string,
+): Promise<void> {
+  const key = `${userId}|${system}`;
+  if (client.rlsKey === key) return;
+  await client.query(
+    'SELECT set_config($1, $2, false), set_config($3, $4, false)',
+    [RLS_USER_SETTING, userId, RLS_SYSTEM_SETTING, system],
+  );
+  client.rlsKey = key;
 }

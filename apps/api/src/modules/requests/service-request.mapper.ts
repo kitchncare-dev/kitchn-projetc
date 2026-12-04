@@ -31,6 +31,18 @@ export const SUMMARY_INCLUDE = {
 export const DETAIL_INCLUDE = {
   ...SUMMARY_INCLUDE,
   cancelledBy: { select: { id: true, firstName: true, lastName: true } },
+  assignments: {
+    where: { status: 'ACTIVE' },
+    select: {
+      id: true,
+      assignedAt: true,
+      technicianUser: { select: { id: true, firstName: true, lastName: true } },
+    },
+  },
+  dispatchRounds: {
+    where: { closedAt: null },
+    select: { number: true, zone: true, priceIncreased: true, endsAt: true },
+  },
   attachments: {
     where: { archivedAt: null },
     include: {
@@ -55,6 +67,7 @@ type AttachmentRow = DetailRow['attachments'][number];
  */
 export function allowedActions(
   status: string,
+  priceIncreaseStatus: string | null,
   permissions: ReadonlySet<string>,
   organizationSuspended: boolean,
 ): string[] {
@@ -63,11 +76,22 @@ export function allowedActions(
   if (status === 'DRAFT' && permissions.has(REQUEST_CREATE))
     actions.push('update', 'add_attachment', 'submit');
   if (
-    (status === 'DRAFT' || status === 'SUBMITTED') &&
+    priceIncreaseStatus === 'PROPOSED' &&
+    (status === 'SUBMITTED' || status === 'NO_TECHNICIAN') &&
+    permissions.has(REQUEST_CREATE)
+  )
+    actions.push('accept_price_increase', 'decline_price_increase');
+  if (
+    ['DRAFT', 'SUBMITTED', 'NO_TECHNICIAN'].includes(status) &&
     permissions.has(REQUEST_CANCEL)
   )
     actions.push('cancel');
   return actions;
+}
+
+/** Hausse d'un montant, arrondie à l'euro le plus proche (relance plus chère, F14). */
+export function increasedFee(cents: number, percent: number): number {
+  return Math.round((cents * (100 + percent)) / 10_000) * 100;
 }
 
 /** Nom affiché d'un équipement : son nom, sinon son type (catalogue ou saisi). */
@@ -147,6 +171,42 @@ export function toDetailDto(
         }
       : null,
     cancel_reason: request.cancelReason,
+    travel_fee_cents: request.travelFeeCents,
+    currency: request.currency,
+    pricing_snapshot: request.pricingSnapshot as Record<string, unknown> | null,
+    price_increase: request.priceIncreaseStatus
+      ? {
+          status: request.priceIncreaseStatus,
+          percent: request.priceIncreasePercent ?? 0,
+          new_travel_fee_cents:
+            request.priceIncreaseStatus === 'PROPOSED' &&
+            request.travelFeeCents !== null
+              ? increasedFee(
+                  request.travelFeeCents,
+                  request.priceIncreasePercent ?? 0,
+                )
+              : request.travelFeeCents,
+        }
+      : null,
+    assignment: request.assignments[0]
+      ? {
+          id: request.assignments[0].id,
+          assigned_at: request.assignments[0].assignedAt.toISOString(),
+          technician: {
+            id: request.assignments[0].technicianUser.id,
+            first_name: request.assignments[0].technicianUser.firstName,
+            last_name: request.assignments[0].technicianUser.lastName,
+          },
+        }
+      : null,
+    dispatch: request.dispatchRounds[0]
+      ? {
+          round: request.dispatchRounds[0].number,
+          zone: request.dispatchRounds[0].zone,
+          price_increased: request.dispatchRounds[0].priceIncreased,
+          round_ends_at: request.dispatchRounds[0].endsAt.toISOString(),
+        }
+      : null,
   });
 }
 

@@ -10,6 +10,8 @@ import type {
 } from '../../generated/prisma/client.js';
 import { toEquipmentDto } from '../equipment/equipment.mapper.js';
 import { EquipmentService } from '../equipment/equipment.service.js';
+import { PricingService } from '../pricing/pricing.service.js';
+import type { TravelFeeQuote } from '../pricing/travel-fee.js';
 import { FilesService, type UploadedFileData } from '../files/files.service.js';
 import {
   NotificationsService,
@@ -35,6 +37,7 @@ import {
   allowedActions,
   DETAIL_INCLUDE,
   equipmentDisplayName,
+  increasedFee,
   SUMMARY_INCLUDE,
   toAttachmentDto,
   toDetailDto,
@@ -57,6 +60,12 @@ const NOT_EDITABLE = () =>
     'request_not_editable',
   );
 
+const NO_PRICE_INCREASE = () =>
+  conflict(
+    'Aucune relance plus chère n’est proposée pour cette demande',
+    'no_price_increase_proposed',
+  );
+
 const ATTACHMENT_NOT_FOUND = () =>
   new ApiException(
     HttpStatus.NOT_FOUND,
@@ -74,8 +83,19 @@ const OPEN_REQUEST_EXISTS = () =>
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string } | null)?.code === 'P2002';
 
+/** Montant lisible : 4200 → « 42,00 € ». */
+const formatEuros = (cents: number) =>
+  `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+
 /** Statuts depuis lesquels une demande peut être annulée (F13 A : aucun technicien n'est encore engagé). */
-const CANCELLABLE: ServiceRequestStatus[] = ['DRAFT', 'SUBMITTED'];
+const CANCELLABLE: ServiceRequestStatus[] = [
+  'DRAFT',
+  'SUBMITTED',
+  'NO_TECHNICIAN',
+];
+
+/** Fonction appelée après un événement d'une demande (diffusion, F14). */
+export type RequestListener = (serviceRequestId: string) => Promise<void>;
 
 /** Urgence et date planifiée cohérentes (R04) : date et heure futures pour une demande planifiée, aucune sinon. */
 export function checkSchedule(
@@ -119,6 +139,7 @@ export class ServiceRequestsService {
     private readonly equipment: EquipmentService,
     private readonly files: FilesService,
     private readonly notifications: NotificationsService,
+    private readonly pricing: PricingService,
   ) {}
 
   // ------------------------------------------------------------------ lecture
@@ -160,7 +181,10 @@ export class ServiceRequestsService {
     ]);
     return {
       items: items.map((item) =>
-        toSummaryDto(item, this.actionsFor(access, item.status)),
+        toSummaryDto(
+          item,
+          this.actionsFor(access, item.status, item.priceIncreaseStatus),
+        ),
       ),
       total,
     };
@@ -171,7 +195,10 @@ export class ServiceRequestsService {
     id: string,
   ): Promise<ServiceRequestDto> {
     const request = await this.find(id);
-    return toDetailDto(request, this.actionsFor(access, request.status));
+    return toDetailDto(
+      request,
+      this.actionsFor(access, request.status, request.priceIncreaseStatus),
+    );
   }
 
   async statusHistory(id: string): Promise<StatusHistoryEntryDto[]> {
@@ -192,8 +219,10 @@ export class ServiceRequestsService {
     input: CreateServiceRequestDto,
     userId: string,
   ): Promise<ServiceRequestDto> {
-    await this.activeEstablishment(establishmentId);
+    const establishment = await this.activeEstablishment(establishmentId);
     await this.usableEquipment(input.equipment_id, establishmentId);
+    // Zone non desservie : refusée dès le brouillon
+    await this.pricing.quote(establishment, input.urgency);
     const scheduledFor = input.scheduled_for
       ? new Date(input.scheduled_for)
       : null;
@@ -323,6 +352,17 @@ export class ServiceRequestsService {
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
+  /** Estimation des frais de déplacement avant de créer la demande (même calcul qu'à l'envoi). */
+  async estimate(
+    establishmentId: string,
+    urgency: ServiceRequestUrgency,
+  ): Promise<TravelFeeQuote> {
+    return this.pricing.quote(
+      await this.activeEstablishment(establishmentId),
+      urgency,
+    );
+  }
+
   // ------------------------------------------------------------------ statuts
 
   /**
@@ -341,6 +381,8 @@ export class ServiceRequestsService {
     );
     await this.usableEquipment(current.equipmentId, current.establishmentId);
     checkSchedule(current.urgency, current.scheduledFor, new Date());
+    // Frais de déplacement figés au barème en vigueur (F13 B)
+    const fee = await this.pricing.quote(establishment, current.urgency);
 
     const equipmentSnapshot = this.equipmentSnapshot(
       await this.equipment.find(current.equipmentId),
@@ -356,6 +398,8 @@ export class ServiceRequestsService {
       contact_name: establishment.contactName,
       contact_phone: establishment.contactPhone,
       access_instructions: establishment.accessInstructions,
+      // Position géocodée (F11) : point de départ de la recherche des techniciens (F14)
+      ...(await this.coordinates(establishment.id)),
     };
 
     await this.prisma.client.$transaction(async (tx) => {
@@ -366,6 +410,9 @@ export class ServiceRequestsService {
           submittedAt: new Date(),
           equipmentSnapshot: equipmentSnapshot as Prisma.InputJsonValue,
           establishmentSnapshot,
+          travelFeeCents: fee.travel_fee_cents,
+          currency: fee.currency,
+          pricingSnapshot: { ...fee },
         },
       });
       if (count !== 1) throw NOT_EDITABLE();
@@ -375,12 +422,18 @@ export class ServiceRequestsService {
     await this.notifyCreator(current, {
       type: 'service_request.submitted',
       title: 'Demande d’intervention envoyée',
-      body: `Votre demande pour « ${equipmentDisplayName(current.equipment)} » (${current.establishment.name}) a bien été envoyée.`,
+      body: `Votre demande pour « ${equipmentDisplayName(current.equipment)} » (${current.establishment.name}) a bien été envoyée. Frais de déplacement : ${formatEuros(fee.travel_fee_cents)}.`,
       link: `/demandes/${id}`,
-      data: { service_request_id: id, urgency: current.urgency },
+      data: {
+        service_request_id: id,
+        urgency: current.urgency,
+        travel_fee_cents: fee.travel_fee_cents,
+        currency: fee.currency,
+      },
       dedupeKey: `service_request.submitted:${id}`,
       email: true,
     });
+    await this.emit(this.dispatchListeners, id);
     return this.get(access, id);
   }
 
@@ -421,6 +474,7 @@ export class ServiceRequestsService {
       );
     });
 
+    await this.emit(this.cancelListeners, id);
     // Le créateur est prévenu si un autre membre annule sa demande
     if (current.createdById !== userId)
       await this.notifyCreator(current, {
@@ -435,7 +489,170 @@ export class ServiceRequestsService {
     return this.get(access, id);
   }
 
+  // ------------------------------------------------------------------ hausse de prix (F14)
+
+  /** Le restaurateur accepte la relance plus chère : nouveaux frais, recherche relancée en zone A. */
+  async acceptPriceIncrease(
+    access: OrganizationAccess,
+    id: string,
+    userId: string,
+  ): Promise<ServiceRequestDto> {
+    const current = await this.find(id);
+    if (
+      current.priceIncreaseStatus !== 'PROPOSED' ||
+      current.priceIncreasePercent === null ||
+      current.travelFeeCents === null ||
+      !['SUBMITTED', 'NO_TECHNICIAN'].includes(current.status)
+    )
+      throw NO_PRICE_INCREASE();
+    const percent = current.priceIncreasePercent;
+    const fee = increasedFee(current.travelFeeCents, percent);
+    const snapshot = {
+      ...((current.pricingSnapshot ?? {}) as Record<string, unknown>),
+      price_increase: {
+        percent,
+        previous_fee_cents: current.travelFeeCents,
+        travel_fee_cents: fee,
+      },
+      travel_fee_cents: fee,
+    };
+    await this.prisma.client.$transaction(async (tx) => {
+      const { count } = await tx.serviceRequest.updateMany({
+        where: {
+          id,
+          priceIncreaseStatus: 'PROPOSED',
+          status: { in: ['SUBMITTED', 'NO_TECHNICIAN'] },
+        },
+        data: {
+          status: 'SUBMITTED',
+          priceIncreaseStatus: 'ACCEPTED',
+          priceIncreaseRespondedAt: new Date(),
+          travelFeeCents: fee,
+          pricingSnapshot: snapshot as Prisma.InputJsonValue,
+        },
+      });
+      if (count !== 1) throw NO_PRICE_INCREASE();
+      if (current.status === 'NO_TECHNICIAN')
+        await this.addHistory(
+          tx,
+          current,
+          'NO_TECHNICIAN',
+          'SUBMITTED',
+          userId,
+        );
+    });
+    await this.emit(this.dispatchListeners, id);
+    return this.get(access, id);
+  }
+
+  /** Le restaurateur refuse la relance plus chère : la recherche en cours continue jusqu'à son terme. */
+  async declinePriceIncrease(
+    access: OrganizationAccess,
+    id: string,
+  ): Promise<ServiceRequestDto> {
+    const { count } = await this.prisma.client.serviceRequest.updateMany({
+      where: { id, priceIncreaseStatus: 'PROPOSED' },
+      data: {
+        priceIncreaseStatus: 'DECLINED',
+        priceIncreaseRespondedAt: new Date(),
+      },
+    });
+    if (count !== 1) throw NO_PRICE_INCREASE();
+    return this.get(access, id);
+  }
+
+  // ------------------------------------------------------------------ diffusion (F14)
+
+  private readonly dispatchListeners: RequestListener[] = [];
+  private readonly cancelListeners: RequestListener[] = [];
+
+  /** Appelé après l'envoi et après une relance plus chère acceptée (module dispatch). */
+  onDispatchNeeded(listener: RequestListener): void {
+    this.dispatchListeners.push(listener);
+  }
+
+  /** Appelé après une annulation (module dispatch : retrait des propositions). */
+  onCancelled(listener: RequestListener): void {
+    this.cancelListeners.push(listener);
+  }
+
+  /** Transitions écrites pour la diffusion, dans sa transaction (contexte « dispatch », ADR 0011). */
+  async markAssigned(
+    tx: Tx,
+    request: { id: string; organizationId: string },
+    technicianUserId: string,
+  ): Promise<boolean> {
+    const { count } = await tx.serviceRequest.updateMany({
+      where: { id: request.id, status: 'SUBMITTED' },
+      data: { status: 'ASSIGNED' },
+    });
+    if (count !== 1) return false;
+    await this.addHistory(
+      tx,
+      request,
+      'SUBMITTED',
+      'ASSIGNED',
+      technicianUserId,
+    );
+    return true;
+  }
+
+  async markNoTechnician(
+    tx: Tx,
+    request: { id: string; organizationId: string },
+  ): Promise<boolean> {
+    const { count } = await tx.serviceRequest.updateMany({
+      where: { id: request.id, status: 'SUBMITTED' },
+      data: { status: 'NO_TECHNICIAN' },
+    });
+    if (count !== 1) return false;
+    await this.addHistory(tx, request, 'SUBMITTED', 'NO_TECHNICIAN', null);
+    return true;
+  }
+
+  /** Propose une seule fois la relance plus chère (demande urgente sans technicien). */
+  async proposePriceIncrease(
+    tx: Tx,
+    id: string,
+    percent: number,
+  ): Promise<boolean> {
+    const { count } = await tx.serviceRequest.updateMany({
+      where: { id, status: 'SUBMITTED', priceIncreaseStatus: null },
+      data: {
+        priceIncreaseStatus: 'PROPOSED',
+        priceIncreasePercent: percent,
+        priceIncreaseProposedAt: new Date(),
+      },
+    });
+    return count === 1;
+  }
+
   // ------------------------------------------------------------------ interne
+
+  private async emit(listeners: RequestListener[], id: string): Promise<void> {
+    for (const listener of listeners) {
+      try {
+        await listener(id);
+      } catch (error) {
+        // La tâche périodique de la diffusion reprendra la demande
+        this.logger.error(
+          `Diffusion de la demande ${id} reportée : ${(error as Error).message}`,
+        );
+      }
+    }
+  }
+
+  /** Position géocodée de l'établissement (null si le géocodage a échoué). */
+  private async coordinates(
+    establishmentId: string,
+  ): Promise<{ latitude: number | null; longitude: number | null }> {
+    const rows = await this.prisma.client.$queryRaw<
+      { latitude: number | null; longitude: number | null }[]
+    >`
+      SELECT app.ST_Y(location::app.geometry) AS latitude, app.ST_X(location::app.geometry) AS longitude
+      FROM app.establishments WHERE id = ${establishmentId}::uuid`;
+    return rows[0] ?? { latitude: null, longitude: null };
+  }
 
   /** Demande lue (la RLS et la garde ont déjà vérifié le périmètre) ; 404 sinon. */
   private async find(id: string): Promise<DetailRow> {
@@ -447,9 +664,14 @@ export class ServiceRequestsService {
     return request;
   }
 
-  private actionsFor(access: OrganizationAccess, status: string): string[] {
+  private actionsFor(
+    access: OrganizationAccess,
+    status: string,
+    priceIncreaseStatus: string | null = null,
+  ): string[] {
     return allowedActions(
       status,
+      priceIncreaseStatus,
       access.permissions,
       access.organization.status === 'SUSPENDED',
     );
@@ -539,7 +761,7 @@ export class ServiceRequestsService {
     request: { id: string; organizationId: string },
     fromStatus: ServiceRequestStatus | null,
     toStatus: ServiceRequestStatus,
-    userId: string,
+    userId: string | null,
     reason: string | null = null,
   ): Promise<void> {
     await tx.serviceRequestStatusHistory.create({

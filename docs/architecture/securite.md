@@ -39,6 +39,11 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 - **Chaque module a un test de fuite** : un utilisateur de l'organisation A ne peut ni lire, ni modifier, ni lister une ressource de l'organisation B.
 - En plus, PostgreSQL Row-Level Security (`decisions/0007-row-level-security.md`) : la base ne rend que les données des organisations de l'utilisateur de la requête ; un filtre oublié ne provoque pas de fuite.
 
+Permission plateforme `admin:pricing.manage` (F13 B) : lire et modifier le barème des frais de déplacement (`SUPER_ADMIN` l'a implicitement).
+Permission plateforme `admin:dispatch.manage` (F14) : lire et modifier les paramètres de diffusion (zones, durées des vagues, hausse de relance).
+
+**Contexte système `dispatch`** (F14, `decisions/0011-contexte-systeme-diffusion.md`) : la diffusion lit et écrit entre l'organisation cliente et les organisations techniciennes sous un contexte posé par le code (`asDispatchSystem`, module `dispatch` seulement), transmis à PostgreSQL (`app.system`) et reconnu par des politiques RLS dédiées. L'organisation cliente ne voit jamais les propositions ; un technicien ne voit que les siennes ; adresse, contact et consignes d'accès ne lui sont montrés qu'après acceptation.
+
 ### Permissions des rôles d'organisation (catalogue provisoire, R18)
 | Permission | `CUSTOMER_OWNER` | `CUSTOMER_MANAGER` | `CUSTOMER_EMPLOYEE` | `TECHNICIAN_OWNER` | `TECHNICIAN_MEMBER` |
 |---|:-:|:-:|:-:|:-:|:-:|
@@ -55,8 +60,10 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 | `request.create` | ✓ | ✓ | ✓ | | |
 | `request.read` | ✓ | ✓ | ✓ | | |
 | `request.cancel` | ✓ | ✓ | ✓ | | |
+| `offer.read` | | | | ✓ | ✓ |
+| `offer.respond` | | | | ✓ | ✓ |
 
-Sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (et leurs bibliothèques, équipements, documents et demandes d'intervention). Les permissions `request.*` (F13, décision du 2026-12-04) sont données aux trois rôles clients. Ce tableau est créé par les migrations F04, F08 et F13 et modifiable par migration ; il reste à valider par le propriétaire (`../fonctionnalites/regles-a-valider.md`, R18).
+Sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (et leurs bibliothèques, équipements, documents et demandes d'intervention). Les permissions `request.*` (F13, décision du 2026-12-04) sont données aux trois rôles clients ; `offer.*` (F14 : consulter, accepter ou décliner une proposition) aux deux rôles techniciens. Ce tableau est créé par les migrations F04, F08, F13 et F14 et modifiable par migration ; il reste à valider par le propriétaire (`../fonctionnalites/regles-a-valider.md`, R18).
 
 **Permissions déléguées** (F08, R11) : un propriétaire peut accorder à un membre une permission délégable (aujourd'hui `equipment.manage`) en plus de son rôle (`organization_member_permissions`). Les permissions effectives d'un membre sont celles de son rôle et celles qui lui sont déléguées. On ne délègue que ce que son propre rôle donne (pas de cascade) ; les délégations tombent avec l'appartenance ; chaque changement est audité.
 
@@ -88,7 +95,7 @@ Table `audit_logs` (F05). Sont **obligatoirement** audités :
 
 Le journal d'audit n'est pas l'historique métier visible par le client (ex. `equipment_events`). Aucun secret, mot de passe ni jeton n'y est écrit (masquage par `redact()` dans le module `audit`).
 
-Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `AuditService.record()` dans la transaction de l'opération ; table en ajout seul (`INSERT, SELECT`) ; lecture réservée à `admin:audit.read`, par l'API et par la RLS ; chaque requête porte un identifiant de corrélation `X-Request-Id`, enregistré avec la trace. Déjà audités : connexions administrateur, échecs de connexion, suspensions et réactivations de compte et d'organisation, activation et échecs du second facteur, usage de la phrase de secours, permissions déléguées, déplacements et archivages d'équipements, décisions sur les dossiers techniciens et leurs justificatifs, rôles plateforme et permissions des rôles, membres et invitations d'organisation, accès aux établissements.
+Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `AuditService.record()` dans la transaction de l'opération ; table en ajout seul (`INSERT, SELECT`) ; lecture réservée à `admin:audit.read`, par l'API et par la RLS ; chaque requête porte un identifiant de corrélation `X-Request-Id`, enregistré avec la trace. Déjà audités : connexions administrateur, échecs de connexion, suspensions et réactivations de compte et d'organisation, activation et échecs du second facteur, usage de la phrase de secours, permissions déléguées, déplacements et archivages d'équipements, décisions sur les dossiers techniciens et leurs justificatifs, rôles plateforme et permissions des rôles, membres et invitations d'organisation, accès aux établissements, modifications du barème des frais de déplacement (`travel_fee_settings.updated`, F13 B) et des paramètres de diffusion (`dispatch_settings.updated`, F14).
 
 ## Données personnelles (RGPD)
 - Collecter le minimum ; durée de conservation définie pour chaque donnée personnelle (sessions, IP, messages).

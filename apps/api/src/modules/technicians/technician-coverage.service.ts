@@ -11,6 +11,7 @@ import { departmentFromPostalCode } from './departments.js';
 import { DocumentTypesService } from './document-types.service.js';
 import type {
   CreateTimeOffDto,
+  OnlineStatusDto,
   ReplaceSkillsDto,
   SetAvailabilityDto,
   SetServiceAreaDto,
@@ -399,6 +400,28 @@ export class TechnicianCoverageService {
       'Aucun dossier technicien pour ce compte',
       'technician_profile_not_found',
     );
+  }
+
+  /** En ligne / hors ligne (F14) : seulement pour qui a un dossier ; modifiable même avant validation. */
+  async setOnline(userId: string, online: boolean): Promise<OnlineStatusDto> {
+    const profile = await this.requireOwn(userId);
+    const updated = await this.prisma.client.technicianProfile.update({
+      where: { id: profile.id },
+      data: { isOnline: online, onlineChangedAt: new Date() },
+      select: { isOnline: true, onlineChangedAt: true },
+    });
+    return {
+      online: updated.isOnline,
+      changed_at: updated.onlineChangedAt?.toISOString() ?? null,
+    };
+  }
+
+  async getOnline(userId: string): Promise<OnlineStatusDto> {
+    const profile = await this.requireOwn(userId);
+    return {
+      online: profile.isOnline,
+      changed_at: profile.onlineChangedAt?.toISOString() ?? null,
+    };
   }
 
   private async requireOwn(userId: string): Promise<ProfileRow> {

@@ -176,29 +176,34 @@ Règles de mise à jour :
 | F12 | GET | `/v1/me/notification-preferences` | Préférences par canal (e-mail, SMS, push) | connecté | TODO | TODO |
 | F12 | PUT | `/v1/me/notification-preferences` | Modifier ses préférences | connecté | TODO | TODO |
 | F12 | — | ~~`/v1/internal/notifications/deliver`~~ | Remplacée par la file `mail` du worker (BullMQ, ADR 0010) : pas de route | — | OK | Yes |
-| **F13 Demandes d'intervention (A : faite ; B : tarification, prévue)** | | | | | | |
-| F13 | POST | `/v1/service-requests/travel-fee-estimate` | Estimer le tarif de déplacement et le délai avant de créer la demande (B) | request.create | TODO | TODO |
+| **F13 Demandes d'intervention et frais de déplacement** | | | | | | |
+| F13 | GET | `/v1/establishments/{id}/travel-fee-estimate?urgency=` | Estimer les frais de déplacement (zone x urgence) avant de créer la demande ; délai : F14 | request.create | OK | Yes |
+| F13 | GET | `/v1/admin/travel-fees` | Barème en vigueur | admin:pricing.manage | OK | Yes |
+| F13 | PUT | `/v1/admin/travel-fees` | Nouveau barème (nouvelle version, audité) | admin:pricing.manage | OK | Yes |
 | F13 | POST | `/v1/establishments/{id}/service-requests` | Créer une demande en brouillon (un équipement de l'établissement, urgence `URGENT` / `NORMAL` / `SCHEDULED` + date et heure, description) | request.create | OK | Yes |
 | F13 | PATCH | `/v1/service-requests/{id}` | Modifier un brouillon | request.create | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/attachments` | Joindre une photo ou un document à un brouillon (10 au plus) | request.create | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe | request.read | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/attachments/{attachmentId}/remove` | Retirer une pièce jointe d'un brouillon | request.create | OK | Yes |
-| F13 | POST | `/v1/service-requests/{id}/submit` | Envoyer la demande : figée (copies de l'équipement et de l'établissement) ; tarif figé et diffusion : B et F14 | request.create | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/submit` | Envoyer la demande : figée (copies de l'équipement et de l'établissement, frais de déplacement) et diffusée aux techniciens (F14) | request.create | OK | Yes |
 | F13 | GET | `/v1/organizations/{id}/service-requests` | Lister les demandes des établissements accessibles (filtres : statut, urgence, établissement, équipement, dates) | request.read | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`, pièces jointes, copies figées) | request.read | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | OK | Yes |
-| F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (brouillon ou envoyée ; après engagement d'un technicien : R01–R02, F14) | request.cancel | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (brouillon, envoyée ou sans technicien ; après affectation : R01, R05) | request.cancel | OK | Yes |
 | **F14 Matching, diffusion et choix du technicien** | | | | | | |
-| F14 | POST | `/v1/internal/dispatch/rounds` | Lancer une vague de diffusion (techniciens compatibles) | interne | TODO | TODO |
-| F14 | POST | `/v1/internal/dispatch/expire` | Expirer les propositions sans réponse | interne | TODO | TODO |
-| F14 | GET | `/v1/me/offers` | Demandes proposées au technicien | connecté (technicien validé) | TODO | TODO |
-| F14 | GET | `/v1/offers/{id}` | Détail d'une proposition (sans données sensibles avant affectation) | offer.read | TODO | TODO |
-| F14 | POST | `/v1/offers/{id}/accept` | Se déclarer intéressé (heure d'arrivée estimée) | offer.respond | TODO | TODO |
-| F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | TODO | TODO |
-| F14 | GET | `/v1/service-requests/{id}/interested-technicians` | Techniciens intéressés : profil, compétences, arrivée estimée | request.read | TODO | TODO |
-| F14 | POST | `/v1/service-requests/{id}/select-technician` | Choisir le technicien (affectation atomique, autres offres annulées) | request.assign | TODO | TODO |
+| F14 | — | file `dispatch` (worker, chaque minute) | Avancer les vagues de diffusion, expirer les propositions (pas de route : tâche BullMQ, ADR 0011) | worker | OK | Yes |
+| F14 | GET | `/v1/me/offers?status=` | Ses propositions (en attente par défaut), en ligne ou hors ligne | connecté | OK | Yes |
+| F14 | GET | `/v1/offers/{id}` | Détail d'une proposition (ville seulement ; adresse et contact après acceptation) | offer.read | OK | Yes |
+| F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) | offer.respond | OK | Yes |
+| F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | OK | Yes |
+| F14 | POST | `/v1/service-requests/{id}/price-increase/accept` | Accepter la relance plus chère (urgence sans technicien) : recherche relancée en zone A | request.create | OK | Yes |
+| F14 | POST | `/v1/service-requests/{id}/price-increase/decline` | Refuser la relance plus chère | request.create | OK | Yes |
+| F14 | GET | `/v1/me/technician-profile/online-status` | Statut en ligne / hors ligne du technicien | connecté | OK | Yes |
+| F14 | PUT | `/v1/me/technician-profile/online-status` | Passer en ligne / hors ligne (hors ligne : propositions sans notification, sauf urgence sans technicien) | connecté | OK | Yes |
+| F14 | GET | `/v1/admin/dispatch-settings` | Paramètres de diffusion en vigueur (zones, durées des vagues, hausse de relance) | admin:dispatch.manage | OK | Yes |
+| F14 | PUT | `/v1/admin/dispatch-settings` | Nouveaux paramètres (nouvelle version, audité) | admin:dispatch.manage | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part (statut déplacement) | assignment.update | TODO | TODO |
-| F14 | POST | `/v1/assignments/{id}/arrive` | Le technicien est sur place | assignment.update | TODO | TODO |
+| F14 | POST | `/v1/assignments/{id}/arrive` | Le technicien est sur place (géolocalisation, R05 : distance maximale à trancher) | assignment.update | TODO | TODO |
 | F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste (conséquences à définir) | assignment.update | TODO | TODO |
 | F14 | GET | `/v1/me/events` | Flux temps réel (SSE puis Socket.IO) des changements de statut | connecté | TODO | TODO |
 | **F15 Diagnostic et devis** | | | | | | |

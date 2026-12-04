@@ -468,9 +468,13 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(owner.auth)
         .expect(200);
       const submitted = res.body as ServiceRequest;
-      expect(submitted.status).toBe('SUBMITTED');
+      // L'envoi lance la diffusion (F14, testée dans dispatch.e2e-spec) : sans technicien qui couvre l'adresse,
+      // la demande passe aussitôt à NO_TECHNICIAN ; elle reste annulable dans les deux cas.
+      // Demande urgente : la relance plus chère peut aussi être proposée (F14).
+      expect(['SUBMITTED', 'NO_TECHNICIAN']).toContain(submitted.status);
       expect(submitted.submitted_at).not.toBeNull();
-      expect(submitted.allowed_actions).toEqual(['cancel']);
+      expect(submitted.allowed_actions).toContain('cancel');
+      expect(submitted.allowed_actions).not.toContain('submit');
       expect(submitted.equipment_snapshot).toMatchObject({
         id: ovenId,
         display_name: 'Four mixte',
@@ -511,10 +515,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           link: `/demandes/${draftId}`,
         }),
       );
-      expect((await history(owner, draftId)).map((e) => e.to_status)).toEqual([
-        'DRAFT',
-        'SUBMITTED',
-      ]);
+      expect(
+        (await history(owner, draftId)).map((e) => e.to_status).slice(0, 2),
+      ).toEqual(['DRAFT', 'SUBMITTED']);
     });
 
     it('une demande envoyée ne se modifie plus, ne se complète plus et ne se renvoie pas', async () => {
@@ -617,11 +620,15 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           (item) => item.id,
         ),
       ).toEqual([draftId]);
+      const lyonStatus = (await detail(owner, lyonRequestId)).status;
       expect(
         (
-          await list(owner, { status: 'SUBMITTED', urgency: 'SCHEDULED' })
+          await list(owner, { status: lyonStatus, urgency: 'SCHEDULED' })
         ).items.map((item) => item.id),
       ).toEqual([lyonRequestId]);
+      expect(
+        (await list(owner, { status: 'DRAFT', urgency: 'SCHEDULED' })).total,
+      ).toBe(0);
       expect((await list(owner, { created_from: inDays(1) })).total).toBe(0);
       expect((await list(owner, { created_to: inDays(1) })).total).toBe(
         all.total,
@@ -645,20 +652,24 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         cancelled_by: { id: owner.id },
         allowed_actions: [],
       });
-      expect(await history(employee, lyonRequestId)).toEqual([
+      const entries = await history(employee, lyonRequestId);
+      expect(entries.slice(0, 2)).toEqual([
         expect.objectContaining({ from_status: null, to_status: 'DRAFT' }),
         expect.objectContaining({
           from_status: 'DRAFT',
           to_status: 'SUBMITTED',
           actor_user_id: employee.id,
         }),
+      ]);
+      // Entre les deux, la diffusion a pu conclure à l'absence de technicien (F14)
+      expect(entries.at(-1)).toEqual(
         expect.objectContaining({
-          from_status: 'SUBMITTED',
+          from_status: expect.stringMatching(/^(SUBMITTED|NO_TECHNICIAN)$/),
           to_status: 'CANCELLED',
           actor_user_id: owner.id,
           reason: 'Compresseur remplacé sous garantie',
         }),
-      ]);
+      );
       expect(await notificationTypes(employee)).toContainEqual(
         expect.objectContaining({ type: 'service_request.cancelled' }),
       );
