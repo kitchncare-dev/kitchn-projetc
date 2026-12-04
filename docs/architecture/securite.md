@@ -52,8 +52,11 @@ Une ressource hors périmètre renvoie **404** (et non 403), pour ne pas révél
 | `equipment.read` | ✓ | ✓ | ✓ | | |
 | `equipment.manage` | ✓ (délégable) | | | | |
 | `library.manage` | ✓ | | | | |
+| `request.create` | ✓ | ✓ | ✓ | | |
+| `request.read` | ✓ | ✓ | ✓ | | |
+| `request.cancel` | ✓ | ✓ | ✓ | | |
 
-Sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (et leurs bibliothèques, équipements et documents). Ce tableau est créé par les migrations F04 et F08 et modifiable par migration ; il reste à valider par le propriétaire (`../fonctionnalites/regles-a-valider.md`, R18).
+Sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (et leurs bibliothèques, équipements, documents et demandes d'intervention). Les permissions `request.*` (F13, décision du 2026-12-04) sont données aux trois rôles clients. Ce tableau est créé par les migrations F04, F08 et F13 et modifiable par migration ; il reste à valider par le propriétaire (`../fonctionnalites/regles-a-valider.md`, R18).
 
 **Permissions déléguées** (F08, R11) : un propriétaire peut accorder à un membre une permission délégable (aujourd'hui `equipment.manage`) en plus de son rôle (`organization_member_permissions`). Les permissions effectives d'un membre sont celles de son rôle et celles qui lui sont déléguées. On ne délègue que ce que son propre rôle donne (pas de cascade) ; les délégations tombent avec l'appartenance ; chaque changement est audité.
 

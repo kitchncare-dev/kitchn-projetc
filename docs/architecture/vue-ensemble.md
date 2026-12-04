@@ -102,8 +102,9 @@ Faits (`apps/api/src/modules/`) :
 | `geocoding` | Google Maps Geocoding (ADR 0009) | F11, F14 |
 | `mail` | e-mails (SendGrid, file `mail` ; ADR 0010) | F02, F12 |
 | `notifications` | centre de notifications, alertes planifiées des justificatifs | F12 |
+| `requests` | demandes d'intervention : brouillon, pièces jointes, envoi (copies figées), annulation, historique des statuts | F13 |
 
-Prévus : `requests`, `pricing` (F13), `dispatch` (F14), `quotes` (F15), `interventions` (F16), `payments` (F17), `scheduling` (F18, F21), `messaging` (F22), `reviews` (F23), `disputes` (F24).
+Prévus : `pricing` (F13 B), `dispatch` (F14), `quotes` (F15), `interventions` (F16), `payments` (F17), `scheduling` (F18, F21), `messaging` (F22), `reviews` (F23), `disputes` (F24).
 
 **Worker** (`src/worker.ts`, `src/worker/worker.module.ts`, service Cloud Run `my-api-worker`, ADR 0010) : même image que l'API, contexte Nest **sans route HTTP métier** (un serveur minimal ne répond qu'à `/health`), trafic interne uniquement ; traite les files Redis (BullMQ) `mail` (envoi SendGrid) et `maintenance` (tâches planifiées : alertes des justificatifs à 7 h, heure de Paris). Sans `REDIS_HOST` (local, tests, CI), l'API envoie sur place, en mémoire. **Envoi réel des e-mails désactivé** tant que le domaine d'expédition n'existe pas (pas de clé SendGrid : e-mails abandonnés et journalisés) ; il sera activé par la branche `claude/f12-sendgrid-domaine`.
 

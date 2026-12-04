@@ -1,0 +1,73 @@
+# F13 : Demande d'intervention et tarification du déplacement
+
+- **Statut** : en cours. **A (création d'une demande) : faite** (API ; écrans à faire). **B (tarification du déplacement) : prévue**, en réflexion chez le propriétaire (R01, R02, R03 ouvertes).
+- **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-04)
+- **Dépend de** : F08 (équipements), F12 (notifications)
+- **Utilisée par / prévue pour** : F13 B (tarif figé à l'envoi), F14 (diffusion aux techniciens, choix du technicien), F15 (devis), F16 (intervention), F18 (interventions planifiées), F27 (maintenance préventive)
+
+## Objectif
+Un membre d'une organisation cliente signale une panne ou demande une intervention sur **un équipement** d'un de ses établissements : il prépare un brouillon (description, urgence, photos), l'envoie, peut l'annuler tant qu'aucun technicien n'est engagé, et suit son historique.
+
+## Décisions du propriétaire (2026-12-04)
+- **Découpage** : A = création d'une demande (cette fiche, faite) ; B = tarification du déplacement (à venir).
+- **Urgence (R04)** : `URGENT`, `NORMAL` ou `SCHEDULED` (planifiée à **une date et une heure précises**).
+- **Équipement** : **exactement un** équipement référencé par demande.
+- **Droits** : les trois rôles clients (`CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE`) créent, suivent et annulent les demandes des établissements auxquels ils ont accès.
+- **À l'envoi** : statut `SUBMITTED` (« envoyée »), demande figée, en attente de tarification (B) et de diffusion (F14). Annulation gratuite tant qu'aucun technicien n'est engagé ; R01 et R02 restent ouvertes pour B et F14.
+
+## Règles métier (A)
+- **Création** (`POST /v1/establishments/{id}/service-requests`, `request.create`, établissement accessible) : brouillon (`DRAFT`) avec un équipement, une urgence et une description (1 à 4 000 caractères, espaces de début et de fin retirés).
+  - L'équipement doit appartenir à l'organisation (sinon `equipment_not_found`, 404), être rangé dans **cet** établissement (`equipment_not_in_establishment`, 422) et ne pas être archivé (`equipment_archived`, 409). Établissement archivé : `establishment_archived` (409).
+  - `SCHEDULED` exige `scheduled_for`, date **et heure** avec fuseau (`2027-01-15T09:30:00+01:00`), dans le futur : `scheduled_for_required`, `scheduled_for_in_past` (422) ; une date seule est refusée (`validation_error`). `URGENT` et `NORMAL` n'en ont pas : `scheduled_for_not_allowed` (422).
+- **Brouillon** : modifiable (`PATCH`, équipement du même établissement, urgence, date, description) ; repasser à `URGENT` ou `NORMAL` sans date efface la date planifiée. L'établissement ne change pas (nouvelle demande).
+- **Pièces jointes** (brouillon seulement) : photos ou PDF (JPEG, PNG, WebP, HEIC, PDF ; type réel vérifié ; 10 Mo), **10 au plus** par demande (`attachment_limit_reached`, 409) ; lecture par lien temporaire de 5 minutes ; retrait logique (le fichier est conservé).
+- **Envoi** (`submit`) : l'établissement, l'équipement et la date sont vérifiés à nouveau ; la demande passe à `SUBMITTED` et est **figée** :
+  - `equipment_snapshot` : fiche de l'équipement à cet instant (type, marque, modèle, numéro de série, classe thermique, emplacement, caractéristiques…) ;
+  - `establishment_snapshot` : nom, adresse, contact, consignes d'accès.
+  Ensuite, plus de modification, de pièce jointe ni de nouvel envoi : `request_not_editable` (409). Le créateur reçoit la notification `service_request.submitted` (avec e-mail).
+- **Annulation** (`request.cancel`) : d'un brouillon ou d'une demande envoyée (aucun technicien n'est encore engagé en A), motif facultatif (1 000 caractères). Sinon `request_not_cancellable` (409). Si un autre membre annule, le créateur reçoit `service_request.cancelled` (avec e-mail).
+- **Historique des statuts** : chaque transition (création, envoi, annulation) est notée avec son auteur et son motif ; ajout seul.
+- **Lecture** : liste (`request.read`) limitée aux établissements accessibles (`establishment.access_all` ou établissements attribués), filtres `status`, `urgency`, `establishment_id`, `equipment_id`, `created_from` (inclus), `created_to` (exclu), plus récentes d'abord ; détail avec `allowed_actions` (`update`, `add_attachment`, `submit`, `cancel`), vide dans une organisation suspendue.
+- **Isolation** : une demande d'une autre organisation ou d'un établissement non accessible est introuvable (`service_request_not_found`, 404), dans l'API et en base (RLS).
+
+## Données concernées
+Tables `service_requests`, `service_request_attachments`, `service_request_status_history` (migration `f13_service_requests`) ; lecture de `establishments`, `equipment`, `files`. Voir `../architecture/modele-donnees.md`.
+
+## Routes API
+| Méthode | Route | Accès | Statut |
+|---|---|---|---|
+| POST | `/v1/establishments/{id}/service-requests` | `request.create` | faite |
+| GET | `/v1/organizations/{id}/service-requests` | `request.read` | faite |
+| GET | `/v1/service-requests/{id}` | `request.read` | faite |
+| PATCH | `/v1/service-requests/{id}` | `request.create` | faite |
+| POST | `/v1/service-requests/{id}/attachments` | `request.create` | faite |
+| GET | `/v1/service-requests/{id}/attachments/{attachmentId}/download` | `request.read` | faite |
+| POST | `/v1/service-requests/{id}/attachments/{attachmentId}/remove` | `request.create` | faite |
+| POST | `/v1/service-requests/{id}/submit` | `request.create` | faite |
+| POST | `/v1/service-requests/{id}/cancel` | `request.cancel` | faite |
+| GET | `/v1/service-requests/{id}/status-history` | `request.read` | faite |
+| POST | `/v1/service-requests/travel-fee-estimate` | `request.create` | prévue (B) |
+
+## Écrans
+| Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
+|---|---|---|
+| Nouvelle demande (établissement, équipement, urgence, date, description, photos) | espace `(restaurateur)`, à définir | à faire |
+| Liste des demandes (filtres) | idem | à faire |
+| Détail d'une demande (historique, annulation) | `/demandes/{id}` (lien des notifications) | à faire |
+
+## Critères d'acceptation
+- [x] Brouillon sur un équipement de l'établissement ; équipement d'un autre établissement, archivé ou d'une autre organisation refusé.
+- [x] Urgence `URGENT` / `NORMAL` / `SCHEDULED` ; date et heure futures exigées pour une demande planifiée (API et contrainte `CHECK`).
+- [x] Photos et documents sur un brouillon (type réel, taille, nombre), lien temporaire, retrait.
+- [x] Envoi : demande figée avec copies de l'équipement et de l'établissement ; une modification ultérieure de la fiche ne change pas la copie.
+- [x] Annulation d'un brouillon ou d'une demande envoyée, historique des statuts, notifications.
+- [x] Membre limité à un établissement ; isolation des organisations vérifiée par l'API et en base avec le rôle de l'API.
+- [ ] F13 B : tarif du déplacement (R01, R02, R03).
+- [ ] Écrans.
+
+## Ce qu'il faut prévoir pour les fonctionnalités liées
+- **F13 B** : colonnes `travel_fee_cents`, `currency` et `pricing_snapshot jsonb` sur `service_requests` (règles et montants figés à l'envoi), table `pricing_rules` (selon R03), route d'estimation. L'envoi (`ServiceRequestsService.submit`) est l'endroit où figer le tarif. Si la demande doit attendre une validation du tarif, ajouter un statut entre `DRAFT` et la diffusion.
+- **F14** : nouveaux statuts après `SUBMITTED` (`ALTER TYPE service_request_status ADD VALUE`) ; les contraintes `CHECK` couvrent déjà tout statut autre que `DRAFT` et `CANCELLED` (`submitted_at` obligatoire). L'annulation n'est permise aujourd'hui que depuis `DRAFT` et `SUBMITTED` (`CANCELLABLE`) : les conditions après engagement d'un technicien dépendent de R01 et R02. Ajouter une politique RLS de lecture pour le technicien affecté (et l'administration) ; la recherche des candidats utilise `app.find_technician_candidates` (F11) avec la position de l'établissement et le type de l'équipement de la copie.
+- **F18** : une demande `SCHEDULED` porte déjà sa date et son heure (`scheduled_for`) ; délai minimal, horizon maximal et conflits de planning restent à décider (R08, R09).
+- **F09 / F16** : l'intervention pourra rattacher ses entrées d'historique technique à `service_request_id`.
+- **Notifications** : liens `/demandes/{id}` à faire correspondre à la route du front quand l'écran existera.

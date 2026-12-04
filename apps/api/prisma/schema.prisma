@@ -93,6 +93,9 @@ model User {
   emailVerificationTokens  EmailVerificationToken[]
   technicianDocsReviewed   TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
   technicianDocsAdded      TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
+  serviceRequestsCreated   ServiceRequest[]               @relation("ServiceRequestCreatedBy")
+  serviceRequestsCancelled ServiceRequest[]               @relation("ServiceRequestCancelledBy")
+  requestAttachmentsAdded  ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
 
   @@map("users")
 }
@@ -398,9 +401,10 @@ model Establishment {
   createdAt          DateTime                               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  members      EstablishmentMembership[]
-  libraries    Library[]
+  organization    Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  members         EstablishmentMembership[]
+  libraries       Library[]
+  serviceRequests ServiceRequest[]
 
   /// Cible des clés étrangères composites (établissement, organisation) : une bibliothèque reste dans l'organisation de son établissement
   @@unique([id, organizationId])
@@ -742,13 +746,14 @@ model Equipment {
   createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  library        Library                 @relation(fields: [libraryId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  equipmentType  EquipmentType?          @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
-  brand          EquipmentBrand?         @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  createdBy      User                    @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  events         EquipmentEvent[]
-  documents      EquipmentDocument[]
-  historyEntries EquipmentHistoryEntry[]
+  library         Library                 @relation(fields: [libraryId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  equipmentType   EquipmentType?          @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+  brand           EquipmentBrand?         @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  createdBy       User                    @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events          EquipmentEvent[]
+  documents       EquipmentDocument[]
+  historyEntries  EquipmentHistoryEntry[]
+  serviceRequests ServiceRequest[]
 
   @@unique([id, organizationId])
   @@index([libraryId, organizationId])
@@ -795,10 +800,11 @@ model File {
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  uploadedBy         User                @relation("FileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
-  equipmentDocument  EquipmentDocument?
-  technicianDocument TechnicianDocument?
+  organization             Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  uploadedBy               User                      @relation("FileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  equipmentDocument        EquipmentDocument?
+  technicianDocument       TechnicianDocument?
+  serviceRequestAttachment ServiceRequestAttachment?
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -1179,4 +1185,111 @@ model EmailVerificationToken {
 
   @@index([userId])
   @@map("email_verification_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// F13 A : demandes d'intervention (création, envoi, annulation). La tarification du déplacement (F13 B), la
+// diffusion (F14) et les statuts suivants viendront compléter ces tables.
+// ---------------------------------------------------------------------------
+
+/// Urgence d'une demande (R04, 2026-12-04) : urgente, normale, ou planifiée à une date et une heure précises.
+enum ServiceRequestUrgency {
+  URGENT
+  NORMAL
+  SCHEDULED
+
+  @@map("service_request_urgency")
+}
+
+/// Statut d'une demande. F13 A : brouillon, envoyée, annulée. F13 B et F14 ajouteront les suivants.
+enum ServiceRequestStatus {
+  DRAFT
+  SUBMITTED
+  CANCELLED
+
+  @@map("service_request_status")
+}
+
+/// Demande d'intervention d'un établissement, sur exactement un équipement référencé.
+/// Modifiable en brouillon ; figée à l'envoi (copies de l'équipement et de l'établissement à cet instant).
+model ServiceRequest {
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String                @map("organization_id") @db.Uuid
+  establishmentId       String                @map("establishment_id") @db.Uuid
+  equipmentId           String                @map("equipment_id") @db.Uuid
+  urgency               ServiceRequestUrgency
+  /// Date et heure souhaitées : obligatoires pour une demande planifiée, absentes sinon (contrainte CHECK)
+  scheduledFor          DateTime?             @map("scheduled_for") @db.Timestamptz(6)
+  description           String                @db.VarChar(4000)
+  status                ServiceRequestStatus  @default(DRAFT)
+  /// Copies figées à l'envoi (fiche de l'équipement, adresse et contact de l'établissement)
+  equipmentSnapshot     Json?                 @map("equipment_snapshot")
+  establishmentSnapshot Json?                 @map("establishment_snapshot")
+  submittedAt           DateTime?             @map("submitted_at") @db.Timestamptz(6)
+  cancelledAt           DateTime?             @map("cancelled_at") @db.Timestamptz(6)
+  cancelledById         String?               @map("cancelled_by") @db.Uuid
+  cancelReason          String?               @map("cancel_reason") @db.VarChar(1000)
+  createdById           String                @map("created_by") @db.Uuid
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  establishment Establishment @relation(fields: [establishmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  equipment     Equipment     @relation(fields: [equipmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy     User          @relation("ServiceRequestCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  cancelledBy   User?         @relation("ServiceRequestCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+
+  attachments   ServiceRequestAttachment[]
+  statusHistory ServiceRequestStatusHistory[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([establishmentId, organizationId])
+  @@index([equipmentId, organizationId])
+  @@index([createdById])
+  @@index([cancelledById])
+  @@map("service_requests")
+}
+
+/// Photo ou document joint à une demande (ajouté en brouillon). Retrait logique (archived_at).
+model ServiceRequestAttachment {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  serviceRequestId String    @map("service_request_id") @db.Uuid
+  fileId           String    @map("file_id") @db.Uuid
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdById      String    @map("created_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  file           File           @relation(fields: [fileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy      User           @relation("ServiceRequestAttachmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([fileId, organizationId])
+  @@index([serviceRequestId, organizationId])
+  @@index([organizationId])
+  @@index([createdById])
+  @@map("service_request_attachments")
+}
+
+/// Historique des statuts d'une demande (visible du client ; plus tard du technicien affecté et de l'administration).
+/// Ajout seul. Auteur sans clé étrangère, comme le journal d'audit (null : système).
+model ServiceRequestStatusHistory {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String                @map("organization_id") @db.Uuid
+  serviceRequestId String                @map("service_request_id") @db.Uuid
+  fromStatus       ServiceRequestStatus? @map("from_status")
+  toStatus         ServiceRequestStatus  @map("to_status")
+  actorUserId      String?               @map("actor_user_id") @db.Uuid
+  reason           String?               @db.VarChar(1000)
+  occurredAt       DateTime              @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([serviceRequestId, occurredAt])
+  @@index([serviceRequestId, organizationId])
+  @@index([organizationId])
+  @@map("service_request_status_history")
 }
