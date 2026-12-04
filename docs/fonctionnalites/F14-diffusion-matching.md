@@ -1,6 +1,6 @@
 # F14 : Matching, diffusion et choix du technicien
 
-- **Statut** : faite en partie (API : diffusion, propositions, affectation, relance plus chère, bouton en ligne ; écrans à faire). Restent : arrivée sur place, départ, désistement (questions ouvertes de R05), annulation après affectation, pièces jointes visibles du technicien.
+- **Statut** : faite en partie (API : diffusion, propositions, affectation, relance plus chère, bouton en ligne, départ et arrivée sur place, lecture de la demande et des pièces jointes par le technicien affecté ; écrans à faire). Restent : désistement du technicien et annulation après affectation (R01, R02).
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-04)
 - **Dépend de** : F11 (compétences, zones, disponibilités), F13 (demande envoyée, frais figés), F12 (notifications)
 - **Utilisée par / prévue pour** : F15 (devis du technicien affecté), F16 (intervention), F17 (paiement du déplacement), F22 (messagerie), F26 (matching avancé)
@@ -12,6 +12,7 @@ Une demande envoyée est proposée automatiquement aux techniciens compatibles, 
 - **R07** : le restaurateur n'a **pas de droit de regard** sur le technicien qui accepte : le premier qui accepte obtient la mission.
 - **Bouton en ligne / hors ligne** du technicien : hors ligne, il **reçoit quand même les propositions** (visibles dans sa liste) mais **sans notification**, sauf pour les **demandes urgentes qui n'ont pas trouvé de technicien**.
 - **Relance plus chère (R02)** : demande urgente, aucune réponse après **deux vagues** (zones A et B) : au lancement de la vague C, on propose **en même temps** au restaurateur de relancer plus cher (**+15 à 20 %** ; 15 % par défaut, modifiable par l'administration). S'il accepte, la recherche **repart de la zone A** au nouveau prix.
+- **Arrivée sur place (R05)** : acquise seulement si le technicien reste **à 200 m au plus de l'établissement pendant plus de 10 minutes**. L'adaptation à la précision GPS est une proposition non validée : non appliquée.
 - **Délais (R04)** : la diffusion avance par vagues dont la durée dépend de l'urgence (paramètres modifiables) ; la prise en compte du nombre de techniciens en ligne viendra avec F26.
 
 ## Règles métier
@@ -31,11 +32,20 @@ Une demande envoyée est proposée automatiquement aux techniciens compatibles, 
 - **Ce que voit le technicien** : avant acceptation, urgence, date planifiée, description, équipement (type, marque, modèle, puissance, problèmes connus, caractéristiques), **ville et code postal**, distance, frais de déplacement ; **après acceptation** seulement, nom de l'établissement, adresse, contact et consignes d'accès, fiche complète de l'équipement. Pas de pièces jointes pour l'instant.
 - **Ce que voit le restaurateur** (détail de la demande) : `price_increase`, `assignment` (technicien affecté), `dispatch` (vague en cours : numéro, zone, fin) ; jamais la liste des propositions.
 - **Annulation** : possible en `DRAFT`, `SUBMITTED` et `NO_TECHNICIAN` ; la vague est close (`CANCELLED`), les propositions retirées. Après affectation : à définir (R01, R05).
-- **Paramètres** (`GET` / `PUT /v1/admin/dispatch-settings`, `admin:dispatch.manage`) : zones (1 ≤ A < B ≤ 200 km, sinon `invalid_dispatch_zones`), durées des vagues (1 à 1 440 min ; planifiée 1 à 10 080), arrêt avant créneau (0 à 168 h), hausse de relance (1 à 100 %). Chaque modification crée une version, auditée (`dispatch_settings.updated`).
+- **Paramètres** (`GET` / `PUT /v1/admin/dispatch-settings`, `admin:dispatch.manage`) : zones (1 ≤ A < B ≤ 200 km, sinon `invalid_dispatch_zones`), durées des vagues (1 à 1 440 min ; planifiée 1 à 10 080), arrêt avant créneau (0 à 168 h), hausse de relance (1 à 100 %), rayon d'arrivée (`arrival_radius_m`, 50 à 2 000 m, défaut 200) et durée de présence (`arrival_minutes`, 1 à 120 min, défaut 10). Chaque modification crée une version, auditée (`dispatch_settings.updated`).
+- **Affectations du technicien** (`GET /v1/me/assignments`, `GET /v1/assignments/{id}`, `assignment.read`) : demande complète (adresse, contact, consignes, équipement, description, pièces jointes avec lien de téléchargement), état du départ et de l'arrivée, dernière distance, actions permises (`start_travel`, `send_position`). Seul le technicien affecté y accède (`not_assigned_technician` 403) ; une autre organisation reçoit 404 (`assignment_not_found`). La lecture passe par des politiques RLS dédiées au technicien d'une affectation **active** (migration `f14_arrival`).
+- **Départ** (`POST /v1/assignments/{id}/start-travel`, `assignment.update`) : facultatif, une fois (`travel_already_started` 409), avant l'arrivée (`already_arrived` 409) ; le restaurateur est prévenu (`service_request.technician_on_the_way`).
+- **Positions** (`POST /v1/assignments/{id}/positions`, `assignment.update`) : latitude, longitude, précision facultative (m). L'heure est celle du serveur. Chaque position est enregistrée avec sa distance à l'établissement (à vol d'oiseau) :
+  - hors du rayon : la présence en cours est interrompue ;
+  - dans le rayon : la présence commence (ou continue) ;
+  - l'arrivée est **acquise** quand une position dans le rayon arrive au moins `arrival_minutes` après le début de la présence, sans position hors du rayon entre les deux. L'application doit donc envoyer des positions régulièrement (aucun écart maximal n'est imposé aujourd'hui).
+  - À l'arrivée : `arrived_at` = début de la présence, `arrival_confirmed_at` = heure de la position qui valide ; la demande passe à **`IN_PROGRESS`** (historique : auteur = technicien) ; le déplacement est dû (R01) ; audit `assignment.arrived` ; le restaurateur est prévenu (`service_request.technician_arrived`, e-mail).
+  - Établissement non géocodé : `establishment_not_located` (409) ; positions après l'arrivée : `already_arrived` (409). La précision est enregistrée, pas encore utilisée.
+- **Audit** : `assignment.created` (acceptation d'une proposition), `assignment.arrived`.
 - **Isolation** (ADR 0011) : la diffusion tourne dans le contexte système `dispatch` ; l'organisation cliente ne voit jamais les propositions ; un technicien ne voit que les siennes (404 `offer_not_found` sinon).
 
 ## Données concernées
-Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_offers`, `assignments` ; colonnes `price_increase_*` de `service_requests`, statuts `ASSIGNED` et `NO_TECHNICIAN` ; `is_online`, `online_changed_at` de `technician_profiles`. Voir `../architecture/modele-donnees.md`.
+Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_offers`, `assignments` ; colonnes `price_increase_*` de `service_requests`, statuts `ASSIGNED` et `NO_TECHNICIAN` ; `is_online`, `online_changed_at` de `technician_profiles`. Migration `f14_arrival` : statut `IN_PROGRESS`, colonnes d'arrivée de `assignments` et de `dispatch_settings`, table `assignment_positions`, lecture de la demande par le technicien affecté. Voir `../architecture/modele-donnees.md`.
 
 ## Routes API
 | Méthode | Route | Accès | Statut |
@@ -48,8 +58,12 @@ Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_o
 | POST | `/v1/service-requests/{id}/price-increase/decline` | `request.create` | faite |
 | GET / PUT | `/v1/me/technician-profile/online-status` | connecté (technicien) | faite |
 | GET / PUT | `/v1/admin/dispatch-settings` | `admin:dispatch.manage` | faite |
-| POST | `/v1/assignments/{id}/arrive` (géolocalisation, R05) | `assignment.update` | prévue |
-| POST | `/v1/assignments/{id}/start-travel`, `/withdraw` | `assignment.update` | prévue |
+| GET | `/v1/me/assignments` | connecté (ses affectations) | faite |
+| GET | `/v1/assignments/{id}` | `assignment.read` | faite |
+| GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | `assignment.read` | faite |
+| POST | `/v1/assignments/{id}/start-travel` | `assignment.update` | faite |
+| POST | `/v1/assignments/{id}/positions` (arrivée, R05) | `assignment.update` | faite |
+| POST | `/v1/assignments/{id}/withdraw` (désistement) | `assignment.update` | prévue (R01, R02) |
 
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
@@ -57,6 +71,7 @@ Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_o
 | Propositions du technicien, bouton en ligne / hors ligne | `/technicien/propositions` | à faire |
 | Détail d'une proposition (accepter, décliner) | `/technicien/propositions/{id}` | à faire |
 | Suivi de la recherche et relance plus chère (restaurateur) | `/demandes/{id}` | à faire |
+| Affectations du technicien : départ, envoi des positions, arrivée | `/technicien/affectations/{id}` | à faire |
 | Paramètres de diffusion (administration) | `/admin/diffusion` | à faire |
 
 ## Critères d'acceptation
@@ -67,11 +82,16 @@ Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_o
 - [x] Demande normale sans preneur : `NO_TECHNICIAN`, propositions expirées, annulation possible.
 - [x] Passage périodique (`sweep`) : reprend les vagues terminées.
 - [x] Isolation : le client et les autres techniciens ne voient pas les propositions (API et RLS).
+- [x] Technicien affecté : lit la demande, ses pièces jointes ; un confrère et une autre organisation non (e2e `on-site.e2e-spec.ts`).
+- [x] Départ signalé une fois ; arrivée acquise après 10 min dans le rayon, présence interrompue par une position hors du rayon ; demande `IN_PROGRESS`, audit et notification.
+- [ ] Désistement, annulation après affectation.
 - [ ] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
-- **F15 / F16** : le technicien affecté lit la demande par sa proposition acceptée ; F15 ajoutera une lecture directe (politique RLS sur `assignments`) et les pièces jointes.
-- **R05** : arrivée validée par géolocalisation (`assignments` recevra `arrived_at`, position, distance) ; questions ouvertes : distance maximale, délai si le devis reste en attente, moyen de paiement.
+- **F15** (faite en partie) : rapport et devis après l'arrivée confirmée (`AssignmentsService.requireArrived`).
+- **F16** : l'intervention part d'une demande `IN_PROGRESS`.
+- **F24** : les positions (`assignment_positions`) prouvent le déplacement en cas de contestation ; leur durée de conservation reste à fixer (RGPD).
+- **R05** : adaptation du rayon à la précision GPS (proposée, non validée) ; écart maximal entre deux positions ; établissement non géocodé.
 - **F17** : frais de déplacement à facturer = `service_requests.travel_fee_cents` (relance comprise).
 - **F26** : durées de vague selon l'heure et le nombre de techniciens en ligne (`is_online`), classement des candidats.
 - **Annulation après affectation, désistement du technicien** : règles à trancher (R01, R02).
