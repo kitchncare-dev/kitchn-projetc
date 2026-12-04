@@ -79,6 +79,7 @@ Tables `service_requests`, `service_request_attachments`, `service_request_statu
 - [ ] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
+- **F14 à F17** (R01, R05 tranchées le 2026-12-04) : les frais figés (`travel_fee_cents`) deviennent dus quand le technicien valide son arrivée géolocalisée, quel que soit le devis ; intégrés au total si le devis est accepté, payés seuls s'il est refusé. Aucun frais avant l'arrivée (proposition R02).
 - **F14** : les délais (R04) seront calculés selon l'heure et le nombre de techniciens disponibles en ligne. Le technicien pourra voir les frais figés (`travel_fee_cents`) avant d'accepter.
 - **F14** : nouveaux statuts après `SUBMITTED` (`ALTER TYPE service_request_status ADD VALUE`) ; les contraintes `CHECK` couvrent déjà tout statut autre que `DRAFT` et `CANCELLED` (`submitted_at` obligatoire). L'annulation n'est permise aujourd'hui que depuis `DRAFT` et `SUBMITTED` (`CANCELLABLE`) : les conditions après engagement d'un technicien dépendent de R01 et R02. Ajouter une politique RLS de lecture pour le technicien affecté (et l'administration) ; la recherche des candidats utilise `app.find_technician_candidates` (F11) avec la position de l'établissement et le type de l'équipement de la copie.
 - **F16** : ajouter les statuts de clôture à l'exclusion de l'index `service_requests_one_open_per_equipment` (recréer l'index).
