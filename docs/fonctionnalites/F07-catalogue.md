@@ -42,8 +42,8 @@ Tables `equipment_categories`, `equipment_types`, `equipment_attribute_definitio
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Gestion du catalogue (back-office) | espace `(admin)`, à définir | à faire |
-| Choix d'un type à la création d'un équipement | avec F08 | à faire |
+| Gestion du catalogue (back-office) | `/admin/catalogue` (A30 à A32, `../web/pages-admin.md`) | à faire |
+| Choix d'un type à la création d'un équipement | `/equipements/nouveau` (R11, `../web/pages-restaurateur.md`) | à faire |
 
 ## Critères d'acceptation
 - [x] Racines Chaud et Froid présentes et verrouillées ; sous-catégories héritant de la classe thermique, sans changement de parent (API et base).

@@ -68,11 +68,11 @@ Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_o
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Propositions du technicien, bouton en ligne / hors ligne | `/technicien/propositions` | à faire |
-| Détail d'une proposition (accepter, décliner) | `/technicien/propositions/{id}` | à faire |
-| Suivi de la recherche et relance plus chère (restaurateur) | `/demandes/{id}` | à faire |
-| Affectations du technicien : départ, envoi des positions, arrivée | `/technicien/affectations/{id}` | à faire |
-| Paramètres de diffusion (administration) | `/admin/diffusion` | à faire |
+| Propositions du technicien, bouton en ligne / hors ligne | `/technicien/propositions` (T10, `../web/pages-technicien.md`) | à faire |
+| Détail d'une proposition (accepter, décliner) | `/technicien/propositions/{id}` (T11) | à faire |
+| Suivi de la recherche et relance plus chère (restaurateur) | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | à faire |
+| Affectations du technicien : départ, envoi des positions, arrivée | `/technicien/affectations/{id}` (T13) | à faire |
+| Paramètres de diffusion (administration) | `/admin/diffusion` (A41) | à faire |
 
 ## Critères d'acceptation
 - [x] Vagues A, B, C cumulatives ; vague vide terminée aussitôt (e2e `dispatch.e2e-spec.ts`).

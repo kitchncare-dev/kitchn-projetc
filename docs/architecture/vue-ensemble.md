@@ -117,6 +117,7 @@ Un module n'est créé qu'avec la fonctionnalité qui en a besoin.
 ## Organisation du front (`apps/web`)
 État : **squelette** (page d'accueil, `/api/health`) ; aucun écran métier encore (toutes les fiches indiquent « écrans à faire »). Organisation prévue :
 - App Router, avec un groupe de routes par espace : `(public)`, `(restaurateur)`, `(technicien)`, `(admin)`.
+- **Plan du site, pages et boutons, choix de l'espace (restaurateur, technicien, administration)** : `../web/README.md` et `../web/espaces.md`.
 - Appels à l'API **uniquement côté serveur** (Server Components, Server Actions, Route Handlers) via un client unique dans `lib/api/`, typé à partir du schéma OpenAPI de l'API.
 - Le front ne déduit jamais un droit : il affiche ce que l'API autorise (`allowed_actions`, voir `api.md`).
 - Interface : skill `kitchn-design`.

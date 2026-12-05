@@ -42,9 +42,9 @@ Tables `notifications` et `email_verification_tokens`, fonction `app.technician_
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Centre de notifications (cloche + liste) | tous les espaces connectés | à faire |
-| Vérification de l'adresse | `/verify-email` | à faire |
-| Nouveau mot de passe | `/reset-password` | à faire |
+| Centre de notifications (cloche + liste) | `/notifications` et cloche de l'en-tête (P13, `../web/pages-communes.md`) | à faire |
+| Vérification de l'adresse | `/verify-email` (P06) | à faire |
+| Nouveau mot de passe | `/reset-password` (P05) | à faire |
 
 ## Critères d'acceptation
 - [x] Centre de notifications : liste, non lues, marquer comme lu, tout lire ; isolation vérifiée en base avec le rôle de l'API.

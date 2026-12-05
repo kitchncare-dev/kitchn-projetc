@@ -63,10 +63,10 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Comptes (recherche, détail, suspension) | espace `(admin)`, à définir | à faire |
-| Organisations (recherche, détail, suspension) | espace `(admin)`, à définir | à faire |
-| Activation du second facteur (QR code, phrase de secours), saisie du code à la connexion, récupération | espace `(admin)`, à définir | à faire |
-| Journal d'audit (F05) | espace `(admin)`, à définir | à faire |
+| Comptes (recherche, détail, suspension) | `/admin/utilisateurs`, `/admin/utilisateurs/{id}` (A10, A11, `../web/pages-admin.md`) | à faire |
+| Organisations (recherche, détail, suspension) | `/admin/organisations`, `/admin/organisations/{id}` (A12, A13) | à faire |
+| Activation du second facteur (QR code, phrase de secours), saisie du code à la connexion, récupération | `/admin/securite`, `/admin/verification` (A01, A02) | à faire |
+| Journal d'audit (F05) | `/admin/journal` (A15) | à faire |
 
 ## Critères d'acceptation
 - [x] Recherche et détail réservés à `admin:user.read` ; suspension et réactivation à `admin:user.suspend` (tests e2e 401 / 403).

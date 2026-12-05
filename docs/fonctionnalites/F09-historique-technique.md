@@ -32,7 +32,7 @@ Table `equipment_history_entries` (migration `f09_equipment_history`) ; nouveaux
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Historique technique dans la fiche équipement (frise, déclaration, retrait) | espace `(restaurateur)`, à définir | à faire |
+| Historique technique dans la fiche équipement (frise, déclaration, retrait) | `/equipements/{id}`, onglet historique (R12, `../web/pages-restaurateur.md`) | à faire |
 
 ## Critères d'acceptation
 - [x] Déclaration d'une panne, réparation, entretien ou pièce changée, avec date exacte, approximative ou inconnue.

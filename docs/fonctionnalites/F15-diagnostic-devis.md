@@ -63,9 +63,9 @@ Migration `f15_quotes` : `quote_settings`, `diagnostic_reports`, `quotes`, `quot
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Rapport et devis (technicien) | `/technicien/affectations/{id}` | à faire |
-| Devis et choix (restaurateur), compte à rebours | `/demandes/{id}` | à faire |
-| Paramètres des devis (administration) | `/admin/devis` | à faire |
+| Rapport et devis (technicien) | `/technicien/affectations/{id}` (T13, `../web/pages-technicien.md`) | à faire |
+| Devis et choix (restaurateur), compte à rebours | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | à faire |
+| Paramètres des devis (administration) | `/admin/devis` (A42) | à faire |
 
 ## Critères d'acceptation
 - [x] Rapport refusé avant l'arrivée confirmée, accepté après, unique (e2e `on-site.e2e-spec.ts`).

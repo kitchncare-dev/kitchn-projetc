@@ -7,6 +7,7 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 
 | Dossier / fichier | Contenu | Qui le modifie |
 |---|---|---|
+| `index.md` | **Index de lecture** : quoi lire selon ce qu'on cherche | Humain, agents |
 | `produit/vision.md` | Problème résolu, public cible, proposition de valeur | **Humain uniquement** |
 | `produit/personas.md` | Utilisateurs types et leurs besoins | **Humain uniquement** |
 | `produit/glossaire.md` | Termes métier et leur nom dans le code | **Humain uniquement** |
@@ -14,6 +15,7 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 | `fonctionnalites/regles-a-valider.md` | Règles métier encore ouvertes : à ne jamais coder par hypothèse | Humain |
 | `fonctionnalites/_modele.md` | Modèle à copier pour chaque fiche de fonctionnalité | Humain |
 | `fonctionnalites/<code>-<nom>.md` | Une fiche par fonctionnalité | Humain, agents |
+| `web/README.md`, `web/espaces.md`, `web/pages-*.md` | Front : plan du site, pages, boutons et routes appelées, choix de l'espace (restaurateur, technicien, administration) | Humain, agents |
 | `architecture/vue-ensemble.md` | Schéma d'ensemble, principes, organisation de l'API en modules et du front | Humain, agents |
 | `architecture/routes.md` | Catalogue de toutes les routes de l'API, avec leur état (schéma, implémentation) | Humain, agents |
 | `architecture/securite.md` | Rôles, permissions, isolation des organisations, audit, mesures obligatoires | Humain, agents |
