@@ -30,10 +30,7 @@ function apiBaseUrl(): string {
 }
 
 /** Appelle l'API ; lève ApiUnavailableError si elle ne répond pas (réseau, délai dépassé). */
-export async function apiFetch(
-  path: string,
-  init: ApiFetchInit = {},
-): Promise<Response> {
+export async function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
   const { accessToken, ...requestInit } = init;
   const headers = new Headers(requestInit.headers);
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
@@ -68,12 +65,7 @@ export async function readApiError(response: Response): Promise<ApiErrorBody> {
               if (!item || typeof item !== "object") return [];
               const { field, messages } = item as Record<string, unknown>;
               if (typeof field !== "string") return [];
-              return [
-                {
-                  field,
-                  messages: Array.isArray(messages) ? messages.map(String) : [],
-                },
-              ];
+              return [{ field, messages: Array.isArray(messages) ? messages.map(String) : [] }];
             })
           : undefined,
       };
