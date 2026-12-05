@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 
-import { useConsentError } from "./signup-form";
+import { useConsentError } from "./consent-context";
 
 export type LegalDocument = {
   id: string;
@@ -54,8 +54,8 @@ export function LegalConsentField({ documents }: { documents: LegalDocument[] })
         }}
         errorMessage={consent.error}
       >
-        J&apos;accepte les {terms ? <DocumentLink document={terms} /> : "conditions générales d'utilisation"} et
-        la {privacy ? <DocumentLink document={privacy} /> : "politique de confidentialité"} de Kitchn.
+        J&apos;accepte les {terms ? <DocumentLink document={terms} /> : "conditions générales d'utilisation"}{" "}
+        et la {privacy ? <DocumentLink document={privacy} /> : "politique de confidentialité"} de Kitchn.
       </Checkbox>
       {accepted
         ? documents.map((document) => (

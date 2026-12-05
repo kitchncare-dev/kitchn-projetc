@@ -18,7 +18,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F07 | Catalogue Chaud / Froid et caractéristiques dynamiques | P0 | faite (API ; écrans à faire) | F06 | F08, F11 | `F07-catalogue.md` |
 | F08 | Bibliothèques, équipements, photos et documents (une fiche = une machine) | P1 | faite (API ; écrans à faire) | F04, F07 | F09, F13, F19, F20 | `F08-bibliotheques-equipements.md` |
 | F09 | Historique technique des équipements (pannes, réparations, entretiens déclarés ; vérifiés avec F16) | P1 | faite (API ; écrans à faire) | F08 | F10, F16, F20 | `F09-historique-technique.md` |
-| F10 | Inscription et validation des techniciens (indépendants ; sociétés à venir) | P1 | faite (API, indépendants ; écrans à faire) | F04, F05, F08 | F11, F14 | `F10-techniciens.md` |
+| F10 | Inscription et validation des techniciens (indépendants ; sociétés à venir) | P1 | faite (API, indépendants ; écran d'inscription fait, dossier et administration à faire) | F04, F05, F08 | F11, F14 | `F10-techniciens.md` |
 | F11 | Compétences, zones et disponibilités des techniciens (PostGIS) | P1 | faite (API ; écrans et clé Google Maps à faire) | F07, F10 | F14, F18, F21 | `F11-competences-zones-disponibilites.md` |
 | F12 | Notifications essentielles (centre interne + email) | P1 | faite (API ; écrans et Terraform à faire ; envoi des e-mails désactivé en attendant le domaine) | F02 | F13 à F17 | `F12-notifications.md` |
 | F13 | Demande d'intervention (A : création, envoi, annulation) et tarification du déplacement (B) | P1 | faite (API, A et B ; écrans à faire) | F08, F12 | F14, F15, F16, F18 | `F13-demandes-intervention.md` |

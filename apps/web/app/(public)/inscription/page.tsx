@@ -26,7 +26,9 @@ export default function SignupChoicePage() {
                 className="group flex items-center gap-4 py-6 outline-none focus-visible:bg-accent"
               >
                 <span className="flex flex-1 flex-col gap-1">
-                  <span className="font-heading text-xl font-semibold group-hover:text-primary">Restaurateur</span>
+                  <span className="font-heading text-xl font-semibold group-hover:text-primary">
+                    Restaurateur
+                  </span>
                   <span className="text-muted-foreground">
                     Café, hôtel ou restaurant : vous signalez les pannes de vos équipements et suivez les
                     interventions.
@@ -38,14 +40,23 @@ export default function SignupChoicePage() {
                 />
               </Link>
             </li>
-            <li className="flex items-center gap-4 py-6">
-              <span className="flex flex-1 flex-col gap-1">
-                <span className="font-heading text-xl font-semibold text-muted-foreground">Technicien</span>
-                <span className="text-muted-foreground">
-                  Indépendant de la maintenance en cuisine professionnelle : vous recevez des demandes dans
-                  votre zone. Ce formulaire arrive bientôt.
+            <li>
+              <Link
+                href="/inscription/technicien"
+                className="group flex items-center gap-4 py-6 outline-none focus-visible:bg-accent"
+              >
+                <span className="flex flex-1 flex-col gap-1">
+                  <span className="font-heading text-xl font-semibold group-hover:text-primary">Technicien</span>
+                  <span className="text-muted-foreground">
+                    Indépendant de la maintenance en cuisine professionnelle : vous recevez des demandes dans
+                    votre zone, une fois votre dossier vérifié.
+                  </span>
                 </span>
-              </span>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary"
+                />
+              </Link>
             </li>
           </ul>
 

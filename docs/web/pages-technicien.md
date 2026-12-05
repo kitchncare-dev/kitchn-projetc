@@ -7,7 +7,7 @@ Tant que le dossier n'est pas **accepté**, seules les pages T01 à T05 sont ouv
 ## Inscription et dossier
 
 ### T01 `/technicien/inscription` : devenir technicien (F10)
-Pour un compte sans profil technicien (lien depuis `/bienvenue`).
+Pour un compte **existant** sans profil technicien (lien depuis `/bienvenue`). Un nouveau visiteur passe par `/inscription/technicien` (P03, **faite**), qui crée le compte, le profil et dépose les premiers justificatifs.
 - **Champs** : raison sociale, SIRET (14 chiffres), adresse, téléphone et présentation facultatifs.
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -17,6 +17,7 @@ Pour un compte sans profil technicien (lien depuis `/bienvenue`).
 Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`siret_taken`), profil déjà existant.
 
 ### T02 `/technicien/dossier` : mon dossier (F10)
+- Le premier dépôt des justificatifs et l'envoi du dossier sont déjà possibles à la fin de `/inscription/technicien` (P03) ; cette page reste nécessaire pour reprendre un dossier plus tard.
 - **Données** : `GET /v1/me/technician-profile` (statut, motifs, `missing_requirements`, `allowed_actions`, justificatifs avec leurs propres `allowed_actions`), `GET /v1/technician-document-types` (justificatifs exigés ou facultatifs).
 - **Affiche** : étapes (brouillon → envoyé → en instruction → accepté), motif d'une demande de complément ou d'un refus, liste des justificatifs exigés avec leur état (en attente, accepté, refusé, expiré, date d'expiration).
 

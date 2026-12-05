@@ -1,6 +1,8 @@
 // Champs du formulaire d'inscription restaurateur, leur étape et le message affiché
 // quand l'API les refuse (422). Les noms sont ceux de l'API, sauf `establishment_name`.
 
+import { PASSWORD_MIN_LENGTH } from "../_shared/account";
+
 export type SignupStep = 1 | 2 | 3;
 
 export const STEP_OF_FIELD = {
@@ -22,8 +24,7 @@ export const STEP_OF_FIELD = {
 
 export type SignupField = keyof typeof STEP_OF_FIELD;
 
-export const PASSWORD_MIN_LENGTH = 12;
-export const PASSWORD_MAX_LENGTH = 128;
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../_shared/account";
 
 export const FIELD_MESSAGES: Record<SignupField, string> = {
   first_name: "Indiquez votre prénom.",

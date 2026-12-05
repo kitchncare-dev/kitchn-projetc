@@ -1,6 +1,6 @@
 # F10 : Inscription et validation des techniciens
 
-- **Statut** : faite pour les **indépendants** (API ; écrans à faire). Sociétés de réparation et leurs techniciens : modèle prêt, à faire.
+- **Statut** : faite pour les **indépendants** (API ; écran d'inscription fait, `/inscription/technicien` ; dossier et administration à faire). Sociétés de réparation et leurs techniciens : modèle prêt, à faire.
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-03)
 - **Dépend de** : F04 (organisations), F05 (audit), F06 (back-office), F08 (stockage des fichiers, ADR 0008)
 - **Utilisée par / prévue pour** : F11 (compétences, zones, disponibilité : faite, `F11-competences-zones-disponibilites.md`), F14 (seuls les techniciens acceptés reçoivent des demandes), F16 (interventions), F23 (avis)
@@ -69,7 +69,8 @@ Colonne `organizations.technician_structure` ; tables `technician_profiles`, `te
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Inscription technicien, dossier, justificatifs, soumission | `/technicien/inscription`, `/technicien/dossier` (T01, T02, `../web/pages-technicien.md`) | à faire |
+| Inscription d'un nouveau technicien (compte, entreprise, justificatifs, envoi du dossier) | `/inscription/technicien` (P03, `../web/pages-communes.md`) | faite : chargement (squelette des documents légaux, boutons en attente), erreurs par champ et par pièce, reprise après échec partiel, succès « Votre dossier est envoyé » |
+| Devenir technicien depuis un compte existant, reprise du dossier | `/technicien/inscription`, `/technicien/dossier` (T01, T02, `../web/pages-technicien.md`) | à faire |
 | Instruction des dossiers (liste, dossier, décisions, justificatifs) | `/admin/techniciens`, `/admin/justificatifs` (A20 à A22, `../web/pages-admin.md`) | à faire |
 
 ## Critères d'acceptation
@@ -81,7 +82,8 @@ Colonne `organizations.technician_structure` ; tables `technician_profiles`, `te
 - [ ] Sociétés de réparation (`COMPANY`) et supervision de leurs techniciens.
 - [x] Expiration des justificatifs exigés (R20) : alerte à 3 semaines (indicateur), 7 jours de grâce, puis blocage jusqu'au dépôt d'un justificatif valable.
 - [x] Envoi des alertes d'expiration, de fin de grâce et de blocage (notification + e-mail, tâche quotidienne du worker, F12).
-- [ ] Écrans.
+- [x] Écran d'inscription d'un nouveau technicien (`/inscription/technicien`).
+- [ ] Écrans du dossier (T01, T02) et de l'administration (A20 à A22).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F11 : **faite** (`F11-competences-zones-disponibilites.md`) ; `is_available` se règle par `PUT /v1/me/technician-profile/availability`.
