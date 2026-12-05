@@ -1,0 +1,73 @@
+# Espaces du front : restaurateur, technicien, administration
+
+- **Statut** : proposition, à valider par le propriétaire (2026-12-05). Rien n'est encore codé dans `apps/web`.
+- **S'appuie sur** : `../architecture/decisions/0004-authentification-sessions.md` (BFF, cookies `HttpOnly`), `../architecture/securite.md` (rôles et permissions).
+
+## Principe
+Le front a **trois espaces** et des pages communes. L'espace affiché ne dépend jamais d'un choix fait dans le navigateur : le **serveur Next.js** le déduit de ce que l'API renvoie pour l'utilisateur connecté. Masquer une page ou un bouton n'est pas une protection : l'API refuse de toute façon ce qui n'est pas permis (403 ou 404).
+
+| Espace | Pour qui | Adresses | Condition |
+|---|---|---|---|
+| Restaurateur | membres d'une organisation cliente | sans préfixe : `/demandes`, `/equipements`, `/etablissements`, `/organisation` | organisation active de type `CUSTOMER` |
+| Technicien | technicien (indépendant aujourd'hui, société plus tard) | `/technicien/...` | organisation active de type `TECHNICIAN` |
+| Administration | équipe de la plateforme | `/admin/...` | au moins une permission **plateforme** ; second facteur vérifié pour la session |
+| Commun | tout utilisateur connecté | `/compte`, `/notifications`, `/bienvenue`, `/choisir-un-espace` | session valide |
+| Public | sans session | `/`, `/connexion`, `/inscription`, `/mot-de-passe-oublie`, `/reset-password`, `/verify-email` | aucune |
+
+Les adresses `/demandes/{id}`, `/technicien/propositions/{id}` et `/technicien/affectations/{id}` sont déjà utilisées dans les notifications envoyées par l'API ; `/reset-password` et `/verify-email` dans les e-mails. Elles ne doivent pas changer.
+
+## D'où vient l'information
+À chaque requête d'une page connectée, le serveur Next.js lit (une seule fois par requête, avec `cache()` de React) :
+
+| Appel API | Ce qu'on en tire |
+|---|---|
+| `GET /v1/me` | identité, adresse vérifiée ou non, documents légaux à accepter (`pending_legal_document_ids`) |
+| `GET /v1/me/organizations` | chaque organisation : `id`, **`type`** (`CUSTOMER` ou `TECHNICIAN`), `status` (`ACTIVE`, `SUSPENDED`), **`role`**, **`permissions`** du membre |
+| `GET /v1/me/permissions` | `platform` : permissions plateforme (vide pour un restaurateur ou un technicien) |
+| `GET /v1/me/technician-profile` | seulement dans l'espace technicien : statut du dossier (`DRAFT`, `SUBMITTED`, `IN_REVIEW`, `CHANGES_REQUESTED`, `ACCEPTED`, `REFUSED`, `SUSPENDED`) |
+
+Ces données forment le **contexte de session** (`lib/session-context.ts`, côté serveur uniquement). Les composants clients ne reçoivent que ce dont ils ont besoin pour l'affichage, jamais les jetons.
+
+## Organisation active
+Un utilisateur peut appartenir à plusieurs organisations (par exemple un gérant de deux restaurants, ou une personne à la fois restaurateur et technicien). L'organisation sur laquelle il travaille est **l'organisation active** :
+- elle est enregistrée dans un cookie `kitchn_org` (`HttpOnly`, `Secure`, `SameSite=Lax`), posé seulement par une action serveur (« Changer d'espace ») ;
+- à chaque requête, le serveur vérifie qu'elle figure encore dans `GET /v1/me/organizations` (sinon le cookie est ignoré : membre retiré, organisation quittée) ;
+- choix par défaut, dans l'ordre : le cookie s'il est valide ; sinon la seule organisation ; sinon la page `/choisir-un-espace` ; sans aucune organisation, la page `/bienvenue`.
+
+**L'espace découle du type de l'organisation active** : `CUSTOMER` → espace restaurateur, `TECHNICIAN` → espace technicien. L'espace d'administration est indépendant de l'organisation active : il s'ouvre depuis le menu du compte quand `platform` n'est pas vide.
+
+## Contrôle à l'entrée de chaque espace
+Chaque espace a son `layout.tsx` (composant serveur) qui charge le contexte et décide :
+
+| Cas | Comportement |
+|---|---|
+| Pas de session (ou session expirée sans renouvellement possible) | redirection vers `/connexion?suite=<adresse demandée>` |
+| Documents légaux à accepter | redirection vers `/bienvenue` (étape d'acceptation), puis retour à l'adresse demandée |
+| Adresse de l'espace restaurateur alors que l'organisation active est technicienne (ou l'inverse) | si l'utilisateur a **une seule** organisation du bon type : elle devient active et un bandeau le signale ; s'il en a plusieurs : `/choisir-un-espace?suite=…` ; s'il n'en a aucune : page 404 de l'espace (« Cette page n'existe pas dans votre espace ») |
+| Organisation active suspendue | pages en lecture seule, bandeau explicatif ; l'API refuse déjà les actions (`organization_suspended`) |
+| Espace technicien, dossier pas encore accepté | seules les pages du dossier, des compétences, de la zone et des disponibilités sont ouvertes ; propositions et affectations redirigent vers `/technicien/dossier` avec un bandeau sur l'état du dossier |
+| `/admin/...` sans permission plateforme | page 404 (on ne révèle pas l'existence de l'administration) |
+| `/admin/...` avec permission, second facteur non vérifié pour la session | redirection vers `/admin/verification` (ou `/admin/securite` s'il n'est pas encore activé) |
+
+Le premier contrôle (session) peut être fait plus tôt, dans le fichier de redirection global de Next.js (nommé `proxy.ts` dans cette version : vérifier dans `apps/web/node_modules/next/dist/docs/` avant de coder). Les contrôles qui demandent l'API restent dans les `layout.tsx`.
+
+## Afficher un bouton ou non
+Deux sources, toujours fournies par l'API, jamais recalculées par le front :
+1. **`allowed_actions`** renvoyé avec la ressource, quand il existe : c'est la seule référence pour les boutons d'action sur cette ressource (il tient compte du statut, des délais, de la permission et de la suspension de l'organisation). Ressources qui le renvoient aujourd'hui : demande d'intervention, proposition, affectation, devis, équipement, entrée d'historique, dossier technicien et ses justificatifs, couverture du technicien.
+2. Sinon, les **permissions** de l'organisation active (`GET /v1/me/organizations`) pour les boutons de création ou d'administration (« Nouvelle demande » avec `request.create`, « Inviter un membre » avec `organization.manage_members`…), et les permissions **plateforme** dans `/admin`.
+
+Un bouton sans droit est **masqué**, pas grisé, sauf quand l'utilisateur doit comprendre pourquoi il ne peut pas agir (par exemple « Accepter » une proposition alors que le technicien est hors ligne) : dans ce cas, bouton désactivé et phrase d'explication.
+
+Après une action refusée par l'API (droit retiré entre-temps, délai dépassé), la page affiche le message d'erreur de l'API (champ `detail`) et se recharge pour montrer l'état à jour.
+
+## Navigation
+- **En-tête commun** : logo (retour à l'accueil de l'espace), cloche des notifications (`GET /v1/me/notifications/unread-count`), menu du compte (profil, changer d'espace si plusieurs organisations, administration si permission plateforme, déconnexion).
+- **Menu de l'espace restaurateur** : Demandes, Équipements, Établissements, Organisation.
+- **Menu de l'espace technicien** : Propositions, Affectations, Mon dossier, Compétences et zone, Disponibilités ; interrupteur « En ligne / Hors ligne » visible en permanence.
+- **Menu de l'administration** : seulement les rubriques dont l'utilisateur a la permission.
+- Page d'accueil après connexion : `/demandes` (restaurateur), `/technicien/propositions` (technicien accepté) ou `/technicien/dossier` (dossier en cours), `/admin` (utilisateur sans organisation mais avec permission plateforme).
+
+## Points à valider
+1. Adresses de l'espace restaurateur **sans préfixe** (`/demandes`) plutôt que `/restaurateur/demandes` : déjà imposé par les liens des notifications ; à confirmer.
+2. Un même compte peut-il être à la fois restaurateur et technicien ? L'API le permet ; le sélecteur d'espace le gère, mais le produit peut vouloir l'interdire.
+3. Ton de l'interface : vouvoiement ou tutoiement (`kitchn-design`, à définir). Les textes de cette documentation utilisent le vouvoiement provisoirement.

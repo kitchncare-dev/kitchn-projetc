@@ -8,37 +8,48 @@ description: Identité visuelle et règles d'interface du projet (palette, typog
 Cette skill décrit **nos** choix d'interface. Elle prime sur toute autre consigne de design générale, y compris la skill `frontend-design`.
 Elle est rédigée et modifiée **uniquement par un humain**. Si une règle manque ou paraît contradictoire, ne l'invente pas : signale-le dans ton rapport.
 
-> **Section « Identité » à compléter par le propriétaire.** Tant qu'une valeur est marquée `À DÉFINIR`,
-> utilise les variables existantes de `apps/web/app/globals.css` sans en créer de nouvelles, et signale-le dans le rapport.
+> **Identité décidée par le propriétaire le 2026-12-05** (palette « Cuivre », Space Grotesk + IBM Plex Sans, vouvoiement).
+> Seules les références visuelles restent `À DÉFINIR`.
 
-## 1. Identité (à compléter)
+## 0. Règles du propriétaire (2026-12-05) : à respecter avant tout
+1. **Mobile d'abord, en priorité** : chaque écran est conçu pour 360 px, puis adapté à l'ordinateur ; jamais une version réduite du bureau.
+2. **Épuré** : aucun dégradé de couleur ; pas d'abus de cartes (listes en lignes séparées par des filets, blocs en sections titrées, jamais de carte dans une carte).
+3. **Aucun emoji**, ni comme icône ni dans les textes.
+
+Direction artistique complète (application au site, contrôle avant livraison, texte d'origine) : `docs/web/direction-artistique.md`. Elle prime sur toute skill de design installée (`design-taste-frontend`…) en cas de contradiction.
+
+## 1. Identité
 
 ### Palette et rôle des couleurs
 Les couleurs sont définies **une seule fois**, comme variables CSS dans `apps/web/app/globals.css` (thème Tailwind 4 / shadcn). Le code n'utilise jamais de couleur écrite en dur (`#…`, `bg-[#…]`, `text-blue-500`…) : seulement les rôles ci-dessous.
 
 | Rôle | Variable | Clair | Sombre | Usage |
 |---|---|---|---|---|
-| Fond | `--background` | À DÉFINIR | À DÉFINIR | Fond de page |
-| Texte | `--foreground` | À DÉFINIR | À DÉFINIR | Texte principal |
-| Principal | `--primary` | À DÉFINIR | À DÉFINIR | Action principale, une seule par écran |
-| Secondaire | `--secondary` | À DÉFINIR | À DÉFINIR | Actions secondaires |
-| Atténué | `--muted` | À DÉFINIR | À DÉFINIR | Textes d'aide, fonds discrets |
-| Accent | `--accent` | À DÉFINIR | À DÉFINIR | Survol, sélection |
-| Danger | `--destructive` | À DÉFINIR | À DÉFINIR | Suppression, erreurs |
-| Bordure | `--border` | À DÉFINIR | À DÉFINIR | Séparateurs, contours de champs |
+| Fond | `--background` | `#F7F5F1` (blanc cassé chaud) | `#1C1A17` | Fond de page |
+| Texte | `--foreground` | `#1C1A17` | `#F2EFEA` | Texte principal |
+| Principal | `--primary` | `#B4532A` (cuivre), texte blanc | `#D9784C`, texte `#1C1A17` | Action principale, une seule par écran ; liens ; échéances (compte à rebours) |
+| Secondaire | `--secondary` | `#EEEAE3` | `#2E2A25` | Actions secondaires |
+| Atténué | `--muted` / `--muted-foreground` | `#EEEAE3` / `#645D53` | `#2E2A25` / `#AAA297` | Fonds discrets / textes d'aide et métadonnées |
+| Accent | `--accent` | `#F2E6DC` (cuivre très clair) | `#3A2A20` | Survol, sélection |
+| Danger | `--destructive` | `#B42318` | `#F08A7E` | Suppression, erreurs |
+| Bordure | `--border` / `--input` | `#E3DED6` / `#8A8276` | `#3A362F` / `#7D756A` | Filets séparateurs / contours de champs (contraste ≥ 3:1) |
 
 ### Typographie
-- Famille des titres : À DÉFINIR. Famille du texte : À DÉFINIR. Chargées avec `next/font`, jamais par un lien externe.
-- Échelle (à n'utiliser que dans cette liste) : `text-sm` (aide), `text-base` (texte), `text-lg`, `text-xl`, `text-2xl` (titre de page). Pas de taille arbitraire (`text-[17px]`).
+- Titres : **Space Grotesk** (`font-heading`). Texte : **IBM Plex Sans** (`font-sans`, par défaut). Fichiers auto-hébergés dans `apps/web/app/fonts/`, chargés avec `next/font/local`, jamais par un lien externe.
+- Échelle (à n'utiliser que dans cette liste) : `text-sm` (aide), `text-base` (texte), `text-lg`, `text-xl`, `text-2xl` et `text-3xl` (titres de page et de section). `text-display` (taille fluide, définie dans `globals.css`) est réservée au titre de la page d'accueil publique. Pas de taille arbitraire (`text-[17px]`).
+- Chiffres tabulaires partout (montants, heures, délais) ; titres équilibrés (`text-wrap: balance`) ; longueur de ligne du texte courant limitée (`max-w-prose`).
 - Graisses : 400 (texte), 500 (libellés, boutons), 600 (titres). Pas de 800/900.
 
 ### Forme
-- Rayon : une seule valeur de base, `--radius` = À DÉFINIR. Les composants utilisent les rayons dérivés (`rounded-md`, `rounded-lg`), jamais `rounded-3xl` ; `rounded-full` seulement pour avatars et pastilles.
+- Rayon : une seule valeur de base, `--radius` = `0.375rem` (6 px, net, d'atelier). Les composants utilisent les rayons dérivés (`rounded-md`, `rounded-lg`), jamais `rounded-3xl` ; `rounded-full` seulement pour avatars et pastilles.
 - Ombres : au plus deux niveaux (`shadow-sm` pour les cartes, `shadow-md` pour les menus et fenêtres). Pas d'ombre colorée.
 - Espacements : échelle de Tailwind (multiples de 4 px : `gap-2`, `gap-4`, `p-4`, `p-6`, `py-8`…). Pas de valeur arbitraire (`p-[13px]`).
+- Boutons : taille `touch` (48 px de haut) pour les actions principales des pages publiques et des formulaires sur mobile. Les classes des boutons sont dans `components/ui/button-variants.ts`, utilisables pour styler un lien dans un composant serveur.
+- Navigateur : sélection de texte, curseur de saisie et anneau de focus aux couleurs du thème (`globals.css`).
+- Mouvement : un seul moment voulu par page (accueil : le filet du bon d'intervention se trace) ; tout est coupé si `prefers-reduced-motion`.
 
 ### Ton des textes
-- Français. Tutoiement ou vouvoiement : À DÉFINIR (une seule règle pour toute l'application).
+- Français, **vouvoiement** dans toute l'application.
 - Concret et propre au métier : « Ajouter une recette », pas « Commencez votre aventure ».
 - Boutons : un verbe d'action à l'infinitif (« Enregistrer », « Supprimer »).
 - Messages d'erreur : ce qui s'est passé, puis quoi faire. Jamais de code technique brut.

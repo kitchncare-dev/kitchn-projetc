@@ -63,10 +63,10 @@ Tables `service_requests`, `service_request_attachments`, `service_request_statu
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Nouvelle demande (établissement, équipement, urgence, date, description, photos) | espace `(restaurateur)`, à définir | à faire |
-| Barème des frais de déplacement (back-office) | espace administration, à définir | à faire |
-| Liste des demandes (filtres) | idem | à faire |
-| Détail d'une demande (historique, annulation) | `/demandes/{id}` (lien des notifications) | à faire |
+| Nouvelle demande (établissement, équipement, urgence, date, description, photos) | `/demandes/nouvelle` (R02, `../web/pages-restaurateur.md`) | à faire |
+| Barème des frais de déplacement (back-office) | `/admin/tarifs` (A40, `../web/pages-admin.md`) | à faire |
+| Liste des demandes (filtres) | `/demandes` (R01) | à faire |
+| Détail d'une demande (historique, annulation) | `/demandes/{id}` (R03 ; lien des notifications) | à faire |
 
 ## Critères d'acceptation
 - [x] Brouillon sur un équipement de l'établissement ; équipement d'un autre établissement, archivé ou d'une autre organisation refusé.

@@ -75,10 +75,10 @@ Tables `libraries`, `equipment`, `equipment_events`, `files`, `equipment_documen
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Bibliothèques d'un site, liste et recherche d'équipements | espace `(restaurateur)`, à définir | à faire |
-| Ajout d'un équipement (suggestions de type et de marque, « Autre », quantité) | idem | à faire |
-| Fiche d'un équipement (modification, photos et documents, historique, déplacement, archivage) | idem | à faire |
-| Droits des membres (délégation de la gestion des équipements) | idem | à faire |
+| Bibliothèques d'un site, liste et recherche d'équipements | `/equipements`, `/etablissements/{id}` (R10, R21, `../web/pages-restaurateur.md`) | à faire |
+| Ajout d'un équipement (suggestions de type et de marque, « Autre », quantité) | `/equipements/nouveau` (R11) | à faire |
+| Fiche d'un équipement (modification, photos et documents, historique, déplacement, archivage) | `/equipements/{id}` (R12) | à faire |
+| Droits des membres (délégation de la gestion des équipements) | `/organisation` (R30) | à faire |
 
 ## Critères d'acceptation
 - [x] Bibliothèques par établissement, noms uniques ; création réservée aux propriétaires.

@@ -49,10 +49,10 @@ Extension `postgis` ; colonnes `establishments.location`, `establishments.geocod
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Compétences (arbre Chaud / Froid, types) | espace `(technicien)`, à définir | à faire |
-| Zone (adresse, rayon, départements ; carte à décider) | espace `(technicien)`, à définir | à faire |
-| Disponibilité, horaires, absences | espace `(technicien)`, à définir | à faire |
-| Couverture d'un technicien (lecture) | espace `(admin)`, à définir | à faire |
+| Compétences (arbre Chaud / Froid, types) | `/technicien/competences` (T03, `../web/pages-technicien.md`) | à faire |
+| Zone (adresse, rayon, départements ; carte à décider) | `/technicien/zone` (T04) | à faire |
+| Disponibilité, horaires, absences | `/technicien/disponibilites` (T05) | à faire |
+| Couverture d'un technicien (lecture) | `/admin/techniciens/{id}` (A21, `../web/pages-admin.md`) | à faire |
 
 ## Critères d'acceptation
 - [x] Compétences par catégorie ou par type, validées contre le catalogue, remplacement sans suppression.

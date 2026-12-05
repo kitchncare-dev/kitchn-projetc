@@ -69,8 +69,8 @@ Colonne `organizations.technician_structure` ; tables `technician_profiles`, `te
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Inscription technicien, dossier, justificatifs, soumission | espace `(technicien)`, à définir | à faire |
-| Instruction des dossiers (liste, dossier, décisions, justificatifs) | espace `(admin)`, à définir | à faire |
+| Inscription technicien, dossier, justificatifs, soumission | `/technicien/inscription`, `/technicien/dossier` (T01, T02, `../web/pages-technicien.md`) | à faire |
+| Instruction des dossiers (liste, dossier, décisions, justificatifs) | `/admin/techniciens`, `/admin/justificatifs` (A20 à A22, `../web/pages-admin.md`) | à faire |
 
 ## Critères d'acceptation
 - [x] Inscription en indépendant : SIRET obligatoire et contrôlé, organisation d'un seul membre, dossier en brouillon.

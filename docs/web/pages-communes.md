@@ -1,0 +1,112 @@
+# Pages publiques et communes
+
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05. Les autres pages sont **à faire**.
+Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
+
+## Pages publiques (sans session)
+
+### P01 `/` : accueil
+- **But** : expliquer en deux phrases ce que fait la plateforme et mener à la connexion ou à l'inscription. Connecté : redirection vers l'accueil de son espace.
+- **Fonctionnalités** : aucune (page d'entrée).
+- **Statut** : faite (`apps/web/app/page.tsx`), page statique. Reste : redirection d'un utilisateur connecté vers son espace (quand les espaces seront codés).
+- **Contenu** : titre, phrase d'explication, deux boutons ; un « bon d'intervention » d'exemple (signalé comme fictif) qui montre les étapes réelles d'une demande (F13 à F15) ; ce que le restaurateur sait avant et pendant l'intervention ; une bande pour les techniciens. Chaque affirmation correspond à une règle des fiches F09 à F15 : la modifier si une règle change.
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Se connecter (en-tête, ouverture, pied de page) | toujours | lien | `/connexion` |
+| Créer un compte | toujours | lien | `/inscription` |
+| Proposer mes services (bande des techniciens) | toujours | lien | `/inscription` |
+
+### P02 `/connexion` : connexion (F02, F06)
+- **Champs** : adresse e-mail, mot de passe (bouton « Afficher le mot de passe »).
+- **Statut** : faite (`apps/web/app/(public)/connexion/`) : action serveur `login`, client de l'API côté serveur `lib/api/server.ts`, cookies `lib/session/cookies.ts`.
+- **Cookies** (ADR 0004) : `kitchn_access` (durée `expires_in` renvoyée par l'API) et `kitchn_refresh` (30 jours), `HttpOnly`, `Secure`, `SameSite=Lax`, chemin `/`. Le renouvellement (`POST /v1/auth/refresh`) reste à faire avec le client authentifié.
+- **Adresse de retour** : `suite` n'est suivie que si c'est un chemin du site (`lib/safe-redirect.ts` : pas d'autre origine, pas de `//`). Sans `suite`, retour à `/` tant que les accueils des espaces ne sont pas codés.
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Se connecter | toujours | `POST /v1/auth/login` ; jetons posés en cookies `HttpOnly` par Next.js | adresse `suite` si présente, sinon accueil de l'espace (`espaces.md`) |
+| Mot de passe oublié | toujours | lien | `/mot-de-passe-oublie` |
+| Créer un compte | toujours | lien | `/inscription` |
+
+Erreurs (message au-dessus du formulaire, annoncé aux lecteurs d'écran, adresse saisie conservée) :
+
+| Cas | Réponse de l'API | Message |
+|---|---|---|
+| Champ vide | (pas d'appel) | « Saisissez votre adresse e-mail et votre mot de passe. » |
+| Identifiants invalides | 401 `invalid_credentials`, 422 | « Adresse e-mail ou mot de passe incorrect. Vérifiez votre saisie ou réinitialisez votre mot de passe. » |
+| Compte suspendu | `account_suspended` | « Ce compte est suspendu : la connexion n'est pas possible pour le moment. » |
+| Trop de tentatives | 429 | « Trop de tentatives pour ce compte. Patientez quelques minutes, puis réessayez. » |
+| API injoignable ou autre erreur | réseau, 5xx | « Le service ne répond pas pour le moment. Réessayez dans quelques instants. » |
+
+### P03 `/inscription` : création de compte (F02)
+- **Données** : `GET /v1/legal-documents/current` (CGU et politique de confidentialité à accepter).
+- **Champs** : prénom, nom, adresse e-mail, mot de passe, acceptation des documents légaux.
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Créer mon compte | documents cochés | `POST /v1/auth/register`, puis connexion | `/bienvenue` ; e-mail de vérification envoyé |
+
+### P04 `/mot-de-passe-oublie` (F02)
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Recevoir un lien | toujours | `POST /v1/auth/password-reset/request` | même message que l'adresse existe ou non |
+
+### P05 `/reset-password?token=…` : nouveau mot de passe (F02 ; adresse fixée par l'e-mail de l'API)
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Enregistrer le mot de passe | jeton présent | `POST /v1/auth/password-reset/confirm` | `/connexion` avec confirmation (toutes les sessions sont fermées) |
+
+### P06 `/verify-email?token=…` : vérification de l'adresse (F02, F12 ; adresse fixée par l'e-mail de l'API)
+- Appelle `POST /v1/auth/email-verification/confirm` à l'ouverture ; affiche le succès ou le lien expiré.
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Renvoyer un lien | lien expiré et utilisateur connecté | `POST /v1/auth/email-verification/request` | message « lien envoyé » |
+
+## Pages communes (connecté)
+
+### P10 `/bienvenue` : premiers pas (F02, F04, F10)
+Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des documents légaux à accepter.
+- **Données** : `GET /v1/me` (`pending_legal_document_ids`), `GET /v1/legal-documents/current`, `GET /v1/me/invitations`.
+- **Étapes** : (1) accepter les nouveaux documents légaux s'il y en a ; (2) invitations en attente ; (3) choix du profil.
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Accepter | documents à accepter | `POST /v1/me/legal-acceptances` | étape suivante, ou retour à l'adresse demandée |
+| Rejoindre (par invitation) | invitation en attente | `POST /v1/invitations/{id}/accept` | l'organisation devient active ; accueil de son espace |
+| Refuser (par invitation) | invitation en attente | `POST /v1/invitations/{id}/decline` | invitation retirée de la liste |
+| Je suis restaurateur | aucune organisation | formulaire : raison sociale (obligatoire), nom commercial, SIRET, adresse ; `POST /v1/organizations` (type `CUSTOMER`) | `/etablissements/nouveau` (premier établissement) |
+| Je suis technicien | aucun profil technicien | lien | `/technicien/inscription` |
+
+### P11 `/choisir-un-espace` : sélecteur d'organisation (F04)
+- **Données** : `GET /v1/me/organizations` (nom, type, rôle, statut).
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Ouvrir (par organisation) | toujours | action serveur : cookie `kitchn_org` | accueil de l'espace correspondant, ou adresse `suite` |
+| Administration | permissions plateforme | lien | `/admin` |
+
+### P12 `/compte` : mon compte (F02, F06)
+- **Données** : `GET /v1/me`, `GET /v1/auth/sessions`, `GET /v1/auth/mfa` (si permission plateforme).
+- **Sections** : profil, adresse e-mail, mot de passe, appareils connectés, second facteur (administration).
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Enregistrer (profil : prénom, nom, téléphone) | toujours | `PATCH /v1/me` | confirmation |
+| Renvoyer l'e-mail de vérification | adresse non vérifiée | `POST /v1/auth/email-verification/request` | message « lien envoyé » |
+| Changer le mot de passe | toujours | `POST /v1/me/password` | confirmation |
+| Déconnecter (par appareil) | session autre que l'actuelle | `DELETE /v1/auth/sessions/{id}` | ligne retirée |
+| Déconnecter tous les appareils | toujours | `POST /v1/auth/logout-all` | `/connexion` |
+| Se déconnecter | toujours (aussi dans le menu du compte) | `POST /v1/auth/logout`, cookies effacés | `/connexion` |
+
+### P13 `/notifications` : centre de notifications (F12)
+- **Données** : `GET /v1/me/notifications` (paginé), compteur `GET /v1/me/notifications/unread-count` dans la cloche de l'en-tête (toutes les pages connectées).
+- Chaque notification porte un `link` : le clic ouvre la page (`/demandes/{id}`, `/technicien/propositions/{id}`, `/technicien/affectations/{id}`) et la marque lue.
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| (clic sur une notification) | toujours | `POST /v1/me/notifications/{id}/read` | page du lien |
+| Tout marquer comme lu | notifications non lues | `POST /v1/me/notifications/read-all` | compteur à zéro |
+
+Prévu : préférences par canal (`/compte/notifications`, routes `GET` / `PUT /v1/me/notification-preferences`, API à faire).
