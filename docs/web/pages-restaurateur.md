@@ -1,12 +1,24 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R01 (liste des demandes), avec l'en-tête de l'espace (« Se déconnecter ») et le bandeau « Adresse e-mail non vérifiée » (2026-12-05). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil) et R01 (liste des demandes), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05). R02 `/demandes/nouvelle`, R10 `/equipements`, P12 `/compte` et P13 `/notifications` affichent pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : les liens existent déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
+
+## Navigation de l'espace (faite)
+- **En haut** : à gauche, le profil (initiales, organisation, nom ; menu avec l'adresse e-mail, « Mon compte » et « Se déconnecter », fermé par Échap ou clic en dehors) ; à droite, la cloche vers `/notifications` avec le nombre de non-lues (`GET /v1/me/notifications/unread-count`, absent si l'API ne répond pas).
+- **En bas sur téléphone** (dans l'en-tête à partir de `md`) : Accueil, Demandes, Équipements ; la rubrique ouverte est marquée (`aria-current`).
+- Code : `app/(restaurateur)/layout.tsx`, `components/customer/`.
+
+## Accueil
+
+### R00 `/accueil` : accueil de l'espace
+- **Statut** : faite (`apps/web/app/(restaurateur)/accueil/`). `/` et la connexion y mènent un restaurateur.
+- **Affiche** : date du jour, « Bonjour, {prénom} », « Un équipement en panne ? » et le bouton « Demander une intervention » (permission `request.create` ; sinon une phrase explique qu'il faut demander ce droit).
+- **Non fait** : carte « devis à valider » : aucune route de l'API ne liste les devis en attente d'une organisation (à prévoir côté API, par exemple `GET /v1/organizations/{org}/quotes?awaiting_decision=true`).
 
 ## Demandes d'intervention
 
-### R01 `/demandes` : liste des demandes (F13) — accueil de l'espace
+### R01 `/demandes` : liste des demandes (F13)
 - **Statut** : faite (`apps/web/app/(restaurateur)/demandes/`), en lecture seule. Filtre par statut (`?statut=`), 20 demandes par page (`?page=`), du plus récent au plus ancien ; mention « Décision attendue » quand `allowed_actions` contient `accept_price_increase`. États : squelette, liste vide (avec ou sans filtre), rôle sans `request.read`, erreur « Page indisponible » (`app/error.tsx`).
 - **Non fait** : « Nouvelle demande » (R02) et le clic sur une ligne (R03), masqués tant que ces pages n'existent pas ; filtres urgence, établissement, équipement et date.
 - **Données** : `GET /v1/organizations/{org}/service-requests` (filtres : statut, urgence, établissement, équipement, date de création ; paginé).
