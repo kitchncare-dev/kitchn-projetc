@@ -1,6 +1,13 @@
 # Espaces du front : restaurateur, technicien, administration
 
-- **Statut** : proposition, à valider par le propriétaire (2026-12-05). Rien n'est encore codé dans `apps/web`.
+- **Statut** : proposition, à valider par le propriétaire (2026-12-05). **Codé** : `proxy.ts`, contexte de session (`lib/session/context.ts`), en-tête d'espace avec « Se déconnecter » (`components/site/space-header.tsx`) et espace technicien (`app/technicien/layout.tsx`). Le reste est à faire.
+
+## Session et renouvellement (codé)
+- `proxy.ts` (nom de l'ancien `middleware` dans cette version de Next.js) s'applique à `/` et à `/technicien/...`, **sauf aux préchargements de liens** : l'API révoque toute la session si un même refresh token est présenté deux fois, et des préchargements simultanés le feraient.
+- Jeton d'accès expiré (10 min) mais refresh token présent : `POST /v1/auth/refresh`, nouveaux cookies posés sur la réponse et transmis à la page dans la requête. Les pages et `layout.tsx` ne peuvent pas réécrire les cookies ; elles lisent seulement.
+- Refresh refusé : les deux cookies sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
+- `/` avec session : `GET /v1/me/organizations` ; une organisation `TECHNICIAN` mène à `/technicien/dossier`. Les autres cas restent sur l'accueil public tant que leurs pages n'existent pas (`shortcut` dans `proxy.ts`).
+- « Se déconnecter » : action serveur, `POST /v1/auth/logout`, cookies effacés, retour à `/`.
 - **S'appuie sur** : `../architecture/decisions/0004-authentification-sessions.md` (BFF, cookies `HttpOnly`), `../architecture/securite.md` (rôles et permissions).
 
 ## Principe

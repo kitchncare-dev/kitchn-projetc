@@ -3,7 +3,12 @@
  * jamais une autre origine (pas de redirection ouverte).
  */
 export function safeNextPath(value: unknown, fallback = "/"): string {
-  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return fallback;
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//")
+  )
+    return fallback;
   if (value.includes("\\")) return fallback;
   try {
     const base = "https://kitchn.invalid";

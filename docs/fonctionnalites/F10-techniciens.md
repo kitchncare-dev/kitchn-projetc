@@ -1,6 +1,6 @@
 # F10 : Inscription et validation des techniciens
 
-- **Statut** : faite pour les **indépendants** (API ; écran d'inscription fait, `/inscription/technicien` ; dossier et administration à faire). Sociétés de réparation et leurs techniciens : modèle prêt, à faire.
+- **Statut** : faite pour les **indépendants** (API ; écrans d'inscription et du dossier faits, `/inscription/technicien` et `/technicien/dossier` ; administration à faire). Sociétés de réparation et leurs techniciens : modèle prêt, à faire.
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-03)
 - **Dépend de** : F04 (organisations), F05 (audit), F06 (back-office), F08 (stockage des fichiers, ADR 0008)
 - **Utilisée par / prévue pour** : F11 (compétences, zones, disponibilité : faite, `F11-competences-zones-disponibilites.md`), F14 (seuls les techniciens acceptés reçoivent des demandes), F16 (interventions), F23 (avis)
@@ -70,7 +70,8 @@ Colonne `organizations.technician_structure` ; tables `technician_profiles`, `te
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
 | Inscription d'un nouveau technicien (compte, entreprise, justificatifs, envoi du dossier) | `/inscription/technicien` (P03, `../web/pages-communes.md`) | faite : chargement (squelette des documents légaux, boutons en attente), erreurs par champ et par pièce, reprise après échec partiel, succès « Votre dossier est envoyé » |
-| Devenir technicien depuis un compte existant, reprise du dossier | `/technicien/inscription`, `/technicien/dossier` (T01, T02, `../web/pages-technicien.md`) | à faire |
+| Mon dossier : état, justificatifs (dépôt, retrait, renouvellement), envoi | `/technicien/dossier` (T02, `../web/pages-technicien.md`) | faite : squelette, erreur avec « Réessayer », pièces manquantes, succès (page relue après chaque action) ; modification des informations et téléchargement à faire |
+| Devenir technicien depuis un compte existant | `/technicien/inscription` (T01) | à faire |
 | Instruction des dossiers (liste, dossier, décisions, justificatifs) | `/admin/techniciens`, `/admin/justificatifs` (A20 à A22, `../web/pages-admin.md`) | à faire |
 
 ## Critères d'acceptation

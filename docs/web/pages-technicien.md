@@ -1,7 +1,7 @@
 # Espace technicien
 
 Organisation active de type `TECHNICIAN` (`espaces.md`). Adresses sous `/technicien`.
-Toutes les pages sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : T02 (dossier), avec l'en-tête de l'espace (« Se déconnecter ») et le bandeau « Adresse e-mail non vérifiée » (2026-12-05). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Tant que le dossier n'est pas **accepté**, seules les pages T01 à T05 sont ouvertes ; un bandeau rappelle l'état du dossier et ce qu'il reste à faire (`missing_requirements`).
 
 ## Inscription et dossier
@@ -17,7 +17,10 @@ Pour un compte **existant** sans profil technicien (lien depuis `/bienvenue`). U
 Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`siret_taken`), profil déjà existant.
 
 ### T02 `/technicien/dossier` : mon dossier (F10)
-- Le premier dépôt des justificatifs et l'envoi du dossier sont déjà possibles à la fin de `/inscription/technicien` (P03) ; cette page reste nécessaire pour reprendre un dossier plus tard.
+- **Statut** : faite (`apps/web/app/technicien/dossier/`), **accueil de l'espace** tant que les propositions (T10) n'existent pas (`/technicien` y redirige). Le premier dépôt peut aussi se faire à la fin de `/inscription/technicien` (P03), dont l'écran final mène ici (« Voir mon dossier »).
+- **Écran** : état du dossier (titre et explication par statut, date d'envoi, message de l'administration s'il y en a un) ; pièces exigées puis facultatives : fichiers déposés avec leur état (en attente, accepté, accepté mais expire bientôt, refusé avec motif, expiré, date d'expiration), formulaire de dépôt pour une pièce absente, refusée, expirée ou qui expire bientôt (si `upload_document`) ; « Envoyer mon dossier » après les pièces ; « Votre entreprise » en lecture.
+- **États** : squelette pendant le chargement ; erreur « Page indisponible » avec « Réessayer » (`app/technicien/error.tsx`) ; après chaque dépôt, retrait ou envoi, la page est relue depuis l'API.
+- **Non fait** : « Enregistrer » (modification des informations, `PATCH`) et « Télécharger » ; étapes graphiques du statut.
 - **Données** : `GET /v1/me/technician-profile` (statut, motifs, `missing_requirements`, `allowed_actions`, justificatifs avec leurs propres `allowed_actions`), `GET /v1/technician-document-types` (justificatifs exigés ou facultatifs).
 - **Affiche** : étapes (brouillon → envoyé → en instruction → accepté), motif d'une demande de complément ou d'un refus, liste des justificatifs exigés avec leur état (en attente, accepté, refusé, expiré, date d'expiration).
 

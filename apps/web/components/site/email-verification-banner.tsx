@@ -1,30 +1,12 @@
 import { MailWarning } from "lucide-react";
 
-import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
-import { readAccessToken } from "@/lib/session/cookies";
-
 import { ResendVerification } from "./resend-verification";
 
 /**
- * Bandeau « Adresse non vérifiée » (F02, F12), pour la personne connectée dont l'adresse n'est pas confirmée.
- * À placer dans un <Suspense fallback={null}> (lecture des cookies). En rendu serveur, les cookies ne peuvent
- * pas être réécrits : sans jeton d'accès valable, ou si l'API ne répond pas, rien n'est affiché.
- * À monter dans chaque espace connecté (docs/web/espaces.md), jamais sur l'accueil public.
+ * Bandeau « Adresse e-mail non vérifiée » (F02, F12), sous l'en-tête de chaque espace connecté (docs/web/espaces.md),
+ * jamais sur l'accueil public. L'espace le monte avec le contexte de session, si `email_verified` est faux.
  */
-export async function EmailVerificationBanner() {
-  const accessToken = await readAccessToken();
-  if (!accessToken) return null;
-  let me: { email?: string; email_verified?: boolean };
-  try {
-    const response = await apiFetch("/v1/me", { accessToken });
-    if (!response.ok) return null;
-    me = (await response.json()) as typeof me;
-  } catch (error) {
-    if (error instanceof ApiUnavailableError) return null;
-    throw error;
-  }
-  if (me.email_verified !== false) return null;
-
+export function EmailVerificationBanner({ email }: { email: string }) {
   return (
     <section
       aria-labelledby="adresse-non-verifiee"
@@ -42,8 +24,8 @@ export async function EmailVerificationBanner() {
             </h2>
             <p className="mt-1 max-w-prose text-sm text-muted-foreground">
               Ouvrez le lien envoyé à{" "}
-              <span className="font-medium text-foreground">{me.email}</span>{" "}
-              pour la confirmer. Lien introuvable ou expiré&nbsp;? Demandez-en un
+              <span className="font-medium text-foreground">{email}</span> pour
+              la confirmer. Lien introuvable ou expiré&nbsp;? Demandez-en un
               nouveau.
             </p>
           </div>

@@ -6,7 +6,7 @@ Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie 
 ## Pages publiques (sans session)
 
 ### P01 `/` : accueil
-- **But** : expliquer en deux phrases ce que fait la plateforme et mener à la connexion ou à l'inscription. Connecté : redirection vers l'accueil de son espace.
+- **But** : expliquer en deux phrases ce que fait la plateforme et mener à la connexion ou à l'inscription. Connecté : redirection vers l'accueil de son espace, par `proxy.ts` (**fait** pour l'espace technicien, vers `/technicien/dossier` ; un restaurateur ou un compte sans organisation reste sur l'accueil public tant que `/demandes` et `/bienvenue` n'existent pas). Sans session, aucun appel à l'API : la page reste statique.
 - **Fonctionnalités** : aucune (page d'entrée).
 - **Statut** : faite (`apps/web/app/page.tsx`), page statique. Reste : redirection d'un utilisateur connecté vers son espace (quand les espaces seront codés).
 - **Contenu** : titre, phrase d'explication, deux boutons ; un « bon d'intervention » d'exemple (signalé comme fictif) qui montre les étapes réelles d'une demande (F13 à F15) ; ce que le restaurateur sait avant et pendant l'intervention ; une bande pour les techniciens. Chaque affirmation correspond à une règle des fiches F09 à F15 : la modifier si une règle change.
@@ -84,7 +84,7 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 | Envoyer mon dossier | étape 3 | `POST /v1/me/technician-profile/submit` | « Votre dossier est envoyé » (vérification par l'administration, lien de vérification de l'adresse e-mail) ; si `incomplete_profile` : liste des pièces manquantes (libellés des types, jamais de code), chaque ligne concernée signalée ; la liste se met à jour à chaque dépôt |
 
 - **Erreurs** : `email_taken` (étape 1), `invalid_siret` et `siret_taken` (sous le SIRET), `file_too_large`, `unsupported_file_type`, `expiry_date_required`, `document_expired` (sous la pièce), `document_locked` (au retrait). L'écran ne promet aucun e-mail sur la décision de l'administration : cette notification n'existe pas encore (F12).
-- **À prévoir** : reprendre plus tard un dossier non envoyé se fait depuis `/technicien/dossier` (T02), **à faire** ; tant que T02 n'existe pas, un technicien qui quitte l'étape 3 ne peut pas y revenir depuis l'interface.
+- **Reprise** : un dossier non envoyé se reprend depuis `/technicien/dossier` (T02, **faite**) : après connexion, l'accueil y mène.
 
 ### P04 `/mot-de-passe-oublie` (F02)
 - **Statut** : faite (`apps/web/app/(public)/mot-de-passe-oublie/`), page statique. Lien « Mot de passe oublié » depuis P02.
@@ -121,7 +121,7 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 - **Statut** : fait (`apps/web/components/site/email-verification-banner.tsx`), composant serveur à placer dans un `<Suspense fallback={null}>`.
 - **Affiché si** : session ouverte et `GET /v1/me` renvoie `email_verified: false`. Sans jeton d'accès valable, ou si l'API ne répond pas, rien n'est affiché (un rendu serveur ne peut pas renouveler la session).
 - **Contenu** : adresse concernée, bouton « Renvoyer le lien » (même action et mêmes messages que P06).
-- **Où** : uniquement dans les espaces connectés, sous leur en-tête (`espaces.md`) ; jamais sur l'accueil public `/`, qui redirige une personne connectée vers son espace (P01). Pas encore monté : aucun espace n'existe.
+- **Où** : uniquement dans les espaces connectés, sous leur en-tête (`espaces.md`) ; jamais sur l'accueil public `/`, qui redirige une personne connectée vers son espace (P01). Monté dans l'espace technicien.
 
 ## Pages communes (connecté)
 

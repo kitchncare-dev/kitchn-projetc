@@ -62,10 +62,19 @@ const emptyValues: TechnicianValues = {
 type Errors = SignupState["fieldErrors"];
 
 const fieldsOfStep = (step: TechnicianStep) =>
-  (Object.keys(STEP_OF_FIELD) as TechnicianField[]).filter((field) => STEP_OF_FIELD[field] === step);
+  (Object.keys(STEP_OF_FIELD) as TechnicianField[]).filter(
+    (field) => STEP_OF_FIELD[field] === step,
+  );
 
-export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode }) {
-  const [state, formAction, pending] = useActionState(signupTechnician, initialState);
+export function TechnicianSignupForm({
+  legalConsent,
+}: {
+  legalConsent: ReactNode;
+}) {
+  const [state, formAction, pending] = useActionState(
+    signupTechnician,
+    initialState,
+  );
   const [step, setStep] = useState<TechnicianStep>(1);
   const [values, setValues] = useState<TechnicianValues>(emptyValues);
   const [showPassword, setShowPassword] = useState(false);
@@ -89,13 +98,18 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
       firstRender.current = false;
       return;
     }
-    const target = state.status === "error" && state.message ? messageRef.current : headingRef.current;
+    const target =
+      state.status === "error" && state.message
+        ? messageRef.current
+        : headingRef.current;
     target?.focus();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step, state]);
 
   if (state.status === "profile_created") {
-    return <DocumentsStep email={state.email} documentTypes={state.documentTypes} />;
+    return (
+      <DocumentsStep email={state.email} documentTypes={state.documentTypes} />
+    );
   }
 
   // Une erreur affichée est revérifiée à chaque frappe : elle disparaît dès que la saisie est correcte.
@@ -128,8 +142,11 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
     const found: Errors = {};
     for (const field of fieldsOfStep(target)) {
       if (field === "accepted_legal_document_ids") {
-        const consent = formRef.current?.querySelector<HTMLInputElement>('input[name="legal_consent"]');
-        if (consent && !consent.checked) found[field] = FIELD_MESSAGES.accepted_legal_document_ids;
+        const consent = formRef.current?.querySelector<HTMLInputElement>(
+          'input[name="legal_consent"]',
+        );
+        if (consent && !consent.checked)
+          found[field] = FIELD_MESSAGES.accepted_legal_document_ids;
         continue;
       }
       if (state.accountCreated && STEP_OF_FIELD[field] === 1) continue;
@@ -143,7 +160,8 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
     });
     const first = Object.keys(found)[0];
     if (first) {
-      const name = first === "accepted_legal_document_ids" ? "legal_consent" : first;
+      const name =
+        first === "accepted_legal_document_ids" ? "legal_consent" : first;
       formRef.current?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
     }
     return first === undefined;
@@ -166,8 +184,17 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
     <ConsentErrorContext.Provider value={consentContext}>
       {/* Sans validation automatique du navigateur (l'étape masquée la bloquerait) :
           chaque étape est vérifiée à l'envoi, les refus de l'API s'affichent sous les champs. */}
-      <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
-        <SignupSteps steps={TECHNICIAN_STEPS} current={step} headingRef={headingRef} />
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit}
+        noValidate
+        className="flex flex-col gap-8"
+      >
+        <SignupSteps
+          steps={TECHNICIAN_STEPS}
+          current={step}
+          headingRef={headingRef}
+        />
 
         {state.status === "error" && state.message ? (
           <div
@@ -248,7 +275,10 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
             errorMessage={errors.password}
             description={`${PASSWORD_MIN_LENGTH} caractères au moins. Une phrase facile à retenir fait un bon mot de passe.`}
             addon={
-              <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
+              <PasswordToggle
+                visible={showPassword}
+                onToggle={() => setShowPassword((value) => !value)}
+              />
             }
           />
         </FieldSet>
@@ -257,8 +287,9 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
         <FieldSet hidden={step !== 2} disabled={pending}>
           <FieldLegend className="sr-only">Votre entreprise</FieldLegend>
           <p className="-mt-2 text-muted-foreground">
-            Vous vous inscrivez en indépendant. Ces informations sont vérifiées par l&apos;administration avec
-            votre justificatif d&apos;immatriculation.
+            Vous vous inscrivez en indépendant. Ces informations sont vérifiées
+            par l&apos;administration avec votre justificatif
+            d&apos;immatriculation.
           </p>
           <TextField
             label="SIRET"
@@ -366,7 +397,11 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
             <Button type="submit" size="touch" isDisabled={pending}>
               {pending ? (
                 <>
-                  <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+                  <LoaderCircle
+                    aria-hidden="true"
+                    data-icon="inline-start"
+                    className="animate-spin"
+                  />
                   Création en cours
                 </>
               ) : locked ? (
@@ -381,7 +416,10 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
       {locked ? null : (
         <p className="mt-10 border-t border-border pt-6 text-muted-foreground">
           Déjà un compte ?{" "}
-          <Link href="/connexion" className="font-medium text-primary underline underline-offset-4">
+          <Link
+            href="/connexion"
+            className="font-medium text-primary underline underline-offset-4"
+          >
             Se connecter
           </Link>
         </p>
