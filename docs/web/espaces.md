@@ -26,6 +26,8 @@ Les adresses `/demandes/{id}`, `/technicien/propositions/{id}` et `/technicien/a
 | `GET /v1/me/permissions` | `platform` : permissions plateforme (vide pour un restaurateur ou un technicien) |
 | `GET /v1/me/technician-profile` | seulement dans l'espace technicien : statut du dossier (`DRAFT`, `SUBMITTED`, `IN_REVIEW`, `CHANGES_REQUESTED`, `ACCEPTED`, `REFUSED`, `SUSPENDED`) |
 
+Chaque espace connecté monte, sous son en-tête, le bandeau « Adresse e-mail non vérifiée » (`components/site/email-verification-banner.tsx`, `pages-communes.md`, P06) ; il pourra alors lire `email_verified` dans le contexte de session au lieu d'appeler l'API lui-même.
+
 Ces données forment le **contexte de session** (`lib/session-context.ts`, côté serveur uniquement). Les composants clients ne reçoivent que ce dont ils ont besoin pour l'affichage, jamais les jetons.
 
 ## Organisation active

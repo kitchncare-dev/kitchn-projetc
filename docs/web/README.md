@@ -2,7 +2,7 @@
 
 Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pour **chaque bouton** : quand il est affiché, quelle route de l'API il appelle et ce qui se passe ensuite. Il sert de cahier des charges pour coder les écrans ; le design suit `direction-artistique.md` et la skill `kitchn-design`.
 
-- **Statut** : rédigé le 2026-12-05, à valider. Pages codées : P01 (accueil), P02 (connexion), P03 (choix du profil, inscriptions restaurateur et technicien), P04 et P05 (mot de passe oublié) ; les autres sont à faire.
+- **Statut** : rédigé le 2026-12-05, à valider. Pages codées : P01 (accueil), P02 (connexion), P03 (choix du profil, inscriptions restaurateur et technicien), P04 et P05 (mot de passe oublié), P06 (vérification de l'adresse, bandeau « non vérifiée ») ; les autres sont à faire.
 - Toutes les règles métier restent dans l'API : le front affiche ce que l'API renvoie (`allowed_actions`, permissions) et relaie les actions, il ne décide rien.
 
 | Fichier | Contenu |

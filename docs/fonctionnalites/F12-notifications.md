@@ -43,7 +43,7 @@ Tables `notifications` et `email_verification_tokens`, fonction `app.technician_
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
 | Centre de notifications (cloche + liste) | `/notifications` et cloche de l'en-tête (P13, `../web/pages-communes.md`) | à faire |
-| Vérification de l'adresse | `/verify-email` (P06) | à faire |
+| Vérification de l'adresse | `/verify-email` (P06) et bandeau « Adresse e-mail non vérifiée » | faite (voir F02) |
 | Nouveau mot de passe | `/reset-password` (P05) | à faire |
 
 ## Critères d'acceptation

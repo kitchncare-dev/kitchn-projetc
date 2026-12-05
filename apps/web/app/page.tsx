@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
+import { EmailVerificationBanner } from "@/components/site/email-verification-banner";
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
@@ -10,7 +12,9 @@ import { cn } from "@/lib/utils";
 // Tout ce qui est affirmé ici correspond à une règle des fiches F09 à F15 ; rien n'est inventé.
 
 export const metadata: Metadata = {
-  title: { absolute: "Kitchn : maintenance des équipements de cuisine professionnelle" },
+  title: {
+    absolute: "Kitchn : maintenance des équipements de cuisine professionnelle",
+  },
 };
 
 type TicketStep = {
@@ -29,7 +33,8 @@ const ticketSteps: TicketStep[] = [
   {
     time: "14 h 03",
     title: "Technicien trouvé",
-    detail: "Le premier technicien compatible et proche qui accepte prend la demande.",
+    detail:
+      "Le premier technicien compatible et proche qui accepte prend la demande.",
   },
   {
     time: "14 h 31",
@@ -87,24 +92,39 @@ export default function HomePage() {
   return (
     <>
       <SiteHeader />
+      {/* Personne connectée dont l'adresse n'est pas vérifiée (la connexion ramène ici). */}
+      <Suspense fallback={null}>
+        <EmailVerificationBanner />
+      </Suspense>
 
       <main id="contenu" className="flex-1">
         {/* Ouverture : la promesse en clair, puis le bon d'intervention qui la montre. */}
         <section className="mx-auto grid w-full max-w-6xl gap-12 px-4 pt-10 pb-16 sm:px-6 sm:pt-16 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:pt-24 lg:pb-28">
           <div className="lg:col-span-7">
             <h1 className="text-display font-semibold">
-              Signalez la panne. Un technicien qualifié, à proximité, prend la demande.
+              Signalez la panne. Un technicien qualifié, à proximité, prend la
+              demande.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-              Kitchn relie les cafés, hôtels et restaurants aux techniciens qui entretiennent et réparent
-              leurs équipements de cuisine, du chaud comme du froid.
+              Kitchn relie les cafés, hôtels et restaurants aux techniciens qui
+              entretiennent et réparent leurs équipements de cuisine, du chaud
+              comme du froid.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/inscription" className={buttonVariants({ size: "touch" })}>
+              <Link
+                href="/inscription"
+                className={buttonVariants({ size: "touch" })}
+              >
                 Créer un compte
                 <ArrowRight aria-hidden="true" data-icon="inline-end" />
               </Link>
-              <Link href="/connexion" className={buttonVariants({ size: "touch", variant: "outline" })}>
+              <Link
+                href="/connexion"
+                className={buttonVariants({
+                  size: "touch",
+                  variant: "outline",
+                })}
+              >
                 Se connecter
               </Link>
             </div>
@@ -113,27 +133,42 @@ export default function HomePage() {
           <figure className="lg:col-span-5 lg:mt-24">
             <InterventionTicket />
             <figcaption className="mt-3 text-sm text-muted-foreground">
-              Exemple fictif. Les délais réels dépendent des techniciens disponibles près de chez vous.
+              Exemple fictif. Les délais réels dépendent des techniciens
+              disponibles près de chez vous.
             </figcaption>
           </figure>
         </section>
 
         {/* Restaurateurs : une liste de définitions en lignes, pas une grille de cartes. */}
-        <section aria-labelledby="restaurateurs" className="border-t border-border">
+        <section
+          aria-labelledby="restaurateurs"
+          className="border-t border-border"
+        >
           <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-24">
             <div className="lg:col-span-4">
-              <h2 id="restaurateurs" className="text-2xl font-semibold sm:text-3xl">
+              <h2
+                id="restaurateurs"
+                className="text-2xl font-semibold sm:text-3xl"
+              >
                 Ce que vous savez avant et pendant chaque intervention
               </h2>
               <p className="mt-4 max-w-md text-muted-foreground">
-                Pour les gérants et les équipes de cuisine des cafés, hôtels et restaurants.
+                Pour les gérants et les équipes de cuisine des cafés, hôtels et
+                restaurants.
               </p>
             </div>
             <dl className="divide-y divide-border border-y border-border lg:col-span-8">
               {guarantees.map((item) => (
-                <div key={item.term} className="grid gap-1 py-5 sm:grid-cols-5 sm:gap-6">
-                  <dt className="font-heading text-lg font-medium sm:col-span-2">{item.term}</dt>
-                  <dd className="max-w-prose text-muted-foreground sm:col-span-3">{item.description}</dd>
+                <div
+                  key={item.term}
+                  className="grid gap-1 py-5 sm:grid-cols-5 sm:gap-6"
+                >
+                  <dt className="font-heading text-lg font-medium sm:col-span-2">
+                    {item.term}
+                  </dt>
+                  <dd className="max-w-prose text-muted-foreground sm:col-span-3">
+                    {item.description}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -141,18 +176,28 @@ export default function HomePage() {
         </section>
 
         {/* Techniciens : bande sombre, seul changement de fond de la page. */}
-        <section aria-labelledby="techniciens" className="dark bg-background text-foreground">
+        <section
+          aria-labelledby="techniciens"
+          className="dark bg-background text-foreground"
+        >
           <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-24">
             <div className="lg:col-span-6">
-              <h2 id="techniciens" className="text-2xl font-semibold sm:text-3xl">
+              <h2
+                id="techniciens"
+                className="text-2xl font-semibold sm:text-3xl"
+              >
                 Techniciens : des demandes dans votre zone et vos compétences
               </h2>
               <p className="mt-4 max-w-md text-muted-foreground">
-                Pour les indépendants de la maintenance en cuisine professionnelle.
+                Pour les indépendants de la maintenance en cuisine
+                professionnelle.
               </p>
               <Link
                 href="/inscription/technicien"
-                className={cn(buttonVariants({ size: "touch" }), "mt-8 w-full sm:w-auto")}
+                className={cn(
+                  buttonVariants({ size: "touch" }),
+                  "mt-8 w-full sm:w-auto",
+                )}
               >
                 Proposer mes services
                 <ArrowRight aria-hidden="true" data-icon="inline-end" />
@@ -178,44 +223,64 @@ function InterventionTicket() {
   return (
     <div className="rounded-md border border-border bg-card shadow-sm">
       <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-input px-5 py-4">
-        <p className="font-heading text-sm font-medium tracking-wide uppercase">Bon d&apos;intervention</p>
+        <p className="font-heading text-sm font-medium tracking-wide uppercase">
+          Bon d&apos;intervention
+        </p>
         <p className="text-sm text-muted-foreground">Exemple</p>
       </div>
 
       <div className="border-b border-border px-5 py-4">
         <p className="font-medium">Four mixte, 10 niveaux</p>
-        <p className="text-sm text-muted-foreground">Cuisine principale · ne chauffe plus</p>
+        <p className="text-sm text-muted-foreground">
+          Cuisine principale · ne chauffe plus
+        </p>
       </div>
 
       <ol className="relative px-5 py-5">
         {ticketSteps.map((step, index) => (
-          <li key={step.title} className="relative grid grid-cols-[auto_1fr] gap-x-4 pb-5">
+          <li
+            key={step.title}
+            className="relative grid grid-cols-[auto_1fr] gap-x-4 pb-5"
+          >
             <span
               aria-hidden="true"
               className="animate-trace-rail absolute top-4 bottom-0 left-1 w-px bg-input"
               style={{ animationDelay: `${300 + index * 350}ms` }}
             />
-            <span aria-hidden="true" className="relative mt-1.5 size-2 bg-foreground ring-4 ring-card" />
+            <span
+              aria-hidden="true"
+              className="relative mt-1.5 size-2 bg-foreground ring-4 ring-card"
+            />
             <div>
               <p className="flex flex-wrap items-baseline gap-x-3">
                 <span className="font-medium">{step.title}</span>
-                <time className="text-sm text-muted-foreground">{step.time}</time>
+                <time className="text-sm text-muted-foreground">
+                  {step.time}
+                </time>
               </p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{step.detail}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {step.detail}
+              </p>
             </div>
           </li>
         ))}
         <li className="relative grid grid-cols-[auto_1fr] gap-x-4">
-          <span aria-hidden="true" className="relative mt-1.5 size-2 bg-primary ring-4 ring-card" />
+          <span
+            aria-hidden="true"
+            className="relative mt-1.5 size-2 bg-primary ring-4 ring-card"
+          />
           <div>
             <p className="flex flex-wrap items-baseline gap-x-3">
               <span className="font-medium">Devis reçu</span>
               <time className="text-sm text-muted-foreground">14 h 37</time>
             </p>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Joint de porte, pose comprise. Réparer maintenant, planifier ou refuser.
+              Joint de porte, pose comprise. Réparer maintenant, planifier ou
+              refuser.
             </p>
-            <p className="mt-3 font-heading text-lg font-medium text-primary">À choisir avant 14 h 52</p>
+            <p className="mt-3 font-heading text-lg font-medium text-primary">
+              À choisir avant 14 h 52
+            </p>
           </div>
         </li>
       </ol>

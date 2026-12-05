@@ -1,6 +1,6 @@
 # Pages publiques et communes
 
-Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), le 2026-12-05. Les autres pages sont **à faire**.
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), P06 (vérification de l'adresse), le 2026-12-05. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
 ## Pages publiques (sans session)
@@ -107,11 +107,21 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 | Recevoir un nouveau lien | jeton absent, ou refusé (`invalid_reset_token`, expiré ou déjà utilisé) | lien | `/mot-de-passe-oublie` |
 
 ### P06 `/verify-email?token=…` : vérification de l'adresse (F02, F12 ; adresse fixée par l'e-mail de l'API)
-- Appelle `POST /v1/auth/email-verification/confirm` à l'ouverture ; affiche le succès ou le lien expiré.
+- **Statut** : faite (`apps/web/app/(public)/verify-email/`). Page non indexée et sans `Referer` (jeton dans l'adresse).
+- **Confirmation dans le navigateur**, une fois la page affichée (action serveur `confirmEmail`, `POST /v1/auth/email-verification/confirm`), **jamais au rendu serveur** : un prérendu ou l'analyseur de liens d'une messagerie consommerait le lien, à usage unique.
+- **Résultats** : « Votre adresse est vérifiée » ; « Ce lien est incomplet » (pas de jeton) ; « Ce lien n'est plus valable » (`invalid_verification_token`). Lien refusé avec une session ouverte : `GET /v1/me` ; si l'adresse est déjà vérifiée (rechargement, second clic), « Votre adresse est déjà vérifiée ». API injoignable ou limitation : message et bouton « Réessayer ».
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Renvoyer un lien | lien expiré et utilisateur connecté | `POST /v1/auth/email-verification/request` | message « lien envoyé » |
+| Continuer | adresse vérifiée | lien | `/` |
+| Renvoyer le lien | lien refusé, personne connectée | `POST /v1/auth/email-verification/request` | « Un nouveau lien a été demandé » ; `email_already_verified` : « déjà vérifiée » ; 429 ; session expirée : lien vers `/connexion` |
+| Connectez-vous | lien refusé, personne non connectée | lien | `/connexion` (le bandeau ci-dessous propose ensuite un nouveau lien) |
+
+#### Bandeau « Adresse e-mail non vérifiée »
+- **Statut** : fait (`apps/web/components/site/email-verification-banner.tsx`), composant serveur à placer dans un `<Suspense fallback={null}>`.
+- **Affiché si** : session ouverte et `GET /v1/me` renvoie `email_verified: false`. Sans jeton d'accès valable, ou si l'API ne répond pas, rien n'est affiché (un rendu serveur ne peut pas renouveler la session).
+- **Contenu** : adresse concernée, bouton « Renvoyer le lien » (même action et mêmes messages que P06).
+- **Où** : sur l'accueil `/` pour l'instant (la connexion y ramène) ; à monter dans chaque espace connecté (`espaces.md`).
 
 ## Pages communes (connecté)
 
@@ -143,7 +153,7 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
 | Enregistrer (profil : prénom, nom, téléphone) | toujours | `PATCH /v1/me` | confirmation |
-| Renvoyer l'e-mail de vérification | adresse non vérifiée | `POST /v1/auth/email-verification/request` | message « lien envoyé » |
+| Renvoyer l'e-mail de vérification | adresse non vérifiée | `POST /v1/auth/email-verification/request` (composant `ResendVerification`, déjà fait) | message « lien envoyé » |
 | Changer le mot de passe | toujours | `POST /v1/me/password` | confirmation |
 | Déconnecter (par appareil) | session autre que l'actuelle | `DELETE /v1/auth/sessions/{id}` | ligne retirée |
 | Déconnecter tous les appareils | toujours | `POST /v1/auth/logout-all` | `/connexion` |
