@@ -1,0 +1,63 @@
+import "server-only";
+
+import { cache } from "react";
+
+import { cookies } from "next/headers";
+
+import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
+import { REFRESH_COOKIE, readAccessToken } from "@/lib/session/cookies";
+
+// Contexte de session (docs/web/espaces.md) : lu une seule fois par requête, côté serveur uniquement.
+// En rendu serveur, les cookies ne peuvent pas être réécrits : le renouvellement de session est fait
+// avant, par proxy.ts.
+
+export type Me = {
+  id: string;
+  email: string;
+  email_verified: boolean;
+  first_name: string;
+  last_name: string;
+  pending_legal_document_ids: string[];
+};
+
+export type MyOrganization = {
+  id: string;
+  type: "CUSTOMER" | "TECHNICIAN";
+  status: string;
+  legal_name: string;
+  trade_name: string | null;
+  role: string;
+  permissions: string[];
+};
+
+export type SessionContext = {
+  accessToken: string;
+  me: Me;
+  organizations: MyOrganization[];
+};
+
+/** `null` sans session valable ; lève ApiUnavailableError si l'API ne répond pas. */
+export const getSessionContext = cache(
+  async (): Promise<SessionContext | null> => {
+    const accessToken = await readAccessToken();
+    if (!accessToken) {
+      // proxy.ts a renouvelé la session ou effacé les cookies : s'il reste un refresh token, l'API n'a pas répondu.
+      if ((await cookies()).has(REFRESH_COOKIE))
+        throw new ApiUnavailableError("renouvellement de session impossible");
+      return null;
+    }
+    const [meResponse, organizationsResponse] = await Promise.all([
+      apiFetch("/v1/me", { accessToken }),
+      apiFetch("/v1/me/organizations?limit=100", { accessToken }),
+    ]);
+    if (meResponse.status === 401 || organizationsResponse.status === 401)
+      return null;
+    if (!meResponse.ok || !organizationsResponse.ok)
+      throw new Error("Contexte de session indisponible");
+    const me = (await meResponse.json()) as Me;
+    const organizations = (
+      (await organizationsResponse.json()) as { items: MyOrganization[] }
+    ).items;
+    return { accessToken, me, organizations };
+  },
+);

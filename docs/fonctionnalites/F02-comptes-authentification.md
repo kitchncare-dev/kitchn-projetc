@@ -54,7 +54,7 @@ Droits de `app_runtime` : `SELECT, INSERT, UPDATE` sur `users` et `auth_sessions
 | Inscription restaurateur (P03) | `/inscription`, `/inscription/restaurateur` | faite : chargement des documents légaux (squelette), erreurs par champ et générales, échec partiel repris, succès (écran de confirmation) |
 | Inscription technicien (P03) | `/inscription/technicien` | faite (voir F10) |
 | Mot de passe oublié, nouveau mot de passe (P04, P05) | `/mot-de-passe-oublie`, `/reset-password` | faite : envoi en cours, erreurs sous le champ (adresse, mot de passe, limitation, API injoignable), lien absent ou expiré (écran dédié), succès (message identique que le compte existe ou non ; mot de passe changé) |
-| Vérification de l'adresse (P06) | `/verify-email` | à faire |
+| Vérification de l'adresse (P06) et bandeau « Adresse e-mail non vérifiée » | `/verify-email` ; bandeau prêt, à monter dans chaque espace connecté | faite : vérification en cours, lien incomplet, invalide ou déjà utilisé (avec contrôle de `GET /v1/me`), API injoignable avec « Réessayer », succès ; nouveau lien depuis la page ou le bandeau (202, 409, 429, session expirée) |
 | Compte (P12) | `/compte` | à faire |
 
 ## Critères d'acceptation

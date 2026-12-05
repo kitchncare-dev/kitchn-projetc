@@ -1,6 +1,16 @@
 # Espaces du front : restaurateur, technicien, administration
 
-- **Statut** : proposition, à valider par le propriétaire (2026-12-05). Rien n'est encore codé dans `apps/web`.
+- **Statut** : proposition, à valider par le propriétaire (2026-12-05). **Codé** : `proxy.ts`, contexte de session (`lib/session/context.ts`), en-tête d'espace avec « Se déconnecter » (`components/site/space-header.tsx`) et espace technicien (`app/technicien/layout.tsx`). Le reste est à faire.
+
+## Session et renouvellement (codé)
+- `proxy.ts` (nom de l'ancien `middleware` dans cette version de Next.js) s'applique à `/` et à `/technicien/...`, **sauf aux préchargements de liens** : l'API révoque toute la session si un même refresh token est présenté deux fois, et des préchargements simultanés le feraient.
+- Jeton d'accès expiré (10 min) mais refresh token présent : `POST /v1/auth/refresh`, nouveaux cookies posés sur la réponse et transmis à la page dans la requête. Les pages et `layout.tsx` ne peuvent pas réécrire les cookies ; elles lisent seulement.
+- Refresh refusé (400, 401) : les deux cookies sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
+- API indisponible ou limite de débit pendant le renouvellement (5xx, 429, réseau) : les cookies sont **gardés** ; `/` affiche l'accueil public, un espace affiche « Page indisponible » avec « Réessayer ».
+- `/` avec session : `GET /v1/me/organizations` ; une organisation `TECHNICIAN` mène à `/technicien/dossier`. Les autres cas restent sur l'accueil public tant que leurs pages n'existent pas (`shortcut` dans `lib/session/space-home.ts`). La connexion sans adresse de retour applique la même règle.
+- Les liens vers `/` ne sont pas préchargés (`prefetch={false}`) : le préchargement ne passe pas par `proxy.ts` et afficherait l'accueil public à une personne connectée.
+- Erreurs : `app/error.tsx` (« Page indisponible ») et `app/not-found.tsx` (« Page introuvable », par exemple un restaurateur sur `/technicien`), en français.
+- « Se déconnecter » : action serveur, `POST /v1/auth/logout`, cookies effacés, retour à `/`.
 - **S'appuie sur** : `../architecture/decisions/0004-authentification-sessions.md` (BFF, cookies `HttpOnly`), `../architecture/securite.md` (rôles et permissions).
 
 ## Principe
@@ -25,6 +35,8 @@ Les adresses `/demandes/{id}`, `/technicien/propositions/{id}` et `/technicien/a
 | `GET /v1/me/organizations` | chaque organisation : `id`, **`type`** (`CUSTOMER` ou `TECHNICIAN`), `status` (`ACTIVE`, `SUSPENDED`), **`role`**, **`permissions`** du membre |
 | `GET /v1/me/permissions` | `platform` : permissions plateforme (vide pour un restaurateur ou un technicien) |
 | `GET /v1/me/technician-profile` | seulement dans l'espace technicien : statut du dossier (`DRAFT`, `SUBMITTED`, `IN_REVIEW`, `CHANGES_REQUESTED`, `ACCEPTED`, `REFUSED`, `SUSPENDED`) |
+
+Chaque espace connecté monte, sous son en-tête, le bandeau « Adresse e-mail non vérifiée » (`components/site/email-verification-banner.tsx`, `pages-communes.md`, P06) ; il pourra alors lire `email_verified` dans le contexte de session au lieu d'appeler l'API lui-même.
 
 Ces données forment le **contexte de session** (`lib/session-context.ts`, côté serveur uniquement). Les composants clients ne reçoivent que ce dont ils ont besoin pour l'affichage, jamais les jetons.
 

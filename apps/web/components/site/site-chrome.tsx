@@ -5,10 +5,18 @@ import { cn } from "@/lib/utils";
 
 // En-tête et pied de page des pages publiques (P01 à P06).
 
-export function Wordmark({ className }: { className?: string }) {
+export function Wordmark({
+  className,
+  href = "/",
+}: {
+  className?: string;
+  href?: string;
+}) {
   return (
     <Link
-      href="/"
+      href={href}
+      // « / » redirige une personne connectée (proxy.ts) : pas de préchargement de la page publique.
+      prefetch={href === "/" ? false : undefined}
       className={cn(
         "inline-flex min-h-11 items-center font-heading text-xl font-semibold tracking-tight",
         className,
@@ -33,7 +41,10 @@ export function SiteHeader({ showLogin = true }: { showLogin?: boolean }) {
         {showLogin ? (
           <Link
             href="/connexion"
-            className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "min-h-11 px-3 text-base")}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "lg" }),
+              "min-h-11 px-3 text-base",
+            )}
           >
             Se connecter
           </Link>
@@ -47,12 +58,20 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-border">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <p>Kitchn, la maintenance des équipements de cuisine professionnelle.</p>
+        <p>
+          Kitchn, la maintenance des équipements de cuisine professionnelle.
+        </p>
         <nav aria-label="Liens du pied de page" className="flex gap-6">
-          <Link href="/connexion" className="inline-flex min-h-11 items-center hover:text-foreground hover:underline">
+          <Link
+            href="/connexion"
+            className="inline-flex min-h-11 items-center hover:text-foreground hover:underline"
+          >
             Se connecter
           </Link>
-          <Link href="/inscription" className="inline-flex min-h-11 items-center hover:text-foreground hover:underline">
+          <Link
+            href="/inscription"
+            className="inline-flex min-h-11 items-center hover:text-foreground hover:underline"
+          >
             Créer un compte
           </Link>
         </nav>

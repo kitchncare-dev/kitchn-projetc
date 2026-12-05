@@ -1,12 +1,21 @@
 // Champs du formulaire d'inscription technicien, leur étape et le message affiché
 // quand l'API les refuse (422). Les noms sont ceux de l'API (RegisterDto, RegisterIndependentTechnicianDto).
 
-import { ACCOUNT_MESSAGES, accountValidators, optionalMax, required } from "../_shared/account";
+import {
+  ACCOUNT_MESSAGES,
+  accountValidators,
+  optionalMax,
+  required,
+} from "../_shared/account";
 
 /** Étapes 1 et 2 : formulaire ; étape 3 : justificatifs, une fois le compte et le dossier créés. */
 export type TechnicianStep = 1 | 2;
 
-export const TECHNICIAN_STEPS = ["Vous", "Votre entreprise", "Vos justificatifs"];
+export const TECHNICIAN_STEPS = [
+  "Vous",
+  "Votre entreprise",
+  "Vos justificatifs",
+];
 
 export const STEP_OF_FIELD = {
   first_name: 1,
@@ -26,7 +35,10 @@ export const STEP_OF_FIELD = {
 } as const satisfies Record<string, TechnicianStep>;
 
 export type TechnicianField = keyof typeof STEP_OF_FIELD;
-export type TechnicianValues = Record<Exclude<TechnicianField, "accepted_legal_document_ids">, string>;
+export type TechnicianValues = Record<
+  Exclude<TechnicianField, "accepted_legal_document_ids">,
+  string
+>;
 
 export const BIO_MAX_LENGTH = 2000;
 
@@ -36,7 +48,8 @@ export const FIELD_MESSAGES: Record<TechnicianField, string> = {
   email: ACCOUNT_MESSAGES.email,
   phone: ACCOUNT_MESSAGES.phone,
   password: ACCOUNT_MESSAGES.password,
-  legal_name: "Indiquez la raison sociale ; pour une entreprise individuelle, vos prénom et nom.",
+  legal_name:
+    "Indiquez la raison sociale ; pour une entreprise individuelle, vos prénom et nom.",
   trade_name: "Le nom commercial ne peut pas dépasser 200 caractères.",
   siret:
     "Ce SIRET n'est pas valide : vérifiez les 14 chiffres, sur votre avis de situation INSEE ou votre Kbis.",
@@ -69,18 +82,21 @@ export function isValidSiret(value: string): boolean {
   return sum % 10 === 0;
 }
 
-export const validators: Record<keyof TechnicianValues, (value: string) => string | null> = {
+export const validators: Record<
+  keyof TechnicianValues,
+  (value: string) => string | null
+> = {
   ...accountValidators,
   legal_name: required(FIELD_MESSAGES.legal_name),
   trade_name: optionalMax(FIELD_MESSAGES.trade_name),
-  siret: (v) => (isValidSiret(v.replace(/\s+/g, "")) ? null : FIELD_MESSAGES.siret),
+  siret: (v) =>
+    isValidSiret(v.replace(/\s+/g, "")) ? null : FIELD_MESSAGES.siret,
   address_line1: required(FIELD_MESSAGES.address_line1),
   address_line2: optionalMax(FIELD_MESSAGES.address_line2),
-  postal_code: (v) => (/^[0-9]{5}$/.test(v.replace(/\s+/g, "")) ? null : FIELD_MESSAGES.postal_code),
+  postal_code: (v) =>
+    /^[0-9]{5}$/.test(v.replace(/\s+/g, ""))
+      ? null
+      : FIELD_MESSAGES.postal_code,
   city: required(FIELD_MESSAGES.city, 100),
   bio: optionalMax(FIELD_MESSAGES.bio, BIO_MAX_LENGTH),
 };
-
-/** Justificatifs : formats et taille acceptés par l'API (ADR 0008). */
-export const DOCUMENT_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf";
-export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;

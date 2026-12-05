@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-import { apiFetch } from "@/lib/api/server";
+import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
 
 // Jetons de session dans des cookies HttpOnly posés par Next.js (ADR 0004) :
 // le navigateur ne les lit jamais, seul le serveur les transmet à l'API.
@@ -20,11 +20,74 @@ export type SessionTokens = {
 };
 
 /** À appeler seulement depuis une action serveur ou un gestionnaire de route. */
-export async function storeSessionTokens({ accessToken, refreshToken, expiresIn }: SessionTokens) {
+export async function storeSessionTokens(tokens: SessionTokens) {
   const store = await cookies();
-  const base = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
-  store.set(ACCESS_COOKIE, accessToken, { ...base, maxAge: expiresIn });
-  store.set(REFRESH_COOKIE, refreshToken, { ...base, maxAge: SESSION_MAX_AGE_SECONDS });
+  for (const [name, value, options] of sessionCookies(tokens))
+    store.set(name, value, options);
+}
+
+const COOKIE_BASE = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "lax",
+  path: "/",
+} as const;
+
+/** Les deux cookies de session et leurs options ; aussi utilisé par proxy.ts, qui écrit sur sa réponse. */
+export function sessionCookies({
+  accessToken,
+  refreshToken,
+  expiresIn,
+}: SessionTokens) {
+  return [
+    [ACCESS_COOKIE, accessToken, { ...COOKIE_BASE, maxAge: expiresIn }],
+    [
+      REFRESH_COOKIE,
+      refreshToken,
+      { ...COOKIE_BASE, maxAge: SESSION_MAX_AGE_SECONDS },
+    ],
+  ] as const;
+}
+
+/** Ferme la session côté navigateur (déconnexion, session refusée par l'API). Action serveur uniquement. */
+export async function clearSessionCookies() {
+  const store = await cookies();
+  store.delete(ACCESS_COOKIE);
+  store.delete(REFRESH_COOKIE);
+}
+
+/**
+ * Nouveaux jetons avec le refresh token (`POST /v1/auth/refresh`, rotation). `null` si l'API refuse
+ * (session expirée, révoquée, jeton déjà utilisé) ; ApiUnavailableError si elle ne répond pas ou échoue (5xx) :
+ * la session n'est alors pas abandonnée. Ne touche pas aux cookies.
+ */
+export async function requestNewTokens(
+  refreshToken: string,
+): Promise<SessionTokens | null> {
+  const response = await apiFetch("/v1/auth/refresh", {
+    method: "POST",
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+  // 5xx ou limite de débit : passager, la session est gardée.
+  if (response.status >= 500 || response.status === 429) throw new ApiUnavailableError(`refresh : ${response.status}`);
+  if (!response.ok) return null;
+  const body = (await response.json()) as {
+    access_token?: unknown;
+    refresh_token?: unknown;
+    expires_in?: unknown;
+  };
+  if (
+    typeof body.access_token !== "string" ||
+    typeof body.refresh_token !== "string" ||
+    typeof body.expires_in !== "number"
+  ) {
+    return null;
+  }
+  return {
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token,
+    expiresIn: body.expires_in,
+  };
 }
 
 /** Jeton d'accès de la session en cours, s'il existe encore. */
@@ -44,23 +107,8 @@ export async function getFreshAccessToken(): Promise<string | undefined> {
   if (access) return access;
   const refresh = store.get(REFRESH_COOKIE)?.value;
   if (!refresh) return undefined;
-  const response = await apiFetch("/v1/auth/refresh", {
-    method: "POST",
-    body: JSON.stringify({ refresh_token: refresh }),
-  });
-  if (!response.ok) return undefined;
-  const body = (await response.json()) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
-  if (
-    typeof body.access_token !== "string" ||
-    typeof body.refresh_token !== "string" ||
-    typeof body.expires_in !== "number"
-  ) {
-    return undefined;
-  }
-  await storeSessionTokens({
-    accessToken: body.access_token,
-    refreshToken: body.refresh_token,
-    expiresIn: body.expires_in,
-  });
-  return body.access_token;
+  const tokens = await requestNewTokens(refresh);
+  if (!tokens) return undefined;
+  await storeSessionTokens(tokens);
+  return tokens.accessToken;
 }

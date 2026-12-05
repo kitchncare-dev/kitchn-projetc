@@ -1,0 +1,87 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import { ApiUnavailableError } from "@/lib/api/server";
+import {
+  ACCESS_COOKIE,
+  REFRESH_COOKIE,
+  requestNewTokens,
+  sessionCookies,
+} from "@/lib/session/cookies";
+import { spaceHome } from "@/lib/session/space-home";
+
+// Avant le rendu des pages concernées (docs/web/espaces.md) :
+// 1. renouvelle la session si le jeton d'accès (10 min) a expiré mais pas le refresh token. Les pages ne
+//    peuvent pas réécrire les cookies : c'est fait ici, sur la requête transmise et sur la réponse ;
+// 2. « / » : une personne connectée va dans son espace ; sans session, l'accueil public (statique) ;
+// 3. espaces : sans session, `/connexion?suite=…`.
+// Pas sur les préchargements de liens : un même refresh token présenté deux fois révoque la session (API).
+
+export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const isHome = pathname === "/";
+  const toLogin = () => {
+    const url = new URL("/connexion", request.url);
+    url.searchParams.set("suite", `${pathname}${search}`);
+    return NextResponse.redirect(url);
+  };
+
+  let accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+  const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
+  if (!accessToken && !refreshToken)
+    return isHome ? NextResponse.next() : toLogin();
+
+  let renewed: Parameters<typeof sessionCookies>[0] | null = null;
+  if (!accessToken && refreshToken) {
+    try {
+      renewed = await requestNewTokens(refreshToken);
+    } catch (error) {
+      // API indisponible : la session est gardée. L'accueil public s'affiche ; un espace affiche son erreur.
+      if (error instanceof ApiUnavailableError) return NextResponse.next();
+      throw error;
+    }
+    if (!renewed) {
+      // Session refusée par l'API : cookies effacés, pour que l'accueil public reste accessible.
+      const response = isHome ? NextResponse.next() : toLogin();
+      response.cookies.delete(ACCESS_COOKIE);
+      response.cookies.delete(REFRESH_COOKIE);
+      return response;
+    }
+    accessToken = renewed.accessToken;
+    request.cookies.set(ACCESS_COOKIE, renewed.accessToken);
+    request.cookies.set(REFRESH_COOKIE, renewed.refreshToken);
+  }
+
+  let response: NextResponse;
+  if (isHome) {
+    const home = accessToken ? await spaceHome(accessToken) : null;
+    response = home
+      ? NextResponse.redirect(new URL(home, request.url))
+      : NextResponse.next();
+  } else {
+    // Les pages lisent les nouveaux jetons dans la requête transmise.
+    response = NextResponse.next({ request: { headers: request.headers } });
+  }
+  if (renewed)
+    for (const [name, value, options] of sessionCookies(renewed))
+      response.cookies.set(name, value, options);
+  return response;
+}
+
+export const config = {
+  matcher: [
+    {
+      source: "/",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/technicien/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
+};

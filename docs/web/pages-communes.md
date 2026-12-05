@@ -1,12 +1,12 @@
 # Pages publiques et communes
 
-Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), le 2026-12-05. Les autres pages sont **à faire**.
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), P06 (vérification de l'adresse), le 2026-12-05. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
 ## Pages publiques (sans session)
 
 ### P01 `/` : accueil
-- **But** : expliquer en deux phrases ce que fait la plateforme et mener à la connexion ou à l'inscription. Connecté : redirection vers l'accueil de son espace.
+- **But** : expliquer en deux phrases ce que fait la plateforme et mener à la connexion ou à l'inscription. Connecté : redirection vers l'accueil de son espace, par `proxy.ts` (**fait** pour l'espace technicien, vers `/technicien/dossier` ; un restaurateur ou un compte sans organisation reste sur l'accueil public tant que `/demandes` et `/bienvenue` n'existent pas). Sans session, aucun appel à l'API : la page reste statique.
 - **Fonctionnalités** : aucune (page d'entrée).
 - **Statut** : faite (`apps/web/app/page.tsx`), page statique. Reste : redirection d'un utilisateur connecté vers son espace (quand les espaces seront codés).
 - **Contenu** : titre, phrase d'explication, deux boutons ; un « bon d'intervention » d'exemple (signalé comme fictif) qui montre les étapes réelles d'une demande (F13 à F15) ; ce que le restaurateur sait avant et pendant l'intervention ; une bande pour les techniciens. Chaque affirmation correspond à une règle des fiches F09 à F15 : la modifier si une règle change.
@@ -84,7 +84,7 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 | Envoyer mon dossier | étape 3 | `POST /v1/me/technician-profile/submit` | « Votre dossier est envoyé » (vérification par l'administration, lien de vérification de l'adresse e-mail) ; si `incomplete_profile` : liste des pièces manquantes (libellés des types, jamais de code), chaque ligne concernée signalée ; la liste se met à jour à chaque dépôt |
 
 - **Erreurs** : `email_taken` (étape 1), `invalid_siret` et `siret_taken` (sous le SIRET), `file_too_large`, `unsupported_file_type`, `expiry_date_required`, `document_expired` (sous la pièce), `document_locked` (au retrait). L'écran ne promet aucun e-mail sur la décision de l'administration : cette notification n'existe pas encore (F12).
-- **À prévoir** : reprendre plus tard un dossier non envoyé se fait depuis `/technicien/dossier` (T02), **à faire** ; tant que T02 n'existe pas, un technicien qui quitte l'étape 3 ne peut pas y revenir depuis l'interface.
+- **Reprise** : un dossier non envoyé se reprend depuis `/technicien/dossier` (T02, **faite**) : après connexion, l'accueil y mène.
 
 ### P04 `/mot-de-passe-oublie` (F02)
 - **Statut** : faite (`apps/web/app/(public)/mot-de-passe-oublie/`), page statique. Lien « Mot de passe oublié » depuis P02.
@@ -107,11 +107,21 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 | Recevoir un nouveau lien | jeton absent, ou refusé (`invalid_reset_token`, expiré ou déjà utilisé) | lien | `/mot-de-passe-oublie` |
 
 ### P06 `/verify-email?token=…` : vérification de l'adresse (F02, F12 ; adresse fixée par l'e-mail de l'API)
-- Appelle `POST /v1/auth/email-verification/confirm` à l'ouverture ; affiche le succès ou le lien expiré.
+- **Statut** : faite (`apps/web/app/(public)/verify-email/`). Page non indexée et sans `Referer` (jeton dans l'adresse).
+- **Confirmation dans le navigateur**, une fois la page affichée (action serveur `confirmEmail`, `POST /v1/auth/email-verification/confirm`), **jamais au rendu serveur** : un prérendu ou l'analyseur de liens d'une messagerie consommerait le lien, à usage unique.
+- **Résultats** : « Votre adresse est vérifiée » ; « Ce lien est incomplet » (pas de jeton) ; « Ce lien n'est plus valable » (`invalid_verification_token`). Lien refusé avec une session ouverte : `GET /v1/me` ; si l'adresse est déjà vérifiée (rechargement, second clic), « Votre adresse est déjà vérifiée ». API injoignable ou limitation : message et bouton « Réessayer ».
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Renvoyer un lien | lien expiré et utilisateur connecté | `POST /v1/auth/email-verification/request` | message « lien envoyé » |
+| Continuer | adresse vérifiée | lien | `/` |
+| Renvoyer le lien | lien refusé, personne connectée | `POST /v1/auth/email-verification/request` | « Un nouveau lien a été demandé » ; `email_already_verified` : « déjà vérifiée » ; 429 ; session expirée : lien vers `/connexion` |
+| Connectez-vous | lien refusé, personne non connectée | lien | `/connexion` (le bandeau de l'espace propose ensuite un nouveau lien) |
+
+#### Bandeau « Adresse e-mail non vérifiée »
+- **Statut** : fait (`apps/web/components/site/email-verification-banner.tsx`), composant serveur à placer dans un `<Suspense fallback={null}>`.
+- **Affiché si** : session ouverte et `GET /v1/me` renvoie `email_verified: false`. Sans jeton d'accès valable, ou si l'API ne répond pas, rien n'est affiché (un rendu serveur ne peut pas renouveler la session).
+- **Contenu** : adresse concernée, bouton « Renvoyer le lien » (même action et mêmes messages que P06).
+- **Où** : uniquement dans les espaces connectés, sous leur en-tête (`espaces.md`) ; jamais sur l'accueil public `/`, qui redirige une personne connectée vers son espace (P01). Monté dans l'espace technicien.
 
 ## Pages communes (connecté)
 
@@ -143,7 +153,7 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
 | Enregistrer (profil : prénom, nom, téléphone) | toujours | `PATCH /v1/me` | confirmation |
-| Renvoyer l'e-mail de vérification | adresse non vérifiée | `POST /v1/auth/email-verification/request` | message « lien envoyé » |
+| Renvoyer l'e-mail de vérification | adresse non vérifiée | `POST /v1/auth/email-verification/request` (composant `ResendVerification`, déjà fait) | message « lien envoyé » |
 | Changer le mot de passe | toujours | `POST /v1/me/password` | confirmation |
 | Déconnecter (par appareil) | session autre que l'actuelle | `DELETE /v1/auth/sessions/{id}` | ligne retirée |
 | Déconnecter tous les appareils | toujours | `POST /v1/auth/logout-all` | `/connexion` |
