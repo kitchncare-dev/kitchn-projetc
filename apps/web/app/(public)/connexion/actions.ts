@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiUnavailableError, apiFetch, readApiError } from "@/lib/api/server";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { storeSessionTokens } from "@/lib/session/cookies";
+import { spaceHome } from "@/lib/session/space-home";
 
 export type LoginState = {
   /** Message affiché au-dessus du formulaire ; vide si tout va bien. */
@@ -75,7 +76,6 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     expiresIn: body.expires_in,
   });
 
-  // Les accueils des espaces (docs/web/espaces.md) ne sont pas encore codés : sans adresse
-  // de retour, on revient à l'accueil du site.
-  redirect(next);
+  // Sans adresse de retour : accueil de l'espace (docs/web/espaces.md), ou accueil du site.
+  redirect(next === "/" ? ((await spaceHome(body.access_token)) ?? "/") : next);
 }

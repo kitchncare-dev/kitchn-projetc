@@ -2,8 +2,10 @@ import "server-only";
 
 import { cache } from "react";
 
-import { apiFetch } from "@/lib/api/server";
-import { readAccessToken } from "@/lib/session/cookies";
+import { cookies } from "next/headers";
+
+import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
+import { REFRESH_COOKIE, readAccessToken } from "@/lib/session/cookies";
 
 // Contexte de session (docs/web/espaces.md) : lu une seule fois par requête, côté serveur uniquement.
 // En rendu serveur, les cookies ne peuvent pas être réécrits : le renouvellement de session est fait
@@ -38,7 +40,12 @@ export type SessionContext = {
 export const getSessionContext = cache(
   async (): Promise<SessionContext | null> => {
     const accessToken = await readAccessToken();
-    if (!accessToken) return null;
+    if (!accessToken) {
+      // proxy.ts a renouvelé la session ou effacé les cookies : s'il reste un refresh token, l'API n'a pas répondu.
+      if ((await cookies()).has(REFRESH_COOKIE))
+        throw new ApiUnavailableError("renouvellement de session impossible");
+      return null;
+    }
     const [meResponse, organizationsResponse] = await Promise.all([
       apiFetch("/v1/me", { accessToken }),
       apiFetch("/v1/me/organizations?limit=100", { accessToken }),

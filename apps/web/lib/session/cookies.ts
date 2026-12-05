@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-import { apiFetch } from "@/lib/api/server";
+import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
 
 // Jetons de session dans des cookies HttpOnly posés par Next.js (ADR 0004) :
 // le navigateur ne les lit jamais, seul le serveur les transmet à l'API.
@@ -58,7 +58,8 @@ export async function clearSessionCookies() {
 
 /**
  * Nouveaux jetons avec le refresh token (`POST /v1/auth/refresh`, rotation). `null` si l'API refuse
- * (session expirée, révoquée, jeton déjà utilisé). Ne touche pas aux cookies.
+ * (session expirée, révoquée, jeton déjà utilisé) ; ApiUnavailableError si elle ne répond pas ou échoue (5xx) :
+ * la session n'est alors pas abandonnée. Ne touche pas aux cookies.
  */
 export async function requestNewTokens(
   refreshToken: string,
@@ -67,6 +68,7 @@ export async function requestNewTokens(
     method: "POST",
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
+  if (response.status >= 500) throw new ApiUnavailableError(`refresh : ${response.status}`);
   if (!response.ok) return null;
   const body = (await response.json()) as {
     access_token?: unknown;

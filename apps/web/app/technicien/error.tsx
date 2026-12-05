@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 
 // État d'erreur de l'espace technicien : l'API ne répond pas (aucun détail technique affiché).
 export default function TechnicianError({
-  reset,
+  retry,
 }: {
   error: Error;
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
@@ -19,7 +19,7 @@ export default function TechnicianError({
           Le service ne répond pas pour le moment. Vos informations sont
           conservées : réessayez dans quelques instants.
         </p>
-        <Button type="button" size="touch" className="mt-8" onPress={reset}>
+        <Button type="button" size="touch" className="mt-8" onPress={() => retry()}>
           Réessayer
         </Button>
       </div>

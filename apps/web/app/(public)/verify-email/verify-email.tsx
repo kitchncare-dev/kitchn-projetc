@@ -46,6 +46,7 @@ function Outcome({
 const homeLink = (
   <Link
     href="/"
+    prefetch={false}
     className={buttonVariants({ size: "touch", className: "mt-4 w-full" })}
   >
     Continuer

@@ -15,6 +15,8 @@ export function Wordmark({
   return (
     <Link
       href={href}
+      // « / » redirige une personne connectée (proxy.ts) : pas de préchargement de la page publique.
+      prefetch={href === "/" ? false : undefined}
       className={cn(
         "inline-flex min-h-11 items-center font-heading text-xl font-semibold tracking-tight",
         className,

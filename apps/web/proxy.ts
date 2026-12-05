@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { apiFetch } from "@/lib/api/server";
+import { ApiUnavailableError } from "@/lib/api/server";
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   requestNewTokens,
   sessionCookies,
 } from "@/lib/session/cookies";
+import { spaceHome } from "@/lib/session/space-home";
 
 // Avant le rendu des pages concernées (docs/web/espaces.md) :
 // 1. renouvelle la session si le jeton d'accès (10 min) a expiré mais pas le refresh token. Les pages ne
@@ -14,24 +15,6 @@ import {
 // 2. « / » : une personne connectée va dans son espace ; sans session, l'accueil public (statique) ;
 // 3. espaces : sans session, `/connexion?suite=…`.
 // Pas sur les préchargements de liens : un même refresh token présenté deux fois révoque la session (API).
-
-/** Accueil de l'espace d'une personne connectée, ou `null` pour rester sur l'accueil public. */
-async function spaceHome(accessToken: string): Promise<string | null> {
-  try {
-    const response = await apiFetch("/v1/me/organizations?limit=100", {
-      accessToken,
-    });
-    if (!response.ok) return null;
-    const { items } = (await response.json()) as { items: { type: string }[] };
-    // shortcut: seul l'espace technicien existe ; restaurateur (/demandes) et premiers pas (/bienvenue)
-    // restent sur l'accueil public jusqu'à ce que leurs pages soient faites.
-    return items.some((organization) => organization.type === "TECHNICIAN")
-      ? "/technicien/dossier"
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -49,9 +32,15 @@ export async function proxy(request: NextRequest) {
 
   let renewed: Parameters<typeof sessionCookies>[0] | null = null;
   if (!accessToken && refreshToken) {
-    renewed = await requestNewTokens(refreshToken).catch(() => null);
+    try {
+      renewed = await requestNewTokens(refreshToken);
+    } catch (error) {
+      // API indisponible : la session est gardée. L'accueil public s'affiche ; un espace affiche son erreur.
+      if (error instanceof ApiUnavailableError) return NextResponse.next();
+      throw error;
+    }
     if (!renewed) {
-      // Session refusée : cookies effacés, pour que l'accueil public reste accessible.
+      // Session refusée par l'API : cookies effacés, pour que l'accueil public reste accessible.
       const response = isHome ? NextResponse.next() : toLogin();
       response.cookies.delete(ACCESS_COOKIE);
       response.cookies.delete(REFRESH_COOKIE);
