@@ -11,6 +11,13 @@ Elle est rédigée et modifiée **uniquement par un humain**. Si une règle manq
 > **Section « Identité » à compléter par le propriétaire.** Tant qu'une valeur est marquée `À DÉFINIR`,
 > utilise les variables existantes de `apps/web/app/globals.css` sans en créer de nouvelles, et signale-le dans le rapport.
 
+## 0. Règles du propriétaire (2026-12-05) : à respecter avant tout
+1. **Mobile d'abord, en priorité** : chaque écran est conçu pour 360 px, puis adapté à l'ordinateur ; jamais une version réduite du bureau.
+2. **Épuré** : aucun dégradé de couleur ; pas d'abus de cartes (listes en lignes séparées par des filets, blocs en sections titrées, jamais de carte dans une carte).
+3. **Aucun emoji**, ni comme icône ni dans les textes.
+
+Direction artistique complète (application au site, contrôle avant livraison, texte d'origine) : `docs/web/direction-artistique.md`. Elle prime sur toute skill de design installée (`design-taste-frontend`…) en cas de contradiction.
+
 ## 1. Identité (à compléter)
 
 ### Palette et rôle des couleurs
