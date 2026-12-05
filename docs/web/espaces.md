@@ -5,8 +5,8 @@
 ## Session et renouvellement (codé)
 - `proxy.ts` (nom de l'ancien `middleware` dans cette version de Next.js) s'applique à `/` et à `/technicien/...`, **sauf aux préchargements de liens** : l'API révoque toute la session si un même refresh token est présenté deux fois, et des préchargements simultanés le feraient.
 - Jeton d'accès expiré (10 min) mais refresh token présent : `POST /v1/auth/refresh`, nouveaux cookies posés sur la réponse et transmis à la page dans la requête. Les pages et `layout.tsx` ne peuvent pas réécrire les cookies ; elles lisent seulement.
-- Refresh refusé (4xx) : les deux cookies sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
-- API indisponible pendant le renouvellement (5xx, réseau) : les cookies sont **gardés** ; `/` affiche l'accueil public, un espace affiche « Page indisponible » avec « Réessayer ».
+- Refresh refusé (400, 401) : les deux cookies sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
+- API indisponible ou limite de débit pendant le renouvellement (5xx, 429, réseau) : les cookies sont **gardés** ; `/` affiche l'accueil public, un espace affiche « Page indisponible » avec « Réessayer ».
 - `/` avec session : `GET /v1/me/organizations` ; une organisation `TECHNICIAN` mène à `/technicien/dossier`. Les autres cas restent sur l'accueil public tant que leurs pages n'existent pas (`shortcut` dans `lib/session/space-home.ts`). La connexion sans adresse de retour applique la même règle.
 - Les liens vers `/` ne sont pas préchargés (`prefetch={false}`) : le préchargement ne passe pas par `proxy.ts` et afficherait l'accueil public à une personne connectée.
 - Erreurs : `app/error.tsx` (« Page indisponible ») et `app/not-found.tsx` (« Page introuvable », par exemple un restaurateur sur `/technicien`), en français.

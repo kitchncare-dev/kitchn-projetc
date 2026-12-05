@@ -68,7 +68,8 @@ export async function requestNewTokens(
     method: "POST",
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
-  if (response.status >= 500) throw new ApiUnavailableError(`refresh : ${response.status}`);
+  // 5xx ou limite de débit : passager, la session est gardée.
+  if (response.status >= 500 || response.status === 429) throw new ApiUnavailableError(`refresh : ${response.status}`);
   if (!response.ok) return null;
   const body = (await response.json()) as {
     access_token?: unknown;
