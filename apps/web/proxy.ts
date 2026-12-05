@@ -77,6 +77,13 @@ export const config = {
       ],
     },
     {
+      source: "/demandes/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
       source: "/technicien/:path*",
       missing: [
         { type: "header", key: "next-router-prefetch" },
