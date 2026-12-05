@@ -9,7 +9,7 @@ import { ResendVerification } from "./resend-verification";
  * Bandeau « Adresse non vérifiée » (F02, F12), pour la personne connectée dont l'adresse n'est pas confirmée.
  * À placer dans un <Suspense fallback={null}> (lecture des cookies). En rendu serveur, les cookies ne peuvent
  * pas être réécrits : sans jeton d'accès valable, ou si l'API ne répond pas, rien n'est affiché.
- * À monter dans chaque espace connecté (docs/web/espaces.md) ; aujourd'hui sur l'accueil, où arrive la connexion.
+ * À monter dans chaque espace connecté (docs/web/espaces.md), jamais sur l'accueil public.
  */
 export async function EmailVerificationBanner() {
   const accessToken = await readAccessToken();

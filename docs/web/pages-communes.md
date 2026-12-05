@@ -115,13 +115,13 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 |---|---|---|---|
 | Continuer | adresse vérifiée | lien | `/` |
 | Renvoyer le lien | lien refusé, personne connectée | `POST /v1/auth/email-verification/request` | « Un nouveau lien a été demandé » ; `email_already_verified` : « déjà vérifiée » ; 429 ; session expirée : lien vers `/connexion` |
-| Connectez-vous | lien refusé, personne non connectée | lien | `/connexion` (le bandeau ci-dessous propose ensuite un nouveau lien) |
+| Connectez-vous | lien refusé, personne non connectée | lien | `/connexion` (le bandeau de l'espace propose ensuite un nouveau lien) |
 
 #### Bandeau « Adresse e-mail non vérifiée »
 - **Statut** : fait (`apps/web/components/site/email-verification-banner.tsx`), composant serveur à placer dans un `<Suspense fallback={null}>`.
 - **Affiché si** : session ouverte et `GET /v1/me` renvoie `email_verified: false`. Sans jeton d'accès valable, ou si l'API ne répond pas, rien n'est affiché (un rendu serveur ne peut pas renouveler la session).
 - **Contenu** : adresse concernée, bouton « Renvoyer le lien » (même action et mêmes messages que P06).
-- **Où** : sur l'accueil `/` pour l'instant (la connexion y ramène) ; à monter dans chaque espace connecté (`espaces.md`).
+- **Où** : uniquement dans les espaces connectés, sous leur en-tête (`espaces.md`) ; jamais sur l'accueil public `/`, qui redirige une personne connectée vers son espace (P01). Pas encore monté : aucun espace n'existe.
 
 ## Pages communes (connecté)
 

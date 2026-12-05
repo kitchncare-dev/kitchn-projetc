@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { EmailVerificationBanner } from "@/components/site/email-verification-banner";
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
@@ -92,10 +90,6 @@ export default function HomePage() {
   return (
     <>
       <SiteHeader />
-      {/* Personne connectée dont l'adresse n'est pas vérifiée (la connexion ramène ici). */}
-      <Suspense fallback={null}>
-        <EmailVerificationBanner />
-      </Suspense>
 
       <main id="contenu" className="flex-1">
         {/* Ouverture : la promesse en clair, puis le bon d'intervention qui la montre. */}
