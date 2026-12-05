@@ -2,7 +2,7 @@
 
 Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pour **chaque bouton** : quand il est affiché, quelle route de l'API il appelle et ce qui se passe ensuite. Il sert de cahier des charges pour coder les écrans ; le design suit `direction-artistique.md` et la skill `kitchn-design`.
 
-- **Statut** : rédigé le 2026-12-05, à valider. Pages codées : P01 (accueil), P02 (connexion), P03 (choix du profil et inscription restaurateur) ; les autres sont à faire.
+- **Statut** : rédigé le 2026-12-05, à valider. Pages codées : P01 (accueil), P02 (connexion), P03 (choix du profil, inscriptions restaurateur et technicien) ; les autres sont à faire.
 - Toutes les règles métier restent dans l'API : le front affiche ce que l'API renvoie (`allowed_actions`, permissions) et relaie les actions, il ne décide rien.
 
 | Fichier | Contenu |
@@ -21,7 +21,7 @@ Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pou
 | **Public** | | | | |
 | P01 | `/` | Accueil (**faite**) | — | — |
 | P02 | `/connexion` | Connexion (**faite**) | F02, F06 | faite |
-| P03 | `/inscription`, `/inscription/restaurateur` | Choix du profil, inscription restaurateur (**faites** ; technicien à faire) | F02, F04 | faite |
+| P03 | `/inscription`, `/inscription/restaurateur`, `/inscription/technicien` | Choix du profil, inscriptions restaurateur et technicien (**faites**) | F02, F04, F10 | faite |
 | P04 | `/mot-de-passe-oublie` | Mot de passe oublié | F02 | faite |
 | P05 | `/reset-password` | Nouveau mot de passe (lien de l'e-mail) | F02 | faite |
 | P06 | `/verify-email` | Vérification de l'adresse (lien de l'e-mail) | F02, F12 | faite |

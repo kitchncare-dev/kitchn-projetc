@@ -35,7 +35,8 @@ export async function apiFetch(path: string, init: ApiFetchInit = {}): Promise<R
   const headers = new Headers(requestInit.headers);
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
   headers.set("accept", "application/json");
-  if (requestInit.body !== undefined && !headers.has("content-type")) {
+  // JSON par défaut ; un FormData (envoi de fichier) garde le type multipart choisi par fetch.
+  if (typeof requestInit.body === "string" && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
   try {

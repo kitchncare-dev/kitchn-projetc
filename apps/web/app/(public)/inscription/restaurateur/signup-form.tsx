@@ -1,10 +1,8 @@
 "use client";
 
 import {
-  createContext,
   startTransition,
   useActionState,
-  useContext,
   useEffect,
   useRef,
   useState,
@@ -12,12 +10,15 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, MailCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, LoaderCircle, MailCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+
+import { ConsentErrorContext } from "../_shared/consent-context";
+import { PasswordToggle } from "../_shared/password-toggle";
 
 import { signupCustomer, type SignupState } from "./actions";
 import {
@@ -92,12 +93,6 @@ const validators: Record<keyof Values, (value: string) => string | null> = {
 };
 
 type Errors = SignupState["fieldErrors"];
-
-/** Erreur de la case des conditions d'utilisation, et moyen de l'effacer quand elle est cochée. */
-export const ConsentErrorContext = createContext<{ error?: string; onChange: (accepted: boolean) => void }>({
-  onChange: () => {},
-});
-export const useConsentError = () => useContext(ConsentErrorContext);
 
 const fieldsOfStep = (step: SignupStep) =>
   (Object.keys(STEP_OF_FIELD) as SignupField[]).filter((field) => STEP_OF_FIELD[field] === step);
@@ -341,19 +336,7 @@ export function CustomerSignupForm({ legalConsent }: { legalConsent: ReactNode }
             errorMessage={errors.password}
             description={`${PASSWORD_MIN_LENGTH} caractères au moins. Une phrase facile à retenir fait un bon mot de passe.`}
             addon={
-              <button
-                type="button"
-                onClick={() => setShowPassword((value) => !value)}
-                aria-pressed={showPassword}
-                aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground"
-              >
-                {showPassword ? (
-                  <EyeOff aria-hidden="true" className="size-5" />
-                ) : (
-                  <Eye aria-hidden="true" className="size-5" />
-                )}
-              </button>
+              <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
             }
           />
         </FieldSet>

@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 
-import { LegalConsent, LegalConsentSkeleton } from "./legal-consent";
+import { LegalConsent, LegalConsentSkeleton } from "../_shared/legal-consent";
 import { CustomerSignupForm } from "./signup-form";
 
 // P03 : inscription d'un restaurateur (docs/web/pages-communes.md, F02 et F04).
@@ -39,7 +39,6 @@ export default function CustomerSignupPage() {
               }
             />
           </div>
-
         </div>
       </main>
       <SiteFooter />

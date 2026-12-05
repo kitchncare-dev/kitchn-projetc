@@ -151,7 +151,7 @@ export default function HomePage() {
                 Pour les indépendants de la maintenance en cuisine professionnelle.
               </p>
               <Link
-                href="/inscription"
+                href="/inscription/technicien"
                 className={cn(buttonVariants({ size: "touch" }), "mt-8 w-full sm:w-auto")}
               >
                 Proposer mes services

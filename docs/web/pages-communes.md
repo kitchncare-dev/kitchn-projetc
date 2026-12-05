@@ -1,6 +1,6 @@
 # Pages publiques et communes
 
-Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur), le 2026-12-05. Les autres pages sont **à faire**.
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), le 2026-12-05. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
 ## Pages publiques (sans session)
@@ -15,7 +15,7 @@ Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie 
 |---|---|---|---|
 | Se connecter (en-tête, ouverture, pied de page) | toujours | lien | `/connexion` |
 | Créer un compte | toujours | lien | `/inscription` |
-| Proposer mes services (bande des techniciens) | toujours | lien | `/inscription` |
+| Proposer mes services (bande des techniciens) | toujours | lien | `/inscription/technicien` |
 
 ### P02 `/connexion` : connexion (F02, F06)
 - **Champs** : adresse e-mail, mot de passe (bouton « Afficher le mot de passe »).
@@ -43,7 +43,7 @@ Erreurs (message au-dessus du formulaire, annoncé aux lecteurs d'écran, adress
 Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du propriétaire, 2026-12-05). `/inscription` est le choix du profil ; chaque profil a sa page.
 
 #### `/inscription` : choix du profil
-- **Statut** : faite (`apps/web/app/(public)/inscription/page.tsx`), page statique. Deux lignes : Restaurateur (lien), Technicien (« Ce formulaire arrive bientôt », sans lien tant que `/inscription/technicien` n'existe pas).
+- **Statut** : faite (`apps/web/app/(public)/inscription/page.tsx`), page statique. Deux lignes, chacune un lien : Restaurateur (`/inscription/restaurateur`), Technicien (`/inscription/technicien`).
 
 #### `/inscription/restaurateur` : inscription d'un restaurateur
 - **Statut** : faite (`apps/web/app/(public)/inscription/restaurateur/`).
@@ -63,6 +63,28 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 
 - **Échec partiel** : si le compte est créé mais pas l'entreprise ou l'établissement, le message le dit (« Votre compte est créé. Corrigez… ») et les champs déjà enregistrés passent en lecture seule. Session expirée entre-temps : message invitant à se connecter pour terminer (l'écran pour terminer depuis `/bienvenue` reste à faire).
 - **À prévoir** : `/demandes` (R01) n'existe pas encore ; adresse du siège de l'entreprise et forme juridique non demandées (facultatives dans l'API ; à ajouter si la facturation, F17, les exige).
+
+#### `/inscription/technicien` : inscription d'un technicien indépendant (F02, F10)
+- **Statut** : faite (`apps/web/app/(public)/inscription/technicien/`). Couvre, pour un nouveau visiteur, ce que T01 prévoit pour un compte existant, et le premier dépôt des justificatifs de T02.
+- **Parcours en trois étapes**, indicateur « Étape n sur 3 » :
+  1. **Vous** : prénom, nom, adresse e-mail, téléphone (facultatif, repris comme téléphone professionnel du dossier), mot de passe.
+  2. **Votre entreprise** : SIRET (obligatoire, 14 chiffres, clé de contrôle vérifiée dans le navigateur comme dans l'API), raison sociale (pour une entreprise individuelle : prénom et nom), nom commercial, adresse, complément, code postal, ville, présentation (facultative, 2 000 caractères au plus) ; case d'acceptation des CGU et de la politique de confidentialité.
+  3. **Vos justificatifs** : une ligne par type actif (`GET /v1/technician-document-types`), « Pièces exigées » (compteur « n sur N ») puis « Pièces facultatives ». Par pièce : fichier (photo ou PDF, 10 Mo au plus, contrôlé avant l'envoi), date d'expiration si le type l'exige ; une fois déposée : nom du fichier, « Déposé, en attente de vérification », date d'expiration, bouton « Retirer ».
+- **Sélecteur de fichier** : le champ natif reste dans la page (clavier, lecteurs d'écran) mais visuellement remplacé par un cadre en français (« Choisir un fichier », nom du fichier choisi) : le texte du champ natif suit la langue du navigateur.
+- **Session** : le jeton d'accès dure 10 minutes ; chaque action de l'étape 3 le renouvelle au besoin avec le jeton de rafraîchissement (`POST /v1/auth/refresh`), côté serveur Next.js. Les actions serveur acceptent 11 Mo (`experimental.serverActions.bodySizeLimit`).
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Continuer | étape 1 | contrôle de forme des champs | étape 2 |
+| Retour | étape 2 | — | étape 1 (saisie conservée) |
+| Créer mon compte | étape 2 | action serveur `signupTechnician` : (1) `POST /v1/auth/register`, jetons en cookies `HttpOnly` ; (2) `POST /v1/me/technician-profile` | étape 3 |
+| Enregistrer mon entreprise | étape 2, compte déjà créé (échec de (2)) | reprend à (2) avec la session ; `technician_profile_exists` vaut succès | étape 3 |
+| Déposer (par pièce) | pièce non déposée | `POST /v1/me/technician-profile/documents` (multipart : `file`, `document_type`, `expires_on`) | pièce listée « en attente de vérification » |
+| Retirer (par pièce) | pièce déposée | `POST /v1/me/technician-profile/documents/{id}/archive` | la ligne revient au dépôt |
+| Envoyer mon dossier | étape 3 | `POST /v1/me/technician-profile/submit` | « Votre dossier est envoyé » (vérification par l'administration, lien de vérification de l'adresse e-mail) ; si `incomplete_profile` : liste des pièces manquantes (libellés des types, jamais de code), chaque ligne concernée signalée ; la liste se met à jour à chaque dépôt |
+
+- **Erreurs** : `email_taken` (étape 1), `invalid_siret` et `siret_taken` (sous le SIRET), `file_too_large`, `unsupported_file_type`, `expiry_date_required`, `document_expired` (sous la pièce), `document_locked` (au retrait). L'écran ne promet aucun e-mail sur la décision de l'administration : cette notification n'existe pas encore (F12).
+- **À prévoir** : reprendre plus tard un dossier non envoyé se fait depuis `/technicien/dossier` (T02), **à faire** ; tant que T02 n'existe pas, un technicien qui quitte l'étape 3 ne peut pas y revenir depuis l'interface.
 
 ### P04 `/mot-de-passe-oublie` (F02)
 | Bouton | Affiché si | Action | Ensuite |

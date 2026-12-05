@@ -2,6 +2,8 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
+import { apiFetch } from "@/lib/api/server";
+
 // Jetons de session dans des cookies HttpOnly posés par Next.js (ADR 0004) :
 // le navigateur ne les lit jamais, seul le serveur les transmet à l'API.
 
@@ -28,4 +30,37 @@ export async function storeSessionTokens({ accessToken, refreshToken, expiresIn 
 /** Jeton d'accès de la session en cours, s'il existe encore. */
 export async function readAccessToken(): Promise<string | undefined> {
   return (await cookies()).get(ACCESS_COOKIE)?.value;
+}
+
+/**
+ * Jeton d'accès valable pour appeler l'API depuis une action serveur : celui du cookie,
+ * ou, s'il a expiré (10 min), un nouveau obtenu avec le refresh token (`POST /v1/auth/refresh`,
+ * jetons renouvelés et remplacés dans les cookies). `undefined` si la session est perdue.
+ * À appeler seulement depuis une action serveur ou un gestionnaire de route (écriture des cookies).
+ */
+export async function getFreshAccessToken(): Promise<string | undefined> {
+  const store = await cookies();
+  const access = store.get(ACCESS_COOKIE)?.value;
+  if (access) return access;
+  const refresh = store.get(REFRESH_COOKIE)?.value;
+  if (!refresh) return undefined;
+  const response = await apiFetch("/v1/auth/refresh", {
+    method: "POST",
+    body: JSON.stringify({ refresh_token: refresh }),
+  });
+  if (!response.ok) return undefined;
+  const body = (await response.json()) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
+  if (
+    typeof body.access_token !== "string" ||
+    typeof body.refresh_token !== "string" ||
+    typeof body.expires_in !== "number"
+  ) {
+    return undefined;
+  }
+  await storeSessionTokens({
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token,
+    expiresIn: body.expires_in,
+  });
+  return body.access_token;
 }
