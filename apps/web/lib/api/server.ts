@@ -7,6 +7,13 @@ import "server-only";
 export type ApiErrorBody = {
   detail?: string;
   code?: string;
+  /** Erreurs de validation (422 `validation_error`) : un élément par champ refusé. */
+  errors?: { field: string; messages: string[] }[];
+};
+
+export type ApiFetchInit = RequestInit & {
+  /** Jeton d'accès de l'utilisateur, envoyé en `Authorization: Bearer`. */
+  accessToken?: string;
 };
 
 export class ApiUnavailableError extends Error {
@@ -23,18 +30,20 @@ function apiBaseUrl(): string {
 }
 
 /** Appelle l'API ; lève ApiUnavailableError si elle ne répond pas (réseau, délai dépassé). */
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const headers = new Headers(init.headers);
+export async function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
+  const { accessToken, ...requestInit } = init;
+  const headers = new Headers(requestInit.headers);
+  if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
   headers.set("accept", "application/json");
-  if (init.body !== undefined && !headers.has("content-type")) {
+  if (requestInit.body !== undefined && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
   try {
     return await fetch(`${apiBaseUrl()}${path}`, {
-      ...init,
+      ...requestInit,
       headers,
       cache: "no-store",
-      signal: init.signal ?? AbortSignal.timeout(10_000),
+      signal: requestInit.signal ?? AbortSignal.timeout(10_000),
     });
   } catch (error) {
     throw new ApiUnavailableError(error);
@@ -46,10 +55,18 @@ export async function readApiError(response: Response): Promise<ApiErrorBody> {
   try {
     const body: unknown = await response.json();
     if (body && typeof body === "object") {
-      const { detail, code } = body as Record<string, unknown>;
+      const { detail, code, errors } = body as Record<string, unknown>;
       return {
         detail: typeof detail === "string" ? detail : undefined,
         code: typeof code === "string" ? code : undefined,
+        errors: Array.isArray(errors)
+          ? errors.flatMap((item: unknown) => {
+              if (!item || typeof item !== "object") return [];
+              const { field, messages } = item as Record<string, unknown>;
+              if (typeof field !== "string") return [];
+              return [{ field, messages: Array.isArray(messages) ? messages.map(String) : [] }];
+            })
+          : undefined,
       };
     }
   } catch {

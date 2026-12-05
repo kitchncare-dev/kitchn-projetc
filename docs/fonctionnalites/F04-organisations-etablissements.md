@@ -50,7 +50,10 @@ Tables `organizations`, `organization_memberships`, `organization_invitations`, 
 `GET /v1/me/permissions` (F03) renvoie maintenant aussi les rôles et permissions par organisation.
 
 ## Écrans
-Aucun dans cette PR.
+| Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
+|---|---|---|
+| Création de l'organisation cliente et de son premier établissement, pendant l'inscription | `/inscription/restaurateur` (`../web/pages-communes.md`, P03) | faite |
+| Établissements, organisation, membres et invitations | `/etablissements`, `/organisation` (`../web/pages-restaurateur.md`) | à faire |
 
 ## Critères d'acceptation
 - [x] Création d'organisation, propriétaire automatique, rôle et permissions dans `GET /v1/me/organizations` et `GET /v1/me/permissions`.

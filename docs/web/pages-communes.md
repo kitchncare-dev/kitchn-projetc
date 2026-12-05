@@ -1,6 +1,6 @@
 # Pages publiques et communes
 
-Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05. Les autres pages sont **à faire**.
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur), le 2026-12-05. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
 ## Pages publiques (sans session)
@@ -39,13 +39,30 @@ Erreurs (message au-dessus du formulaire, annoncé aux lecteurs d'écran, adress
 | Trop de tentatives | 429 | « Trop de tentatives pour ce compte. Patientez quelques minutes, puis réessayez. » |
 | API injoignable ou autre erreur | réseau, 5xx | « Le service ne répond pas pour le moment. Réessayez dans quelques instants. » |
 
-### P03 `/inscription` : création de compte (F02)
-- **Données** : `GET /v1/legal-documents/current` (CGU et politique de confidentialité à accepter).
-- **Champs** : prénom, nom, adresse e-mail, mot de passe, acceptation des documents légaux.
+### P03 `/inscription` : création de compte (F02, F04)
+Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du propriétaire, 2026-12-05). `/inscription` est le choix du profil ; chaque profil a sa page.
+
+#### `/inscription` : choix du profil
+- **Statut** : faite (`apps/web/app/(public)/inscription/page.tsx`), page statique. Deux lignes : Restaurateur (lien), Technicien (« Ce formulaire arrive bientôt », sans lien tant que `/inscription/technicien` n'existe pas).
+
+#### `/inscription/restaurateur` : inscription d'un restaurateur
+- **Statut** : faite (`apps/web/app/(public)/inscription/restaurateur/`).
+- **Parcours en trois étapes** sur la même page (mobile d'abord : formulaires courts), avec indicateur « Étape n sur 3 » :
+  1. **Vous** : prénom, nom, adresse e-mail, téléphone (facultatif), mot de passe (12 caractères au moins, bouton « Afficher »).
+  2. **Votre entreprise** : raison sociale (obligatoire), nom commercial (facultatif), SIRET (facultatif, 14 chiffres).
+  3. **Votre établissement** : nom (pré-rempli avec le nom commercial ou la raison sociale), adresse, complément (facultatif), code postal (5 chiffres), ville ; case d'acceptation des CGU et de la politique de confidentialité.
+- **Données** : `GET /v1/legal-documents/current`, lu à chaque visite (bloc en `Suspense`, squelette pendant le chargement ; message si l'API ne répond pas : l'inscription est alors impossible). Les identifiants des versions affichées sont envoyés seulement si la case est cochée.
+- **Contrôles dans le navigateur** : seulement la forme des champs (obligatoire, longueur, format), à « Continuer » ; une erreur affichée s'efface dès que la saisie est correcte. L'API reste seule juge : ses refus (422 par champ, `email_taken`, `siret_taken`, documents légaux changés) s'affichent sous le champ concerné et ramènent à son étape.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Créer mon compte | documents cochés | `POST /v1/auth/register`, puis connexion | `/bienvenue` ; e-mail de vérification envoyé |
+| Continuer | étapes 1 et 2 | contrôle de forme des champs de l'étape | étape suivante |
+| Retour | étapes 2 et 3 | — | étape précédente (saisie conservée) |
+| Créer mon compte | étape 3 | action serveur `signupCustomer` : (1) `POST /v1/auth/register`, jetons en cookies `HttpOnly` ; (2) `POST /v1/organizations` (`type: CUSTOMER`) ; (3) `POST /v1/organizations/{id}/establishments` | écran « Votre compte est créé » (e-mail de vérification envoyé par l'API), bouton « Accéder à mon espace » vers `/demandes` |
+| Terminer l'inscription | après un échec de (2) ou (3) | reprend à l'appel qui a échoué, avec le jeton de la session : le compte (et l'entreprise) ne sont jamais créés deux fois | idem |
+
+- **Échec partiel** : si le compte est créé mais pas l'entreprise ou l'établissement, le message le dit (« Votre compte est créé. Corrigez… ») et les champs déjà enregistrés passent en lecture seule. Session expirée entre-temps : message invitant à se connecter pour terminer (l'écran pour terminer depuis `/bienvenue` reste à faire).
+- **À prévoir** : `/demandes` (R01) n'existe pas encore ; adresse du siège de l'entreprise et forme juridique non demandées (facultatives dans l'API ; à ajouter si la facturation, F17, les exige).
 
 ### P04 `/mot-de-passe-oublie` (F02)
 | Bouton | Affiché si | Action | Ensuite |

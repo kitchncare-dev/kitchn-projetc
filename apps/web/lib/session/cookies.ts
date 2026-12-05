@@ -24,3 +24,8 @@ export async function storeSessionTokens({ accessToken, refreshToken, expiresIn 
   store.set(ACCESS_COOKIE, accessToken, { ...base, maxAge: expiresIn });
   store.set(REFRESH_COOKIE, refreshToken, { ...base, maxAge: SESSION_MAX_AGE_SECONDS });
 }
+
+/** Jeton d'accès de la session en cours, s'il existe encore. */
+export async function readAccessToken(): Promise<string | undefined> {
+  return (await cookies()).get(ACCESS_COOKIE)?.value;
+}
