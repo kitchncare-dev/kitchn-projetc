@@ -51,7 +51,9 @@ Droits de `app_runtime` : `SELECT, INSERT, UPDATE` sur `users` et `auth_sessions
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
 | Connexion (P02) | `/connexion` (`../web/pages-communes.md`) | faite : envoi en cours, erreurs (identifiants, suspension, limitation, API injoignable), succès (cookies puis redirection) |
-| Inscription, mot de passe oublié, réinitialisation, vérification de l'adresse (P03 à P06) | `/inscription`, `/mot-de-passe-oublie`, `/reset-password`, `/verify-email` | à faire |
+| Inscription restaurateur (P03) | `/inscription`, `/inscription/restaurateur` | faite : chargement des documents légaux (squelette), erreurs par champ et générales, échec partiel repris, succès (écran de confirmation) |
+| Inscription technicien (P03) | `/inscription/technicien` | à faire |
+| Mot de passe oublié, réinitialisation, vérification de l'adresse (P04 à P06) | `/mot-de-passe-oublie`, `/reset-password`, `/verify-email` | à faire |
 | Compte (P12) | `/compte` | à faire |
 
 ## Critères d'acceptation

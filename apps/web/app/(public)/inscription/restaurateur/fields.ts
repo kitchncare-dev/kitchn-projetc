@@ -1,0 +1,44 @@
+// Champs du formulaire d'inscription restaurateur, leur étape et le message affiché
+// quand l'API les refuse (422). Les noms sont ceux de l'API, sauf `establishment_name`.
+
+export type SignupStep = 1 | 2 | 3;
+
+export const STEP_OF_FIELD = {
+  first_name: 1,
+  last_name: 1,
+  email: 1,
+  phone: 1,
+  password: 1,
+  legal_name: 2,
+  trade_name: 2,
+  siret: 2,
+  establishment_name: 3,
+  address_line1: 3,
+  address_line2: 3,
+  postal_code: 3,
+  city: 3,
+  accepted_legal_document_ids: 3,
+} as const satisfies Record<string, SignupStep>;
+
+export type SignupField = keyof typeof STEP_OF_FIELD;
+
+export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_LENGTH = 128;
+
+export const FIELD_MESSAGES: Record<SignupField, string> = {
+  first_name: "Indiquez votre prénom.",
+  last_name: "Indiquez votre nom.",
+  email: "Indiquez une adresse e-mail valide, par exemple nom@restaurant.fr.",
+  phone: "Indiquez un numéro de téléphone valide, par exemple 06 12 34 56 78.",
+  password: `Choisissez un mot de passe de ${PASSWORD_MIN_LENGTH} caractères au moins.`,
+  legal_name: "Indiquez la raison sociale de votre entreprise.",
+  trade_name: "Le nom commercial ne peut pas dépasser 200 caractères.",
+  siret: "Le SIRET compte 14 chiffres.",
+  establishment_name: "Indiquez le nom de l'établissement.",
+  address_line1: "Indiquez l'adresse de l'établissement.",
+  address_line2: "Le complément d'adresse ne peut pas dépasser 200 caractères.",
+  postal_code: "Indiquez un code postal à 5 chiffres.",
+  city: "Indiquez la ville.",
+  accepted_legal_document_ids:
+    "Cochez la case pour accepter les conditions d'utilisation et la politique de confidentialité.",
+};

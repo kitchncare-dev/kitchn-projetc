@@ -62,6 +62,8 @@ Les couleurs sont définies **une seule fois**, comme variables CSS dans `apps/w
 - Avant d'ajouter un composant, vérifie s'il existe déjà dans `components/ui/`. Pas de doublon.
 - Ajouter un composant shadcn ou une bibliothèque d'interface est une nouvelle dépendance : justifie-le dans la PR.
 - Variantes de bouton : `default` (action principale, une seule par zone), `secondary`, `outline`, `ghost`, `destructive`.
+- Formulaires : `components/ui/field.tsx` (`TextField` : libellé, aide, erreur reliés au champ ; `FieldSet`, `FieldLegend`) et `components/ui/checkbox.tsx`, construits sur `react-aria-components` (style shadcn « aria »). Champs de 48 px de haut ; mention « (facultatif) » sur les champs non obligatoires plutôt qu'un astérisque sur les autres ; l'erreur s'affiche sous le champ à « Continuer » ou à l'envoi, puis s'efface dès que la saisie est correcte.
+- Formulaire long sur mobile : découpé en étapes courtes sur une même page (« Étape n sur 3 »), saisie conservée en revenant en arrière.
 
 ## 3. États obligatoires de chaque écran
 Chaque écran ou bloc qui charge des données gère et affiche **les quatre états** :
