@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+import { LogOut, UserRound } from "lucide-react";
+
+import { logout } from "@/lib/auth/logout";
+
+/** Bouton du profil (initiales) et son menu : identité, « Mon compte », « Se déconnecter ». */
+export function ProfileMenu({
+  firstName,
+  lastName,
+  email,
+  organization,
+}: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  organization: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+
+  // Fermeture au clic en dehors et à la touche Échap (le focus revient au bouton).
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`Profil de ${firstName} ${lastName}`}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 items-center gap-3 rounded-md pr-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-medium text-secondary-foreground"
+        >
+          {initials}
+        </span>
+        <span aria-hidden="true" className="min-w-0">
+          <span className="block truncate font-medium">{organization}</span>
+          <span className="block truncate text-sm text-muted-foreground">
+            {firstName} {lastName}
+          </span>
+        </span>
+      </button>
+      {open ? (
+        <div
+          id={panelId}
+          className="absolute top-full left-0 z-20 mt-2 w-72 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md"
+        >
+          <div className="px-3 py-2">
+            <p className="font-medium">
+              {firstName} {lastName}
+            </p>
+            <p className="truncate text-sm text-muted-foreground">{email}</p>
+          </div>
+          <ul className="mt-1 border-t border-border pt-1">
+            <li>
+              <Link
+                href="/compte"
+                onClick={() => setOpen(false)}
+                className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <UserRound aria-hidden="true" className="size-4" />
+                Mon compte
+              </Link>
+            </li>
+            <li>
+              <form action={logout}>
+                <button
+                  type="submit"
+                  className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <LogOut aria-hidden="true" className="size-4" />
+                  Se déconnecter
+                </button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
