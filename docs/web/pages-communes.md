@@ -1,6 +1,6 @@
 # Pages publiques et communes
 
-Règles d'affichage des espaces et des boutons : `espaces.md`. Toutes les pages sont **à faire**.
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
 ## Pages publiques (sans session)
@@ -8,14 +8,20 @@ Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie 
 ### P01 `/` : accueil
 - **But** : expliquer en deux phrases ce que fait la plateforme et mener à la connexion ou à l'inscription. Connecté : redirection vers l'accueil de son espace.
 - **Fonctionnalités** : aucune (page d'entrée).
+- **Statut** : faite (`apps/web/app/page.tsx`), page statique. Reste : redirection d'un utilisateur connecté vers son espace (quand les espaces seront codés).
+- **Contenu** : titre, phrase d'explication, deux boutons ; un « bon d'intervention » d'exemple (signalé comme fictif) qui montre les étapes réelles d'une demande (F13 à F15) ; ce que le restaurateur sait avant et pendant l'intervention ; une bande pour les techniciens. Chaque affirmation correspond à une règle des fiches F09 à F15 : la modifier si une règle change.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Se connecter | toujours | lien | `/connexion` |
+| Se connecter (en-tête, ouverture, pied de page) | toujours | lien | `/connexion` |
 | Créer un compte | toujours | lien | `/inscription` |
+| Proposer mes services (bande des techniciens) | toujours | lien | `/inscription` |
 
 ### P02 `/connexion` : connexion (F02, F06)
-- **Champs** : adresse e-mail, mot de passe.
+- **Champs** : adresse e-mail, mot de passe (bouton « Afficher le mot de passe »).
+- **Statut** : faite (`apps/web/app/(public)/connexion/`) : action serveur `login`, client de l'API côté serveur `lib/api/server.ts`, cookies `lib/session/cookies.ts`.
+- **Cookies** (ADR 0004) : `kitchn_access` (durée `expires_in` renvoyée par l'API) et `kitchn_refresh` (30 jours), `HttpOnly`, `Secure`, `SameSite=Lax`, chemin `/`. Le renouvellement (`POST /v1/auth/refresh`) reste à faire avec le client authentifié.
+- **Adresse de retour** : `suite` n'est suivie que si c'est un chemin du site (`lib/safe-redirect.ts` : pas d'autre origine, pas de `//`). Sans `suite`, retour à `/` tant que les accueils des espaces ne sont pas codés.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
@@ -23,7 +29,15 @@ Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie 
 | Mot de passe oublié | toujours | lien | `/mot-de-passe-oublie` |
 | Créer un compte | toujours | lien | `/inscription` |
 
-Erreurs à prévoir : identifiants invalides, compte suspendu, trop de tentatives (limitation de débit).
+Erreurs (message au-dessus du formulaire, annoncé aux lecteurs d'écran, adresse saisie conservée) :
+
+| Cas | Réponse de l'API | Message |
+|---|---|---|
+| Champ vide | (pas d'appel) | « Saisissez votre adresse e-mail et votre mot de passe. » |
+| Identifiants invalides | 401 `invalid_credentials`, 422 | « Adresse e-mail ou mot de passe incorrect. Vérifiez votre saisie ou réinitialisez votre mot de passe. » |
+| Compte suspendu | `account_suspended` | « Ce compte est suspendu : la connexion n'est pas possible pour le moment. » |
+| Trop de tentatives | 429 | « Trop de tentatives pour ce compte. Patientez quelques minutes, puis réessayez. » |
+| API injoignable ou autre erreur | réseau, 5xx | « Le service ne répond pas pour le moment. Réessayez dans quelques instants. » |
 
 ### P03 `/inscription` : création de compte (F02)
 - **Données** : `GET /v1/legal-documents/current` (CGU et politique de confidentialité à accepter).

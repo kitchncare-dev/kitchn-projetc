@@ -48,7 +48,11 @@ Droits de `app_runtime` : `SELECT, INSERT, UPDATE` sur `users` et `auth_sessions
 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe avec le jeton | faite |
 
 ## Écrans
-Aucun dans cette PR (les écrans de connexion et d'inscription viendront avec le BFF Next.js).
+| Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
+|---|---|---|
+| Connexion (P02) | `/connexion` (`../web/pages-communes.md`) | faite : envoi en cours, erreurs (identifiants, suspension, limitation, API injoignable), succès (cookies puis redirection) |
+| Inscription, mot de passe oublié, réinitialisation, vérification de l'adresse (P03 à P06) | `/inscription`, `/mot-de-passe-oublie`, `/reset-password`, `/verify-email` | à faire |
+| Compte (P12) | `/compte` | à faire |
 
 ## Critères d'acceptation
 - [x] Inscription, connexion, profil, sessions, déconnexion, changement de mot de passe et acceptation des documents légaux couverts par des tests e2e sur PostgreSQL.

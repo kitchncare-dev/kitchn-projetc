@@ -2,7 +2,7 @@
 
 Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pour **chaque bouton** : quand il est affiché, quelle route de l'API il appelle et ce qui se passe ensuite. Il sert de cahier des charges pour coder les écrans ; le design suit `direction-artistique.md` et la skill `kitchn-design`.
 
-- **Statut** : rédigé le 2026-12-05, à valider. Aucune page n'est encore codée (le front ne contient que `/api/health`).
+- **Statut** : rédigé le 2026-12-05, à valider. Pages codées : P01 (accueil) et P02 (connexion) ; les autres sont à faire.
 - Toutes les règles métier restent dans l'API : le front affiche ce que l'API renvoie (`allowed_actions`, permissions) et relaie les actions, il ne décide rien.
 
 | Fichier | Contenu |
@@ -19,8 +19,8 @@ Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pou
 | N° | Adresse | Page | Fonctionnalités | API |
 |---|---|---|---|---|
 | **Public** | | | | |
-| P01 | `/` | Accueil | — | — |
-| P02 | `/connexion` | Connexion | F02, F06 | faite |
+| P01 | `/` | Accueil (**faite**) | — | — |
+| P02 | `/connexion` | Connexion (**faite**) | F02, F06 | faite |
 | P03 | `/inscription` | Création de compte | F02 | faite |
 | P04 | `/mot-de-passe-oublie` | Mot de passe oublié | F02 | faite |
 | P05 | `/reset-password` | Nouveau mot de passe (lien de l'e-mail) | F02 | faite |
@@ -69,6 +69,8 @@ Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pou
 ## Organisation du code (prévue)
 ```
 apps/web/app/
+├── page.tsx                     accueil public (P01)
+├── fonts/                       polices auto-hébergées (Space Grotesk, IBM Plex Sans)
 ├── (public)/                    connexion, inscription, mot de passe, vérification
 ├── (compte)/                    bienvenue, choisir-un-espace, compte, notifications
 ├── (restaurateur)/              demandes, equipements, etablissements, organisation  (adresses sans préfixe)
@@ -76,8 +78,13 @@ apps/web/app/
 ├── (admin)/admin/               espace administration
 └── api/health/                  santé du front (ne pas modifier)
 apps/web/lib/
-├── api/                         client unique de l'API, côté serveur (API_URL, jetons des cookies, renouvellement)
-└── session-context.ts           contexte de session : organisations, permissions, organisation active
+├── api/server.ts                client unique de l'API, côté serveur (API_URL ; jetons et renouvellement à ajouter)
+├── session/cookies.ts           cookies de session HttpOnly (ADR 0004)
+├── safe-redirect.ts             contrôle de l'adresse de retour `suite`
+└── session-context.ts           contexte de session : organisations, permissions, organisation active (à faire)
+apps/web/components/
+├── site/site-chrome.tsx         en-tête et pied de page des pages publiques
+└── ui/                          composants shadcn/ui (button-variants.ts : classes des boutons, utilisables côté serveur)
 ```
 Les dossiers entre parenthèses sont des groupes de routes Next.js : ils n'apparaissent pas dans l'adresse. À vérifier dans la documentation de Next.js 16 fournie avec le paquet avant de coder (`apps/web/AGENTS.md`).
 
