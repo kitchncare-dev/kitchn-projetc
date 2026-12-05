@@ -1,8 +1,9 @@
 // Règles de forme du compte (étape « Vous »), communes aux inscriptions restaurateur et technicien.
 // Elles guident la saisie ; l'API reste seule juge (RegisterDto).
 
-export const PASSWORD_MIN_LENGTH = 12;
-export const PASSWORD_MAX_LENGTH = 128;
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
+
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH };
 
 export const ACCOUNT_MESSAGES = {
   first_name: "Indiquez votre prénom.",

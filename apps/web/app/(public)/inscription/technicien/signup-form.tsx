@@ -17,7 +17,7 @@ import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 
 import { ConsentErrorContext } from "../_shared/consent-context";
 import { PASSWORD_MIN_LENGTH } from "../_shared/account";
-import { PasswordToggle } from "../_shared/password-toggle";
+import { PasswordToggle } from "@/components/ui/password-toggle";
 import { SignupSteps } from "../_shared/signup-steps";
 
 import { signupTechnician, type SignupState } from "./actions";

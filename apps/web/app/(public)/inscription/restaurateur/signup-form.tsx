@@ -18,7 +18,7 @@ import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
 import { ConsentErrorContext } from "../_shared/consent-context";
-import { PasswordToggle } from "../_shared/password-toggle";
+import { PasswordToggle } from "@/components/ui/password-toggle";
 
 import { signupCustomer, type SignupState } from "./actions";
 import {
