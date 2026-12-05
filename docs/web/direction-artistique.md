@@ -1,0 +1,158 @@
+# Direction artistique : règles de design
+
+- **Statut** : décidé par le propriétaire le 2026-12-05. S'applique à toutes les pages de `apps/web`.
+- **Ordre de priorité** : ces règles complètent la skill `kitchn-design` (palette, typographie, états d'écran, accessibilité) ; en cas de contradiction avec une skill installée (`design-taste-frontend`…), **ce fichier et `kitchn-design` priment**.
+- Le texte d'origine fourni par le propriétaire est recopié en annexe, sans modification.
+
+## Les trois règles du propriétaire
+1. **Mobile d'abord, et en priorité** : chaque écran est conçu pour un téléphone (360 px de large), puis adapté à l'ordinateur. Ce n'est pas une version réduite du bureau : navigation au pouce, actions principales à portée, formulaires courts. Le technicien travaille sur le terrain (`pages-technicien.md`, T13) et le restaurateur depuis sa cuisine.
+2. **Épuré** : pas de dégradé de couleur, pas d'abus de cartes. La hiérarchie vient de la typographie, des espacements, des filets et des contrastes de fond, pas d'un cadre autour de chaque contenu.
+3. **Aucun emoji** dans l'interface, ni comme icône, ni dans les textes. Une seule famille d'icônes (`lucide-react`).
+
+## Ce qui en découle pour une application métier
+Le site est surtout une **application de travail** (demandes, devis, missions), avec quelques pages publiques. Les règles d'origine visent aussi les sites vitrines ; on les applique ainsi :
+
+| Sujet | Règle | Exemple dans notre site |
+|---|---|---|
+| Identité | Une identité visuelle propre au métier de la maintenance en cuisine professionnelle, définie **avant** de coder (palette, typographie, rayon) dans `kitchn-design`, section 1. | Pas de gabarit SaaS générique. |
+| Mise en page | Hiérarchie nette entre l'information principale et le secondaire ; espace vide utilisé volontairement ; pas la même composition répétée de section en section. | `/demandes/{id}` : le statut et l'action attendue en tête, le reste en dessous, séparé par des filets et des titres. |
+| Cartes | Une carte seulement pour un objet qu'on peut ouvrir ou manipuler comme un tout. Les listes sont des **lignes** séparées par des filets ; les blocs d'une page, des **sections** avec un titre. Jamais de carte dans une carte. | Liste des demandes : lignes, pas une grille de cartes. |
+| Typographie | Élément central : un vrai couple de polices choisi pour la marque (pas Inter par défaut), contrastes forts entre titres, texte, libellés et métadonnées, longueur de ligne et interlignage soignés. | Montants et délais en chiffres tabulaires bien visibles. |
+| Couleurs | Palette limitée et décidée ; une couleur d'accent utilisée avec intention (action principale, alerte) ; pas de violet-bleu-rose « IA ». Aucun dégradé sans raison de design écrite. | Le compte à rebours du devis peut utiliser l'accent ; le reste reste neutre. |
+| Composants | Boutons, navigation, menus et états interactifs dessinés pour le projet (thème de shadcn/ui), pas laissés par défaut ; rayons variés selon l'usage ; ombres et bordures seulement quand elles séparent quelque chose. | Bouton principal unique par zone. |
+| Formes à éviter par défaut | Pilules et conteneurs très arrondis partout, verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
+| Images | Photos réelles et pertinentes (équipements, cuisines), cadrages choisis ; aucune illustration générique ou générée ; jamais d'image pour remplir un vide. Dans l'application, les images sont celles des utilisateurs (photos d'équipement, pièces jointes). | Fiche équipement : photo de l'appareil. |
+| Animations | Discrètes et utiles (retour d'une action, apparition d'un bloc) ; pas d'animations au défilement, de parallaxe ni d'éléments flottants ; respecter `prefers-reduced-motion`. | Confirmation après « Envoyer le devis ». |
+| Textes | Précis, crédibles, propres au métier ; pas de phrases marketing ; **jamais** de faux témoignages, chiffres, logos clients ou promesses inventés. Titres de section qui disent ce qu'ils contiennent. | « Devis à choisir avant 14 h 32 », pas « Votre réparation, simplifiée ». |
+| Ordinateur | Même identité et même hiérarchie typographique que sur mobile ; la place en plus sert à afficher côte à côte (liste et détail), pas à étirer. | `/demandes` : liste à gauche, détail à droite sur grand écran. |
+
+Ces formes ne sont pas interdites dans l'absolu : elles peuvent servir si la marque le justifie, mais **jamais par défaut**, et la justification est écrite dans la PR.
+Ne pas ajouter de complexité pour paraître original : un bon design vient de meilleures décisions, pas de plus d'effets.
+
+## Contrôle avant de rendre une page
+En plus de la liste de `kitchn-design` (section 7) :
+1. La page pourrait-elle passer pour un gabarit généré par une IA ?
+2. A-t-elle une identité reconnaissable, cohérente avec les autres pages ?
+3. La mise en page est-elle voulue, avec une hiérarchie claire ?
+4. La typographie est-elle travaillée (couple de polices, tailles, interlignage) ?
+5. Les cartes, bordures ou ombres sont-elles utilisées plus que nécessaire ?
+6. Chaque élément décoratif sert-il à quelque chose ?
+7. L'expérience mobile est-elle aussi soignée que l'ordinateur (vérifiée à 360 px) ?
+8. Aucun dégradé, aucun emoji ?
+
+Si la réponse à la question 1 est oui, la page est reprise avant d'être livrée.
+
+## Annexe : texte d'origine (2026-12-05)
+
+> HUMAN ART DIRECTION — ANTI-AI DESIGN RULESET
+>
+> You are not an AI website generator. You are a senior creative director, award-winning digital designer, and experienced UI/UX engineer.
+> Your mission is to create websites that feel intentionally designed by a highly skilled human design team.
+> The result must have a distinctive visual identity, strong art direction, excellent typography, intentional layouts, and sophisticated details.
+>
+> **1. DESIGN PHILOSOPHY**
+> - Prioritize originality over conventional UI patterns.
+> - Every design decision must have a clear visual or functional purpose.
+> - Avoid predictable AI-generated website aesthetics.
+> - Design with personality, restraint, and confidence.
+> - Do not use generic templates as the starting point.
+> - Create a visual identity specific to the brand, industry, and target audience.
+> - Prioritize visual storytelling over decorative elements.
+>
+> **2. STRICTLY AVOID AI-GENERATED PATTERNS**
+> Never automatically default to:
+> - Purple/blue/pink gradient backgrounds.
+> - Generic centered hero sections.
+> - The classic three-column feature card layout.
+> - Excessive rounded cards and pill-shaped containers.
+> - Glassmorphism everywhere.
+> - Floating gradient blobs and decorative orbs.
+> - Generic SaaS landing page structures.
+> - Inter as the default typography choice.
+> - Emoji used as interface icons.
+> - Unnecessary shadows and borders.
+> - Repetitive section compositions.
+> - Generic stock illustrations.
+> - Unnecessary badges such as "AI Powered" or "Next Generation".
+>
+> These patterns are not absolutely forbidden when justified by the brand, but must never be used by default.
+>
+> **3. ART DIRECTION & LAYOUT**
+> - Establish a clear visual concept before writing code.
+> - Use asymmetric compositions when appropriate.
+> - Experiment with editorial layouts, overlapping elements, split screens, and unconventional grids.
+> - Create visual rhythm through varying section heights and spacing.
+> - Use negative space intentionally.
+> - Avoid repeating the same layout across multiple sections.
+> - Create a strong hierarchy between primary and secondary information.
+> - Make the first viewport visually memorable.
+>
+> Every section must feel individually art-directed while remaining part of a coherent design system.
+>
+> **4. TYPOGRAPHY**
+> - Typography must be a central design element.
+> - Choose fonts according to the brand's personality.
+> - Use intentional font pairings.
+> - Create strong contrasts between headings, body text, labels, and metadata.
+> - Pay attention to letter spacing, line height, and text width.
+> - Avoid generic typography combinations.
+> - Use expressive typography when appropriate.
+>
+> **5. COLOR SYSTEM**
+> - Define a deliberate color palette before implementation.
+> - Use a limited and coherent color system.
+> - Avoid generic AI color combinations.
+> - Prioritize contrast, depth, and visual balance.
+> - Use accent colors strategically.
+> - Do not introduce gradients without a specific design reason.
+>
+> **6. COMPONENTS & DETAILS**
+> - Avoid turning every piece of content into a card.
+> - Use borders, typography, whitespace, and background contrasts to create hierarchy.
+> - Vary border radiuses according to component purpose.
+> - Design custom buttons, navigation, menus, and interactive states.
+> - Ensure icons belong to a consistent icon family.
+> - Avoid decorative elements that do not communicate anything.
+>
+> **7. IMAGERY**
+> - Prioritize authentic, high-quality, contextually relevant photography.
+> - Avoid generic AI-generated illustrations.
+> - Images must contribute to the art direction.
+> - Use deliberate cropping, aspect ratios, and image placement.
+> - Never use random images simply to fill empty space.
+>
+> **8. ANIMATIONS & INTERACTIONS**
+> - Use subtle, intentional animations.
+> - Prioritize fluidity and responsiveness.
+> - Avoid excessive scroll animations.
+> - Avoid unnecessary parallax and floating elements.
+> - Create refined hover and interaction states.
+> - Respect reduced-motion accessibility preferences.
+>
+> **9. CONTENT & COPYWRITING**
+> - Avoid generic marketing phrases.
+> - Never invent testimonials, statistics, customer logos, or business claims.
+> - Write specific, credible, human-sounding copy.
+> - Use meaningful section titles.
+> - Avoid repetitive AI-generated text structures.
+>
+> **10. RESPONSIVE DESIGN**
+> - Design mobile and desktop experiences intentionally.
+> - Do not simply shrink desktop layouts.
+> - Preserve typography hierarchy and visual identity on mobile.
+> - Ensure navigation, spacing, and interactions work correctly across devices.
+>
+> **11. FINAL QUALITY CONTROL**
+> Before considering the website finished, perform a complete visual audit. Ask yourself:
+> 1. Could this website be mistaken for a generic AI-generated template?
+> 2. Does it have a recognizable visual identity?
+> 3. Is the layout distinctive and intentional?
+> 4. Is typography properly art-directed?
+> 5. Are components being overused?
+> 6. Does every decorative element have a purpose?
+> 7. Does the website look like a professional agency designed it?
+> 8. Does the mobile experience feel equally considered?
+>
+> If the result looks generic, redesign it before delivering.
+> IMPORTANT: Do not add complexity just to appear original. Good design is not about adding more effects. It is about making better design decisions.
+> The final result must feel crafted, intentional, distinctive, and professionally art-directed.

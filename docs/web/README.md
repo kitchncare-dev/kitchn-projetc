@@ -1,12 +1,13 @@
 # Front web (`apps/web`) : plan du site
 
-Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pour **chaque bouton** : quand il est affiché, quelle route de l'API il appelle et ce qui se passe ensuite. Il sert de cahier des charges pour coder les écrans ; le design suit la skill `kitchn-design`.
+Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pour **chaque bouton** : quand il est affiché, quelle route de l'API il appelle et ce qui se passe ensuite. Il sert de cahier des charges pour coder les écrans ; le design suit `direction-artistique.md` et la skill `kitchn-design`.
 
 - **Statut** : rédigé le 2026-12-05, à valider. Aucune page n'est encore codée (le front ne contient que `/api/health`).
 - Toutes les règles métier restent dans l'API : le front affiche ce que l'API renvoie (`allowed_actions`, permissions) et relaie les actions, il ne décide rien.
 
 | Fichier | Contenu |
 |---|---|
+| `direction-artistique.md` | **Règles de design** : mobile d'abord, épuré (ni dégradé ni abus de cartes), aucun emoji, direction artistique anti-« effet IA », contrôle avant livraison |
 | `espaces.md` | **Comment le front choisit l'espace** (restaurateur, technicien, administration), organisation active, contrôles à l'entrée, règle d'affichage des boutons, navigation |
 | `pages-communes.md` | Pages publiques (connexion, inscription, mot de passe) et communes (premiers pas, choix de l'espace, compte, notifications) |
 | `pages-restaurateur.md` | Demandes d'intervention, équipements, établissements, organisation |

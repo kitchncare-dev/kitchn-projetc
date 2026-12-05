@@ -10,6 +10,7 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | Connaître une fonctionnalité en détail | la fiche `fonctionnalites/F<XX>-*.md` (liste ci-dessous) |
 | Savoir quelles décisions produit sont encore ouvertes | `fonctionnalites/regles-a-valider.md` |
 | Voir les pages du site, leurs boutons et ce qu'ils appellent | `web/README.md` |
+| Connaître les règles de design du site | `web/direction-artistique.md` (et la skill `kitchn-design`) |
 | Comprendre comment le site distingue restaurateur, technicien et administration | `web/espaces.md` |
 | Comprendre l'architecture | `architecture/vue-ensemble.md` |
 | Trouver une route de l'API | `architecture/routes.md` (conventions : `architecture/api.md`) |
@@ -50,6 +51,7 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 
 ## Front web (`web/`)
 - `README.md` : plan du site (toutes les pages, numérotées P, R, T, A), organisation du code.
+- `direction-artistique.md` : règles de design (mobile d'abord, épuré, sans emoji, anti-« effet IA »).
 - `espaces.md` : choix de l'espace, organisation active, contrôles d'accès, affichage des boutons, navigation.
 - `pages-communes.md` : pages publiques et pages de tout utilisateur connecté.
 - `pages-restaurateur.md` : demandes, équipements, établissements, organisation.
