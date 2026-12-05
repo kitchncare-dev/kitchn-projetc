@@ -1,6 +1,6 @@
 # Pages publiques et communes
 
-Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), le 2026-12-05. Les autres pages sont **à faire**.
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), le 2026-12-05. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
 ## Pages publiques (sans session)
@@ -87,14 +87,24 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 - **À prévoir** : reprendre plus tard un dossier non envoyé se fait depuis `/technicien/dossier` (T02), **à faire** ; tant que T02 n'existe pas, un technicien qui quitte l'étape 3 ne peut pas y revenir depuis l'interface.
 
 ### P04 `/mot-de-passe-oublie` (F02)
+- **Statut** : faite (`apps/web/app/(public)/mot-de-passe-oublie/`), page statique. Lien « Mot de passe oublié » depuis P02.
+- **Champ** : adresse e-mail (forme vérifiée dans le navigateur et par l'action serveur).
+
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Recevoir un lien | toujours | `POST /v1/auth/password-reset/request` | même message que l'adresse existe ou non |
+| Recevoir un lien | toujours | `POST /v1/auth/password-reset/request` | « Consultez votre messagerie » : même message que l'adresse existe ou non (« Si un compte existe… »), lien valable 30 minutes et à usage unique |
+| refaites une demande | après l'envoi | — | retour au formulaire, adresse conservée |
+
+- **Erreurs** : adresse mal formée (422), trop de demandes (429), API indisponible ; affichées sous le champ.
 
 ### P05 `/reset-password?token=…` : nouveau mot de passe (F02 ; adresse fixée par l'e-mail de l'API)
+- **Statut** : faite (`apps/web/app/(public)/reset-password/`). Jeton lu dans l'adresse côté navigateur (bloc en `Suspense`) ; page non indexée et sans `Referer`, pour ne pas transmettre le jeton.
+- **Champ** : nouveau mot de passe (12 à 128 caractères, bouton « Afficher »).
+
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Enregistrer le mot de passe | jeton présent | `POST /v1/auth/password-reset/confirm` | `/connexion` avec confirmation (toutes les sessions sont fermées) |
+| Enregistrer le mot de passe | jeton présent | `POST /v1/auth/password-reset/confirm` | « Votre mot de passe est changé » (toutes les sessions sont fermées), bouton « Se connecter » vers `/connexion` |
+| Recevoir un nouveau lien | jeton absent, ou refusé (`invalid_reset_token`, expiré ou déjà utilisé) | lien | `/mot-de-passe-oublie` |
 
 ### P06 `/verify-email?token=…` : vérification de l'adresse (F02, F12 ; adresse fixée par l'e-mail de l'API)
 - Appelle `POST /v1/auth/email-verification/confirm` à l'ouverture ; affiche le succès ou le lien expiré.
