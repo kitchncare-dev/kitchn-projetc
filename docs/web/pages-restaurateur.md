@@ -1,12 +1,14 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Toutes les pages sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R01 (liste des demandes), avec l'en-tête de l'espace (« Se déconnecter ») et le bandeau « Adresse e-mail non vérifiée » (2026-12-05). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Demandes d'intervention
 
 ### R01 `/demandes` : liste des demandes (F13) — accueil de l'espace
+- **Statut** : faite (`apps/web/app/(restaurateur)/demandes/`), en lecture seule. Filtre par statut (`?statut=`), 20 demandes par page (`?page=`), du plus récent au plus ancien ; mention « Décision attendue » quand `allowed_actions` contient `accept_price_increase`. États : squelette, liste vide (avec ou sans filtre), rôle sans `request.read`, erreur « Page indisponible » (`app/error.tsx`).
+- **Non fait** : « Nouvelle demande » (R02) et le clic sur une ligne (R03), masqués tant que ces pages n'existent pas ; filtres urgence, établissement, équipement et date.
 - **Données** : `GET /v1/organizations/{org}/service-requests` (filtres : statut, urgence, établissement, équipement, date de création ; paginé).
 - **Affiche** : équipement, établissement, urgence, statut (brouillon, envoyée, technicien trouvé, en cours, sans technicien, annulée), date ; pastille quand une décision est attendue (relance plus chère proposée, devis à choisir).
 

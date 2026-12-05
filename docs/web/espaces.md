@@ -3,11 +3,11 @@
 - **Statut** : proposition, à valider par le propriétaire (2026-12-05). **Codé** : `proxy.ts`, contexte de session (`lib/session/context.ts`), en-tête d'espace avec « Se déconnecter » (`components/site/space-header.tsx`) et espace technicien (`app/technicien/layout.tsx`). Le reste est à faire.
 
 ## Session et renouvellement (codé)
-- `proxy.ts` (nom de l'ancien `middleware` dans cette version de Next.js) s'applique à `/` et à `/technicien/...`, **sauf aux préchargements de liens** : l'API révoque toute la session si un même refresh token est présenté deux fois, et des préchargements simultanés le feraient.
+- `proxy.ts` (nom de l'ancien `middleware` dans cette version de Next.js) s'applique à `/`, à `/demandes/...` et à `/technicien/...`, **sauf aux préchargements de liens** : l'API révoque toute la session si un même refresh token est présenté deux fois, et des préchargements simultanés le feraient.
 - Jeton d'accès expiré (10 min) mais refresh token présent : `POST /v1/auth/refresh`, nouveaux cookies posés sur la réponse et transmis à la page dans la requête. Les pages et `layout.tsx` ne peuvent pas réécrire les cookies ; elles lisent seulement.
 - Refresh refusé (400, 401) : les deux cookies sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
 - API indisponible ou limite de débit pendant le renouvellement (5xx, 429, réseau) : les cookies sont **gardés** ; `/` affiche l'accueil public, un espace affiche « Page indisponible » avec « Réessayer ».
-- `/` avec session : `GET /v1/me/organizations` ; une organisation `TECHNICIAN` mène à `/technicien/dossier`. Les autres cas restent sur l'accueil public tant que leurs pages n'existent pas (`shortcut` dans `lib/session/space-home.ts`). La connexion sans adresse de retour applique la même règle.
+- `/` avec session : `GET /v1/me/organizations` ; une organisation `TECHNICIAN` mène à `/technicien/dossier`, sinon une organisation `CUSTOMER` mène à `/demandes`. Sans organisation, l'accueil public (`/bienvenue` à faire). L'organisation active (`kitchn_org`) n'est pas encore codée : l'espace restaurateur prend la première organisation cliente (`shortcut` dans `lib/session/space-home.ts` et `lib/session/organizations.ts`). La connexion sans adresse de retour applique la même règle.
 - Les liens vers `/` ne sont pas préchargés (`prefetch={false}`) : le préchargement ne passe pas par `proxy.ts` et afficherait l'accueil public à une personne connectée.
 - Erreurs : `app/error.tsx` (« Page indisponible ») et `app/not-found.tsx` (« Page introuvable », par exemple un restaurateur sur `/technicien`), en français.
 - « Se déconnecter » : action serveur, `POST /v1/auth/logout`, cookies effacés, retour à `/`.
