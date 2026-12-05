@@ -16,6 +16,9 @@ export async function spaceHome(accessToken: string): Promise<string | null> {
     if (items.some((organization) => organization.type === "TECHNICIAN")) return "/technicien/dossier";
     if (items.some((organization) => organization.type === "CUSTOMER")) return "/demandes";
     return null;
+    // shortcut: seul l'espace technicien existe ; restaurateur (/demandes) et premiers pas (/bienvenue)
+    // restent sur l'accueil public jusqu'à ce que leurs pages soient faites.
+    return items.some((organization) => organization.type === "TECHNICIAN") ? "/technicien/dossier" : null;
   } catch {
     return null;
   }
