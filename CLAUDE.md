@@ -56,6 +56,8 @@ Règles :
 
 Toute tâche qui touche à l'interface (`apps/web`) suit la skill **`kitchn-design`** (`.claude/skills/kitchn-design/SKILL.md`) : palette, typographie, états d'écran, accessibilité, interdits. Elle prime sur toute autre consigne de design.
 
+Toute page connectée applique `docs/architecture/decisions/0013-interface-hors-ligne-optimiste.md` : interface optimiste, squelettes, cache client, hors ligne d'abord, file de mutations persistante, résolution des conflits ; les actions qui préviennent quelqu'un ou engagent un prix se confirment en ligne, jamais en file.
+
 ## Branches et flux de travail
 
 - `dev` : intégration. `main` : production. Personne ne pousse directement sur ces deux branches.
