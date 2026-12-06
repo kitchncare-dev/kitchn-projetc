@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CloudUpload, LoaderCircle, Send, X } from "lucide-react";
+import { Camera, CloudUpload, LoaderCircle, Send, Undo2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -37,6 +37,9 @@ export type EquipmentOption = {
   detail: string;
 };
 type CatalogOption = { id: string; name: string; thermalClass: "HOT" | "COLD" };
+
+/** Délai pendant lequel l'envoi aux techniciens peut encore être annulé (la demande reste alors en brouillon). */
+const GRACE_SECONDS = 10;
 
 /** Brouillon repris depuis « Mes demandes » (`?brouillon=`). */
 export type DraftPrefill = {
@@ -209,6 +212,11 @@ function RequestForm({
   const [message, setMessage] = useState("");
   const [progress, setProgress] = useState("");
   const [sending, startSending] = useTransition();
+  // Délai d'annulation : secondes restantes avant l'envoi aux techniciens, null hors délai.
+  const [graceLeft, setGraceLeft] = useState<number | null>(null);
+  const graceTimers = useRef<{ tick: number; send: number } | null>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const [cancelled, setCancelled] = useState(false);
   // Ce qui existe déjà côté API après un essai : rien n'est créé deux fois si l'on réessaie.
   const created = useRef<{ equipmentId: string | null; requestId: string | null; photos: Set<File> }>({
     equipmentId: null,
@@ -267,6 +275,15 @@ function RequestForm({
   useEffect(() => {
     if (message) messageRef.current?.focus();
   }, [message]);
+
+  const clearGraceTimers = () => {
+    if (!graceTimers.current) return;
+    window.clearInterval(graceTimers.current.tick);
+    window.clearTimeout(graceTimers.current.send);
+    graceTimers.current = null;
+  };
+  // Quitter la page pendant le délai n'envoie rien : la demande reste dans les brouillons.
+  useEffect(() => clearGraceTimers, []);
 
   const thermal =
     (addingNew ? newThermal : here.find((item) => item.id === choice)?.thermalClass) ?? null;
@@ -374,13 +391,57 @@ function RequestForm({
         created.current.photos.add(photo);
       }
 
+      setProgress("");
+      startGrace(prepared.requestId);
+    });
+  };
+
+  /**
+   * Le brouillon est enregistré, photos comprises : l'envoi aux techniciens part après un court délai,
+   * pendant lequel « Annuler l'envoi » rend la demande modifiable (elle reste en brouillon côté API).
+   */
+  const startGrace = (requestId: string) => {
+    clearGraceTimers();
+    setCancelled(false);
+    setGraceLeft(GRACE_SECONDS);
+    graceTimers.current = {
+      tick: window.setInterval(() => setGraceLeft((left) => (left === null ? null : Math.max(1, left - 1))), 1000),
+      send: window.setTimeout(() => confirmSend(requestId), GRACE_SECONDS * 1000),
+    };
+  };
+
+  const confirmSend = (requestId: string) => {
+    clearGraceTimers();
+    setGraceLeft(null);
+    // Prévenir les techniciens se confirme en ligne, jamais en file (ADR 0013).
+    if (!navigator.onLine) {
+      setMessage(
+        "Connexion perdue : la demande n'est pas envoyée et reste dans vos brouillons. Renvoyez-la au retour du réseau.",
+      );
+      return;
+    }
+    startSending(async () => {
       setProgress("Recherche d'un technicien");
-      const sent = await sendRequest(prepared.requestId, `${keysFor().base}:submit`);
+      const sent = await sendRequest(requestId, `${keysFor().base}:submit`);
       setProgress("");
       if (sent.ok) onSent();
       else setMessage(sent.message);
     });
   };
+
+  const cancelSend = () => {
+    clearGraceTimers();
+    setGraceLeft(null);
+    // Confirmation affichée sous le bouton, pas en toast : sur mobile, un toast couvrirait le bouton à toucher ensuite.
+    setCancelled(true);
+  };
+
+  // Après une annulation, le focus revient sur « Envoyer la demande ».
+  const wasInGrace = useRef(false);
+  useEffect(() => {
+    if (graceLeft === null && wasInGrace.current && !sending) submitRef.current?.focus();
+    wasInGrace.current = graceLeft !== null;
+  }, [graceLeft, sending]);
 
   /**
    * Hors ligne (ADR 0013) : le brouillon et ses photos sont gardés sur l'appareil, puis enregistrés au retour
@@ -449,6 +510,8 @@ function RequestForm({
         </div>
       ) : null}
 
+      {/* Pendant le délai d'annulation, la saisie est figée : une modification ne partirait pas. */}
+      <fieldset disabled={graceLeft !== null} className="contents">
       {establishments.length > 1 ? (
         <Section title="Établissement">
           <ul className="divide-y divide-border border-y border-border">
@@ -706,9 +769,48 @@ function RequestForm({
         ) : null}
         {errors.photos ? <p className="text-sm text-destructive">{errors.photos}</p> : null}
       </Section>
+      </fieldset>
 
+      {graceLeft !== null ? (
+        <div className="flex flex-col gap-3 border-t border-border pt-6">
+          <p className="text-base font-medium" role="status">
+            Demande enregistrée. Envoi aux techniciens dans{" "}
+            <span aria-hidden="true" className="tabular-nums">
+              {graceLeft} s
+            </span>
+            <span className="sr-only">{GRACE_SECONDS} secondes</span>.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Annulez pour la modifier : elle reste dans vos brouillons. Si vous quittez la page, elle n&apos;est
+            pas envoyée.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" size="touch" autoFocus onPress={cancelSend}>
+              <Undo2 aria-hidden="true" data-icon="inline-start" />
+              Annuler l&apos;envoi
+            </Button>
+            <Button
+              type="button"
+              size="touch"
+              onPress={() => {
+                if (created.current.requestId) confirmSend(created.current.requestId);
+              }}
+            >
+              <Send aria-hidden="true" data-icon="inline-start" />
+              Envoyer maintenant
+            </Button>
+          </div>
+        </div>
+      ) : (
       <div className="flex flex-col gap-3 border-t border-border pt-6">
-        <Button type="submit" size="touch" isDisabled={sending} className="w-full sm:w-auto sm:self-end">
+        <Button
+          ref={submitRef}
+          type="submit"
+          size="touch"
+          isDisabled={sending}
+          aria-describedby={cancelled && !sending ? `${ids}-annule` : undefined}
+          className="w-full sm:w-auto sm:self-end"
+        >
           {sending ? (
             <>
               <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
@@ -726,14 +828,23 @@ function RequestForm({
             </>
           )}
         </Button>
+        {cancelled && !sending ? (
+          <p id={`${ids}-annule`} className="text-sm font-medium sm:text-right">
+            Envoi annulé : la demande reste dans vos brouillons. Modifiez-la puis renvoyez-la, ou reprenez-la plus
+            tard depuis « Mes demandes ».
+          </p>
+        ) : null}
         <p className="text-sm text-muted-foreground sm:text-right" aria-live="polite">
           {sending
             ? progress
             : offline
               ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l'enverrez ensuite depuis « Mes demandes »."
-              : "Les techniciens qualifiés et proches sont prévenus dès l'envoi."}
+              : cancelled
+                ? null
+                : `Les techniciens qualifiés et proches sont prévenus ${GRACE_SECONDS} secondes après l'envoi : vous pouvez encore l'annuler d'ici là.`}
         </p>
       </div>
+      )}
     </form>
   );
 }

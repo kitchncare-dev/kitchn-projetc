@@ -89,7 +89,7 @@ Chaque mécanisme s'applique là où il sert ; la fiche de la page (`docs/web/`)
   - Déjà envoyée : annulation par la **route inverse de l'API**, elle-même mise en file (archiver / restaurer un équipement, ajouter / retirer une pièce jointe d'un brouillon, ajouter / retirer une entrée d'historique).
   - Après une annulation, le toast propose « Rétablir » (même mécanisme dans l'autre sens).
 - Une action sans route inverse n'a pas d'annulation : elle est **confirmée avant** (fenêtre de confirmation qui dit ce qui sera perdu).
-- Actions à confirmer en ligne (section 1) : **pas d'annulation après coup** (quelqu'un a déjà été prévenu) ; l'annulation métier passe par sa route (annuler une demande), avec ses règles. Un délai de grâce avant l'envoi réel d'une demande (« Envoi dans 10 s, Annuler ») retarderait la diffusion aux techniciens : **règle métier ouverte**, non appliquée tant que le propriétaire ne l'a pas tranchée.
+- Actions à confirmer en ligne (section 1) : **pas d'annulation après coup** (quelqu'un a déjà été prévenu) ; l'annulation métier passe par sa route (annuler une demande), avec ses règles. **Délai de grâce avant l'envoi d'une demande** (tranché par le propriétaire le 2026-12-06) : une fois le brouillon et ses photos enregistrés, l'envoi aux techniciens part après 10 s (« Envoi aux techniciens dans 10 s », « Annuler l'envoi », « Envoyer maintenant »). Annuler ne supprime rien : la demande reste en brouillon, de nouveau modifiable, et peut être renvoyée (nouveau délai) ou laissée dans les brouillons. Quitter la page pendant le délai n'envoie rien. Pendant le délai, la saisie est figée ; hors ligne à l'échéance, rien ne part et la demande reste en brouillon.
 - Saisie : annuler / rétablir du navigateur dans les champs (Ctrl+Z, Ctrl+Maj+Z) conservé ; un formulaire de modification propose « Annuler les modifications » (retour à l'état du serveur).
 
 **Suggestions à la saisie (autosuggest)**
@@ -116,7 +116,7 @@ Chaque mécanisme s'applique là où il sert ; la fiche de la page (`docs/web/`)
 Constaté à la construction du socle (test du 2026-12-06) : avec `experimental.useOffline`, une action serveur dont la réponse est perdue est **rejouée automatiquement** au retour du réseau. Si la requête avait atteint l'API, la clé `Idempotency-Key` rend le rejeu sans effet (même réponse). Si elle ne l'avait pas atteinte, elle part au retour du réseau, éventuellement bien plus tard. À trancher : passer ces actions par un `POST` vers un gestionnaire de route (non rejoué par Next.js), ou accepter la limite.
 
 ## Manques côté API (à prévoir)
-- ~~`Idempotency-Key` sur les `POST` qui créent~~ : fait (`api.md`, migration `idempotency_keys`). Reste : purge des clés expirées.
+- ~~`Idempotency-Key` sur les `POST` qui créent~~ : fait (`api.md`, migration `idempotency_keys`). Reste : **purge des clés expirées par une tâche périodique dédiée** (décidée le 2026-12-06, à implémenter). `app_runtime` n'a pas de `DELETE` sur `idempotency_keys` : la tâche demandera un droit ou une fonction dédiés, à décider dans sa migration.
 - **Recherche** (`?q=`) sur les listes qui peuvent dépasser 100 éléments (équipements, demandes), pour les suggestions.
 - **Routes groupées** si une action groupée fréquente devient lente en appels unitaires (archiver des équipements, marquer des notifications lues).
 - **`version`** sur les autres ressources modifiables à plusieurs (demande en brouillon, établissement, organisation, profil technicien).
@@ -137,4 +137,4 @@ Constaté à la construction du socle (test du 2026-12-06) : avec `experimental.
 - Toasts et fenêtres de confirmation : composants maison dans `components/ui/`, réglés par le thème (`kitchn-design`).
 
 ## Questions ouvertes (au propriétaire)
-- Délai de grâce avant l'envoi réel d'une demande, pour pouvoir l'annuler sans frais ni technicien prévenu (section 8) : oui ou non, et combien de secondes ?
+- ~~Délai de grâce avant l'envoi réel d'une demande~~ : tranché le 2026-12-06 (section 6), 10 s.
