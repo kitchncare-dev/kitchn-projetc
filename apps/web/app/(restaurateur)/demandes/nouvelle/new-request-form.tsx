@@ -1,0 +1,608 @@
+"use client";
+
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { useRouter } from "next/navigation";
+import { Camera, LoaderCircle, Send, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { TextField } from "@/components/ui/field";
+import {
+  estimateTravelFee,
+  prepareRequest,
+  sendRequest,
+  uploadRequestPhoto,
+  type Urgency,
+} from "@/lib/customer/new-request-actions";
+import { DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES } from "@/lib/technician/documents";
+import { cn } from "@/lib/utils";
+
+export type EquipmentOption = {
+  id: string;
+  name: string;
+  thermalClass: "HOT" | "COLD";
+  establishmentId: string;
+  detail: string;
+};
+type CatalogOption = { id: string; name: string; thermalClass: "HOT" | "COLD" };
+
+const OTHER = "autre";
+const MAX_PHOTOS = 10;
+
+const URGENCIES: { value: Urgency; label: string; hint: string }[] = [
+  { value: "URGENT", label: "Urgente", hint: "Le service est bloqué : un technicien au plus vite." },
+  { value: "NORMAL", label: "Normale", hint: "La panne gêne mais le service continue." },
+  { value: "SCHEDULED", label: "Planifiée", hint: "Passage à la date et à l'heure de votre choix." },
+];
+
+// Pannes fréquentes : un clic les ajoute à la description, pour taper le moins possible.
+const SYMPTOMS: Record<"HOT" | "COLD", string[]> = {
+  HOT: ["Ne chauffe plus", "Ne s'allume plus", "Disjoncte", "Fuite d'eau", "Bruit anormal", "Message d'erreur"],
+  COLD: ["Ne refroidit plus", "Température trop haute", "Givre ou glace", "Fuite d'eau", "Bruit anormal", "Message d'erreur"],
+};
+
+const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+
+/** Demain 9 h, heure locale, au format d'un champ « datetime-local ». */
+function tomorrowNine(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T09:00`;
+}
+
+/** Ligne à choix unique (bouton radio natif, toute la ligne cliquable). */
+function ChoiceRow({
+  name,
+  value,
+  checked,
+  onChange,
+  children,
+}: {
+  name: string;
+  value: string;
+  checked: boolean;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <label
+        className={cn(
+          "flex min-h-14 cursor-pointer items-center gap-3 px-3 py-3 has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset",
+          checked ? "bg-accent" : "hover:bg-accent",
+        )}
+      >
+        <input
+          type="radio"
+          name={name}
+          value={value}
+          checked={checked}
+          onChange={() => onChange(value)}
+          className="size-5 shrink-0 accent-primary outline-none"
+        />
+        <span className="min-w-0 flex-1">{children}</span>
+      </label>
+    </li>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-3">
+      <legend className="mb-3 font-heading text-xl font-semibold">{title}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+type FormProps = {
+  establishments: { id: string; name: string }[];
+  equipment: EquipmentOption[];
+  catalog: CatalogOption[];
+  initialEstablishmentId: string;
+  initialEquipmentId: string | null;
+  canAddEquipment: boolean;
+};
+
+/**
+ * Next.js garde en mémoire la page quittée : sans clé, un retour sur « Nouvelle demande » réafficherait
+ * la saisie précédente. Le formulaire repart donc de zéro après un envoi, et quand les données changent.
+ */
+export function NewRequestForm(props: FormProps) {
+  const router = useRouter();
+  const [sentCount, setSentCount] = useState(0);
+  const dataKey = [
+    props.initialEstablishmentId,
+    props.initialEquipmentId,
+    ...props.equipment.map((item) => item.id),
+  ].join(":");
+  return (
+    <RequestForm
+      key={`${dataKey}:${sentCount}`}
+      {...props}
+      onSent={() => {
+        setSentCount((count) => count + 1);
+        router.push("/demandes?envoyee=1");
+      }}
+    />
+  );
+}
+
+function RequestForm({
+  establishments,
+  equipment,
+  catalog,
+  initialEstablishmentId,
+  initialEquipmentId,
+  canAddEquipment,
+  onSent,
+}: FormProps & { onSent: () => void }) {
+  const [establishmentId, setEstablishmentId] = useState(initialEstablishmentId);
+  const here = equipment.filter((item) => item.establishmentId === establishmentId);
+  const [choice, setChoice] = useState<string | null>(
+    initialEquipmentId ?? (here.length === 1 ? here[0].id : null),
+  );
+  const addingNew = here.length === 0 || choice === OTHER;
+  const [newName, setNewName] = useState("");
+  const [newThermal, setNewThermal] = useState<"HOT" | "COLD" | null>(null);
+  const [newTypeId, setNewTypeId] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
+  const [urgency, setUrgency] = useState<Urgency>("NORMAL");
+  const [scheduledFor, setScheduledFor] = useState(tomorrowNine);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [fee, setFee] = useState<{ key: string; cents: number | null } | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState("");
+  const [progress, setProgress] = useState("");
+  const [sending, startSending] = useTransition();
+  // Ce qui existe déjà côté API après un essai : rien n'est créé deux fois si l'on réessaie.
+  const created = useRef<{ equipmentId: string | null; requestId: string | null; photos: Set<File> }>({
+    equipmentId: null,
+    requestId: null,
+    photos: new Set(),
+  });
+  const messageRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const ids = useId();
+
+  // Frais de déplacement de l'établissement et de l'urgence choisis, relus à chaque changement.
+  const feeKey = `${establishmentId}:${urgency}`;
+  const INCOMPLETE = "Le formulaire est incomplet : corrigez les champs signalés.";
+  // Une erreur disparaît dès que son champ change.
+  const clear = (field: string) => {
+    setErrors((current) => {
+      if (!(field in current)) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setMessage((current) => (current === INCOMPLETE ? "" : current));
+  };
+  useEffect(() => {
+    let current = true;
+    estimateTravelFee(establishmentId, urgency).then((cents) => {
+      if (current) setFee({ key: `${establishmentId}:${urgency}`, cents });
+    });
+    return () => {
+      current = false;
+    };
+  }, [establishmentId, urgency]);
+
+  useEffect(() => {
+    if (message) messageRef.current?.focus();
+  }, [message]);
+
+  const thermal =
+    (addingNew ? newThermal : here.find((item) => item.id === choice)?.thermalClass) ?? null;
+  const symptoms = thermal ? SYMPTOMS[thermal] : [...new Set([...SYMPTOMS.HOT, ...SYMPTOMS.COLD])];
+
+  const suggestions = useMemo(() => {
+    const query = newName.trim().toLocaleLowerCase("fr");
+    if (query.length < 2) return [];
+    return catalog
+      .filter((type) => type.name.toLocaleLowerCase("fr").includes(query))
+      .filter((type) => type.name.toLocaleLowerCase("fr") !== query)
+      .slice(0, 5);
+  }, [catalog, newName]);
+
+  const addSymptom = (symptom: string) => {
+    clear("description");
+    setDescription((text) => {
+      const trimmed = text.trim();
+      if (!trimmed) return `${symptom}. `;
+      return `${trimmed}${/[.!?]$/.test(trimmed) ? "" : "."} ${symptom}. `;
+    });
+  };
+
+  const changeEstablishment = (id: string) => {
+    setEstablishmentId(id);
+    clear("equipment");
+    const list = equipment.filter((item) => item.establishmentId === id);
+    setChoice(list.length === 1 ? list[0].id : null);
+    created.current.equipmentId = null;
+  };
+
+  const addPhotos = (files: FileList | null) => {
+    if (!files) return;
+    const accepted: File[] = [];
+    const refused: string[] = [];
+    for (const file of Array.from(files)) {
+      if (file.size > DOCUMENT_MAX_BYTES) refused.push(`${file.name} dépasse 10 Mo`);
+      else accepted.push(file);
+    }
+    setPhotos((current) => [...current, ...accepted].slice(0, MAX_PHOTOS));
+    setErrors((current) => {
+      const next = { ...current };
+      if (refused.length) next.photos = `${refused.join(", ")} : choisissez une photo moins lourde.`;
+      else delete next.photos;
+      return next;
+    });
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const submit = () => {
+    const nextErrors: Record<string, string> = {};
+    if (addingNew) {
+      if (!newName.trim()) nextErrors.equipment = "Indiquez l'équipement en panne (par exemple : chambre froide).";
+      else if (!newThermal) nextErrors.equipment = "Précisez s'il produit du chaud ou du froid.";
+    } else if (!choice) nextErrors.equipment = "Choisissez l'équipement en panne.";
+    if (!description.trim()) nextErrors.description = "Décrivez la panne en quelques mots.";
+    if (urgency === "SCHEDULED" && !scheduledFor) nextErrors.scheduled_for = "Choisissez la date et l'heure de passage.";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setMessage(INCOMPLETE);
+      return;
+    }
+    setMessage("");
+
+    startSending(async () => {
+      setProgress("Enregistrement de la demande");
+      const prepared = await prepareRequest({
+        establishmentId,
+        equipmentId: addingNew ? created.current.equipmentId : choice,
+        newEquipment:
+          addingNew && newThermal
+            ? { name: newName, thermalClass: newThermal, catalogTypeId: newTypeId }
+            : null,
+        urgency,
+        scheduledFor: urgency === "SCHEDULED" ? scheduledFor : null,
+        description,
+        requestId: created.current.requestId,
+      });
+      if (addingNew) created.current.equipmentId = prepared.equipmentId;
+      created.current.requestId = prepared.requestId;
+      if (!prepared.ok) {
+        setProgress("");
+        if (prepared.field) setErrors({ [prepared.field]: prepared.message });
+        setMessage(prepared.message);
+        return;
+      }
+
+      const pending = photos.filter((photo) => !created.current.photos.has(photo));
+      for (const [index, photo] of pending.entries()) {
+        setProgress(`Envoi des photos : ${index + 1} sur ${pending.length}`);
+        const body = new FormData();
+        body.set("file", photo, photo.name);
+        const uploaded = await uploadRequestPhoto(prepared.requestId, body);
+        if (!uploaded.ok) {
+          setProgress("");
+          setErrors({ photos: uploaded.message });
+          setMessage(`${uploaded.message} Retirez cette photo ou réessayez.`);
+          return;
+        }
+        created.current.photos.add(photo);
+      }
+
+      setProgress("Recherche d'un technicien");
+      const sent = await sendRequest(prepared.requestId);
+      setProgress("");
+      if (sent.ok) onSent();
+      else setMessage(sent.message);
+    });
+  };
+
+  const feeShown = fee?.key === feeKey ? fee.cents : undefined;
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+      className="flex flex-col gap-10"
+    >
+      {message ? (
+        <div
+          ref={messageRef}
+          tabIndex={-1}
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive outline-none"
+        >
+          {message}
+        </div>
+      ) : null}
+
+      {establishments.length > 1 ? (
+        <Section title="Établissement">
+          <ul className="divide-y divide-border border-y border-border">
+            {establishments.map((item) => (
+              <ChoiceRow
+                key={item.id}
+                name="establishment"
+                value={item.id}
+                checked={establishmentId === item.id}
+                onChange={changeEstablishment}
+              >
+                <span className="font-medium">{item.name}</span>
+              </ChoiceRow>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      <Section title="Équipement en panne">
+        {here.length > 0 ? (
+          <ul className="divide-y divide-border border-y border-border">
+            {here.map((item) => (
+              <ChoiceRow key={item.id} name="equipment" value={item.id} checked={choice === item.id} onChange={(value) => { clear("equipment"); setChoice(value); }}>
+                <span className="block font-medium">{item.name}</span>
+                {item.detail ? (
+                  <span className="block text-sm text-muted-foreground">{item.detail}</span>
+                ) : null}
+              </ChoiceRow>
+            ))}
+            {canAddEquipment ? (
+              <ChoiceRow name="equipment" value={OTHER} checked={choice === OTHER} onChange={(value) => { clear("equipment"); setChoice(value); }}>
+                <span className="font-medium">Un autre équipement</span>
+              </ChoiceRow>
+            ) : null}
+          </ul>
+        ) : null}
+
+        {addingNew && canAddEquipment ? (
+          <div className="flex flex-col gap-4">
+            <TextField
+              label={here.length > 0 ? "Lequel ?" : "Quel équipement ?"}
+              description={here.length > 0 ? undefined : "Il sera ajouté à vos équipements."}
+              placeholder="Chambre froide, four, lave-vaisselle…"
+              value={newName}
+              onChange={(value) => {
+                clear("equipment");
+                setNewName(value);
+                setNewTypeId(null);
+              }}
+              errorMessage={errors.equipment}
+              autoComplete="off"
+            />
+            {suggestions.length > 0 ? (
+              <div className="flex flex-wrap gap-2" aria-label="Suggestions du catalogue" role="group">
+                {suggestions.map((type) => (
+                  <Button
+                    key={type.id}
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    className="min-h-11"
+                    onPress={() => {
+                      clear("equipment");
+                      setNewName(type.name);
+                      setNewThermal(type.thermalClass);
+                      setNewTypeId(type.id);
+                    }}
+                  >
+                    {type.name}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+            <div role="radiogroup" aria-label="Chaud ou froid" className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  ["HOT", "Chaud", "four, friteuse…"],
+                  ["COLD", "Froid", "frigo, glaçons…"],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <label
+                  key={value}
+                  className={cn(
+                    "flex min-h-14 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                    newThermal === value ? "border-primary bg-accent" : "border-border hover:bg-accent",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="thermal_class"
+                    value={value}
+                    checked={newThermal === value}
+                    onChange={() => {
+                      clear("equipment");
+                      setNewThermal(value);
+                      setNewTypeId(null);
+                    }}
+                    className="size-5 shrink-0 accent-primary outline-none"
+                  />
+                  <span>
+                    <span className="block font-medium">{label}</span>
+                    <span className="block text-sm text-muted-foreground">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {here.length === 0 && !canAddEquipment ? (
+          <p className="text-muted-foreground">
+            Aucun équipement n&apos;est enregistré dans cet établissement, et votre
+            rôle ne permet pas d&apos;en ajouter. Demandez à un responsable de
+            l&apos;ajouter.
+          </p>
+        ) : null}
+        {!addingNew && errors.equipment ? (
+          <p className="text-sm text-destructive">
+            {errors.equipment}
+          </p>
+        ) : null}
+      </Section>
+
+      <Section title="Que se passe-t-il ?">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Pannes fréquentes">
+          {symptoms.map((symptom) => (
+            <Button
+              key={symptom}
+              type="button"
+              variant="outline"
+              size="lg"
+              className="min-h-11"
+              onPress={() => addSymptom(symptom)}
+            >
+              {symptom}
+            </Button>
+          ))}
+        </div>
+        <TextField
+          label="Description"
+          description="Ce que vous constatez, depuis quand, un code d'erreur s'il s'affiche."
+          multiline
+          value={description}
+          onChange={(value) => {
+            clear("description");
+            setDescription(value);
+          }}
+          errorMessage={errors.description}
+          maxLength={4000}
+        />
+      </Section>
+
+      <Section title="Urgence">
+        <ul className="divide-y divide-border border-y border-border">
+          {URGENCIES.map((item) => (
+            <ChoiceRow
+              key={item.value}
+              name="urgency"
+              value={item.value}
+              checked={urgency === item.value}
+              onChange={(value) => setUrgency(value as Urgency)}
+            >
+              <span className="block font-medium">{item.label}</span>
+              <span className="block text-sm text-muted-foreground">{item.hint}</span>
+            </ChoiceRow>
+          ))}
+        </ul>
+        {urgency === "SCHEDULED" ? (
+          <div className="flex flex-col gap-2">
+            <label htmlFor={`${ids}-date`} className="text-sm font-medium">
+              Date et heure souhaitées
+            </label>
+            <input
+              id={`${ids}-date`}
+              type="datetime-local"
+              value={scheduledFor}
+              onChange={(event) => {
+                clear("scheduled_for");
+                setScheduledFor(event.target.value);
+              }}
+              aria-invalid={Boolean(errors.scheduled_for) || undefined}
+              aria-describedby={errors.scheduled_for ? `${ids}-date-erreur` : undefined}
+              className="block h-12 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive"
+            />
+            {errors.scheduled_for ? (
+              <p id={`${ids}-date-erreur`} className="text-sm text-destructive">
+                {errors.scheduled_for}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <p className="text-sm" aria-live="polite">
+          {feeShown === undefined ? (
+            <span className="text-muted-foreground">Calcul des frais de déplacement…</span>
+          ) : feeShown === null ? (
+            <span className="text-muted-foreground">
+              Les frais de déplacement seront calculés à l&apos;envoi.
+            </span>
+          ) : (
+            <>
+              Frais de déplacement :{" "}
+              <span className="font-medium">{money.format(feeShown / 100)}</span>
+            </>
+          )}
+        </p>
+      </Section>
+
+      <Section title="Photos">
+        <p className="-mt-2 text-sm text-muted-foreground">
+          Facultatif. L&apos;équipement, sa plaque signalétique, le message
+          d&apos;erreur : le technicien arrive mieux préparé.
+        </p>
+        {photos.length > 0 ? (
+          <ul className="divide-y divide-border border-y border-border">
+            {photos.map((photo, index) => (
+              <li key={`${photo.name}-${index}`} className="flex min-h-12 items-center justify-between gap-3 py-1 pl-3">
+                <span className="min-w-0 truncate text-sm">{photo.name}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={`Retirer ${photo.name}`}
+                  isDisabled={sending}
+                  onPress={() => setPhotos((current) => current.filter((item) => item !== photo))}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {photos.length < MAX_PHOTOS ? (
+          <div>
+            <input
+              ref={fileRef}
+              id={`${ids}-fichiers`}
+              type="file"
+              multiple
+              accept={DOCUMENT_ACCEPT}
+              className="peer sr-only"
+              onChange={(event) => addPhotos(event.target.files)}
+            />
+            <label
+              htmlFor={`${ids}-fichiers`}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+            >
+              <Camera aria-hidden="true" className="size-4" />
+              Ajouter des photos
+            </label>
+          </div>
+        ) : null}
+        {errors.photos ? <p className="text-sm text-destructive">{errors.photos}</p> : null}
+      </Section>
+
+      <div className="flex flex-col gap-3 border-t border-border pt-6">
+        <Button type="submit" size="touch" isDisabled={sending} className="w-full sm:w-auto sm:self-end">
+          {sending ? (
+            <>
+              <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+              {progress || "Envoi en cours"}
+            </>
+          ) : (
+            <>
+              <Send aria-hidden="true" data-icon="inline-start" />
+              Envoyer la demande
+            </>
+          )}
+        </Button>
+        <p className="text-sm text-muted-foreground sm:text-right" aria-live="polite">
+          {sending ? progress : "Les techniciens qualifiés et proches sont prévenus dès l'envoi."}
+        </p>
+      </div>
+    </form>
+  );
+}

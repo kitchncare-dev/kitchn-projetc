@@ -1,7 +1,7 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R00 (accueil) et R01 (liste des demandes), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05). R02 `/demandes/nouvelle`, R10 `/equipements`, P12 `/compte` et P13 `/notifications` affichent pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : les liens existent déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05). R10 `/equipements`, P12 `/compte` et P13 `/notifications` affichent pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : les liens existent déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Navigation de l'espace (faite)
@@ -20,7 +20,8 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 
 ### R01 `/demandes` : liste des demandes (F13)
 - **Statut** : faite (`apps/web/app/(restaurateur)/demandes/`), en lecture seule. Filtre par statut (`?statut=`), 20 demandes par page (`?page=`), du plus récent au plus ancien ; mention « Décision attendue » quand `allowed_actions` contient `accept_price_increase`. États : squelette, liste vide (avec ou sans filtre), rôle sans `request.read`, erreur « Page indisponible » (`app/error.tsx`).
-- **Non fait** : « Nouvelle demande » (R02) et le clic sur une ligne (R03), masqués tant que ces pages n'existent pas ; filtres urgence, établissement, équipement et date.
+- Bouton « Nouvelle demande » (permission `request.create`) ; après un envoi, `?envoyee=1` affiche « Demande envoyée ».
+- **Non fait** : le clic sur une ligne (R03), masqué tant que la page n'existe pas ; filtres urgence, établissement, équipement et date.
 - **Données** : `GET /v1/organizations/{org}/service-requests` (filtres : statut, urgence, établissement, équipement, date de création ; paginé).
 - **Affiche** : équipement, établissement, urgence, statut (brouillon, envoyée, technicien trouvé, en cours, sans technicien, annulée), date ; pastille quand une décision est attendue (relance plus chère proposée, devis à choisir).
 
@@ -30,6 +31,14 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 | (clic sur une ligne) | toujours | lien | `/demandes/{id}` |
 
 ### R02 `/demandes/nouvelle` : nouvelle demande (F13 A et B)
+- **Statut** : faite (`apps/web/app/(restaurateur)/demandes/nouvelle/`, actions `lib/customer/new-request-actions.ts`). Formulaire court, une seule page, le plus de choix possible préremplis :
+  - **établissement** : masqué s'il n'y en a qu'un ; sinon celui de `?equipement=`, ou le premier ;
+  - **équipement** : celui de `?equipement=`, ou le seul de l'établissement ; « Un autre équipement » ouvre l'**ajout express** (nom, avec suggestions du catalogue, et Chaud / Froid). L'ajout express crée la fiche (`POST /v1/libraries/{id}/equipment`) dans la première bibliothèque de l'établissement, ou dans une bibliothèque « Cuisine » créée si besoin (`POST /v1/establishments/{id}/libraries`). Un type du catalogue qui exige des caractéristiques est enregistré comme type saisi. Il faut `equipment.manage` (et `library.manage` s'il n'y a aucune bibliothèque) ; sans ce droit et sans équipement, un message renvoie vers un responsable ;
+  - **panne** : boutons de pannes fréquentes (selon Chaud / Froid) qui complètent la description ;
+  - **urgence** : « Normale » cochée par défaut (choix du propriétaire, 2026-12-06) ; « Planifiée » propose le lendemain 9 h (heure de Paris) ; les frais de déplacement de l'établissement et de l'urgence sont affichés et relus à chaque changement ;
+  - **photos** facultatives (10 au plus, 10 Mo chacune).
+- **Envoi** : brouillon (`POST`, ou `PATCH` s'il existe déjà après un échec), photos une par une (limite de taille des actions serveur), puis `submit`. Après un échec, un nouvel essai ne recrée ni l'équipement, ni le brouillon, ni les photos déjà envoyées. Messages d'erreur de l'API affichés tels quels (par exemple « Une demande est déjà en cours pour cet équipement »). Succès : `/demandes?envoyee=1`, formulaire remis à zéro.
+- **Non fait** : « Enregistrer le brouillon » (un brouillon abandonné après un échec reste dans la liste, statut « Brouillon ») ; retrait d'une photo déjà envoyée.
 Accessible aussi depuis la fiche d'un équipement (`?equipement={id}` préremplit l'équipement et l'établissement).
 - **Données** : `GET /v1/organizations/{org}/establishments`, `GET /v1/organizations/{org}/equipment` (filtré par établissement), `GET /v1/establishments/{id}/travel-fee-estimate?urgency=` (frais de déplacement affichés avant l'envoi).
 - **Champs** : établissement, équipement, urgence (urgente, normale, planifiée), date et heure (planifiée seulement), description, photos.
