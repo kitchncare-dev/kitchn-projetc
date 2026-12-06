@@ -86,3 +86,8 @@ apps/api/src/generated/
 *.log
 .agent-context/
 .gitleaks-report.json
+
+# graphify : chemins propres à la machine et visualisation régénérable (graphify export html)
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+graphify-out/graph.html
