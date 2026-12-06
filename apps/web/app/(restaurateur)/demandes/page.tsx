@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, Plus } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { apiFetch } from "@/lib/api/server";
@@ -10,7 +10,7 @@ import { customerOrganization } from "@/lib/session/organizations";
 import { cn } from "@/lib/utils";
 
 // R01 : mes demandes (docs/web/pages-restaurateur.md, F13), accueil de l'espace restaurateur.
-// Lecture seule pour l'instant : « Nouvelle demande » (R02) et le suivi (R03) viendront avec leurs pages.
+// Le suivi d'une demande (R03) viendra avec sa page : les lignes ne sont pas encore des liens.
 
 export const metadata: Metadata = { title: "Mes demandes" };
 
@@ -82,6 +82,8 @@ async function Requests({
   const requested = first(params.statut);
   const status = STATUSES.some((item) => item.value === requested) ? requested : undefined;
   const page = Math.max(1, Math.floor(Number(first(params.page))) || 1);
+  const justSent = first(params.envoyee) === "1";
+  const canCreate = organization.permissions.includes("request.create");
 
   if (!organization.permissions.includes("request.read")) {
     return (
@@ -111,6 +113,30 @@ async function Requests({
 
   return (
     <div className="flex flex-col gap-6">
+      {justSent ? (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-border bg-card px-4 py-3"
+        >
+          <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+          <span>
+            <span className="block font-medium">Demande envoyée</span>
+            <span className="block text-sm text-muted-foreground">
+              Les techniciens qualifiés et proches sont prévenus. Vous serez
+              averti dès que l&apos;un d&apos;eux l&apos;accepte.
+            </span>
+          </span>
+        </p>
+      ) : null}
+      {canCreate ? (
+        <Link
+          href="/demandes/nouvelle"
+          className={buttonVariants({ size: "touch", className: "w-full sm:w-auto sm:self-start" })}
+        >
+          <Plus aria-hidden="true" data-icon="inline-start" />
+          Nouvelle demande
+        </Link>
+      ) : null}
       <nav aria-label="Filtrer par statut">
         <ul className="flex flex-wrap gap-2">
           {[{ value: undefined, filter: "Toutes" }, ...STATUSES].map((item) => {
