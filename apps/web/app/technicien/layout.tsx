@@ -1,8 +1,11 @@
 import { Suspense, type ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
+import { OfflineBanner } from "@/components/offline/offline-banner";
+import { ServiceWorker } from "@/components/offline/service-worker";
 import { EmailVerificationBanner } from "@/components/site/email-verification-banner";
 import { SpaceHeader } from "@/components/site/space-header";
+import { OfflineProvider } from "@/lib/offline/provider";
 import { getSessionContext } from "@/lib/session/context";
 
 // Espace technicien (docs/web/espaces.md, docs/web/pages-technicien.md). La session est renouvelée avant,
@@ -21,16 +24,18 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
   if (!organization) notFound();
 
   return (
-    <>
+    <OfflineProvider ownerId={session.me.id}>
+      <ServiceWorker />
       <SpaceHeader
         home={HOME}
         organization={organization.trade_name ?? organization.legal_name}
       />
+      <OfflineBanner />
       {session.me.email_verified ? null : (
         <EmailVerificationBanner email={session.me.email} />
       )}
       {children}
-    </>
+    </OfflineProvider>
   );
 }
 

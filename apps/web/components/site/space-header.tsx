@@ -1,7 +1,7 @@
 import { LogOut } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { logout } from "@/lib/auth/logout";
+import { LogoutForm } from "@/components/site/logout-form";
 import { cn } from "@/lib/utils";
 
 import { Wordmark } from "./site-chrome";
@@ -29,7 +29,7 @@ export function SpaceHeader({
             {organization}
           </span>
         </div>
-        <form action={logout}>
+        <LogoutForm>
           <button
             type="submit"
             className={cn(
@@ -40,7 +40,7 @@ export function SpaceHeader({
             <LogOut aria-hidden="true" data-icon="inline-start" />
             Se déconnecter
           </button>
-        </form>
+        </LogoutForm>
       </div>
     </header>
   );
