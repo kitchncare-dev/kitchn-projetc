@@ -1,7 +1,7 @@
 # 0013 : Interface optimiste et hors ligne d'abord (front web)
 
 - **Date** : 2026-12-06
-- **Statut** : proposée ; décision du propriétaire sur le principe (2026-12-06), à relire avant la première PR du socle
+- **Statut** : proposée ; décision du propriétaire sur le principe (2026-12-06), complétée le même jour par six mécanismes d'interface (section 8), à relire avant la première PR du socle
 - **Modifie** : `0004-authentification-sessions.md` (des **données**, jamais des jetons, sont gardées sur l'appareil ; le navigateur lit des données par le BFF)
 - **S'appuie sur** : `../api.md` (format d'erreur, `version`, `Idempotency-Key`), `../securite.md`
 
@@ -14,11 +14,13 @@ Restaurateurs et techniciens utilisent Kitchn au téléphone, en cuisine ou en i
 5. **file de mutations persistante** : une action faite hors ligne est gardée (même après fermeture de l'onglet) et envoyée au retour du réseau ;
 6. **résolution des conflits** quand l'action rejouée ne correspond plus à l'état du serveur.
 
+Il y ajoute six mécanismes pour faciliter la navigation : **annuler / rétablir**, **suggestions à la saisie**, **actions groupées**, **valeurs par défaut intelligentes**, **notifications éphémères** (toasts) et **affichage progressif** (section 8).
+
 Contraintes existantes : le navigateur ne parle jamais à l'API et ne détient aucun jeton (ADR 0004) ; toutes les règles métier sont dans l'API ; le front affiche et relaie.
 
 Constats techniques (2026-12-06) :
 - Next.js 16 fournit `experimental.useOffline` et le hook `useOffline` (`next/offline`) : une navigation ou une **action serveur** qui échoue faute de réseau reste en attente et **est rejouée automatiquement** au retour du réseau (en mémoire, pas après fermeture de l'onglet).
-- L'API n'implémente pas encore `Idempotency-Key` (prévu par `api.md`) : rejouer un `POST` dont la réponse s'est perdue peut créer un doublon.
+- L'API accepte l'en-tête `Idempotency-Key` sur les créations et les décisions sensibles (`api.md`, depuis la migration `idempotency_keys`) : un `POST` rejoué avec la même clé renvoie la réponse enregistrée, sans doublon. Clés conservées 8 jours.
 - Seules les fiches d'équipement et les devis portent un champ `version` (contrôle de concurrence, 409 si obsolète).
 
 ## Décision
@@ -65,13 +67,54 @@ Constats techniques (2026-12-06) :
 - 422 (donnée refusée) : la mutation est retirée de la file, l'erreur affichée sur le champ concerné.
 - 401 pendant le rejeu : la file est gardée (sans données de session), l'utilisateur se reconnecte, puis la file reprend — si c'est le même utilisateur ; sinon elle est purgée.
 - Ordre : les mutations d'une même ressource sont rejouées dans l'ordre (portée TanStack `scope`).
+- **Doublons** : chaque mutation reçoit à sa création une clé `Idempotency-Key` (UUID), gardée dans ses variables et renvoyée à chaque rejeu ; une création rejouée après une réponse perdue renvoie donc l'objet déjà créé. Une opération en plusieurs appels (brouillon, puis photos) dérive une clé par appel (`<clé>:photo-2`). Les variables d'une mutation en file ne sont **jamais réécrites** : une modification faite ensuite devient une nouvelle mutation (`PATCH`) dans la même portée ; la création est rejouée telle quelle avec sa clé, renvoie l'identifiant, puis la modification s'applique. 409 `idempotency_in_progress` : nouvel essai plus tard ; 422 `idempotency_key_reused` : erreur de programmation, mutation retirée et signalée.
 - Rejeu après un déploiement : une action serveur introuvable (onglet resté sur l'ancienne version) déclenche un rechargement, puis le rejeu par le nouveau code (la file ne garde que la clé de la mutation et ses variables, jamais de fonction).
 
 ### 7. Squelettes
 - Toute page ou bloc qui charge des données a un squelette à la forme du contenu (déjà exigé par `kitchn-design`) ; les pages à plusieurs blocs ont un squelette par bloc (une `Suspense` par bloc) plutôt qu'un seul pour la page.
 
+### 8. Mécanismes d'interface
+Chaque mécanisme s'applique là où il sert ; la fiche de la page (`docs/web/`) dit lesquels elle utilise et pourquoi.
+
+**Notifications éphémères (toasts)**
+- Composant maison (`components/ui/toaster`), **sans dépendance** : une seule zone `aria-live="polite"` (`role="status"`) ; `role="alert"` pour une erreur.
+- Usage : confirmer une action réussie ou mise en file (« Équipement ajouté », « Enregistré, envoi au retour du réseau »), proposer « Annuler » ou « Rétablir ». Une erreur de saisie reste **à côté du champ**, jamais seulement dans un toast.
+- Placement : en bas, au-dessus de la barre de navigation sur mobile ; en bas à droite sur ordinateur. Trois au plus à la fois, le plus récent en bas.
+- Durée : 5 s ; **10 s au moins** pour un toast qui porte une action ; minuteur en pause au survol et au focus ; fermeture au clavier (Échap) et par un bouton. Un toast d'erreur qui demande une action ne disparaît pas seul (WCAG 2.2.1).
+
+**Annuler / rétablir**
+- Actions en file : « Annuler » dans le toast pendant 10 s.
+  - Mutation pas encore envoyée : retirée de la file, l'affichage revient en arrière.
+  - Déjà envoyée : annulation par la **route inverse de l'API**, elle-même mise en file (archiver / restaurer un équipement, ajouter / retirer une pièce jointe d'un brouillon, ajouter / retirer une entrée d'historique).
+  - Après une annulation, le toast propose « Rétablir » (même mécanisme dans l'autre sens).
+- Une action sans route inverse n'a pas d'annulation : elle est **confirmée avant** (fenêtre de confirmation qui dit ce qui sera perdu).
+- Actions à confirmer en ligne (section 1) : **pas d'annulation après coup** (quelqu'un a déjà été prévenu) ; l'annulation métier passe par sa route (annuler une demande), avec ses règles. Un délai de grâce avant l'envoi réel d'une demande (« Envoi dans 10 s, Annuler ») retarderait la diffusion aux techniciens : **règle métier ouverte**, non appliquée tant que le propriétaire ne l'a pas tranchée.
+- Saisie : annuler / rétablir du navigateur dans les champs (Ctrl+Z, Ctrl+Maj+Z) conservé ; un formulaire de modification propose « Annuler les modifications » (retour à l'état du serveur).
+
+**Suggestions à la saisie (autosuggest)**
+- Motif ARIA « combobox » (liste `listbox`, `aria-activedescendant`, flèches, Entrée, Échap) ; zones de 44 px sur mobile.
+- Sources : listes déjà en cache client (types du catalogue, équipements, établissements, marques), filtrées sur l'appareil, sans accents ni casse : elles marchent **hors ligne**. Suggestions récentes en tête (cache de l'utilisateur, purgé à la déconnexion).
+- La saisie libre reste possible quand l'API l'accepte (type d'équipement hors catalogue).
+- Une liste qui dépasse 100 éléments (limite de pagination) demandera un paramètre de recherche côté API (manque listé plus bas). Suggestions d'adresses : prestataire de géocodage, donc ADR à valider par le propriétaire.
+
+**Actions groupées**
+- Sélection par cases à cocher dans les listes (Maj + clic pour une plage sur ordinateur), barre d'action qui affiche le nombre sélectionné, « Tout sélectionner » limité à la page affichée.
+- Uniquement pour des actions **en file** : chaque élément devient une mutation (même portée, clé d'idempotence propre), puis un toast résume (« 3 équipements archivés, 1 refusé ») avec le détail des refus et « Annuler » pour ceux qui ont réussi. Routes groupées existantes utilisées quand elles existent (`notifications/read-all`, `libraries/{id}/equipment/batch`).
+- Jamais pour une action à confirmer en ligne (refuser plusieurs devis, accepter plusieurs propositions).
+
+**Valeurs par défaut intelligentes**
+- Pré-remplir ce que le contexte permet : choix unique masqué (un seul établissement), équipement venant de la page d'où l'on arrive, urgence « normale », date planifiée au lendemain 9 h, dernier établissement utilisé (cache de l'utilisateur).
+- Jamais par défaut : un consentement (conditions, acceptation d'un devis), un montant, un choix qui prévient quelqu'un.
+- La valeur par défaut est visible et modifiable ; l'API reste seule juge (le front ne calcule ni prix ni droit).
+
+**Affichage progressif**
+- Le chemin principal d'abord ; le facultatif derrière « Plus de détails » (`button` avec `aria-expanded`, ou `<details>`), les champs conditionnels seulement quand ils servent (date seulement pour « planifiée »).
+- Une erreur dans une partie repliée l'ouvre et y place le focus ; l'état ouvert ou fermé est conservé pendant la saisie.
+
 ## Manques côté API (à prévoir)
-- **`Idempotency-Key`** sur les `POST` qui créent (demande, équipement, bibliothèque, pièce jointe, justificatif) : sans lui, une création rejouée après une réponse perdue peut faire un doublon. En attendant, le front garde l'identifiant renvoyé par la première création et passe ensuite en `PATCH` (déjà fait pour la nouvelle demande).
+- ~~`Idempotency-Key` sur les `POST` qui créent~~ : fait (`api.md`, migration `idempotency_keys`). Reste : purge des clés expirées.
+- **Recherche** (`?q=`) sur les listes qui peuvent dépasser 100 éléments (équipements, demandes), pour les suggestions.
+- **Routes groupées** si une action groupée fréquente devient lente en appels unitaires (archiver des équipements, marquer des notifications lues).
 - **`version`** sur les autres ressources modifiables à plusieurs (demande en brouillon, établissement, organisation, profil technicien).
 
 ## Dépendances ajoutées (front)
@@ -87,3 +130,7 @@ Constats techniques (2026-12-06) :
 - Chaque action est classée « en file » ou « à confirmer en ligne » dans la fiche de sa page (`docs/web/`).
 - Tests : parcours hors ligne dans un navigateur (`setOffline`), service worker actif vérifié, purge à la déconnexion vérifiée.
 - Données personnelles sur l'appareil : à mentionner dans la politique de confidentialité.
+- Toasts et fenêtres de confirmation : composants maison dans `components/ui/`, réglés par le thème (`kitchn-design`).
+
+## Questions ouvertes (au propriétaire)
+- Délai de grâce avant l'envoi réel d'une demande, pour pouvoir l'annuler sans frais ni technicien prévenu (section 8) : oui ou non, et combien de secondes ?
