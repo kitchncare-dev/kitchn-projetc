@@ -1,7 +1,7 @@
 # 0013 : Interface optimiste et hors ligne d'abord (front web)
 
 - **Date** : 2026-12-06
-- **Statut** : proposée ; décision du propriétaire sur le principe (2026-12-06), complétée le même jour par six mécanismes d'interface (section 8), à relire avant la première PR du socle
+- **Statut** : acceptée (2026-12-06) ; complétée le même jour par six mécanismes d'interface (section 8)
 - **Modifie** : `0004-authentification-sessions.md` (des **données**, jamais des jetons, sont gardées sur l'appareil ; le navigateur lit des données par le BFF)
 - **S'appuie sur** : `../api.md` (format d'erreur, `version`, `Idempotency-Key`), `../securite.md`
 
