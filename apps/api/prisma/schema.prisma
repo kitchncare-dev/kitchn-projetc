@@ -101,6 +101,7 @@ model User {
   quotesRequested          Quote[]                        @relation("QuoteRequestedBy")
   quoteVersionsCreated     QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
   requestAttachmentsAdded  ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
+  idempotencyKeys          IdempotencyKey[]
 
   @@map("users")
 }
@@ -1818,4 +1819,28 @@ model QuoteStatusHistory {
   @@index([organizationId])
   @@index([technicianOrganizationId])
   @@map("quote_status_history")
+}
+
+/// Clé d'idempotence (en-tête Idempotency-Key, docs/architecture/api.md) : une même clé d'un même utilisateur
+/// rejoue la réponse enregistrée sans nouvel effet. Ligne réécrite (jamais supprimée) quand elle expire ou se libère.
+model IdempotencyKey {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  key            String   @db.VarChar(255)
+  method         String   @db.VarChar(10)
+  path           String   @db.VarChar(500)
+  /// Empreinte SHA-256 (hexadécimal) de la requête : méthode, chemin, paramètres, corps et fichier
+  requestHash    String   @map("request_hash") @db.Char(64)
+  /// Code HTTP de la réponse enregistrée ; null tant que la requête est en cours
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  /// Fin du verrou de la requête en cours (au-delà, une nouvelle tentative reprend la clé)
+  lockedUntil    DateTime @map("locked_until") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, key])
+  @@map("idempotency_keys")
 }

@@ -66,6 +66,8 @@ Colonne `organizations.technician_structure` ; tables `technician_profiles`, `te
 | GET | `/v1/admin/technician-document-types` | admin:technician.read | faite |
 | POST / PATCH | `/v1/admin/technician-document-types[/{id}]` | admin:technician.verify | faite |
 
+Idempotence : en-tête facultatif `Idempotency-Key` sur la dépôt d'un justificatif par le technicien ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
+
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|

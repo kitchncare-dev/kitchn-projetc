@@ -37,6 +37,7 @@ import {
 } from './dto/technician.dto.js';
 import { toDocumentTypeDto } from './technician.mapper.js';
 import { TechniciansService } from './technicians.service.js';
+import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 
 /** Dossier du technicien connecté (F10) : inscription, complétion, justificatifs, soumission. */
 @ApiTags('techniciens : mon dossier')
@@ -95,6 +96,7 @@ export class MeTechnicianController {
   }
 
   @Post('me/technician-profile/documents')
+  @Idempotent()
   @AuthenticatedOnly()
   @UseInterceptors(
     FileInterceptor('file', {

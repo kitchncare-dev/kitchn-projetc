@@ -306,6 +306,12 @@ Diagnostic et devis, fiche `../fonctionnalites/F15-diagnostic-devis.md` ; contex
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur `quotes` ; `SELECT, INSERT` sur les autres tables (contenu figé, historique en ajout seul) ; jamais de `DELETE`. **RLS** : lecture par l'organisation cliente et l'organisation du technicien ; création du rapport et du devis par l'organisation du technicien d'une affectation active (`app.assigned_service_request_ids()`) ; versions, lignes et créneaux par l'organisation du technicien ; mise à jour du devis par les deux organisations (décisions du client, nouvelle version du technicien ; l'API contrôle qui fait quoi) ; contexte système `quotes` sur `quotes` et `quote_status_history` (délais).
 
 
+### Transversal (migration `idempotency_keys`)
+En-tête `Idempotency-Key` : `api.md`, section « Idempotence et concurrence ».
+- `idempotency_keys` : `id`, `user_id` → `users`, `key` (`varchar(255)`, unique par utilisateur, `^[A-Za-z0-9._:-]{1,255}$`), `method`, `path` (chemin réel de la requête), `request_hash` (SHA-256 hexadécimal : méthode, chemin, paramètres, corps, contenu du fichier), `response_status` (2xx ; null tant que la requête est en cours ou après un échec), `response_body` (`jsonb`), `locked_until` (verrou de la requête en cours, 2 min), `created_at`, `expires_at` (8 jours).
+
+Droits `app_runtime` : `SELECT, INSERT, UPDATE`, jamais de `DELETE` : une clé expirée ou libérée est réécrite par la tentative suivante (purge des lignes expirées : à prévoir, non faite). **RLS** : l'utilisateur seul (`user_id = app.current_user_id()`), en lecture comme en écriture.
+
 Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
 ### Identité et accès (F02, F03)

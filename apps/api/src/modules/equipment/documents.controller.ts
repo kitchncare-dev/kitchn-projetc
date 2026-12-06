@@ -36,6 +36,7 @@ import {
   UploadEquipmentDocumentDto,
 } from './dto/document.dto.js';
 import { EQUIPMENT_MANAGE } from './equipment.service.js';
+import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 
 /** Photos et documents des équipements (F08, ADR 0008). */
 @ApiTags('équipements : photos et documents')
@@ -57,6 +58,7 @@ export class EquipmentDocumentsController {
   }
 
   @Post('equipment/:id/documents')
+  @Idempotent()
   @RequireOrganizationPermission(EQUIPMENT_MANAGE, 'equipment')
   // Garde d'accès d'abord, puis lecture du fichier en mémoire, limitée à 10 Mo
   @UseInterceptors(

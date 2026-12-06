@@ -32,6 +32,7 @@ import {
 } from './dto/history.dto.js';
 import { EQUIPMENT_MANAGE } from './equipment.service.js';
 import { EquipmentHistoryService } from './history.service.js';
+import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 
 /** Historique technique des équipements (F09) : pannes, réparations, entretiens, pièces changées. */
 @ApiTags('équipements : historique technique')
@@ -56,6 +57,7 @@ export class EquipmentHistoryController {
   }
 
   @Post()
+  @Idempotent()
   @RequireOrganizationPermission(EQUIPMENT_MANAGE, 'equipment')
   @ApiOperation({
     summary:

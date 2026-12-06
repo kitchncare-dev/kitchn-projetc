@@ -106,13 +106,13 @@ Règles de mise à jour :
 | F07 | PUT | `/v1/admin/catalog/equipment-types/{id}/attributes` | Définir les caractéristiques d'un type (obligatoires, ordre) | admin:catalog.manage | OK | Yes |
 | **F08 Bibliothèques, équipements, photos et documents** | | | | | | |
 | F08 | GET | `/v1/establishments/{id}/libraries` | Bibliothèques d'un établissement | equipment.read | OK | Yes |
-| F08 | POST | `/v1/establishments/{id}/libraries` | Créer une bibliothèque | library.manage | OK | Yes |
+| F08 | POST | `/v1/establishments/{id}/libraries` | Créer une bibliothèque (`Idempotency-Key`) | library.manage | OK | Yes |
 | F08 | GET | `/v1/organizations/{id}/libraries` | Bibliothèques des établissements accessibles (destination d'un déplacement) | equipment.read | OK | Yes |
 | F08 | GET | `/v1/libraries/{id}` | Détail d'une bibliothèque | equipment.read | OK | Yes |
 | F08 | PATCH | `/v1/libraries/{id}` | Renommer une bibliothèque | library.manage | OK | Yes |
 | F08 | GET | `/v1/organizations/{id}/equipment` | Rechercher les équipements (établissement, bibliothèque, Chaud / Froid, catégorie, type, marque, garantie, texte, archivés) | equipment.read | OK | Yes |
-| F08 | POST | `/v1/libraries/{id}/equipment` | Ajouter un équipement (type du catalogue ou saisi, marque de la liste ou saisie) | equipment.manage | OK | Yes |
-| F08 | POST | `/v1/libraries/{id}/equipment/batch` | Ajouter plusieurs appareils identiques (quantité, une fiche par machine) | equipment.manage | OK | Yes |
+| F08 | POST | `/v1/libraries/{id}/equipment` | Ajouter un équipement (type du catalogue ou saisi, marque de la liste ou saisie) (`Idempotency-Key`) | equipment.manage | OK | Yes |
+| F08 | POST | `/v1/libraries/{id}/equipment/batch` | Ajouter plusieurs appareils identiques (quantité, une fiche par machine) (`Idempotency-Key`) | equipment.manage | OK | Yes |
 | F08 | GET | `/v1/equipment/{id}` | Fiche d'un équipement (avec `allowed_actions`) | equipment.read | OK | Yes |
 | F08 | PATCH | `/v1/equipment/{id}` | Modifier une fiche (contrôle de `version`) | equipment.manage | OK | Yes |
 | F08 | POST | `/v1/equipment/{id}/move` | Déplacer vers une autre bibliothèque de l'organisation (autre site possible, audité) | equipment.manage | OK | Yes |
@@ -120,7 +120,7 @@ Règles de mise à jour :
 | F08 | POST | `/v1/equipment/{id}/restore` | Restaurer un équipement archivé (audité) | equipment.manage | OK | Yes |
 | F08 | GET | `/v1/equipment/{id}/events` | Historique (création, modifications, déplacements, archivage, documents) | equipment.read | OK | Yes |
 | F08 | GET | `/v1/equipment/{id}/documents` | Photos et documents d'un équipement | equipment.read | OK | Yes |
-| F08 | POST | `/v1/equipment/{id}/documents` | Ajouter une photo ou un document (multipart, type réel, 10 Mo) | equipment.manage | OK | Yes |
+| F08 | POST | `/v1/equipment/{id}/documents` | Ajouter une photo ou un document (multipart, type réel, 10 Mo) (`Idempotency-Key`) | equipment.manage | OK | Yes |
 | F08 | GET | `/v1/equipment-documents/{id}/download` | Lien temporaire de lecture (5 minutes) | equipment.read | OK | Yes |
 | F08 | POST | `/v1/equipment-documents/{id}/archive` | Archiver un document (fichier conservé) | equipment.manage | OK | Yes |
 | F08 | GET | `/v1/organizations/{id}/members/{userId}/permissions` | Permissions d'un membre (rôle, délégations, délégables) | organization.read | OK | Yes |
@@ -132,14 +132,14 @@ Règles de mise à jour :
 | F08 | PUT | `/v1/admin/catalog/brands/{id}/equipment-types` | Types de produits d'une marque (auditée) | admin:catalog.manage | OK | Yes |
 | **F09 Historique technique des équipements** | | | | | | |
 | F09 | GET | `/v1/equipment/{id}/history` | Historique technique (déclaré / vérifié), du plus récent au plus ancien ; filtres `source`, `kind`, `include_withdrawn` | equipment.read | OK | Yes |
-| F09 | POST | `/v1/equipment/{id}/history` | Déclarer une panne, réparation, entretien ou pièce changée (date approximative ou inconnue, document joint) | equipment.manage | OK | Yes |
+| F09 | POST | `/v1/equipment/{id}/history` | Déclarer une panne, réparation, entretien ou pièce changée (date approximative ou inconnue, document joint) (`Idempotency-Key`) | equipment.manage | OK | Yes |
 | F09 | POST | `/v1/equipment/{id}/history/{entryId}/withdraw` | Retirer une déclaration erronée (motif conservé ; une entrée vérifiée ne se retire pas) | equipment.manage | OK | Yes |
 | **F10 Inscription et validation des techniciens** | | | | | | |
 | F10 | GET | `/v1/technician-document-types` | Types de justificatifs demandés | connecté | OK | Yes |
 | F10 | POST | `/v1/me/technician-profile` | S'inscrire comme technicien indépendant (SIRET obligatoire) : organisation + dossier en brouillon | connecté | OK | Yes |
 | F10 | GET | `/v1/me/technician-profile` | Son dossier, son statut, ce qui manque pour le soumettre | connecté | OK | Yes |
 | F10 | PATCH | `/v1/me/technician-profile` | Modifier son dossier (brouillon ou complément demandé) | connecté | OK | Yes |
-| F10 | POST | `/v1/me/technician-profile/documents` | Déposer un justificatif (multipart, type, expiration) | connecté | OK | Yes |
+| F10 | POST | `/v1/me/technician-profile/documents` | Déposer un justificatif (multipart, type, expiration) (`Idempotency-Key`) | connecté | OK | Yes |
 | F10 | GET | `/v1/me/technician-profile/documents/{id}/download` | Lien temporaire vers un de ses justificatifs | connecté | OK | Yes |
 | F10 | POST | `/v1/me/technician-profile/documents/{id}/archive` | Retirer un justificatif déposé par erreur | connecté | OK | Yes |
 | F10 | POST | `/v1/me/technician-profile/submit` | Soumettre le dossier à validation | connecté | OK | Yes |
@@ -180,12 +180,12 @@ Règles de mise à jour :
 | F13 | GET | `/v1/establishments/{id}/travel-fee-estimate?urgency=` | Estimer les frais de déplacement (zone x urgence) avant de créer la demande ; délai : F14 | request.create | OK | Yes |
 | F13 | GET | `/v1/admin/travel-fees` | Barème en vigueur | admin:pricing.manage | OK | Yes |
 | F13 | PUT | `/v1/admin/travel-fees` | Nouveau barème (nouvelle version, audité) | admin:pricing.manage | OK | Yes |
-| F13 | POST | `/v1/establishments/{id}/service-requests` | Créer une demande en brouillon (un équipement de l'établissement, urgence `URGENT` / `NORMAL` / `SCHEDULED` + date et heure, description) | request.create | OK | Yes |
+| F13 | POST | `/v1/establishments/{id}/service-requests` | Créer une demande en brouillon (un équipement de l'établissement, urgence `URGENT` / `NORMAL` / `SCHEDULED` + date et heure, description) (`Idempotency-Key`) | request.create | OK | Yes |
 | F13 | PATCH | `/v1/service-requests/{id}` | Modifier un brouillon | request.create | OK | Yes |
-| F13 | POST | `/v1/service-requests/{id}/attachments` | Joindre une photo ou un document à un brouillon (10 au plus) | request.create | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/attachments` | Joindre une photo ou un document à un brouillon (10 au plus) (`Idempotency-Key`) | request.create | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe | request.read | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/attachments/{attachmentId}/remove` | Retirer une pièce jointe d'un brouillon | request.create | OK | Yes |
-| F13 | POST | `/v1/service-requests/{id}/submit` | Envoyer la demande : figée (copies de l'équipement et de l'établissement, frais de déplacement) et diffusée aux techniciens (F14) | request.create | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/submit` | Envoyer la demande : figée (copies de l'équipement et de l'établissement, frais de déplacement) et diffusée aux techniciens (F14) (`Idempotency-Key`) | request.create | OK | Yes |
 | F13 | GET | `/v1/organizations/{id}/service-requests` | Lister les demandes des établissements accessibles (filtres : statut, urgence, établissement, équipement, dates) | request.read | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`, pièces jointes, copies figées) | request.read | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | OK | Yes |
@@ -194,7 +194,7 @@ Règles de mise à jour :
 | F14 | — | file `dispatch` (worker, chaque minute) | Avancer les vagues de diffusion, expirer les propositions (pas de route : tâche BullMQ, ADR 0011) | worker | OK | Yes |
 | F14 | GET | `/v1/me/offers?status=` | Ses propositions (en attente par défaut), en ligne ou hors ligne | connecté | OK | Yes |
 | F14 | GET | `/v1/offers/{id}` | Détail d'une proposition (ville seulement ; adresse et contact après acceptation) | offer.read | OK | Yes |
-| F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) | offer.respond | OK | Yes |
+| F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) (`Idempotency-Key`) | offer.respond | OK | Yes |
 | F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/accept` | Accepter la relance plus chère (urgence sans technicien) : recherche relancée en zone A | request.create | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/decline` | Refuser la relance plus chère | request.create | OK | Yes |
@@ -219,7 +219,7 @@ Règles de mise à jour :
 | F15 | GET | `/v1/service-requests/{id}/diagnosis` | Rapport de diagnostic (restaurateur) | request.read | OK | Yes |
 | F15 | GET | `/v1/service-requests/{id}/quote` | Devis de la demande (restaurateur) | request.read | OK | Yes |
 | F15 | GET | `/v1/quotes/{id}` | Détail d'un devis (version en vigueur, historique, actions permises) | request.read | OK | Yes |
-| F15 | POST | `/v1/quotes/{id}/accept` | Intervention immédiate : déplacement compris dans le total (audité) | quote.approve | OK | Yes |
+| F15 | POST | `/v1/quotes/{id}/accept` | Intervention immédiate : déplacement compris dans le total (audité) (`Idempotency-Key`) | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/schedule` | À planifier : déplacement prélevé seul, 48 h pour choisir un créneau ou refuser | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/choose-slot` | Choisir un créneau proposé (devis accepté pour une intervention planifiée, audité) | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/refuse` | Refuser (motif facultatif ; déplacement prélevé seul, audité) | quote.approve | OK | Yes |

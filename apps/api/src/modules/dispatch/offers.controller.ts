@@ -26,6 +26,7 @@ import {
   PaginatedOffersDto,
 } from './dto/offer.dto.js';
 import { OffersService } from './offers.service.js';
+import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 
 /** Demandes proposées au technicien (F14). Le premier qui accepte obtient la demande (R07). */
 @ApiTags('techniciens : propositions')
@@ -63,6 +64,7 @@ export class OffersController {
   }
 
   @Post('offers/:id/accept')
+  @Idempotent()
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission('offer.respond', 'technician_offer')
   @ApiOperation({

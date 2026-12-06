@@ -29,6 +29,8 @@ Table `equipment_history_entries` (migration `f09_equipment_history`) ; nouveaux
 | POST | `/v1/equipment/{id}/history` | equipment.manage | faite |
 | POST | `/v1/equipment/{id}/history/{entryId}/withdraw` | equipment.manage | faite |
 
+Idempotence : en-tête facultatif `Idempotency-Key` sur la déclaration d'une entrée d'historique ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
+
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|

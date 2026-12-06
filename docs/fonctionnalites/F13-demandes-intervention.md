@@ -60,6 +60,8 @@ Tables `service_requests`, `service_request_attachments`, `service_request_statu
 | GET | `/v1/admin/travel-fees` | `admin:pricing.manage` | faite |
 | PUT | `/v1/admin/travel-fees` | `admin:pricing.manage` | faite |
 
+Idempotence : en-tête facultatif `Idempotency-Key` sur la création du brouillon, ajout d'une pièce jointe (l'empreinte couvre le fichier) et envoi de la demande ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
+
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
