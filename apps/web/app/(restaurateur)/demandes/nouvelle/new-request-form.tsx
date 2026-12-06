@@ -169,6 +169,28 @@ function RequestForm({
     requestId: null,
     photos: new Set(),
   });
+  // Clés Idempotency-Key, stables d'un essai à l'autre (une réponse perdue ne crée pas de doublon) ;
+  // le formulaire est recréé après un envoi réussi, avec de nouvelles clés.
+  const keys = useRef<{ base: string; equipment: string; photos: WeakMap<File, string> } | null>(null);
+  const keysFor = () => {
+    keys.current ??= {
+      base: crypto.randomUUID(),
+      equipment: crypto.randomUUID(),
+      photos: new WeakMap(),
+    };
+    return keys.current;
+  };
+  const photoKey = (photo: File) => {
+    const { photos: map } = keysFor();
+    const key = map.get(photo) ?? crypto.randomUUID();
+    map.set(photo, key);
+    return key;
+  };
+  /** L'équipement express précédent n'est plus le bon : le prochain sera une autre création, avec une autre clé. */
+  const forgetNewEquipment = () => {
+    created.current.equipmentId = null;
+    keysFor().equipment = crypto.randomUUID();
+  };
   const messageRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ids = useId();
@@ -227,7 +249,7 @@ function RequestForm({
     clear("equipment");
     const list = equipment.filter((item) => item.establishmentId === id);
     setChoice(list.length === 1 ? list[0].id : null);
-    created.current.equipmentId = null;
+    forgetNewEquipment();
   };
 
   const addPhotos = (files: FileList | null) => {
@@ -276,6 +298,7 @@ function RequestForm({
         scheduledFor: urgency === "SCHEDULED" ? scheduledFor : null,
         description,
         requestId: created.current.requestId,
+        keys: { equipment: keysFor().equipment, draft: `${keysFor().base}:draft` },
       });
       if (addingNew) created.current.equipmentId = prepared.equipmentId;
       created.current.requestId = prepared.requestId;
@@ -291,7 +314,7 @@ function RequestForm({
         setProgress(`Envoi des photos : ${index + 1} sur ${pending.length}`);
         const body = new FormData();
         body.set("file", photo, photo.name);
-        const uploaded = await uploadRequestPhoto(prepared.requestId, body);
+        const uploaded = await uploadRequestPhoto(prepared.requestId, body, photoKey(photo));
         if (!uploaded.ok) {
           setProgress("");
           setErrors({ photos: uploaded.message });
@@ -302,7 +325,7 @@ function RequestForm({
       }
 
       setProgress("Recherche d'un technicien");
-      const sent = await sendRequest(prepared.requestId);
+      const sent = await sendRequest(prepared.requestId, `${keysFor().base}:submit`);
       setProgress("");
       if (sent.ok) onSent();
       else setMessage(sent.message);

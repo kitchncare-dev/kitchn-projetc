@@ -9,6 +9,8 @@ import { getFreshAccessToken } from "@/lib/session/cookies";
 //   2. uploadRequestPhoto : une photo par appel ;
 //   3. sendRequest : envoi ; le navigateur remet le formulaire à zéro et affiche la liste des demandes.
 // Rien n'est décidé ici : l'API contrôle droits, équipement, date et transitions ; ses messages sont affichés.
+// Chaque création porte une clé Idempotency-Key fournie par le navigateur, la même à chaque nouvel essai : une
+// réponse perdue puis un nouvel essai renvoient l'objet déjà créé au lieu d'en créer un second (ADR 0013).
 
 const GENERIC = {
   unavailable:
@@ -22,6 +24,13 @@ const DEFAULT_LIBRARY = "Cuisine";
 export type Urgency = "URGENT" | "NORMAL" | "SCHEDULED";
 
 type Failure = { ok: false; message: string; field?: string };
+
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{1,255}$/;
+
+/** En-tête Idempotency-Key, seulement si la clé reçue du navigateur est bien formée (sinon requête sans clé). */
+function idempotency(key: string | null | undefined): HeadersInit | undefined {
+  return key && IDEMPOTENCY_KEY.test(key) ? { "idempotency-key": key } : undefined;
+}
 
 /** Frais de déplacement estimés, en centimes ; `null` si l'API ne peut pas les calculer. */
 export async function estimateTravelFee(
@@ -59,6 +68,8 @@ export type PrepareInput = {
   description: string;
   /** Brouillon créé lors d'un essai précédent : il est modifié au lieu d'en créer un second. */
   requestId: string | null;
+  /** Clés d'idempotence, stables d'un essai à l'autre : création de l'équipement express et du brouillon. */
+  keys: { equipment: string; draft: string };
 };
 
 export type PrepareResult =
@@ -100,6 +111,17 @@ async function failureOf(response: Response): Promise<Failure> {
       message:
         "Votre rôle ne permet pas cette action. Demandez-la à un responsable de votre organisation.",
     };
+  if (error.code === "idempotency_key_reused")
+    return {
+      ok: false,
+      message:
+        "Cette demande a peut-être déjà été enregistrée. Consultez « Mes demandes » avant de la recréer.",
+    };
+  if (error.code === "idempotency_in_progress")
+    return {
+      ok: false,
+      message: "L'enregistrement précédent est encore en cours. Réessayez dans quelques secondes.",
+    };
   const field = error.errors?.[0]?.field;
   if (error.detail && response.status < 500)
     return { ok: false, message: error.detail, field };
@@ -114,6 +136,7 @@ async function json<T>(response: Response): Promise<T> {
 async function libraryFor(
   establishmentId: string,
   accessToken: string,
+  key: string,
 ): Promise<{ ok: true; id: string } | Failure> {
   const path = `/v1/establishments/${encodeURIComponent(establishmentId)}/libraries`;
   const list = await apiFetch(path, { accessToken });
@@ -123,6 +146,7 @@ async function libraryFor(
   const created = await apiFetch(path, {
     method: "POST",
     accessToken,
+    headers: idempotency(`${key}:library:${establishmentId}`),
     body: JSON.stringify({ name: DEFAULT_LIBRARY }),
   });
   if (!created.ok) return failureOf(created);
@@ -165,7 +189,7 @@ export async function prepareRequest(input: PrepareInput): Promise<PrepareResult
       const draft = input.newEquipment;
       if (!draft || !draft.name.trim())
         return fail({ ok: false, message: "Choisissez l'équipement en panne, ou indiquez lequel.", field: "equipment" });
-      const library = await libraryFor(input.establishmentId, accessToken);
+      const library = await libraryFor(input.establishmentId, accessToken, input.keys.draft);
       if (!library.ok) return fail(library);
       const useCatalog =
         draft.catalogTypeId !== null &&
@@ -175,6 +199,7 @@ export async function prepareRequest(input: PrepareInput): Promise<PrepareResult
         {
           method: "POST",
           accessToken,
+          headers: idempotency(input.keys.equipment),
           body: JSON.stringify(
             useCatalog
               ? { equipment_type_id: draft.catalogTypeId }
@@ -202,6 +227,7 @@ export async function prepareRequest(input: PrepareInput): Promise<PrepareResult
           {
             method: "POST",
             accessToken,
+            headers: idempotency(input.keys.draft),
             body: JSON.stringify(scheduledFor ? { ...fields, scheduled_for: scheduledFor } : fields),
           },
         );
@@ -219,6 +245,7 @@ export async function prepareRequest(input: PrepareInput): Promise<PrepareResult
 export async function uploadRequestPhoto(
   requestId: string,
   formData: FormData,
+  key: string,
 ): Promise<{ ok: true } | Failure> {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0)
@@ -230,7 +257,13 @@ export async function uploadRequestPhoto(
     body.set("file", file, file.name);
     const response = await apiFetch(
       `/v1/service-requests/${encodeURIComponent(requestId)}/attachments`,
-      { method: "POST", accessToken, body, signal: AbortSignal.timeout(60_000) },
+      {
+        method: "POST",
+        accessToken,
+        headers: idempotency(key),
+        body,
+        signal: AbortSignal.timeout(60_000),
+      },
     );
     if (response.ok) return { ok: true };
     const failure = await failureOf(response);
@@ -243,13 +276,16 @@ export async function uploadRequestPhoto(
 }
 
 /** Envoi du brouillon : la recherche d'un technicien commence. */
-export async function sendRequest(requestId: string): Promise<{ ok: true } | Failure> {
+export async function sendRequest(
+  requestId: string,
+  key: string,
+): Promise<{ ok: true } | Failure> {
   try {
     const accessToken = await getFreshAccessToken();
     if (!accessToken) return { ok: false, message: GENERIC.sessionLost };
     const response = await apiFetch(
       `/v1/service-requests/${encodeURIComponent(requestId)}/submit`,
-      { method: "POST", accessToken },
+      { method: "POST", accessToken, headers: idempotency(key) },
     );
     if (!response.ok) return failureOf(response);
     return { ok: true };
