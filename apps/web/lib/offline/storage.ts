@@ -47,7 +47,7 @@ async function clearServiceWorkerCaches(): Promise<void> {
 export async function purgeDevice(scope: "everything" | "reads"): Promise<void> {
   const { cache, outbox, files, meta } = deviceStores();
   const tasks = [clear(cache), clearServiceWorkerCaches()];
-  if (scope === "everything") tasks.push(clear(outbox), clear(files), del(OWNER_KEY, meta));
+  if (scope === "everything") tasks.push(clear(outbox), clear(files), clear(meta));
   await Promise.allSettled(tasks);
 }
 
