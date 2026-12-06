@@ -10,10 +10,12 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, LoaderCircle, Send, X } from "lucide-react";
+import { Camera, CloudUpload, LoaderCircle, Send, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
+import { toast } from "@/components/ui/toaster";
+import { DRAFT_KIND, type DraftVariables } from "@/lib/customer/draft-outbox";
 import {
   estimateTravelFee,
   prepareRequest,
@@ -21,6 +23,9 @@ import {
   uploadRequestPhoto,
   type Urgency,
 } from "@/lib/customer/new-request-actions";
+import { useIsOffline } from "@/lib/offline/connection";
+import { cancelQueued, enqueue, restoreQueued, type OutboxItem } from "@/lib/offline/outbox";
+import { pendingFiles } from "@/lib/offline/storage";
 import { DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES } from "@/lib/technician/documents";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +37,18 @@ export type EquipmentOption = {
   detail: string;
 };
 type CatalogOption = { id: string; name: string; thermalClass: "HOT" | "COLD" };
+
+/** Brouillon repris depuis « Mes demandes » (`?brouillon=`). */
+export type DraftPrefill = {
+  id: string;
+  establishmentId: string;
+  equipmentId: string;
+  urgency: Urgency;
+  /** Heure de Paris, « AAAA-MM-JJTHH:MM ». */
+  scheduledFor: string | null;
+  description: string;
+  attachmentCount: number;
+};
 
 const OTHER = "autre";
 const MAX_PHOTOS = 10;
@@ -56,6 +73,25 @@ function tomorrowNine(): string {
   date.setDate(date.getDate() + 1);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T09:00`;
+}
+
+/** « Annuler » après « Garder le brouillon », puis « Rétablir » (ADR 0013, section 8). */
+async function undoKeep(item: OutboxItem) {
+  const removed = await cancelQueued(item.id);
+  if (!removed) {
+    toast({ tone: "info", title: "Déjà en cours d'enregistrement : le brouillon ne peut plus être annulé." });
+    return;
+  }
+  toast({
+    tone: "info",
+    title: "Brouillon retiré de cet appareil",
+    action: {
+      label: "Rétablir",
+      onAction: () => {
+        void restoreQueued(removed).then(() => toast({ title: "Brouillon rétabli" }));
+      },
+    },
+  });
 }
 
 /** Ligne à choix unique (bouton radio natif, toute la ligne cliquable). */
@@ -109,6 +145,9 @@ type FormProps = {
   catalog: CatalogOption[];
   initialEstablishmentId: string;
   initialEquipmentId: string | null;
+  draft: DraftPrefill | null;
+  /** Utilisateur connecté : propriétaire des actions mises en file sur cet appareil. */
+  ownerId: string;
   canAddEquipment: boolean;
 };
 
@@ -120,6 +159,7 @@ export function NewRequestForm(props: FormProps) {
   const router = useRouter();
   const [sentCount, setSentCount] = useState(0);
   const dataKey = [
+    props.draft?.id,
     props.initialEstablishmentId,
     props.initialEquipmentId,
     ...props.equipment.map((item) => item.id),
@@ -132,6 +172,7 @@ export function NewRequestForm(props: FormProps) {
         setSentCount((count) => count + 1);
         router.push("/demandes?envoyee=1");
       }}
+      onQueued={() => setSentCount((count) => count + 1)}
     />
   );
 }
@@ -142,9 +183,14 @@ function RequestForm({
   catalog,
   initialEstablishmentId,
   initialEquipmentId,
+  draft,
+  ownerId,
   canAddEquipment,
   onSent,
-}: FormProps & { onSent: () => void }) {
+  onQueued,
+}: FormProps & { onSent: () => void; onQueued: () => void }) {
+  const offline = useIsOffline();
+  const maxPhotos = MAX_PHOTOS - (draft?.attachmentCount ?? 0);
   const [establishmentId, setEstablishmentId] = useState(initialEstablishmentId);
   const here = equipment.filter((item) => item.establishmentId === establishmentId);
   const [choice, setChoice] = useState<string | null>(
@@ -154,9 +200,9 @@ function RequestForm({
   const [newName, setNewName] = useState("");
   const [newThermal, setNewThermal] = useState<"HOT" | "COLD" | null>(null);
   const [newTypeId, setNewTypeId] = useState<string | null>(null);
-  const [description, setDescription] = useState("");
-  const [urgency, setUrgency] = useState<Urgency>("NORMAL");
-  const [scheduledFor, setScheduledFor] = useState(tomorrowNine);
+  const [description, setDescription] = useState(draft?.description ?? "");
+  const [urgency, setUrgency] = useState<Urgency>(draft?.urgency ?? "NORMAL");
+  const [scheduledFor, setScheduledFor] = useState(() => draft?.scheduledFor ?? tomorrowNine());
   const [photos, setPhotos] = useState<File[]>([]);
   const [fee, setFee] = useState<{ key: string; cents: number | null } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -166,7 +212,7 @@ function RequestForm({
   // Ce qui existe déjà côté API après un essai : rien n'est créé deux fois si l'on réessaie.
   const created = useRef<{ equipmentId: string | null; requestId: string | null; photos: Set<File> }>({
     equipmentId: null,
-    requestId: null,
+    requestId: draft?.id ?? null,
     photos: new Set(),
   });
   // Clés Idempotency-Key, stables d'un essai à l'autre (une réponse perdue ne crée pas de doublon) ;
@@ -260,7 +306,7 @@ function RequestForm({
       if (file.size > DOCUMENT_MAX_BYTES) refused.push(`${file.name} dépasse 10 Mo`);
       else accepted.push(file);
     }
-    setPhotos((current) => [...current, ...accepted].slice(0, MAX_PHOTOS));
+    setPhotos((current) => [...current, ...accepted].slice(0, Math.max(0, maxPhotos)));
     setErrors((current) => {
       const next = { ...current };
       if (refused.length) next.photos = `${refused.join(", ")} : choisissez une photo moins lourde.`;
@@ -284,6 +330,10 @@ function RequestForm({
       return;
     }
     setMessage("");
+    if (offline) {
+      void keepDraft();
+      return;
+    }
 
     startSending(async () => {
       setProgress("Enregistrement de la demande");
@@ -329,6 +379,51 @@ function RequestForm({
       setProgress("");
       if (sent.ok) onSent();
       else setMessage(sent.message);
+    });
+  };
+
+  /**
+   * Hors ligne (ADR 0013) : le brouillon et ses photos sont gardés sur l'appareil, puis enregistrés au retour
+   * du réseau. L'envoi de la demande, lui, attend une connexion : il prévient les techniciens.
+   */
+  const keepDraft = async () => {
+    const equipmentName = addingNew
+      ? newName.trim()
+      : (here.find((item) => item.id === choice)?.name ?? "équipement");
+    const pending = photos.filter((photo) => !created.current.photos.has(photo));
+    const queuedPhotos = await Promise.all(
+      pending.map(async (photo) => {
+        const fileId = crypto.randomUUID();
+        await pendingFiles.put(fileId, photo);
+        return { fileId, name: photo.name, type: photo.type, key: photoKey(photo) };
+      }),
+    );
+    const variables: DraftVariables = {
+      establishmentId,
+      equipmentId: addingNew ? created.current.equipmentId : choice,
+      newEquipment:
+        addingNew && newThermal
+          ? { name: newName, thermalClass: newThermal, catalogTypeId: newTypeId }
+          : null,
+      urgency,
+      scheduledFor: urgency === "SCHEDULED" ? scheduledFor : null,
+      description,
+      requestId: created.current.requestId,
+      keys: { equipment: keysFor().equipment, draft: `${keysFor().base}:draft` },
+      photos: queuedPhotos,
+    };
+    const item = await enqueue({
+      kind: DRAFT_KIND,
+      ownerId,
+      variables,
+      fileIds: queuedPhotos.map((photo) => photo.fileId),
+      label: `Demande : ${equipmentName}`,
+    });
+    onQueued();
+    toast({
+      title: "Brouillon gardé sur cet appareil",
+      description: "Il sera enregistré au retour du réseau ; vous pourrez alors envoyer la demande.",
+      action: { label: "Annuler", onAction: () => void undoKeep(item as OutboxItem) },
     });
   };
 
@@ -546,7 +641,11 @@ function RequestForm({
           </div>
         ) : null}
         <p className="text-sm" aria-live="polite">
-          {feeShown === undefined ? (
+          {feeShown === undefined && offline ? (
+            <span className="text-muted-foreground">
+              Frais de déplacement affichés au retour du réseau, avant l&apos;envoi.
+            </span>
+          ) : feeShown === undefined ? (
             <span className="text-muted-foreground">Calcul des frais de déplacement…</span>
           ) : feeShown === null ? (
             <span className="text-muted-foreground">
@@ -585,7 +684,7 @@ function RequestForm({
             ))}
           </ul>
         ) : null}
-        {photos.length < MAX_PHOTOS ? (
+        {photos.length < maxPhotos ? (
           <div>
             <input
               ref={fileRef}
@@ -615,6 +714,11 @@ function RequestForm({
               <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
               {progress || "Envoi en cours"}
             </>
+          ) : offline ? (
+            <>
+              <CloudUpload aria-hidden="true" data-icon="inline-start" />
+              Garder le brouillon
+            </>
           ) : (
             <>
               <Send aria-hidden="true" data-icon="inline-start" />
@@ -623,7 +727,11 @@ function RequestForm({
           )}
         </Button>
         <p className="text-sm text-muted-foreground sm:text-right" aria-live="polite">
-          {sending ? progress : "Les techniciens qualifiés et proches sont prévenus dès l'envoi."}
+          {sending
+            ? progress
+            : offline
+              ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l'enverrez ensuite depuis « Mes demandes »."
+              : "Les techniciens qualifiés et proches sont prévenus dès l'envoi."}
         </p>
       </div>
     </form>

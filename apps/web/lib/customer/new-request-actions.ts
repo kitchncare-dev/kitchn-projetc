@@ -1,6 +1,7 @@
 "use server";
 
 import { ApiUnavailableError, apiFetch, readApiError } from "@/lib/api/server";
+import type { ActionFailure } from "@/lib/offline/outbox";
 import { getFreshAccessToken } from "@/lib/session/cookies";
 
 // Nouvelle demande d'intervention (R02, F13). Le navigateur enchaîne trois appels, pour rester sous la
@@ -23,7 +24,7 @@ const DEFAULT_LIBRARY = "Cuisine";
 
 export type Urgency = "URGENT" | "NORMAL" | "SCHEDULED";
 
-type Failure = { ok: false; message: string; field?: string };
+type Failure = ActionFailure;
 
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{1,255}$/;
 
@@ -101,31 +102,39 @@ function parisDateTime(local: string): string | null {
   return `${local}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
-/** Message d'erreur de l'API (en français), ou message générique. */
+/** Message d'erreur de l'API (en français), ou message générique ; `kind` guide la file des actions. */
 async function failureOf(response: Response): Promise<Failure> {
-  if (response.status === 401) return { ok: false, message: GENERIC.sessionLost };
+  if (response.status === 401) return { ok: false, kind: "session", message: GENERIC.sessionLost };
+  if (response.status >= 500 || response.status === 429)
+    return { ok: false, kind: "unavailable", message: GENERIC.unavailable };
   const error = await readApiError(response);
   if (response.status === 403)
     return {
       ok: false,
+      kind: "rejected",
       message:
         "Votre rôle ne permet pas cette action. Demandez-la à un responsable de votre organisation.",
     };
   if (error.code === "idempotency_key_reused")
     return {
       ok: false,
+      kind: "conflict",
       message:
         "Cette demande a peut-être déjà été enregistrée. Consultez « Mes demandes » avant de la recréer.",
     };
   if (error.code === "idempotency_in_progress")
     return {
       ok: false,
+      kind: "unavailable",
       message: "L'enregistrement précédent est encore en cours. Réessayez dans quelques secondes.",
     };
   const field = error.errors?.[0]?.field;
-  if (error.detail && response.status < 500)
-    return { ok: false, message: error.detail, field };
-  return { ok: false, message: GENERIC.unavailable };
+  return {
+    ok: false,
+    kind: response.status === 409 ? "conflict" : "rejected",
+    message: error.detail ?? GENERIC.unavailable,
+    field,
+  };
 }
 
 async function json<T>(response: Response): Promise<T> {
@@ -173,22 +182,22 @@ export async function prepareRequest(input: PrepareInput): Promise<PrepareResult
   const fail = (failure: Failure) => ({ ...failure, equipmentId, requestId });
 
   if (!input.description.trim())
-    return fail({ ok: false, message: "Décrivez la panne en quelques mots.", field: "description" });
+    return fail({ ok: false, kind: "rejected", message: "Décrivez la panne en quelques mots.", field: "description" });
   let scheduledFor: string | null = null;
   if (input.urgency === "SCHEDULED") {
     scheduledFor = input.scheduledFor ? parisDateTime(input.scheduledFor) : null;
     if (!scheduledFor)
-      return fail({ ok: false, message: "Choisissez la date et l'heure de passage souhaitées.", field: "scheduled_for" });
+      return fail({ ok: false, kind: "rejected", message: "Choisissez la date et l'heure de passage souhaitées.", field: "scheduled_for" });
   }
 
   try {
     const accessToken = await getFreshAccessToken();
-    if (!accessToken) return fail({ ok: false, message: GENERIC.sessionLost });
+    if (!accessToken) return fail({ ok: false, kind: "session", message: GENERIC.sessionLost });
 
     if (!equipmentId) {
       const draft = input.newEquipment;
       if (!draft || !draft.name.trim())
-        return fail({ ok: false, message: "Choisissez l'équipement en panne, ou indiquez lequel.", field: "equipment" });
+        return fail({ ok: false, kind: "rejected", message: "Choisissez l'équipement en panne, ou indiquez lequel.", field: "equipment" });
       const library = await libraryFor(input.establishmentId, accessToken, input.keys.draft);
       if (!library.ok) return fail(library);
       const useCatalog =
@@ -236,7 +245,7 @@ export async function prepareRequest(input: PrepareInput): Promise<PrepareResult
     return { ok: true, equipmentId, requestId };
   } catch (error) {
     if (error instanceof ApiUnavailableError)
-      return fail({ ok: false, message: GENERIC.unavailable });
+      return fail({ ok: false, kind: "unavailable", message: GENERIC.unavailable });
     throw error;
   }
 }
@@ -249,10 +258,10 @@ export async function uploadRequestPhoto(
 ): Promise<{ ok: true } | Failure> {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0)
-    return { ok: false, message: "Photo illisible : choisissez-la de nouveau." };
+    return { ok: false, kind: "rejected", message: "Photo illisible : choisissez-la de nouveau." };
   try {
     const accessToken = await getFreshAccessToken();
-    if (!accessToken) return { ok: false, message: GENERIC.sessionLost };
+    if (!accessToken) return { ok: false, kind: "session", message: GENERIC.sessionLost };
     const body = new FormData();
     body.set("file", file, file.name);
     const response = await apiFetch(
@@ -270,7 +279,7 @@ export async function uploadRequestPhoto(
     return { ...failure, message: `${file.name} : ${failure.message}` };
   } catch (error) {
     if (error instanceof ApiUnavailableError)
-      return { ok: false, message: GENERIC.unavailable };
+      return { ok: false, kind: "unavailable", message: GENERIC.unavailable };
     throw error;
   }
 }
@@ -282,7 +291,7 @@ export async function sendRequest(
 ): Promise<{ ok: true } | Failure> {
   try {
     const accessToken = await getFreshAccessToken();
-    if (!accessToken) return { ok: false, message: GENERIC.sessionLost };
+    if (!accessToken) return { ok: false, kind: "session", message: GENERIC.sessionLost };
     const response = await apiFetch(
       `/v1/service-requests/${encodeURIComponent(requestId)}/submit`,
       { method: "POST", accessToken, headers: idempotency(key) },
@@ -291,7 +300,7 @@ export async function sendRequest(
     return { ok: true };
   } catch (error) {
     if (error instanceof ApiUnavailableError)
-      return { ok: false, message: GENERIC.unavailable };
+      return { ok: false, kind: "unavailable", message: GENERIC.unavailable };
     throw error;
   }
 }
