@@ -2,9 +2,12 @@ import { Suspense, type ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
 import { SpaceNav } from "@/components/customer/space-nav";
+import { OfflineBanner } from "@/components/offline/offline-banner";
+import { ServiceWorker } from "@/components/offline/service-worker";
 import { TopBar } from "@/components/customer/top-bar";
 import { EmailVerificationBanner } from "@/components/site/email-verification-banner";
 import { apiFetch } from "@/lib/api/server";
+import { OfflineProvider } from "@/lib/offline/provider";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
@@ -33,7 +36,8 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
   if (!organization) notFound();
 
   return (
-    <>
+    <OfflineProvider ownerId={session.me.id}>
+      <ServiceWorker />
       <TopBar
         firstName={session.me.first_name}
         lastName={session.me.last_name}
@@ -41,12 +45,13 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         organization={organization.trade_name ?? organization.legal_name}
         unreadCount={await unreadCount(session.accessToken)}
       />
+      <OfflineBanner />
       {session.me.email_verified ? null : (
         <EmailVerificationBanner email={session.me.email} />
       )}
       {children}
       <SpaceNav placement="bottom" />
-    </>
+    </OfflineProvider>
   );
 }
 
