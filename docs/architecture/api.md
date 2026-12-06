@@ -59,7 +59,14 @@ Paramètres `limit` (défaut 20, max 100) et `offset`. Réponse : `{"items": [..
 Filtres en paramètres de requête simples (`?status=SUBMITTED&establishment_id=…`), tri par `sort=created_at` ou `sort=-created_at`.
 
 ## Idempotence et concurrence
-- `POST` sensibles (paiement, affectation, acceptation) : en-tête facultatif `Idempotency-Key` ; même clé = même réponse, sans nouvel effet.
+- **`Idempotency-Key`** (en-tête facultatif) sur les routes déclarées `@Idempotent()` (`src/core/idempotency/`) : créations que le front peut rejouer depuis sa file (demande, pièce jointe, bibliothèque, équipement et lot d'équipements, justificatif d'équipement, entrée d'historique, justificatif du technicien) et décisions sensibles (envoi de la demande, acceptation d'un devis ou d'une proposition). Le paiement (F17) l'aura aussi.
+  - Clé : 1 à 255 caractères parmi lettres, chiffres, `.`, `_`, `:`, `-` (UUID conseillé, une par opération) ; sinon 422 `invalid_idempotency_key`. Propre à l'utilisateur : deux comptes peuvent envoyer la même clé.
+  - Même clé, même requête (méthode, chemin, paramètres, corps à l'ordre des clés près, contenu du fichier) : la réponse réussie enregistrée est renvoyée telle quelle avec l'en-tête `Idempotent-Replayed: true`, sans nouvel effet.
+  - Même clé, autre requête : 422 `idempotency_key_reused`. Même requête encore en cours : 409 `idempotency_in_progress` (verrou de 2 min, repris ensuite).
+  - Échec (4xx, 5xx) : rien n'est enregistré, la clé est libérée ; une nouvelle tentative, même corrigée, est exécutée.
+  - Conservation : 8 jours, plus que la file de mutations du front (7 jours, ADR 0013).
+  - Limite : si l'instance s'arrête entre l'effet et l'enregistrement de la réponse, la tentative suivante (après le verrou) refait l'opération.
+  - Route d'envoi de fichier : `@Idempotent()` au-dessus de `@UseInterceptors(FileInterceptor(...))`, pour que l'empreinte couvre le fichier.
 - Ressources modifiables par plusieurs personnes (devis, fiche équipement) : champ `version` ; un `PATCH` avec une version obsolète renvoie 409.
 
 ## Routes prévues par fonctionnalité

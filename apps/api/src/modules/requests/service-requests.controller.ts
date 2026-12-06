@@ -53,6 +53,7 @@ import {
   REQUEST_READ,
 } from './service-request.mapper.js';
 import { ServiceRequestsService } from './service-requests.service.js';
+import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 
 /**
  * Demandes d'intervention (F13 A). Les trois rôles clients créent, suivent et annulent les demandes des
@@ -65,6 +66,7 @@ export class ServiceRequestsController {
   constructor(private readonly requests: ServiceRequestsService) {}
 
   @Post('establishments/:id/service-requests')
+  @Idempotent()
   @RequireOrganizationPermission(REQUEST_CREATE, 'establishment')
   @ApiOperation({
     summary:
@@ -133,6 +135,7 @@ export class ServiceRequestsController {
   }
 
   @Post('service-requests/:id/attachments')
+  @Idempotent()
   @RequireOrganizationPermission(REQUEST_CREATE, 'service_request')
   // Garde d'accès d'abord, puis lecture du fichier en mémoire, limitée à 10 Mo
   @UseInterceptors(
@@ -196,6 +199,7 @@ export class ServiceRequestsController {
   }
 
   @Post('service-requests/:id/submit')
+  @Idempotent()
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(REQUEST_CREATE, 'service_request')
   @ApiOperation({

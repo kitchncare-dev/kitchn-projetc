@@ -89,7 +89,7 @@ Sans `establishment.access_all`, un membre ne voit que les établissements qui l
 | Secrets | Secret Manager → variables d'environnement ; jamais dans Git, le front ou un log |
 | Paiement | Aucun numéro de carte stocké ; webhooks à signature vérifiée et traitement idempotent |
 | Concurrence | Affectations et acceptations dans une transaction avec verrou (`SELECT … FOR UPDATE`) ou contrainte d'unicité ; test de double acceptation |
-| Idempotence | Les `POST` sensibles (paiement, affectation) acceptent un en-tête `Idempotency-Key` |
+| Idempotence | En-tête `Idempotency-Key` sur les créations et décisions sensibles (`api.md`) ; clés propres à chaque utilisateur (RLS), conservées 8 jours |
 | CORS | Aucune origine navigateur autorisée tant que seul le BFF appelle l'API |
 | E-mails | Liens à jeton aléatoire, à usage unique et à durée courte (empreinte seule en base) ; suivi des clics désactivé chez SendGrid ; ni adresse, ni contenu, ni jeton dans les journaux (`decisions/0010-notifications-sendgrid-redis.md`) |
 | Worker | `my-api-worker` n'expose aucune route métier (seulement `/health`) et n'accepte que le trafic interne ; Redis sur réseau privé, avec mot de passe et TLS |

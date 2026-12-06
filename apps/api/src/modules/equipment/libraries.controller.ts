@@ -15,6 +15,7 @@ import {
 } from '../organizations/require-organization-permission.decorator.js';
 import { LibraryDto, LibraryNameDto } from './dto/library.dto.js';
 import { LibrariesService } from './libraries.service.js';
+import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 
 /** Bibliothèques d'équipements (F08), rangées dans les établissements. */
 @ApiTags('équipements : bibliothèques')
@@ -32,6 +33,7 @@ export class LibrariesController {
   }
 
   @Post('establishments/:id/libraries')
+  @Idempotent()
   @RequireOrganizationPermission('library.manage', 'establishment')
   @ApiOperation({ summary: 'Créer une bibliothèque dans un établissement' })
   @ApiCreatedResponse({ type: LibraryDto })

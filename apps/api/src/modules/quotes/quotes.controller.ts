@@ -28,6 +28,7 @@ import {
   RefuseQuoteDto,
 } from './dto/quote.dto.js';
 import { QUOTE_APPROVE, QuotesService } from './quotes.service.js';
+import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 
 /** Diagnostic et devis vus et décidés par le restaurateur (F15, R05). */
 @ApiTags('demandes : diagnostic et devis')
@@ -67,6 +68,7 @@ export class QuotesController {
   }
 
   @Post('quotes/:id/accept')
+  @Idempotent()
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(QUOTE_APPROVE, 'quote')
   @ApiOperation({

@@ -38,6 +38,7 @@ import {
   UpdateEquipmentDto,
 } from './dto/equipment.dto.js';
 import { EQUIPMENT_MANAGE, EquipmentService } from './equipment.service.js';
+import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 
 /**
  * Équipements (F08). Lecture : equipment.read ; écriture : equipment.manage (propriétaires par défaut, ou membres
@@ -50,6 +51,7 @@ export class EquipmentController {
   constructor(private readonly equipment: EquipmentService) {}
 
   @Post('libraries/:id/equipment')
+  @Idempotent()
   @RequireOrganizationPermission(EQUIPMENT_MANAGE, 'library')
   @ApiOperation({
     summary:
@@ -66,6 +68,7 @@ export class EquipmentController {
   }
 
   @Post('libraries/:id/equipment/batch')
+  @Idempotent()
   @RequireOrganizationPermission(EQUIPMENT_MANAGE, 'library')
   @ApiOperation({
     summary:

@@ -4,6 +4,7 @@ import {
   type NestModule,
 } from '@nestjs/common';
 import { DatabaseModule } from './core/database/database.module.js';
+import { IdempotencyModule } from './core/idempotency/idempotency.module.js';
 import { RequestContextMiddleware } from './core/database/request-context.js';
 import { HealthModule } from './health/health.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
@@ -26,6 +27,7 @@ import { UsersModule } from './modules/users/users.module.js';
 @Module({
   imports: [
     DatabaseModule,
+    IdempotencyModule,
     HealthModule,
     AuthModule,
     UsersModule,
