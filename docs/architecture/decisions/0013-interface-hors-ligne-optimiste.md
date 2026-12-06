@@ -20,7 +20,7 @@ Contraintes existantes : le navigateur ne parle jamais à l'API et ne détient a
 
 Constats techniques (2026-12-06) :
 - Next.js 16 fournit `experimental.useOffline` et le hook `useOffline` (`next/offline`) : une navigation ou une **action serveur** qui échoue faute de réseau reste en attente et **est rejouée automatiquement** au retour du réseau (en mémoire, pas après fermeture de l'onglet).
-- L'API accepte l'en-tête `Idempotency-Key` sur les créations et les décisions sensibles (`api.md`, branche `claude/admiring-mayer-8sy1nj`) : un `POST` rejoué avec la même clé renvoie la réponse enregistrée, sans doublon. Clés conservées 8 jours.
+- L'API accepte l'en-tête `Idempotency-Key` sur les créations et les décisions sensibles (`api.md`, depuis la migration `idempotency_keys`) : un `POST` rejoué avec la même clé renvoie la réponse enregistrée, sans doublon. Clés conservées 8 jours.
 - Seules les fiches d'équipement et les devis portent un champ `version` (contrôle de concurrence, 409 si obsolète).
 
 ## Décision
@@ -67,7 +67,7 @@ Constats techniques (2026-12-06) :
 - 422 (donnée refusée) : la mutation est retirée de la file, l'erreur affichée sur le champ concerné.
 - 401 pendant le rejeu : la file est gardée (sans données de session), l'utilisateur se reconnecte, puis la file reprend — si c'est le même utilisateur ; sinon elle est purgée.
 - Ordre : les mutations d'une même ressource sont rejouées dans l'ordre (portée TanStack `scope`).
-- **Doublons** : chaque mutation reçoit à sa création une clé `Idempotency-Key` (UUID), gardée dans ses variables et renvoyée à chaque rejeu ; une création rejouée après une réponse perdue renvoie donc l'objet déjà créé. Une opération en plusieurs appels (brouillon, puis photos) dérive une clé par appel (`<clé>:photo-2`). 409 `idempotency_in_progress` : nouvel essai plus tard ; 422 `idempotency_key_reused` : erreur de programmation, mutation retirée et signalée.
+- **Doublons** : chaque mutation reçoit à sa création une clé `Idempotency-Key` (UUID), gardée dans ses variables et renvoyée à chaque rejeu ; une création rejouée après une réponse perdue renvoie donc l'objet déjà créé. Une opération en plusieurs appels (brouillon, puis photos) dérive une clé par appel (`<clé>:photo-2`). Les variables d'une mutation en file ne sont **jamais réécrites** : une modification faite ensuite devient une nouvelle mutation (`PATCH`) dans la même portée ; la création est rejouée telle quelle avec sa clé, renvoie l'identifiant, puis la modification s'applique. 409 `idempotency_in_progress` : nouvel essai plus tard ; 422 `idempotency_key_reused` : erreur de programmation, mutation retirée et signalée.
 - Rejeu après un déploiement : une action serveur introuvable (onglet resté sur l'ancienne version) déclenche un rechargement, puis le rejeu par le nouveau code (la file ne garde que la clé de la mutation et ses variables, jamais de fonction).
 
 ### 7. Squelettes
