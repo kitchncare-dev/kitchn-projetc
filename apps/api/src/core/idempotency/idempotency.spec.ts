@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { HttpException } from '@nestjs/common';
 import { parseIdempotencyKey, requestFingerprint } from './idempotency.js';
 
 describe('parseIdempotencyKey', () => {
   it('accepte un UUID et les caractères simples', () => {
-    const key = '5f0c7c1e-2b7a-4c1e-9f3a-1c2d3e4f5a6b';
+    const key = randomUUID();
     expect(parseIdempotencyKey(key)).toBe(key);
     expect(parseIdempotencyKey('demande:1.photo_2')).toBe('demande:1.photo_2');
   });
