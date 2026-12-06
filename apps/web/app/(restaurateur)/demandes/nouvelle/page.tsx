@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api/server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
-import { NewRequestForm, type EquipmentOption } from "./new-request-form";
+import { NewRequestForm, type DraftPrefill, type EquipmentOption } from "./new-request-form";
 
 // R02 : nouvelle demande (docs/web/pages-restaurateur.md, F13). Le plus de choix possible est prérempli :
 // établissement unique, équipement de `?equipement=` ou seul équipement, urgence « Normale », créneau du
@@ -31,6 +31,54 @@ type CatalogType = { id: string; name: string; thermal_class: "HOT" | "COLD" };
 
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
+
+type DraftResponse = {
+  id: string;
+  status: string;
+  establishment: { id: string };
+  equipment: { id: string };
+  urgency: "URGENT" | "NORMAL" | "SCHEDULED";
+  scheduled_for: string | null;
+  description: string;
+  allowed_actions: string[];
+  attachments: unknown[];
+};
+
+/** « 2026-12-07T08:00:00Z » → « 2026-12-07T09:00 », heure de Paris (champ datetime-local). */
+function parisLocal(iso: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "Europe/Paris",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(iso))
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+/** Brouillon à reprendre (`?brouillon=`), s'il est encore modifiable et envoyable ; sinon `null`. */
+async function loadDraft(id: string | undefined, accessToken: string): Promise<DraftPrefill | null> {
+  if (!id) return null;
+  const response = await apiFetch(`/v1/service-requests/${encodeURIComponent(id)}`, { accessToken });
+  if (!response.ok) return null;
+  const draft = (await response.json()) as DraftResponse;
+  if (draft.status !== "DRAFT" || !draft.allowed_actions.includes("submit")) return null;
+  return {
+    id: draft.id,
+    establishmentId: draft.establishment.id,
+    equipmentId: draft.equipment.id,
+    urgency: draft.urgency,
+    scheduledFor: draft.scheduled_for ? parisLocal(draft.scheduled_for) : null,
+    description: draft.description,
+    attachmentCount: draft.attachments.length,
+  };
+}
 
 async function Form({
   searchParams,
@@ -91,7 +139,10 @@ async function Form({
   }
 
   const params = await searchParams;
-  const asked = equipment.find((item) => item.id === first(params.equipement));
+  const draft = await loadDraft(first(params.brouillon), session.accessToken);
+  const asked = equipment.find(
+    (item) => item.id === (draft?.equipmentId ?? first(params.equipement)),
+  );
   const options: EquipmentOption[] = equipment.map((item) => ({
     id: item.id,
     name: item.display_name,
@@ -117,6 +168,8 @@ async function Form({
       }))}
       initialEstablishmentId={asked?.establishment.id ?? establishments[0].id}
       initialEquipmentId={asked?.id ?? null}
+      draft={draft}
+      ownerId={session.me.id}
       canAddEquipment={permissions.has("equipment.manage")}
     />
   );

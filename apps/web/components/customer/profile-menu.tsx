@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { LogOut, UserRound } from "lucide-react";
 
-import { logout } from "@/lib/auth/logout";
+import { LogoutForm } from "@/components/site/logout-form";
 
 /** Bouton du profil (initiales) et son menu : identité, « Mon compte », « Se déconnecter ». */
 export function ProfileMenu({
@@ -91,7 +91,7 @@ export function ProfileMenu({
               </Link>
             </li>
             <li>
-              <form action={logout}>
+              <LogoutForm>
                 <button
                   type="submit"
                   className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -99,7 +99,7 @@ export function ProfileMenu({
                   <LogOut aria-hidden="true" className="size-4" />
                   Se déconnecter
                 </button>
-              </form>
+              </LogoutForm>
             </li>
           </ul>
         </div>
