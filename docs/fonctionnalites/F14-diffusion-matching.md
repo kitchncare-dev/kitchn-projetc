@@ -65,6 +65,8 @@ Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_o
 | POST | `/v1/assignments/{id}/positions` (arrivée, R05) | `assignment.update` | faite |
 | POST | `/v1/assignments/{id}/withdraw` (désistement) | `assignment.update` | prévue (R01, R02) |
 
+Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une proposition ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
+
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|

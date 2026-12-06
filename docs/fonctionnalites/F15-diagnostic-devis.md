@@ -60,6 +60,8 @@ Migration `f15_quotes` : `quote_settings`, `diagnostic_reports`, `quotes`, `quot
 | POST | `/v1/quotes/{id}/accept`, `/schedule`, `/choose-slot`, `/refuse`, `/reopen` | `quote.approve` | faite |
 | GET / PUT | `/v1/admin/quote-settings` | `admin:quote.manage` | faite |
 
+Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'un devis (intervention immédiate) ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
+
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|

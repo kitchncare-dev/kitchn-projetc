@@ -72,6 +72,8 @@ Tables `libraries`, `equipment`, `equipment_events`, `files`, `equipment_documen
 | PATCH | `/v1/admin/catalog/brands/{id}` | admin:catalog.manage | faite |
 | PUT | `/v1/admin/catalog/brands/{id}/equipment-types` | admin:catalog.manage | faite |
 
+Idempotence : en-tête facultatif `Idempotency-Key` sur la création d'une bibliothèque, d'un équipement, d'un lot d'équipements et ajout d'une photo ou d'un document ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
+
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
