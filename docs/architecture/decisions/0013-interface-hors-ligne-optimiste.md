@@ -35,7 +35,8 @@ Constats techniques (2026-12-06) :
   - Exemple, nouvelle demande : hors ligne, le brouillon et les photos sont gardés en file ; « Envoyer la demande » exige une connexion et affiche les frais relus à ce moment.
 
 ### 2. Lecture : cache client par le BFF
-- Bibliothèque : **TanStack Query** (`@tanstack/react-query`) pour le cache, les états de chargement, les mises à jour optimistes et la file (`setMutationDefaults`, mutations en pause hors ligne, `resumePausedMutations`).
+- Bibliothèque : **TanStack Query** (`@tanstack/react-query`) pour le cache, les états de chargement et l'affichage optimiste.
+- **File des actions : écrite à la main** (`lib/offline/outbox.ts`, amendement du 2026-12-06, à la construction du socle), et non avec les mutations en pause de TanStack Query, qui ne conviennent pas ici : une mutation en erreur n'est jamais reprise, une mutation en cours à la fermeture de l'onglet est perdue, et une session expirée ferait perdre l'action. La file garde chaque action dans IndexedDB avec son propriétaire, son état (`pending`, `sending`, `failed`) et ses étapes déjà faites ; elle n'accepte que les sortes enregistrées dans `lib/offline/handlers.ts` (aucune action « à confirmer en ligne ») ; un verrou (`navigator.locks`) évite que deux onglets l'envoient en même temps.
 - Premier affichage rendu par le serveur (composant serveur), puis les données passent dans le cache client (`initialData` ou hydratation) : pas d'écran vide.
 - Lectures côté navigateur : **un Route Handler GET par ressource**, sous `app/bff/…`, qui relaie l'appel à l'API avec le jeton du cookie. **Pas de relais générique** (`/api/[...path]`), qui exposerait toute l'API au navigateur.
 - Les écritures passent par des **actions serveur** (contrôle d'origine fourni par Next.js), appelées depuis les `mutationFn`.
@@ -53,7 +54,7 @@ Constats techniques (2026-12-06) :
 - `experimental.useOffline: true` (Next.js) et un **service worker écrit à la main** (`public/sw.js`, sans dépendance) :
   - fichiers statiques `/_next/static/…` : cache d'abord (noms versionnés) ;
   - navigations et données RSC des pages connectées : **réseau d'abord**, cache en secours (ainsi `proxy.ts` s'exécute toujours quand il y a du réseau : renouvellement de session, redirections) ;
-  - **jamais en cache** : `/connexion`, `/inscription…`, `/mot-de-passe-oublie`, `/reset-password`, `/verify-email`, `/api/health`, les `POST` (actions serveur), toute réponse portant `Set-Cookie`, les réponses autres que 200.
+  - **jamais en cache** : `/connexion`, `/inscription…`, `/mot-de-passe-oublie`, `/reset-password`, `/verify-email`, `/api/health`, les `POST` (actions serveur), `/bff/…` (déjà gardé par le cache client), les réponses autres que 200 ou redirigées. (Un service worker ne peut pas lire `Set-Cookie` : la règle « pas de réponse portant `Set-Cookie` » ne peut pas être vérifiée ; seules des pages de l'espace connecté sont gardées, et effacées à la déconnexion.)
 - Si un précache des fichiers de build devient nécessaire (première ouverture hors ligne), Serwist (exemple Turbopack fourni) sera proposé par une nouvelle PR justifiée.
 - Bandeau global « Hors ligne : vos modifications seront envoyées au retour du réseau » (hook `useOffline`), et nombre d'actions en attente.
 
@@ -64,7 +65,7 @@ Constats techniques (2026-12-06) :
 ### 6. Conflits : le serveur fait foi
 - Pas de fusion côté client, jamais d'écrasement silencieux.
 - 409 sur `version` (équipement, devis) ou transition refusée : relecture de la ressource, message « Modifié entre-temps : vos changements n'ont pas été appliqués », **saisie de l'utilisateur conservée** pour qu'il la réapplique.
-- 422 (donnée refusée) : la mutation est retirée de la file, l'erreur affichée sur le champ concerné.
+- 422 (donnée refusée) ou 409 : l'action passe « Non envoyé » avec le message de l'API, **saisie gardée** ; la personne choisit « Réessayer » ou « Supprimer » (bandeau de l'espace). Service indisponible : nouvel essai 30 s plus tard. Session expirée : la file s'arrête et attend la reconnexion du même utilisateur.
 - 401 pendant le rejeu : la file est gardée (sans données de session), l'utilisateur se reconnecte, puis la file reprend — si c'est le même utilisateur ; sinon elle est purgée.
 - Ordre : les mutations d'une même ressource sont rejouées dans l'ordre (portée TanStack `scope`).
 - **Doublons** : chaque mutation reçoit à sa création une clé `Idempotency-Key` (UUID), gardée dans ses variables et renvoyée à chaque rejeu ; une création rejouée après une réponse perdue renvoie donc l'objet déjà créé. Une opération en plusieurs appels (brouillon, puis photos) dérive une clé par appel (`<clé>:photo-2`). Les variables d'une mutation en file ne sont **jamais réécrites** : une modification faite ensuite devient une nouvelle mutation (`PATCH`) dans la même portée ; la création est rejouée telle quelle avec sa clé, renvoie l'identifiant, puis la modification s'applique. 409 `idempotency_in_progress` : nouvel essai plus tard ; 422 `idempotency_key_reused` : erreur de programmation, mutation retirée et signalée.
@@ -110,6 +111,9 @@ Chaque mécanisme s'applique là où il sert ; la fiche de la page (`docs/web/`)
 **Affichage progressif**
 - Le chemin principal d'abord ; le facultatif derrière « Plus de détails » (`button` avec `aria-expanded`, ou `<details>`), les champs conditionnels seulement quand ils servent (date seulement pour « planifiée »).
 - Une erreur dans une partie repliée l'ouvre et y place le focus ; l'état ouvert ou fermé est conservé pendant la saisie.
+
+### 9. Limite connue : action « à confirmer en ligne » coupée en plein envoi
+Constaté à la construction du socle (test du 2026-12-06) : avec `experimental.useOffline`, une action serveur dont la réponse est perdue est **rejouée automatiquement** au retour du réseau. Si la requête avait atteint l'API, la clé `Idempotency-Key` rend le rejeu sans effet (même réponse). Si elle ne l'avait pas atteinte, elle part au retour du réseau, éventuellement bien plus tard. À trancher : passer ces actions par un `POST` vers un gestionnaire de route (non rejoué par Next.js), ou accepter la limite.
 
 ## Manques côté API (à prévoir)
 - ~~`Idempotency-Key` sur les `POST` qui créent~~ : fait (`api.md`, migration `idempotency_keys`). Reste : purge des clés expirées.
