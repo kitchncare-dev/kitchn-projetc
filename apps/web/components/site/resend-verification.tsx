@@ -19,19 +19,31 @@ const MESSAGES: Record<ResendResult["status"], string> = {
     "Le service ne répond pas pour le moment. Réessayez dans quelques instants.",
 };
 
-/** Bouton « Renvoyer le lien » et son résultat, annoncé aux lecteurs d'écran. */
+/** Messages courts du bandeau (docs/web/direction-artistique.md, règle 4). */
+const COMPACT_MESSAGES: Record<ResendResult["status"], string> = {
+  sent: "Lien envoyé",
+  already_verified: "Adresse déjà vérifiée",
+  session_lost: "Session expirée.",
+  throttled: "Trop de demandes, réessayez plus tard",
+  unavailable: "Service indisponible, réessayez",
+};
+
+/** Bouton « Renvoyer le lien » et son résultat, annoncé aux lecteurs d'écran. `compact` : version du bandeau. */
 export function ResendVerification({
   variant = "outline",
+  compact = false,
 }: {
   variant?: "outline" | "default";
+  compact?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<ResendResult | null>(null);
   const done =
     result?.status === "sent" || result?.status === "already_verified";
+  const messages = compact ? COMPACT_MESSAGES : MESSAGES;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={compact ? "flex flex-wrap items-center gap-x-3" : "flex flex-col gap-3"}>
       {done ? null : (
         <Button
           type="button"
@@ -39,6 +51,7 @@ export function ResendVerification({
           size="touch"
           isDisabled={pending}
           className="self-start"
+          aria-label={compact ? "Renvoyer le lien de vérification" : undefined}
           onPress={() =>
             startTransition(async () => setResult(await resendVerification()))
           }
@@ -50,10 +63,10 @@ export function ResendVerification({
                 data-icon="inline-start"
                 className="animate-spin"
               />
-              Envoi en cours
+              {compact ? "Envoi…" : "Envoi en cours"}
             </>
           ) : (
-            "Renvoyer le lien"
+            compact ? "Renvoyer" : "Renvoyer le lien"
           )}
         </Button>
       )}
@@ -61,7 +74,7 @@ export function ResendVerification({
         role="status"
         className={result && !done ? "text-sm text-destructive" : "text-sm"}
       >
-        {result ? MESSAGES[result.status] : null}
+        {result ? messages[result.status] : null}
         {result?.status === "session_lost" ? (
           <>
             {" "}

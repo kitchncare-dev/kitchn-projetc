@@ -55,7 +55,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
       />
       <OfflineBanner />
       {session.me.email_verified ? null : (
-        <EmailVerificationBanner email={session.me.email} />
+        <EmailVerificationBanner userId={session.me.id} />
       )}
       {children}
       <SpaceNav placement="bottom" />
