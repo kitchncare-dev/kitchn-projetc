@@ -2148,10 +2148,10 @@
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/equipements/page.tsx": {
-    "mtime": 1796505491.6421099,
-    "seen": 1796598291.9917262,
-    "ast_hash": "babc7f062644a16f82b89ac33eb487b5",
-    "semantic_hash": "babc7f062644a16f82b89ac33eb487b5"
+    "mtime": 1796645348.212759,
+    "seen": 1796646000.5355048,
+    "ast_hash": "bcdd92257f0b678d036a19ffa9c4ebde",
+    "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/layout.tsx": {
     "mtime": 1796645077.1183789,
@@ -3048,9 +3048,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/offline/handlers.ts": {
-    "mtime": 1796645051.0137355,
-    "seen": 1796645226.2992322,
-    "ast_hash": "940ce56205c8fb099be03e8ac2e78319",
+    "mtime": 1796645327.3370204,
+    "seen": 1796646000.5370665,
+    "ast_hash": "0113915ec0dea1bede885c2b37181eed",
     "semantic_hash": ""
   },
   "apps/web/lib/offline/outbox.ts": {
@@ -3081,6 +3081,66 @@
     "mtime": 1796644653.9188519,
     "seen": 1796645226.2994094,
     "ast_hash": "1cc48b406cae8a158de4687c4aa6f784",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/equipements/equipment-list.tsx": {
+    "mtime": 1796645934.051765,
+    "seen": 1796646000.5354967,
+    "ast_hash": "6d11b2fdff9e89c8287d29f68c43c9fd",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/equipements/nouveau/new-equipment-form.tsx": {
+    "mtime": 1796645895.4328558,
+    "seen": 1796646000.5355,
+    "ast_hash": "7d038e143e3654ccc65d778809c6bdba",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/equipements/nouveau/page.tsx": {
+    "mtime": 1796645418.7840183,
+    "seen": 1796646000.5355022,
+    "ast_hash": "a2ebd1a6a7ed50e0571e55a0a73c1219",
+    "semantic_hash": ""
+  },
+  "apps/web/app/bff/catalogue/marques/route.ts": {
+    "mtime": 1796645295.7871954,
+    "seen": 1796646000.5356245,
+    "ast_hash": "72accb6c3d656ce9ccf86cc89495def1",
+    "semantic_hash": ""
+  },
+  "apps/web/app/bff/catalogue/types/[id]/route.ts": {
+    "mtime": 1796645295.7870717,
+    "seen": 1796646000.5356271,
+    "ast_hash": "a8ff00b11c8308e733763ce757cc3cec",
+    "semantic_hash": ""
+  },
+  "apps/web/app/bff/equipements/route.ts": {
+    "mtime": 1796645289.3304405,
+    "seen": 1796646000.5356596,
+    "ast_hash": "9eba5ea52dae8e39531dec90b073b362",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/equipment-actions.ts": {
+    "mtime": 1796645327.3244886,
+    "seen": 1796646000.536794,
+    "ast_hash": "7e4ceb8e36c4d7dd61352f278dae9b99",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/equipment-outbox.ts": {
+    "mtime": 1796645327.3260267,
+    "seen": 1796646000.536796,
+    "ast_hash": "196023f55ea83e49b052c3af7ef45ca4",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/equipment-server.ts": {
+    "mtime": 1796645295.7868273,
+    "seen": 1796646000.5367985,
+    "ast_hash": "b1a94c95c9cbc3b7ff8af0e66e731374",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/equipment.ts": {
+    "mtime": 1796645289.3263214,
+    "seen": 1796646000.5368018,
+    "ast_hash": "967012ae58052050068bf8300a67ec2a",
     "semantic_hash": ""
   },
   "apps/api/package-lock.json": {
