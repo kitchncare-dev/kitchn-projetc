@@ -16,11 +16,11 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F05 | Journal d'audit | P0 | faite | F04 | F06, F10, F14, F15, F17, F24 | `F05-journal-audit.md` |
 | F06 | Back-office initial (MFA admin, utilisateurs, organisations, suspension) | P0 | faite (API ; écrans à faire) | F04, F05 | F07, F10, F24 | `F06-back-office.md` |
 | F07 | Catalogue Chaud / Froid et caractéristiques dynamiques | P0 | faite (API ; écrans à faire) | F06 | F08, F11 | `F07-catalogue.md` |
-| F08 | Bibliothèques, équipements, photos et documents (une fiche = une machine) | P1 | faite (API ; écrans à faire) | F04, F07 | F09, F13, F19, F20 | `F08-bibliotheques-equipements.md` |
+| F08 | Bibliothèques, équipements, photos et documents (une fiche = une machine) | P1 | faite (API ; écrans : liste, ajout et archivage faits, fiche à faire) | F04, F07 | F09, F13, F19, F20 | `F08-bibliotheques-equipements.md` |
 | F09 | Historique technique des équipements (pannes, réparations, entretiens déclarés ; vérifiés avec F16) | P1 | faite (API ; écrans à faire) | F08 | F10, F16, F20 | `F09-historique-technique.md` |
 | F10 | Inscription et validation des techniciens (indépendants ; sociétés à venir) | P1 | faite (API, indépendants ; écrans d'inscription et du dossier faits, administration à faire) | F04, F05, F08 | F11, F14 | `F10-techniciens.md` |
 | F11 | Compétences, zones et disponibilités des techniciens (PostGIS) | P1 | faite (API ; écrans et clé Google Maps à faire) | F07, F10 | F14, F18, F21 | `F11-competences-zones-disponibilites.md` |
-| F12 | Notifications essentielles (centre interne + email) | P1 | faite (API ; écrans et Terraform à faire ; envoi des e-mails désactivé en attendant le domaine) | F02 | F13 à F17 | `F12-notifications.md` |
+| F12 | Notifications essentielles (centre interne + email) | P1 | faite (API ; centre de notifications fait côté restaurateur ; Terraform à faire ; envoi des e-mails désactivé en attendant le domaine) | F02 | F13 à F17 | `F12-notifications.md` |
 | F13 | Demande d'intervention (A : création, envoi, annulation) et tarification du déplacement (B) | P1 | faite (API, A et B ; écrans à faire) | F08, F12 | F14, F15, F16, F18 | `F13-demandes-intervention.md` |
 | F14 | Matching, diffusion et choix du technicien | P1 | en cours (API : vagues, propositions, premier qui accepte, relance plus chère, bouton en ligne, départ et arrivée sur place ; désistement, annulation après affectation et écrans à faire) | F11, F13 | F15, F16, F26 | `F14-diffusion-matching.md` |
 | F15 | Diagnostic et devis (versions, acceptation, refus) | P1 | en cours (API : rapport, devis versionné, choix immédiat / à planifier / refus, délais, réouverture ; paiement et écrans à faire) | F14 | F16, F17, F18 | `F15-diagnostic-devis.md` |
