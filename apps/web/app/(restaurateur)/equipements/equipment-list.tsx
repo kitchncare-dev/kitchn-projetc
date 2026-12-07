@@ -182,7 +182,6 @@ export function EquipmentList({
           />
           <Link
             href={equipmentHref(libraryId, !archived)}
-            aria-pressed={archived}
             className={buttonVariants({ variant: archived ? "secondary" : "outline", size: "touch" })}
           >
             {archived ? "Masquer les archivés" : "Afficher les archivés"}
