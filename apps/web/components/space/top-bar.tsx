@@ -21,6 +21,7 @@ export function TopBar({
   accountHref,
   notificationsHref,
   canSwitchSpace = false,
+  organizationLinks = false,
 }: {
   firstName: string;
   lastName: string;
@@ -35,6 +36,8 @@ export function TopBar({
   notificationsHref?: string;
   /** Plusieurs organisations : « Changer d'espace » dans le menu du profil. */
   canSwitchSpace?: boolean;
+  /** Espace restaurateur : « Établissements » et « Organisation » dans le menu du profil. */
+  organizationLinks?: boolean;
 }) {
   return (
     <header className="border-b border-border">
@@ -53,6 +56,7 @@ export function TopBar({
             organization={organization}
             accountHref={accountHref}
             canSwitchSpace={canSwitchSpace}
+            organizationLinks={organizationLinks}
           />
         </div>
         {nav}

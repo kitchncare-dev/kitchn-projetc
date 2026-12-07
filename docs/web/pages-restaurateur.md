@@ -1,11 +1,11 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande) et R12 (fiche d'un équipement) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande), R12 (fiche d'un équipement), R20 et R21 (établissements) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Navigation de l'espace (faite)
-- **En haut** : à gauche, le profil (initiales, organisation, nom ; menu avec l'adresse e-mail, « Mon compte » et « Se déconnecter », fermé par Échap ou clic en dehors) ; à droite, la cloche vers `/notifications` avec le nombre de non-lues (composant client `components/customer/notification-bell.tsx`, relu toutes les minutes par `GET /bff/notifications/non-lues` et baissé dès qu'une notification est lue, même hors ligne) (`GET /v1/me/notifications/unread-count`, absent si l'API ne répond pas).
+- **En haut** : à gauche, le profil (initiales, organisation, nom ; menu avec l'adresse e-mail, « Mon compte », « Établissements » (R20), « Organisation » (R30) et « Se déconnecter », fermé par Échap ou clic en dehors) ; à droite, la cloche vers `/notifications` avec le nombre de non-lues (composant client `components/customer/notification-bell.tsx`, relu toutes les minutes par `GET /bff/notifications/non-lues` et baissé dès qu'une notification est lue, même hors ligne) (`GET /v1/me/notifications/unread-count`, absent si l'API ne répond pas).
 - **En bas sur téléphone** (dans l'en-tête à partir de `md`) : Accueil, Demandes, Équipements ; la rubrique ouverte est marquée (`aria-current`).
 - Code : `app/(restaurateur)/layout.tsx`, `components/customer/`.
 
@@ -161,6 +161,7 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 ## Établissements
 
 ### R20 `/etablissements` : liste (F04)
+- **Statut** : faite (`apps/web/app/(restaurateur)/etablissements/`), ouverte depuis le menu du profil ; permission `establishment.read` (sinon une phrase). Ligne : nom, adresse, « Archivé » ; elle ouvre la fiche (R21). « Afficher les archivés » (`?archives=1`). Liste vide : « Aucun établissement. »
 - **Données** : `GET /v1/organizations/{org}/establishments` (`include_archived`).
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -168,6 +169,12 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 | Ajouter un établissement | permission `establishment.create` | lien | `/etablissements/nouveau` |
 
 ### R21 `/etablissements/nouveau` et `/etablissements/{id}` : création et fiche (F04, F08)
+- **Statut** : faite, sauf « Gérer les accès » (`apps/web/app/(restaurateur)/etablissements/`, actions `lib/customer/establishment-actions.ts`).
+  - **Formulaire commun** (création et fiche) : nom ; adresse (numéro et rue, complément, code postal, ville) ; sur place (contact, téléphone, consignes d'accès : « Visibles par le technicien une fois la demande acceptée. »). Refus de l'API sous les champs (adresse introuvable…). Création : `/etablissements/{id}` ensuite. Sans `establishment.update`, ou établissement archivé : champs en lecture seule, sans bouton.
+  - **Bibliothèques** : liste (lien vers les équipements de la bibliothèque, R10 filtrée), « Renommer » en ligne, « Ajouter une bibliothèque » (clé `Idempotency-Key`) ; permission `library.manage`.
+  - **Archiver l'établissement** : confirmation, puis retour à la liste ; message de l'API s'il refuse.
+  - **Hors ligne** : **écart** à l'ADR 0013, tout se fait en ligne (l'adresse est localisée par l'API à chaque enregistrement) ; boutons inactifs et « Connexion nécessaire pour … ».
+  - **Non fait : « Gérer les accès »**. L'API n'a que `PUT /v1/establishments/{id}/members` (liste complète des membres qui remplace l'ancienne) et aucune lecture des accès actuels : sans elle, la page ne peut pas afficher qui a accès, et un enregistrement risquerait de retirer des accès. Il manque une route de lecture (par exemple `GET /v1/establishments/{id}/members`, permission `organization.manage_members`).
 - **Données** : `GET /v1/establishments/{id}`, `GET /v1/establishments/{id}/libraries`, `GET /v1/organizations/{org}/members` (pour les accès).
 - **Champs** : nom, adresse, contact sur place, téléphone, consignes d'accès (montrées au technicien après acceptation).
 

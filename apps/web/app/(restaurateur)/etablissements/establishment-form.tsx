@@ -1,0 +1,124 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type ReactNode } from "react";
+
+import { ActionNotes } from "@/components/customer/action-notes";
+import { Button } from "@/components/ui/button";
+import { TextField } from "@/components/ui/field";
+import { toast } from "@/components/ui/toaster";
+import { createEstablishment, updateEstablishment } from "@/lib/customer/establishment-actions";
+import type { EstablishmentInput } from "@/lib/customer/establishments";
+import { useIsOffline } from "@/lib/offline/connection";
+
+// Formulaire d'un établissement (R21) : création ou fiche. Enregistré en ligne : l'API localise l'adresse et
+// refuse ce qui ne va pas (messages affichés sous les champs).
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-4">
+      <legend className="mb-4 text-lg font-semibold">{title}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+export function EstablishmentForm({
+  establishmentId,
+  initial,
+  readOnly = false,
+}: {
+  /** Absent : création. */
+  establishmentId?: string;
+  initial: EstablishmentInput;
+  readOnly?: boolean;
+}) {
+  const router = useRouter();
+  const offline = useIsOffline();
+  const [pending, startTransition] = useTransition();
+  const [values, setValues] = useState(initial);
+  const [message, setMessage] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const creating = establishmentId === undefined;
+
+  const field = (key: keyof EstablishmentInput) => ({
+    value: values[key],
+    isReadOnly: readOnly,
+    errorMessage: errors[key],
+    onChange: (value: string) => {
+      setValues((current) => ({ ...current, [key]: value }));
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+    },
+  });
+
+  function submit() {
+    setMessage(null);
+    setErrors({});
+    startTransition(async () => {
+      if (creating) {
+        const result = await createEstablishment(values);
+        if (result.ok) {
+          toast({ title: "Établissement créé" });
+          router.push(`/etablissements/${encodeURIComponent(result.data.id)}`);
+          return;
+        }
+        setErrors(result.fields ?? {});
+        setMessage(result.message);
+        return;
+      }
+      const result = await updateEstablishment(establishmentId, values);
+      if (result.ok) {
+        toast({ title: "Établissement enregistré" });
+        router.refresh();
+        return;
+      }
+      setErrors(result.fields ?? {});
+      setMessage(result.message);
+    });
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-8"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!readOnly) submit();
+      }}
+    >
+      <TextField label="Nom" isRequired maxLength={200} {...field("name")} />
+      <Group title="Adresse">
+        <TextField label="Numéro et rue" isRequired autoComplete="address-line1" maxLength={200} {...field("address_line1")} />
+        <TextField label="Complément" optional autoComplete="address-line2" maxLength={200} {...field("address_line2")} />
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+          <TextField label="Code postal" isRequired autoComplete="postal-code" inputMode="numeric" maxLength={20} {...field("postal_code")} />
+          <TextField label="Ville" isRequired autoComplete="address-level2" maxLength={100} {...field("city")} />
+        </div>
+      </Group>
+      <Group title="Sur place">
+        <TextField label="Contact" optional maxLength={200} {...field("contact_name")} />
+        <TextField label="Téléphone" optional type="tel" autoComplete="tel" maxLength={30} {...field("contact_phone")} />
+        <TextField
+          label="Consignes d'accès"
+          optional
+          multiline
+          maxLength={1000}
+          inputClassName="min-h-24"
+          description="Visibles par le technicien une fois la demande acceptée."
+          {...field("access_instructions")}
+        />
+      </Group>
+      {readOnly ? null : (
+        <div className="flex flex-col gap-3">
+          <ActionNotes offline={offline} what="enregistrer" message={message} />
+          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={pending || offline}>
+            {pending ? "Enregistrement…" : creating ? "Créer" : "Enregistrer"}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+}
