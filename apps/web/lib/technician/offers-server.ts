@@ -5,6 +5,8 @@ import {
   OFFERS_PAGE_SIZE,
   type Assignment,
   type AssignmentsPage,
+  type Diagnosis,
+  type Quote,
   type Offer,
   type OffersPage,
 } from "@/lib/technician/offers";
@@ -49,3 +51,18 @@ export async function fetchAssignment(accessToken: string, id: string): Promise<
   if (!response.ok) throw new Error("Mission indisponible");
   return (await response.json()) as Assignment;
 }
+
+/** Rapport ou devis de la mission ; `undefined` s'il n'existe pas encore (404). */
+async function optional<T>(accessToken: string, path: string): Promise<T | null | undefined> {
+  const response = await apiFetch(path, { accessToken });
+  if (response.status === 401) return null;
+  if (response.status === 404) return undefined;
+  if (!response.ok) throw new Error("Mission indisponible");
+  return (await response.json()) as T;
+}
+
+export const fetchDiagnosis = (accessToken: string, assignmentId: string) =>
+  optional<Diagnosis>(accessToken, `/v1/assignments/${encodeURIComponent(assignmentId)}/diagnosis`);
+
+export const fetchQuote = (accessToken: string, assignmentId: string) =>
+  optional<Quote>(accessToken, `/v1/assignments/${encodeURIComponent(assignmentId)}/quote`);

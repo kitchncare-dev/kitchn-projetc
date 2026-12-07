@@ -3216,9 +3216,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/technicien/disponibilites/time-off-section.tsx": {
-    "mtime": 1796650637.2229698,
-    "seen": 1796650857.6947641,
-    "ast_hash": "98626547ed5dfb69dca13a9ef3022ddf",
+    "mtime": 1796651234.7799137,
+    "seen": 1796651445.8392553,
+    "ast_hash": "719dadd0dac62b4c4d87c28790adca38",
     "semantic_hash": ""
   },
   "apps/web/app/technicien/zone/page.tsx": {
@@ -3324,15 +3324,57 @@
     "semantic_hash": ""
   },
   "apps/web/lib/technician/offers-server.ts": {
-    "mtime": 1796650934.8149803,
-    "seen": 1796651121.4876022,
-    "ast_hash": "269b48db7fd32801b97556b1f8aee35a",
+    "mtime": 1796651182.3433423,
+    "seen": 1796651445.8408694,
+    "ast_hash": "4020376991d690b244adff04d988bcf8",
     "semantic_hash": ""
   },
   "apps/web/lib/technician/offers.ts": {
-    "mtime": 1796650927.19098,
-    "seen": 1796651121.4876034,
-    "ast_hash": "78a34c008e3ff2f0cb7dc26c2b9937b8",
+    "mtime": 1796651182.3269892,
+    "seen": 1796651445.840871,
+    "ast_hash": "2f566123553e575255829a68a2601dda",
+    "semantic_hash": ""
+  },
+  "apps/web/app/bff/technicien/missions/[id]/pieces/[pieceId]/route.ts": {
+    "mtime": 1796651182.3469892,
+    "seen": 1796651445.8389914,
+    "ast_hash": "2304f0d04b864861bd42c8cd0a144f2b",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/affectations/[id]/diagnosis-form.tsx": {
+    "mtime": 1796651347.5004776,
+    "seen": 1796651445.839124,
+    "ast_hash": "4e810e2e3d4e42334c38b4a45b425f69",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/affectations/[id]/page.tsx": {
+    "mtime": 1796651426.494998,
+    "seen": 1796651445.8391259,
+    "ast_hash": "f089670d80860691a59fe624c9c3a629",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/affectations/[id]/quote-form.tsx": {
+    "mtime": 1796651347.5015967,
+    "seen": 1796651445.8391268,
+    "ast_hash": "fc86989565e36d08a1951ccd73a74a4b",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/affectations/[id]/travel-tracker.tsx": {
+    "mtime": 1796651347.5010571,
+    "seen": 1796651445.8391283,
+    "ast_hash": "c5a151912b65e30fa9b3443fd4a079bf",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/mission-actions.ts": {
+    "mtime": 1796651182.3309891,
+    "seen": 1796651445.840829,
+    "ast_hash": "672f3052cc7ea0a9fc6f49d523803e41",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/paris-time.ts": {
+    "mtime": 1796651234.762991,
+    "seen": 1796651445.8408906,
+    "ast_hash": "1239d467240e950e1a99fb8395d0a147",
     "semantic_hash": ""
   },
   "apps/api/package-lock.json": {

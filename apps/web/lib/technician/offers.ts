@@ -161,3 +161,59 @@ export type Assignment = {
 };
 
 export type AssignmentsPage = { items: Assignment[]; total: number; fetchedAt: number };
+
+// ------------------------------------------------------------------ rapport et devis (F15)
+
+export type Diagnosis = { id: string; cause_identified: boolean; findings: string; created_at: string };
+
+export type QuoteLineKind = "PART" | "LABOR" | "OTHER";
+export type QuoteLine = {
+  position: number;
+  kind: QuoteLineKind;
+  label: string;
+  quantity: number;
+  unit_price_cents: number;
+  vat_rate_bp: number;
+  total_cents: number;
+};
+export type QuoteSlot = { id: string; starts_at: string; ends_at: string };
+
+export type Quote = {
+  id: string;
+  status: "SUBMITTED" | "ACCEPTED" | "TO_SCHEDULE" | "SCHEDULED" | "REFUSED" | "EXPIRED" | "REOPENED";
+  version: {
+    number: number;
+    immediate_available: boolean;
+    note: string | null;
+    currency: string;
+    lines: QuoteLine[];
+    slots: QuoteSlot[];
+    subtotal_cents: number;
+    vat_cents: number;
+    total_cents: number;
+    travel_fee_cents: number;
+    total_with_travel_fee_cents: number;
+  };
+  decision_deadline: string;
+  scheduling_deadline: string | null;
+  chosen_slot: QuoteSlot | null;
+  travel_fee_included: boolean | null;
+  decided_at: string | null;
+  allowed_actions: string[];
+};
+
+export const QUOTE_STATUS_LABEL: Record<Quote["status"], string> = {
+  SUBMITTED: "Envoyé : en attente du choix du client",
+  ACCEPTED: "Accepté : intervention immédiate",
+  TO_SCHEDULE: "À planifier : le client choisit un créneau",
+  SCHEDULED: "Planifié",
+  REFUSED: "Refusé par le client",
+  EXPIRED: "Expiré sans réponse",
+  REOPENED: "Rouvert : proposez de nouveaux créneaux",
+};
+
+export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
+  PART: "Pièce",
+  LABOR: "Main-d'œuvre",
+  OTHER: "Autre",
+};

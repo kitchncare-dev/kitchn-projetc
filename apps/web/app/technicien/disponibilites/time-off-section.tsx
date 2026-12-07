@@ -9,32 +9,17 @@ import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
 import { addTimeOff, cancelTimeOff } from "@/lib/technician/coverage-actions";
 import type { TimeOff } from "@/lib/technician/coverage";
+import { TIME_ZONE, parisDateTime, parisDay } from "@/lib/technician/paris-time";
 
 // T05 : absences (congés, indisponibilités). Confirmées en ligne (ADR 0013) : une période se juge par rapport au
 // moment présent (l'API refuse une période passée). Saisie en journées entières, heure de Paris.
 
-const TIME_ZONE = "Europe/Paris";
 const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "long", timeZone: TIME_ZONE });
-
-/** Minuit à Paris pour une date AAAA-MM-JJ, en ISO 8601 avec le décalage du jour (heure d'été ou d'hiver). */
-function parisMidnight(date: string): string {
-  const noon = new Date(`${date}T12:00:00Z`);
-  const offset =
-    new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, timeZoneName: "longOffset" })
-      .formatToParts(noon)
-      .find((part) => part.type === "timeZoneName")
-      ?.value.replace("GMT", "") || "+00:00";
-  return `${date}T00:00:00${offset}`;
-}
 
 function nextDay(date: string): string {
   const day = new Date(`${date}T12:00:00Z`);
   day.setUTCDate(day.getUTCDate() + 1);
   return day.toISOString().slice(0, 10);
-}
-
-function todayInParis(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
 }
 
 /** Période affichée : la fin enregistrée est exclusive (minuit du lendemain), on montre le dernier jour. */
@@ -76,7 +61,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
     setMessage(null);
     const found: typeof errors = {};
     if (!from) found.from = "Indiquez le premier jour.";
-    else if (from < todayInParis()) found.from = "Choisissez aujourd'hui ou un jour à venir.";
+    else if (from < parisDay()) found.from = "Choisissez aujourd'hui ou un jour à venir.";
     if (to && from && to < from) found.to = "Le dernier jour suit le premier.";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -85,7 +70,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
       return;
     }
     create(
-      { starts_at: parisMidnight(from), ends_at: parisMidnight(nextDay(to || from)), reason: reason.trim() || null },
+      { starts_at: parisDateTime(from, "00:00"), ends_at: parisDateTime(nextDay(to || from), "00:00"), reason: reason.trim() || null },
       () => {
         setFrom("");
         setTo("");
