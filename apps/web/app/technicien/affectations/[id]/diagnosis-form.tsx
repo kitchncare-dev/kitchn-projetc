@@ -83,7 +83,12 @@ export function DiagnosisForm({ assignmentId }: { assignmentId: string }) {
           {message}
         </p>
       ) : null}
-      <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending}>
+      {offline ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Connexion nécessaire pour envoyer le rapport. Votre texte reste dans le champ.
+        </p>
+      ) : null}
+      <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline}>
         {pending ? "Envoi…" : "Envoyer le rapport"}
       </Button>
     </form>

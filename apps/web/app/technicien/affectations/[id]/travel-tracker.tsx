@@ -142,7 +142,12 @@ export function TravelTracker({
         <p className="text-muted-foreground">
           Indiquez votre départ : le client est prévenu et votre arrivée est confirmée automatiquement sur place.
         </p>
-        <Button size="touch" className="w-full sm:w-auto" isDisabled={pending} onPress={start}>
+        {offline ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Connexion nécessaire pour signaler votre départ.
+          </p>
+        ) : null}
+        <Button size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} onPress={start}>
           <Navigation aria-hidden="true" data-icon="inline-start" />
           {pending ? "Envoi…" : "Je pars"}
         </Button>

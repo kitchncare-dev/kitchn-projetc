@@ -6,7 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
 import { outboxStore, type ActionFailure } from "@/lib/offline/outbox";
-import { queueReplacement, queuedVersion } from "@/lib/technician/coverage-outbox";
+import { dropQueued, queueReplacement, queuedVersion } from "@/lib/technician/coverage-outbox";
 
 // Enregistrement d'un remplacement complet (compétences, horaires) : envoyé tout de suite avec du réseau, gardé
 // sur l'appareil sinon (ADR 0013). Une version en attente s'affiche à la place de celle du serveur.
@@ -40,6 +40,8 @@ export function useReplacementSave<V>({ kind, ownerId, label, success, send }: O
         await keep(variables);
         return null;
       }
+      // Une version plus ancienne encore en file (ou refusée) ne doit pas repartir après celle-ci.
+      await dropQueued(kind, ownerId);
       const result = await send(variables);
       if (result.ok) {
         toast({ title: success });

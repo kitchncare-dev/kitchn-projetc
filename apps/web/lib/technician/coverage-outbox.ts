@@ -30,9 +30,14 @@ export function queuedVersion<V>(items: OutboxItem[], kind: string, ownerId: str
   return items.filter((item) => item.kind === kind && item.ownerId === ownerId).at(-1) as OutboxItem<V> | undefined;
 }
 
-/** Met en file la nouvelle version et retire les versions plus anciennes pas encore parties. */
-export async function queueReplacement<V>(kind: string, ownerId: string, variables: V, label: string) {
+/** Retire les versions en file pas encore parties (ou refusées) : une version plus récente les remplace. */
+export async function dropQueued(kind: string, ownerId: string) {
   const older = outboxStore.getSnapshot().filter((item) => item.kind === kind && item.ownerId === ownerId);
   await Promise.all(older.map((item) => cancelQueued(item.id)));
+}
+
+/** Met en file la nouvelle version et retire les versions plus anciennes pas encore parties. */
+export async function queueReplacement<V>(kind: string, ownerId: string, variables: V, label: string) {
+  await dropQueued(kind, ownerId);
   return enqueue<V>({ kind, ownerId, variables, fileIds: [], label });
 }

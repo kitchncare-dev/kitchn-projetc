@@ -47,8 +47,21 @@ async function clearServiceWorkerCaches(): Promise<void> {
 export async function purgeDevice(scope: "everything" | "reads"): Promise<void> {
   const { cache, outbox, files, meta } = deviceStores();
   const tasks = [clear(cache), clearServiceWorkerCaches()];
-  if (scope === "everything") tasks.push(clear(outbox), clear(files), clear(meta));
+  if (scope === "everything") {
+    tasks.push(clear(outbox), clear(files), clear(meta));
+    clearLocalDrafts();
+  }
   await Promise.allSettled(tasks);
+}
+
+/** Brouillons gardés dans `localStorage` sous le préfixe `kitchn:` (devis en cours de saisie…). */
+function clearLocalDrafts() {
+  try {
+    const keys = Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index));
+    for (const key of keys) if (key?.startsWith("kitchn:")) window.localStorage.removeItem(key);
+  } catch {
+    // stockage indisponible : rien à effacer
+  }
 }
 
 /** Fichiers en attente d'envoi (photos), rangés à part : le cache ne sérialise pas les Blob. */

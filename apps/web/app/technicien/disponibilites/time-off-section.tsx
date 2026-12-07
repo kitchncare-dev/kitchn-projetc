@@ -129,7 +129,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
                 {item.reason ? <span className="block text-sm text-muted-foreground">{item.reason}</span> : null}
               </span>
               {locked ? null : (
-                <Button variant="ghost" size="touch" onPress={() => cancel(item)} aria-label={`Retirer l'absence ${period(item)}`}>
+                <Button variant="ghost" size="touch" isDisabled={offline} onPress={() => cancel(item)} aria-label={`Retirer l'absence ${period(item)}`}>
                   Retirer
                 </Button>
               )}
@@ -160,7 +160,12 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
               {message}
             </p>
           ) : null}
-          <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto" isDisabled={pending}>
+{offline ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Connexion nécessaire pour ajouter ou retirer une absence.
+            </p>
+          ) : null}
+          <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline}>
             {pending ? "Enregistrement…" : "Ajouter l'absence"}
           </Button>
         </form>

@@ -17,14 +17,7 @@ export function OnlineToggle({ initial }: { initial: boolean }) {
 
   function toggle() {
     if (pending) return;
-    if (offline) {
-      toast({
-        tone: "error",
-        title: "Connexion nécessaire",
-        description: "Votre statut se change quand votre téléphone a du réseau.",
-      });
-      return;
-    }
+    if (offline) return;
     const next = !online;
     startTransition(async () => {
       const result = await setOnlineStatus(next);
@@ -48,10 +41,13 @@ export function OnlineToggle({ initial }: { initial: boolean }) {
       role="switch"
       aria-checked={online}
       aria-busy={pending || undefined}
+      disabled={offline}
+      title={offline ? "Connexion nécessaire pour changer de statut" : undefined}
       onClick={toggle}
       className={cn(
         "inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        pending && "opacity-60",
+        (pending || offline) && "opacity-60",
+        offline && "cursor-not-allowed",
       )}
     >
       {/* Interrupteur visible : le libellé reste « En ligne », l'état se lit sur le curseur (et aria-checked). */}

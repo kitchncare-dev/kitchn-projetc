@@ -360,7 +360,12 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
             {message}
           </p>
         ) : null}
-        <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending}>
+        {offline ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Connexion nécessaire pour envoyer le devis. Il reste enregistré sur cet appareil en attendant.
+          </p>
+        ) : null}
+        <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline}>
           {pending ? "Envoi…" : revise ? "Envoyer la nouvelle version" : "Envoyer le devis"}
         </Button>
       </div>
