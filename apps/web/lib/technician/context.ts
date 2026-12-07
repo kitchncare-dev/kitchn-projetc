@@ -4,18 +4,19 @@ import { cache } from "react";
 
 import { apiFetch } from "@/lib/api/server";
 import { getSessionContext } from "@/lib/session/context";
+import { spaceAccess } from "@/lib/session/spaces";
 import type { Coverage, OnlineStatus } from "@/lib/technician/coverage";
 
 // Contexte de l'espace technicien, lu une fois par requête (layout et pages partagent le résultat).
 
-/** Session et organisation technicienne ; `null` sans session ou sans organisation technicienne. */
+/** Session et organisation technicienne ; `null` sans session, sans organisation technicienne ou s'il faut choisir. */
 export const getTechnicianContext = cache(async () => {
   const session = await getSessionContext();
   if (!session) return null;
-  // shortcut: une seule organisation technicienne par compte (indépendant).
-  const organization = session.organizations.find((item) => item.type === "TECHNICIAN");
-  if (!organization) return null;
-  return { session, organization };
+  // Organisation active si elle est technicienne, sinon la seule organisation technicienne (docs/web/espaces.md).
+  const access = spaceAccess(session.organizations, session.activeOrganizationId, "TECHNICIAN");
+  if (access.kind !== "ok") return null;
+  return { session, organization: access.organization };
 });
 
 /** Profil d'activité (compétences, zone, disponibilités, conditions) ; `null` si l'API ne le donne pas. */

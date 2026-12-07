@@ -1,14 +1,14 @@
 # Pages publiques et communes
 
-Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), P06 (vérification de l'adresse), le 2026-12-05. Les autres pages sont **à faire**.
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), P06 (vérification de l'adresse), le 2026-12-05 ; P10 (premiers pas) et P11 (choix de l'espace), le 2026-12-07. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
 ## Pages publiques (sans session)
 
 ### P01 `/` : accueil
-- **But** : expliquer en deux phrases ce que fait la plateforme et mener à la connexion ou à l'inscription. Connecté : redirection vers l'accueil de son espace, par `proxy.ts` (**fait** pour l'espace technicien, vers `/technicien/dossier` ; un restaurateur ou un compte sans organisation reste sur l'accueil public tant que `/demandes` et `/bienvenue` n'existent pas). Sans session, aucun appel à l'API : la page reste statique.
+- **But** : expliquer en deux phrases ce que fait la plateforme et mener à la connexion ou à l'inscription. Connecté : redirection par `proxy.ts` (**fait**) vers l'accueil de l'espace de l'organisation active (`/technicien` ou `/accueil`), vers `/choisir-un-espace` s'il faut choisir, ou vers `/bienvenue` sans organisation (`espaces.md`). Sans session, aucun appel à l'API : la page reste statique.
 - **Fonctionnalités** : aucune (page d'entrée).
-- **Statut** : faite (`apps/web/app/page.tsx`), page statique. Reste : redirection d'un utilisateur connecté vers son espace (quand les espaces seront codés).
+- **Statut** : faite (`apps/web/app/page.tsx`), page statique ; la redirection d'une personne connectée est faite par `proxy.ts`.
 - **Contenu** : titre, phrase d'explication, deux boutons ; un « bon d'intervention » d'exemple (signalé comme fictif) qui montre les étapes réelles d'une demande (F13 à F15) ; ce que le restaurateur sait avant et pendant l'intervention ; une bande pour les techniciens. Chaque affirmation correspond à une règle des fiches F09 à F15 : la modifier si une règle change.
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -61,7 +61,7 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 | Créer mon compte | étape 3 | action serveur `signupCustomer` : (1) `POST /v1/auth/register`, jetons en cookies `HttpOnly` ; (2) `POST /v1/organizations` (`type: CUSTOMER`) ; (3) `POST /v1/organizations/{id}/establishments` | écran « Votre compte est créé » (e-mail de vérification envoyé par l'API), bouton « Accéder à mon espace » vers `/demandes` |
 | Terminer l'inscription | après un échec de (2) ou (3) | reprend à l'appel qui a échoué, avec le jeton de la session : le compte (et l'entreprise) ne sont jamais créés deux fois | idem |
 
-- **Échec partiel** : si le compte est créé mais pas l'entreprise ou l'établissement, le message le dit (« Votre compte est créé. Corrigez… ») et les champs déjà enregistrés passent en lecture seule. Session expirée entre-temps : message invitant à se connecter pour terminer (l'écran pour terminer depuis `/bienvenue` reste à faire).
+- **Échec partiel** : si le compte est créé mais pas l'entreprise ou l'établissement, le message le dit (« Votre compte est créé. Corrigez… ») et les champs déjà enregistrés passent en lecture seule. Session expirée entre-temps : message invitant à se connecter pour terminer ; après connexion, une personne sans organisation arrive sur `/bienvenue` (P10), qui reprend le même formulaire à l'étape de l'entreprise.
 - **À prévoir** : `/demandes` (R01) n'existe pas encore ; adresse du siège de l'entreprise et forme juridique non demandées (facultatives dans l'API ; à ajouter si la facturation, F17, les exige).
 
 #### `/inscription/technicien` : inscription d'un technicien indépendant (F02, F10)
@@ -127,24 +127,33 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 
 ### P10 `/bienvenue` : premiers pas (F02, F04, F10)
 Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des documents légaux à accepter.
-- **Données** : `GET /v1/me` (`pending_legal_document_ids`), `GET /v1/legal-documents/current`, `GET /v1/me/invitations`.
-- **Étapes** : (1) accepter les nouveaux documents légaux s'il y en a ; (2) invitations en attente ; (3) choix du profil.
+- **Statut** : faite le 2026-12-07 (`apps/web/app/(commun)/bienvenue/`), avec ses deux sous-pages `/bienvenue/restaurateur` et `/bienvenue/technicien`. En-tête réduit (logo, nom, « Se déconnecter ») : aucun espace n'est encore ouvert. Une session suffit ; `proxy.ts` la renouvelle comme pour les espaces.
+- **Données** : `GET /v1/me` (`pending_legal_document_ids`), `GET /v1/legal-documents/current` (titre, version, lien), `GET /v1/me/invitations`. Lues à chaque visite, rien n'est gardé sur l'appareil.
+- **Étapes** : (1) accepter les nouveaux documents légaux s'il y en a, seule étape à l'écran tant qu'elle n'est pas faite ; (2) invitations en attente ; (3) choix du profil. Une personne qui a déjà une organisation et rien à accepter est renvoyée à l'adresse `suite`, ou à `/` (accueil de son espace).
+- **Adresse de retour** : `?suite=` (chemin du site uniquement, `lib/safe-redirect.ts`). Les espaces y renvoient avec leur accueil (`/bienvenue?suite=/accueil`).
+- **Hors ligne** (ADR 0013) : toutes les actions engagent la personne ou préviennent quelqu'un ; elles se confirment en ligne. Sans réseau, les boutons sont désactivés avec « Connexion nécessaire pour … ».
+- **États** : squelette au chargement ; API indisponible pour les documents ou les invitations : message et « Réessayer » (le choix du profil reste possible) ; refus de l'API affiché sous la ligne concernée ; « Invitation refusée » en notification.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Accepter | documents à accepter | `POST /v1/me/legal-acceptances` | étape suivante, ou retour à l'adresse demandée |
-| Rejoindre (par invitation) | invitation en attente | `POST /v1/invitations/{id}/accept` | l'organisation devient active ; accueil de son espace |
-| Refuser (par invitation) | invitation en attente | `POST /v1/invitations/{id}/decline` | invitation retirée de la liste |
-| Je suis restaurateur | aucune organisation | formulaire : raison sociale (obligatoire), nom commercial, SIRET, adresse ; `POST /v1/organizations` (type `CUSTOMER`) | `/etablissements/nouveau` (premier établissement) |
-| Je suis technicien | aucun profil technicien | lien | `/technicien/inscription` |
+| Accepter | documents à accepter | `POST /v1/me/legal-acceptances` (les versions affichées) | étape suivante, ou retour à l'adresse `suite` |
+| Rejoindre (par invitation) | invitation en attente | `POST /v1/invitations/{id}/accept`, puis `GET /v1/me/organizations` pour le type | cookie `kitchn_org` posé : l'organisation devient active ; accueil de son espace |
+| Refuser (par invitation) | invitation en attente | `POST /v1/invitations/{id}/decline` | invitation retirée de la liste tout de suite (remise si l'API refuse) |
+| Je suis restaurateur | aucune organisation | lien | `/bienvenue/restaurateur` |
+| Je suis technicien | aucune organisation | lien | `/bienvenue/technicien` |
+
+- **`/bienvenue/restaurateur`** : le formulaire de l'inscription restaurateur (P03), qui commence à l'étape de l'entreprise (compte déjà créé) : raison sociale, nom commercial, SIRET, puis premier établissement (nom, adresse). Appels : `POST /v1/organizations` (type `CUSTOMER`), `POST /v1/organizations/{id}/establishments`. Écart avec la version initiale de cette fiche : le premier établissement est demandé ici, car `/etablissements/nouveau` (R21) n'existe pas encore. Ensuite : « Accéder à mon espace ».
+- **`/bienvenue/technicien`** : le formulaire de l'inscription technicien (P03), qui commence à l'étape de l'entreprise : `POST /v1/me/technician-profile`, puis l'étape des justificatifs. Remplace le lien vers `/technicien/inscription` (T01), qui ne peut pas exister dans l'espace technicien : cet espace demande déjà une organisation technicienne.
 
 ### P11 `/choisir-un-espace` : sélecteur d'organisation (F04)
-- **Données** : `GET /v1/me/organizations` (nom, type, rôle, statut).
+- **Statut** : faite le 2026-12-07 (`apps/web/app/(commun)/choisir-un-espace/`). Ouverte par `/` (plusieurs organisations sans choix), par un espace qui a plusieurs organisations possibles (`?suite=`), et par « Changer d'espace » dans le menu du profil (affiché avec au moins deux organisations).
+- **Données** : `GET /v1/me/organizations` (nom, type, rôle, statut), déjà lu par le contexte de session. Une ligne par organisation : nom, espace, rôle, pastille « Suspendue » (consultation seulement) et « Espace actuel ».
+- **Hors ligne** : « Ouvrir » se confirme en ligne (bouton désactivé, « Connexion nécessaire pour changer d'espace »).
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Ouvrir (par organisation) | toujours | action serveur : cookie `kitchn_org` | accueil de l'espace correspondant, ou adresse `suite` |
-| Administration | permissions plateforme | lien | `/admin` |
+| Ouvrir (par organisation) | toujours | action serveur : l'identifiant est revérifié dans `GET /v1/me/organizations`, puis cookie `kitchn_org` | adresse `suite` si elle appartient à l'espace ouvert, sinon accueil de cet espace |
+| Administration | permissions plateforme | lien | `/admin` (**à faire** avec l'espace d'administration, A01) |
 
 ### P12 `/compte` : mon compte (F02, F06)
 - **Données** : `GET /v1/me`, `GET /v1/auth/sessions`, `GET /v1/auth/mfa` (si permission plateforme).

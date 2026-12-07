@@ -26,8 +26,8 @@ Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pou
 | P05 | `/reset-password` | Nouveau mot de passe (lien de l'e-mail) | F02 | faite |
 | P06 | `/verify-email` | Vérification de l'adresse (lien de l'e-mail) | F02, F12 | faite |
 | **Commun (connecté)** | | | | |
-| P10 | `/bienvenue` | Premiers pas : documents légaux, invitations, choix du profil | F02, F04, F10 | faite |
-| P11 | `/choisir-un-espace` | Choix de l'organisation active | F04 | faite |
+| P10 | `/bienvenue` | Premiers pas : documents légaux, invitations, choix du profil (**faite**) | F02, F04, F10 | faite |
+| P11 | `/choisir-un-espace` | Choix de l'organisation active (**faite**) | F04 | faite |
 | P12 | `/compte` | Profil, mot de passe, appareils, second facteur | F02, F06 | faite |
 | P13 | `/notifications` | Centre de notifications (et cloche de l'en-tête) | F12 | faite |
 | **Restaurateur** | | | | |
@@ -72,7 +72,7 @@ apps/web/app/
 ├── page.tsx                     accueil public (P01)
 ├── fonts/                       polices auto-hébergées (Space Grotesk, IBM Plex Sans)
 ├── (public)/                    connexion, inscription, mot de passe, vérification
-├── (compte)/                    bienvenue, choisir-un-espace, compte, notifications
+├── (commun)/                    bienvenue, choisir-un-espace (compte et notifications : dans chaque espace)
 ├── (restaurateur)/              demandes, equipements, etablissements, organisation  (adresses sans préfixe)
 ├── (technicien)/technicien/     espace technicien
 ├── (admin)/admin/               espace administration

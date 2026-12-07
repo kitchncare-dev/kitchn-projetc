@@ -1,16 +1,16 @@
 # Espaces du front : restaurateur, technicien, administration
 
-- **Statut** : proposition, à valider par le propriétaire (2026-12-05). **Codé** : `proxy.ts`, contexte de session (`lib/session/context.ts`), en-tête d'espace avec « Se déconnecter » (`components/site/space-header.tsx`) et espace technicien (`app/technicien/layout.tsx`). Le reste est à faire.
+- **Statut** : proposition, à valider par le propriétaire (2026-12-05). **Codé** : `proxy.ts`, contexte de session (`lib/session/context.ts`), en-tête d'espace avec « Se déconnecter » (`components/site/space-header.tsx`), espaces restaurateur et technicien (`app/(restaurateur)/layout.tsx`, `app/technicien/layout.tsx`), organisation active (`kitchn_org`, `lib/session/spaces.ts`) et pages `/bienvenue` et `/choisir-un-espace` (2026-12-07). Reste : espace d'administration, bandeau d'organisation changée, pages en lecture seule d'une organisation suspendue.
 
 ## Session et renouvellement (codé)
-- `proxy.ts` (nom de l'ancien `middleware` dans cette version de Next.js) s'applique à `/`, aux pages de l'espace restaurateur (`/accueil`, `/demandes/...`, `/equipements/...`, `/notifications`, `/compte/...`) et à `/technicien/...`, **sauf aux préchargements de liens** : l'API révoque toute la session si un même refresh token est présenté deux fois, et des préchargements simultanés le feraient.
+- `proxy.ts` (nom de l'ancien `middleware` dans cette version de Next.js) s'applique à `/`, aux pages de l'espace restaurateur (`/accueil`, `/demandes/...`, `/equipements/...`, `/notifications`, `/compte/...`), à `/technicien/...`, à `/bienvenue/...` et à `/choisir-un-espace`, **sauf aux préchargements de liens** : l'API révoque toute la session si un même refresh token est présenté deux fois, et des préchargements simultanés le feraient.
 - Jeton d'accès expiré (10 min) mais refresh token présent : `POST /v1/auth/refresh`, nouveaux cookies posés sur la réponse et transmis à la page dans la requête. Les pages et `layout.tsx` ne peuvent pas réécrire les cookies ; elles lisent seulement.
-- Refresh refusé (400, 401) : les deux cookies sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
+- Refresh refusé (400, 401) : les deux cookies (et `kitchn_org`) sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
 - API indisponible ou limite de débit pendant le renouvellement (5xx, 429, réseau) : les cookies sont **gardés** ; `/` affiche l'accueil public, un espace affiche « Page indisponible » avec « Réessayer ».
-- `/` avec session : `GET /v1/me/organizations` ; une organisation `TECHNICIAN` mène à `/technicien/dossier`, sinon une organisation `CUSTOMER` mène à `/accueil`. Sans organisation, l'accueil public (`/bienvenue` à faire). L'organisation active (`kitchn_org`) n'est pas encore codée : l'espace restaurateur prend la première organisation cliente (`shortcut` dans `lib/session/space-home.ts` et `lib/session/organizations.ts`). La connexion sans adresse de retour applique la même règle.
+- `/` avec session : `GET /v1/me/organizations`, puis la règle de l'organisation active (ci-dessous, `lib/session/space-home.ts`) : accueil de son espace (`/technicien` ou `/accueil`), `/choisir-un-espace` s'il faut choisir, `/bienvenue` sans organisation. La connexion sans adresse de retour applique la même règle.
 - Les liens vers `/` ne sont pas préchargés (`prefetch={false}`) : le préchargement ne passe pas par `proxy.ts` et afficherait l'accueil public à une personne connectée.
 - Erreurs : `app/error.tsx` (« Page indisponible ») et `app/not-found.tsx` (« Page introuvable », par exemple un restaurateur sur `/technicien`), en français.
-- « Se déconnecter » : action serveur, `POST /v1/auth/logout`, cookies effacés, retour à `/`.
+- « Se déconnecter » : action serveur, `POST /v1/auth/logout`, cookies effacés (session et `kitchn_org` : la personne suivante sur l'appareil n'hérite pas de l'espace choisi), retour à `/`.
 - **S'appuie sur** : `../architecture/decisions/0004-authentification-sessions.md` (BFF, cookies `HttpOnly`), `../architecture/securite.md` (rôles et permissions).
 
 ## Principe
@@ -45,6 +45,8 @@ Un utilisateur peut appartenir à plusieurs organisations (par exemple un géran
 - elle est enregistrée dans un cookie `kitchn_org` (`HttpOnly`, `Secure`, `SameSite=Lax`), posé seulement par une action serveur (« Changer d'espace ») ;
 - à chaque requête, le serveur vérifie qu'elle figure encore dans `GET /v1/me/organizations` (sinon le cookie est ignoré : membre retiré, organisation quittée) ;
 - choix par défaut, dans l'ordre : le cookie s'il est valide ; sinon la seule organisation ; sinon la page `/choisir-un-espace` ; sans aucune organisation, la page `/bienvenue`.
+- **codé** (2026-12-07) : le cookie est lu et revérifié une fois par requête par le contexte de session (`activeOrganizationId`) ; il est posé par « Ouvrir » (`/choisir-un-espace`) et « Rejoindre » (`/bienvenue`), effacé à la déconnexion. Règles dans `lib/session/spaces.ts` (`homeOf`, `spaceAccess`).
+- dans un espace, l'organisation affichée est l'organisation active si elle est du type de l'espace, sinon la **seule** organisation de ce type (sans poser le cookie ni afficher de bandeau pour l'instant : `layout.tsx` ne peut pas écrire de cookie) ; s'il y en a plusieurs, `/choisir-un-espace?suite=<accueil de l'espace>`. Les routes `/bff` et les actions serveur suivent la même règle (`customerOrganization`, `getTechnicianContext`) et ne prennent jamais une organisation au hasard.
 
 **L'espace découle du type de l'organisation active** : `CUSTOMER` → espace restaurateur, `TECHNICIAN` → espace technicien. L'espace d'administration est indépendant de l'organisation active : il s'ouvre depuis le menu du compte quand `platform` n'est pas vide.
 
@@ -54,7 +56,7 @@ Chaque espace a son `layout.tsx` (composant serveur) qui charge le contexte et d
 | Cas | Comportement |
 |---|---|
 | Pas de session (ou session expirée sans renouvellement possible) | redirection vers `/connexion?suite=<adresse demandée>` |
-| Documents légaux à accepter | redirection vers `/bienvenue` (étape d'acceptation), puis retour à l'adresse demandée |
+| Documents légaux à accepter | redirection vers `/bienvenue` (étape d'acceptation), puis retour à l'accueil de l'espace (**codé** ; le `layout.tsx` ne connaît pas l'adresse exacte demandée) |
 | Adresse de l'espace restaurateur alors que l'organisation active est technicienne (ou l'inverse) | si l'utilisateur a **une seule** organisation du bon type : elle devient active et un bandeau le signale ; s'il en a plusieurs : `/choisir-un-espace?suite=…` ; s'il n'en a aucune : page 404 de l'espace (« Cette page n'existe pas dans votre espace ») |
 | Organisation active suspendue | pages en lecture seule, bandeau explicatif ; l'API refuse déjà les actions (`organization_suspended`) |
 | Espace technicien, dossier pas encore accepté | seules les pages du dossier, des compétences, de la zone et des disponibilités sont ouvertes ; propositions et affectations redirigent vers `/technicien/dossier` avec un bandeau sur l'état du dossier |

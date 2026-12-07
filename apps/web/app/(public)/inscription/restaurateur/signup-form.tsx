@@ -17,6 +17,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
+import type { SignedInAccount } from "../_shared/account";
 import { ConsentErrorContext } from "../_shared/consent-context";
 import { PasswordToggle } from "@/components/ui/password-toggle";
 
@@ -97,10 +98,27 @@ type Errors = SignupState["fieldErrors"];
 const fieldsOfStep = (step: SignupStep) =>
   (Object.keys(STEP_OF_FIELD) as SignupField[]).filter((field) => STEP_OF_FIELD[field] === step);
 
-export function CustomerSignupForm({ legalConsent }: { legalConsent: ReactNode }) {
-  const [state, formAction, pending] = useActionState(signupCustomer, initialState);
-  const [step, setStep] = useState<SignupStep>(1);
-  const [values, setValues] = useState<Values>(emptyValues);
+/** `account` : personne déjà connectée (/bienvenue) ; le formulaire commence à l'entreprise. */
+export function CustomerSignupForm({
+  legalConsent,
+  account,
+}: {
+  legalConsent: ReactNode;
+  account?: SignedInAccount;
+}) {
+  const [state, formAction, pending] = useActionState(
+    signupCustomer,
+    account
+      ? ({ ...initialState, step: 2, accountCreated: true, email: account.email } satisfies SignupState)
+      : initialState,
+  );
+  const firstStep: SignupStep = account ? 2 : 1;
+  const [step, setStep] = useState<SignupStep>(firstStep);
+  const [values, setValues] = useState<Values>(
+    account
+      ? { ...emptyValues, first_name: account.first_name, last_name: account.last_name, email: account.email }
+      : emptyValues,
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [seenState, setSeenState] = useState(state);
@@ -210,14 +228,21 @@ export function CustomerSignupForm({ legalConsent }: { legalConsent: ReactNode }
           tabIndex={-1}
           className="text-2xl font-semibold outline-none"
         >
-          Votre compte est créé
+          {account ? "Votre entreprise est enregistrée" : "Votre compte est créé"}
         </h2>
-        <p className="text-muted-foreground">
-          Un lien de vérification a été envoyé à{" "}
-          <span className="font-medium text-foreground">{state.email}</span>. Ouvrez-le pour confirmer votre
-          adresse. Votre entreprise et votre premier établissement sont enregistrés : vous pouvez maintenant
-          signaler une panne.
-        </p>
+        {account ? (
+          <p className="text-muted-foreground">
+            Votre entreprise et votre premier établissement sont enregistrés : vous pouvez maintenant signaler une
+            panne.
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            Un lien de vérification a été envoyé à{" "}
+            <span className="font-medium text-foreground">{state.email}</span>. Ouvrez-le pour confirmer votre
+            adresse. Votre entreprise et votre premier établissement sont enregistrés : vous pouvez maintenant
+            signaler une panne.
+          </p>
+        )}
         <Link href="/demandes" className={cn(buttonVariants({ size: "touch" }), "w-full sm:w-auto")}>
           Accéder à mon espace
           <ArrowRight aria-hidden="true" data-icon="inline-end" />
@@ -438,7 +463,7 @@ export function CustomerSignupForm({ legalConsent }: { legalConsent: ReactNode }
         </FieldSet>
 
         <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
-          {step > 1 ? (
+          {step > firstStep ? (
             <Button
               type="button"
               variant="ghost"

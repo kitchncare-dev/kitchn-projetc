@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { LogOut, UserRound } from "lucide-react";
+import { ArrowLeftRight, LogOut, UserRound } from "lucide-react";
 
 import { LogoutForm } from "@/components/site/logout-form";
 
-/** Bouton du profil (initiales) et son menu : identité, « Mon compte », « Se déconnecter ». */
+/** Bouton du profil (initiales) et son menu : identité, « Mon compte », « Changer d'espace », « Se déconnecter ». */
 export function ProfileMenu({
   firstName,
   lastName,
   email,
   organization,
   accountHref = "/compte",
+  canSwitchSpace = false,
 }: {
   firstName: string;
   lastName: string;
@@ -20,6 +21,8 @@ export function ProfileMenu({
   organization: string;
   /** Page « Mon compte » de l'espace. */
   accountHref?: string;
+  /** Plusieurs organisations : lien vers /choisir-un-espace. */
+  canSwitchSpace?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -93,6 +96,19 @@ export function ProfileMenu({
                 Mon compte
               </Link>
             </li>
+            {canSwitchSpace ? (
+              <li>
+                <Link
+                  href="/choisir-un-espace"
+                  prefetch={false}
+                  onClick={() => setOpen(false)}
+                  className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <ArrowLeftRight aria-hidden="true" className="size-4" />
+                  Changer d&apos;espace
+                </Link>
+              </li>
+            ) : null}
             <li>
               <LogoutForm>
                 <button
