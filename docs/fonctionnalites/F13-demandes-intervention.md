@@ -1,6 +1,6 @@
 # F13 : Demande d'intervention et tarification du déplacement
 
-- **Statut** : faite (API ; écrans à faire). A : création d'une demande ; B : tarification du déplacement (R03 tranchée ; R01, R02 restent ouvertes pour F14, F15, F17).
+- **Statut** : faite (API ; écrans du restaurateur faits, barème de l'administration à faire). A : création d'une demande ; B : tarification du déplacement (R03 tranchée ; R01, R02 restent ouvertes pour F14, F15, F17).
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-04)
 - **Dépend de** : F08 (équipements), F12 (notifications)
 - **Utilisée par / prévue pour** : F13 B (tarif figé à l'envoi), F14 (diffusion aux techniciens, choix du technicien), F15 (devis), F16 (intervention), F18 (interventions planifiées), F27 (maintenance préventive)
@@ -65,10 +65,10 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la création du brouillo
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Nouvelle demande (établissement, équipement, urgence, date, description, photos) | `/demandes/nouvelle` (R02, `../web/pages-restaurateur.md`) | à faire |
+| Nouvelle demande (établissement, équipement, urgence, date, description, photos) | `/demandes/nouvelle` (R02, `../web/pages-restaurateur.md`) | faite |
 | Barème des frais de déplacement (back-office) | `/admin/tarifs` (A40, `../web/pages-admin.md`) | à faire |
-| Liste des demandes (filtres) | `/demandes` (R01) | à faire |
-| Détail d'une demande (historique, annulation) | `/demandes/{id}` (R03 ; lien des notifications) | à faire |
+| Liste des demandes (filtres) | `/demandes` (R01) | faite |
+| Détail d'une demande (historique, annulation) | `/demandes/{id}` (R03 ; lien des notifications) | faite (2026-12-07) |
 
 ## Critères d'acceptation
 - [x] Brouillon sur un équipement de l'établissement ; équipement d'un autre établissement, archivé ou d'une autre organisation refusé.

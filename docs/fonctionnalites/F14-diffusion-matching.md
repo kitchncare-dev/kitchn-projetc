@@ -1,6 +1,6 @@
 # F14 : Matching, diffusion et choix du technicien
 
-- **Statut** : faite en partie (API : diffusion, propositions, affectation, relance plus chère, bouton en ligne, départ et arrivée sur place, lecture de la demande et des pièces jointes par le technicien affecté ; écrans du technicien faits le 2026-12-07, écrans du restaurateur et de l'administration à faire). Restent : désistement du technicien et annulation après affectation (R01, R02).
+- **Statut** : faite en partie (API : diffusion, propositions, affectation, relance plus chère, bouton en ligne, départ et arrivée sur place, lecture de la demande et des pièces jointes par le technicien affecté ; écrans du technicien et du restaurateur faits le 2026-12-07, écrans de l'administration à faire). Restent : désistement du technicien et annulation après affectation (R01, R02).
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-04)
 - **Dépend de** : F11 (compétences, zones, disponibilités), F13 (demande envoyée, frais figés), F12 (notifications)
 - **Utilisée par / prévue pour** : F15 (devis du technicien affecté), F16 (intervention), F17 (paiement du déplacement), F22 (messagerie), F26 (matching avancé)
@@ -72,7 +72,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une pro
 |---|---|---|
 | Propositions du technicien, bouton en ligne / hors ligne | `/technicien/propositions` (T10, `../web/pages-technicien.md`) | faits (chargement en squelette, vide, erreur, confirmation) ; lisible hors ligne, relue toutes les 30 s |
 | Détail d'une proposition (accepter, décliner) | `/technicien/propositions/{id}` (T11) | faits (chargement en squelette, vide, erreur, confirmation) ; « pris par un autre » |
-| Suivi de la recherche et relance plus chère (restaurateur) | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | à faire |
+| Suivi de la recherche et relance plus chère (restaurateur) | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | faite |
 | Affectations du technicien : départ, envoi des positions, arrivée | `/technicien/affectations` (T12), `/technicien/affectations/{id}` (T13) | faits (chargement en squelette, vide, erreur, confirmation) ; position toutes les minutes, page ouverte |
 | Paramètres de diffusion (administration) | `/admin/diffusion` (A41) | à faire |
 

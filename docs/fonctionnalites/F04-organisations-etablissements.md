@@ -53,7 +53,7 @@ Tables `organizations`, `organization_memberships`, `organization_invitations`, 
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
 | Création de l'organisation cliente et de son premier établissement, pendant l'inscription | `/inscription/restaurateur` (`../web/pages-communes.md`, P03) | faite |
-| Établissements, organisation, membres et invitations | `/etablissements`, `/organisation` (`../web/pages-restaurateur.md`) | à faire |
+| Établissements, organisation, membres et invitations | `/etablissements`, `/organisation` (R20, R21, R30, `../web/pages-restaurateur.md`) | faite (2026-12-07) ; accès des membres à un établissement à faire (pas de route de lecture) |
 
 ## Critères d'acceptation
 - [x] Création d'organisation, propriétaire automatique, rôle et permissions dans `GET /v1/me/organizations` et `GET /v1/me/permissions`.
