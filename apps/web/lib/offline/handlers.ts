@@ -14,6 +14,12 @@ import {
   notificationsReadAllHandler,
 } from "@/lib/customer/notifications-outbox";
 import { registerOutboxHandler } from "@/lib/offline/outbox";
+import {
+  AVAILABILITY_KIND,
+  SKILLS_KIND,
+  availabilityHandler,
+  skillsHandler,
+} from "@/lib/technician/coverage-outbox";
 
 // Liste fermée des actions autorisées en file (ADR 0013, section 1). Ajouter une sorte ici seulement pour une
 // action « en file » : jamais pour une action qui prévient quelqu'un ou engage un prix.
@@ -29,4 +35,6 @@ export function registerOutboxHandlers() {
   registerOutboxHandler(EQUIPMENT_CREATE_KIND, equipmentCreateHandler);
   registerOutboxHandler(EQUIPMENT_ARCHIVE_KIND, equipmentArchiveHandler);
   registerOutboxHandler(EQUIPMENT_RESTORE_KIND, equipmentRestoreHandler);
+  registerOutboxHandler(SKILLS_KIND, skillsHandler);
+  registerOutboxHandler(AVAILABILITY_KIND, availabilityHandler);
 }

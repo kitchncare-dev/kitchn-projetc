@@ -3018,9 +3018,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/offline/handlers.ts": {
-    "mtime": 1796645327.3370204,
-    "seen": 1796646000.5370665,
-    "ast_hash": "0113915ec0dea1bede885c2b37181eed",
+    "mtime": 1796650496.4221551,
+    "seen": 1796650857.6963913,
+    "ast_hash": "e5fe3ba68f8d04216a7d774512eb5ea7",
     "semantic_hash": ""
   },
   "apps/web/lib/offline/outbox.ts": {
@@ -3189,6 +3189,72 @@
     "mtime": 1796650128.9796953,
     "seen": 1796650374.732507,
     "ast_hash": "f50a74a0e0ebb08f8d3b35a4b1543c05",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/competences/page.tsx": {
+    "mtime": 1796650553.8958175,
+    "seen": 1796650857.694752,
+    "ast_hash": "be3d95e73f18420192e6f55b1303f7ba",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/competences/skills-form.tsx": {
+    "mtime": 1796650553.8951652,
+    "seen": 1796650857.6947563,
+    "ast_hash": "8a31ef2caacce8db507f14d10cf741e8",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/disponibilites/availability-form.tsx": {
+    "mtime": 1796650616.5462303,
+    "seen": 1796650857.6947594,
+    "ast_hash": "6a20e85746e9315309cbd7bd0a43e0f7",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/disponibilites/page.tsx": {
+    "mtime": 1796650641.6150796,
+    "seen": 1796650857.694762,
+    "ast_hash": "b0f0320afe201d8847c60e383200de33",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/disponibilites/time-off-section.tsx": {
+    "mtime": 1796650637.2229698,
+    "seen": 1796650857.6947641,
+    "ast_hash": "98626547ed5dfb69dca13a9ef3022ddf",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/zone/page.tsx": {
+    "mtime": 1796650578.7349677,
+    "seen": 1796650857.6949654,
+    "ast_hash": "b1470eb7406971112e2668ea77ff9b66",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/zone/zone-form.tsx": {
+    "mtime": 1796650575.2389674,
+    "seen": 1796650857.6949673,
+    "ast_hash": "e9cec04ae8ff8ae25fed4b54a5308aa8",
+    "semantic_hash": ""
+  },
+  "apps/web/components/technician/profile-section.tsx": {
+    "mtime": 1796650542.7069664,
+    "seen": 1796650857.6955168,
+    "ast_hash": "81c68403dfbd3dbb640816078bbf67d3",
+    "semantic_hash": ""
+  },
+  "apps/web/components/technician/use-replacement-save.ts": {
+    "mtime": 1796650504.874965,
+    "seen": 1796650857.6955192,
+    "ast_hash": "4a0af20615068e626e97d88a6f425f93",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/coverage-actions.ts": {
+    "mtime": 1796650484.8529592,
+    "seen": 1796650857.6966794,
+    "ast_hash": "72d46bbf60e42472edd3761768c2d8de",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/coverage-outbox.ts": {
+    "mtime": 1796650491.7869644,
+    "seen": 1796650857.6966815,
+    "ast_hash": "ac8b9e6c43e6f12d1a8dd5ec355ac650",
     "semantic_hash": ""
   },
   "apps/api/package-lock.json": {
