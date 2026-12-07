@@ -58,7 +58,7 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
         notificationsHref="/technicien/notifications"
       />
       <OfflineBanner />
-      {session.me.email_verified ? null : <EmailVerificationBanner email={session.me.email} />}
+      {session.me.email_verified ? null : <EmailVerificationBanner userId={session.me.id} />}
       {children}
       <SpaceNav space="technician" placement="bottom" />
     </OfflineProvider>

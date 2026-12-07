@@ -120,8 +120,8 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 #### Bandeau « Adresse e-mail non vérifiée »
 - **Statut** : fait (`apps/web/components/site/email-verification-banner.tsx`), composant serveur à placer dans un `<Suspense fallback={null}>`.
 - **Affiché si** : session ouverte et `GET /v1/me` renvoie `email_verified: false`. Sans jeton d'accès valable, ou si l'API ne répond pas, rien n'est affiché (un rendu serveur ne peut pas renouveler la session).
-- **Contenu** : adresse concernée, bouton « Renvoyer le lien » (même action et mêmes messages que P06).
-- **Où** : uniquement dans les espaces connectés, sous leur en-tête (`espaces.md`) ; jamais sur l'accueil public `/`, qui redirige une personne connectée vers son espace (P01). Monté dans l'espace technicien.
+- **Contenu** (court, `direction-artistique.md` règle 4, 2026-12-07) : « E-mail non vérifié », bouton « Renvoyer » (même action que P06, messages courts : « Lien envoyé »…) et bouton « Masquer pendant 3 jours ». Masqué, le bandeau disparaît tout de suite et revient trois jours plus tard : cookie `kitchn_email_banner` (`HttpOnly`, 3 jours) qui porte l'identifiant du compte, pour ne pas le masquer à une autre personne connectée sur le même appareil (`lib/auth/email-banner.ts`).
+- **Où** : uniquement dans les espaces connectés, sous leur en-tête (`espaces.md`) ; jamais sur l'accueil public `/`, qui redirige une personne connectée vers son espace (P01). Monté dans les espaces restaurateur et technicien.
 
 ## Pages communes (connecté)
 

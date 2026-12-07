@@ -1,39 +1,30 @@
+import { cookies } from "next/headers";
 import { MailWarning } from "lucide-react";
 
+import { hideEmailBanner } from "@/lib/auth/email-banner";
+import { EMAIL_BANNER_COOKIE, EMAIL_BANNER_HIDE_DAYS } from "@/lib/auth/email-banner-cookie";
+
+import { DismissibleBanner } from "./dismissible-banner";
 import { ResendVerification } from "./resend-verification";
 
 /**
- * Bandeau « Adresse e-mail non vérifiée » (F02, F12), sous l'en-tête de chaque espace connecté (docs/web/espaces.md),
- * jamais sur l'accueil public. L'espace le monte avec le contexte de session, si `email_verified` est faux.
+ * Bandeau « E-mail non vérifié » (F02, F12), sous l'en-tête de chaque espace connecté (docs/web/espaces.md).
+ * Court (docs/web/direction-artistique.md, règle 4) : l'alerte, « Renvoyer » et un bouton pour le masquer ;
+ * masqué, il revient quelques jours plus tard. L'espace le monte si `email_verified` est faux.
  */
-export function EmailVerificationBanner({ email }: { email: string }) {
+export async function EmailVerificationBanner({ userId }: { userId: string }) {
+  if ((await cookies()).get(EMAIL_BANNER_COOKIE)?.value === userId) return null;
   return (
-    <section
-      aria-labelledby="adresse-non-verifiee"
-      className="border-b border-border bg-card"
+    <DismissibleBanner
+      labelledBy="adresse-non-verifiee"
+      hideLabel={`Masquer pendant ${EMAIL_BANNER_HIDE_DAYS} jours`}
+      onDismiss={hideEmailBanner}
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6 md:flex-row md:items-start md:justify-between lg:px-8">
-        <div className="flex gap-3">
-          <MailWarning
-            aria-hidden="true"
-            className="mt-0.5 size-5 shrink-0 text-primary"
-          />
-          <div>
-            <h2 id="adresse-non-verifiee" className="font-heading font-medium">
-              Adresse e-mail non vérifiée
-            </h2>
-            <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-              Ouvrez le lien envoyé à{" "}
-              <span className="font-medium text-foreground">{email}</span> pour
-              la confirmer. Lien introuvable ou expiré&nbsp;? Demandez-en un
-              nouveau.
-            </p>
-          </div>
-        </div>
-        <div className="md:shrink-0">
-          <ResendVerification />
-        </div>
-      </div>
-    </section>
+      <MailWarning aria-hidden="true" className="size-5 shrink-0 text-primary" />
+      <h2 id="adresse-non-verifiee" className="min-w-0 flex-1 text-sm font-medium">
+        E-mail non vérifié
+      </h2>
+      <ResendVerification compact />
+    </DismissibleBanner>
   );
 }

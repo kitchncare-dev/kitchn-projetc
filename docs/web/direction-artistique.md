@@ -4,10 +4,12 @@
 - **Ordre de priorité** : ces règles complètent la skill `kitchn-design` (palette, typographie, états d'écran, accessibilité) ; en cas de contradiction avec une skill installée (`design-taste-frontend`…), **ce fichier et `kitchn-design` priment**.
 - Le texte d'origine fourni par le propriétaire est recopié en annexe, sans modification.
 
-## Les trois règles du propriétaire
+## Les règles du propriétaire
 1. **Mobile d'abord, et en priorité** : chaque écran est conçu pour un téléphone (360 px de large), puis adapté à l'ordinateur. Ce n'est pas une version réduite du bureau : navigation au pouce, actions principales à portée, formulaires courts. Le technicien travaille sur le terrain (`pages-technicien.md`, T13) et le restaurateur depuis sa cuisine.
 2. **Épuré** : pas de dégradé de couleur, pas d'abus de cartes. La hiérarchie vient de la typographie, des espacements, des filets et des contrastes de fond, pas d'un cadre autour de chaque contenu.
 3. **Aucun emoji** dans l'interface, ni comme icône, ni dans les textes. Une seule famille d'icônes (`lucide-react`).
+4. **Peu de texte** (2026-12-07) : ne pas expliquer ce qui se comprend seul. Un titre court et un bouton d'un ou deux mots suffisent souvent ; pas de paragraphe d'explication sous une alerte, un bouton ou un champ évident. Une phrase d'aide n'est ajoutée que si, sans elle, la personne se tromperait ou serait bloquée (format attendu, conséquence irréversible, délai qui engage). Un message temporaire ou de rappel (bandeau, alerte non bloquante) peut être **masqué** par la personne et revient après un délai, au lieu de rester affiché en permanence.
+   - Exemple : bandeau d'adresse non vérifiée = « E-mail non vérifié » + « Renvoyer » + bouton pour le masquer (il revient trois jours plus tard), sans phrase d'explication ni rappel de l'adresse.
 
 ## Ce qui en découle pour une application métier
 Le site est surtout une **application de travail** (demandes, devis, missions), avec quelques pages publiques. Les règles d'origine visent aussi les sites vitrines ; on les applique ainsi :
@@ -39,6 +41,7 @@ En plus de la liste de `kitchn-design` (section 7) :
 6. Chaque élément décoratif sert-il à quelque chose ?
 7. L'expérience mobile est-elle aussi soignée que l'ordinateur (vérifiée à 360 px) ?
 8. Aucun dégradé, aucun emoji ?
+9. Chaque phrase d'explication est-elle indispensable ? Un titre ou un bouton plus précis ne suffirait-il pas ?
 
 Si la réponse à la question 1 est oui, la page est reprise avant d'être livrée.
 
@@ -156,3 +159,7 @@ Si la réponse à la question 1 est oui, la page est reprise avant d'être livr�
 > If the result looks generic, redesign it before delivering.
 > IMPORTANT: Do not add complexity just to appear original. Good design is not about adding more effects. It is about making better design decisions.
 > The final result must feel crafted, intentional, distinctive, and professionally art-directed.
+
+## Annexe : règle ajoutée le 2026-12-07 (texte d'origine)
+
+> ne soit pas trop explicatif un simple bouton en un mots suffit parfois plustot que de longe explication pour l'utilisateur (ex: le bandeau de verification du mail tout ce bloque de texte :"Ouvrez le lien envoyé à [adresse] pour la confirmer. Lien introuvable ou expiré ? Demandez-en un nouveau." n'est pas nécéssaire juste l'alterte plus le bouton renvoyer le mail suffis. de plus il serais preferable de pouvoir suprimer le beandeau et de le réaficher tout les X jours
