@@ -2,25 +2,68 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, House, LayoutGrid, type LucideIcon } from "lucide-react";
+import {
+  ClipboardList,
+  House,
+  Inbox,
+  LayoutGrid,
+  UserRound,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-// Navigation de l'espace restaurateur : barre fixe en bas sur téléphone, dans l'en-tête à partir de md.
-const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/accueil", label: "Accueil", icon: House },
-  { href: "/demandes", label: "Demandes", icon: ClipboardList },
-  { href: "/equipements", label: "Équipements", icon: LayoutGrid },
-];
+// Navigation d'un espace connecté : barre fixe en bas sur téléphone, dans l'en-tête à partir de md.
+// Les rubriques sont définies ici (composant client : une icône ne se transmet pas depuis le serveur).
+type Item = { href: string; label: string; icon: LucideIcon };
 
-export function SpaceNav({ placement }: { placement: "bottom" | "top" }) {
+const SPACES: Record<"customer" | "technician", { label: string; items: Item[] }> = {
+  customer: {
+    label: "Espace restaurateur",
+    items: [
+      { href: "/accueil", label: "Accueil", icon: House },
+      { href: "/demandes", label: "Demandes", icon: ClipboardList },
+      { href: "/equipements", label: "Équipements", icon: LayoutGrid },
+    ],
+  },
+  technician: {
+    label: "Espace technicien",
+    items: [
+      { href: "/technicien/propositions", label: "Propositions", icon: Inbox },
+      { href: "/technicien/affectations", label: "Missions", icon: Wrench },
+      { href: "/technicien/profil", label: "Profil", icon: UserRound },
+    ],
+  },
+};
+
+/** Pages rattachées à une rubrique sans être sous son adresse (le dossier fait partie du profil). */
+const ALSO: Record<string, string[]> = {
+  "/technicien/profil": [
+    "/technicien/dossier",
+    "/technicien/competences",
+    "/technicien/zone",
+    "/technicien/disponibilites",
+  ],
+};
+
+export function SpaceNav({
+  space = "customer",
+  placement,
+}: {
+  space?: "customer" | "technician";
+  placement: "bottom" | "top";
+}) {
+  const { label, items: ITEMS } = SPACES[space];
   const pathname = usePathname();
   const isCurrent = (href: string) =>
-    pathname === href || pathname.startsWith(`${href}/`);
+    [href, ...(ALSO[href] ?? [])].some(
+      (base) => pathname === base || pathname.startsWith(`${base}/`),
+    );
 
   if (placement === "top") {
     return (
-      <nav aria-label="Espace restaurateur" className="hidden md:block">
+      <nav aria-label={label} className="hidden md:block">
         <ul className="flex items-center gap-1">
           {ITEMS.map((item) => (
             <li key={item.href}>
@@ -44,7 +87,7 @@ export function SpaceNav({ placement }: { placement: "bottom" | "top" }) {
 
   return (
     <nav
-      aria-label="Espace restaurateur"
+      aria-label={label}
       className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background md:hidden"
     >
       <ul className="grid grid-cols-3">

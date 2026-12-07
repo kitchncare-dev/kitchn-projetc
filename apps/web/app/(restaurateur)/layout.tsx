@@ -1,10 +1,10 @@
 import { Suspense, type ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
-import { SpaceNav } from "@/components/customer/space-nav";
+import { SpaceNav } from "@/components/space/space-nav";
 import { OfflineBanner } from "@/components/offline/offline-banner";
 import { ServiceWorker } from "@/components/offline/service-worker";
-import { TopBar } from "@/components/customer/top-bar";
+import { TopBar } from "@/components/space/top-bar";
 import { EmailVerificationBanner } from "@/components/site/email-verification-banner";
 import type { UnreadCount } from "@/lib/customer/notifications";
 import { fetchUnreadCount } from "@/lib/customer/notifications-server";
@@ -42,6 +42,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         organization={organization.trade_name ?? organization.legal_name}
         ownerId={session.me.id}
         unreadCount={await unreadCount(session.accessToken)}
+        nav={<SpaceNav placement="top" />}
       />
       <OfflineBanner />
       {session.me.email_verified ? null : (

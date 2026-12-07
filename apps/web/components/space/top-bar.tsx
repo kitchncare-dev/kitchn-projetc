@@ -1,10 +1,14 @@
+import type { ReactNode } from "react";
+
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { UnreadCount } from "@/lib/customer/notifications";
 
-import { NotificationBell } from "./notification-bell";
 import { ProfileMenu } from "./profile-menu";
-import { SpaceNav } from "./space-nav";
 
-/** En-tête de l'espace restaurateur : profil à gauche, cloche des notifications à droite. */
+/**
+ * En-tête d'un espace connecté : profil à gauche, navigation (à partir de md), actions propres à l'espace
+ * (interrupteur « En ligne » du technicien…) et cloche des notifications à droite.
+ */
 export function TopBar({
   firstName,
   lastName,
@@ -12,6 +16,10 @@ export function TopBar({
   organization,
   ownerId,
   unreadCount,
+  nav,
+  actions,
+  accountHref,
+  notificationsHref,
 }: {
   firstName: string;
   lastName: string;
@@ -19,6 +27,11 @@ export function TopBar({
   organization: string;
   ownerId: string;
   unreadCount: UnreadCount | null;
+  /** Navigation de l'espace, placée dans l'en-tête à partir de md. */
+  nav: ReactNode;
+  actions?: ReactNode;
+  accountHref?: string;
+  notificationsHref?: string;
 }) {
   return (
     <header className="border-b border-border">
@@ -35,10 +48,14 @@ export function TopBar({
             lastName={lastName}
             email={email}
             organization={organization}
+            accountHref={accountHref}
           />
         </div>
-        <SpaceNav placement="top" />
-        <NotificationBell ownerId={ownerId} initial={unreadCount} />
+        {nav}
+        <div className="flex shrink-0 items-center gap-2">
+          {actions}
+          <NotificationBell ownerId={ownerId} initial={unreadCount} href={notificationsHref} />
+        </div>
       </div>
     </header>
   );

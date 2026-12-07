@@ -19,8 +19,11 @@ import { bffGet } from "@/lib/offline/bff";
 export function NotificationBell({
   ownerId,
   initial,
+  href = "/notifications",
 }: {
   ownerId: string;
+  /** Centre de notifications de l'espace. */
+  href?: string;
   /** Compteur lu par le serveur au premier rendu ; `null` si l'API ne répondait pas. */
   initial: UnreadCount | null;
 }) {
@@ -40,7 +43,7 @@ export function NotificationBell({
 
   return (
     <Link
-      href="/notifications"
+      href={href}
       aria-label={label}
       className="relative flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >

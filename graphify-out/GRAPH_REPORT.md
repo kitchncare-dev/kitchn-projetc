@@ -1,78 +1,78 @@
 # Graph Report - kitchn-projetc  (2026-12-07)
 
 ## Corpus Check
-- 523 files · ~277,341 words
+- 562 files · ~293,296 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 17 file(s) not represented in the graph (top: (none) 12, .woff2 2, .toml 1)
 
 ## Summary
-- 5146 nodes · 13172 edges · 222 communities (187 shown, 35 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 516 edges (avg confidence: 0.85)
+- 5411 nodes · 14137 edges · 216 communities (185 shown, 31 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 526 edges (avg confidence: 0.85)
 - Token cost: 603,677 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2b8713f9`
+- Built from commit: `569f9324`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- ApiException
-- mfa.service.ts
-- equipment.dto.ts
+- @nestjs/common
+- mfa.controller.ts
+- requests-list.tsx
 - Modules NestJS racine
-- PermissionsService
-- PaginationQueryDto
+- ApiException
+- ChangePasswordDto
 - app.setup.ts
 - AuthContext
 - .list
-- service-request.dto.ts
-- .openRound
-- OrganizationsService
-- OrganizationAccess
-- EquipmentDto
+- toast
+- service-requests.service.ts
+- equipment-outbox.ts
+- RequireOrganizationPermission
+- CreateDocumentTypeDto
 - Workflow deploy-bridge
 - .list
-- .upload
+- @nestjs/swagger
 - Workflow agent-publish
-- documents.service.ts
-- admin-organization.dto.ts
-- requests-list.tsx
+- me-technician.controller.ts
+- .reactivate
+- lucide-react
 - apiFetch
 - Doc : modèle de données
-- Web : pages publiques
-- Web : dépendances
+- next
+- devDependencies
 - Workflow agent-autofix
-- .upload
+- EquipmentDocumentsController
 - API : dépendances
-- service-requests.service.ts
+- AssignmentsService
 - Docker Compose local
 - Doc : sécurité et RLS
 - Doc : pages admin
 - pricing.service.ts
-- EstablishmentsService
-- Admin : catalogue
-- Devis : créneaux et montants
+- Button
+- admin-catalog.controller.ts
+- request-context.ts
 - Doc : carte et règles à valider
 - equipment-list.tsx
 - Admin : rôles
 - Devis : délais
 - API : technicians
-- (restaurateur)/layout.tsx
+- technician/context.ts
 - API : geocoding
-- new-request-form.tsx
+- outbox.ts
 - divers
-- idempotency/idempotency.ts
+- idempotency.ts
 - divers (2)
 - restaurateur/signup-form.tsx
 - Doc : vue-ensemble
-- database/database-config.ts
-- API : catalog
-- equipment.service.ts
-- history.dto.ts
-- auth.service.ts
+- prisma.service.ts
+- technician-coverage.e2e-spec.ts
+- .revise
+- files.service.ts
+- admin-user.dto.ts
 - app/main.py
 - CI : action
-- Tests e2e : idempotency
+- idempotency.e2e-spec.ts
 - CI : agent-dev
 - CI : agent-fix
 - api/package.json
@@ -80,114 +80,114 @@
 - Doc : 0006-acces-base-moindre-privilege
 - tests/test_main.py
 - divers (3)
-- .login
+- ServiceRequestsService
 - API : technicians (2)
-- admin-pricing.controller.ts
+- RegisterDto
 - technicians.service.ts
-- API : technicians (4)
-- files.service.ts
-- F01 Socle NestJS de l'API
-- API : notifications
-- divers (5)
+- coverage.dto.ts
+- mail.processor.ts
+- F02 Comptes et authentification
+- redis-config.ts
+- AuthenticatedOnly
 - CI : security-scan
 - CI : test-gcp-auth
-- divers (6)
+- PrismaService
 - Doc : api
 - Doc : pages-communes
 - Doc : pages-restaurateur
 - scripts/migrate.mjs
-- history.service.ts
-- .declare
+- service-requests.e2e-spec.ts
+- .accept
 - divers (7)
 - files.service.ts
 - API : catalog (3)
-- admin-user.dto.ts
-- organizations.controller.ts
+- .reactivate
+- OrganizationAccess
 - QuoteDto
 - Web : components.json
 - divers (9)
-- API : dispatch
+- .position
 - divers (10)
-- divers (11)
+- .detail
 - F08 Bibliothèques, équipements, photos et documents
 - Doc : pages-technicien
-- .reactivate
-- EquipmentFieldsDto
+- CurrentOrganizationAccess
+- PaginationQueryDto
 - API : quotes (2)
 - DeviceDto
 - .update
 - Doc : carte
 - Doc : espaces
 - RequestForm
-- API : technicians (6)
+- mail.module.ts
 - Web : tsconfig.json
 - Doc : pages-communes (2)
 - CI : agent-dev (2)
 - CI : agent-fix (2)
 - me-organizations.controller.ts
-- MailMessage
-- weekly-hours.ts
+- history.dto.ts
+- HealthController
 - Doc : direction-artistique
-- CreateQuoteDto
-- divers (16)
-- api/package.json
-- divers (17)
-- toaster.tsx
+- dispatch.e2e-spec.ts
+- assignment.dto.ts
+- technician-coverage.service.ts
+- IdempotencyService
+- totp.ts
 - Doc : F04-organisations-etablissements
 - Doc : pages-restaurateur (2)
 - CLAUDE.md
 - api/package.json (2)
 - API : dispatch (3)
 - assignment.dto.ts
-- divers (19)
-- Tests e2e : on-site
+- equipment.e2e-spec.ts
+- on-site.e2e-spec.ts
 - CI : tache-ia
 - app/main.py (2)
 - agents/orchestrator.md
-- request-context.ts
-- divers (20)
-- Mailer
-- permissions.decorator.ts
-- verification-status.ts
-- equipment.controller.ts
-- Tests e2e : dispatch
+- http-exception.filter.ts
+- .upload
+- MailMessage
+- equipment.service.ts
+- .brandSuggestions
+- offers.service.ts
+- service-request.dto.ts
 - .claude/settings.json
 - Doc : F11-competences-zones-disponibilites
 - CI : agent-dev (3)
 - CI : agent-review
 - CI : ci
 - mail-templates.ts
-- F04 Organisations, établissements et membres
+- TechnicianCoverageService
 - API : dispatch (4)
 - CI : agent-fix (3)
 - CI : ci (2)
-- Tx
-- ConfirmPasswordResetDto
-- Tests e2e : service-requests
+- EquipmentDocumentsService
+- password-reset.notifier.ts
+- OrganizationsService
 - sw.js
 - CI : agent-fix (4)
 - CI : guard-main
-- http-exception.filter.ts
+- SuspensionReasonDto
 - Doc : F05-journal-audit
 - CI : gen_agent_dev.py
 - CI : agent-dev (4)
 - kitchn-design/SKILL.md
-- DocumentTypesService
+- .submitDiagnosis
 - notifications-list.tsx
 - tests/test_main.py (2)
 - CI : deploy
-- API : catalog (4)
-- mail.module.ts
+- my-permissions.dto.ts
+- main.ts
 - Doc : 0004-authentification-sessions
 - Doc : F12-notifications
 - CI : agent-review (2)
 - CI : ci (3)
 - CI : deploy (2)
 - CI : deploy (3)
-- @nestjs/common
-- FilesService
 - redact
-- ChangePasswordDto
+- ConfirmEmailVerificationDto
+- RefreshDto
+- MailProcessor
 - Doc : 0010-notifications-sendgrid-redis
 - CI : agent-dev (5)
 - CI : agent-dev (6)
@@ -198,13 +198,13 @@
 - CI : deploy (4)
 - agents/reviewer.md
 - api/.oxlintrc.json
-- RefreshDto
+- QuotesProcessor
 - telegram-bridge/README.md
 - CI : agent-fix (6)
 - CI : ci (6)
 - CI : deploy (5)
 - api/AGENTS.md
-- .sessions
+- scripts
 - Doc : chantiers-techniques
 - Doc : pages-technicien (2)
 - CI : agent-review (4)
@@ -214,20 +214,15 @@
 - CI : deploy (7)
 - agents/developer.md
 - api/nest-cli.json
-- geocoding-config.ts
-- MailProcessor
+- files-config.ts
 - CLAUDE.md (2)
 - CI : agent-dev (7)
 - CI : agent-fix (7)
 - api/package.json (3)
-- ConfirmEmailVerificationDto
-- .diagnosisForAssignment
-- prisma
-- API : quotes (3)
+- quote.dto.ts
 - Doc : pages-communes (3)
 - CI : agent-review (6)
 - CI : deploy (8)
-- vitest
 - CI : agent-review (7)
 - CI : publish-agent-work.sh
 - CI : verify-agent-work.sh
@@ -235,7 +230,6 @@
 - Web : README.md
 - Doc : README
 - README.md
-- typescript@^6.0.2
 
 ## God Nodes (most connected - your core abstractions)
 1. `@nestjs/common` - 162 edges
@@ -244,10 +238,10 @@
 4. `CurrentAuth` - 126 edges
 5. `PrismaService` - 115 edges
 6. `OrganizationAccess` - 94 edges
-7. `RequireOrganizationPermission()` - 81 edges
-8. `@nestjs/swagger` - 73 edges
-9. `apiFetch()` - 64 edges
-10. `RequirePermission()` - 59 edges
+7. `apiFetch()` - 88 edges
+8. `RequireOrganizationPermission()` - 81 edges
+9. `next` - 77 edges
+10. `@nestjs/swagger` - 73 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Repository-wide secret pattern check (sk-ant-, ghp_, AIza, Telegram, private keys)` --semantically_similar_to--> `Weekly git history secret scan (security-scan)`  [INFERRED] [semantically similar]
@@ -277,59 +271,55 @@
 - **Paramètres administrables versionnés et audités** — docs_fonctionnalites_f13_demandes_intervention_travel_fee_settings, docs_fonctionnalites_f14_diffusion_matching_dispatch_settings, docs_fonctionnalites_f15_diagnostic_devis_quote_settings, docs_fonctionnalites_f05_journal_audit_audit_service_record [INFERRED 0.85]
 - **Contextes système nommés pour les traitements du worker** — docs_architecture_decisions_0011_contexte_systeme_diffusion_dispatch_system_context, docs_architecture_decisions_0012_contexte_systeme_devis_quotes_system_context, docs_architecture_decisions_0011_contexte_systeme_diffusion_current_system_function, docs_architecture_decisions_0010_notifications_sendgrid_redis_my_api_worker, docs_architecture_decisions_0011_contexte_systeme_diffusion_one_context_per_process [INFERRED 0.85]
 
-## Communities (222 total, 35 thin omitted)
+## Communities (216 total, 31 thin omitted)
 
-### Community 0 - "ApiException"
-Cohesion: 0.06
-Nodes (53): ApiException, UNIQUE_VIOLATION, DETAIL_PAGE, AuditAction, AuditActionCode, AuditResource, AuditResourceType, AuditEntry (+45 more)
+### Community 0 - "@nestjs/common"
+Cohesion: 0.05
+Nodes (63): ADR-0007, UNIQUE_VIOLATION, IdempotencyClaim, IdempotentRequest, ADR-0006, DEFAULT_LIMIT, MAX_LIMIT, DETAIL_PAGE (+55 more)
 
-### Community 1 - "mfa.service.ts"
-Cohesion: 0.04
-Nodes (35): AuthService, MfaCodeDto, MfaRecoverDto, MfaSetupDto, MfaStatusDto, MfaVerifyResultDto, MfaController, MfaCipher (+27 more)
+### Community 1 - "mfa.controller.ts"
+Cohesion: 0.14
+Nodes (7): AuthenticatedOnly(), MfaCodeDto, MfaRecoverDto, MfaSetupDto, MfaStatusDto, MfaVerifyResultDto, MfaController
 
-### Community 2 - "equipment.dto.ts"
-Cohesion: 0.13
-Nodes (20): DatePrecision, invalid(), parseDate(), truncateDate(), DatePrecisionValue, ISSUE_FREQUENCIES, PURCHASE_CONDITIONS, THERMAL_CLASSES (+12 more)
+### Community 2 - "requests-list.tsx"
+Cohesion: 0.05
+Nodes (68): error(), GET(), NO_STORE, ADR-0013, dayFormat, Home(), HomePage(), HomeSkeleton() (+60 more)
 
 ### Community 3 - "Modules NestJS racine"
-Cohesion: 0.06
-Nodes (28): DatabaseModule, HealthModule, AdminModule, AuditModule, AuthModule, CatalogModule, AssignmentScopeResolver, DispatchModule (+20 more)
-
-### Community 4 - "PermissionsService"
 Cohesion: 0.08
-Nodes (10): ScopeSource, AccessTokenGuard, OrganizationAccessGuard, OrganizationAccessService, organization, serviceWith(), PermissionsService, audit (+2 more)
+Nodes (22): DatabaseModule, AdminModule, AuditModule, AuthModule, CatalogModule, DispatchModule, EquipmentModule, FilesModule (+14 more)
 
-### Community 5 - "PaginationQueryDto"
-Cohesion: 0.09
-Nodes (12): PaginationQueryDto, DEVICE_TYPES, DeviceTypeValue, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, CreateEstablishmentDto, EstablishmentOptionalFieldsDto, ListEstablishmentsQueryDto (+4 more)
+### Community 4 - "ApiException"
+Cohesion: 0.04
+Nodes (24): Tx, ApiException, AdminUsersService, setup(), AccessTokenGuard, ACCOUNT_SUSPENDED(), AuthService, INVALID_CREDENTIALS() (+16 more)
 
 ### Community 6 - "app.setup.ts"
-Cohesion: 0.03
-Nodes (54): AppModule, configureApp(), API_VERSION, Account, register(), register(), Account, register() (+46 more)
+Cohesion: 0.05
+Nodes (35): AppModule, configureApp(), API_VERSION, Account, register(), register(), Account, register() (+27 more)
 
 ### Community 7 - "AuthContext"
-Cohesion: 0.20
-Nodes (14): AuthContext, CurrentAuth, Idempotent(), toPage(), ASSIGNMENT_READ, ASSIGNMENT_UPDATE, UUID_PARAM, TravelFeeEstimateQueryDto (+6 more)
+Cohesion: 0.14
+Nodes (23): AuthContext, AuthenticatedRequest, CurrentAuth, AUTHENTICATED_ONLY_KEY, OrganizationPermissionRequirement, REQUIRED_ORGANIZATION_PERMISSION_KEY, REQUIRED_PERMISSION_KEY, Idempotent() (+15 more)
 
 ### Community 8 - ".list"
-Cohesion: 0.13
-Nodes (5): EstablishmentDto, EstablishmentMembersDto, PaginatedEstablishmentsDto, SetEstablishmentMembersDto, EstablishmentsController
+Cohesion: 0.07
+Nodes (11): CreateEstablishmentDto, EstablishmentDto, EstablishmentMembersDto, EstablishmentOptionalFieldsDto, ListEstablishmentsQueryDto, PaginatedEstablishmentsDto, SetEstablishmentMembersDto, UpdateEstablishmentDto (+3 more)
 
-### Community 9 - "service-request.dto.ts"
-Cohesion: 0.12
-Nodes (18): AssignmentSummaryDto, CancelServiceRequestDto, CreateServiceRequestDto, DispatchProgressDto, PaginatedServiceRequestsDto, PriceIncreaseDto, REQUEST_STATUSES, RequestDownloadLinkDto (+10 more)
+### Community 9 - "toast"
+Cohesion: 0.04
+Nodes (92): ForgotState, MESSAGES, requestPasswordReset(), ForgotPasswordForm(), initialState, DiagnosisForm(), submit(), Draft (+84 more)
 
-### Community 10 - ".openRound"
-Cohesion: 0.11
-Nodes (19): shouldNotify(), shouldProposeIncrease(), now, settings, waveEnd(), ZONE_ORDER, zoneForDistance(), DispatchRequest (+11 more)
+### Community 10 - "service-requests.service.ts"
+Cohesion: 0.07
+Nodes (29): ON_THE_WAY_STATUSES, ADR-0011, nextZone(), shouldNotify(), shouldProposeIncrease(), now, settings, waveEnd() (+21 more)
 
-### Community 11 - "OrganizationsService"
-Cohesion: 0.09
-Nodes (7): Page, Paginated, effectivePermissions(), OrganizationsService, SIRET_TAKEN(), toData(), UserSearch
+### Community 11 - "equipment-outbox.ts"
+Cohesion: 0.05
+Nodes (61): ConsentErrorContext, useConsentError(), DocumentLink(), LABELS, LegalConsentField(), LegalDocument, CatalogType, CategoryNode (+53 more)
 
-### Community 12 - "OrganizationAccess"
-Cohesion: 0.12
-Nodes (6): OrganizationAccess, OrganizationsController, CurrentOrganizationAccess, RequireOrganizationPermission(), ServiceRequestDto, ServiceRequestsController
+### Community 13 - "CreateDocumentTypeDto"
+Cohesion: 0.14
+Nodes (21): UUID, AdminTechnicianQueryDto, AdminTechnicianSummaryDto, ComplianceDto, CreateDocumentTypeDto, DecisionReasonDto, DocumentTypeDto, DocumentTypesQueryDto (+13 more)
 
 ### Community 14 - "Workflow deploy-bridge"
 Cohesion: 0.05
@@ -339,49 +329,49 @@ Nodes (47): concurrency, cancel-in-progress, group, env, environment, if, name, 
 Cohesion: 0.12
 Nodes (5): NotificationDto, NotificationsQueryDto, PaginatedNotificationsDto, UnreadCountDto, NotificationsController
 
+### Community 16 - "@nestjs/swagger"
+Cohesion: 0.11
+Nodes (11): ClientInfo, AuthThrottlerGuard, DEVICE_TYPES, DeviceTypeValue, ConfirmPasswordResetDto, RequestPasswordResetDto, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH (+3 more)
+
 ### Community 17 - "Workflow agent-publish"
 Cohesion: 0.04
 Nodes (45): GH_TOKEN, PR_URL, PUSH_TOKEN, REPO, RESULT_FILE, RUN_URL, USING_APP, run_id (+37 more)
 
-### Community 18 - "documents.service.ts"
-Cohesion: 0.15
-Nodes (8): DOCUMENT_INCLUDE, DocumentRow, EquipmentDocumentsService, toDto(), DOCUMENT_KINDS, DownloadLinkDto, EquipmentDocumentDto, UploadEquipmentDocumentDto
+### Community 19 - ".reactivate"
+Cohesion: 0.10
+Nodes (7): AdminOrganizationsController, AdminOrganizationDetailDto, AdminOrganizationDto, AdminOrganizationQueryDto, ORGANIZATION_STATUSES, PaginatedAdminOrganizationsDto, ORGANIZATION_TYPES
 
-### Community 19 - "admin-organization.dto.ts"
-Cohesion: 0.09
-Nodes (9): AdminOrganizationsController, AdminOrganizationsService, setup(), AdminOrganizationDetailDto, AdminOrganizationDto, AdminOrganizationQueryDto, ORGANIZATION_STATUSES, PaginatedAdminOrganizationsDto (+1 more)
-
-### Community 20 - "requests-list.tsx"
-Cohesion: 0.06
-Nodes (60): error(), GET(), NO_STORE, ADR-0013, dayFormat, Home(), HomePage(), HomeSkeleton() (+52 more)
+### Community 20 - "lucide-react"
+Cohesion: 0.05
+Nodes (74): GET(), ADR-0013, display, metadata, text, metadata, Mission(), MissionPage() (+66 more)
 
 ### Community 21 - "apiFetch"
-Cohesion: 0.04
-Nodes (106): GET(), GET(), GET(), isLoginResponse(), login(), LoginResponse, LoginState, MESSAGES (+98 more)
+Cohesion: 0.05
+Nodes (79): isLoginResponse(), login(), LoginResponse, MESSAGES, ADR-0004, ADR-0013, apiBaseUrl(), apiFetch() (+71 more)
 
 ### Community 22 - "Doc : modèle de données"
 Cohesion: 0.07
 Nodes (42): Table files, Table notifications (dedupe_key), Table assignment_positions, Table assignments, Table diagnostic_reports, Table dispatch_rounds, Table dispatch_settings, Modèle de données (+34 more)
 
-### Community 23 - "Web : pages publiques"
-Cohesion: 0.05
-Nodes (67): RootError(), metadata, NotFound(), guarantees, HomePage(), InterventionTicket(), metadata, technicianPoints (+59 more)
+### Community 23 - "next"
+Cohesion: 0.10
+Nodes (35): guarantees, HomePage(), InterventionTicket(), metadata, technicianPoints, TicketStep, ticketSteps, LoginState (+27 more)
 
-### Community 24 - "Web : dépendances"
-Cohesion: 0.06
-Nodes (46): CheckboxProps, eslintConfig, dependencies, class-variance-authority@^0.7.1, cn@^0.5.2, lucide-react@^1.79.0, next@16.4.6, react@19.3.0 (+38 more)
+### Community 24 - "devDependencies"
+Cohesion: 0.11
+Nodes (18): eslintConfig, devDependencies, eslint@^9, eslint-config-next@16.4.6, tailwindcss@4.3.3, @tailwindcss/turbopack@4.3.3, @types/node@^20, @types/react@^19 (+10 more)
 
 ### Community 25 - "Workflow agent-autofix"
 Cohesion: 0.05
 Nodes (41): env, if, runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group (+33 more)
 
 ### Community 27 - "API : dépendances"
-Cohesion: 0.09
-Nodes (23): devDependencies, @nestjs/cli@^12.0.0, @nestjs/schematics@^12.0.0, @nestjs/testing@^12.0.1, oxlint-tsgolint@^7.0.2001, prettier@^3.4.2, source-map-support@^0.5.21, supertest@^7.0.0 (+15 more)
+Cohesion: 0.07
+Nodes (38): author, description, devDependencies, @nestjs/cli@^12.0.0, @nestjs/schematics@^12.0.0, @nestjs/testing@^12.0.1, oxlint@^1.58.0, oxlint-tsgolint@^7.0.2001 (+30 more)
 
-### Community 28 - "service-requests.service.ts"
-Cohesion: 0.14
-Nodes (16): allowedActions(), AttachmentRow, DETAIL_INCLUDE, equipmentDisplayName(), increasedFee(), REQUEST_CANCEL, REQUEST_CREATE, REQUEST_READ (+8 more)
+### Community 28 - "AssignmentsService"
+Cohesion: 0.22
+Nodes (6): AssignmentsService, conflict(), NOT_ASSIGNED_TECHNICIAN(), equipmentOf(), AssignmentDto, AssignedRequestRow
 
 ### Community 29 - "Docker Compose local"
 Cohesion: 0.05
@@ -396,56 +386,60 @@ Cohesion: 0.05
 Nodes (37): GET /v1/me/permissions, A01 /admin/securite, A02 /admin/verification, A03 /admin, A10 /admin/utilisateurs, A11 /admin/utilisateurs/{id}, A12 /admin/organisations, A13 /admin/organisations/{id} (+29 more)
 
 ### Community 32 - "pricing.service.ts"
-Cohesion: 0.17
-Nodes (11): invalid(), PricingService, toSettingsDto(), computeTravelFee(), settings, TravelFeeQuote, TravelZone, urgencyCoefficient() (+3 more)
+Cohesion: 0.08
+Nodes (18): AdminPricingController, coefficient(), TravelFeeEstimateQueryDto, TravelFeeQuoteDto, TravelFeeSettingsDto, UpdateTravelFeeSettingsDto, URGENCIES, PRICING_MANAGE (+10 more)
 
-### Community 34 - "Admin : catalogue"
-Cohesion: 0.14
-Nodes (5): AdminCatalogController, AttributeDefinitionsService, checkShape(), toAttributeDefinitionDto(), toCategoryDto()
+### Community 33 - "Button"
+Cohesion: 0.06
+Nodes (55): RootError(), metadata, NotFound(), SignupSteps(), DocumentsStep(), initialSubmit, Outcome(), VerifyEmail() (+47 more)
 
-### Community 35 - "Devis : créneaux et montants"
-Cohesion: 0.14
-Nodes (11): DetailRow, checkSchedule(), conflict(), formatEuros(), invalid(), isUniqueViolation(), NO_PRICE_INCREASE(), NOT_EDITABLE() (+3 more)
+### Community 34 - "admin-catalog.controller.ts"
+Cohesion: 0.05
+Nodes (35): AdminCatalogController, UUID, AttributeDefinitionsService, checkShape(), toAttributeDefinitionDto(), AdminBrandDto, AdminBrandQueryDto, BrandDto (+27 more)
+
+### Community 35 - "request-context.ts"
+Cohesion: 0.11
+Nodes (19): currentRlsSystem(), currentRlsUserId(), REQUEST_ID_HEADER, RequestContext, requestContext, RequestContextMiddleware, resolveRequestId(), SystemContext (+11 more)
 
 ### Community 36 - "Doc : carte et règles à valider"
 Cohesion: 0.11
-Nodes (20): F17 Paiement initial et suivi financier, F25 Gestion financière avancée, F13 Demande d'intervention et tarification du déplacement, Frais de déplacement (base x zone x urgence), Barème versionné travel_fee_settings, Urgence URGENT / NORMAL / SCHEDULED, Positions du technicien, Bouton en ligne / hors ligne (+12 more)
+Nodes (23): F16 Intervention, compte rendu et clôture, F17 Paiement initial et suivi financier, F24 Administration opérationnelle et litiges, F25 Gestion financière avancée, F13 Demande d'intervention et tarification du déplacement, Frais de déplacement (base x zone x urgence), Barème versionné travel_fee_settings, Urgence URGENT / NORMAL / SCHEDULED (+15 more)
 
 ### Community 37 - "equipment-list.tsx"
-Cohesion: 0.04
-Nodes (84): GET(), ADR-0013, dateTimeFormat, EquipmentList(), toggleArchive(), undo(), EquipmentRow(), matches() (+76 more)
+Cohesion: 0.05
+Nodes (77): GET(), GET(), GET(), ADR-0013, GET(), dateTimeFormat, EquipmentList(), toggleArchive() (+69 more)
 
 ### Community 38 - "Admin : rôles"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (7): AdminRolesController, AssignRoleDto, PermissionDto, RoleDto, SetRolePermissionsDto, UserRolesDto, RoleWithPermissions
 
 ### Community 39 - "Devis : délais"
-Cohesion: 0.18
-Nodes (9): deadlineSteps(), conflict(), customerViewer(), euros(), isUniqueViolation(), NOT_ALLOWED(), QUOTE_NOT_FOUND(), QuotesService (+1 more)
+Cohesion: 0.20
+Nodes (8): QuoteStatusValue, conflict(), deadlineNotices(), NOT_ALLOWED(), QUOTE_NOT_FOUND(), QuotesService, technicianRecipient(), when()
 
 ### Community 40 - "API : technicians"
-Cohesion: 0.17
-Nodes (5): RequirePermission(), AdminTechniciansController, AdminTechniciansService, documentActions(), AdminTechnicianProfileDto
+Cohesion: 0.24
+Nodes (4): RequirePermission(), AdminTechniciansController, AdminTechnicianProfileDto, toDocumentTypeDto()
 
-### Community 41 - "(restaurateur)/layout.tsx"
-Cohesion: 0.10
-Nodes (24): display, metadata, text, CustomerLayout(), CustomerSpace(), ShellFallback(), unreadCount(), ShellFallback() (+16 more)
+### Community 41 - "technician/context.ts"
+Cohesion: 0.07
+Nodes (53): CustomerLayout(), CustomerSpace(), ShellFallback(), unreadCount(), metadata, Missions(), MissionsPage(), MissionsSkeleton() (+45 more)
 
 ### Community 42 - "API : geocoding"
 Cohesion: 0.12
-Nodes (20): Geocoder, GeocodingUnavailableError, GeoPoint, PostalAddress, ADR-0009, ADR-0009, Fetch, GoogleGeocoder (+12 more)
+Nodes (19): Geocoder, GeocodingUnavailableError, GeoPoint, PostalAddress, ADR-0009, GeocoderChoice, resolveGeocoder(), ADR-0009 (+11 more)
 
-### Community 43 - "new-request-form.tsx"
-Cohesion: 0.06
-Nodes (55): CatalogOption, DraftPrefill, FormProps, money, SYMPTOMS, ADR-0013, undoKeep(), URGENCIES (+47 more)
+### Community 43 - "outbox.ts"
+Cohesion: 0.05
+Nodes (65): undoKeep(), OfflineBanner(), plural(), ADR-0013, configureOutboxRunner(), discardQueued(), drain(), drop() (+57 more)
 
 ### Community 44 - "divers"
-Cohesion: 0.20
+Cohesion: 0.19
 Nodes (3): Public(), AuthController, clientInfo()
 
-### Community 45 - "idempotency/idempotency.ts"
-Cohesion: 0.10
-Nodes (17): canonical(), FingerprintFile, FingerprintInput, IDEMPOTENCY_KEY_HEADER, IDEMPOTENCY_LOCK_SECONDS, IDEMPOTENCY_TTL_DAYS, IDEMPOTENT_REPLAYED_HEADER, IdempotencyInterceptor (+9 more)
+### Community 45 - "idempotency.ts"
+Cohesion: 0.16
+Nodes (15): @nestjs/core@^12.0.1, rxjs@^7.8.1, canonical(), FingerprintFile, FingerprintInput, IDEMPOTENCY_KEY_HEADER, IDEMPOTENCY_LOCK_SECONDS, IDEMPOTENCY_TTL_DAYS (+7 more)
 
 ### Community 46 - "divers (2)"
 Cohesion: 0.12
@@ -453,31 +447,27 @@ Nodes (7): LibraryDto, LibraryNameDto, LibrariesController, isUniqueViolation(),
 
 ### Community 47 - "restaurateur/signup-form.tsx"
 Cohesion: 0.05
-Nodes (73): failure(), GENERIC, mapValidationErrors(), optional(), postJson(), readValues(), signupCustomer(), SignupState (+65 more)
+Nodes (65): failure(), GENERIC, mapValidationErrors(), optional(), postJson(), readValues(), signupCustomer(), SignupState (+57 more)
 
 ### Community 48 - "Doc : vue-ensemble"
 Cohesion: 0.07
 Nodes (29): ADR 0003 Stack de production marketplace CHR, Monorepo npm workspaces, NestJS (monolithe modulaire), Next.js 16 BFF, PostgreSQL 16 + PostGIS, Prisma 7 (adapter-pg), Socket.IO (adaptateur Redis), Stripe Connect (à étudier) (+21 more)
 
-### Community 49 - "database/database-config.ts"
-Cohesion: 0.10
-Nodes (22): buildPoolConfig(), CLOUD_SQL_LOGIN_SCOPE, CONNECTION_TIMEOUT_MS, DB_SCHEMA, IamCredentials, iamUserFromEmail(), iam, stripSchemaParam() (+14 more)
+### Community 49 - "prisma.service.ts"
+Cohesion: 0.06
+Nodes (19): IS_PUBLIC_KEY, buildPoolConfig(), CLOUD_SQL_LOGIN_SCOPE, CONNECTION_TIMEOUT_MS, DB_SCHEMA, IamCredentials, iamUserFromEmail(), iam (+11 more)
 
-### Community 50 - "API : catalog"
-Cohesion: 0.11
-Nodes (16): BRAND_NAME_TAKEN(), BRAND_NOT_FOUND(), BrandsService, BrandWithTypes, isUniqueViolation(), toAdminBrandDto(), toBrandDto(), WITH_TYPES (+8 more)
+### Community 50 - "technician-coverage.e2e-spec.ts"
+Cohesion: 0.09
+Nodes (15): Account, Auth, idOf(), newOven(), OTHER_PNG, PNG, site(), E2E_RUNTIME_ROLE (+7 more)
 
-### Community 51 - "equipment.service.ts"
-Cohesion: 0.15
-Nodes (15): allowedActions(), dataOf(), EQUIPMENT_INCLUDE, EquipmentRow, stateOf(), toEquipmentDto(), ARCHIVED(), conflict() (+7 more)
+### Community 52 - "files.service.ts"
+Cohesion: 0.21
+Nodes (8): ACCEPTED_TYPES, AcceptedMimeType, ascii(), cleanFileName(), detectFileType(), HEIC_BRANDS, HEIF_BRANDS, ADR-0008
 
-### Community 52 - "history.dto.ts"
-Cohesion: 0.14
-Nodes (8): DATE_PRECISIONS, DeclareHistoryEntryDto, HISTORY_ENTRY_KINDS, HISTORY_SOURCES, HistoryDocumentRefDto, HistoryEntryKindValue, HistoryQueryDto, WithdrawHistoryEntryDto
-
-### Community 53 - "auth.service.ts"
-Cohesion: 0.05
-Nodes (34): ACCESS_TOKEN_TTL_SECONDS, authRateLimit(), resolveJwtSecret(), resolveMfaEncryptionKey(), SESSION_ABSOLUTE_TTL_MS, SESSION_IDLE_TTL_MS, ADR-0004, ADR-0010 (+26 more)
+### Community 53 - "admin-user.dto.ts"
+Cohesion: 0.24
+Nodes (10): AdminUserDetailDto, AdminUserDto, AdminUserOrganizationDto, PaginatedAdminUsersDto, USER_STATUSES, AuthResponseDto, SessionDto, TokensDto (+2 more)
 
 ### Community 54 - "app/main.py"
 Cohesion: 0.12
@@ -487,9 +477,9 @@ Nodes (16): build_issue(), comment_issue(), confirm_shutdown(), create_issue(), 
 Cohesion: 0.07
 Nodes (29): default, description, required, default, description, required, default, description (+21 more)
 
-### Community 56 - "Tests e2e : idempotency"
+### Community 56 - "idempotency.e2e-spec.ts"
 Cohesion: 0.10
-Nodes (16): Account, Auth, idOf(), newOven(), OTHER_PNG, PNG, site(), E2E_RUNTIME_ROLE (+8 more)
+Nodes (13): pg@^8.23.1, Account, Auth, Document, PDF, PNG, ADR-0008, Account (+5 more)
 
 ### Community 57 - "CI : agent-dev"
 Cohesion: 0.07
@@ -500,8 +490,8 @@ Cohesion: 0.07
 Nodes (28): APP_TOKEN, BRANCH_NAME, DEV1, DEV2, DEV3, DOC, GH_TOKEN, HAS_APP (+20 more)
 
 ### Community 59 - "api/package.json"
-Cohesion: 0.09
-Nodes (23): dependencies, bullmq@6.7.7, class-transformer@^0.5.1, class-validator@^0.15.1, @google-cloud/storage@^8.4.0, ioredis@5.11.1, @nestjs/common@^12.0.1, @nestjs/core@^12.0.1 (+15 more)
+Cohesion: 0.08
+Nodes (25): dependencies, argon2@^0.45.2, bullmq@6.7.7, class-transformer@^0.5.1, class-validator@^0.15.1, google-auth-library@^11.3.4, @google-cloud/storage@^8.4.0, ioredis@5.11.1 (+17 more)
 
 ### Community 60 - "api/tsconfig.json"
 Cohesion: 0.07
@@ -516,44 +506,36 @@ Cohesion: 0.20
 Nodes (21): message(), post(), press(), sent_texts(), test_launch_button_from_stranger_is_ignored(), test_launch_button_sets_label(), test_message_creates_issue_without_label(), test_partial_failure_is_reported() (+13 more)
 
 ### Community 63 - "divers (3)"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (4): AuditController, AuditLogDto, AuditLogQueryDto, PaginatedAuditLogsDto
 
-### Community 64 - ".login"
-Cohesion: 0.16
-Nodes (7): ACCOUNT_SUSPENDED(), INVALID_CREDENTIALS(), INVALID_REFRESH_TOKEN(), AuthResponseDto, TokensDto, MeDto, UserDto
+### Community 64 - "ServiceRequestsService"
+Cohesion: 0.09
+Nodes (24): TravelFeeQuote, ServiceRequestDto, allowedActions(), AttachmentRow, DETAIL_INCLUDE, DetailRow, equipmentDisplayName(), REQUEST_CANCEL (+16 more)
 
 ### Community 65 - "API : technicians (2)"
-Cohesion: 0.10
-Nodes (16): DocumentAlertsService, formatDate(), message(), TECHNICIAN_DOCUMENTS_PATH, Compliance, ComplianceStatus, computeCompliance(), DeadlineStage (+8 more)
-
-### Community 66 - "admin-pricing.controller.ts"
-Cohesion: 0.13
-Nodes (5): AdminPricingController, coefficient(), TravelFeeSettingsDto, UpdateTravelFeeSettingsDto, PRICING_MANAGE
+Cohesion: 0.08
+Nodes (24): formatDate(), DocumentAlertsService, formatDate(), message(), TECHNICIAN_DOCUMENTS_PATH, Compliance, ComplianceStatus, computeCompliance() (+16 more)
 
 ### Community 67 - "technicians.service.ts"
-Cohesion: 0.15
-Nodes (21): UploadedFileData, expiresSoon(), TechnicianDocumentDto, TechnicianProfileDto, isValidSiret(), complianceOf(), DocumentRow, DOCUMENTS_INCLUDE (+13 more)
+Cohesion: 0.14
+Nodes (19): TechnicianDocumentDto, TechnicianProfileDto, DocumentRow, PROFILE_INCLUDE, ProfileRow, startOfToday(), toOrganizationDto(), canArchive() (+11 more)
 
-### Community 68 - "API : technicians (4)"
+### Community 68 - "coverage.dto.ts"
 Cohesion: 0.10
-Nodes (18): AvailabilityDto, CoverageReadinessDto, CreateTimeOffDto, GeoPointDto, MAX_RADIUS_KM, MIN_RADIUS_KM, OnlineStatusDto, ReplaceSkillsDto (+10 more)
+Nodes (16): AvailabilityDto, CoverageReadinessDto, CreateTimeOffDto, GeoPointDto, MAX_RADIUS_KM, MIN_RADIUS_KM, ReplaceSkillsDto, ServiceAreaDto (+8 more)
 
-### Community 69 - "files.service.ts"
-Cohesion: 0.16
-Nodes (11): ADR-0008, ACCEPTED_TYPES, AcceptedMimeType, ascii(), cleanFileName(), detectFileType(), HEIC_BRANDS, HEIF_BRANDS (+3 more)
+### Community 69 - "mail.processor.ts"
+Cohesion: 0.17
+Nodes (9): processMailJob(), job, ADR-0010, MailDeliveryError, ADR-0010, Fetch, SendGridMailer, MESSAGE (+1 more)
 
-### Community 70 - "F01 Socle NestJS de l'API"
-Cohesion: 0.22
-Nodes (9): F00 Socle technique, GET /health (contrat CI et déploiement), GET /version, F01 Socle NestJS de l'API, Job Cloud Run my-api-migrate, Contrat OpenAPI /docs (hors production), Rôle PostgreSQL app_runtime (sans droit de structure), GET /dbup (+1 more)
+### Community 70 - "F02 Comptes et authentification"
+Cohesion: 0.09
+Nodes (21): F00 Socle technique, GET /health (contrat CI et déploiement), GET /version, F01 Socle NestJS de l'API, Job Cloud Run my-api-migrate, Contrat OpenAPI /docs (hors production), Rôle PostgreSQL app_runtime (sans droit de structure), GET /dbup (+13 more)
 
-### Community 71 - "API : notifications"
+### Community 71 - "redis-config.ts"
 Cohesion: 0.12
 Nodes (16): DISPATCH_QUEUE, MAINTENANCE_QUEUE, QUOTES_QUEUE, resolveRedisOptions(), ADR-0010, DISPATCH_SWEEP_EVERY_MS, DISPATCH_SWEEP_JOB, ADR-0010 (+8 more)
-
-### Community 72 - "divers (5)"
-Cohesion: 0.09
-Nodes (30): DEFAULT_LIMIT, MAX_LIMIT, UUID, EquipmentTypeFilters, TypeWithCategory, PaginatedAdminBrandsDto, PaginatedBrandsDto, AdminEquipmentTypeQueryDto (+22 more)
 
 ### Community 73 - "CI : security-scan"
 Cohesion: 0.08
@@ -562,6 +544,10 @@ Nodes (24): runs-on, steps, timeout-minutes, jobs, gitleaks-history, name, on, s
 ### Community 74 - "CI : test-gcp-auth"
 Cohesion: 0.08
 Nodes (24): default, description, options, required, type, environment, jobs, whoami (+16 more)
+
+### Community 75 - "PrismaService"
+Cohesion: 0.04
+Nodes (26): ScopeSource, PrismaService, AuditService, AssignmentScopeResolver, DispatchSettingsService, OfferScopeResolver, DOCUMENT_INCLUDE, DocumentRow (+18 more)
 
 ### Community 76 - "Doc : api"
 Cohesion: 0.09
@@ -579,69 +565,61 @@ Nodes (24): POST /v1/invitations/{id}/accept, Ajout express d'équipement, Espac
 Cohesion: 0.11
 Nodes (17): files(), IGNORED, offenders, ROOTS, client, [email, roleCode = 'SUPER_ADMIN'], grantRuntimeRole(), ADR-0006 (+9 more)
 
-### Community 80 - "history.service.ts"
-Cohesion: 0.17
-Nodes (13): formatDate(), HistoryEntryDto, allowedActions(), ARCHIVED(), conflict(), ENTRY_INCLUDE, EntryRow, EquipmentHistoryService (+5 more)
+### Community 80 - "service-requests.e2e-spec.ts"
+Cohesion: 0.15
+Nodes (6): Account, Auth, HistoryEntry, Page, PNG, ServiceRequest
 
 ### Community 82 - "divers (7)"
 Cohesion: 0.09
 Nodes (3): AcceptLegalDocumentsDto, LegalDocumentDto, LegalController
 
 ### Community 83 - "files.service.ts"
-Cohesion: 0.14
-Nodes (13): contentDisposition(), FileStorage, SIGNED_URL_TTL_MS, SignedUrl, ADR-0008, resolveFilesBucket(), ADR-0008, ADR-0008 (+5 more)
+Cohesion: 0.16
+Nodes (11): contentDisposition(), FileStorage, SIGNED_URL_TTL_MS, SignedUrl, ADR-0008, ADR-0008, GcsFileStorage, ADR-0008 (+3 more)
 
 ### Community 84 - "API : catalog (3)"
 Cohesion: 0.11
-Nodes (6): CatalogController, byPosition(), CatalogService, build(), isUniqueViolation(), toEquipmentTypeDto()
+Nodes (14): BRAND_NAME_TAKEN(), BRAND_NOT_FOUND(), BrandsService, isUniqueViolation(), toAdminBrandDto(), toBrandDto(), byPosition(), CatalogService (+6 more)
 
-### Community 85 - "admin-user.dto.ts"
-Cohesion: 0.18
-Nodes (7): AdminUserDetailDto, AdminUserDto, AdminUserOrganizationDto, AdminUserQueryDto, PaginatedAdminUsersDto, SuspensionReasonDto, USER_STATUSES
-
-### Community 86 - "organizations.controller.ts"
-Cohesion: 0.10
-Nodes (10): ChangeMemberRoleDto, InvitationDto, InviteMemberDto, MemberDto, MemberPermissionsDto, PaginatedMembersDto, SetMemberPermissionsDto, InvitationsController (+2 more)
+### Community 86 - "OrganizationAccess"
+Cohesion: 0.09
+Nodes (21): EquipmentDto, HistoryEntryDto, EquipmentController, allowedActions(), dataOf(), EQUIPMENT_INCLUDE, EquipmentRow, stateOf() (+13 more)
 
 ### Community 88 - "Web : components.json"
 Cohesion: 0.09
 Nodes (21): aliases, components, hooks, lib, ui, utils, iconLibrary, menuAccent (+13 more)
 
 ### Community 89 - "divers (9)"
-Cohesion: 0.11
-Nodes (6): AdminDispatchController, DISPATCH_MANAGE, DispatchSettingsService, toDto(), DispatchSettingsDto, UpdateDispatchSettingsDto
-
-### Community 90 - "API : dispatch"
-Cohesion: 0.21
-Nodes (8): asDispatchSystem(), AssignmentsService, conflict(), NOT_ASSIGNED_TECHNICIAN(), equipmentOf(), AssignmentDto, OUT_OF_SCOPE(), AssignedRequestRow
+Cohesion: 0.13
+Nodes (5): AdminDispatchController, DISPATCH_MANAGE, toDto(), DispatchSettingsDto, UpdateDispatchSettingsDto
 
 ### Community 91 - "divers (10)"
-Cohesion: 0.10
-Nodes (15): ChooseSlotDto, LINE_KINDS, MAX_QUOTE_LINES, MAX_QUOTE_SLOTS, QUOTE_STATUSES, QuoteHistoryEntryDto, QuoteLineDto, QuoteSettingsDto (+7 more)
-
-### Community 92 - "divers (11)"
-Cohesion: 0.14
-Nodes (21): UUID, AdminTechnicianQueryDto, AdminTechnicianSummaryDto, ComplianceDto, CreateDocumentTypeDto, DecisionReasonDto, DocumentTypeDto, DocumentTypesQueryDto (+13 more)
+Cohesion: 0.21
+Nodes (4): CreateDiagnosisDto, CreateQuoteDto, QuoteLineInputDto, RefuseQuoteDto
 
 ### Community 93 - "F08 Bibliothèques, équipements, photos et documents"
-Cohesion: 0.20
-Nodes (7): Délégation equipment.manage, Marques, Historique des modifications equipment_events, F08 Bibliothèques, équipements, photos et documents, En-tête Idempotency-Key, Photos et documents (ADR 0008), Historique des statuts de la demande
+Cohesion: 0.12
+Nodes (17): Caractéristiques dynamiques, CatalogService.attributeSpecs(), Catalogue Chaud / Froid, Classe thermique HOT / COLD, Types d'équipements, F07 Catalogue Chaud / Froid, validateAttributeValues(), Délégation equipment.manage (+9 more)
 
 ### Community 94 - "Doc : pages-technicien"
 Cohesion: 0.11
 Nodes (20): assignment_id à renvoyer par l'API (à prévoir), Carte : fournisseur à décider (ADR), Espace technicien, GET /v1/me/assignments, GET /v1/me/offers, GET /v1/me/technician-profile/coverage, Interrupteur « En ligne / Hors ligne », POST /v1/me/technician-profile/time-off (+12 more)
 
-### Community 96 - "EquipmentFieldsDto"
-Cohesion: 0.18
-Nodes (5): EquipmentBatchItemDto, EquipmentFieldsDto, EquipmentQueryDto, MoveEquipmentDto, UpdateEquipmentDto
+### Community 95 - "CurrentOrganizationAccess"
+Cohesion: 0.11
+Nodes (8): ChangeMemberRoleDto, InviteMemberDto, MemberDto, MemberPermissionsDto, PaginatedMembersDto, SetMemberPermissionsDto, OrganizationsController, CurrentOrganizationAccess
+
+### Community 96 - "PaginationQueryDto"
+Cohesion: 0.09
+Nodes (15): CreateEquipmentBatchDto, CreateEquipmentDto, EquipmentBatchItemDto, EquipmentFieldsDto, EquipmentQueryDto, EquipmentTypeRefDto, ISSUE_FREQUENCIES, MoveEquipmentDto (+7 more)
 
 ### Community 97 - "API : quotes (2)"
 Cohesion: 0.10
-Nodes (25): customerActions(), DeadlineState, DeadlineStep, hundredths(), LineInput, lineTotal(), MAX_SLOT_DAYS_AHEAD, MAX_SLOT_HOURS (+17 more)
+Nodes (26): asQuotesSystem(), customerActions(), DeadlineState, DeadlineStep, deadlineSteps(), hundredths(), LineInput, lineTotal() (+18 more)
 
 ### Community 100 - "Doc : carte"
-Cohesion: 0.17
-Nodes (17): Modèle de fiche de fonctionnalité, Carte des fonctionnalités, F16 Intervention, compte rendu et clôture, F18 Interventions planifiées, F19 Partage des bibliothèques, F20 Gestion avancée des équipements, F21 Planning technicien, F22 Messagerie liée à une demande (+9 more)
+Cohesion: 0.18
+Nodes (15): Modèle de fiche de fonctionnalité, Carte des fonctionnalités, F18 Interventions planifiées, F19 Partage des bibliothèques, F20 Gestion avancée des équipements, F21 Planning technicien, F22 Messagerie liée à une demande, F23 Avis et qualité de service (+7 more)
 
 ### Community 101 - "Doc : espaces"
 Cohesion: 0.13
@@ -651,9 +629,9 @@ Nodes (16): ADR 0004 authentification et sessions, allowed_actions, Contexte de 
 Cohesion: 0.22
 Nodes (16): ChoiceRow(), RequestForm(), addSymptom(), cancelSend(), changeEstablishment(), clear(), clearGraceTimers(), confirmSend() (+8 more)
 
-### Community 103 - "API : technicians (6)"
-Cohesion: 0.20
-Nodes (5): TechnicianCoverageDto, TechnicianCoverageService, toTimeOffDto(), unprocessable(), weeklyHoursOf()
+### Community 103 - "mail.module.ts"
+Cohesion: 0.19
+Nodes (7): MailConfig, resolveMailConfig(), ADR-0010, ADR-0010, bootstrap(), ADR-0010, WorkerModule
 
 ### Community 104 - "Web : tsconfig.json"
 Cohesion: 0.11
@@ -672,36 +650,40 @@ Cohesion: 0.11
 Nodes (19): with, allowed_bots, app-id, bot-token, buttons, cache, cache-dependency-path, chat-id (+11 more)
 
 ### Community 108 - "me-organizations.controller.ts"
-Cohesion: 0.10
-Nodes (10): CreateOrganizationDto, MyOrganizationDto, OrganizationDto, OrganizationFieldsDto, PaginatedMyOrganizationsDto, UpdateOrganizationDto, MeOrganizationsController, MyPermissionsDto (+2 more)
+Cohesion: 0.11
+Nodes (7): CreateOrganizationDto, MyOrganizationDto, OrganizationDto, OrganizationFieldsDto, PaginatedMyOrganizationsDto, UpdateOrganizationDto, MeOrganizationsController
 
-### Community 109 - "MailMessage"
-Cohesion: 0.16
-Nodes (7): MAIL_QUEUE, BullMqMailQueue, InlineMailQueue, MAIL_ATTEMPTS, ADR-0010, MailMessage, MemoryMailer
-
-### Community 110 - "weekly-hours.ts"
-Cohesion: 0.47
-Nodes (4): MAX_WEEKLY_SLOTS, minutes(), normalizeWeeklyHours(), WeeklySlot
+### Community 109 - "history.dto.ts"
+Cohesion: 0.06
+Nodes (11): PaginationQueryDto, DATE_PRECISIONS, DeclareHistoryEntryDto, HISTORY_ENTRY_KINDS, HISTORY_SOURCES, HistoryDocumentRefDto, HistoryEntryKindValue, HistoryQueryDto (+3 more)
 
 ### Community 111 - "Doc : direction-artistique"
 Cohesion: 0.14
 Nodes (7): Annexe : Human Art Direction, Anti-AI Design Ruleset, Direction artistique : règles de design, Skill kitchn-design, GET /v1/organizations/{org}/service-requests, R01 /demandes, Front web : plan du site, Skill kitchn-design
 
-### Community 112 - "CreateQuoteDto"
-Cohesion: 0.21
-Nodes (4): CreateDiagnosisDto, CreateQuoteDto, QuoteLineInputDto, RefuseQuoteDto
+### Community 112 - "dispatch.e2e-spec.ts"
+Cohesion: 0.15
+Nodes (10): Account, Auth, Offer, PDF, randomSiret(), register(), ServiceRequest, Settings (+2 more)
 
-### Community 114 - "api/package.json"
-Cohesion: 0.12
-Nodes (15): author, argon2@^0.45.2, google-auth-library@^11.3.4, description, oxlint@^1.58.0, @types/node@^24.0.0, @types/node, license (+7 more)
+### Community 113 - "assignment.dto.ts"
+Cohesion: 0.11
+Nodes (10): ArrivalDto, AssignedPlaceDto, AssignedRequestDto, AssignmentListDto, PositionDto, OFFER_STATUSES, OfferPlaceDto, OfferQueryDto (+2 more)
 
-### Community 116 - "toaster.tsx"
+### Community 114 - "technician-coverage.service.ts"
+Cohesion: 0.16
+Nodes (13): departmentFromPostalCode(), DEPARTMENTS, isMetropolitanDepartment(), METROPOLITAN_DEPARTMENTS, ServiceAreaRow, TechnicianCandidate, TIME_ZONE, TimeOffRow (+5 more)
+
+### Community 115 - "IdempotencyService"
 Cohesion: 0.19
-Nodes (13): dismissToast(), emit(), EMPTY, ICONS, items, listeners, subscribe(), Toaster() (+5 more)
+Nodes (3): IdempotencyInterceptor, IdempotencyModule, IdempotencyService
+
+### Community 116 - "totp.ts"
+Cohesion: 0.13
+Nodes (21): base32Decode(), base32Encode(), generateRecoveryPhrase(), otpauthUrl(), RFC_SECRET, RFC-6238, TOTP_DIGITS, TOTP_ISSUER (+13 more)
 
 ### Community 117 - "Doc : F04-organisations-etablissements"
-Cohesion: 0.23
-Nodes (9): Organisation (cliente ou technicienne), F10 Inscription et validation des techniciens, TechniciansService.findOperatingProfile(), Contrôle SIRET (clé de Luhn), Justificatifs du technicien, Profil technicien, Structure INDEPENDENT / COMPANY, Alertes des justificatifs (DocumentAlertsService) (+1 more)
+Cohesion: 0.17
+Nodes (12): F04 Organisations, établissements et membres, Invitations d'organisation, OrganizationAccessGuard, Organisation (cliente ou technicienne), @RequireOrganizationPermission, F10 Inscription et validation des techniciens, TechniciansService.findOperatingProfile(), Contrôle SIRET (clé de Luhn) (+4 more)
 
 ### Community 118 - "Doc : pages-restaurateur (2)"
 Cohesion: 0.14
@@ -716,14 +698,18 @@ Cohesion: 0.12
 Nodes (16): scripts, build, db:migrate, db:migration, format, lint, prisma:validate, start (+8 more)
 
 ### Community 121 - "API : dispatch (3)"
-Cohesion: 0.16
-Nodes (3): nextZone(), DispatchProcessor, DispatchService
+Cohesion: 0.18
+Nodes (3): asDispatchSystem(), DispatchProcessor, DispatchService
 
 ### Community 122 - "assignment.dto.ts"
-Cohesion: 0.07
-Nodes (14): ArrivalDto, AssignedPlaceDto, AssignedRequestDto, AssignmentListDto, OFFER_STATUSES, OfferDto, OfferPlaceDto, OfferQueryDto (+6 more)
+Cohesion: 0.15
+Nodes (5): OfferDto, OffersController, OffersService, toOfferDto(), UNAVAILABLE()
 
-### Community 124 - "Tests e2e : on-site"
+### Community 123 - "equipment.e2e-spec.ts"
+Cohesion: 0.18
+Nodes (4): Account, Auth, Equipment, Page
+
+### Community 124 - "on-site.e2e-spec.ts"
 Cohesion: 0.14
 Nodes (11): Account, Assignment, Auth, PDF, PNG, Quote, randomSiret(), register() (+3 more)
 
@@ -739,37 +725,33 @@ Nodes (14): power_configured(), public_services(), run_service_url(), set_databa
 Cohesion: 0.17
 Nodes (14): Orchestrator agent (project lead, 40 turns), PR body template (Résumé, Impact, Tests, Migration, Documentation, Points d'attention), Secret flagged by reviewer stops everything, Local mode vs GitHub Actions planner-only mode, ADR list 0001-0012, Documentation index, Feature sheets F00-F15, Web front docs (espaces, pages, direction artistique) (+6 more)
 
-### Community 128 - "request-context.ts"
-Cohesion: 0.17
-Nodes (10): asQuotesSystem(), REQUEST_ID_HEADER, RequestContext, requestContext, RequestContextMiddleware, resolveRequestId(), SystemContext, ADR-0007 (+2 more)
+### Community 128 - "http-exception.filter.ts"
+Cohesion: 0.24
+Nodes (5): ApiError, DEFAULT_ERRORS, HttpExceptionFilter, INTERNAL_ERROR, isApiError()
 
-### Community 130 - "Mailer"
+### Community 130 - "MailMessage"
 Cohesion: 0.14
-Nodes (12): DisabledMailer, ADR-0010, processMailJob(), job, ADR-0010, MailDeliveryError, Mailer, ADR-0010 (+4 more)
+Nodes (10): MAIL_QUEUE, DisabledMailer, ADR-0010, BullMqMailQueue, InlineMailQueue, MAIL_ATTEMPTS, ADR-0010, Mailer (+2 more)
 
-### Community 131 - "permissions.decorator.ts"
-Cohesion: 0.07
-Nodes (17): AuthenticatedRequest, AUTHENTICATED_ONLY_KEY, OrganizationPermissionRequirement, REQUIRED_ORGANIZATION_PERMISSION_KEY, REQUIRED_PERMISSION_KEY, IS_PUBLIC_KEY, bootstrap(), ADR-0007 (+9 more)
+### Community 131 - "equipment.service.ts"
+Cohesion: 0.08
+Nodes (32): DatePrecision, invalid(), parseDate(), truncateDate(), AttributeError, AttributeSpec, AttributeValue, AttributeValues (+24 more)
 
-### Community 132 - "verification-status.ts"
-Cohesion: 0.28
-Nodes (6): availableActions(), DOCUMENT_UPLOAD_STATUSES, EDITABLE_STATUSES, nextStatus(), TechnicianAction, TRANSITIONS
+### Community 133 - "offers.service.ts"
+Cohesion: 0.12
+Nodes (10): Page, Paginated, AdminOrganizationsService, setup(), EQUIPMENT_PREVIEW, OfferRow, REQUEST_FIELDS, RequestRow (+2 more)
 
-### Community 133 - "equipment.controller.ts"
-Cohesion: 0.15
-Nodes (8): CreateEquipmentBatchDto, CreateEquipmentDto, EquipmentEventDto, EquipmentTypeRefDto, PaginatedEquipmentDto, PaginatedEquipmentEventsDto, RefDto, EQUIPMENT_MANAGE
-
-### Community 134 - "Tests e2e : dispatch"
-Cohesion: 0.15
-Nodes (10): Account, Auth, Offer, PDF, randomSiret(), register(), ServiceRequest, Settings (+2 more)
+### Community 134 - "service-request.dto.ts"
+Cohesion: 0.12
+Nodes (18): AssignmentSummaryDto, CancelServiceRequestDto, CreateServiceRequestDto, DispatchProgressDto, PaginatedServiceRequestsDto, PriceIncreaseDto, REQUEST_STATUSES, RequestDownloadLinkDto (+10 more)
 
 ### Community 135 - ".claude/settings.json"
 Cohesion: 0.13
 Nodes (14): env, CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS, CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS, CLAUDE_CODE_MAX_OUTPUT_TOKENS, CLAUDE_CODE_MAX_TURNS, MAX_THINKING_TOKENS, hooks, PreToolUse (+6 more)
 
 ### Community 136 - "Doc : F11-competences-zones-disponibilites"
-Cohesion: 0.11
-Nodes (23): Établissement, Caractéristiques dynamiques, CatalogService.attributeSpecs(), Catalogue Chaud / Froid, Classe thermique HOT / COLD, Types d'équipements, F07 Catalogue Chaud / Froid, validateAttributeValues() (+15 more)
+Cohesion: 0.16
+Nodes (14): Établissement, Bibliothèque, Disponibilité et horaires habituels, F11 Compétences, zones et disponibilités, app.find_technician_candidates / findCandidates, Géocodage Google Maps (ADR 0009), PostGIS, readiness.receives_requests (+6 more)
 
 ### Community 137 - "CI : agent-dev (3)"
 Cohesion: 0.13
@@ -784,12 +766,12 @@ Cohesion: 0.13
 Nodes (14): concurrency, cancel-in-progress, group, jobs, security, name, on, pull_request (+6 more)
 
 ### Community 140 - "mail-templates.ts"
-Cohesion: 0.27
+Cohesion: 0.31
 Nodes (7): emailVerificationEmail(), escapeHtml(), greeting(), Layout, notificationEmail(), passwordResetEmail(), render()
 
-### Community 141 - "F04 Organisations, établissements et membres"
-Cohesion: 0.16
-Nodes (10): @AuthenticatedOnly, F03 Rôles, permissions et contrôle de périmètre, @Public, @RequirePermission, Rôle SUPER_ADMIN, F04 Organisations, établissements et membres, Invitations d'organisation, OrganizationAccessGuard (+2 more)
+### Community 141 - "TechnicianCoverageService"
+Cohesion: 0.26
+Nodes (5): TechnicianCoverageDto, TimeOffDto, TechnicianCoverageService, toTimeOffDto(), unprocessable()
 
 ### Community 142 - "API : dispatch (4)"
 Cohesion: 0.20
@@ -803,13 +785,17 @@ Nodes (14): COMMENT_ON, DATABASE_URL, DEV_BUDGET, DEV_MODEL, DOC_BUDGET, DOC_MOD
 Cohesion: 0.24
 Nodes (14): steps, steps, steps, id, if, name, run, uses (+6 more)
 
-### Community 145 - "Tx"
-Cohesion: 0.27
-Nodes (3): Tx, AdminUsersService, setup()
+### Community 145 - "EquipmentDocumentsService"
+Cohesion: 0.31
+Nodes (4): EquipmentDocumentsService, toDto(), DownloadLinkDto, EquipmentDocumentDto
 
-### Community 147 - "Tests e2e : service-requests"
-Cohesion: 0.15
-Nodes (6): Account, Auth, HistoryEntry, Page, PNG, ServiceRequest
+### Community 146 - "password-reset.notifier.ts"
+Cohesion: 0.18
+Nodes (8): MailPasswordResetNotifier, PASSWORD_RESET_PATH, PasswordResetNotifier, PasswordResetRecipient, ADR-0010, MailSettings, MailQueue, CapturingNotifier
+
+### Community 147 - "OrganizationsService"
+Cohesion: 0.07
+Nodes (12): InvitationDto, INVITATION_NOT_FOUND(), InvitationsService, toDto(), effectivePermissions(), OrganizationsService, SIRET_TAKEN(), toData() (+4 more)
 
 ### Community 148 - "sw.js"
 Cohesion: 0.38
@@ -823,13 +809,9 @@ Nodes (13): POSTGRES_DB, POSTGRES_HOST_AUTH_METHOD, POSTGRES_USER, pipeline, if,
 Cohesion: 0.15
 Nodes (12): HEAD_BRANCH, jobs, only-from-dev, name, on, pull_request, runs-on, steps (+4 more)
 
-### Community 151 - "http-exception.filter.ts"
-Cohesion: 0.24
-Nodes (5): ApiError, DEFAULT_ERRORS, HttpExceptionFilter, INTERNAL_ERROR, isApiError()
-
 ### Community 152 - "Doc : F05-journal-audit"
-Cohesion: 0.22
-Nodes (12): Table audit_logs (ajout seul), AuditService.record(), F05 Journal d'audit, app.has_platform_permission(), redact() masquage des secrets, En-tête X-Request-Id, F06 Back-office initial, Module admin (sans table, orchestre les services) (+4 more)
+Cohesion: 0.24
+Nodes (11): Table audit_logs (ajout seul), AuditService.record(), F05 Journal d'audit, app.has_platform_permission(), redact() masquage des secrets, En-tête X-Request-Id, F06 Back-office initial, Module admin (sans table, orchestre les services) (+3 more)
 
 ### Community 153 - "CI : gen_agent_dev.py"
 Cohesion: 0.20
@@ -843,9 +825,13 @@ Nodes (12): pipeline, if, runs-on, steps, timeout-minutes, continue-on-error, id
 Cohesion: 0.20
 Nodes (9): Copper palette CSS variables in globals.css, Four mandatory screen states (loading, empty, error, success), Banned 'generated look' patterns (gradients, emojis, generic heroes), kitchn-design skill (UI identity and rules), shadcn/ui components themed via variables, react-aria forms, French tone with vouvoiement, Space Grotesk + IBM Plex Sans typography, Pre-delivery UI checklist (+1 more)
 
+### Community 156 - ".submitDiagnosis"
+Cohesion: 0.33
+Nodes (3): DIAGNOSIS_NOT_FOUND(), isUniqueViolation(), toDiagnosisDto()
+
 ### Community 157 - "notifications-list.tsx"
-Cohesion: 0.07
-Nodes (53): GET(), ADR-0013, dateTimeFormat, listHref(), NotificationRow(), NotificationsList(), markRead(), ADR-0013 (+45 more)
+Cohesion: 0.06
+Nodes (55): GET(), GET(), ADR-0013, GET(), ADR-0013, metadata, Page(), metadata (+47 more)
 
 ### Community 158 - "tests/test_main.py (2)"
 Cohesion: 0.20
@@ -855,21 +841,21 @@ Nodes (5): calls(), fake_github(), cloud(), fake_gcp(), FakeResponse
 Cohesion: 0.18
 Nodes (10): concurrency, cancel-in-progress, group, jobs, name, on, push, permissions (+2 more)
 
-### Community 160 - "API : catalog (4)"
-Cohesion: 0.27
-Nodes (8): AttributeError, AttributeSpec, AttributeValue, AttributeValues, isEmpty(), MAX_TEXT_VALUE_LENGTH, specs, validateAttributeValues()
+### Community 160 - "my-permissions.dto.ts"
+Cohesion: 0.70
+Nodes (3): MyPermissionsDto, OrganizationPermissionScopeDto, PermissionScopeDto
 
-### Community 161 - "mail.module.ts"
-Cohesion: 0.29
-Nodes (5): MailConfig, resolveMailConfig(), ADR-0010, ADR-0010, bootstrap()
+### Community 161 - "main.ts"
+Cohesion: 0.47
+Nodes (3): bootstrap(), isWorkerProcess(), ADR-0010
 
 ### Community 162 - "Doc : 0004-authentification-sessions"
 Cohesion: 0.24
 Nodes (9): Access token JWT 10 minutes, Hachage Argon2id, Table auth_sessions, ADR 0004 Authentification et sessions, MFA TOTP pour rôles admin, Refresh token opaque haché avec rotation, Détection de réutilisation (token_family_id), Route Handlers app/bff par ressource (+1 more)
 
 ### Community 163 - "Doc : F12-notifications"
-Cohesion: 0.16
-Nodes (15): Hachage Argon2id, Table auth_sessions / session, Documents légaux (CGU, confidentialité), F02 Comptes et authentification, Access token JWT et refresh token rotatif, MailPasswordResetNotifier, PasswordResetNotifier, Table users (+7 more)
+Cohesion: 0.24
+Nodes (9): MailPasswordResetNotifier, PasswordResetNotifier, Table users, Centre de notifications, Vérification de l'adresse e-mail, F12 Notifications essentielles, File mail Redis + BullMQ, SendGrid (ADR 0010) (+1 more)
 
 ### Community 164 - "CI : agent-review (2)"
 Cohesion: 0.20
@@ -887,11 +873,7 @@ Nodes (10): default, description, type, api, web, workflow_dispatch, default, de
 Cohesion: 0.20
 Nodes (10): env, API_SERVICE, DEPLOY_API, DEPLOY_WEB, MIGRATE_JOB, PROJECT_ID, REGION, REPOSITORY (+2 more)
 
-### Community 168 - "@nestjs/common"
-Cohesion: 0.09
-Nodes (8): PrismaService, DatabaseHealthController, DATABASE_UNAVAILABLE, DatabaseHealthService, serviceReturning(), ADR-0006, HealthController, checkAs()
-
-### Community 170 - "redact"
+### Community 168 - "redact"
 Cohesion: 0.60
 Nodes (3): toJson(), redact(), REDACTED
 
@@ -955,6 +937,10 @@ Nodes (8): with, bot-token, buttons, chat-id, fetch-depth, service_account, text
 Cohesion: 0.29
 Nodes (6): API AGENTS.md (NestJS 12 / Prisma 7 specifics), app.setup.ts common settings (error filter, ValidationPipe, OpenAPI), e2e_runtime role subject to RLS in e2e tests, NestJS 12 ESM-only (.js imports, import.meta.dirname), Prisma 7 prisma-client generator with @prisma/adapter-pg, Vitest and oxlint
 
+### Community 188 - "scripts"
+Cohesion: 0.40
+Nodes (5): scripts, build, dev, lint, start
+
 ### Community 189 - "Doc : chantiers-techniques"
 Cohesion: 0.29
 Nodes (7): Pooler de connexions (PgBouncer / Managed Connection Pooling), Chantiers techniques à venir, Haute disponibilité Cloud SQL REGIONAL, Restauration à un instant donné (PITR), T01 Base PostgreSQL robuste (HA, répliques), T02 Interrupteur Telegram (droits, /etat), telegram-bridge (bot Telegram)
@@ -991,10 +977,6 @@ Nodes (4): Developer subagent (sonnet, 50 turns), Write the test first (Vitest s
 Cohesion: 0.33
 Nodes (5): collection, compilerOptions, deleteOutDir, $schema, sourceRoot
 
-### Community 198 - "geocoding-config.ts"
-Cohesion: 0.50
-Nodes (3): GeocoderChoice, resolveGeocoder(), ADR-0009
-
 ### Community 200 - "CLAUDE.md (2)"
 Cohesion: 0.40
 Nodes (4): Cloud SQL PostgreSQL 16 + PostGIS (private network), IAM passwordless DB access, no DDL rights for API, my-api (NestJS API service), my-web-app (Next.js BFF service)
@@ -1010,6 +992,10 @@ Nodes (6): permissions, actions, contents, id-token, issues, pull-requests
 ### Community 203 - "api/package.json (3)"
 Cohesion: 0.40
 Nodes (5): allowScripts, argon2@0.45.2, prisma@7.10.1, @prisma/engines@7.10.1, @scarf/scarf
+
+### Community 205 - "quote.dto.ts"
+Cohesion: 0.08
+Nodes (18): AdminQuoteSettingsController, ChooseSlotDto, DiagnosisDto, LINE_KINDS, MAX_QUOTE_LINES, MAX_QUOTE_SLOTS, QUOTE_STATUSES, QuoteHistoryEntryDto (+10 more)
 
 ### Community 208 - "Doc : pages-communes (3)"
 Cohesion: 0.40
@@ -1034,23 +1020,23 @@ Nodes (4): permissions, contents, issues, pull-requests
   docs/web/pages-technicien.md · relation: references
 
 ## Knowledge Gaps
-- **303 isolated node(s):** `ADR-0013`, `ADR-0013`, `ADR-0013`, `ADR-0013`, `ADR-0013` (+298 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1938 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **35 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **318 isolated node(s):** `ADR-0013`, `ADR-0013`, `ADR-0013`, `ADR-0013`, `ADR-0013` (+313 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1995 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **31 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `goNext()` connect `restaurateur/signup-form.tsx` to `API : dispatch (3)`?**
-  _High betweenness centrality (0.213) - this node is a cross-community bridge._
+- **Why does `submit()` connect `toast` to `.revise`?**
+  _High betweenness centrality (0.222) - this node is a cross-community bridge._
 - **What connects `ADR-0013`, `ADR-0013`, `ADR-0013` to the rest of the system?**
-  _303 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `ApiException` be split into smaller, more focused modules?**
-  _Cohesion score 0.05971173644474949 - nodes in this community are weakly interconnected._
-- **Why does `CustomerSignupForm()` connect `restaurateur/signup-form.tsx` to `Web : pages publiques`?**
-  _High betweenness centrality (0.209) - this node is a cross-community bridge._
-- **Should `mfa.service.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.04479283314669653 - nodes in this community are weakly interconnected._
+  _318 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `@nestjs/common` be split into smaller, more focused modules?**
+  _Cohesion score 0.053838484546360914 - nodes in this community are weakly interconnected._
+- **Why does `toast()` connect `toast` to `requests-list.tsx`, `equipment-list.tsx`, `RequestForm`, `outbox.ts`, `equipment-outbox.ts`, `notifications-list.tsx`?**
+  _High betweenness centrality (0.156) - this node is a cross-community bridge._
+- **Should `mfa.controller.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.135632183908046 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
