@@ -1,6 +1,6 @@
 # F12 : Notifications essentielles (centre interne + e-mail)
 
-- **Statut** : faite (API ; écrans à faire). **Envoi réel des e-mails désactivé** en attendant le domaine : branche `claude/f12-sendgrid-domaine` (ADR 0010). `terraform apply` à faire avant le déploiement.
+- **Statut** : faite (API ; centre de notifications fait côté restaurateur, à reprendre côté technicien). **Envoi réel des e-mails désactivé** en attendant le domaine : branche `claude/f12-sendgrid-domaine` (ADR 0010). `terraform apply` à faire avant le déploiement.
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-03)
 - **Dépend de** : F02 (comptes), F10 (justificatifs des techniciens)
 - **Utilisée par / prévue pour** : F13 à F17 (notifier demandes, devis, interventions, paiements), F04 (e-mail d'invitation), F24 (modèles administrables)
@@ -42,7 +42,7 @@ Tables `notifications` et `email_verification_tokens`, fonction `app.technician_
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Centre de notifications (cloche + liste) | `/notifications` et cloche de l'en-tête (P13, `../web/pages-communes.md`) | à faire |
+| Centre de notifications (cloche + liste) | `/notifications` et cloche de l'en-tête (P13, `../web/pages-communes.md`) | faite côté restaurateur (quatre états, lecture hors ligne en file) ; technicien à faire |
 | Vérification de l'adresse | `/verify-email` (P06) et bandeau « Adresse e-mail non vérifiée » | faite (voir F02) |
 | Nouveau mot de passe | `/reset-password` (P05) | à faire |
 
