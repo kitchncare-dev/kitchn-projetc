@@ -1,6 +1,8 @@
 "use server";
 
-import { ApiUnavailableError, apiFetch, readApiError } from "@/lib/api/server";
+import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
+import { GENERIC, failureOf as failureFrom, idempotency } from "@/lib/customer/action-failure";
+import { libraryFor } from "@/lib/customer/libraries-server";
 import type { ActionFailure } from "@/lib/offline/outbox";
 import { getFreshAccessToken } from "@/lib/session/cookies";
 
@@ -13,25 +15,9 @@ import { getFreshAccessToken } from "@/lib/session/cookies";
 // Chaque création porte une clé Idempotency-Key fournie par le navigateur, la même à chaque nouvel essai : une
 // réponse perdue puis un nouvel essai renvoient l'objet déjà créé au lieu d'en créer un second (ADR 0013).
 
-const GENERIC = {
-  unavailable:
-    "Le service ne répond pas pour le moment. Réessayez dans quelques instants.",
-  sessionLost: "Votre session a expiré. Connectez-vous, puis réessayez.",
-} as const;
-
-/** Rangement créé pour un établissement qui n'en a pas encore (F08 : un équipement est dans une bibliothèque). */
-const DEFAULT_LIBRARY = "Cuisine";
-
 export type Urgency = "URGENT" | "NORMAL" | "SCHEDULED";
 
 type Failure = ActionFailure;
-
-const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{1,255}$/;
-
-/** En-tête Idempotency-Key, seulement si la clé reçue du navigateur est bien formée (sinon requête sans clé). */
-function idempotency(key: string | null | undefined): HeadersInit | undefined {
-  return key && IDEMPOTENCY_KEY.test(key) ? { "idempotency-key": key } : undefined;
-}
 
 /** Frais de déplacement estimés, en centimes ; `null` si l'API ne peut pas les calculer. */
 export async function estimateTravelFee(
@@ -102,64 +88,15 @@ function parisDateTime(local: string): string | null {
   return `${local}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
-/** Message d'erreur de l'API (en français), ou message générique ; `kind` guide la file des actions. */
-async function failureOf(response: Response): Promise<Failure> {
-  if (response.status === 401) return { ok: false, kind: "session", message: GENERIC.sessionLost };
-  if (response.status >= 500 || response.status === 429)
-    return { ok: false, kind: "unavailable", message: GENERIC.unavailable };
-  const error = await readApiError(response);
-  if (response.status === 403)
-    return {
-      ok: false,
-      kind: "rejected",
-      message:
-        "Votre rôle ne permet pas cette action. Demandez-la à un responsable de votre organisation.",
-    };
-  if (error.code === "idempotency_key_reused")
-    return {
-      ok: false,
-      kind: "conflict",
-      message:
-        "Cette demande a peut-être déjà été enregistrée. Consultez « Mes demandes » avant de la recréer.",
-    };
-  if (error.code === "idempotency_in_progress")
-    return {
-      ok: false,
-      kind: "unavailable",
-      message: "L'enregistrement précédent est encore en cours. Réessayez dans quelques secondes.",
-    };
-  const field = error.errors?.[0]?.field;
-  return {
-    ok: false,
-    kind: response.status === 409 ? "conflict" : "rejected",
-    message: error.detail ?? GENERIC.unavailable,
-    field,
-  };
-}
+/** Échec relayé à la file des actions ; une clé déjà utilisée renvoie vers « Mes demandes ». */
+const failureOf = (response: Response) =>
+  failureFrom(
+    response,
+    "Cette demande a peut-être déjà été enregistrée. Consultez « Mes demandes » avant de la recréer.",
+  );
 
 async function json<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
-}
-
-/** Bibliothèque où ranger un nouvel équipement : la première de l'établissement, créée si besoin. */
-async function libraryFor(
-  establishmentId: string,
-  accessToken: string,
-  key: string,
-): Promise<{ ok: true; id: string } | Failure> {
-  const path = `/v1/establishments/${encodeURIComponent(establishmentId)}/libraries`;
-  const list = await apiFetch(path, { accessToken });
-  if (!list.ok) return failureOf(list);
-  const libraries = await json<{ id: string }[]>(list);
-  if (libraries.length > 0) return { ok: true, id: libraries[0].id };
-  const created = await apiFetch(path, {
-    method: "POST",
-    accessToken,
-    headers: idempotency(`${key}:library:${establishmentId}`),
-    body: JSON.stringify({ name: DEFAULT_LIBRARY }),
-  });
-  if (!created.ok) return failureOf(created);
-  return { ok: true, id: (await json<{ id: string }>(created)).id };
 }
 
 /** Type du catalogue s'il n'exige aucune caractéristique ; sinon le nom saisi suffit (« Autre »). */

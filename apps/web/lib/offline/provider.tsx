@@ -123,7 +123,8 @@ export function OfflineProvider({ ownerId, children }: { ownerId: string; childr
       },
       onSucceeded: (item, handler) => {
         for (const key of handler.invalidates) void client.invalidateQueries({ queryKey: [key] });
-        toast({ title: handler.successMessage(item) });
+        const message = handler.successMessage(item);
+        if (message) toast({ title: message });
       },
       onFailed: (item) => {
         toast({
