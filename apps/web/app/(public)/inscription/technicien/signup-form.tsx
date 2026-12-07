@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 
 import { ConsentErrorContext } from "../_shared/consent-context";
-import { PASSWORD_MIN_LENGTH } from "../_shared/account";
+import { PASSWORD_MIN_LENGTH, type SignedInAccount } from "../_shared/account";
 import { PasswordToggle } from "@/components/ui/password-toggle";
 import { SignupSteps } from "../_shared/signup-steps";
 
@@ -64,10 +64,26 @@ type Errors = SignupState["fieldErrors"];
 const fieldsOfStep = (step: TechnicianStep) =>
   (Object.keys(STEP_OF_FIELD) as TechnicianField[]).filter((field) => STEP_OF_FIELD[field] === step);
 
-export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode }) {
-  const [state, formAction, pending] = useActionState(signupTechnician, initialState);
-  const [step, setStep] = useState<TechnicianStep>(1);
-  const [values, setValues] = useState<TechnicianValues>(emptyValues);
+/** `account` : personne déjà connectée (/bienvenue) ; le formulaire commence à l'entreprise. */
+export function TechnicianSignupForm({
+  legalConsent,
+  account,
+}: {
+  legalConsent: ReactNode;
+  account?: SignedInAccount;
+}) {
+  const [state, formAction, pending] = useActionState(
+    signupTechnician,
+    account
+      ? ({ ...initialState, step: 2, accountCreated: true, email: account.email } satisfies SignupState)
+      : initialState,
+  );
+  const [step, setStep] = useState<TechnicianStep>(account ? 2 : 1);
+  const [values, setValues] = useState<TechnicianValues>(
+    account
+      ? { ...emptyValues, first_name: account.first_name, last_name: account.last_name, email: account.email }
+      : emptyValues,
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [seenState, setSeenState] = useState(state);
@@ -343,7 +359,7 @@ export function TechnicianSignupForm({ legalConsent }: { legalConsent: ReactNode
         </FieldSet>
 
         <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
-          {step === 2 ? (
+          {step === 2 && !account ? (
             <Button
               type="button"
               variant="ghost"

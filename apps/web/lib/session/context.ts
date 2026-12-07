@@ -5,7 +5,8 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 
 import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
-import { REFRESH_COOKIE, readAccessToken } from "@/lib/session/cookies";
+import { ACTIVE_ORG_COOKIE, REFRESH_COOKIE, readAccessToken } from "@/lib/session/cookies";
+import { validActiveId } from "@/lib/session/spaces";
 
 // Contexte de session (docs/web/espaces.md) : lu une seule fois par requête, côté serveur uniquement.
 // En rendu serveur, les cookies ne peuvent pas être réécrits : le renouvellement de session est fait
@@ -34,6 +35,8 @@ export type SessionContext = {
   accessToken: string;
   me: Me;
   organizations: MyOrganization[];
+  /** Organisation choisie (cookie `kitchn_org`) si elle figure encore dans `organizations`, sinon `null`. */
+  activeOrganizationId: string | null;
 };
 
 /** `null` sans session valable ; lève ApiUnavailableError si l'API ne répond pas. */
@@ -58,6 +61,10 @@ export const getSessionContext = cache(
     const organizations = (
       (await organizationsResponse.json()) as { items: MyOrganization[] }
     ).items;
-    return { accessToken, me, organizations };
+    const activeOrganizationId = validActiveId(
+      organizations,
+      (await cookies()).get(ACTIVE_ORG_COOKIE)?.value,
+    );
+    return { accessToken, me, organizations, activeOrganizationId };
   },
 );

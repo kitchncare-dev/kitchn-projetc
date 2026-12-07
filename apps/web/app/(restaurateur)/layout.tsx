@@ -10,7 +10,7 @@ import type { UnreadCount } from "@/lib/customer/notifications";
 import { fetchUnreadCount } from "@/lib/customer/notifications-server";
 import { OfflineProvider } from "@/lib/offline/provider";
 import { getSessionContext } from "@/lib/session/context";
-import { customerOrganization } from "@/lib/session/organizations";
+import { CHOOSE_SPACE, WELCOME, spaceAccess } from "@/lib/session/spaces";
 
 // Espace restaurateur (docs/web/espaces.md, docs/web/pages-restaurateur.md). La session est renouvelée avant,
 // par proxy.ts ; ici, le contexte décide de l'accès.
@@ -29,8 +29,16 @@ async function unreadCount(accessToken: string): Promise<UnreadCount | null> {
 async function CustomerSpace({ children }: { children: ReactNode }) {
   const session = await getSessionContext();
   if (!session) redirect(`/connexion?suite=${encodeURIComponent(HOME)}`);
-  const organization = customerOrganization(session);
-  if (!organization) notFound();
+  const suite = `?suite=${encodeURIComponent(HOME)}`;
+  // Documents légaux à accepter : /bienvenue d'abord (docs/web/espaces.md).
+  if (session.me.pending_legal_document_ids.length > 0) redirect(`${WELCOME}${suite}`);
+  const access = spaceAccess(session.organizations, session.activeOrganizationId, "CUSTOMER");
+  if (access.kind === "choose") redirect(`${CHOOSE_SPACE}${suite}`);
+  if (access.kind === "none") {
+    if (session.organizations.length === 0) redirect(WELCOME);
+    notFound();
+  }
+  const { organization } = access;
 
   return (
     <OfflineProvider ownerId={session.me.id}>
@@ -43,6 +51,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         ownerId={session.me.id}
         unreadCount={await unreadCount(session.accessToken)}
         nav={<SpaceNav placement="top" />}
+        canSwitchSpace={session.organizations.length > 1}
       />
       <OfflineBanner />
       {session.me.email_verified ? null : (

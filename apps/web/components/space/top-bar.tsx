@@ -20,6 +20,7 @@ export function TopBar({
   actions,
   accountHref,
   notificationsHref,
+  canSwitchSpace = false,
 }: {
   firstName: string;
   lastName: string;
@@ -32,6 +33,8 @@ export function TopBar({
   actions?: ReactNode;
   accountHref?: string;
   notificationsHref?: string;
+  /** Plusieurs organisations : « Changer d'espace » dans le menu du profil. */
+  canSwitchSpace?: boolean;
 }) {
   return (
     <header className="border-b border-border">
@@ -49,6 +52,7 @@ export function TopBar({
             email={email}
             organization={organization}
             accountHref={accountHref}
+            canSwitchSpace={canSwitchSpace}
           />
         </div>
         {nav}

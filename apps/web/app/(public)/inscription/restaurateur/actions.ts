@@ -1,7 +1,7 @@
 "use server";
 
 import { ApiUnavailableError, apiFetch, readApiError, type ApiErrorBody } from "@/lib/api/server";
-import { readAccessToken, storeSessionTokens } from "@/lib/session/cookies";
+import { getFreshAccessToken, storeSessionTokens } from "@/lib/session/cookies";
 
 import { FIELD_MESSAGES, STEP_OF_FIELD, type SignupField, type SignupStep } from "./fields";
 
@@ -150,7 +150,7 @@ export async function signupCustomer(previous: SignupState, formData: FormData):
       accessToken = body.access_token;
       progress.accountCreated = true;
     } else {
-      accessToken = await readAccessToken();
+      accessToken = await getFreshAccessToken();
       if (!accessToken) return failure(progress, GENERIC.sessionLost, {}, 2);
     }
 
