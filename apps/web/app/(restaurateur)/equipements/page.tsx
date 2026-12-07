@@ -14,7 +14,7 @@ import { EquipmentList } from "./equipment-list";
 // R10 : mes équipements (docs/web/pages-restaurateur.md, F08). Premier affichage rendu ici, puis la liste vit
 // dans le cache client (ADR 0013) : lisible hors ligne. Archiver retire l'équipement de la liste tout de suite
 // (« Annuler » pendant quelques secondes) ; les archivés restent consultables et se restaurent.
-// La fiche d'un équipement (R12) viendra avec sa page : les lignes ne mènent encore nulle part.
+// Une ligne ouvre la fiche de l'équipement (R12).
 
 export const metadata: Metadata = { title: "Équipements" };
 

@@ -14,7 +14,7 @@ import {
 import { formatCents, type Quote } from "@/lib/quote";
 
 import { slotText } from "./slot-text";
-import { useOnlineAction } from "./use-online-action";
+import { useOnlineAction } from "@/lib/customer/use-online-action";
 
 // Choix du restaurateur sur le devis (R03, F15) : réparer maintenant, planifier, choisir un créneau, refuser,
 // rouvrir. Confirmé en ligne (ADR 0013) : chaque choix engage un prix et prévient le technicien. Les boutons

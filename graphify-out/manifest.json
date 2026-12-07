@@ -2148,9 +2148,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/equipements/page.tsx": {
-    "mtime": 1796645348.212759,
-    "seen": 1796646000.5355048,
-    "ast_hash": "bcdd92257f0b678d036a19ffa9c4ebde",
+    "mtime": 1796685082.8637714,
+    "seen": 1796685283.5705867,
+    "ast_hash": "ecabd459c9c335c46be79c5bb43e8d85",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/layout.tsx": {
@@ -2874,9 +2874,9 @@
     "semantic_hash": ""
   },
   "docs/web/pages-restaurateur.md": {
-    "mtime": 1796684865.8798103,
-    "seen": 1796684869.1084688,
-    "ast_hash": "efbad3298e426bd597b4f39c45811e92",
+    "mtime": 1796685280.1162348,
+    "seen": 1796685283.5741193,
+    "ast_hash": "8bbeee7a0920b5d2ea90cf532275dbaf",
     "semantic_hash": ""
   },
   "docs/web/pages-technicien.md": {
@@ -3054,9 +3054,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/equipements/equipment-list.tsx": {
-    "mtime": 1796646064.1476755,
-    "seen": 1796650374.7310479,
-    "ast_hash": "6dd92ee2cc87cb51ce4413fb7e7f1592",
+    "mtime": 1796685082.8634565,
+    "seen": 1796685283.570539,
+    "ast_hash": "8758514836570ac3f3693d5e0b57ebb2",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/equipements/nouveau/new-equipment-form.tsx": {
@@ -3468,39 +3468,33 @@
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/demandes/[id]/countdown.tsx": {
-    "mtime": 1796684385.3201513,
-    "seen": 1796684869.1051145,
+    "mtime": 1796684951.7285323,
+    "seen": 1796685283.570414,
     "ast_hash": "dea1ab35334f08b3bb50f1b844a5052a",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/demandes/[id]/page.tsx": {
-    "mtime": 1796684808.825062,
-    "seen": 1796684869.1051164,
+    "mtime": 1796684951.7291625,
+    "seen": 1796685283.570418,
     "ast_hash": "09d6cf17cd840e5ea945410bd2f82fb5",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/demandes/[id]/quote-decision.tsx": {
-    "mtime": 1796684808.8253577,
-    "seen": 1796684869.105118,
-    "ast_hash": "c95d3b741eca2557865b3265c41629e7",
+    "mtime": 1796684951.7295892,
+    "seen": 1796685283.5704203,
+    "ast_hash": "1f4ef85ced890e6aafd51a347a996a13",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/demandes/[id]/request-decisions.tsx": {
-    "mtime": 1796684617.2743466,
-    "seen": 1796684869.1051188,
-    "ast_hash": "1ae817693330862797c922bf3db7b6ba",
+    "mtime": 1796684951.7298608,
+    "seen": 1796685283.5704222,
+    "ast_hash": "134e64b110ca1f9a9b20ece8cba2e2e2",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/demandes/[id]/slot-text.ts": {
     "mtime": 1796684425.3307853,
     "seen": 1796684869.1051202,
     "ast_hash": "8b6cd0b8fa7059933498a7ae072595f1",
-    "semantic_hash": ""
-  },
-  "apps/web/app/(restaurateur)/demandes/[id]/use-online-action.ts": {
-    "mtime": 1796684385.3180678,
-    "seen": 1796684869.1051214,
-    "ast_hash": "1aebf0fe7664d78bc81a48dd0c3e2ded",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/error.tsx": {
@@ -3537,6 +3531,78 @@
     "mtime": 1796684292.4360068,
     "seen": 1796684869.107084,
     "ast_hash": "d44be2be50cb4173baf00599956ad3c9",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/equipements/[id]/documents-section.tsx": {
+    "mtime": 1796685226.9928174,
+    "seen": 1796685283.5705328,
+    "ast_hash": "cd8892c7c1c050a757b69bd8c26a6c1b",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/equipements/[id]/edit-form.tsx": {
+    "mtime": 1796685021.704685,
+    "seen": 1796685283.5705342,
+    "ast_hash": "20bd3e51176799de7807a64decc0a4f7",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/equipements/[id]/equipment-actions.tsx": {
+    "mtime": 1796684982.781339,
+    "seen": 1796685283.5705352,
+    "ast_hash": "754a2f37699cae24a72456d5322b777a",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/equipements/[id]/history-section.tsx": {
+    "mtime": 1796685021.7076051,
+    "seen": 1796685283.570536,
+    "ast_hash": "ec021eb5762d5505457a48e3596aac72",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/equipements/[id]/page.tsx": {
+    "mtime": 1796685226.9931843,
+    "seen": 1796685283.5705373,
+    "ast_hash": "a19989850343c10fb19f19ce970cb7f2",
+    "semantic_hash": ""
+  },
+  "apps/web/app/bff/equipements/[id]/documents/[documentId]/route.ts": {
+    "mtime": 1796684951.7227437,
+    "seen": 1796685283.570759,
+    "ast_hash": "4a7b975084a600c2d7ca390c57bc6889",
+    "semantic_hash": ""
+  },
+  "apps/web/components/customer/action-notes.tsx": {
+    "mtime": 1796684977.8035161,
+    "seen": 1796685283.5714998,
+    "ast_hash": "1f0ba26967dbe5ccdc68d0355b816bad",
+    "semantic_hash": ""
+  },
+  "apps/web/components/customer/select-field.tsx": {
+    "mtime": 1796684977.8020895,
+    "seen": 1796685283.5715225,
+    "ast_hash": "bb31934771435198fb8bd639a8e717c4",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/equipment-detail-actions.ts": {
+    "mtime": 1796684944.8760533,
+    "seen": 1796685283.5721924,
+    "ast_hash": "79dd90cc7c8769fb17a648c008b1cbe1",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/equipment-detail-server.ts": {
+    "mtime": 1796684927.2766933,
+    "seen": 1796685283.572194,
+    "ast_hash": "0c69e16d267e89a6d6f1cc483a554d71",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/equipment-detail.ts": {
+    "mtime": 1796684927.274999,
+    "seen": 1796685283.5721955,
+    "ast_hash": "49c652abb8a530852398326bc03d8081",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/use-online-action.ts": {
+    "mtime": 1796684385.3180678,
+    "seen": 1796685283.5724819,
+    "ast_hash": "1aebf0fe7664d78bc81a48dd0c3e2ded",
     "semantic_hash": ""
   },
   "apps/api/package-lock.json": {

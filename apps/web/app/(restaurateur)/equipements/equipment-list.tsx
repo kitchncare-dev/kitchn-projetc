@@ -311,7 +311,13 @@ function EquipmentRow({
   const place = showPlace ? `${item.establishment.name} · ${item.library.name}` : item.library.name;
   return (
     <li className="flex items-start justify-between gap-3 py-4">
-      <div className={cn("min-w-0", archived && "text-muted-foreground")}>
+      <Link
+        href={`/equipements/${encodeURIComponent(item.id)}`}
+        className={cn(
+          "-my-2 min-w-0 flex-1 rounded-md py-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          archived && "text-muted-foreground",
+        )}
+      >
         <p className="font-medium break-words">{item.display_name}</p>
         <p className="text-sm text-muted-foreground">
           {THERMAL_LABEL[item.thermal_class]}
@@ -321,7 +327,7 @@ function EquipmentRow({
           {place}
           {archived ? " · Archivé" : ""}
         </p>
-      </div>
+      </Link>
       {onArchive ? (
         <Button
           variant="ghost"

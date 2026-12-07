@@ -1,7 +1,7 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande) et R12 (fiche d'un équipement) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Navigation de l'espace (faite)
@@ -102,7 +102,8 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
   - **Restaurer** (vue des archivés, `restore`) : même fonctionnement, « Annuler » archive à nouveau.
   - Après un ajout : `?ajoutes=n` affiche « Équipement ajouté » ou « n équipements ajoutés ».
 - **Hors ligne** (ADR 0013) : premier affichage rendu par le serveur, puis liste dans le cache client (`GET /bff/equipements`, clé `equipment`) ; une recherche jamais faite cherche dans la première page gardée sur l'appareil (nom, marque, modèle, n° de série). Archiver, restaurer et ajouter sont des actions **en file** ; les ajouts en attente apparaissent en tête, « En attente d'envoi ».
-- **Non fait** : le clic sur une ligne (R12 n'existe pas encore) ; filtres catégorie, type, marque, classe, garantie ; actions groupées.
+- Une ligne ouvre la fiche (R12) ; le bouton Archiver / Restaurer reste à part.
+- **Non fait** : filtres catégorie, type, marque, classe, garantie ; actions groupées.
 - **Données** : `GET /v1/organizations/{org}/equipment` (recherche `q`, filtres : établissement, bibliothèque, catégorie, type, marque, classe chaud / froid, garantie, archivés), `GET /v1/organizations/{org}/libraries`.
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -110,7 +111,7 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
 | Ajouter un équipement | permission `equipment.manage` | lien (avec la bibliothèque filtrée) | `/equipements/nouveau` |
 | Archiver (par ligne) | `archive` | en file : `POST /v1/equipment/{id}/archive` | ligne retirée, toast « Annuler » |
 | Restaurer (par ligne, archivés) | `restore` | en file : `POST /v1/equipment/{id}/restore` | ligne active, toast « Annuler » |
-| (clic sur une ligne) | R12 faite | lien | `/equipements/{id}` |
+| (clic sur une ligne) | toujours | lien | `/equipements/{id}` |
 
 ### R11 `/equipements/nouveau` : ajout (F07, F08)
 - **Statut** : faite (`apps/web/app/(restaurateur)/equipements/nouveau/`), permission `equipment.manage`. Le plus de choix possible préremplis :
@@ -121,7 +122,7 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
   - **« Plus de détails »** (replié) : marque (suggestions `GET /bff/catalogue/marques`, en ligne seulement ; sinon marque saisie librement), modèle, n° de série (quantité 1), emplacement, nom.
 - Les refus de l'API s'affichent sous le champ concerné (caractéristiques comprises).
 - **Hors ligne ou service indisponible** : l'ajout est mis en file avec sa clé `Idempotency-Key` et envoyé au retour du réseau ; hors ligne, le formulaire est vidé pour ajouter le suivant (« En attente d'envoi : … »), car la liste n'est pas garantie lisible hors ligne par une navigation interne. Un type dont les caractéristiques ne sont pas connues sur l'appareil ne peut pas être ajouté hors ligne (message sous le type).
-- **Écart** : un ajout simple revient à `/equipements` (et non à la fiche, R12 n'existe pas encore).
+- **Écart** : un ajout simple revient à `/equipements` et non à la fiche : hors ligne, l'équipement n'a pas encore d'identifiant.
 - **Données** : bibliothèques (`GET /v1/organizations/{org}/libraries`), établissements, catalogue (`GET /v1/catalog/equipment-types`, `GET /v1/catalog/equipment-types/{id}` pour les caractéristiques, `GET /v1/catalog/brands` pour les suggestions de marque).
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -131,6 +132,14 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
 | Annuler | toujours | lien | `/equipements` |
 
 ### R12 `/equipements/{id}` : fiche d'un équipement (F08, F09)
+- **Statut** : faite (`apps/web/app/(restaurateur)/equipements/[id]/`, actions `lib/customer/equipment-detail-actions.ts`), permission `equipment.read` (sinon « Page introuvable »).
+  - **En-tête** : nom, établissement · bibliothèque · Chaud / Froid, « Archivé » ; « Demander une intervention » en bouton principal ; « Déplacer » (choix de la bibliothèque, préfixée de l'établissement s'il y en a plusieurs) et « Archiver » (confirmation).
+  - **Onglets par adresse** (`?onglet=documents|historique|journal`, « Infos » par défaut) : chaque onglet ne lit que ses données. Infos : lignes non vides seulement (type, marque, modèle, n° de série, emplacement, achat, garantie, puissance, caractéristiques avec leur libellé du catalogue), description ; « Modifier » ouvre nom, modèle, n° de série, emplacement, description, enregistrés avec la `version` lue (fiche changée entre-temps : 409, page relue, « Refaites la modification »).
+  - **Documents** : titre ou nom du fichier, type, date ; « Retirer » ; ajout d'un fichier à la fois (type obligatoire, titre facultatif, clé `Idempotency-Key`), bouton « Choisir un fichier » en français (champ natif masqué). Téléchargement par `GET /bff/equipements/{id}/documents/{documentId}` (redirection vers le lien temporaire).
+  - **Historique** : frise du plus récent au plus ancien, « Vérifié » pour les entrées de la plateforme ; déclarer (type, date facultative, description) ; « Retirer » avec motif obligatoire, l'entrée reste barrée avec son motif.
+  - **Journal** : événements de l'API (ajouté, modifié, déplacé, archivé…), date et heure.
+  - **Hors ligne** (ADR 0013) : archiver et restaurer partent dans la file des équipements (comme R10), retour à la liste ; **écart** : modifier, déplacer, documents et historique se font en ligne seulement (boutons inactifs, « Connexion nécessaire pour … »), et la fiche n'est pas gardée dans le cache client.
+  - **Non fait** : modification de la marque, du type, de l'achat et de la garantie (formulaire de R11 à réutiliser).
 - **Données** : `GET /v1/equipment/{id}` (avec `allowed_actions`), `GET /v1/equipment/{id}/documents`, `GET /v1/equipment/{id}/history` (avec `allowed_actions` par entrée), `GET /v1/equipment/{id}/events`.
 - **Onglets** : informations, photos et documents, historique technique, journal (déplacements, archivage).
 
