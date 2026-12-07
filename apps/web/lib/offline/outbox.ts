@@ -15,6 +15,8 @@ export type ActionFailure = {
   ok: false;
   message: string;
   field?: string;
+  /** Tous les champs refusés (champ de l'API → message), pour les afficher en même temps. */
+  fields?: Record<string, string>;
   /** session : se reconnecter ; unavailable : réessayer plus tard ; conflict / rejected : à voir par la personne. */
   kind: "session" | "unavailable" | "conflict" | "rejected";
 };
@@ -48,8 +50,8 @@ export type OutboxHandler = {
   run: (context: OutboxContext) => Promise<{ ok: true } | ActionFailure>;
   /** Après un envoi réussi : début des clés du cache à relire (lectures devenues obsolètes). */
   invalidates: string[];
-  /** Message de confirmation après l'envoi. */
-  successMessage: (item: OutboxItem) => string;
+  /** Message de confirmation après l'envoi ; `null` : action discrète, sans notification (lecture…). */
+  successMessage: (item: OutboxItem) => string | null;
 };
 
 const handlers = new Map<string, OutboxHandler>();

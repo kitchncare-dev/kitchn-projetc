@@ -6,7 +6,8 @@ import { OfflineBanner } from "@/components/offline/offline-banner";
 import { ServiceWorker } from "@/components/offline/service-worker";
 import { TopBar } from "@/components/customer/top-bar";
 import { EmailVerificationBanner } from "@/components/site/email-verification-banner";
-import { apiFetch } from "@/lib/api/server";
+import type { UnreadCount } from "@/lib/customer/notifications";
+import { fetchUnreadCount } from "@/lib/customer/notifications-server";
 import { OfflineProvider } from "@/lib/offline/provider";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
@@ -17,13 +18,9 @@ import { customerOrganization } from "@/lib/session/organizations";
 const HOME = "/accueil";
 
 /** Pastille de la cloche ; `null` si l'API ne répond pas (la page reste utilisable). */
-async function unreadCount(accessToken: string): Promise<number | null> {
+async function unreadCount(accessToken: string): Promise<UnreadCount | null> {
   try {
-    const response = await apiFetch("/v1/me/notifications/unread-count", {
-      accessToken,
-    });
-    if (!response.ok) return null;
-    return ((await response.json()) as { unread_count: number }).unread_count;
+    return await fetchUnreadCount(accessToken);
   } catch {
     return null;
   }
@@ -43,6 +40,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         lastName={session.me.last_name}
         email={session.me.email}
         organization={organization.trade_name ?? organization.legal_name}
+        ownerId={session.me.id}
         unreadCount={await unreadCount(session.accessToken)}
       />
       <OfflineBanner />
