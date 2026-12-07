@@ -14,7 +14,7 @@ Tant que le dossier n'est pas **accepté**, seules les pages T01 à T05 sont ouv
 ## Inscription et dossier
 
 ### T01 `/technicien/inscription` : devenir technicien (F10)
-Pour un compte **existant** sans profil technicien (lien depuis `/bienvenue`). Un nouveau visiteur passe par `/inscription/technicien` (P03, **faite**), qui crée le compte, le profil et dépose les premiers justificatifs.
+Pour un compte **existant** sans profil technicien. **Remplacée** par `/bienvenue/technicien` (P10, faite le 2026-12-07) : l'espace technicien demande déjà une organisation technicienne, cette adresse ne peut donc pas l'accueillir. Un nouveau visiteur passe par `/inscription/technicien` (P03, **faite**), qui crée le compte, le profil et dépose les premiers justificatifs.
 - **Champs** : raison sociale, SIRET (14 chiffres), adresse, téléphone et présentation facultatifs.
 
 | Bouton | Affiché si | Action | Ensuite |

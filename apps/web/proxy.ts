@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ApiUnavailableError } from "@/lib/api/server";
 import {
   ACCESS_COOKIE,
+  ACTIVE_ORG_COOKIE,
   REFRESH_COOKIE,
   requestNewTokens,
   sessionCookies,
@@ -12,7 +13,8 @@ import { spaceHome } from "@/lib/session/space-home";
 // Avant le rendu des pages concernées (docs/web/espaces.md) :
 // 1. renouvelle la session si le jeton d'accès (10 min) a expiré mais pas le refresh token. Les pages ne
 //    peuvent pas réécrire les cookies : c'est fait ici, sur la requête transmise et sur la réponse ;
-// 2. « / » : une personne connectée va dans son espace ; sans session, l'accueil public (statique) ;
+// 2. « / » : une personne connectée va dans son espace (organisation active), au choix d'un espace ou à
+//    /bienvenue ; sans session, l'accueil public (statique) ;
 // 3. espaces : sans session, `/connexion?suite=…`.
 // Pas sur les préchargements de liens : un même refresh token présenté deux fois révoque la session (API).
 
@@ -44,6 +46,7 @@ export async function proxy(request: NextRequest) {
       const response = isHome ? NextResponse.next() : toLogin();
       response.cookies.delete(ACCESS_COOKIE);
       response.cookies.delete(REFRESH_COOKIE);
+      response.cookies.delete(ACTIVE_ORG_COOKIE);
       return response;
     }
     accessToken = renewed.accessToken;
@@ -53,7 +56,7 @@ export async function proxy(request: NextRequest) {
 
   let response: NextResponse;
   if (isHome) {
-    const home = accessToken ? await spaceHome(accessToken) : null;
+    const home = accessToken ? await spaceHome(accessToken, request.cookies.get(ACTIVE_ORG_COOKIE)?.value) : null;
     response = home
       ? NextResponse.redirect(new URL(home, request.url))
       : NextResponse.next();
@@ -114,6 +117,20 @@ export const config = {
     },
     {
       source: "/technicien/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/bienvenue/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
+      source: "/choisir-un-espace",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

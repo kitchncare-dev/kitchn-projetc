@@ -41,3 +41,6 @@ export const accountValidators = {
   password: (v: string) =>
     v.length >= PASSWORD_MIN_LENGTH && v.length <= PASSWORD_MAX_LENGTH ? null : ACCOUNT_MESSAGES.password,
 };
+
+/** Compte déjà connecté (premiers pas, /bienvenue) : le formulaire commence à l'étape de l'entreprise. */
+export type SignedInAccount = { first_name: string; last_name: string; email: string };

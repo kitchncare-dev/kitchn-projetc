@@ -1,10 +1,11 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { ApiUnavailableError, apiFetch, readApiError } from "@/lib/api/server";
 import { safeNextPath } from "@/lib/safe-redirect";
-import { storeSessionTokens } from "@/lib/session/cookies";
+import { ACTIVE_ORG_COOKIE, storeSessionTokens } from "@/lib/session/cookies";
 import { spaceHome } from "@/lib/session/space-home";
 
 export type LoginState = {
@@ -77,5 +78,6 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   });
 
   // Sans adresse de retour : accueil de l'espace (docs/web/espaces.md), ou accueil du site.
-  redirect(next === "/" ? ((await spaceHome(body.access_token)) ?? "/") : next);
+  const activeCookie = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value;
+  redirect(next === "/" ? ((await spaceHome(body.access_token, activeCookie)) ?? "/") : next);
 }

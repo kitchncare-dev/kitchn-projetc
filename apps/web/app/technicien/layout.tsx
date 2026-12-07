@@ -11,7 +11,8 @@ import type { UnreadCount } from "@/lib/customer/notifications";
 import { fetchUnreadCount } from "@/lib/customer/notifications-server";
 import { OfflineProvider } from "@/lib/offline/provider";
 import { getSessionContext } from "@/lib/session/context";
-import { getCoverage, getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
+import { CHOOSE_SPACE, WELCOME, spaceAccess } from "@/lib/session/spaces";
+import { getCoverage, getOnlineStatus } from "@/lib/technician/context";
 
 // Espace technicien (docs/web/espaces.md, docs/web/pages-technicien.md). La session est renouvelée avant,
 // par proxy.ts ; ici, le contexte décide de l'accès. L'interrupteur « En ligne » n'apparaît qu'une fois le
@@ -28,13 +29,20 @@ async function unreadCount(accessToken: string): Promise<UnreadCount | null> {
 }
 
 async function TechnicianSpace({ children }: { children: ReactNode }) {
-  const context = await getTechnicianContext();
-  if (!context) {
-    // Sans session : connexion ; avec une session sans organisation technicienne : page introuvable.
-    if (!(await getSessionContext())) redirect(`/connexion?suite=${encodeURIComponent(HOME)}`);
+  const session = await getSessionContext();
+  if (!session) redirect(`/connexion?suite=${encodeURIComponent(HOME)}`);
+  const suite = `?suite=${encodeURIComponent(HOME)}`;
+  // Documents légaux à accepter : /bienvenue d'abord (docs/web/espaces.md).
+  if (session.me.pending_legal_document_ids.length > 0) redirect(`${WELCOME}${suite}`);
+  // Même règle que getTechnicianContext, utilisé par les pages : organisation active, ou seule technicienne.
+  const access = spaceAccess(session.organizations, session.activeOrganizationId, "TECHNICIAN");
+  if (access.kind === "choose") redirect(`${CHOOSE_SPACE}${suite}`);
+  if (access.kind === "none") {
+    // Sans organisation : premiers pas ; avec une organisation cliente seulement : page introuvable.
+    if (session.organizations.length === 0) redirect(WELCOME);
     notFound();
   }
-  const { session, organization } = context;
+  const { organization } = access;
   const [coverage, online, unread] = await Promise.all([
     getCoverage(session.accessToken),
     getOnlineStatus(session.accessToken),
@@ -54,6 +62,7 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
         unreadCount={unread}
         nav={<SpaceNav space="technician" placement="top" />}
         actions={canOperate && online ? <OnlineToggle initial={online.online} /> : null}
+        canSwitchSpace={session.organizations.length > 1}
         accountHref="/technicien/profil"
         notificationsHref="/technicien/notifications"
       />

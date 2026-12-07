@@ -9,6 +9,8 @@ import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
 
 export const ACCESS_COOKIE = "kitchn_access";
 export const REFRESH_COOKIE = "kitchn_refresh";
+/** Organisation active (docs/web/espaces.md) : un identifiant, revérifié à chaque requête contre `GET /v1/me/organizations`. */
+export const ACTIVE_ORG_COOKIE = "kitchn_org";
 
 /** Durée de vie absolue d'une session côté API (ADR 0004). */
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
@@ -49,11 +51,21 @@ export function sessionCookies({
   ] as const;
 }
 
+/** Cookie de l'organisation active ; posé seulement par une action serveur (« Ouvrir », « Rejoindre »). */
+export async function storeActiveOrganization(organizationId: string) {
+  (await cookies()).set(ACTIVE_ORG_COOKIE, organizationId, {
+    ...COOKIE_BASE,
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  });
+}
+
 /** Ferme la session côté navigateur (déconnexion, session refusée par l'API). Action serveur uniquement. */
 export async function clearSessionCookies() {
   const store = await cookies();
   store.delete(ACCESS_COOKIE);
   store.delete(REFRESH_COOKIE);
+  // La personne suivante sur cet appareil ne doit pas hériter de l'espace choisi.
+  store.delete(ACTIVE_ORG_COOKIE);
 }
 
 /**

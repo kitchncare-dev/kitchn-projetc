@@ -1,14 +1,16 @@
 import "server-only";
 
 import type { MyOrganization, SessionContext } from "@/lib/session/context";
+import { spaceAccess } from "@/lib/session/spaces";
 
 /**
- * Organisation cliente sur laquelle travaille l'espace restaurateur.
- * shortcut: l'organisation active (cookie `kitchn_org`, page /choisir-un-espace, docs/web/espaces.md) n'est pas
- * encore codée : la première organisation cliente est prise.
+ * Organisation cliente sur laquelle travaille l'espace restaurateur : l'organisation active si elle est cliente,
+ * sinon la seule organisation cliente. `undefined` s'il n'y en a pas, ou s'il y en a plusieurs sans choix
+ * (le layout de l'espace renvoie alors à /choisir-un-espace).
  */
 export function customerOrganization(
   session: SessionContext,
 ): MyOrganization | undefined {
-  return session.organizations.find((item) => item.type === "CUSTOMER");
+  const access = spaceAccess(session.organizations, session.activeOrganizationId, "CUSTOMER");
+  return access.kind === "ok" ? access.organization : undefined;
 }
