@@ -1,11 +1,11 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05). R10 `/equipements`, P12 `/compte` et P13 `/notifications` affichent pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : les liens existent déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Navigation de l'espace (faite)
-- **En haut** : à gauche, le profil (initiales, organisation, nom ; menu avec l'adresse e-mail, « Mon compte » et « Se déconnecter », fermé par Échap ou clic en dehors) ; à droite, la cloche vers `/notifications` avec le nombre de non-lues (`GET /v1/me/notifications/unread-count`, absent si l'API ne répond pas).
+- **En haut** : à gauche, le profil (initiales, organisation, nom ; menu avec l'adresse e-mail, « Mon compte » et « Se déconnecter », fermé par Échap ou clic en dehors) ; à droite, la cloche vers `/notifications` avec le nombre de non-lues (composant client `components/customer/notification-bell.tsx`, relu toutes les minutes par `GET /bff/notifications/non-lues` et baissé dès qu'une notification est lue, même hors ligne) (`GET /v1/me/notifications/unread-count`, absent si l'API ne répond pas).
 - **En bas sur téléphone** (dans l'en-tête à partir de `md`) : Accueil, Demandes, Équipements ; la rubrique ouverte est marquée (`aria-current`).
 - Code : `app/(restaurateur)/layout.tsx`, `components/customer/`.
 
@@ -88,21 +88,40 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
 ## Équipements
 
 ### R10 `/equipements` : parc d'équipements (F08)
+- **Statut** : faite (`apps/web/app/(restaurateur)/equipements/`, actions `lib/customer/equipment-actions.ts`), permission `equipment.read` (sinon une phrase explique qu'il faut demander ce droit).
+  - **Filtres** : bibliothèque (`?bibliotheque=`, boutons affichés s'il y en a plusieurs, préfixés de l'établissement s'il y en a plusieurs), « Afficher les archivés » (`?archives=1`, API `include_archived`), recherche à la saisie (300 ms, API `q`). 50 équipements par page, du plus récent au plus ancien.
+  - **Ligne** : nom, Chaud / Froid, marque, modèle, emplacement, bibliothèque ; « Archivé » dans la vue des archivés.
+  - **Archiver** (`allowed_actions` contient `archive` et permission `equipment.manage`) : sans confirmation, la ligne disparaît tout de suite et un toast propose « Annuler » pendant 10 s (retiré de la file s'il n'est pas parti, sinon restauration mise en file). Un équipement déjà archivé côté serveur compte comme un succès. La confirmation reste prévue sur la fiche (R12).
+  - **Restaurer** (vue des archivés, `restore`) : même fonctionnement, « Annuler » archive à nouveau.
+  - Après un ajout : `?ajoutes=n` affiche « Équipement ajouté » ou « n équipements ajoutés ».
+- **Hors ligne** (ADR 0013) : premier affichage rendu par le serveur, puis liste dans le cache client (`GET /bff/equipements`, clé `equipment`) ; une recherche jamais faite cherche dans la première page gardée sur l'appareil (nom, marque, modèle, n° de série). Archiver, restaurer et ajouter sont des actions **en file** ; les ajouts en attente apparaissent en tête, « En attente d'envoi ».
+- **Non fait** : le clic sur une ligne (R12 n'existe pas encore) ; filtres catégorie, type, marque, classe, garantie ; actions groupées.
 - **Données** : `GET /v1/organizations/{org}/equipment` (recherche `q`, filtres : établissement, bibliothèque, catégorie, type, marque, classe chaud / froid, garantie, archivés), `GET /v1/organizations/{org}/libraries`.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Ajouter un équipement | permission `equipment.manage` | lien | `/equipements/nouveau` |
-| (clic sur une ligne) | toujours | lien | `/equipements/{id}` |
+| Ajouter un équipement | permission `equipment.manage` | lien (avec la bibliothèque filtrée) | `/equipements/nouveau` |
+| Archiver (par ligne) | `archive` | en file : `POST /v1/equipment/{id}/archive` | ligne retirée, toast « Annuler » |
+| Restaurer (par ligne, archivés) | `restore` | en file : `POST /v1/equipment/{id}/restore` | ligne active, toast « Annuler » |
+| (clic sur une ligne) | R12 faite | lien | `/equipements/{id}` |
 
 ### R11 `/equipements/nouveau` : ajout (F07, F08)
-- **Données** : bibliothèques (`GET /v1/establishments/{id}/libraries`), catalogue (`GET /v1/catalog/categories`, `GET /v1/catalog/equipment-types`, `GET /v1/catalog/equipment-types/{id}` pour les caractéristiques, `GET /v1/catalog/brands` pour les suggestions de marque).
-- **Champs** : bibliothèque, type (ou « Autre »), marque, modèle, numéro de série, caractéristiques du type, quantité.
+- **Statut** : faite (`apps/web/app/(restaurateur)/equipements/nouveau/`), permission `equipment.manage`. Le plus de choix possible préremplis :
+  - **établissement et bibliothèque** : masqués s'il n'y en a qu'un ; bibliothèque de `?bibliotheque=`, sinon la première. Un établissement sans bibliothèque en reçoit une, « Cuisine » (droit `library.manage` ; sans ce droit, l'ajout est bloqué avec une explication) ;
+  - **type** : suggestions du catalogue à la saisie (un nom identique à un type du catalogue le choisit) ; sinon type saisi librement avec Chaud / Froid ;
+  - **caractéristiques** du type (`GET /bff/catalogue/types/{id}`, gardées dans le cache client) : les obligatoires sous le type, les facultatives dans « Plus de détails » ; texte, nombre, oui / non ou liste selon le type ;
+  - **quantité** de 1 à 20 (bouton « Ajouter (n) ») : appareils identiques, sans numéro de série (à compléter ensuite sur chaque fiche) ;
+  - **« Plus de détails »** (replié) : marque (suggestions `GET /bff/catalogue/marques`, en ligne seulement ; sinon marque saisie librement), modèle, n° de série (quantité 1), emplacement, nom.
+- Les refus de l'API s'affichent sous le champ concerné (caractéristiques comprises).
+- **Hors ligne ou service indisponible** : l'ajout est mis en file avec sa clé `Idempotency-Key` et envoyé au retour du réseau ; hors ligne, le formulaire est vidé pour ajouter le suivant (« En attente d'envoi : … »), car la liste n'est pas garantie lisible hors ligne par une navigation interne. Un type dont les caractéristiques ne sont pas connues sur l'appareil ne peut pas être ajouté hors ligne (message sous le type).
+- **Écart** : un ajout simple revient à `/equipements` (et non à la fiche, R12 n'existe pas encore).
+- **Données** : bibliothèques (`GET /v1/organizations/{org}/libraries`), établissements, catalogue (`GET /v1/catalog/equipment-types`, `GET /v1/catalog/equipment-types/{id}` pour les caractéristiques, `GET /v1/catalog/brands` pour les suggestions de marque).
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Ajouter | quantité 1 | `POST /v1/libraries/{id}/equipment` | `/equipements/{id}` |
-| Ajouter (n équipements) | quantité > 1 | `POST /v1/libraries/{id}/equipment/batch` | `/equipements` filtré sur la bibliothèque |
+| Ajouter | quantité 1 | `POST /v1/libraries/{id}/equipment` (en file hors ligne) | `/equipements?ajoutes=1` |
+| Ajouter (n) | quantité > 1 | `POST /v1/libraries/{id}/equipment/batch` (en file hors ligne) | `/equipements` filtré sur la bibliothèque |
+| Annuler | toujours | lien | `/equipements` |
 
 ### R12 `/equipements/{id}` : fiche d'un équipement (F08, F09)
 - **Données** : `GET /v1/equipment/{id}` (avec `allowed_actions`), `GET /v1/equipment/{id}/documents`, `GET /v1/equipment/{id}/history` (avec `allowed_actions` par entrée), `GET /v1/equipment/{id}/events`.

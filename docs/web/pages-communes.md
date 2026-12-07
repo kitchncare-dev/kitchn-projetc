@@ -160,13 +160,14 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 | Se déconnecter | toujours (aussi dans le menu du compte) | `POST /v1/auth/logout`, cookies effacés | `/connexion` |
 
 ### P13 `/notifications` : centre de notifications (F12)
-- **Données** : `GET /v1/me/notifications` (paginé), compteur `GET /v1/me/notifications/unread-count` dans la cloche de l'en-tête (toutes les pages connectées).
-- **Espaces** : `/notifications` (restaurateur) et `/technicien/notifications` (technicien) partagent la même liste (`components/notifications/`) ; la cloche de chaque espace mène à la sienne. Les lectures `/bff/notifications` ne dépendent que de la session (pas d'organisation cliente exigée).
-- Chaque notification porte un `link` : le clic ouvre la page (`/demandes/{id}`, `/technicien/propositions/{id}`, `/technicien/affectations/{id}`) et la marque lue.
+- **Statut** : faite pour l'espace restaurateur (`apps/web/app/(restaurateur)/notifications/`, 2026-12-07) ; à reprendre dans l'espace technicien.
+- **Données** : `GET /v1/me/notifications` (paginé, 20 par page ; filtre « Non lues » `?non-lues=1`, API `unread_only`), compteur `GET /v1/me/notifications/unread-count` dans la cloche de l'en-tête (toutes les pages connectées).
+- Chaque notification porte un `link` : le clic ouvre la page (`/demandes/{id}`, `/technicien/propositions/{id}`, `/technicien/affectations/{id}`) et la marque lue. Seul un lien interne (commençant par `/`) est suivi ; une notification sans lien se marque lue au clic, sans changer de page.
+- **Hors ligne** (ADR 0013) : liste dans le cache client (`GET /bff/notifications`, compteur `GET /bff/notifications/non-lues`) ; marquer comme lu est une action **en file**, discrète (sans toast) : la notification et la cloche changent tout de suite et l'envoi part au retour du réseau, sans retenir la navigation.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| (clic sur une notification) | toujours | `POST /v1/me/notifications/{id}/read` | page du lien |
-| Tout marquer comme lu | notifications non lues | `POST /v1/me/notifications/read-all` | compteur à zéro |
+| (clic sur une notification) | toujours | en file : `POST /v1/me/notifications/{id}/read` | page du lien |
+| Tout marquer comme lu | notifications non lues | en file : `POST /v1/me/notifications/read-all` | compteur à zéro, toast de confirmation |
 
 Prévu : préférences par canal (`/compte/notifications`, routes `GET` / `PUT /v1/me/notification-preferences`, API à faire).

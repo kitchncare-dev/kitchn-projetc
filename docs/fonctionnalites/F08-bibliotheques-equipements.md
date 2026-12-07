@@ -1,6 +1,6 @@
 # F08 : Bibliothèques, équipements, photos et documents
 
-- **Statut** : faite (API ; écrans à faire avec le front)
+- **Statut** : faite (API ; écrans : liste, ajout, archivage et restauration faits, fiche à faire)
 - **Issue(s)** : aucune (demande directe du propriétaire, champs validés avec lui le 2026-12-02)
 - **Dépend de** : F04 (établissements, membres), F07 (catalogue), ADR 0008 (stockage des fichiers)
 - **Utilisée par / prévue pour** : F09 (historique déclaré), F13 (demande d'intervention sur un équipement), F16 (interventions vérifiées), F19 (partage des bibliothèques), F20 (garanties, alertes, QR code)
@@ -77,8 +77,8 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la création d'une bibli
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Bibliothèques d'un site, liste et recherche d'équipements | `/equipements`, `/etablissements/{id}` (R10, R21, `../web/pages-restaurateur.md`) | à faire |
-| Ajout d'un équipement (suggestions de type et de marque, « Autre », quantité) | `/equipements/nouveau` (R11) | à faire |
+| Bibliothèques d'un site, liste et recherche d'équipements | `/equipements`, `/etablissements/{id}` (R10, R21, `../web/pages-restaurateur.md`) | `/equipements` faite (quatre états, hors ligne, archivage avec « Annuler ») ; R21 à faire |
+| Ajout d'un équipement (suggestions de type et de marque, « Autre », quantité) | `/equipements/nouveau` (R11) | faite (quatre états, ajout hors ligne en file) |
 | Fiche d'un équipement (modification, photos et documents, historique, déplacement, archivage) | `/equipements/{id}` (R12) | à faire |
 | Droits des membres (délégation de la gestion des équipements) | `/organisation` (R30) | à faire |
 

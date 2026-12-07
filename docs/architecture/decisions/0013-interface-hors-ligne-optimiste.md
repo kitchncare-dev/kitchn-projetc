@@ -26,8 +26,7 @@ Constats techniques (2026-12-06) :
 ## Décision
 
 ### 1. Deux familles d'actions
-- **Actions en file** (optimistes, rejouables) : tout ce qui ne prévient personne et n'engage pas d'argent : brouillon de demande et ses photos, fiche d'équipement, informations du compte et de l'organisation, notes, préférences, dépôt d'un justificatif ; technicien : compétences et horaires habituels (remplacements complets ; une nouvelle version en attente remplace la précédente).
-  - Le technicien confirme aussi en ligne sa zone (l'adresse doit être localisée par l'API), ses absences (période jugée par rapport à l'instant présent) et l'interrupteur « En ligne ».
+- **Actions en file** (optimistes, rejouables) : tout ce qui ne prévient personne et n'engage pas d'argent : brouillon de demande et ses photos, fiche d'équipement (ajout, archivage, restauration), lecture des notifications (une, ou toutes), informations du compte et de l'organisation, notes, préférences, dépôt d'un justificatif. Sortes enregistrées dans le code : `lib/offline/handlers.ts`.
 - **Actions à confirmer en ligne** (jamais optimistes, jamais en file) : elles préviennent des personnes, engagent un prix ou dépendent du moment présent.
   - Restaurateur : envoyer une demande ; accepter ou refuser une hausse des frais ; accepter, planifier ou refuser un devis ; choisir un créneau ; annuler une demande.
   - Technicien : accepter ou décliner une proposition (premier arrivé, premier servi) ; « Je pars » ; **envoi de position** (rejouer des positions plus tard fausserait le contrôle d'arrivée de 10 minutes à 200 m) ; envoyer un diagnostic ou un devis (le client attend une réponse dans des délais fixés).
