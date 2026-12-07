@@ -2874,9 +2874,9 @@
     "semantic_hash": ""
   },
   "docs/web/pages-restaurateur.md": {
-    "mtime": 1796685652.8080108,
-    "seen": 1796685655.7792418,
-    "ast_hash": "00b30190c0d50940430010f773907b30",
+    "mtime": 1796686224.762825,
+    "seen": 1796686248.4787092,
+    "ast_hash": "92641a365da83f5a79c3323e7e0615ea",
     "semantic_hash": ""
   },
   "docs/web/pages-technicien.md": {
@@ -3600,9 +3600,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/customer/use-online-action.ts": {
-    "mtime": 1796684385.3180678,
-    "seen": 1796685283.5724819,
-    "ast_hash": "1aebf0fe7664d78bc81a48dd0c3e2ded",
+    "mtime": 1796686086.3307464,
+    "seen": 1796686248.4771647,
+    "ast_hash": "118b068215fe0322bddd376f2948f910",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/etablissements/[id]/archive-establishment.tsx": {
@@ -3669,6 +3669,48 @@
     "mtime": 1796685358.8326793,
     "seen": 1796685655.7775633,
     "ast_hash": "11b824fb9c9372efb04b169cfd3ac375",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/organisation/invite-form.tsx": {
+    "mtime": 1796686214.8287735,
+    "seen": 1796686248.4751916,
+    "ast_hash": "eba044a1ab703dff793bc4470aefa650",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/organisation/member-row.tsx": {
+    "mtime": 1796685817.7775052,
+    "seen": 1796686248.4751937,
+    "ast_hash": "ca3265837ef8868d6857ae590acf95d6",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/organisation/organization-form.tsx": {
+    "mtime": 1796686136.83829,
+    "seen": 1796686248.4751952,
+    "ast_hash": "1288c8af3cf78710292c4c8701316364",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/organisation/page.tsx": {
+    "mtime": 1796685736.2189753,
+    "seen": 1796686248.475196,
+    "ast_hash": "7d8a352c0e7703302b52be5a8996c275",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/organization-actions.ts": {
+    "mtime": 1796685695.2173948,
+    "seen": 1796686248.4770718,
+    "ast_hash": "147f0c6e8a7a9a4b6ce4b2ac8c936ebe",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/organization-server.ts": {
+    "mtime": 1796685695.2160451,
+    "seen": 1796686248.4770732,
+    "ast_hash": "2b6f64ff1a9b29d6ba1f1a3fffd5cd09",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/customer/organization.ts": {
+    "mtime": 1796685695.2143383,
+    "seen": 1796686248.4770746,
+    "ast_hash": "307226cab09bb4dff894deb51cb2d47b",
     "semantic_hash": ""
   },
   "apps/api/package-lock.json": {

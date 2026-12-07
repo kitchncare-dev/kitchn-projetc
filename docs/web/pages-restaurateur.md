@@ -1,7 +1,7 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande), R12 (fiche d'un équipement), R20 et R21 (établissements) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande), R12 (fiche d'un équipement), R20 et R21 (établissements), R30 (organisation) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Navigation de l'espace (faite)
@@ -191,6 +191,11 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 
 ### R30 `/organisation` : informations et membres (F04, F08)
 - **Données** : `GET /v1/organizations/{org}`, `GET /v1/organizations/{org}/members`, `GET /v1/organizations/{org}/invitations`, `GET /v1/organizations/{org}/members/{userId}/permissions`.
+- **Statut** : faite (`apps/web/app/(restaurateur)/organisation/`, actions `lib/customer/organization-actions.ts`), ouverte depuis le menu du profil ; permission `organization.read` (sinon une phrase).
+  - **Informations** : raison sociale, nom commercial, SIRET, adresse. En lecture seule sans `organization.update`. Erreurs de l'API sous le champ concerné.
+  - **Membres** : lignes nom, rôle, adresse e-mail, « (vous) » pour soi. « Gérer » (pas sur soi, avec `organization.manage_members`) ouvre le rôle (« Changer »), les droits en plus (cases des permissions délégables, lues membre par membre ; absentes si le rôle n'en a pas) et « Retirer de l'organisation » avec confirmation.
+  - **Invitations en attente** (avec `organization.manage_members`) : adresse, rôle, date d'expiration. « Inviter un membre » ouvre l'adresse e-mail et le rôle.
+  - Tout est confirmé en ligne (droits d'une autre personne, e-mail à l'invité) : boutons désactivés hors ligne avec « Connexion nécessaire pour … ». Écarts : pas d'annulation d'une invitation ni de transfert de propriété (pas de route dans l'API) ; au-delà de 100 membres, seuls les 100 premiers sont listés.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
