@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { bffRead } from "@/lib/bff/server";
+import { bffSessionRead } from "@/lib/bff/server";
 import { parsePage } from "@/lib/customer/notifications";
 import { fetchNotificationsPage } from "@/lib/customer/notifications-server";
 
@@ -8,7 +8,7 @@ import { fetchNotificationsPage } from "@/lib/customer/notifications-server";
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  return bffRead(null, (session) =>
+  return bffSessionRead((session) =>
     fetchNotificationsPage(
       session.accessToken,
       params.get("non-lues") === "1",

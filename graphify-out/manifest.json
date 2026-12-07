@@ -2910,15 +2910,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/bff/notifications/non-lues/route.ts": {
-    "mtime": 1796645025.3727505,
-    "seen": 1796645226.298628,
-    "ast_hash": "7842eee5d52529220596af42500ab4a8",
+    "mtime": 1796650896.9960666,
+    "seen": 1796651121.4859972,
+    "ast_hash": "600ac4a964adaceb0f2d9fd8fcb2b677",
     "semantic_hash": ""
   },
   "apps/web/app/bff/notifications/route.ts": {
-    "mtime": 1796645025.3691428,
-    "seen": 1796645226.2986293,
-    "ast_hash": "1e118a1abea7621df49feff7e791e728",
+    "mtime": 1796650896.995491,
+    "seen": 1796651121.486,
+    "ast_hash": "8a1466bf5df7c02ae460f15f80ae952b",
     "semantic_hash": ""
   },
   "apps/web/components/offline/offline-banner.tsx": {
@@ -2946,9 +2946,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/bff/server.ts": {
-    "mtime": 1796645021.8381095,
-    "seen": 1796645226.2992146,
-    "ast_hash": "37dda099037792a0fa50184aa64602b3",
+    "mtime": 1796650896.9986403,
+    "seen": 1796651121.4869852,
+    "ast_hash": "307657d411157d73a9610eedf6ac8f65",
     "semantic_hash": ""
   },
   "apps/web/lib/customer/action-failure.ts": {
@@ -3255,6 +3255,84 @@
     "mtime": 1796650491.7869644,
     "seen": 1796650857.6966815,
     "ast_hash": "ac8b9e6c43e6f12d1a8dd5ec355ac650",
+    "semantic_hash": ""
+  },
+  "apps/web/app/bff/technicien/missions/route.ts": {
+    "mtime": 1796650945.2546344,
+    "seen": 1796651121.4860024,
+    "ast_hash": "709cef43134e8777c446f0cc9c7303ec",
+    "semantic_hash": ""
+  },
+  "apps/web/app/bff/technicien/propositions/route.ts": {
+    "mtime": 1796650945.2509806,
+    "seen": 1796651121.4860046,
+    "ast_hash": "9e0a14fa2b9a3a7cc039d642561659d3",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/affectations/missions-list.tsx": {
+    "mtime": 1796651038.6559317,
+    "seen": 1796651121.4860985,
+    "ast_hash": "3354df066f973f343ebc43063980b963",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/affectations/page.tsx": {
+    "mtime": 1796651038.6570892,
+    "seen": 1796651121.4861002,
+    "ast_hash": "c5e3a8ed81c419aee3436b69b4c46230",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/propositions/[id]/offer-response.tsx": {
+    "mtime": 1796650990.3709824,
+    "seen": 1796651121.486338,
+    "ast_hash": "0405cb7a452df059521424d3297f14d7",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/propositions/[id]/page.tsx": {
+    "mtime": 1796651018.1629834,
+    "seen": 1796651121.4863393,
+    "ast_hash": "eb1f658b139649df88f68c5fa7233736",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/propositions/offers-list.tsx": {
+    "mtime": 1796650966.5909815,
+    "seen": 1796651121.4863405,
+    "ast_hash": "c79ac8de5f9aaa63c11a4913728f9d66",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/propositions/page.tsx": {
+    "mtime": 1796650976.2469819,
+    "seen": 1796651121.4863415,
+    "ast_hash": "fa1bc6a9d046b7073a251e8c01c0795a",
+    "semantic_hash": ""
+  },
+  "apps/web/components/technician/equipment-facts.tsx": {
+    "mtime": 1796651004.0265667,
+    "seen": 1796651121.4867084,
+    "ast_hash": "4d34f1a2749f63a21d08973a4bad1ce4",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/mission-step.ts": {
+    "mtime": 1796651038.6545506,
+    "seen": 1796651121.4875996,
+    "ast_hash": "2cc22f0dc16bb962bc144ddd7d69b542",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/offer-actions.ts": {
+    "mtime": 1796650947.915945,
+    "seen": 1796651121.487601,
+    "ast_hash": "f7ed86560f85294e367b95826fea2def",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/offers-server.ts": {
+    "mtime": 1796650934.8149803,
+    "seen": 1796651121.4876022,
+    "ast_hash": "269b48db7fd32801b97556b1f8aee35a",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/offers.ts": {
+    "mtime": 1796650927.19098,
+    "seen": 1796651121.4876034,
+    "ast_hash": "78a34c008e3ff2f0cb7dc26c2b9937b8",
     "semantic_hash": ""
   },
   "apps/api/package-lock.json": {

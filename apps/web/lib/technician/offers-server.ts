@@ -1,0 +1,51 @@
+import "server-only";
+
+import { apiFetch } from "@/lib/api/server";
+import {
+  OFFERS_PAGE_SIZE,
+  type Assignment,
+  type AssignmentsPage,
+  type Offer,
+  type OffersPage,
+} from "@/lib/technician/offers";
+
+// Lectures de l'espace technicien (routes `/v1/me/…` et `/v1/offers/…`) ; `null` si l'API répond 401.
+
+export async function fetchOffersPage(accessToken: string, status: string, page: number): Promise<OffersPage | null> {
+  const query = new URLSearchParams({
+    status,
+    limit: String(OFFERS_PAGE_SIZE),
+    offset: String((page - 1) * OFFERS_PAGE_SIZE),
+  });
+  const response = await apiFetch(`/v1/me/offers?${query}`, { accessToken });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error("Propositions indisponibles");
+  const body = (await response.json()) as { items: Offer[]; total: number };
+  return { ...body, fetchedAt: Date.now() };
+}
+
+/** Une proposition ; `undefined` si elle n'existe pas pour ce technicien (404). */
+export async function fetchOffer(accessToken: string, id: string): Promise<Offer | null | undefined> {
+  const response = await apiFetch(`/v1/offers/${encodeURIComponent(id)}`, { accessToken });
+  if (response.status === 401) return null;
+  if (response.status === 404 || response.status === 403 || response.status === 400) return undefined;
+  if (!response.ok) throw new Error("Proposition indisponible");
+  return (await response.json()) as Offer;
+}
+
+/** Missions en cours (affectations actives). */
+export async function fetchAssignments(accessToken: string): Promise<AssignmentsPage | null> {
+  const response = await apiFetch("/v1/me/assignments?limit=100", { accessToken });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error("Missions indisponibles");
+  const body = (await response.json()) as { items: Assignment[]; total: number };
+  return { ...body, fetchedAt: Date.now() };
+}
+
+export async function fetchAssignment(accessToken: string, id: string): Promise<Assignment | null | undefined> {
+  const response = await apiFetch(`/v1/assignments/${encodeURIComponent(id)}`, { accessToken });
+  if (response.status === 401) return null;
+  if (response.status === 404 || response.status === 403 || response.status === 400) return undefined;
+  if (!response.ok) throw new Error("Mission indisponible");
+  return (await response.json()) as Assignment;
+}

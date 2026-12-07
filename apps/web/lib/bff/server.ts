@@ -5,7 +5,7 @@ import { getSessionContext, type SessionContext } from "@/lib/session/context";
 import { getFreshAccessToken } from "@/lib/session/cookies";
 import { customerOrganization } from "@/lib/session/organizations";
 
-// Gestionnaires de route /bff de l'espace restaurateur (ADR 0013, section 2) : lecture relayée à l'API avec le
+// Gestionnaires de route /bff (ADR 0013, section 2) : lecture relayée à l'API avec le
 // jeton du cookie, jamais mise en cache HTTP. L'organisation vient de la session, jamais d'un paramètre.
 
 export const NO_STORE = { "cache-control": "private, no-store" };
@@ -37,6 +37,26 @@ export async function bffRead<T>(
     if (permission && !organization.permissions.includes(permission))
       return bffError(403, "Votre rôle ne donne pas accès à ces données.", "forbidden");
     const data = await read(session, organization);
+    if (data === null) return sessionLost();
+    return Response.json(data, { headers: NO_STORE });
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError)
+      return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");
+    throw cause;
+  }
+}
+
+/**
+ * Lecture des données propres à l'utilisateur connecté (routes `/v1/me/…` de l'API : notifications, espace
+ * technicien), quel que soit son espace. L'API limite elle-même la lecture à l'utilisateur.
+ */
+export async function bffSessionRead<T>(read: (session: SessionContext) => Promise<T | null>): Promise<Response> {
+  try {
+    const accessToken = await getFreshAccessToken();
+    if (!accessToken) return sessionLost();
+    const session = await getSessionContext();
+    if (!session) return sessionLost();
+    const data = await read(session);
     if (data === null) return sessionLost();
     return Response.json(data, { headers: NO_STORE });
   } catch (cause) {
