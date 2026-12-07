@@ -2154,15 +2154,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/layout.tsx": {
-    "mtime": 1796645077.1183789,
-    "seen": 1796645226.2985961,
-    "ast_hash": "b23ca7db94c8e725a6a10647c28cc37d",
+    "mtime": 1796650077.9672856,
+    "seen": 1796650374.7311223,
+    "ast_hash": "1d81192dde5161a2693d825b3829f324",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/notifications/page.tsx": {
-    "mtime": 1796645088.5819218,
-    "seen": 1796645226.2986,
-    "ast_hash": "59c08150b18436c8fc38ef81a544bc4e",
+    "mtime": 1796650099.8976457,
+    "seen": 1796650374.7311242,
+    "ast_hash": "569db0647f01ee7d4ae5888d817fd0a3",
     "semantic_hash": ""
   },
   "apps/web/app/api/health/route.ts": {
@@ -2220,16 +2220,16 @@
     "semantic_hash": "8b6f13c5a2791a11170867acff8f241b"
   },
   "apps/web/app/technicien/layout.tsx": {
-    "mtime": 1796644653.7939694,
-    "seen": 1796645226.2987754,
-    "ast_hash": "3fa99785c46bc9c0c8da9b6ea76e3fef",
+    "mtime": 1796650157.0349526,
+    "seen": 1796650374.7314801,
+    "ast_hash": "109abb933c5d7a10c8b0923198934f67",
     "semantic_hash": ""
   },
   "apps/web/app/technicien/page.tsx": {
-    "mtime": 1796482084.4996986,
-    "seen": 1796598291.9917357,
-    "ast_hash": "609e57ea6ccd5a34fd0f8c44efd64abc",
-    "semantic_hash": "609e57ea6ccd5a34fd0f8c44efd64abc"
+    "mtime": 1796650157.0389526,
+    "seen": 1796650374.7314851,
+    "ast_hash": "7dd459d008f6c7dfd389f5678864f889",
+    "semantic_hash": ""
   },
   "apps/web/components.json": {
     "mtime": 1796300901.461252,
@@ -2242,24 +2242,6 @@
     "seen": 1796598291.9917371,
     "ast_hash": "f9d6689ec39b8f72f531e47a829ccb00",
     "semantic_hash": "f9d6689ec39b8f72f531e47a829ccb00"
-  },
-  "apps/web/components/customer/profile-menu.tsx": {
-    "mtime": 1796644653.7957478,
-    "seen": 1796645226.2988367,
-    "ast_hash": "35ea7667294c2deb05d3b39bc472b1bb",
-    "semantic_hash": ""
-  },
-  "apps/web/components/customer/space-nav.tsx": {
-    "mtime": 1796505454.7501087,
-    "seen": 1796598291.9917383,
-    "ast_hash": "23a4769ad1d72a0d2b2ed0a0c2433d52",
-    "semantic_hash": "23a4769ad1d72a0d2b2ed0a0c2433d52"
-  },
-  "apps/web/components/customer/top-bar.tsx": {
-    "mtime": 1796645077.1179326,
-    "seen": 1796645226.2988582,
-    "ast_hash": "ce7490cfafadaa271130c895b0917d6e",
-    "semantic_hash": ""
   },
   "apps/web/components/site/email-verification-banner.tsx": {
     "mtime": 1796482133.5297012,
@@ -2382,10 +2364,10 @@
     "semantic_hash": "302a8d27a69372177eb65d6e3bfadf08"
   },
   "apps/web/lib/session/space-home.ts": {
-    "mtime": 1796505879.1772754,
-    "seen": 1796598291.9917545,
-    "ast_hash": "06a9f48f0e58a3a958151cf63d6c2a19",
-    "semantic_hash": "06a9f48f0e58a3a958151cf63d6c2a19"
+    "mtime": 1796650159.271892,
+    "seen": 1796650374.7324579,
+    "ast_hash": "d26d59bc4fabe2f3cbb4626c080a627a",
+    "semantic_hash": ""
   },
   "apps/web/lib/technician/documents.ts": {
     "mtime": 1796482133.6777012,
@@ -2694,8 +2676,8 @@
     "semantic_hash": "1975b6bea1117460ddc73bff48fe121b"
   },
   "docs/architecture/decisions/0013-interface-hors-ligne-optimiste.md": {
-    "mtime": 1796644653.9188519,
-    "seen": 1796645226.299938,
+    "mtime": 1796650004.1264708,
+    "seen": 1796650374.7331164,
     "ast_hash": "ee4ec22c04b6047b14182b413b6d7e7e",
     "semantic_hash": ""
   },
@@ -2772,8 +2754,8 @@
     "semantic_hash": "10f4f363cad9e996503f86af414a1bf0"
   },
   "docs/fonctionnalites/F08-bibliotheques-equipements.md": {
-    "mtime": 1796597504.5107803,
-    "seen": 1796598291.9918005,
+    "mtime": 1796650004.1264708,
+    "seen": 1796650374.7333238,
     "ast_hash": "f8bca385ccb9f9f2e464a29f233ca3bb",
     "semantic_hash": "f8bca385ccb9f9f2e464a29f233ca3bb"
   },
@@ -2796,8 +2778,8 @@
     "semantic_hash": "319fbc9dfdcd270c8bd67b4737b67faf"
   },
   "docs/fonctionnalites/F12-notifications.md": {
-    "mtime": 1796481528.1948009,
-    "seen": 1796598291.9918032,
+    "mtime": 1796650004.1264708,
+    "seen": 1796650374.7334015,
     "ast_hash": "d09d664e8db5b1fa03dd9504e7db11f2",
     "semantic_hash": "d09d664e8db5b1fa03dd9504e7db11f2"
   },
@@ -2826,8 +2808,8 @@
     "semantic_hash": "1f15c7e35fedbaeaaf5be6046b442939"
   },
   "docs/fonctionnalites/carte.md": {
-    "mtime": 1796482348.1505647,
-    "seen": 1796598291.9918065,
+    "mtime": 1796650004.1264708,
+    "seen": 1796650374.7334664,
     "ast_hash": "0317c7a0b33257f3c5a0f1f41e890ad2",
     "semantic_hash": "0317c7a0b33257f3c5a0f1f41e890ad2"
   },
@@ -2886,14 +2868,14 @@
     "semantic_hash": "55e764be359385ea1ca5b8d0219f537c"
   },
   "docs/web/pages-communes.md": {
-    "mtime": 1796482348.1492062,
-    "seen": 1796598291.991814,
+    "mtime": 1796650004.1264708,
+    "seen": 1796650374.7336104,
     "ast_hash": "066b4137602f30907f1c7102933d61d1",
     "semantic_hash": "066b4137602f30907f1c7102933d61d1"
   },
   "docs/web/pages-restaurateur.md": {
-    "mtime": 1796644653.9188519,
-    "seen": 1796645226.3004985,
+    "mtime": 1796650004.1264708,
+    "seen": 1796650374.733613,
     "ast_hash": "e4ff8d0dff951d31ed3c7d89e0f685b3",
     "semantic_hash": ""
   },
@@ -2921,12 +2903,6 @@
     "ast_hash": "9ac95bc554c43a2d3e3b3078a7f5805e",
     "semantic_hash": ""
   },
-  "apps/web/app/(restaurateur)/notifications/notifications-list.tsx": {
-    "mtime": 1796645118.189923,
-    "seen": 1796645226.2985973,
-    "ast_hash": "87cf2adc18f68e08c48da919c3ac7ae3",
-    "semantic_hash": ""
-  },
   "apps/web/app/bff/demandes/route.ts": {
     "mtime": 1796644653.7939694,
     "seen": 1796645226.2986267,
@@ -2943,12 +2919,6 @@
     "mtime": 1796645025.3691428,
     "seen": 1796645226.2986293,
     "ast_hash": "1e118a1abea7621df49feff7e791e728",
-    "semantic_hash": ""
-  },
-  "apps/web/components/customer/notification-bell.tsx": {
-    "mtime": 1796645077.1026452,
-    "seen": 1796645226.2988348,
-    "ast_hash": "74e973f1b5ec0fd2271ce9efadc88afa",
     "semantic_hash": ""
   },
   "apps/web/components/offline/offline-banner.tsx": {
@@ -3084,9 +3054,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/equipements/equipment-list.tsx": {
-    "mtime": 1796645934.051765,
-    "seen": 1796646000.5354967,
-    "ast_hash": "6d11b2fdff9e89c8287d29f68c43c9fd",
+    "mtime": 1796646064.1476755,
+    "seen": 1796650374.7310479,
+    "ast_hash": "6dd92ee2cc87cb51ce4413fb7e7f1592",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/equipements/nouveau/new-equipment-form.tsx": {
@@ -3141,6 +3111,84 @@
     "mtime": 1796645289.3263214,
     "seen": 1796646000.5368018,
     "ast_hash": "967012ae58052050068bf8300a67ec2a",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/notifications/page.tsx": {
+    "mtime": 1796650099.899666,
+    "seen": 1796650374.731482,
+    "ast_hash": "bd57c3c10c5add958db38d4c257cd8f1",
+    "semantic_hash": ""
+  },
+  "apps/web/app/technicien/profil/page.tsx": {
+    "mtime": 1796650186.7076373,
+    "seen": 1796650374.7314873,
+    "ast_hash": "6d3e578ad6beb4fbef3de6d482e4c796",
+    "semantic_hash": ""
+  },
+  "apps/web/components/notifications/notification-bell.tsx": {
+    "mtime": 1796650065.4588358,
+    "seen": 1796650374.7315328,
+    "ast_hash": "9364b5e8a8f8c0b0bb8d50c82afe919e",
+    "semantic_hash": ""
+  },
+  "apps/web/components/notifications/notifications-list.tsx": {
+    "mtime": 1796650099.891658,
+    "seen": 1796650374.7315342,
+    "ast_hash": "75731897678c716b331a05696ea95a0e",
+    "semantic_hash": ""
+  },
+  "apps/web/components/notifications/notifications-page.tsx": {
+    "mtime": 1796650099.8958044,
+    "seen": 1796650374.731536,
+    "ast_hash": "a50b9a7e0c8642c683dee4da11b7eb51",
+    "semantic_hash": ""
+  },
+  "apps/web/components/space/profile-menu.tsx": {
+    "mtime": 1796650065.457894,
+    "seen": 1796650374.731673,
+    "ast_hash": "47558f921127dba02c546b73dd5ebdd3",
+    "semantic_hash": ""
+  },
+  "apps/web/components/space/space-nav.tsx": {
+    "mtime": 1796650077.9670103,
+    "seen": 1796650374.7316744,
+    "ast_hash": "370a8d066f19f67f746052e5159453de",
+    "semantic_hash": ""
+  },
+  "apps/web/components/space/top-bar.tsx": {
+    "mtime": 1796650065.4583905,
+    "seen": 1796650374.7316759,
+    "ast_hash": "42018d1353c5c24318af76a2c838220e",
+    "semantic_hash": ""
+  },
+  "apps/web/components/technician/not-operating.tsx": {
+    "mtime": 1796650157.0415657,
+    "seen": 1796650374.7316985,
+    "ast_hash": "1032504295c1f6d767227e65f7650745",
+    "semantic_hash": ""
+  },
+  "apps/web/components/technician/online-toggle.tsx": {
+    "mtime": 1796650137.4896352,
+    "seen": 1796650374.7316997,
+    "ast_hash": "42acceafd1762e7e8e52842e0e92e932",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/context.ts": {
+    "mtime": 1796650128.9783726,
+    "seen": 1796650374.7324603,
+    "ast_hash": "fbecbceb482b653aa5d539859bfdb415",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/coverage.ts": {
+    "mtime": 1796650128.9749515,
+    "seen": 1796650374.732462,
+    "ast_hash": "3bb2ab706e79a61240cfa8ee80c7aa18",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/technician/online-actions.ts": {
+    "mtime": 1796650128.9796953,
+    "seen": 1796650374.732507,
+    "ast_hash": "f50a74a0e0ebb08f8d3b35a4b1543c05",
     "semantic_hash": ""
   },
   "apps/api/package-lock.json": {

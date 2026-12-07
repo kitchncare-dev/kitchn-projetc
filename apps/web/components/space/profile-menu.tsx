@@ -12,11 +12,14 @@ export function ProfileMenu({
   lastName,
   email,
   organization,
+  accountHref = "/compte",
 }: {
   firstName: string;
   lastName: string;
   email: string;
   organization: string;
+  /** Page « Mon compte » de l'espace. */
+  accountHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -82,7 +85,7 @@ export function ProfileMenu({
           <ul className="mt-1 border-t border-border pt-1">
             <li>
               <Link
-                href="/compte"
+                href={accountHref}
                 onClick={() => setOpen(false)}
                 className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >

@@ -30,7 +30,7 @@ import { useIsOffline } from "@/lib/offline/connection";
 import { enqueue } from "@/lib/offline/outbox";
 import { cn } from "@/lib/utils";
 
-// Liste P13 branchée sur le cache client (ADR 0013) : premier affichage rendu par le serveur, puis cache
+// Liste P13 (espaces restaurateur et technicien) branchée sur le cache client (ADR 0013) : premier affichage rendu par le serveur, puis cache
 // persistant, relu en arrière-plan. Une lecture (une notification, ou toutes) est appliquée tout de suite et
 // mise en file : elle part dès que le réseau le permet, sans bloquer l'ouverture du lien.
 
@@ -42,24 +42,33 @@ const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
-function listHref(unreadOnly: boolean, page: number) {
+function listHref(basePath: string, unreadOnly: boolean, page: number) {
   const params = new URLSearchParams();
   if (unreadOnly) params.set("non-lues", "1");
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
-  return query ? `/notifications?${query}` : "/notifications";
+  return query ? `${basePath}?${query}` : basePath;
 }
+
+/** Ce qui change d'un espace à l'autre : adresse du centre, texte et lien de l'état vide. */
+export type NotificationsSpace = {
+  basePath: string;
+  emptyText: string;
+  emptyAction: { href: string; label: string };
+};
 
 export function NotificationsList({
   ownerId,
   unreadOnly,
   page,
   initial,
+  space,
 }: {
   ownerId: string;
   unreadOnly: boolean;
   page: number;
   initial: NotificationsPage;
+  space: NotificationsSpace;
 }) {
   const offline = useIsOffline();
   const query = useQuery({
@@ -114,21 +123,21 @@ export function NotificationsList({
           <p className="mt-2 max-w-prose text-muted-foreground">
             {unreadOnly
               ? "Vous avez pris connaissance de toutes vos notifications."
-              : "Vous serez prévenu ici quand un technicien accepte une demande, propose un devis ou arrive sur place."}
+              : space.emptyText}
           </p>
           {unreadOnly ? (
             <Link
-              href="/notifications"
+              href={space.basePath}
               className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}
             >
               Voir toutes les notifications
             </Link>
           ) : (
             <Link
-              href="/demandes"
+              href={space.emptyAction.href}
               className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}
             >
-              Voir mes demandes
+              {space.emptyAction.label}
             </Link>
           )}
         </div>
@@ -163,7 +172,7 @@ export function NotificationsList({
         <nav aria-label="Pages" className="flex justify-between gap-4">
           {page > 1 ? (
             <Link
-              href={listHref(unreadOnly, page - 1)}
+              href={listHref(space.basePath, unreadOnly, page - 1)}
               className={buttonVariants({ variant: "outline", size: "touch" })}
             >
               Plus récentes
@@ -173,7 +182,7 @@ export function NotificationsList({
           )}
           {page < pages ? (
             <Link
-              href={listHref(unreadOnly, page + 1)}
+              href={listHref(space.basePath, unreadOnly, page + 1)}
               className={buttonVariants({ variant: "outline", size: "touch" })}
             >
               Plus anciennes
