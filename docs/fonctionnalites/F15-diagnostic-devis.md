@@ -1,6 +1,6 @@
 # F15 : Diagnostic et devis
 
-- **Statut** : faite en partie (API : rapport de diagnostic, devis versionné, choix du restaurateur, délais, réouverture ; écrans à faire). Restent : paiement (F17, ADR du prestataire), commission (R15), cas « pièce non disponible ».
+- **Statut** : faite en partie (API : rapport de diagnostic, devis versionné, choix du restaurateur, délais, réouverture ; écran du technicien fait le 2026-12-07, écrans du restaurateur et de l'administration à faire). Restent : paiement (F17, ADR du prestataire), commission (R15), cas « pièce non disponible ».
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-04)
 - **Dépend de** : F14 (affectation, arrivée confirmée sur place), F13 (frais de déplacement figés), F12 (notifications)
 - **Utilisée par / prévue pour** : F16 (intervention et clôture), F17 (facturation du déplacement et de la réparation), F18 (créneau choisi), F24 (litiges)
@@ -65,7 +65,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'un devi
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Rapport et devis (technicien) | `/technicien/affectations/{id}` (T13, `../web/pages-technicien.md`) | à faire |
+| Rapport et devis (technicien) | `/technicien/affectations/{id}` (T13, `../web/pages-technicien.md`) | faits (chargement en squelette, vide, erreur, confirmation) ; brouillon du devis gardé sur l'appareil |
 | Devis et choix (restaurateur), compte à rebours | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | à faire |
 | Paramètres des devis (administration) | `/admin/devis` (A42) | à faire |
 
@@ -76,7 +76,8 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'un devi
 - [x] Planifier puis refuser ; sans réponse : à planifier puis expiré (worker) ; réouverture, nouvelle version, choix d'un créneau.
 - [x] Isolation : une autre organisation ne voit ni le rapport ni le devis (API et RLS).
 - [x] Paramètres versionnés et audités.
-- [ ] Écrans.
+- [x] Écran du technicien (rapport, devis, nouvelle version).
+- [ ] Écrans du restaurateur (R03) et de l'administration (A42).
 - [ ] Prélèvements (F17).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées

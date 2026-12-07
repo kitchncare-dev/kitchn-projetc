@@ -1,6 +1,6 @@
 # F11 : Compétences, zones et disponibilités des techniciens
 
-- **Statut** : faite (API ; écrans à faire). Clé Google Maps à poser par Terraform avant le déploiement (ADR 0009).
+- **Statut** : faite (API ; écrans du technicien faits le 2026-12-07 : profil, compétences, zone sans carte, horaires et absences ; écran d'administration à faire). Clé Google Maps à poser par Terraform avant le déploiement (ADR 0009).
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-03)
 - **Dépend de** : F07 (catalogue), F10 (dossier technicien)
 - **Utilisée par / prévue pour** : F14 (recherche des techniciens compatibles), F18 (interventions planifiées), F21 (planning)
@@ -49,9 +49,9 @@ Extension `postgis` ; colonnes `establishments.location`, `establishments.geocod
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Compétences (arbre Chaud / Froid, types) | `/technicien/competences` (T03, `../web/pages-technicien.md`) | à faire |
-| Zone (adresse, rayon, départements ; carte à décider) | `/technicien/zone` (T04) | à faire |
-| Disponibilité, horaires, absences | `/technicien/disponibilites` (T05) | à faire |
+| Compétences (arbre Chaud / Froid, types) | `/technicien/competences` (T03, `../web/pages-technicien.md`) | faits (chargement en squelette, vide, erreur, confirmation) ; hors ligne, gardé en file |
+| Zone (adresse, rayon, départements ; carte à décider) | `/technicien/zone` (T04) | faits (chargement en squelette, vide, erreur, confirmation) ; sans carte, confirmé en ligne |
+| Disponibilité, horaires, absences | `/technicien/disponibilites` (T05) | faits (chargement en squelette, vide, erreur, confirmation) ; horaires en file, absences en ligne |
 | Couverture d'un technicien (lecture) | `/admin/techniciens/{id}` (A21, `../web/pages-admin.md`) | à faire |
 
 ## Critères d'acceptation
@@ -62,7 +62,8 @@ Extension `postgis` ; colonnes `establishments.location`, `establishments.geocod
 - [x] Recherche des techniciens compatibles (acceptation, compétence, zone, horaires, absences) testée.
 - [x] Géocodage des établissements sans blocage de la saisie.
 - [ ] Clé Google Maps posée par Terraform (dev, prod).
-- [ ] Écrans.
+- [x] Écrans du technicien (profil, T03, T04, T05).
+- [ ] Écran d'administration (A21).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F14 : appeler `findCandidates` avec la position de l'établissement (`establishments.location`, à lire par `$queryRaw`) et son département (`departmentFromPostalCode`) ; géocoder à la volée un établissement sans position ; écarter les profils bloqués (R20) ; temps de trajet réel à décider (ADR 0009).

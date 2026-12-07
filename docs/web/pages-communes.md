@@ -161,6 +161,7 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 
 ### P13 `/notifications` : centre de notifications (F12)
 - **Données** : `GET /v1/me/notifications` (paginé), compteur `GET /v1/me/notifications/unread-count` dans la cloche de l'en-tête (toutes les pages connectées).
+- **Espaces** : `/notifications` (restaurateur) et `/technicien/notifications` (technicien) partagent la même liste (`components/notifications/`) ; la cloche de chaque espace mène à la sienne. Les lectures `/bff/notifications` ne dépendent que de la session (pas d'organisation cliente exigée).
 - Chaque notification porte un `link` : le clic ouvre la page (`/demandes/{id}`, `/technicien/propositions/{id}`, `/technicien/affectations/{id}`) et la marque lue.
 
 | Bouton | Affiché si | Action | Ensuite |
