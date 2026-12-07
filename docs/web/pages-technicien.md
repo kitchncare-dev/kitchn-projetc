@@ -1,7 +1,14 @@
 # Espace technicien
 
 Organisation active de type `TECHNICIAN` (`espaces.md`). Adresses sous `/technicien`.
-Pages **faites** : T02 (dossier), avec l'en-tête de l'espace (« Se déconnecter ») et le bandeau « Adresse e-mail non vérifiée » (2026-12-05). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : T02 à T05, T10 à T13, le profil (`/technicien/profil`) et les notifications (`/technicien/notifications`, P13) (2026-12-07). Seule T01 reste sous la forme de l'inscription commune (P03).
+
+**Cadre de l'espace** (`apps/web/app/technicien/layout.tsx`, composants partagés avec le restaurateur dans `components/space/` et `components/notifications/`) :
+- barre du haut : organisation, navigation (Propositions, Missions, Profil ; en bas de l'écran sur téléphone), interrupteur « En ligne », cloche des notifications ;
+- `/technicien` redirige vers `/technicien/propositions` si le technicien peut opérer (`readiness.can_operate`), sinon vers `/technicien/profil` ;
+- les pages de missions affichent une explication et un lien vers le profil tant que le dossier ne permet pas d'opérer.
+
+**Hors ligne** (ADR 0013) : compétences et horaires sont gardés sur l'appareil sans réseau (une nouvelle version en attente remplace la précédente) ; propositions et missions restent lisibles depuis le cache. Sont confirmés en ligne : zone (adresse à localiser), absences (période jugée par rapport à l'instant présent), interrupteur « En ligne », accepter / décliner, départ, positions, rapport et devis.
 Tant que le dossier n'est pas **accepté**, seules les pages T01 à T05 sont ouvertes ; un bandeau rappelle l'état du dossier et ce qu'il reste à faire (`missing_requirements`).
 
 ## Inscription et dossier
@@ -32,7 +39,13 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 | Retirer (par justificatif) | justificatif : `archive` | `POST /v1/me/technician-profile/documents/{id}/archive` | justificatif retiré |
 | Envoyer mon dossier | `submit` | `POST /v1/me/technician-profile/submit` | statut « envoyé » ; détail des pièces manquantes si refusé (`incomplete_profile`) |
 
+### Profil `/technicien/profil` : point d'entrée du profil (F10, F11)
+- **Statut** : faite (`apps/web/app/technicien/profil/`).
+- **Affiche** : « Vous recevez des demandes », ou la liste des conditions manquantes (`readiness` : dossier accepté, compétences, zone, disponibilité) ; puis une ligne par rubrique avec son résumé : dossier (statut, pièces à fournir), compétences, zone (ville, rayon, départements), horaires et absences.
+- **Données** : `GET /v1/me/technician-profile/coverage`, `GET /v1/me/technician-profile`.
+
 ### T03 `/technicien/competences` : compétences (F11)
+- **Statut** : faite (`apps/web/app/technicien/competences/`). Une famille cochée couvre ses sous-catégories et leurs types (affichés cochés et grisés) ; les types précis restants se filtrent par une recherche. Les types sont lus par `limit=100` : au-delà, une recherche côté API sera nécessaire. Lecture seule si `allowed_actions` ne contient pas `update`.
 - **Données** : `GET /v1/me/technician-profile/coverage` (compétences, zone, disponibilités, `allowed_actions`), `GET /v1/catalog/categories`, `GET /v1/catalog/equipment-types`.
 - **Affiche** : arbre Chaud / Froid → catégories → types d'équipement, cases à cocher.
 
@@ -42,6 +55,7 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 
 ### T04 `/technicien/zone` : zone d'intervention (F11)
 - **Champs** : adresse de départ et rayon en kilomètres, ou départements couverts. Carte : fournisseur à décider (ADR).
+- **Statut** : faite sans carte (`apps/web/app/technicien/zone/`) : adresse, rayons courants (10, 20, 30, 50, 100 km, 30 par défaut) ou rayon libre, départements entiers. Messages de l'API affichés tels quels (`address_not_found`, `unsupported_territory`, `geocoding_unavailable`).
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
@@ -49,6 +63,7 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 
 ### T05 `/technicien/disponibilites` : horaires et absences (F11)
 - **Données** : coverage (horaires), `GET /v1/me/technician-profile/time-off` (absences à venir ; `include_past` pour l'historique).
+- **Statut** : faite (`apps/web/app/technicien/disponibilites/`). Interrupteur général, « À toute heure » ou horaires fixes (du lundi au vendredi, 8 h à 18 h proposés la première fois, plusieurs plages par jour). Absences saisies en journées entières, heure de Paris (fin envoyée à minuit du lendemain) ; « Annuler » dans la confirmation après un retrait recrée l'absence. L'historique (`include_past`) n'est pas affiché.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
@@ -61,6 +76,7 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 ### Interrupteur « En ligne / Hors ligne » (F14) — dans l'en-tête de toutes les pages de l'espace
 - **Données** : `GET /v1/me/technician-profile/online-status`.
 - Hors ligne, le technicien reçoit encore les propositions dans sa liste, sans notification (sauf urgences restées sans technicien).
+- **Statut** : fait (`components/technician/online-toggle.tsx`), affiché seulement si le technicien peut opérer. L'état affiché est celui renvoyé par l'API.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
@@ -68,6 +84,7 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 
 ### T10 `/technicien/propositions` : propositions reçues (F14) — accueil de l'espace
 - **Données** : `GET /v1/me/offers?status=` (onglets par statut : en attente par défaut, acceptées, puis les autres).
+- **Statut** : faite (`apps/web/app/technicien/propositions/`). Onglets En attente, Acceptées, Déclinées, Prises par un autre, Expirées. Liste en cache (`GET /bff/technicien/propositions`, clé `technician-offers` ; lisible hors ligne, avec la date de la copie), relue toutes les 30 secondes sur l'onglet « En attente ». Rappel vers le profil quand le technicien ne reçoit pas de nouvelle proposition.
 - **Affiche** : urgence, équipement, **ville et code postal**, distance, frais de déplacement, date de la proposition, mention « tarif relevé » (`price_increased`). Jamais l'adresse exacte ni le nom de l'établissement avant acceptation.
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -82,11 +99,14 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 | Accepter la mission | `accept` | `POST /v1/offers/{id}/accept` | `/technicien/affectations/{id}` (voir la remarque) |
 | Décliner | `decline` | `POST /v1/offers/{id}/decline` | retour à la liste |
 
+- **Statut** : faite (`apps/web/app/technicien/propositions/[id]/`). Accepter porte une clé `Idempotency-Key` (la même à chaque nouvel essai) ; décliner se confirme en deux temps.
+
 Proposition prise par un autre technicien entre-temps : message « Cette mission vient d'être acceptée par un autre technicien » (`offer_not_available`).
 Remarque : la réponse de l'acceptation ne contient pas l'identifiant de l'affectation ; le front la retrouve par `GET /v1/me/assignments` (même `service_request`). **À prévoir côté API** : renvoyer `assignment_id` dans la proposition acceptée.
 
 ### T12 `/technicien/affectations` : mes missions (F14)
 - **Données** : `GET /v1/me/assignments` (en cours, terminées).
+- **Statut** : faite pour les missions **en cours** (`apps/web/app/technicien/affectations/`) : l'API ne renvoie que les affectations actives. Chaque ligne montre l'étape (à démarrer, en route, arrivée en vérification, sur place). Liste en cache (`GET /bff/technicien/missions`, clé `technician-assignments`) : adresse et contact lisibles hors ligne.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
@@ -94,6 +114,7 @@ Remarque : la réponse de l'acceptation ne contient pas l'identifiant de l'affec
 
 ### T13 `/technicien/affectations/{id}` : mission en cours (F14, F15) — lien des notifications
 Page de travail sur le terrain, pensée **pour le téléphone** (mobile d'abord, grands boutons).
+- **Statut** : faite (`apps/web/app/technicien/affectations/[id]/`). Bouton « Appeler » (lien `tel:`) ; pièces jointes ouvertes par `/bff/technicien/missions/{id}/pieces/{pieceId}`, qui renvoie vers le lien temporaire de l'API ; heure de confirmation de l'arrivée (`confirms_at`) ; fiche de l'équipement repliée une fois sur place ; brouillon du devis gardé sur l'appareil (stockage local) jusqu'à l'envoi ; totaux du devis affichés tels que l'API les calcule. **Non fait** : lien vers l'application de navigation (à décider avec la carte, ADR), historique du devis.
 - **Données** : `GET /v1/assignments/{id}` (demande complète : établissement, adresse, contact, consignes d'accès, équipement, description, photos ; état du départ et de l'arrivée, dernière distance ; `allowed_actions`), `GET /v1/assignments/{id}/diagnosis`, `GET /v1/assignments/{id}/quote` (404 tant qu'ils n'existent pas).
 - **Blocs**, dans l'ordre du déroulé :
   1. **Mission** : adresse (lien vers l'application de navigation du téléphone), contact, consignes, équipement, photos (`GET /v1/assignments/{id}/attachments/{attachmentId}/download`).
