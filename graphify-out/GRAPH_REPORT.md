@@ -1,17 +1,17 @@
 # Graph Report - kitchn-projetc  (2026-12-07)
 
 ## Corpus Check
-- 574 files · ~299,552 words
+- 574 files · ~299,709 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 17 file(s) not represented in the graph (top: (none) 12, .woff2 2, .toml 1)
 
 ## Summary
-- 5494 nodes · 14430 edges · 224 communities (197 shown, 27 thin omitted)
+- 5494 nodes · 14431 edges · 225 communities (198 shown, 27 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 527 edges (avg confidence: 0.85)
 - Token cost: 603,677 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `71fc42c7`
+- Built from commit: `62a9e332`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -238,6 +238,7 @@
 - AuthThrottlerGuard
 - oxlint-tsgolint@^7.0.2001
 - source-map-support@^0.5.21
+- new-request-form.tsx
 
 ## God Nodes (most connected - your core abstractions)
 1. `@nestjs/common` - 162 edges
@@ -279,7 +280,7 @@
 - **Paramètres administrables versionnés et audités** — docs_fonctionnalites_f13_demandes_intervention_travel_fee_settings, docs_fonctionnalites_f14_diffusion_matching_dispatch_settings, docs_fonctionnalites_f15_diagnostic_devis_quote_settings, docs_fonctionnalites_f05_journal_audit_audit_service_record [INFERRED 0.85]
 - **Contextes système nommés pour les traitements du worker** — docs_architecture_decisions_0011_contexte_systeme_diffusion_dispatch_system_context, docs_architecture_decisions_0012_contexte_systeme_devis_quotes_system_context, docs_architecture_decisions_0011_contexte_systeme_diffusion_current_system_function, docs_architecture_decisions_0010_notifications_sendgrid_redis_my_api_worker, docs_architecture_decisions_0011_contexte_systeme_diffusion_one_context_per_process [INFERRED 0.85]
 
-## Communities (224 total, 27 thin omitted)
+## Communities (225 total, 27 thin omitted)
 
 ### Community 0 - "equipment.service.ts"
 Cohesion: 0.07
@@ -291,7 +292,7 @@ Nodes (6): MfaCodeDto, MfaRecoverDto, MfaSetupDto, MfaStatusDto, MfaVerifyResult
 
 ### Community 2 - "requests-list.tsx"
 Cohesion: 0.07
-Nodes (54): error(), GET(), NO_STORE, ADR-0013, dayFormat, Home(), HomePage(), HomeSkeleton() (+46 more)
+Nodes (55): error(), GET(), NO_STORE, ADR-0013, dayFormat, Home(), HomePage(), HomeSkeleton() (+47 more)
 
 ### Community 3 - "Modules NestJS racine"
 Cohesion: 0.08
@@ -302,8 +303,8 @@ Cohesion: 0.05
 Nodes (18): Tx, AdminUsersService, setup(), AuthService, SessionDto, EMAIL_VERIFICATION_PATH, EMAIL_VERIFICATION_TTL_MS, EmailVerificationService (+10 more)
 
 ### Community 5 - "bienvenue/page.tsx"
-Cohesion: 0.06
-Nodes (55): acceptLegalDocuments(), declineInvitation(), failure(), joinInvitation(), MESSAGES, nextAfterWelcome(), post(), refusal() (+47 more)
+Cohesion: 0.07
+Nodes (51): acceptLegalDocuments(), declineInvitation(), failure(), joinInvitation(), MESSAGES, nextAfterWelcome(), post(), refusal() (+43 more)
 
 ### Community 6 - "app.setup.ts"
 Cohesion: 0.04
@@ -327,7 +328,7 @@ Nodes (39): nextZone(), shouldNotify(), shouldProposeIncrease(), now, settings, 
 
 ### Community 11 - "react"
 Cohesion: 0.05
-Nodes (71): metadata, Skills(), SkillsPage(), CatalogType, CategoryNode, descendants(), SkillsForm(), isCovered() (+63 more)
+Nodes (79): ConsentErrorContext, useConsentError(), DocumentLink(), LABELS, LegalConsentField(), LegalDocument, metadata, Skills() (+71 more)
 
 ### Community 12 - "RequireOrganizationPermission"
 Cohesion: 0.10
@@ -358,16 +359,16 @@ Cohesion: 0.05
 Nodes (77): GET(), ADR-0013, GET(), ADR-0013, metadata, Mission(), MissionPage(), MissionSkeleton() (+69 more)
 
 ### Community 21 - "apiFetch"
-Cohesion: 0.05
-Nodes (84): GET(), GET(), GET(), GET(), Outcome(), VerifyEmail(), MESSAGES, ResendVerification() (+76 more)
+Cohesion: 0.06
+Nodes (75): GET(), GET(), GET(), GET(), apiBaseUrl(), apiFetch(), ApiFetchInit, ApiUnavailableError (+67 more)
 
 ### Community 22 - "Doc : modèle de données"
 Cohesion: 0.07
 Nodes (42): Table files, Table notifications (dedupe_key), Table assignment_positions, Table assignments, Table diagnostic_reports, Table dispatch_rounds, Table dispatch_settings, Modèle de données (+34 more)
 
 ### Community 23 - "next"
-Cohesion: 0.05
-Nodes (58): CommonLayout(), CommonShell(), ShellFallback(), display, metadata, text, guarantees, HomePage() (+50 more)
+Cohesion: 0.06
+Nodes (53): CommonLayout(), CommonShell(), ShellFallback(), display, metadata, text, guarantees, HomePage() (+45 more)
 
 ### Community 24 - "web/package.json"
 Cohesion: 0.06
@@ -406,8 +407,8 @@ Cohesion: 0.12
 Nodes (17): coefficient(), TravelFeeEstimateQueryDto, TravelFeeQuoteDto, TravelFeeSettingsDto, UpdateTravelFeeSettingsDto, URGENCIES, invalid(), PricingService (+9 more)
 
 ### Community 33 - "Button"
-Cohesion: 0.09
-Nodes (34): SignupSteps(), DocumentsStep(), initialSubmit, RemoveDocument(), SubmitDossier(), UploadRow(), documentState(), Dossier() (+26 more)
+Cohesion: 0.06
+Nodes (54): RootError(), metadata, NotFound(), SignupSteps(), DocumentsStep(), initialSubmit, Outcome(), VerifyEmail() (+46 more)
 
 ### Community 34 - "admin-catalog.controller.ts"
 Cohesion: 0.12
@@ -422,8 +423,8 @@ Cohesion: 0.11
 Nodes (23): F16 Intervention, compte rendu et clôture, F17 Paiement initial et suivi financier, F24 Administration opérationnelle et litiges, F25 Gestion financière avancée, F13 Demande d'intervention et tarification du déplacement, Frais de déplacement (base x zone x urgence), Barème versionné travel_fee_settings, Urgence URGENT / NORMAL / SCHEDULED (+15 more)
 
 ### Community 37 - "equipment-list.tsx"
-Cohesion: 0.04
-Nodes (82): GET(), ADR-0013, RootError(), metadata, NotFound(), metadata, Page(), dateTimeFormat (+74 more)
+Cohesion: 0.05
+Nodes (68): GET(), ADR-0013, dateTimeFormat, EquipmentList(), toggleArchive(), undo(), EquipmentRow(), matches() (+60 more)
 
 ### Community 38 - "Admin : rôles"
 Cohesion: 0.10
@@ -446,8 +447,8 @@ Cohesion: 0.15
 Nodes (15): Geocoder, GeocodingUnavailableError, GeoPoint, PostalAddress, ADR-0009, ADR-0009, Fetch, GoogleGeocoder (+7 more)
 
 ### Community 43 - "outbox.ts"
-Cohesion: 0.04
-Nodes (84): CatalogOption, FormProps, money, SYMPTOMS, ADR-0013, undoKeep(), URGENCIES, markRead() (+76 more)
+Cohesion: 0.05
+Nodes (71): undoKeep(), CustomerLayout(), CustomerSpace(), ShellFallback(), unreadCount(), ShellFallback(), TechnicianLayout(), TechnicianSpace() (+63 more)
 
 ### Community 44 - "divers"
 Cohesion: 0.14
@@ -866,8 +867,8 @@ Cohesion: 0.22
 Nodes (5): BullMqMailQueue, InlineMailQueue, MAIL_ATTEMPTS, MailQueue, ADR-0010
 
 ### Community 157 - "notifications-list.tsx"
-Cohesion: 0.06
-Nodes (65): GET(), ADR-0013, CustomerLayout(), CustomerSpace(), ShellFallback(), unreadCount(), metadata, Page() (+57 more)
+Cohesion: 0.07
+Nodes (52): GET(), ADR-0013, metadata, Page(), metadata, Page(), NotificationBell(), ADR-0013 (+44 more)
 
 ### Community 158 - "tests/test_main.py (2)"
 Cohesion: 0.20
@@ -1069,6 +1070,10 @@ Nodes (5): BEFORE, EVENT, INPUT_API, INPUT_WEB, env
 Cohesion: 0.50
 Nodes (4): permissions, contents, issues, pull-requests
 
+### Community 224 - "new-request-form.tsx"
+Cohesion: 0.09
+Nodes (29): CatalogOption, DraftPrefill, EquipmentOption, FormProps, money, NewRequestForm(), SYMPTOMS, ADR-0013 (+21 more)
+
 ## Ambiguous Edges - Review These
 - `GET /v1/organizations/{org}/quotes?awaiting_decision=true (API à prévoir)` → `R00 /accueil`  [AMBIGUOUS]
   docs/web/pages-restaurateur.md · relation: references
@@ -1076,7 +1081,7 @@ Nodes (4): permissions, contents, issues, pull-requests
   docs/web/pages-technicien.md · relation: references
 
 ## Knowledge Gaps
-- **319 isolated node(s):** `ADR-0013`, `ADR-0004`, `ADR-0004`, `ADR-0004`, `ADR-0004` (+314 more)
+- **319 isolated node(s):** `ADR-0004`, `ADR-0011`, `ADR-0006`, `ADR-0011`, `ADR-0011` (+314 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2013 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **27 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1084,13 +1089,13 @@ Nodes (4): permissions, contents, issues, pull-requests
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `submit()` connect `toast` to `.revise`, `apiFetch`?**
-  _High betweenness centrality (0.200) - this node is a cross-community bridge._
-- **What connects `ADR-0013`, `ADR-0004`, `ADR-0004` to the rest of the system?**
+  _High betweenness centrality (0.180) - this node is a cross-community bridge._
+- **What connects `ADR-0004`, `ADR-0011`, `ADR-0006` to the rest of the system?**
   _319 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `equipment.service.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.06993670886075949 - nodes in this community are weakly interconnected._
-- **Why does `toast()` connect `toast` to `equipment-list.tsx`, `bienvenue/page.tsx`, `RequestForm`, `outbox.ts`, `react`, `notifications-list.tsx`?**
-  _High betweenness centrality (0.134) - this node is a cross-community bridge._
+- **Why does `toast()` connect `toast` to `new-request-form.tsx`, `equipment-list.tsx`, `bienvenue/page.tsx`, `RequestForm`, `outbox.ts`, `react`, `notifications-list.tsx`?**
+  _High betweenness centrality (0.118) - this node is a cross-community bridge._
 - **Should `mfa.controller.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.1330049261083744 - nodes in this community are weakly interconnected._
 

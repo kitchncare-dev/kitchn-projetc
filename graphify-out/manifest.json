@@ -2868,9 +2868,9 @@
     "semantic_hash": "55e764be359385ea1ca5b8d0219f537c"
   },
   "docs/web/pages-communes.md": {
-    "mtime": 1796682293.125286,
-    "seen": 1796682319.8200648,
-    "ast_hash": "7544de50a0cc80af1f87dd41dd59270b",
+    "mtime": 1796682570.8520594,
+    "seen": 1796682580.3659534,
+    "ast_hash": "62f21677d8aff01c0d4a03075dee5328",
     "semantic_hash": ""
   },
   "docs/web/pages-restaurateur.md": {
@@ -3396,9 +3396,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/(commun)/bienvenue/page.tsx": {
-    "mtime": 1796682047.0030384,
-    "seen": 1796682319.8149939,
-    "ast_hash": "89e3e4722d9df5f5057d928ea0d4a9cf",
+    "mtime": 1796682466.7047586,
+    "seen": 1796682580.3616693,
+    "ast_hash": "08efbf4ffc9c41aeedce225474fa842b",
     "semantic_hash": ""
   },
   "apps/web/app/(commun)/bienvenue/restaurateur/page.tsx": {

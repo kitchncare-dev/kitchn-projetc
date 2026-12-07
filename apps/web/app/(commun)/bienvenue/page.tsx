@@ -105,11 +105,35 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  // Premiers pas déjà faits : retour à l'adresse demandée, ou à l'accueil de l'espace.
-  if (session.organizations.length > 0)
+  const invitations = await pendingInvitations(session.accessToken);
+  const hasOrganization = session.organizations.length > 0;
+  // Premiers pas déjà faits et aucune invitation à traiter : retour à l'adresse demandée, ou à l'accueil de l'espace.
+  // Une invitation reste visible ici pour un membre d'une autre organisation (aucun e-mail d'invitation pour l'instant).
+  if (hasOrganization && !(invitations && invitations.length > 0))
     redirect(suite && !suite.startsWith(WELCOME) ? suite : "/");
 
-  const invitations = await pendingInvitations(session.accessToken);
+  if (hasOrganization) {
+    return (
+      <div className="flex flex-col gap-10">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight">Invitations en attente</h1>
+          <p className="text-muted-foreground">
+            Rejoindre une organisation l&apos;ajoute à vos espaces : vous passerez de l&apos;une à l&apos;autre
+            depuis le menu de votre profil.
+          </p>
+        </div>
+        <Invitations invitations={invitations ?? []} />
+        <Link
+          href="/"
+          prefetch={false}
+          className={cn(buttonVariants({ variant: "ghost", size: "touch" }), "self-start")}
+        >
+          Revenir à mon espace
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
