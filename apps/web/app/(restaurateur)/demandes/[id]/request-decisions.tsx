@@ -1,0 +1,151 @@
+"use client";
+
+import { useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { TextField } from "@/components/ui/field";
+import { sendRequest, uploadRequestPhoto } from "@/lib/customer/new-request-actions";
+import { acceptPriceIncrease, cancelRequest, declinePriceIncrease } from "@/lib/customer/request-actions";
+import { formatCents } from "@/lib/quote";
+
+import { useOnlineAction } from "./use-online-action";
+
+// Décisions sur la demande elle-même (R03) : envoi d'un brouillon, photo, hausse des frais, annulation.
+// Toutes confirmées en ligne (ADR 0013) ; les boutons restent visibles mais inactifs hors ligne.
+
+function Failure({ message }: { message: string | null }) {
+  return message ? (
+    <p role="alert" className="text-sm font-medium text-destructive">
+      {message}
+    </p>
+  ) : null;
+}
+
+function OfflineNote({ offline, what }: { offline: boolean; what: string }) {
+  return offline ? (
+    <p role="status" className="text-sm text-muted-foreground">
+      Connexion nécessaire pour {what}.
+    </p>
+  ) : null;
+}
+
+/** Brouillon : envoyer aux techniciens, ajouter une photo. */
+export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId: string; canSubmit: boolean; canAddPhoto: boolean }) {
+  const { run, pending, offline, message, busy } = useOnlineAction();
+  // Même clé à chaque nouvel essai du même envoi ou de la même photo (ADR 0013).
+  const submitKey = useRef<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  function submit() {
+    submitKey.current ??= crypto.randomUUID();
+    const key = submitKey.current;
+    run(() => sendRequest(requestId, key), "Demande envoyée");
+  }
+
+  function addPhoto(file: File) {
+    const data = new FormData();
+    data.set("file", file);
+    const key = crypto.randomUUID();
+    run(() => uploadRequestPhoto(requestId, data, key), "Photo ajoutée", () => {
+      if (fileInput.current) fileInput.current.value = "";
+    });
+  }
+
+  if (!canSubmit && !canAddPhoto) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <OfflineNote offline={offline} what="envoyer la demande" />
+      <Failure message={message} />
+      <div className="flex flex-col gap-2 sm:flex-row">
+        {canSubmit ? (
+          <Button size="touch" isDisabled={busy} onPress={submit}>
+            {pending ? "Envoi…" : "Envoyer"}
+          </Button>
+        ) : null}
+        {canAddPhoto ? (
+          <>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*,application/pdf"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) addPhoto(file);
+              }}
+            />
+            <Button variant="outline" size="touch" isDisabled={busy} onPress={() => fileInput.current?.click()}>
+              Ajouter une photo
+            </Button>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Relance plus chère proposée (urgence sans réponse) : accepter les nouveaux frais ou garder le prix. */
+export function PriceIncreaseDecision({
+  requestId,
+  currentFee,
+  newFee,
+  currency,
+}: {
+  requestId: string;
+  currentFee: number | null;
+  newFee: number | null;
+  currency: string;
+}) {
+  const { run, pending, offline, message, busy } = useOnlineAction();
+  return (
+    <div className="flex flex-col gap-3">
+      <OfflineNote offline={offline} what="répondre" />
+      <Failure message={message} />
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button size="touch" isDisabled={busy} onPress={() => run(() => acceptPriceIncrease(requestId), "Nouveaux frais acceptés")}>
+          {pending ? "Envoi…" : newFee !== null ? `Accepter ${formatCents(newFee, currency)}` : "Accepter"}
+        </Button>
+        <Button variant="outline" size="touch" isDisabled={busy} onPress={() => run(() => declinePriceIncrease(requestId), "Prix actuel conservé")}>
+          {currentFee !== null ? `Garder ${formatCents(currentFee, currency)}` : "Garder le prix actuel"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Annulation, confirmée en deux temps avec un motif facultatif. */
+export function CancelRequest({ requestId }: { requestId: string }) {
+  const { run, pending, offline, message, busy } = useOnlineAction();
+  const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState("");
+
+  if (!confirming)
+    return (
+      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
+        Annuler la demande
+      </Button>
+    );
+  return (
+    <div className="flex flex-col gap-3 border-t border-border pt-4">
+      <p className="font-medium">Annuler cette demande ?</p>
+      <TextField label="Motif" optional multiline value={reason} onChange={setReason} maxLength={1000} inputClassName="min-h-20" />
+      <OfflineNote offline={offline} what="annuler" />
+      <Failure message={message} />
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button
+          variant="destructive"
+          size="touch"
+          isDisabled={busy}
+          onPress={() => run(() => cancelRequest(requestId, reason), "Demande annulée", () => setConfirming(false))}
+        >
+          {pending ? "Annulation…" : "Annuler la demande"}
+        </Button>
+        <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
+          Retour
+        </Button>
+      </div>
+    </div>
+  );
+}

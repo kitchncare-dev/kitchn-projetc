@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { DRAFT_KIND } from "@/lib/customer/draft-outbox";
 import {
   REQUESTS_PAGE_SIZE,
-  REQUEST_STATUSES,
+  REQUEST_STATUS_LABEL,
   URGENCY_LABEL,
   requestsBffPath,
   requestsKey,
@@ -23,8 +23,6 @@ import { cn } from "@/lib/utils";
 // Liste R01 branchée sur le cache client (ADR 0013) : premier affichage rendu par le serveur, puis cache
 // persistant (lisible hors ligne), relu en arrière-plan. Les brouillons gardés sur l'appareil apparaissent en
 // tête, « En attente d'envoi ».
-
-const STATUS_LABEL = new Map(REQUEST_STATUSES.map((status) => [status.value, status.label]));
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
@@ -188,7 +186,7 @@ function RequestRow({ request }: { request: ServiceRequestSummary }) {
             request.urgency === "URGENT" && request.status === "SUBMITTED" && "text-primary",
           )}
         >
-          {STATUS_LABEL.get(request.status) ?? request.status}
+          {REQUEST_STATUS_LABEL[request.status] ?? request.status}
         </p>
         <p className="text-sm text-muted-foreground">
           {request.submitted_at
@@ -211,21 +209,21 @@ function RequestRow({ request }: { request: ServiceRequestSummary }) {
     </>
   );
   const layout = "flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6";
+  // Un brouillon s'ouvre dans le formulaire de R02 ; les autres demandes, dans leur suivi (R03).
+  const href = resumable
+    ? `/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`
+    : `/demandes/${encodeURIComponent(request.id)}`;
   return (
     <li>
-      {resumable ? (
-        <Link
-          href={`/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`}
-          className={cn(
-            layout,
-            "rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-          )}
-        >
-          {content}
-        </Link>
-      ) : (
-        <div className={layout}>{content}</div>
-      )}
+      <Link
+        href={href}
+        className={cn(
+          layout,
+          "rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        )}
+      >
+        {content}
+      </Link>
     </li>
   );
 }

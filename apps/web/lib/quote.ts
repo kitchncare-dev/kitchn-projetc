@@ -1,0 +1,74 @@
+// Rapport rapide et devis (F15) : types et formats communs au technicien (T13) et au restaurateur (R03).
+// Les montants arrivent en centimes, calculés par l'API ; rien n'est recalculé ici.
+
+const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+
+/** Montant en centimes, affiché en euros (« 42,00 € »). */
+export function formatCents(cents: number, currency = "EUR"): string {
+  return currency === "EUR"
+    ? money.format(cents / 100)
+    : new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(cents / 100);
+}
+
+export const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "short",
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Paris",
+});
+
+export type Diagnosis = { id: string; cause_identified: boolean; findings: string; created_at: string };
+
+export type QuoteLineKind = "PART" | "LABOR" | "OTHER";
+export type QuoteLine = {
+  position: number;
+  kind: QuoteLineKind;
+  label: string;
+  quantity: number;
+  unit_price_cents: number;
+  vat_rate_bp: number;
+  total_cents: number;
+};
+export type QuoteSlot = { id: string; starts_at: string; ends_at: string };
+
+export type QuoteHistoryEntry = {
+  id: string;
+  from_status: Quote["status"] | null;
+  to_status: Quote["status"];
+  reason: string | null;
+  occurred_at: string;
+};
+
+export type Quote = {
+  id: string;
+  status: "SUBMITTED" | "ACCEPTED" | "TO_SCHEDULE" | "SCHEDULED" | "REFUSED" | "EXPIRED" | "REOPENED";
+  version: {
+    number: number;
+    immediate_available: boolean;
+    note: string | null;
+    currency: string;
+    lines: QuoteLine[];
+    slots: QuoteSlot[];
+    subtotal_cents: number;
+    vat_cents: number;
+    total_cents: number;
+    travel_fee_cents: number;
+    total_with_travel_fee_cents: number;
+  };
+  decision_deadline: string;
+  scheduling_deadline: string | null;
+  chosen_slot: QuoteSlot | null;
+  travel_fee_included: boolean | null;
+  decided_at: string | null;
+  technician: { id: string; first_name: string; last_name: string };
+  history: QuoteHistoryEntry[];
+  allowed_actions: string[];
+};
+
+export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
+  PART: "Pièce",
+  LABOR: "Main-d'œuvre",
+  OTHER: "Autre",
+};

@@ -1,7 +1,7 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Navigation de l'espace (faite)
@@ -21,8 +21,8 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 ### R01 `/demandes` : liste des demandes (F13)
 - **Statut** : faite (`apps/web/app/(restaurateur)/demandes/`), en lecture seule. Filtre par statut (`?statut=`), 20 demandes par page (`?page=`), du plus récent au plus ancien ; mention « Décision attendue » quand `allowed_actions` contient `accept_price_increase`. États : squelette, liste vide (avec ou sans filtre), rôle sans `request.read`, erreur « Page indisponible » (`app/error.tsx`).
 - Bouton « Nouvelle demande » (permission `request.create`) ; après un envoi, `?envoyee=1` affiche « Demande envoyée ».
-- **Hors ligne** (ADR 0013) : premier affichage rendu par le serveur, puis liste dans le cache client (`GET /bff/demandes`, clé `service-requests`) : lisible hors ligne, même après rechargement (service worker), avec « Hors ligne : liste du … ». Les brouillons gardés sur l'appareil apparaissent en tête, « En attente d'envoi ». Un brouillon envoyable (`submit` dans `allowed_actions`) est un lien « Reprendre le brouillon » vers `/demandes/nouvelle?brouillon={id}`.
-- **Non fait** : le clic sur une ligne envoyée (R03), masqué tant que la page n'existe pas ; filtres urgence, établissement, équipement et date.
+- **Hors ligne** (ADR 0013) : premier affichage rendu par le serveur, puis liste dans le cache client (`GET /bff/demandes`, clé `service-requests`) : lisible hors ligne, même après rechargement (service worker), avec « Hors ligne : liste du … ». Les brouillons gardés sur l'appareil apparaissent en tête, « En attente d'envoi ». Un brouillon envoyable (`submit` dans `allowed_actions`) est un lien « Reprendre le brouillon » vers `/demandes/nouvelle?brouillon={id}` ; toute autre ligne ouvre son suivi (R03).
+- **Non fait** : filtres urgence, établissement, équipement et date.
 - **Données** : `GET /v1/organizations/{org}/service-requests` (filtres : statut, urgence, établissement, équipement, date de création ; paginé).
 - **Affiche** : équipement, établissement, urgence, statut (brouillon, envoyée, technicien trouvé, en cours, sans technicien, annulée), date ; pastille quand une décision est attendue (relance plus chère proposée, devis à choisir).
 
@@ -58,6 +58,13 @@ Erreurs à prévoir : une demande déjà en cours pour cet équipement, date pla
 
 ### R03 `/demandes/{id}` : suivi d'une demande (F13, F14, F15) — lien des notifications
 Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix du devis. Les blocs s'affichent selon l'avancement.
+- **Statut** : faite (`apps/web/app/(restaurateur)/demandes/[id]/`, actions `lib/customer/request-actions.ts`, types du devis communs avec T13 dans `lib/quote.ts`).
+  - **Ordre à l'écran** : titre (équipement), établissement et urgence, statut ; puis les blocs vivants (relance plus chère, technicien, diagnostic, devis) **avant** le résumé de la demande, pour que la décision attendue soit en haut sur téléphone ; historique replié en bas.
+  - **Statut** : libellés de R01, plus `IN_PROGRESS` « Technicien sur place ». Recherche : « Réponses attendues jusqu'à HH:MM » (fin de la vague). Annulée : date et motif.
+  - **Devis** : statut vu par le restaurateur (« À décider », « À planifier »…), échéance et temps restant (`decision_deadline`, puis `scheduling_deadline`) ; à zéro, la page est relue. Total « Réparation immédiate » seulement quand ce choix est possible (ou déjà fait). Chaque choix passe par une confirmation courte qui montre le montant engagé ; refuser rappelle le déplacement dû. « Réparer maintenant » envoie une clé `Idempotency-Key` (la même à chaque nouvel essai).
+  - **Brouillon** : « Modifier » mène au formulaire de R02 (`?brouillon=`) ; « Envoyer » et « Ajouter une photo » réutilisent les actions de R02.
+  - **Hors ligne** (ADR 0013) : toutes les décisions se confirment en ligne ; boutons inactifs et « Connexion nécessaire pour … ». La page n'est pas gardée dans le cache client (écart : lisible hors ligne seulement si elle est déjà ouverte).
+  - Photos : `GET /bff/demandes/{id}/pieces/{pieceId}` redirige vers le lien temporaire de l'API. Demande inconnue ou d'une autre organisation : « Page introuvable ». API injoignable : « Page indisponible » (`app/(restaurateur)/error.tsx`).
 - **Données** : `GET /v1/service-requests/{id}` (avec `allowed_actions`, `dispatch`, `price_increase`, `assignment`), `GET /v1/service-requests/{id}/status-history`, `GET /v1/service-requests/{id}/diagnosis` (404 tant qu'il n'existe pas), `GET /v1/service-requests/{id}/quote` (idem, avec ses propres `allowed_actions`).
 - **Blocs** :
   1. **Résumé** : équipement, établissement, urgence, description, photos (téléchargement par `GET /v1/service-requests/{id}/attachments/{attachmentId}/download`), frais de déplacement.

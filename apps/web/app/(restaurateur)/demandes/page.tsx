@@ -13,7 +13,7 @@ import { RequestsList } from "./requests-list";
 
 // R01 : mes demandes (docs/web/pages-restaurateur.md, F13), accueil de l'espace restaurateur.
 // Premier affichage rendu ici, puis la liste vit dans le cache client (ADR 0013) : lisible hors ligne.
-// Le suivi d'une demande (R03) viendra avec sa page ; un brouillon se reprend dans « Nouvelle demande ».
+// Une ligne ouvre le suivi de la demande (R03) ; un brouillon se reprend dans « Nouvelle demande ».
 
 export const metadata: Metadata = { title: "Mes demandes" };
 
