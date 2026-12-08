@@ -16,7 +16,7 @@ Un compte crée une organisation (cliente ou technicienne), en devient propriét
 - **Invitations** (sans e-mail pour l'instant) : une adresse est invitée avec un rôle, pour 14 jours ; réinviter la même adresse remplace l'invitation. Le compte qui porte l'adresse la voit dans `GET /v1/me/invitations` et l'accepte ou la refuse ; pour tout autre compte elle est introuvable (404). Inviter un membre actif : `already_member` (409). Réponse déjà donnée : `invitation_not_pending` ; expirée : `invitation_expired` (409).
 - **Organisation technicienne d'un indépendant** (F10) : un seul membre (invitation refusée, `independent_technician_single_member`) ; raison sociale, SIRET et forme juridique se modifient depuis le dossier technicien (`technician_identity_locked`, 409 ici).
 - **Retrait d'un membre** : logique (daté, avec auteur) ; retire aussi ses accès aux établissements. Une nouvelle invitation acceptée le réactive, **sans** lui rendre ses accès aux établissements.
-- **Établissements** : seulement pour une organisation cliente. Avec `establishment.access_all` (propriétaire), on voit tous les établissements ; sinon, seulement ceux attribués par `PUT /v1/establishments/{id}/members` (membres actifs uniquement, `not_a_member` 422). Celui qui crée un établissement sans `access_all` y a accès automatiquement.
+- **Établissements** : seulement pour une organisation cliente. Avec `establishment.access_all` (propriétaire), on voit tous les établissements ; sinon, seulement ceux attribués par `PUT /v1/establishments/{id}/members` (lus par `GET` sur la même adresse) (membres actifs uniquement, `not_a_member` 422). Celui qui crée un établissement sans `access_all` y a accès automatiquement.
 - **Archivage** : un établissement archivé est masqué des listes (sauf `include_archived=true`) et n'est plus modifiable (`establishment_archived`, 409).
 - **Listes paginées** : `limit` (défaut 20, max 100) et `offset`, réponse `{ items, total }`.
 - **SIRET** : 14 chiffres, unique (`siret_taken`, 409). `country_code` : 2 lettres majuscules, défaut `FR` (R13 ouverte).
@@ -45,6 +45,7 @@ Tables `organizations`, `organization_memberships`, `organization_invitations`, 
 | GET | `/v1/establishments/{id}` | `establishment.read` + accès | faite |
 | PATCH | `/v1/establishments/{id}` | `establishment.update` + accès | faite |
 | POST | `/v1/establishments/{id}/archive` | `establishment.update` + accès | faite |
+| GET | `/v1/establishments/{id}/members` | `organization.manage_members` | faite |
 | PUT | `/v1/establishments/{id}/members` | `organization.manage_members` | faite |
 
 `GET /v1/me/permissions` (F03) renvoie maintenant aussi les rôles et permissions par organisation.
@@ -53,7 +54,7 @@ Tables `organizations`, `organization_memberships`, `organization_invitations`, 
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
 | Création de l'organisation cliente et de son premier établissement, pendant l'inscription | `/inscription/restaurateur` (`../web/pages-communes.md`, P03) | faite |
-| Établissements, organisation, membres et invitations | `/etablissements`, `/organisation` (R20, R21, R30, `../web/pages-restaurateur.md`) | faite (2026-12-07) ; accès des membres à un établissement à faire (pas de route de lecture) |
+| Établissements, organisation, membres et invitations | `/etablissements`, `/organisation` (R20, R21, R30, `../web/pages-restaurateur.md`) | faite (2026-12-07 ; accès des membres le 2026-12-08) |
 
 ## Critères d'acceptation
 - [x] Création d'organisation, propriétaire automatique, rôle et permissions dans `GET /v1/me/organizations` et `GET /v1/me/permissions`.

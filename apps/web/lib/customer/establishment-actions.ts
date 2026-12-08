@@ -78,3 +78,12 @@ export async function renameLibrary(libraryId: string, name: string): Promise<Re
   const result = await send(`/v1/libraries/${encodeURIComponent(libraryId)}`, { method: "PATCH", body: { name: name.trim() } });
   return result.ok ? { ok: true } : result;
 }
+
+/** Remplace la liste des membres ayant accès à l'établissement (liste complète, lue juste avant). */
+export async function setEstablishmentAccess(establishmentId: string, userIds: string[]): Promise<Result> {
+  const result = await send(`/v1/establishments/${encodeURIComponent(establishmentId)}/members`, {
+    method: "PUT",
+    body: { user_ids: userIds },
+  });
+  return result.ok ? { ok: true } : result;
+}

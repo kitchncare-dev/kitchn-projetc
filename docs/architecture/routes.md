@@ -74,6 +74,7 @@ Règles de mise à jour :
 | F04 | GET | `/v1/establishments/{id}` | Détail d'un établissement | establishment.read | OK | Yes |
 | F04 | PATCH | `/v1/establishments/{id}` | Modifier un établissement | establishment.update | OK | Yes |
 | F04 | POST | `/v1/establishments/{id}/archive` | Archiver un établissement | establishment.update | OK | Yes |
+| F04 | GET | `/v1/establishments/{id}/members` | Membres à qui l'établissement est attribué (`user_ids`) | organization.manage_members | OK | Yes |
 | F04 | PUT | `/v1/establishments/{id}/members` | Définir les membres ayant accès à l'établissement | organization.manage_members | OK | Yes |
 | **F05 Journal d'audit** | | | | | | |
 | F05 | GET | `/v1/admin/audit-logs` | Consulter le journal (filtres : auteur, action, ressource, organisation, dates) | admin:audit.read | OK | Yes |
