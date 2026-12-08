@@ -27,8 +27,8 @@ Le site est surtout une **application de travail** (demandes, devis, missions), 
 | Cartes | Une carte seulement pour un objet qu'on peut ouvrir ou manipuler comme un tout. Les listes sont des **lignes** séparées par des filets ; les blocs d'une page, des **sections** avec un titre. Jamais de carte dans une carte. | Liste des demandes : lignes, pas une grille de cartes. |
 | Typographie | Élément central : un vrai couple de polices choisi pour la marque (pas Inter par défaut), contrastes forts entre titres, texte, libellés et métadonnées, longueur de ligne et interlignage soignés. | Montants et délais en chiffres tabulaires bien visibles. |
 | Couleurs | Palette limitée et décidée ; une couleur d'accent utilisée avec intention (action principale, alerte) ; pas de violet-bleu-rose « IA ». Aucun dégradé sans raison de design écrite. | Le compte à rebours du devis peut utiliser l'accent ; le reste reste neutre. |
-| Composants | Boutons, navigation, menus et états interactifs dessinés pour le projet (thème de shadcn/ui), pas laissés par défaut ; rayons variés selon l'usage ; ombres et bordures seulement quand elles séparent quelque chose. | Bouton principal unique par zone. |
-| Formes à éviter par défaut | Pilules et conteneurs très arrondis partout, verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
+| Composants | Boutons, navigation, menus et états interactifs dessinés pour le projet (thème de shadcn/ui), pas laissés par défaut ; rayons variés selon l'usage (pilule pour ce qui se clique, rayon net pour ce qui contient) ; ombres et bordures seulement quand elles séparent quelque chose ou que l'élément flotte. | Bouton principal cuivre unique par zone. |
+| Formes à éviter par défaut | Conteneurs très arrondis ou en pilule (la pilule est réservée à ce qui se clique, décision du 2026-12-08), verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
 | Images | Photos réelles et pertinentes (équipements, cuisines), cadrages choisis ; aucune illustration générique ou générée ; jamais d'image pour remplir un vide. Dans l'application, les images sont celles des utilisateurs (photos d'équipement, pièces jointes). | Fiche équipement : photo de l'appareil. |
 | Animations | Discrètes et utiles (retour d'une action, apparition d'un bloc) ; pas d'animations au défilement, de parallaxe ni d'éléments flottants ; respecter `prefers-reduced-motion`. | Confirmation après « Envoyer le devis ». |
 | Textes | Précis, crédibles, propres au métier ; pas de phrases marketing ; **jamais** de faux témoignages, chiffres, logos clients ou promesses inventés. Titres de section qui disent ce qu'ils contiennent. | « Devis à choisir avant 14 h 32 », pas « Votre réparation, simplifiée ». |
@@ -36,6 +36,15 @@ Le site est surtout une **application de travail** (demandes, devis, missions), 
 
 Ces formes ne sont pas interdites dans l'absolu : elles peuvent servir si la marque le justifie, mais **jamais par défaut**, et la justification est écrite dans la PR.
 Ne pas ajouter de complexité pour paraître original : un bon design vient de meilleures décisions, pas de plus d'effets.
+
+## Référence ajoutée le 2026-12-08 : retenue en deux tons
+Le propriétaire a fourni une analyse du site web d'Uber (format `design.md` de `getdesign.md`) comme exemple et inspiration, à mêler à notre identité. Ce qui en est retenu est écrit dans `kitchn-design` (section 1, « Système », « Forme » et « Références visuelles ») :
+- duo papier et encre, le cuivre comme **seule** couleur de conversion ;
+- pilule pour tout ce qui se clique, rayon net pour ce qui contient ;
+- bandes inversées (classe `dark` sur une section) pour rythmer une page publique et le pied de page ;
+- plat par défaut, ombre seulement pour ce qui flotte ;
+- titres en casse de phrase, sans capitales espacées.
+On ne copie ni ses couleurs exactes, ni ses polices, ni ses textes, ni ses visuels : c'est une inspiration, pas un modèle à reproduire.
 
 ## Contrôle avant de rendre une page
 En plus de la liste de `kitchn-design` (section 7) :
@@ -47,7 +56,8 @@ En plus de la liste de `kitchn-design` (section 7) :
 6. Chaque élément décoratif sert-il à quelque chose ?
 7. L'expérience mobile est-elle aussi soignée que l'ordinateur (vérifiée à 360 px) ?
 8. Aucun dégradé, aucun emoji ?
-9. Chaque phrase d'explication est-elle indispensable ? Un titre ou un bouton plus précis ne suffirait-il pas ?
+9. Un seul bouton cuivre visible ? Tout ce qui se clique en pilule, tout ce qui contient net ?
+10. Chaque phrase d'explication est-elle indispensable ? Un titre ou un bouton plus précis ne suffirait-il pas ?
 
 Si la réponse à la question 1 est oui, la page est reprise avant d'être livrée.
 
@@ -169,3 +179,9 @@ Si la réponse à la question 1 est oui, la page est reprise avant d'être livr�
 ## Annexe : règle ajoutée le 2026-12-07 (texte d'origine)
 
 > ne soit pas trop explicatif un simple bouton en un mots suffit parfois plustot que de longe explication pour l'utilisateur (ex: le bandeau de verification du mail tout ce bloque de texte :"Ouvrez le lien envoyé à [adresse] pour la confirmer. Lien introuvable ou expiré ? Demandez-en un nouveau." n'est pas nécéssaire juste l'alterte plus le bouton renvoyer le mail suffis. de plus il serais preferable de pouvoir suprimer le beandeau et de le réaficher tout les X jours
+
+## Annexe : consigne ajoutée le 2026-12-08 (texte d'origine)
+
+> take this design.md as an example and an inspiration mix it with my own visual identity (you are free to modifie all you want)
+
+(Le `design.md` fourni est l'analyse « Uber-design-analysis » de `getdesign.md` ; il n'est pas recopié ici, ce qui en est retenu est dans `kitchn-design`.)
