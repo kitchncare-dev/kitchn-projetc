@@ -1,6 +1,6 @@
 # F06 : Back-office initial
 
-- **Statut** : faite côté API (lots 1, 2 et 3) ; écrans : accès, second facteur, accueil, utilisateurs, organisations et techniciens faits (2026-12-08), rôles, journal et paramètres à faire
+- **Statut** : faite côté API (lots 1, 2 et 3) ; écrans : accès, second facteur, accueil, utilisateurs, organisations, rôles, journal et techniciens faits (2026-12-08), catalogue et paramètres à faire
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F04, F05
 - **Utilisée par / prévue pour** : F07 (gestion du catalogue), F10 (validation des techniciens), F24 (administration opérationnelle)
@@ -66,7 +66,7 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 | Comptes (recherche, détail, suspension) | `/admin/utilisateurs`, `/admin/utilisateurs/{id}` (A10, A11, `../web/pages-admin.md`) | faite (2026-12-08) |
 | Organisations (recherche, détail, suspension) | `/admin/organisations`, `/admin/organisations/{id}` (A12, A13) | faite (2026-12-08) |
 | Activation du second facteur (QR code, phrase de secours), saisie du code à la connexion, récupération | `/admin/securite`, `/admin/verification` (A01, A02) | faite (2026-12-08) |
-| Journal d'audit (F05) | `/admin/journal` (A15) | à faire |
+| Journal d'audit (F05) | `/admin/journal` (A15) | faite (2026-12-08) |
 
 ## Critères d'acceptation
 - [x] Recherche et détail réservés à `admin:user.read` ; suspension et réactivation à `admin:user.suspend` (tests e2e 401 / 403).
@@ -75,7 +75,7 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 - [x] Motif obligatoire, audité ; auto-suspension et suspension du dernier super-administrateur refusées.
 - [x] Lot 2 : recherche et détail d'une organisation hors du périmètre de l'administrateur ; suspension (lecture seule pour les membres) et réactivation avec motif, auditées.
 - [x] Lot 3 : routes d'administration refusées sans second facteur validé pour la session ; activation, validation par session (conservée à la rotation), refus du rejeu, phrase de secours à usage unique ; secret chiffré et phrase hachée (tests e2e et vecteurs RFC 6238).
-- [ ] Écrans du back-office (faits : A01 à A03, A10 à A13, A20 à A22 ; à faire : A14, A15 et les paramètres).
+- [ ] Écrans du back-office (faits : A01 à A03, A10 à A15, A20 à A22 ; à faire : catalogue et paramètres).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - Écrans (F06, front) : s'appuyer sur `GET /v1/auth/mfa` et les codes `mfa_setup_required` / `mfa_required` pour rediriger vers l'activation ou la saisie du code ; afficher le QR code à partir de `otpauth_url` côté serveur (pas de service externe), et la phrase de secours une seule fois.

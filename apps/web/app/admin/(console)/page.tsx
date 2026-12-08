@@ -21,8 +21,8 @@ const SECTIONS: { label: string; permission: string; href?: string }[] = [
   { label: "Frais de déplacement", permission: "admin:pricing.manage" },
   { label: "Diffusion", permission: "admin:dispatch.manage" },
   { label: "Délais des devis", permission: "admin:quote.manage" },
-  { label: "Rôles", permission: "admin:role.read" },
-  { label: "Journal", permission: "admin:audit.read" },
+  { label: "Rôles", permission: "admin:role.read", href: "/admin/roles" },
+  { label: "Journal", permission: "admin:audit.read", href: "/admin/journal" },
 ];
 
 /** Dossiers techniciens envoyés, pas encore pris en charge ; `null` si indisponible. */

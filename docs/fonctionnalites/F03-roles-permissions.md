@@ -33,7 +33,10 @@ Tables `roles`, `permissions`, `role_permissions`, `user_roles` : voir `../archi
 | DELETE | `/v1/admin/users/{id}/roles/{roleId}` | `admin:role.assign` | faite (retrait logique) |
 
 ## Écrans
-Aucun (back-office avec F06).
+| Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
+|---|---|---|
+| Rôles et permissions (lecture, modification des permissions d'un rôle) | `/admin/roles` (A14, `../web/pages-admin.md`) | faite (2026-12-08) |
+| Rôles plateforme d'un compte (attribuer, retirer) | `/admin/utilisateurs/{id}` (A11) | faite (2026-12-08) |
 
 ## Critères d'acceptation
 - [x] `GET /v1/me/permissions` renvoie les rôles et permissions plateforme actifs de l'utilisateur.
