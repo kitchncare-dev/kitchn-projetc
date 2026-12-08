@@ -53,6 +53,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         nav={<SpaceNav placement="top" />}
         canSwitchSpace={session.organizations.length > 1}
         organizationLinks
+        adminLink={session.platform.roles.length > 0}
       />
       <OfflineBanner />
       {session.me.email_verified ? null : (

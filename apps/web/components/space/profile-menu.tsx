@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeftRight, Building2, LogOut, Store, UserRound } from "lucide-react";
+import { ArrowLeftRight, Building2, LogOut, ShieldCheck, Store, UserRound } from "lucide-react";
 
 import { LogoutForm } from "@/components/site/logout-form";
 
@@ -15,6 +15,7 @@ export function ProfileMenu({
   accountHref = "/compte",
   canSwitchSpace = false,
   organizationLinks = false,
+  adminLink = false,
 }: {
   firstName: string;
   lastName: string;
@@ -26,6 +27,8 @@ export function ProfileMenu({
   canSwitchSpace?: boolean;
   /** Espace restaurateur : liens vers les établissements (R20) et l'organisation (R30). */
   organizationLinks?: boolean;
+  /** Équipe de la plateforme : lien vers l'administration. */
+  adminLink?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -118,6 +121,19 @@ export function ProfileMenu({
                   </li>
                 ))
               : null}
+            {adminLink ? (
+              <li>
+                <Link
+                  href="/admin"
+                  prefetch={false}
+                  onClick={() => setOpen(false)}
+                  className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <ShieldCheck aria-hidden="true" className="size-4" />
+                  Administration
+                </Link>
+              </li>
+            ) : null}
             {canSwitchSpace ? (
               <li>
                 <Link

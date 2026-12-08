@@ -65,6 +65,7 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
         canSwitchSpace={session.organizations.length > 1}
         accountHref="/technicien/profil"
         notificationsHref="/technicien/notifications"
+        adminLink={session.platform.roles.length > 0}
       />
       <OfflineBanner />
       {session.me.email_verified ? null : <EmailVerificationBanner userId={session.me.id} />}
