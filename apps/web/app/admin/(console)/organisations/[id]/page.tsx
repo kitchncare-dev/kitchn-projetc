@@ -42,7 +42,7 @@ async function OrganizationView({ params }: { params: Promise<{ id: string }> })
   const establishmentsShown = shownOf(organization.establishments.length, organization.establishments_total);
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">{organization.trade_name ?? organization.legal_name}</h1>
         <p className={suspended ? "mt-2 font-medium text-destructive" : "mt-2 font-medium"}>

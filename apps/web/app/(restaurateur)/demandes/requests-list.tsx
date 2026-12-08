@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, CircleAlert, CloudUpload } from "lucide-react";
+import { CircleAlert, CloudUpload } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
+import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { DRAFT_KIND } from "@/lib/customer/draft-outbox";
 import {
   REQUESTS_PAGE_SIZE,
@@ -87,9 +89,9 @@ export function RequestsList({
           <h2 id="queued-title" className="text-lg font-semibold">
             En attente d&apos;envoi
           </h2>
-          <ul className="divide-y divide-border border-y border-border">
+          <CardList>
             {queued.map((item) => (
-              <li key={item.id} className="flex items-start gap-3 py-4">
+              <li key={item.id} className={cn(cardClass, "flex items-start gap-3 border-dashed")}>
                 <CloudUpload aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
                   <p className="font-medium">{item.label}</p>
@@ -101,12 +103,12 @@ export function RequestsList({
                 </div>
               </li>
             ))}
-          </ul>
+          </CardList>
         </section>
       ) : null}
 
       {items.length === 0 && !showQueued ? (
-        <div className="border-y border-border py-8">
+        <div className={cn(cardClass, "py-8 sm:p-8")}>
           <h2 className="text-xl font-semibold">
             {status ? "Aucune demande avec ce statut" : "Aucune demande pour l'instant"}
           </h2>
@@ -130,11 +132,11 @@ export function RequestsList({
             {total} demande{total > 1 ? "s" : ""}
             {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
           </p>
-          <ul className="divide-y divide-border border-y border-border">
+          <CardList>
             {items.map((item) => (
               <RequestRow key={item.id} request={item} />
             ))}
-          </ul>
+          </CardList>
         </>
       ) : null}
 
@@ -164,6 +166,13 @@ export function RequestsList({
   );
 }
 
+function statusTone(request: ServiceRequestSummary, actionNeeded: boolean): StatusTone {
+  if (actionNeeded) return "action";
+  if (request.status === "COMPLETED") return "done";
+  if (request.status === "NO_TECHNICIAN") return "danger";
+  return "neutral";
+}
+
 function RequestRow({ request }: { request: ServiceRequestSummary }) {
   const urgency =
     request.urgency === "SCHEDULED" && request.scheduled_for
@@ -171,59 +180,40 @@ function RequestRow({ request }: { request: ServiceRequestSummary }) {
       : URGENCY_LABEL[request.urgency];
   const decisionNeeded = request.allowed_actions.includes("accept_price_increase");
   const resumable = request.status === "DRAFT" && request.allowed_actions.includes("submit");
-  const content = (
-    <>
-      <div className="min-w-0">
-        <p className="font-medium">{request.equipment.display_name}</p>
-        <p className="text-sm text-muted-foreground">
-          {request.establishment.name} · {urgency}
-        </p>
-      </div>
-      <div className="flex flex-col gap-1 sm:items-end sm:text-right">
-        <p
-          className={cn(
-            "text-sm font-medium",
-            request.urgency === "URGENT" && request.status === "SUBMITTED" && "text-primary",
-          )}
-        >
-          {REQUEST_STATUS_LABEL[request.status] ?? request.status}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {request.submitted_at
-            ? `Envoyée le ${dateFormat.format(new Date(request.submitted_at))}`
-            : `Créée le ${dateFormat.format(new Date(request.created_at))}`}
-        </p>
-        {decisionNeeded ? (
-          <p className="flex items-center gap-1 text-sm font-medium text-primary">
-            <CircleAlert aria-hidden="true" className="size-4" />
-            Décision attendue : hausse des frais proposée
-          </p>
-        ) : null}
-        {resumable ? (
-          <p className="flex items-center gap-1 text-sm font-medium text-primary">
-            Reprendre le brouillon
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </p>
-        ) : null}
-      </div>
-    </>
-  );
-  const layout = "flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6";
   // Un brouillon s'ouvre dans le formulaire de R02 ; les autres demandes, dans leur suivi (R03).
   const href = resumable
     ? `/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`
     : `/demandes/${encodeURIComponent(request.id)}`;
+  const date = request.submitted_at
+    ? `Envoyée le ${dateFormat.format(new Date(request.submitted_at))}`
+    : `Créée le ${dateFormat.format(new Date(request.created_at))}`;
   return (
     <li>
-      <Link
-        href={href}
-        className={cn(
-          layout,
-          "rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        )}
-      >
-        {content}
-      </Link>
+      <CardLink href={href}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StatusPill tone={statusTone(request, decisionNeeded || resumable)}>
+            {REQUEST_STATUS_LABEL[request.status] ?? request.status}
+          </StatusPill>
+          {request.urgency === "URGENT" ? (
+            <span className="text-sm font-medium text-primary">Urgente</span>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-1">
+          <CardTitle>{request.equipment.display_name}</CardTitle>
+          <CardMeta>
+            {request.establishment.name}
+            {request.urgency === "URGENT" ? "" : ` · ${urgency}`}
+          </CardMeta>
+        </div>
+        <CardMeta className="tabular-nums">{date}</CardMeta>
+        {decisionNeeded ? (
+          <p className="flex items-center gap-2 text-sm font-medium text-primary">
+            <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+            Décision attendue : hausse des frais proposée
+          </p>
+        ) : null}
+        {resumable ? <p className="text-sm font-medium text-primary">Reprendre le brouillon</p> : null}
+      </CardLink>
     </li>
   );
 }

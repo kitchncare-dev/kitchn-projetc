@@ -5,7 +5,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useReplacementSave } from "@/components/technician/use-replacement-save";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { SearchField } from "@/components/ui/search-field";
 import { saveSkills, type SkillsInput } from "@/lib/technician/coverage-actions";
 import { SKILLS_KIND } from "@/lib/technician/coverage-outbox";
 
@@ -136,7 +137,7 @@ export function SkillsForm({
         </p>
         {remaining.length > 0 ? (
           <>
-            <TextField label="Rechercher un type" type="search" value={filter} onChange={setFilter} />
+            <SearchField label="Rechercher un type" value={filter} onChange={setFilter} />
             {shown.length === 0 ? (
               <p className="text-muted-foreground">Aucun type ne correspond à « {filter.trim()} ».</p>
             ) : (
@@ -169,7 +170,7 @@ export function SkillsForm({
             Sans compétence, aucune demande ne vous est proposée.
           </p>
         ) : null}
-        {locked ? null : <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={saving}>
+        {locked ? null : <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={saving} isPending={saving}>
           {saving ? "Enregistrement…" : "Enregistrer"}
         </Button>}
       </div>

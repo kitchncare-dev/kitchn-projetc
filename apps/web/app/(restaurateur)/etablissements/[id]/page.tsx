@@ -13,6 +13,7 @@ import { EstablishmentForm } from "../establishment-form";
 import { AccessSection } from "./access-section";
 import { ArchiveEstablishment } from "./archive-establishment";
 import { LibrariesSection } from "./libraries-section";
+import { Panel } from "@/components/ui/panel";
 
 // R21 : fiche d'un établissement (F04, F08) : informations (modifiables avec `establishment.update`),
 // bibliothèques, accès des membres (avec `organization.manage_members`), archivage.
@@ -37,29 +38,23 @@ async function EstablishmentView({ params }: { params: Promise<{ id: string }> }
   const canUpdate = organization.permissions.includes("establishment.update") && !archived;
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{establishment.name}</h1>
         {archived ? <p className="mt-2 font-medium text-primary">Archivé</p> : null}
       </div>
       <EstablishmentForm key={establishment.id} establishmentId={establishment.id} initial={toInput(establishment)} readOnly={!canUpdate} />
-      <section aria-labelledby="libraries-title" className="flex flex-col gap-4">
-        <h2 id="libraries-title" className="text-xl font-semibold">
-          Bibliothèques
-        </h2>
+      <Panel id="libraries-title" title="Bibliothèques">
         <LibrariesSection
           establishmentId={establishment.id}
           libraries={libraries ?? []}
           canManage={organization.permissions.includes("library.manage") && !archived}
         />
-      </section>
+      </Panel>
       {access && members && !archived ? (
-        <section aria-labelledby="access-title" className="flex flex-col gap-4">
-          <h2 id="access-title" className="text-xl font-semibold">
-            Accès
-          </h2>
+        <Panel id="access-title" title="Accès">
           <AccessSection key={access.user_ids.join()} establishmentId={establishment.id} members={members.items} granted={access.user_ids} />
-        </section>
+        </Panel>
       ) : null}
       {canUpdate ? <ArchiveEstablishment establishmentId={establishment.id} /> : null}
     </div>

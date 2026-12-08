@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { ChevronLeft, Paperclip } from "lucide-react";
+import { ChevronDown, ChevronLeft, Paperclip } from "lucide-react";
+import { cn } from "cn";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { cardClass } from "@/components/ui/card-list";
+import { Panel } from "@/components/ui/panel";
+import { StatusPill } from "@/components/ui/status-pill";
 import {
   CUSTOMER_QUOTE_STATUS,
   technicianName,
@@ -38,14 +42,21 @@ export const metadata: Metadata = { title: "Demande" };
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 const at = (iso: string) => dateTimeFormat.format(new Date(iso));
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({
+  id,
+  title,
+  children,
+  highlight,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+  highlight?: boolean;
+}) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-xl font-semibold">
-        {title}
-      </h2>
+    <Panel id={id} title={title} tone={highlight ? "highlight" : "default"}>
       {children}
-    </section>
+    </Panel>
   );
 }
 
@@ -94,7 +105,7 @@ function QuoteBlock({ quote }: { quote: Quote }) {
         ? quote.scheduling_deadline
         : null;
   return (
-    <Section id="quote-title" title="Devis">
+    <Section id="quote-title" title="Devis" highlight={quote.allowed_actions.some((action) => action !== "renew_start_code")}>
       <div>
         <p className="font-medium text-primary">
           {CUSTOMER_QUOTE_STATUS[quote.status]}
@@ -153,9 +164,10 @@ function QuoteBlock({ quote }: { quote: Quote }) {
       {version.note ? <p className="border-l-2 border-border pl-3 text-sm whitespace-pre-line">{version.note}</p> : null}
       <QuoteDecision quote={quote} />
       {quote.history.length > 0 ? (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center rounded-md text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <details className="group border-t border-border pt-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
             Historique du devis
+            <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
           </summary>
           <ol className="flex flex-col gap-1 text-sm">
             {quote.history.map((entry) => (
@@ -201,13 +213,15 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   const increase = request.price_increase;
 
   return (
-    <div className="flex flex-col gap-10">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{request.equipment.display_name}</h1>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <div className="pb-2">
+        <h1 className="text-3xl font-bold tracking-tight text-balance">{request.equipment.display_name}</h1>
         <p className="text-sm text-muted-foreground">
           {request.establishment.name} · {urgency}
         </p>
-        <p className="mt-3 font-medium text-primary">{REQUEST_STATUS_LABEL[request.status] ?? request.status}</p>
+        <StatusPill className="mt-3" tone={request.status === "COMPLETED" ? "done" : request.status === "NO_TECHNICIAN" ? "danger" : "neutral"}>
+          {REQUEST_STATUS_LABEL[request.status] ?? request.status}
+        </StatusPill>
         {line ? <p className="text-sm text-muted-foreground">{line}</p> : null}
         {request.status === "CANCELLED" && request.cancel_reason ? (
           <p className="mt-2 border-l-2 border-border pl-3 text-sm">{request.cancel_reason}</p>
@@ -215,7 +229,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
-        <Section id="increase-title" title="Aucun technicien n'a répondu">
+        <Section id="increase-title" title="Aucun technicien n'a répondu" highlight>
           <PriceIncreaseDecision
             requestId={request.id}
             currentFee={request.travel_fee_cents}
@@ -286,11 +300,12 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       {can("cancel") ? <CancelRequest requestId={request.id} /> : null}
 
       {history && history.length > 0 ? (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center rounded-md font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <details className={cn(cardClass, "group py-2 sm:py-2")}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-heading text-lg font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
             Historique
+            <ChevronDown aria-hidden="true" className="size-5 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
           </summary>
-          <ol className="flex flex-col gap-1 text-sm">
+          <ol className="flex flex-col gap-1 pb-3 text-sm">
             {history.map((entry) => (
               <li key={entry.id}>
                 <span className="text-muted-foreground">{at(entry.occurred_at)}</span> ·{" "}

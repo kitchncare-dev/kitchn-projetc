@@ -21,7 +21,7 @@ export function PhotoLinks({
   if (photos.length === 0) return null;
   return (
     <div>
-      <p className="text-sm font-medium">Photos {PHOTO_KIND_LABEL[kind].toLowerCase()}</p>
+      <h3 className="text-lg font-semibold">Photos {PHOTO_KIND_LABEL[kind].toLowerCase()}</h3>
       <ul className="flex flex-col">
         {photos.map((photo) => (
           <li key={photo.id}>
@@ -67,7 +67,7 @@ export function InterventionReport({
       ) : null}
       {intervention.replaced_parts.length > 0 ? (
         <div>
-          <p className="text-sm font-medium">Pièces remplacées</p>
+          <h3 className="text-lg font-semibold">Pièces remplacées</h3>
           <ul className="divide-y divide-border border-y border-border">
             {intervention.replaced_parts.map((part, index) => (
               <li key={index} className="flex items-start justify-between gap-4 py-3">

@@ -187,7 +187,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                   id={`${line.key}-kind`}
                   value={line.kind}
                   onChange={(event) => updateLine(line.key, { kind: event.target.value as QuoteLineKind })}
-                  className="min-h-11 rounded-md border border-input bg-card px-2 text-base"
+                  className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                 >
                   {(Object.keys(LINE_KIND_LABEL) as QuoteLineKind[]).map((kind) => (
                     <option key={kind} value={kind}>
@@ -236,7 +236,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                     id={`${line.key}-vat`}
                     value={line.vat}
                     onChange={(event) => updateLine(line.key, { vat: Number(event.target.value) })}
-                    className="min-h-11 rounded-md border border-input bg-card px-2 text-base"
+                    className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                   >
                     {VAT_RATES.map((rate) => (
                       <option key={rate.bp} value={rate.bp}>
@@ -285,7 +285,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                     min={parisDay()}
                     value={slot.date}
                     onChange={(event) => updateSlot(slot.key, { date: event.target.value })}
-                    className="min-h-11 rounded-md border border-input bg-card px-2 text-base"
+                    className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                   />
                 </div>
                 <label className="sr-only" htmlFor={`${slot.key}-start`}>
@@ -297,7 +297,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                   step={900}
                   value={slot.start}
                   onChange={(event) => updateSlot(slot.key, { start: event.target.value })}
-                  className="min-h-11 rounded-md border border-input bg-card px-2 text-base"
+                  className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                 />
                 <span aria-hidden="true" className="pb-3">
                   à
@@ -311,7 +311,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                   step={900}
                   value={slot.end}
                   onChange={(event) => updateSlot(slot.key, { end: event.target.value })}
-                  className="min-h-11 rounded-md border border-input bg-card px-2 text-base"
+                  className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                 />
                 {slots.length > 1 ? (
                   <button
@@ -365,7 +365,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
             Connexion nécessaire pour envoyer le devis. Il reste enregistré sur cet appareil en attendant.
           </p>
         ) : null}
-        <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline}>
+        <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending}>
           {pending ? "Envoi…" : revise ? "Envoyer la nouvelle version" : "Envoyer le devis"}
         </Button>
       </div>

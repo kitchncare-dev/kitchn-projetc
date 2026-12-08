@@ -33,7 +33,7 @@ export function ProfileForm({ initial }: { initial: ProfileInput }) {
       </div>
       <TextField label="Téléphone" optional type="tel" autoComplete="tel" maxLength={30} {...field("phone")} />
       <ActionNotes offline={offline} what="enregistrer" message={message} />
-      <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy}>
+      <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy} isPending={pending}>
         {pending ? "Enregistrement…" : "Enregistrer"}
       </Button>
     </form>

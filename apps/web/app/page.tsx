@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { Faq, type FaqItem } from "@/components/site/faq";
+import { InterventionTicket } from "@/components/site/intervention-ticket";
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
@@ -13,36 +14,6 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: { absolute: "Kitchn : maintenance des équipements de cuisine professionnelle" },
 };
-
-type TicketStep = {
-  time: string;
-  title: string;
-  detail: string;
-};
-
-// Exemple fictif, signalé comme tel sous le bon : les délais réels dépendent des techniciens disponibles.
-const ticketSteps: TicketStep[] = [
-  {
-    time: "13 h 58",
-    title: "Demande envoyée",
-    detail: "Frais de déplacement affichés avant l'envoi.",
-  },
-  {
-    time: "14 h 03",
-    title: "Technicien trouvé",
-    detail: "Le premier technicien compatible et proche qui accepte prend la demande.",
-  },
-  {
-    time: "14 h 31",
-    title: "Arrivée confirmée sur place",
-    detail: "Sa position est vérifiée à l'adresse de l'établissement.",
-  },
-  {
-    time: "14 h 37",
-    title: "Diagnostic envoyé",
-    detail: "Joint de porte usé, la sonde de température fonctionne.",
-  },
-];
 
 // Ce que le restaurateur sait, en fil de conversation : chaque réponse reprend une règle des fiches F09 à F15.
 const guarantees: FaqItem[] = [
@@ -114,12 +85,9 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <figure className="lg:col-span-5 lg:mt-24">
+          <div className="lg:col-span-5 lg:mt-24">
             <InterventionTicket />
-            <figcaption className="mt-3 text-sm text-muted-foreground">
-              Exemple fictif. Les délais réels dépendent des techniciens disponibles près de chez vous.
-            </figcaption>
-          </figure>
+          </div>
         </section>
 
         {/* Restaurateurs : questions et réponses en fil de conversation, une réponse ouverte à la fois. */}
@@ -163,54 +131,5 @@ export default function HomePage() {
 
       <SiteFooter />
     </>
-  );
-}
-
-function InterventionTicket() {
-  return (
-    <div className="rounded-xl border border-border bg-card">
-      <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-input px-5 py-4">
-        <p className="font-heading font-medium">Bon d&apos;intervention</p>
-        <p className="text-sm text-muted-foreground">Exemple</p>
-      </div>
-
-      <div className="border-b border-border px-5 py-4">
-        <p className="font-medium">Four mixte, 10 niveaux</p>
-        <p className="text-sm text-muted-foreground">Cuisine principale · ne chauffe plus</p>
-      </div>
-
-      <ol className="relative px-5 py-5">
-        {ticketSteps.map((step, index) => (
-          <li key={step.title} className="relative grid grid-cols-[auto_1fr] gap-x-4 pb-5">
-            <span
-              aria-hidden="true"
-              className="animate-trace-rail absolute top-4 bottom-0 left-1 w-px bg-input"
-              style={{ animationDelay: `${300 + index * 350}ms` }}
-            />
-            <span aria-hidden="true" className="relative mt-1.5 size-2 bg-foreground ring-4 ring-card" />
-            <div>
-              <p className="flex flex-wrap items-baseline gap-x-3">
-                <span className="font-medium">{step.title}</span>
-                <time className="text-sm text-muted-foreground">{step.time}</time>
-              </p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{step.detail}</p>
-            </div>
-          </li>
-        ))}
-        <li className="relative grid grid-cols-[auto_1fr] gap-x-4">
-          <span aria-hidden="true" className="relative mt-1.5 size-2 bg-primary ring-4 ring-card" />
-          <div>
-            <p className="flex flex-wrap items-baseline gap-x-3">
-              <span className="font-medium">Devis reçu</span>
-              <time className="text-sm text-muted-foreground">14 h 37</time>
-            </p>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Joint de porte, pose comprise. Réparer maintenant, planifier ou refuser.
-            </p>
-            <p className="mt-3 font-heading text-lg font-medium text-primary">À choisir avant 14 h 52</p>
-          </div>
-        </li>
-      </ol>
-    </div>
   );
 }

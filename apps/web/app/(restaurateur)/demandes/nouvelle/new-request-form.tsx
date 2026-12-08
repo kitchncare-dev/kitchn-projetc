@@ -7,10 +7,11 @@ import {
   useRef,
   useState,
   useTransition,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CloudUpload, LoaderCircle, Send, Undo2, X } from "lucide-react";
+import { Camera, CloudUpload, ImageIcon, LoaderCircle, Send, Undo2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -27,6 +28,8 @@ import { useIsOffline } from "@/lib/offline/connection";
 import { cancelQueued, enqueue, restoreQueued, type OutboxItem } from "@/lib/offline/outbox";
 import { pendingFiles } from "@/lib/offline/storage";
 import { DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES } from "@/lib/technician/documents";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { ChoiceCard } from "@/components/ui/choice-card";
 import { cn } from "@/lib/utils";
 
 export type EquipmentOption = {
@@ -97,38 +100,11 @@ async function undoKeep(item: OutboxItem) {
   });
 }
 
-/** Ligne à choix unique (bouton radio natif, toute la ligne cliquable). */
-function ChoiceRow({
-  name,
-  value,
-  checked,
-  onChange,
-  children,
-}: {
-  name: string;
-  value: string;
-  checked: boolean;
-  onChange: (value: string) => void;
-  children: ReactNode;
-}) {
+/** Choix unique en carte (bouton radio natif, toute la carte cliquable). */
+function ChoiceRow(props: ComponentProps<typeof ChoiceCard>) {
   return (
     <li>
-      <label
-        className={cn(
-          "flex min-h-14 cursor-pointer items-center gap-3 px-3 py-3 has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset",
-          checked ? "bg-accent" : "hover:bg-accent",
-        )}
-      >
-        <input
-          type="radio"
-          name={name}
-          value={value}
-          checked={checked}
-          onChange={() => onChange(value)}
-          className="size-5 shrink-0 accent-primary outline-none"
-        />
-        <span className="min-w-0 flex-1">{children}</span>
-      </label>
+      <ChoiceCard {...props} />
     </li>
   );
 }
@@ -514,7 +490,7 @@ function RequestForm({
       <fieldset disabled={graceLeft !== null} className="contents">
       {establishments.length > 1 ? (
         <Section title="Établissement">
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="flex flex-col gap-2">
             {establishments.map((item) => (
               <ChoiceRow
                 key={item.id}
@@ -532,7 +508,7 @@ function RequestForm({
 
       <Section title="Équipement en panne">
         {here.length > 0 ? (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="flex flex-col gap-2">
             {here.map((item) => (
               <ChoiceRow key={item.id} name="equipment" value={item.id} checked={choice === item.id} onChange={(value) => { clear("equipment"); setChoice(value); }}>
                 <span className="block font-medium">{item.name}</span>
@@ -665,7 +641,7 @@ function RequestForm({
       </Section>
 
       <Section title="Urgence">
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="flex flex-col gap-2">
           {URGENCIES.map((item) => (
             <ChoiceRow
               key={item.value}
@@ -694,7 +670,7 @@ function RequestForm({
               }}
               aria-invalid={Boolean(errors.scheduled_for) || undefined}
               aria-describedby={errors.scheduled_for ? `${ids}-date-erreur` : undefined}
-              className="block h-12 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive"
+              className="block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
             />
             {errors.scheduled_for ? (
               <p id={`${ids}-date-erreur`} className="text-sm text-destructive">
@@ -728,10 +704,16 @@ function RequestForm({
           Facultatif : la plaque signalétique, le message d&apos;erreur.
         </p>
         {photos.length > 0 ? (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="flex flex-col gap-2">
             {photos.map((photo, index) => (
-              <li key={`${photo.name}-${index}`} className="flex min-h-12 items-center justify-between gap-3 py-1 pl-3">
-                <span className="min-w-0 truncate text-sm">{photo.name}</span>
+              <li
+                key={`${photo.name}-${index}`}
+                className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95"
+              >
+                <span className="flex min-w-0 items-center gap-2 text-sm">
+                  <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{photo.name}</span>
+                </span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -759,7 +741,11 @@ function RequestForm({
             />
             <label
               htmlFor={`${ids}-fichiers`}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+              className={buttonVariants({
+                variant: "outline",
+                size: "touch",
+                className: "cursor-pointer peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+              })}
             >
               <Camera aria-hidden="true" className="size-4" />
               Ajouter des photos

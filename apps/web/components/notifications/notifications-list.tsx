@@ -155,7 +155,7 @@ export function NotificationsList({
               </Button>
             ) : null}
           </div>
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="flex flex-col gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
             {items.map((item) => (
               <NotificationRow
                 key={item.id}
@@ -223,8 +223,10 @@ function NotificationRow({
       {link ? <ChevronRight aria-hidden="true" className="mt-1 size-5 shrink-0 text-muted-foreground" /> : null}
     </>
   );
-  const layout =
-    "flex w-full items-start gap-3 rounded-md px-2 py-4 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  const layout = cn(
+    "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-[background-color,border-color,transform] duration-200 ease-out hover:border-input hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-safe:active:scale-99",
+    read ? "border-border bg-transparent" : "border-border bg-card",
+  );
 
   return (
     <li>

@@ -5,6 +5,8 @@ import { useState, type FormEvent } from "react";
 
 import { useReplacementSave } from "@/components/technician/use-replacement-save";
 import { Button } from "@/components/ui/button";
+import { choiceCardClass } from "@/components/ui/choice-card";
+import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { saveAvailability, type AvailabilityInput } from "@/lib/technician/coverage-actions";
 import { AVAILABILITY_KIND } from "@/lib/technician/coverage-outbox";
@@ -95,12 +97,12 @@ export function AvailabilityForm({
 
       <fieldset className="flex flex-col gap-3" disabled={locked || !available}>
         <legend className="mb-2 text-xl font-semibold">Horaires habituels</legend>
-        <div className="flex flex-col gap-1" role="radiogroup" aria-label="Type d'horaires">
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Type d'horaires">
           {[
             { value: false, label: "À toute heure", hint: "Les demandes vous sont proposées jour et nuit." },
             { value: true, label: "Horaires fixes", hint: "Seulement pendant vos plages, heure de Paris." },
           ].map((option) => (
-            <label key={option.label} className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
+            <label key={option.label} className={cn(choiceCardClass(fixed === option.value), "items-start")}>
               <input
                 type="radio"
                 name="fixed"
@@ -148,7 +150,7 @@ export function AvailabilityForm({
                             step={900}
                             value={slot.start}
                             onChange={(event) => update(slot.key, { start: event.target.value })}
-                            className="min-h-11 rounded-md border border-input bg-card px-2 text-base"
+                            className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                           />
                           <span aria-hidden="true">à</span>
                           <label className="sr-only" htmlFor={`${slot.key}-end`}>
@@ -162,7 +164,7 @@ export function AvailabilityForm({
                             onChange={(event) =>
                               update(slot.key, { end: event.target.value === "23:59" ? "24:00" : event.target.value })
                             }
-                            className="min-h-11 rounded-md border border-input bg-card px-2 text-base"
+                            className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                           />
                           {own.length > 1 ? (
                             <button
@@ -202,7 +204,7 @@ export function AvailabilityForm({
               {error}
             </p>
           ) : null}
-          <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={saving}>
+          <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={saving} isPending={saving}>
             {saving ? "Enregistrement…" : "Enregistrer les horaires"}
           </Button>
         </div>

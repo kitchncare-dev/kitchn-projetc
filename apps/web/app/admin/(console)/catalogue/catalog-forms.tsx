@@ -68,7 +68,7 @@ export function CategoryRow({ category, typesHref }: { category: Row; typesHref:
             Active (ses sous-catégories et types restent proposés)
           </Checkbox>
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !name.trim()}>
+          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !name.trim()} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </form>
@@ -86,7 +86,7 @@ export function CategoryRow({ category, typesHref }: { category: Row; typesHref:
         >
           <TextField label={`Nouvelle sous-catégorie de « ${category.name} »`} isRequired maxLength={100} value={childName} onChange={setChildName} errorMessage={fields.name} />
           <ActionNotes offline={offline} what="ajouter" message={message} />
-          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !childName.trim()}>
+          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !childName.trim()} isPending={pending}>
             {pending ? "Ajout…" : "Ajouter la catégorie"}
           </Button>
         </form>
@@ -125,7 +125,7 @@ export function NewType({ categories, defaultCategory }: { categories: { value: 
       <TextField label="Description" optional multiline maxLength={1000} value={description} onChange={setDescription} errorMessage={fields.description} />
       <ActionNotes offline={offline} what="ajouter" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !name.trim() || !categoryId}>
+        <Button type="submit" size="touch" isDisabled={busy || !name.trim() || !categoryId} isPending={pending}>
           {pending ? "Ajout…" : "Ajouter le type"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>

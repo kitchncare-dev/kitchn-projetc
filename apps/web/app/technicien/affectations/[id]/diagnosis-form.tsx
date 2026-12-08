@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { choiceCardClass } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -46,13 +47,13 @@ export function DiagnosisForm({ assignmentId }: { assignmentId: string }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <fieldset className="flex flex-col gap-1" aria-describedby={errors.identified ? "cause-error" : undefined}>
+      <fieldset className="flex flex-col gap-2" aria-describedby={errors.identified ? "cause-error" : undefined}>
         <legend className="mb-2 font-medium">La cause de la panne est-elle trouvée ?</legend>
         {[
           { value: true, label: "Oui, cause identifiée" },
           { value: false, label: "Pas encore" },
         ].map((option) => (
-          <label key={option.label} className="flex min-h-11 cursor-pointer items-center gap-3">
+          <label key={option.label} className={choiceCardClass(identified === option.value)}>
             <input
               type="radio"
               name="cause"
@@ -88,7 +89,7 @@ export function DiagnosisForm({ assignmentId }: { assignmentId: string }) {
           Connexion nécessaire pour envoyer le rapport. Votre texte reste dans le champ.
         </p>
       ) : null}
-      <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline}>
+      <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending}>
         {pending ? "Envoi…" : "Envoyer le rapport"}
       </Button>
     </form>

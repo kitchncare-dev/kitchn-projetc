@@ -29,7 +29,7 @@ const initialUpload: UploadState = {
 const today = () => new Date().toISOString().slice(0, 10);
 
 const inputClass =
-  "block w-full min-w-0 rounded-md border border-input bg-card text-base text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive";
+  "block w-full min-w-0 rounded-full border border-input bg-card text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
 
 function formatDate(iso: string) {
   const [year, month, day] = iso.split("-");
@@ -203,7 +203,7 @@ export function DocumentRow({
                 "flex min-h-12 cursor-pointer items-center gap-3 p-1.5 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 peer-disabled:cursor-not-allowed peer-disabled:opacity-60 peer-aria-invalid:border-destructive",
               )}
             >
-              <span className="inline-flex h-9 shrink-0 items-center gap-2 rounded-sm bg-secondary px-3 text-sm font-medium text-secondary-foreground">
+              <span className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-secondary px-4 text-sm font-medium text-secondary-foreground">
                 <Paperclip aria-hidden="true" className="size-4" />
                 Choisir un fichier
               </span>
@@ -236,7 +236,7 @@ export function DocumentRow({
                 aria-describedby={
                   error?.field === "expires_on" ? errorId : undefined
                 }
-                className={cn(inputClass, "h-12 px-3 sm:max-w-56")}
+                className={cn(inputClass, "h-12 px-5 sm:max-w-56")}
               />
             </div>
           ) : null}
