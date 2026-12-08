@@ -28,7 +28,6 @@ export default function ZonePage() {
   return (
     <ProfileSection
       title="Zone d'intervention"
-      intro="Vous recevez les demandes situées dans ce rayon autour de votre adresse de départ."
     >
       <Suspense fallback={<SectionSkeleton />}>
         <Zone />

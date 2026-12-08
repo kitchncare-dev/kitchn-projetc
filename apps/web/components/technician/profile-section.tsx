@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 import { DismissibleNotice } from "@/components/site/dismissible-notice";
 import { isNoticeHidden } from "@/lib/notices/server";
 
-// Gabarit des pages du profil technicien (T03, T04, T05) : retour au profil, titre, introduction, contenu.
+// Gabarit des pages du profil technicien (T03, T04, T05) : retour au profil, titre, contenu.
 
-export function ProfileSection({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
+export function ProfileSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-2xl">
@@ -19,7 +19,6 @@ export function ProfileSection({ title, intro, children }: { title: string; intr
           Mon profil
         </Link>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 text-muted-foreground">{intro}</p>
         <div className="mt-8">{children}</div>
       </div>
     </main>

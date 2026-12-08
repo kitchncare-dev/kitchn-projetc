@@ -37,7 +37,6 @@ export default function AvailabilityPage() {
   return (
     <ProfileSection
       title="Horaires et absences"
-      intro="Les propositions vous arrivent seulement quand vous êtes disponible."
     >
       <Suspense fallback={<SectionSkeleton />}>
         <Availability />

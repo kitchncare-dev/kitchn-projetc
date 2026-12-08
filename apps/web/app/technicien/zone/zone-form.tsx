@@ -123,7 +123,6 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
 
       <fieldset className="flex flex-col gap-3" disabled={locked}>
         <legend className="mb-2 text-xl font-semibold">Distance</legend>
-        <p className="-mt-1 text-sm text-muted-foreground">Jusqu&apos;où acceptez-vous de vous déplacer ?</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Rayons courants">
           {RADII.map((value) => (
             <button

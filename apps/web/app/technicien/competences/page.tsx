@@ -45,7 +45,6 @@ export default function SkillsPage() {
   return (
     <ProfileSection
       title="Compétences"
-      intro="Les demandes vous sont proposées seulement pour les équipements que vous savez réparer."
     >
       <Suspense fallback={<SectionSkeleton />}>
         <Skills />
