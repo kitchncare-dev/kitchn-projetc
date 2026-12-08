@@ -34,7 +34,9 @@ export function MfaVerify() {
       if (mode === "code") {
         const result = await verifyMfaCode(value);
         if (!result.ok) return setMessage(result.message);
+        // Même adresse possible (page rendue après la connexion) : relire pour quitter le formulaire.
         router.replace(nextPath(suite));
+        router.refresh();
       } else {
         const result = await recoverMfa(value);
         if (!result.ok) return setMessage(result.message);

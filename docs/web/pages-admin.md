@@ -7,6 +7,7 @@ Pages **faites** : A01, A02, A03 et l'accès à l'espace (2026-12-08). Les autre
 **Accès** (codé : `proxy.ts`, `app/admin/layout.tsx`, `app/admin/(console)/layout.tsx`, `lib/admin/`) :
 - sans session ou sans rôle plateforme (`GET /v1/me/permissions` → `platform.roles` vide) : la page 404 ordinaire, avec un vrai statut 404, sur toutes les adresses `/admin…` (aucune redirection vers la connexion, rien qui révèle l'administration) ;
 - second facteur pas activé → `/admin/securite` ; pas validé pour la session → `/admin/verification?suite=…` (retour seulement vers une adresse `/admin`). Vérifié dans `proxy.ts`, et refait par le layout des pages de console (une page rendue par une redirection d'action serveur, comme après la connexion, ne passe pas par `proxy.ts`). L'API refuse de toute façon ses routes d'administration sans tout cela ;
+- **toute nouvelle rubrique se place sous `app/admin/(console)/`**, sinon elle perd le contrôle du second facteur fait par ce layout ;
 - en ligne seulement : ni cache de pages (le service worker ne couvre pas `/admin`), ni file d'actions ; le secret et la phrase de secours ne vivent que dans l'état de la page ;
 - lien « Administration » dans le menu du profil des espaces restaurateur et technicien pour qui a un rôle plateforme ; « Mon espace » dans l'en-tête de l'administration pour qui a aussi une organisation. Un membre de l'équipe sans organisation arrive sur `/admin` après la connexion (au lieu de `/bienvenue`).
 

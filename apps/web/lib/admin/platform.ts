@@ -4,6 +4,8 @@ export const SUPER_ADMIN = "SUPER_ADMIN";
 
 export type PlatformAccess = { roles: string[]; permissions: string[] };
 
+export const NO_PLATFORM: PlatformAccess = { roles: [], permissions: [] };
+
 export type MfaStatus = { enabled: boolean; pending: boolean; session_verified: boolean; required: boolean };
 
 /** L'espace d'administration s'ouvre avec au moins un rôle plateforme. */
