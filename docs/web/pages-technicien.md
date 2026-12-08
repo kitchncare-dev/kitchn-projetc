@@ -112,7 +112,7 @@ Remarque : la réponse de l'acceptation ne contient pas l'identifiant de l'affec
 |---|---|---|---|
 | (clic sur une mission) | toujours | lien | `/technicien/affectations/{id}` |
 
-### T13 `/technicien/affectations/{id}` : mission en cours (F14, F15) — lien des notifications
+### T13 `/technicien/affectations/{id}` : mission en cours (F14, F15, F16) — lien des notifications
 Page de travail sur le terrain, pensée **pour le téléphone** (mobile d'abord, grands boutons).
 - **Statut** : faite (`apps/web/app/technicien/affectations/[id]/`). Bouton « Appeler » (lien `tel:`) ; pièces jointes ouvertes par `/bff/technicien/missions/{id}/pieces/{pieceId}`, qui renvoie vers le lien temporaire de l'API ; heure de confirmation de l'arrivée (`confirms_at`) ; fiche de l'équipement repliée une fois sur place ; brouillon du devis gardé sur l'appareil (stockage local) jusqu'à l'envoi ; totaux du devis affichés tels que l'API les calcule. **Non fait** : lien vers l'application de navigation (à décider avec la carte, ADR), historique du devis.
 - **Données** : `GET /v1/assignments/{id}` (demande complète : établissement, adresse, contact, consignes d'accès, équipement, description, photos ; état du départ et de l'arrivée, dernière distance ; `allowed_actions`), `GET /v1/assignments/{id}/diagnosis`, `GET /v1/assignments/{id}/quote` (404 tant qu'ils n'existent pas).
@@ -133,4 +133,11 @@ Page de travail sur le terrain, pensée **pour le téléphone** (mobile d'abord,
 | Envoyer une nouvelle version | devis : `revise` (devis rouvert) | formulaire prérempli ; `POST /v1/assignments/{id}/quote/revise` | devis de nouveau « à planifier » |
 
 Géolocalisation refusée ou indisponible : message expliquant que l'arrivée ne peut pas être confirmée sans position, et comment l'autoriser. Limite du web : l'envoi s'arrête si la page est fermée ou le téléphone verrouillé ; l'application mobile (F30) lèvera cette limite.
-Prévu : se désister (`POST /v1/assignments/{id}/withdraw`, règles R01 et R02 ouvertes), intervention, pièces remplacées et compte rendu (F16), messagerie (F22), agenda (F21).
+**Intervention (F16, fait le 2026-12-08)** : `intervention-work.tsx`, actions `lib/technician/intervention-actions.ts`, lecture `GET /v1/assignments/{id}/intervention` (404 avant le démarrage).
+- **Démarrer** : bloc « Intervention » quand le devis est accepté (sans code) ou planifié (champ « Code de démarrage », 6 chiffres, clavier numérique) ; `POST /v1/assignments/{id}/intervention`. Code faux ou bloqué : message de l'API sous le champ.
+- **En cours** : le bloc passe en tête de page. Photos avant / après (une à la fois, appareil photo du téléphone, `POST …/intervention/photos` en multipart avec `Idempotency-Key` ; « Retirer » : `POST …/photos/{photoId}/remove` ; ouverture par `/bff/technicien/missions/{id}/photos/{photoId}`). Compte rendu : travaux faits, équipement remis en service (oui / non), pièces remplacées (libellé, référence facultative, quantité ; **préremplies avec les pièces du devis** tant que rien n'est enregistré, modifiables, ajout hors devis possible), remarque ; « Enregistrer » (`PUT …/intervention/report`).
+- **Terminer l'intervention** : confirmation courte (« La demande est clôturée et le client reçoit le compte rendu »), puis enregistrement du compte rendu s'il a changé et `POST …/intervention/complete` avec `Idempotency-Key` (la même à chaque nouvel essai). Ensuite l'API ne donne plus la demande au technicien : la page montre le seul **compte rendu en lecture**.
+- **Clôturer avec le rapport** : bloc « Clôture » quand le diagnostic est envoyé, sans devis ou avec un devis refusé ou expiré ; confirmation, `POST /v1/assignments/{id}/close` avec `Idempotency-Key`, retour à la liste des missions.
+- Tout se confirme en ligne (ADR 0013) : boutons inactifs hors ligne, texte saisi gardé dans les champs.
+
+Prévu : se désister (`POST /v1/assignments/{id}/withdraw`, règles R01 et R02 ouvertes), messagerie (F22), agenda (F21), liste des interventions terminées (`GET /v1/me/interventions`, à faire).

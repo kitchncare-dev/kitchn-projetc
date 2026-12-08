@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ChevronLeft, Paperclip, Phone } from "lucide-react";
 
+import { InterventionReport } from "@/components/intervention/intervention-report";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
+import type { Intervention } from "@/lib/intervention";
 import { getTechnicianContext } from "@/lib/technician/context";
 import { missionStep } from "@/lib/technician/mission-step";
 import {
@@ -16,13 +18,16 @@ import {
   urgencyText,
   type Quote,
 } from "@/lib/technician/offers";
-import { fetchAssignment, fetchDiagnosis, fetchQuote } from "@/lib/technician/offers-server";
+import { fetchAssignment, fetchDiagnosis, fetchIntervention, fetchQuote } from "@/lib/technician/offers-server";
 
 import { DiagnosisForm } from "./diagnosis-form";
+import { CloseWithReport, InterventionWork, StartIntervention } from "./intervention-work";
 import { QuoteForm } from "./quote-form";
 import { TravelTracker } from "./travel-tracker";
 
-// T13 : mission en cours (F14, F15) : lieu et contact, panne, trajet et arrivée, rapport rapide, devis.
+// T13 : mission en cours (F14, F15, F16) : lieu et contact, panne, trajet et arrivée, rapport rapide, devis,
+// intervention (démarrage, photos, compte rendu, fin) ou clôture avec le seul rapport. Une fois la mission
+// terminée, l'API ne donne plus la demande : seul le compte rendu reste lisible.
 
 export const metadata: Metadata = { title: "Mission" };
 
@@ -104,12 +109,44 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   const token = context.session.accessToken;
   const assignment = await fetchAssignment(token, id);
   if (assignment === null) return null;
-  if (assignment === undefined) notFound();
+  if (assignment === undefined) {
+    // Mission terminée : la demande n'est plus lisible, le compte rendu l'est encore.
+    const done = await fetchIntervention(token, id);
+    if (!done) notFound();
+    return <CompletedMission assignmentId={id} intervention={done} />;
+  }
   const request = assignment.service_request;
   const onSite = request.status === "IN_PROGRESS" || assignment.arrival.status === "CONFIRMED";
-  const [diagnosis, quote] = onSite
-    ? await Promise.all([fetchDiagnosis(token, id), fetchQuote(token, id)])
-    : [undefined, undefined];
+  const [diagnosis, quote, intervention] = onSite
+    ? await Promise.all([fetchDiagnosis(token, id), fetchQuote(token, id), fetchIntervention(token, id)])
+    : [undefined, undefined, undefined];
+  const started = intervention ?? undefined;
+  const startable = !started && (quote?.status === "ACCEPTED" || quote?.status === "SCHEDULED");
+  const closable =
+    Boolean(diagnosis) && !started && (!quote || quote.status === "REFUSED" || quote.status === "EXPIRED");
+  const interventionSection = started ? (
+    <section aria-labelledby="intervention-title" className="flex flex-col gap-3">
+      <h2 id="intervention-title" className="text-xl font-semibold">
+        Intervention
+      </h2>
+      {started.status === "STARTED" ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Démarrée le {dateTimeFormat.format(new Date(started.started_at))}
+          </p>
+          <InterventionWork
+            assignmentId={assignment.id}
+            intervention={started}
+            quoteParts={(quote?.version.lines ?? [])
+              .filter((line) => line.kind === "PART")
+              .map(({ label, quantity }) => ({ label, quantity }))}
+          />
+        </>
+      ) : (
+        <InterventionReport intervention={started} photoHref={photoHref(assignment.id)} />
+      )}
+    </section>
+  ) : null;
   const { place } = request;
   const step = missionStep(assignment);
 
@@ -120,8 +157,10 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         <p className="text-sm text-muted-foreground">
           {urgencyText(request.urgency, request.scheduled_for)} · déplacement {formatCents(request.travel_fee_cents, request.currency)}
         </p>
-        <p className="mt-2 text-sm font-medium text-primary">{step.label}</p>
+        <p className="mt-2 text-sm font-medium text-primary">{started ? "Intervention en cours" : step.label}</p>
       </div>
+
+      {interventionSection}
 
       <section aria-labelledby="place-title" className="flex flex-col gap-3">
         <h2 id="place-title" className="text-xl font-semibold">
@@ -248,7 +287,46 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           ) : null}
         </section>
       ) : null}
+
+      {startable && quote ? (
+        <section aria-labelledby="start-title" className="flex flex-col gap-3">
+          <h2 id="start-title" className="text-xl font-semibold">
+            Intervention
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {quote.status === "SCHEDULED" ? "Au créneau prévu, avec le code du client." : "Le client a accepté la réparation immédiate."}
+          </p>
+          <StartIntervention assignmentId={assignment.id} needsCode={quote.status === "SCHEDULED"} />
+        </section>
+      ) : null}
+
+      {closable ? (
+        <section aria-labelledby="close-title" className="flex flex-col gap-3">
+          <h2 id="close-title" className="text-xl font-semibold">
+            Clôture
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {quote ? "Le devis n'a pas abouti." : "Pas de réparation à proposer ?"} Clôturez avec votre rapport.
+          </p>
+          <CloseWithReport assignmentId={assignment.id} />
+        </section>
+      ) : null}
     </div>
+  );
+}
+
+const photoHref = (assignmentId: string) => (photoId: string) =>
+  `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/photos/${encodeURIComponent(photoId)}`;
+
+/** Mission terminée : compte rendu en lecture seule. */
+function CompletedMission({ assignmentId, intervention }: { assignmentId: string; intervention: Intervention }) {
+  return (
+    <section aria-labelledby="intervention-title" className="flex flex-col gap-3">
+      <h2 id="intervention-title" className="text-xl font-semibold">
+        Compte rendu
+      </h2>
+      <InterventionReport intervention={intervention} photoHref={photoHref(assignmentId)} />
+    </section>
   );
 }
 

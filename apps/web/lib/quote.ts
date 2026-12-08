@@ -57,6 +57,8 @@ export type Quote = {
     travel_fee_cents: number;
     total_with_travel_fee_cents: number;
   };
+  /** Restaurateur seulement : code de démarrage d'une intervention planifiée, tant qu'elle n'a pas commencé (F16). */
+  start_code?: { code: string; locked: boolean } | null;
   decision_deadline: string;
   scheduling_deadline: string | null;
   chosen_slot: QuoteSlot | null;

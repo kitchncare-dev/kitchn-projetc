@@ -2,6 +2,7 @@ import "server-only";
 
 import { apiFetch } from "@/lib/api/server";
 import type { ServiceRequestDetail, StatusHistoryEntry } from "@/lib/customer/request-detail";
+import type { Intervention } from "@/lib/intervention";
 import type { Diagnosis, Quote } from "@/lib/quote";
 
 // Lectures de R03. `null` : session perdue (401) ; `undefined` : introuvable (404, ou 403 : la demande d'une autre
@@ -26,3 +27,6 @@ export const fetchRequestDiagnosis = (accessToken: string, id: string) =>
   read<Diagnosis>(accessToken, `${base(id)}/diagnosis`);
 
 export const fetchRequestQuote = (accessToken: string, id: string) => read<Quote>(accessToken, `${base(id)}/quote`);
+
+export const fetchRequestIntervention = (accessToken: string, id: string) =>
+  read<Intervention>(accessToken, `${base(id)}/intervention`);

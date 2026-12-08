@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ChevronLeft, Paperclip } from "lucide-react";
 
+import { InterventionReport } from "@/components/intervention/intervention-report";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
   CUSTOMER_QUOTE_STATUS,
@@ -13,6 +14,7 @@ import {
 import {
   fetchRequest,
   fetchRequestDiagnosis,
+  fetchRequestIntervention,
   fetchRequestQuote,
   fetchStatusHistory,
 } from "@/lib/customer/request-detail-server";
@@ -25,10 +27,11 @@ import { Countdown } from "./countdown";
 import { QuoteDecision } from "./quote-decision";
 import { CancelRequest, DraftActions, PriceIncreaseDecision } from "./request-decisions";
 import { slotText } from "./slot-text";
+import { StartCode } from "./start-code";
 
 // R03 : suivi d'une demande (docs/web/pages-restaurateur.md, F13, F14, F15), ouverte depuis la liste et les
 // notifications. Les blocs suivent l'avancement donné par l'API : recherche, hausse des frais, technicien,
-// rapport, devis. Les décisions se confirment en ligne (ADR 0013) ; à l'échéance du devis, la page est relue.
+// rapport, devis, intervention (code de démarrage, compte rendu, photos, F16). Les décisions se confirment en ligne (ADR 0013) ; à l'échéance du devis, la page est relue.
 
 export const metadata: Metadata = { title: "Demande" };
 
@@ -105,6 +108,14 @@ function QuoteBlock({ quote }: { quote: Quote }) {
         ) : null}
         {quote.chosen_slot ? <p className="mt-2 border-l-2 border-primary pl-3">{slotText(quote.chosen_slot)}</p> : null}
       </div>
+      {quote.start_code ? (
+        <StartCode
+          quoteId={quote.id}
+          code={quote.start_code.code}
+          locked={quote.start_code.locked}
+          canRenew={quote.allowed_actions.includes("renew_start_code")}
+        />
+      ) : null}
       <ul className="divide-y divide-border border-y border-border">
         {version.lines.map((line) => (
           <li key={line.position} className="flex items-start justify-between gap-4 py-3">
@@ -171,9 +182,14 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   if (request === null) return null; // session perdue : proxy.ts redirige à la prochaine navigation
   if (request === undefined) notFound();
   const withTechnician = request.assignment !== null;
-  const [diagnosis, quote] = withTechnician
-    ? await Promise.all([fetchRequestDiagnosis(token, id), fetchRequestQuote(token, id)])
-    : [undefined, undefined];
+  const started = request.status === "IN_PROGRESS" || request.status === "COMPLETED";
+  const [diagnosis, quote, intervention] = withTechnician
+    ? await Promise.all([
+        fetchRequestDiagnosis(token, id),
+        fetchRequestQuote(token, id),
+        started ? fetchRequestIntervention(token, id) : undefined,
+      ])
+    : [undefined, undefined, undefined];
 
   const can = (action: string) => request.allowed_actions.includes(action);
   const currency = request.currency ?? "EUR";
@@ -209,6 +225,16 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
 
+      {intervention ? (
+        <Section id="intervention-title" title="Intervention">
+          <InterventionReport
+            intervention={intervention}
+            photoHref={(photoId) =>
+              `/bff/demandes/${encodeURIComponent(request.id)}/photos/${encodeURIComponent(photoId)}`
+            }
+          />
+        </Section>
+      ) : null}
       {request.assignment ? <TechnicianBlock assignment={request.assignment} /> : null}
       {diagnosis ? <DiagnosisBlock diagnosis={diagnosis} /> : null}
       {quote ? <QuoteBlock quote={quote} /> : null}

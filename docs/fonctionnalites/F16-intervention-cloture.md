@@ -45,9 +45,9 @@ Migrations `f16_statuses`, `f16_reminders` (colonnes `reminders_sent`, `last_rem
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Intervention (technicien) : démarrage (code), compte rendu, photos, fin, clôture avec le rapport | `/technicien/affectations/{id}` (T13) | à faire |
-| Code de démarrage, compte rendu et photos (restaurateur) | `/demandes/{id}` (R03) | à faire |
-| Entrée vérifiée dans l'historique de l'équipement | `/equipements/{id}` (R12) | à faire (affichage de la provenance) |
+| Intervention (technicien) : démarrage (code), compte rendu, photos, fin, clôture avec le rapport | `/technicien/affectations/{id}` (T13) | fait (2026-12-08) : squelette, « Aucune pièce », messages de l'API, toasts ; vue en lecture après la fin |
+| Code de démarrage, compte rendu et photos (restaurateur) | `/demandes/{id}` (R03) | fait (2026-12-08) : code bloqué signalé, nouveau code, compte rendu et photos |
+| Entrée vérifiée dans l'historique de l'équipement | `/equipements/{id}` (R12) | fait (mention « Vérifié ») |
 
 La fin et la clôture préviennent le restaurateur : confirmées en ligne, jamais mises en file (ADR 0013).
 
@@ -59,7 +59,8 @@ La fin et la clôture préviennent le restaurateur : confirmées en ligne, jamai
 - [x] Clôture avec le seul rapport (devis refusé) ; refusée avec un devis en attente ; plus de réouverture.
 - [x] Isolation : une autre organisation ne voit ni intervention, ni photos, ni codes (API et RLS).
 - [x] Relance toutes les 3 h, une seule par période (e2e).
-- [ ] Écrans du technicien et du restaurateur.
+- [x] Écrans du technicien et du restaurateur (testés dans le navigateur à 360 et 1440 px, fausse API).
+- [x] Après la clôture, la fiche de la demande garde le technicien, le rapport et le devis (`assignment` inclut l'affectation terminée ; e2e).
 - [ ] Analyse antivirus des photos avant leur ouverture à l'organisation cliente (ADR 0008) : **à faire**.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
