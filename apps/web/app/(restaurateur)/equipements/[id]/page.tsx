@@ -202,8 +202,8 @@ async function EquipmentView({
         />
       </div>
 
-      <nav aria-label="Sections de la fiche" className="mb-6 -mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-        <ul className="flex w-max gap-1 rounded-full bg-muted p-1">
+      <nav aria-label="Sections de la fiche" className="mb-6">
+        <ul className="grid grid-cols-4 gap-1 rounded-full bg-muted p-1 sm:inline-grid">
           {EQUIPMENT_TABS.map((item) => (
             <li key={item.value}>
               <Link
@@ -212,8 +212,8 @@ async function EquipmentView({
                 replace
                 scroll={false}
                 className={cn(
-                  "flex min-h-11 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  item.value === tab ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  "flex min-h-11 items-center justify-center rounded-full px-2 text-sm sm:px-5 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  item.value === tab ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {item.label}

@@ -28,10 +28,10 @@ async function Home() {
   return (
     <>
       <header>
-        <p className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
+        <p className="text-sm font-medium text-muted-foreground first-letter:uppercase">
           {dayFormat.format(new Date())}
         </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">
           Bonjour, {session.me.first_name}
         </h1>
       </header>
