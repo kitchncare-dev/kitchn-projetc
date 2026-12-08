@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DismissibleNotice } from "@/components/site/dismissible-notice";
 import { NotOperating } from "@/components/technician/not-operating";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { isNoticeHidden } from "@/lib/notices/server";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 import { OFFER_TABS, parseOfferStatus, parsePage } from "@/lib/technician/offers";
 import { fetchOffersPage } from "@/lib/technician/offers-server";
@@ -31,13 +33,13 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
 
   return (
     <div className="flex flex-col gap-6">
-      {coverage && !coverage.readiness.receives_requests && status === "PENDING" ? (
-        <p role="status" className="border-l-2 border-primary pl-3 text-sm">
+      {coverage && !coverage.readiness.receives_requests && status === "PENDING" && !(await isNoticeHidden("sans-proposition", session.me.id)) ? (
+        <DismissibleNotice notice="sans-proposition">
           Vous ne recevez pas de nouvelle proposition pour le moment.{" "}
           <Link href="/technicien/profil" className="font-medium underline underline-offset-4">
             Voir ce qu&apos;il manque
           </Link>
-        </p>
+        </DismissibleNotice>
       ) : null}
       <nav aria-label="Filtrer par statut" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex gap-2 sm:flex-wrap">

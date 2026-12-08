@@ -18,7 +18,7 @@ async function Zone() {
   const locked = !coverage.allowed_actions.includes("update");
   return (
     <>
-      {locked ? <LockedNotice /> : null}
+      {locked ? <LockedNotice userId={context.session.me.id} /> : null}
       <ZoneForm area={coverage.service_area} locked={locked} />
     </>
   );

@@ -19,7 +19,7 @@ async function Availability() {
   const locked = !coverage.allowed_actions.includes("update");
   return (
     <div className="flex flex-col gap-12">
-      {locked ? <LockedNotice /> : null}
+      {locked ? <LockedNotice userId={context.session.me.id} /> : null}
       <AvailabilityForm
         ownerId={context.session.me.id}
         locked={locked}

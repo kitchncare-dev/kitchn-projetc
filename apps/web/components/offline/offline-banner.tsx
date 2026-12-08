@@ -1,13 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { CircleAlert, CloudOff, RefreshCw } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { CircleAlert, CloudOff, RefreshCw, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useIsOffline } from "@/lib/offline/connection";
 import { discardQueued, outboxStore, retryQueued } from "@/lib/offline/outbox";
 
 // Bandeau de connexion de l'espace (ADR 0013, section 4) : hors ligne, envois en attente, envois refusés.
+// « Hors ligne » se masque (règle 4) : il revient au retour du réseau, pour la coupure suivante, ou après 30 minutes.
+// Les envois refusés ne se masquent pas : ils attendent une décision (Réessayer ou Supprimer).
+
+const OFFLINE_HIDE_MS = 30 * 60 * 1000;
 
 export function useOutbox() {
   return useSyncExternalStore(
@@ -24,16 +28,29 @@ export function OfflineBanner() {
   const items = useOutbox();
   const waiting = items.filter((item) => item.status !== "failed").length;
   const failed = items.filter((item) => item.status === "failed");
+  const [offlineHidden, setOfflineHidden] = useState(false);
 
-  if (!offline && waiting === 0 && failed.length === 0) return null;
+  useEffect(() => {
+    if (!offlineHidden) return;
+    const show = () => setOfflineHidden(false);
+    const timer = window.setTimeout(show, OFFLINE_HIDE_MS);
+    window.addEventListener("online", show);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", show);
+    };
+  }, [offlineHidden]);
+
+  const showOffline = offline && !offlineHidden;
+  if (!showOffline && (offline || waiting === 0) && failed.length === 0) return null;
 
   return (
     <div className="border-b border-border bg-muted">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-4 py-3 sm:px-6">
-        {offline ? (
-          <p role="status" className="flex items-start gap-2">
+        {showOffline ? (
+          <div role="status" className="flex items-start gap-2">
             <CloudOff aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-            <span>
+            <span className="min-w-0 flex-1">
               <span className="block font-medium">Hors ligne</span>
               <span className="block text-sm text-muted-foreground">
                 Ce que vous avez déjà consulté reste lisible.
@@ -42,8 +59,17 @@ export function OfflineBanner() {
                   : " Vos modifications seront envoyées au retour du réseau."}
               </span>
             </span>
-          </p>
-        ) : waiting > 0 ? (
+            <button
+              type="button"
+              aria-label="Masquer jusqu'au retour du réseau"
+              title="Masquer jusqu'au retour du réseau"
+              onClick={() => setOfflineHidden(true)}
+              className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+        ) : !offline && waiting > 0 ? (
           <p role="status" className="flex items-center gap-2 text-sm">
             <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
             Envoi de {plural(waiting, "modification")} en attente

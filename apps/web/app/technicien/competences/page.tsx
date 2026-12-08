@@ -26,7 +26,7 @@ async function Skills() {
   const locked = !coverage.allowed_actions.includes("update");
   return (
     <>
-      {locked ? <LockedNotice /> : null}
+      {locked ? <LockedNotice userId={context.session.me.id} /> : null}
       <SkillsForm
         locked={locked}
         ownerId={context.session.me.id}
