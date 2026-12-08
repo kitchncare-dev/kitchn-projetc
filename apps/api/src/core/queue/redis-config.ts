@@ -8,6 +8,8 @@ export const MAINTENANCE_QUEUE = 'maintenance';
 export const DISPATCH_QUEUE = 'dispatch';
 /** File des devis (F15) : tâche périodique qui applique les délais (choix du restaurateur, planification). */
 export const QUOTES_QUEUE = 'quotes';
+/** File des interventions (F16) : relance du technicien toutes les 3 h tant que l'intervention n'est pas terminée. */
+export const INTERVENTIONS_QUEUE = 'interventions';
 
 /**
  * Connexion à Redis (Memorystore, ADR 0010) : REDIS_HOST, REDIS_PORT, REDIS_AUTH (mot de passe AUTH) et

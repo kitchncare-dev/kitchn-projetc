@@ -42,7 +42,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la déclaration d'une en
 - [x] Ordre chronologique, dates inconnues à la fin ; filtres par provenance et type.
 - [x] Retrait motivé d'une déclaration, sans effacement ; entrée vérifiée non retirable ; réécriture impossible en base.
 - [x] Lecture pour les membres, déclaration réservée à `equipment.manage` ; isolation des organisations.
-- [ ] Entrées vérifiées créées par les interventions (F16).
+- [x] Entrées vérifiées créées par les interventions (F16, 2026-12-08 : colonne `intervention_id`, renvoyée par `GET …/history`).
 - [ ] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées

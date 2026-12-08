@@ -18,6 +18,8 @@ export const REQUEST_STATUSES = [
   'SUBMITTED',
   'ASSIGNED',
   'NO_TECHNICIAN',
+  'IN_PROGRESS',
+  'COMPLETED',
   'CANCELLED',
 ] as const;
 export type UrgencyValue = (typeof URGENCIES)[number];

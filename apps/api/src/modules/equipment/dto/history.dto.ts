@@ -135,6 +135,13 @@ export class HistoryEntryDto {
   occurred_on_precision!: string | null;
   @ApiProperty() description!: string;
   @ApiProperty({ nullable: true, type: String }) replaced_parts!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description: 'Intervention qui a constaté l’entrée (source VERIFIED, F16)',
+  })
+  intervention_id!: string | null;
   @ApiProperty({ type: HistoryDocumentRefDto, nullable: true })
   document!: HistoryDocumentRefDto | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })

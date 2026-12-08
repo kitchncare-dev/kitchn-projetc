@@ -78,30 +78,32 @@ model User {
   establishmentAccesses      EstablishmentMembership[] @relation("EstablishmentMemberUser")
   establishmentAccessGranted EstablishmentMembership[] @relation("EstablishmentMemberGrantedBy")
 
-  memberPermissionsGranted OrganizationMemberPermission[] @relation("MemberPermissionGrantedBy")
-  memberPermissionsRevoked OrganizationMemberPermission[] @relation("MemberPermissionRevokedBy")
-  librariesCreated         Library[]                      @relation("LibraryCreatedBy")
-  equipmentCreated         Equipment[]                    @relation("EquipmentCreatedBy")
-  filesUploaded            File[]                         @relation("FileUploadedBy")
-  equipmentDocumentsAdded  EquipmentDocument[]            @relation("EquipmentDocumentCreatedBy")
-  historyEntriesCreated    EquipmentHistoryEntry[]        @relation("HistoryEntryCreatedBy")
-  historyEntriesWithdrawn  EquipmentHistoryEntry[]        @relation("HistoryEntryWithdrawnBy")
-  technicianProfile        TechnicianProfile?             @relation("TechnicianProfileUser")
-  technicianDecisions      TechnicianProfile[]            @relation("TechnicianProfileDecidedBy")
-  technicianCalendarBlocks TechnicianCalendarBlock[]      @relation("TechnicianCalendarBlockCreatedBy")
-  notifications            Notification[]
-  emailVerificationTokens  EmailVerificationToken[]
-  technicianDocsReviewed   TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
-  technicianDocsAdded      TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
-  serviceRequestsCreated   ServiceRequest[]               @relation("ServiceRequestCreatedBy")
-  assignmentsAsTechnician  Assignment[]                   @relation("AssignmentTechnicianUser")
-  serviceRequestsCancelled ServiceRequest[]               @relation("ServiceRequestCancelledBy")
-  diagnosticReports        DiagnosticReport[]             @relation("DiagnosticReportAuthor")
-  quotesAsTechnician       Quote[]                        @relation("QuoteTechnicianUser")
-  quotesRequested          Quote[]                        @relation("QuoteRequestedBy")
-  quoteVersionsCreated     QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
-  requestAttachmentsAdded  ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
-  idempotencyKeys          IdempotencyKey[]
+  memberPermissionsGranted  OrganizationMemberPermission[] @relation("MemberPermissionGrantedBy")
+  memberPermissionsRevoked  OrganizationMemberPermission[] @relation("MemberPermissionRevokedBy")
+  librariesCreated          Library[]                      @relation("LibraryCreatedBy")
+  equipmentCreated          Equipment[]                    @relation("EquipmentCreatedBy")
+  filesUploaded             File[]                         @relation("FileUploadedBy")
+  equipmentDocumentsAdded   EquipmentDocument[]            @relation("EquipmentDocumentCreatedBy")
+  historyEntriesCreated     EquipmentHistoryEntry[]        @relation("HistoryEntryCreatedBy")
+  historyEntriesWithdrawn   EquipmentHistoryEntry[]        @relation("HistoryEntryWithdrawnBy")
+  technicianProfile         TechnicianProfile?             @relation("TechnicianProfileUser")
+  technicianDecisions       TechnicianProfile[]            @relation("TechnicianProfileDecidedBy")
+  technicianCalendarBlocks  TechnicianCalendarBlock[]      @relation("TechnicianCalendarBlockCreatedBy")
+  notifications             Notification[]
+  emailVerificationTokens   EmailVerificationToken[]
+  technicianDocsReviewed    TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
+  technicianDocsAdded       TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
+  serviceRequestsCreated    ServiceRequest[]               @relation("ServiceRequestCreatedBy")
+  assignmentsAsTechnician   Assignment[]                   @relation("AssignmentTechnicianUser")
+  serviceRequestsCancelled  ServiceRequest[]               @relation("ServiceRequestCancelledBy")
+  diagnosticReports         DiagnosticReport[]             @relation("DiagnosticReportAuthor")
+  quotesAsTechnician        Quote[]                        @relation("QuoteTechnicianUser")
+  interventionsAsTechnician Intervention[]                 @relation("InterventionTechnicianUser")
+  interventionPhotosCreated InterventionPhoto[]            @relation("InterventionPhotoCreatedBy")
+  quotesRequested           Quote[]                        @relation("QuoteRequestedBy")
+  quoteVersionsCreated      QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
+  requestAttachmentsAdded   ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
+  idempotencyKeys           IdempotencyKey[]
 
   @@map("users")
 }
@@ -811,6 +813,7 @@ model File {
   equipmentDocument        EquipmentDocument?
   technicianDocument       TechnicianDocument?
   serviceRequestAttachment ServiceRequestAttachment?
+  interventionPhoto        InterventionPhoto?
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -881,6 +884,8 @@ model EquipmentHistoryEntry {
   replacedParts       String?          @map("replaced_parts") @db.VarChar(1000)
   /// Document joint (facture de réparation…), du même équipement (déclencheur)
   documentId          String?          @map("document_id") @db.Uuid
+  /// Intervention de la plateforme qui a constaté l'entrée (F16, source VERIFIED)
+  interventionId      String?          @map("intervention_id") @db.Uuid
   withdrawnAt         DateTime?        @map("withdrawn_at") @db.Timestamptz(6)
   withdrawnById       String?          @map("withdrawn_by") @db.Uuid
   withdrawalReason    String?          @map("withdrawal_reason") @db.VarChar(500)
@@ -888,15 +893,17 @@ model EquipmentHistoryEntry {
   createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  equipment   Equipment          @relation(fields: [equipmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  document    EquipmentDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  createdBy   User               @relation("HistoryEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  withdrawnBy User?              @relation("HistoryEntryWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: Restrict)
+  equipment    Equipment          @relation(fields: [equipmentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  document     EquipmentDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  intervention Intervention?      @relation(fields: [interventionId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy    User               @relation("HistoryEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  withdrawnBy  User?              @relation("HistoryEntryWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: Restrict)
 
   @@index([equipmentId, organizationId])
   @@index([equipmentId, occurredOn(sort: Desc)])
   @@index([organizationId])
   @@index([documentId])
+  @@index([interventionId, organizationId])
   @@index([createdById])
   @@index([withdrawnById])
   @@map("equipment_history_entries")
@@ -1225,6 +1232,8 @@ enum ServiceRequestStatus {
   NO_TECHNICIAN
   /// Arrivée du technicien validée sur place (F14, R05) : diagnostic, devis (F15), intervention (F16)
   IN_PROGRESS
+  /// Clôturée (F16) : intervention terminée, ou rapport seul (sans devis, devis refusé ou expiré)
+  COMPLETED
 
   @@map("service_request_status")
 }
@@ -1273,6 +1282,7 @@ model ServiceRequest {
   assignments       Assignment[]
   diagnosticReports DiagnosticReport[]
   quotes            Quote[]
+  interventions     Intervention[]
 
   @@unique([id, organizationId])
   @@index([organizationId, createdAt(sort: Desc)])
@@ -1407,6 +1417,8 @@ enum AssignmentStatus {
   ACTIVE
   /// Désistement du technicien ou annulation (F14 suite, conditions à définir)
   ENDED
+  /// Demande clôturée par le technicien (F16)
+  COMPLETED
 
   @@map("assignment_status")
 }
@@ -1532,6 +1544,7 @@ model Assignment {
   positions         AssignmentPosition[]
   diagnosticReport  DiagnosticReport?
   quote             Quote?
+  intervention      Intervention?
 
   @@unique([id, organizationId, technicianOrganizationId])
   @@index([serviceRequestId, organizationId])
@@ -1696,6 +1709,8 @@ model Quote {
   chosenSlot     QuoteSlot?           @relation("QuoteChosenSlot", fields: [chosenSlotId], references: [id], onDelete: Restrict)
   versions       QuoteVersion[]
   statusHistory  QuoteStatusHistory[]
+  startCode      QuoteStartCode?
+  intervention   Intervention?
 
   @@unique([id, organizationId, technicianOrganizationId])
   @@unique([assignmentId, organizationId, technicianOrganizationId])
@@ -1843,4 +1858,122 @@ model IdempotencyKey {
 
   @@unique([userId, key])
   @@map("idempotency_keys")
+}
+
+// ---------------------------------------------------------------------------
+// F16 : intervention, compte rendu et clôture. L'intervention démarre sur un devis accepté (tout de suite) ou
+// planifié (code de démarrage donné par le restaurateur) ; le technicien remplit le compte rendu, ajoute ses
+// photos, puis déclare la fin : la demande est clôturée, sans validation du restaurateur (contestation : F24).
+// ---------------------------------------------------------------------------
+
+/**
+ * Code de démarrage d'une intervention planifiée (6 chiffres), créé au choix du créneau. Lu par le seul
+ * restaurateur ; le technicien le saisit, vérifié par la fonction app.check_quote_start_code (jamais lu).
+ */
+model QuoteStartCode {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  quoteId        String    @unique @map("quote_id") @db.Uuid
+  code           String    @db.Char(6)
+  /// Saisies erronées depuis le dernier code ; bloqué à 5 (le restaurateur en crée un nouveau)
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@map("quote_start_codes")
+}
+
+enum InterventionStatus {
+  STARTED
+  COMPLETED
+
+  @@map("intervention_status")
+}
+
+enum InterventionPhotoKind {
+  BEFORE
+  AFTER
+
+  @@map("intervention_photo_kind")
+}
+
+/**
+ * Intervention (réparation du devis) sur une demande en cours : une par affectation.
+ */
+model Intervention {
+  id                       String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Organisation cliente (celle de la demande)
+  organizationId           String             @map("organization_id") @db.Uuid
+  serviceRequestId         String             @map("service_request_id") @db.Uuid
+  assignmentId             String             @unique @map("assignment_id") @db.Uuid
+  technicianOrganizationId String             @map("technician_organization_id") @db.Uuid
+  technicianUserId         String             @map("technician_user_id") @db.Uuid
+  quoteId                  String             @unique @map("quote_id") @db.Uuid
+  /// Version du devis en vigueur au démarrage (prix figé)
+  quoteVersion             Int                @map("quote_version")
+  /// Démarrée au créneau choisi, avec le code du restaurateur (sinon : intervention immédiate)
+  scheduled                Boolean
+  status                   InterventionStatus @default(STARTED)
+  startedAt                DateTime           @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt              DateTime?          @map("completed_at") @db.Timestamptz(6)
+  /// Compte rendu : travaux faits, équipement remis en service (et remarque), pièces remplacées
+  workDone                 String?            @map("work_done") @db.VarChar(4000)
+  backInService            Boolean?           @map("back_in_service")
+  remark                   String?            @db.VarChar(1000)
+  /// Pièces remplacées : [{ label, reference, quantity }] (prix : dans le devis)
+  replacedParts            Json               @default("[]") @map("replaced_parts")
+  /// Relances du technicien tant que l'intervention n'est pas terminée (R22 : toutes les 3 h)
+  remindersSent            Int                @default(0) @map("reminders_sent")
+  lastReminderAt           DateTime?          @map("last_reminder_at") @db.Timestamptz(6)
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest          @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignment     Assignment              @relation(fields: [assignmentId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+  quote          Quote                   @relation(fields: [quoteId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+  technicianUser User                    @relation("InterventionTechnicianUser", fields: [technicianUserId], references: [id], onDelete: Restrict)
+  photos         InterventionPhoto[]
+  historyEntries EquipmentHistoryEntry[]
+
+  @@unique([id, organizationId])
+  @@unique([id, organizationId, technicianOrganizationId])
+  @@unique([assignmentId, organizationId, technicianOrganizationId])
+  @@unique([quoteId, organizationId, technicianOrganizationId])
+  @@index([serviceRequestId, organizationId])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@index([technicianUserId])
+  @@map("interventions")
+}
+
+/**
+ * Photo avant / après d'une intervention, déposée par le technicien (fichier de son organisation).
+ */
+model InterventionPhoto {
+  id                       String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String                @map("organization_id") @db.Uuid
+  interventionId           String                @map("intervention_id") @db.Uuid
+  technicianOrganizationId String                @map("technician_organization_id") @db.Uuid
+  fileId                   String                @unique @map("file_id") @db.Uuid
+  kind                     InterventionPhotoKind
+  /// Retirée par le technicien avant la fin (le fichier est conservé)
+  archivedAt               DateTime?             @map("archived_at") @db.Timestamptz(6)
+  createdById              String                @map("created_by") @db.Uuid
+  createdAt                DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  intervention Intervention @relation(fields: [interventionId, organizationId, technicianOrganizationId], references: [id, organizationId, technicianOrganizationId], onDelete: Restrict)
+  file         File         @relation(fields: [fileId, technicianOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy    User         @relation("InterventionPhotoCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([fileId, technicianOrganizationId])
+  @@index([interventionId, organizationId, technicianOrganizationId])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@index([createdById])
+  @@map("intervention_photos")
 }

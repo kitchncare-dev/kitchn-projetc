@@ -228,13 +228,17 @@ Règles de mise à jour :
 | F15 | GET | `/v1/admin/quote-settings` | Délais en vigueur (choix, planification) | admin:quote.manage | OK | Yes |
 | F15 | PUT | `/v1/admin/quote-settings` | Nouveaux délais (nouvelle version, auditée) | admin:quote.manage | OK | Yes |
 | **F16 Intervention et clôture** | | | | | | |
-| F16 | GET | `/v1/interventions/{id}` | Détail d'une intervention | intervention.read | TODO | TODO |
-| F16 | POST | `/v1/service-requests/{id}/interventions` | Démarrer l'intervention après acceptation du devis | intervention.update | TODO | TODO |
-| F16 | PUT | `/v1/interventions/{id}/report` | Compte rendu du technicien | intervention.update | TODO | TODO |
-| F16 | POST | `/v1/interventions/{id}/replaced-parts` | Déclarer une pièce remplacée | intervention.update | TODO | TODO |
-| F16 | POST | `/v1/interventions/{id}/photos` | Ajouter des photos avant / après | intervention.update | TODO | TODO |
-| F16 | POST | `/v1/interventions/{id}/complete` | Déclarer la fin (heure de fin, événement dans l'historique de l'équipement) | intervention.update | TODO | TODO |
-| F16 | POST | `/v1/interventions/{id}/validate` | Validation par le restaurateur | intervention.validate | TODO | TODO |
+| F16 | GET | `/v1/assignments/{id}/intervention` | Intervention du technicien affecté : compte rendu, pièces, photos | assignment.read | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention` | Démarrer : devis accepté (sans code) ou planifié (code à 6 chiffres du restaurateur, 5 erreurs bloquent, audité) | intervention.update | OK | Yes |
+| F16 | PUT | `/v1/assignments/{id}/intervention/report` | Compte rendu : travaux faits, remise en service, remarque, pièces remplacées (jusqu'à la fin) | intervention.update | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention/photos` | Ajouter une photo avant / après (image, 10 Mo, 20 au plus, `Idempotency-Key`) | intervention.update | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention/photos/{photoId}/remove` | Retirer une photo avant la fin | intervention.update | OK | Yes |
+| F16 | GET | `/v1/assignments/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo | assignment.read | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention/complete` | Fin : demande clôturée sans validation, entrée vérifiée de l'historique, restaurateur prévenu (`Idempotency-Key`, audité) | intervention.update | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/close` | Clôturer avec le seul rapport : sans devis, ou devis refusé ou expiré (`Idempotency-Key`, audité) | intervention.update | OK | Yes |
+| F16 | GET | `/v1/service-requests/{id}/intervention` | Intervention de la demande (restaurateur) | intervention.read | OK | Yes |
+| F16 | GET | `/v1/service-requests/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo (restaurateur) | intervention.read | OK | Yes |
+| F16 | POST | `/v1/quotes/{id}/renew-start-code` | Nouveau code de démarrage d'une intervention planifiée | quote.approve | OK | Yes |
 | F16 | GET | `/v1/me/interventions` | Historique des interventions (technicien) | connecté | TODO | TODO |
 | **F17 Paiement initial** | | | | | | |
 | F17 | POST | `/v1/service-requests/{id}/payments` | Créer un paiement (déplacement ou devis, `Idempotency-Key`) | payment.create | TODO | TODO |

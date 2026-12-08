@@ -29,6 +29,6 @@ import { LibrariesService } from './libraries.service.js';
     EquipmentHistoryService,
     EquipmentScopeResolvers,
   ],
-  exports: [EquipmentService],
+  exports: [EquipmentService, EquipmentHistoryService],
 })
 export class EquipmentModule {}

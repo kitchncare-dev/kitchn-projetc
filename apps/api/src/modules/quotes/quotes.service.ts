@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { asQuotesSystem } from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
@@ -52,6 +53,9 @@ const QUOTE_INCLUDE = {
     },
   },
   statusHistory: { orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] },
+  // Code de démarrage (F16) : la RLS ne le montre qu'à l'organisation cliente ; jamais renvoyé au technicien
+  startCode: { select: { code: true, lockedAt: true } },
+  intervention: { select: { status: true } },
 } satisfies Prisma.QuoteInclude;
 type QuoteRow = Prisma.QuoteGetPayload<{ include: typeof QUOTE_INCLUDE }>;
 type QuoteKey = {
@@ -84,6 +88,12 @@ const DIAGNOSIS_NOT_FOUND = () =>
     'diagnosis_not_found',
   );
 const QUOTE_NOT_FOUND = () => OUT_OF_SCOPE('quote');
+
+/** Code de démarrage d'une intervention planifiée : 6 chiffres tirés au hasard (F16). */
+const newStartCode = () => randomInt(0, 1_000_000).toString().padStart(6, '0');
+
+/** Résultat de la vérification d'un code de démarrage (fonction app.check_quote_start_code). */
+export type StartCodeCheck = 'ok' | 'invalid' | 'locked' | 'missing';
 
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string } | null)?.code === 'P2002';
@@ -525,6 +535,13 @@ export class QuotesService {
           where: { id: quote.id },
           data: { status: 'SCHEDULED', chosenSlotId: slot.id },
         });
+        await tx.quoteStartCode.create({
+          data: {
+            organizationId: quote.organizationId,
+            quoteId: quote.id,
+            code: newStartCode(),
+          },
+        });
         await this.addHistory(tx, quote, 'TO_SCHEDULE', 'SCHEDULED', userId);
         await this.recordAudit(tx, quote, AuditAction.QuoteSlotChosen, userId, {
           version: quote.currentVersion,
@@ -556,6 +573,75 @@ export class QuotesService {
         email: true,
       };
     });
+  }
+
+  // ------------------------------------------------------------------ intervention (F16)
+
+  /**
+   * Nouveau code de démarrage (le précédent est perdu, erreurs remises à zéro) : devis planifié, intervention
+   * non démarrée.
+   */
+  async renewStartCode(
+    quoteId: string,
+    access: OrganizationAccess,
+  ): Promise<QuoteDto> {
+    if (access.organization.status === 'SUSPENDED')
+      throw conflict(
+        'Organisation suspendue : aucune décision possible',
+        'organization_suspended',
+      );
+    await this.prisma.client.$transaction(async (tx) => {
+      const quote = await this.lock(tx, quoteId);
+      await this.ensureOpen(tx, quote);
+      if (quote.status !== 'SCHEDULED' || quote.intervention)
+        throw NOT_ALLOWED(quote.status);
+      await tx.quoteStartCode.upsert({
+        where: { quoteId: quote.id },
+        create: {
+          organizationId: quote.organizationId,
+          quoteId: quote.id,
+          code: newStartCode(),
+        },
+        update: { code: newStartCode(), failedAttempts: 0, lockedAt: null },
+      });
+    });
+    return this.get(quoteId, access);
+  }
+
+  /**
+   * Compare le code saisi par le technicien, sans jamais le lire (fonction SECURITY DEFINER) ; une erreur est
+   * comptée, 5 erreurs bloquent le code. Hors transaction : l'erreur comptée n'est pas annulée.
+   */
+  async checkStartCode(quoteId: string, code: string): Promise<StartCodeCheck> {
+    const [row] = await this.prisma.client.$queryRaw<
+      { result: StartCodeCheck }[]
+    >`SELECT app.check_quote_start_code(${quoteId}::uuid, ${code}) AS result`;
+    return row?.result ?? 'missing';
+  }
+
+  /** Devis d'une affectation pour démarrer l'intervention : statut, version en vigueur, pièces prévues. */
+  async findForIntervention(assignmentId: string): Promise<{
+    id: string;
+    status: QuoteStatusValue;
+    version: number;
+    parts: { label: string; quantity: number }[];
+  } | null> {
+    const quote = await this.prisma.client.quote.findUnique({
+      where: { assignmentId },
+      include: QUOTE_INCLUDE,
+    });
+    if (!quote) return null;
+    return {
+      id: quote.id,
+      status: quote.status as QuoteStatusValue,
+      version: quote.currentVersion,
+      parts: (quote.versions[0]?.lines ?? [])
+        .filter((line) => line.kind === 'PART')
+        .map((line) => ({
+          label: line.label,
+          quantity: line.quantity.toNumber(),
+        })),
+    };
   }
 
   // ------------------------------------------------------------------ délais (worker)
@@ -634,6 +720,7 @@ export class QuotesService {
     const now = new Date();
     const notices = await this.prisma.client.$transaction(async (tx) => {
       const quote = await this.lock(tx, quoteId);
+      await this.ensureOpen(tx, quote);
       const { status, notices: list } = await this.applyDeadlines(
         tx,
         quote,
@@ -722,6 +809,19 @@ export class QuotesService {
     });
     if (!quote) throw QUOTE_NOT_FOUND();
     return quote;
+  }
+
+  /** Demande clôturée (affectation terminée, F16) : plus aucune décision sur le devis. */
+  private async ensureOpen(tx: Tx, quote: QuoteRow): Promise<void> {
+    const assignment = await tx.assignment.findUnique({
+      where: { id: quote.assignmentId },
+      select: { status: true },
+    });
+    if (assignment?.status !== 'ACTIVE')
+      throw conflict(
+        'La demande est clôturée : le devis ne peut plus changer',
+        'request_closed',
+      );
   }
 
   /**
@@ -1001,7 +1101,12 @@ function toQuoteDto(quote: QuoteRow, viewer: Viewer): QuoteDto {
     !viewer.suspended &&
     viewer.permissions.has(QUOTE_APPROVE)
   )
-    actions = customerActions(status, version.immediateAvailable);
+    actions = [
+      ...customerActions(status, version.immediateAvailable),
+      ...(status === 'SCHEDULED' && !quote.intervention
+        ? ['renew_start_code']
+        : []),
+    ];
   if (viewer.kind === 'technician' && viewer.userId === quote.technicianUserId)
     actions = technicianActions(status);
   const slot = (s: { id: string; startsAt: Date; endsAt: Date }) => ({
@@ -1041,6 +1146,13 @@ function toQuoteDto(quote: QuoteRow, viewer: Viewer): QuoteDto {
       total_with_travel_fee_cents: version.totalCents + version.travelFeeCents,
       created_at: version.createdAt.toISOString(),
     },
+    start_code:
+      viewer.kind === 'customer' && quote.startCode && !quote.intervention
+        ? {
+            code: quote.startCode.code,
+            locked: quote.startCode.lockedAt !== null,
+          }
+        : null,
     decision_deadline: quote.decisionDeadline.toISOString(),
     scheduling_deadline: quote.schedulingDeadline?.toISOString() ?? null,
     chosen_slot: quote.chosenSlot ? slot(quote.chosenSlot) : null,

@@ -306,6 +306,15 @@ Diagnostic et devis, fiche `../fonctionnalites/F15-diagnostic-devis.md` ; contex
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur `quotes` ; `SELECT, INSERT` sur les autres tables (contenu figé, historique en ajout seul) ; jamais de `DELETE`. **RLS** : lecture par l'organisation cliente et l'organisation du technicien ; création du rapport et du devis par l'organisation du technicien d'une affectation active (`app.assigned_service_request_ids()`) ; versions, lignes et créneaux par l'organisation du technicien ; mise à jour du devis par les deux organisations (décisions du client, nouvelle version du technicien ; l'API contrôle qui fait quoi) ; contexte système `quotes` sur `quotes` et `quote_status_history` (délais).
 
 
+### F16 (migrations `f16_statuses`, `f16_interventions`)
+Intervention, fiche `../fonctionnalites/F16-intervention-cloture.md` ; contexte système `interventions` : ADR 0014. Valeur `COMPLETED` ajoutée à `service_request_status` (demande clôturée) et `assignment_status` (affectation terminée par la clôture) ; `CHECK` des affectations : `ended_at` renseigné si et seulement si le statut n'est plus `ACTIVE`. Index `service_requests_one_open_per_equipment` recréé : demandes ni `CANCELLED` ni `COMPLETED`. Types `intervention_status` (`STARTED`, `COMPLETED`), `intervention_photo_kind` (`BEFORE`, `AFTER`).
+- `quote_start_codes` : un par devis (`quote_id` unique → `quotes`), `organization_id` (client), `code` (`char(6)`, chiffres), `failed_attempts` (0 à 5), `locked_at` (si et seulement si 5 erreurs), `created_at`, `updated_at`. Créé au choix du créneau ; remplacé par `renew-start-code`. **RLS** : organisation cliente seulement ; vérification par la fonction `app.check_quote_start_code(quote_id, code)` (`SECURITY DEFINER` : technicien d'une affectation active, renvoie `ok`, `invalid`, `locked` ou `missing`, compte les erreurs).
+- `interventions` : une par affectation (`assignment_id` unique) et par devis (`quote_id` unique), `organization_id`, `service_request_id`, `technician_organization_id`, `technician_user_id` → `users`, `quote_version` (version figée au démarrage), `scheduled`, `status`, `started_at`, `completed_at` (si et seulement si `COMPLETED`), `work_done` (`varchar(4000)`), `back_in_service`, `remark` (`varchar(1000)`), `replaced_parts` (`jsonb`, tableau `{ label, reference, quantity }`), `reminders_sent` (≥ 0), `last_reminder_at` (si et seulement si une relance, R22, migration `f16_reminders`), `created_at`, `updated_at`. `CHECK` : terminée ⇒ `work_done` et `back_in_service` renseignés. **RLS** : lecture par les deux organisations ; création par l'organisation du technicien d'une affectation active ; mise à jour par elle tant que `STARTED`.
+- `intervention_photos` : `intervention_id`, `organization_id`, `technician_organization_id`, `file_id` (unique, fichier de l'organisation du technicien), `kind`, `archived_at`, `created_by` → `users`. **RLS** : lecture par les deux organisations ; ajout et retrait par l'organisation du technicien tant que l'intervention est `STARTED` ; fichiers lus par l'organisation cliente (`files_intervention_customer`).
+- `equipment_history_entries.intervention_id` (nullable, → `interventions` par (`intervention_id`, `organization_id`)) : entrée `VERIFIED` créée à la fin.
+
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les trois tables ; jamais de `DELETE`. Contexte système `interventions` (`FOR ALL`) sur `interventions` (relances du worker), `service_requests`, `service_request_status_history`, `assignments`, `equipment_history_entries`.
+
 ### Transversal (migration `idempotency_keys`)
 En-tête `Idempotency-Key` : `api.md`, section « Idempotence et concurrence ».
 - `idempotency_keys` : `id`, `user_id` → `users`, `key` (`varchar(255)`, unique par utilisateur, `^[A-Za-z0-9._:-]{1,255}$`), `method`, `path` (chemin réel de la requête), `request_hash` (SHA-256 hexadécimal : méthode, chemin, paramètres, corps, contenu du fichier), `response_status` (2xx ; null tant que la requête est en cours ou après un échec), `response_body` (`jsonb`), `locked_until` (verrou de la requête en cours, 2 min), `created_at`, `expires_at` (8 jours).
@@ -351,7 +360,6 @@ Les codes `F<XX>` renvoient à `../fonctionnalites/carte.md`.
 
 ### Équipements et fichiers (F08) — **créées**, voir « Tables actuelles »
 Restent prévus :
-- `equipment_history_entries.intervention_id` (F16) : rattachement d'une entrée `VERIFIED` à l'intervention qui l'a constatée.
 - `library_members` (F19) : partage ; `library_id`, `user_id` ou `organization_id`, `role` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`).
 - `equipment_units` : **abandonnée** (R12 : une fiche = une machine physique).
 
@@ -367,7 +375,8 @@ Restent prévus :
 - `request_equipment` : **abandonnée** (un seul équipement par demande, décision du 2026-12-04 : `equipment_id` et `equipment_snapshot` sont sur `service_requests`).
 - `dispatch_rounds`, `technician_offers`, `assignments`, `dispatch_settings`, `assignment_positions` (F14, **créées**, voir « Tables actuelles »).
 - `diagnostic_reports`, `quotes`, `quote_versions`, `quote_lines`, `quote_slots`, `quote_status_history`, `quote_settings` (F15, **créées**) : une version n'est jamais modifiée ; une nouvelle version la remplace.
-- `appointments` (F18), `interventions`, `intervention_reports`, `replaced_parts` (F16).
+- `interventions`, `intervention_photos`, `quote_start_codes` (F16, **créées**) : compte rendu et pièces remplacées sur `interventions` (pas de tables `intervention_reports` ni `replaced_parts`).
+- `appointments` (F18).
 
 ### Paiements, communication, administration (F12, F17, F22 à F25)
 - `payments`, `refunds`, `commissions`, `payouts` (F17, F25), `payment_events` (webhooks reçus, unique par identifiant d'événement du prestataire : idempotence).

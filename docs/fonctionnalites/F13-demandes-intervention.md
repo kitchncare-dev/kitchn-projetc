@@ -13,7 +13,7 @@ Un membre d'une organisation cliente signale une panne ou demande une interventi
 - **Urgence (R04)** : `URGENT`, `NORMAL` ou `SCHEDULED` (planifiée à **une date et une heure précises**).
 - **Équipement** : **exactement un** équipement référencé par demande.
 - **Droits** : les trois rôles clients (`CUSTOMER_OWNER`, `CUSTOMER_MANAGER`, `CUSTOMER_EMPLOYEE`) créent, suivent et annulent les demandes des établissements auxquels ils ont accès.
-- **Une seule demande en cours par équipement** (brouillon compris) : seule l'annulation (plus tard la clôture, F16) libère l'équipement.
+- **Une seule demande en cours par équipement** (brouillon compris) : l'annulation et la clôture (F16) libèrent l'équipement.
 - **Délais (R04)** : calculés selon l'heure et le nombre de techniciens disponibles en ligne (F14), pas de délai fixe par niveau.
 - **Tarification (B, R03)** : frais de déplacement = **base x coefficient de zone x coefficient d'urgence**, arrondis à l'euro, bornés entre un minimum et un maximum ; barème **modifiable par l'administration**. Barème de départ : base 35 €, bornes **35 à 70 €** ; zones Paris (75) x1, petite couronne (92, 93, 94) x1,2, grande couronne (77, 78, 91, 95) x1,4 ; urgente x1,4, normale x1, planifiée x1 (de 35 € à Paris en normale à 69 € en grande couronne en urgence).
 - **À l'envoi** : statut `SUBMITTED` (« envoyée »), demande figée, en attente de tarification (B) et de diffusion (F14). Annulation gratuite tant qu'aucun technicien n'est engagé ; R01 et R02 restent ouvertes pour B et F14.

@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { asDispatchSystem } from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
+import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type {
   Assignment,
@@ -109,6 +110,18 @@ export class AssignmentsService {
     ]);
     if (!request) throw OUT_OF_SCOPE('assignment');
     return { assignment, request };
+  }
+
+  /**
+   * Fin de l'affectation à la clôture de la demande (F16), dans la transaction de l'appelant (contexte système
+   * « interventions »). Le technicien perd ensuite la lecture de la demande (app.assigned_service_request_ids).
+   */
+  async markCompleted(tx: Tx, id: string, now: Date): Promise<boolean> {
+    const { count } = await tx.assignment.updateMany({
+      where: { id, status: 'ACTIVE' },
+      data: { status: 'COMPLETED', endedAt: now },
+    });
+    return count === 1;
   }
 
   /** Lien temporaire vers une pièce jointe de la demande affectée. */
