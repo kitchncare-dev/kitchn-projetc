@@ -1,6 +1,6 @@
 # F07 : Catalogue Chaud / Froid et caractéristiques dynamiques
 
-- **Statut** : faite (API ; écrans du back-office à faire avec le front)
+- **Statut** : faite (API ; écrans du back-office faits le 2026-12-08)
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F06
 - **Utilisée par / prévue pour** : F08 (équipements créés depuis un type, valeurs des caractéristiques), F11 (compétences Chaud / Froid des techniciens)
@@ -42,8 +42,10 @@ Tables `equipment_categories`, `equipment_types`, `equipment_attribute_definitio
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Gestion du catalogue (back-office) | `/admin/catalogue` (A30 à A32, `../web/pages-admin.md`) | à faire |
-| Choix d'un type à la création d'un équipement | `/equipements/nouveau` (R11, `../web/pages-restaurateur.md`) | à faire |
+| Catégories et types (back-office) | `/admin/catalogue` (A30, `../web/pages-admin.md`) | faite (2026-12-08) |
+| Type : fiche et caractéristiques ordonnées | `/admin/catalogue/types/{id}` (A31) | faite (2026-12-08) |
+| Définitions des caractéristiques | `/admin/catalogue/caracteristiques` (A33) | faite (2026-12-08) |
+| Choix d'un type à la création d'un équipement | `/equipements/nouveau` (R11, `../web/pages-restaurateur.md`) | faite |
 
 ## Critères d'acceptation
 - [x] Racines Chaud et Froid présentes et verrouillées ; sous-catégories héritant de la classe thermique, sans changement de parent (API et base).

@@ -1,6 +1,6 @@
 # F06 : Back-office initial
 
-- **Statut** : faite côté API (lots 1, 2 et 3) ; écrans : accès, second facteur, accueil, utilisateurs, organisations, rôles, journal et techniciens faits (2026-12-08), catalogue et paramètres à faire
+- **Statut** : faite côté API (lots 1, 2 et 3) ; écrans : accès, second facteur, accueil, utilisateurs, organisations, rôles, journal, techniciens, catalogue et frais de déplacement faits (2026-12-08) ; diffusion et délais des devis à faire
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F04, F05
 - **Utilisée par / prévue pour** : F07 (gestion du catalogue), F10 (validation des techniciens), F24 (administration opérationnelle)
