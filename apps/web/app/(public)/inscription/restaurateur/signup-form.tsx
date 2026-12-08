@@ -335,7 +335,6 @@ export function CustomerSignupForm({
             value={values.email}
             onChange={set("email")}
             errorMessage={errors.email}
-            description="Elle sert à vous connecter et à recevoir le suivi de vos demandes."
           />
           <TextField
             label="Téléphone"
@@ -359,7 +358,7 @@ export function CustomerSignupForm({
             value={values.password}
             onChange={set("password")}
             errorMessage={errors.password}
-            description={`${PASSWORD_MIN_LENGTH} caractères au moins. Une phrase facile à retenir fait un bon mot de passe.`}
+            description={`${PASSWORD_MIN_LENGTH} caractères au moins.`}
             addon={
               <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
             }
@@ -378,7 +377,7 @@ export function CustomerSignupForm({
             value={values.legal_name}
             onChange={set("legal_name")}
             errorMessage={errors.legal_name}
-            description="Le nom officiel de l'entreprise, celui de vos factures."
+            description="Celui de vos factures."
           />
           <TextField
             label="Nom commercial"
@@ -388,7 +387,6 @@ export function CustomerSignupForm({
             value={values.trade_name}
             onChange={set("trade_name")}
             errorMessage={errors.trade_name}
-            description="Le nom de l'enseigne, s'il est différent."
           />
           <TextField
             label="SIRET"
@@ -406,10 +404,6 @@ export function CustomerSignupForm({
         {/* Étape 3 : le premier établissement, lieu des interventions */}
         <FieldSet hidden={step !== 3} disabled={pending}>
           <FieldLegend className="sr-only">Votre établissement</FieldLegend>
-          <p className="-mt-2 text-muted-foreground">
-            L&apos;adresse où les techniciens interviennent. Vous pourrez ajouter d&apos;autres établissements
-            ensuite.
-          </p>
           <TextField
             label="Nom de l'établissement"
             name="establishment_name"
@@ -426,7 +420,6 @@ export function CustomerSignupForm({
             value={values.address_line1}
             onChange={set("address_line1")}
             errorMessage={errors.address_line1}
-            description="Numéro et nom de la rue."
           />
           <TextField
             label="Complément d'adresse"
@@ -436,7 +429,6 @@ export function CustomerSignupForm({
             value={values.address_line2}
             onChange={set("address_line2")}
             errorMessage={errors.address_line2}
-            description="Bâtiment, entrée de service, étage."
           />
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4">
             <TextField

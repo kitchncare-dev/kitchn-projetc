@@ -10,6 +10,12 @@
 3. **Aucun emoji** dans l'interface, ni comme icône, ni dans les textes. Une seule famille d'icônes (`lucide-react`).
 4. **Peu de texte** (2026-12-07) : ne pas expliquer ce qui se comprend seul. Un titre court et un bouton d'un ou deux mots suffisent souvent ; pas de paragraphe d'explication sous une alerte, un bouton ou un champ évident. Une phrase d'aide n'est ajoutée que si, sans elle, la personne se tromperait ou serait bloquée (format attendu, conséquence irréversible, délai qui engage). Un message temporaire ou de rappel (bandeau, alerte non bloquante) peut être **masqué** par la personne et revient après un délai, au lieu de rester affiché en permanence.
    - Exemple : bandeau d'adresse non vérifiée = « E-mail non vérifié » + « Renvoyer » + bouton pour le masquer (il revient trois jours plus tard), sans phrase d'explication ni rappel de l'adresse.
+   - Rappels masquables (2026-12-08) :
+     - « E-mail non vérifié » : revient après 3 jours (cookie `kitchn_email_banner`) ;
+     - profil technicien verrouillé (T03 à T05) et « Vous ne recevez pas de nouvelle proposition » (T10) : reviennent le lendemain (`components/site/dismissible-notice.tsx`, délais dans `lib/notices/config.ts`, cookie `kitchn_rappel_<clé>` qui porte l'identifiant du compte) ;
+     - « Hors ligne » : revient au retour du réseau (pour la coupure suivante) ou après 30 minutes ;
+     - confirmations portées par l'adresse (« Demande envoyée », « Équipement ajouté ») : la croix retire le paramètre de l'adresse, elles ne reviennent pas.
+   - Jamais masquables : envois refusés ou en attente (ils attendent une décision), erreurs, accès refusé, états des écrans.
 
 ## Ce qui en découle pour une application métier
 Le site est surtout une **application de travail** (demandes, devis, missions), avec quelques pages publiques. Les règles d'origine visent aussi les sites vitrines ; on les applique ainsi :

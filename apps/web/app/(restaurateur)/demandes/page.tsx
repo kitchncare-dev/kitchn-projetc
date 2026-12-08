@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CircleCheck, Plus } from "lucide-react";
 
+import { DismissibleConfirmation } from "@/components/site/dismissible-confirmation";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { withoutParam } from "@/lib/url-params";
 import { REQUEST_STATUSES, parsePage, parseStatus } from "@/lib/customer/requests";
 import { fetchRequestsPage } from "@/lib/customer/requests-server";
 import { getSessionContext } from "@/lib/session/context";
@@ -55,19 +57,15 @@ async function Requests({
   return (
     <div className="flex flex-col gap-6">
       {justSent ? (
-        <p
-          role="status"
-          className="flex items-start gap-2 rounded-md border border-border bg-card px-4 py-3"
-        >
+        <DismissibleConfirmation href={withoutParam("/demandes", params, "envoyee")}>
           <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
           <span>
             <span className="block font-medium">Demande envoyée</span>
             <span className="block text-sm text-muted-foreground">
-              Les techniciens qualifiés et proches sont prévenus. Vous serez
-              averti dès que l&apos;un d&apos;eux l&apos;accepte.
+              Vous serez averti dès qu&apos;un technicien l&apos;accepte.
             </span>
           </span>
-        </p>
+        </DismissibleConfirmation>
       ) : null}
       {canCreate ? (
         <Link

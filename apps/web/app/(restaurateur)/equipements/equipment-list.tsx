@@ -216,8 +216,7 @@ export function EquipmentList({
         <div className="border-y border-border py-8">
           <h2 className="text-xl font-semibold">Aucun équipement pour l&apos;instant</h2>
           <p className="mt-2 max-w-prose text-muted-foreground">
-            Enregistrez vos fours, chambres froides et lave-vaisselle : une demande d&apos;intervention se
-            fait ensuite en quelques secondes, et le technicien sait à l&apos;avance sur quoi il intervient.
+            Enregistrez vos fours, chambres froides et lave-vaisselle pour signaler une panne en quelques secondes.
           </p>
           {canManage ? (
             <Link

@@ -57,7 +57,6 @@ export function MfaVerify() {
         <TextField
           key="code"
           label="Code à 6 chiffres"
-          description="Affiché par votre application d'authentification."
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={7}

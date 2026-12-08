@@ -150,7 +150,7 @@ export function ResetPasswordForm() {
           if (error && value.length >= PASSWORD_MIN_LENGTH) setError("");
         }}
         errorMessage={error}
-        description={`${PASSWORD_MIN_LENGTH} caractères au moins. Une phrase facile à retenir fait un bon mot de passe.`}
+        description={`${PASSWORD_MIN_LENGTH} caractères au moins.`}
         addon={
           <PasswordToggle
             visible={visible}

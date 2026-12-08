@@ -47,7 +47,7 @@ export default function TechnicianWelcomePage() {
         </Link>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Créer votre espace technicien</h1>
         <p className="mt-2 text-muted-foreground">
-          Votre compte est prêt. Il reste deux étapes : votre entreprise, puis vos justificatifs. Votre dossier est vérifié par l&apos;administration avant votre première mission.
+          Votre compte est prêt. Il reste deux étapes : votre entreprise, puis vos justificatifs.
         </p>
         <div className="mt-10">
           <Suspense fallback={<FormSkeleton />}>

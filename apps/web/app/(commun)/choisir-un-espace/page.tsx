@@ -49,9 +49,6 @@ async function Spaces({ searchParams }: { searchParams: SearchParams }) {
         </p>
       </div>
       <SpaceList rows={rows} suite={suite} />
-      <p className="text-sm text-muted-foreground">
-        Vous pourrez changer d&apos;espace à tout moment depuis le menu de votre profil.
-      </p>
     </div>
   );
 }

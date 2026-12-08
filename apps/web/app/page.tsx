@@ -44,36 +44,40 @@ const ticketSteps: TicketStep[] = [
   },
 ];
 
-const guarantees: { term: string; description: string }[] = [
+// Ce que le restaurateur sait, en fil de conversation : chaque réponse reprend une règle des fiches F09 à F15.
+const guarantees: FaqItem[] = [
   {
-    term: "Les frais de déplacement",
-    description:
-      "Ils s'affichent avant l'envoi de la demande. Vous décidez de l'envoyer en les connaissant.",
+    id: "frais",
+    question: "Combien coûte le déplacement ?",
+    answer: "Les frais s'affichent avant l'envoi de la demande. Vous décidez de l'envoyer en les connaissant.",
   },
   {
-    term: "Qui intervient",
-    description:
+    id: "technicien",
+    question: "Qui intervient ?",
+    answer:
       "Un technicien dont le dossier et les justificatifs ont été vérifiés, compétent pour votre type d'équipement et proche de votre établissement.",
   },
   {
-    term: "Où il en est",
-    description:
+    id: "suivi",
+    question: "Comment savoir où il en est ?",
+    answer:
       "Vous suivez la demande à chaque étape. L'arrivée n'est confirmée que lorsque le technicien est réellement sur place.",
   },
   {
-    term: "Ce qui ne va pas",
-    description:
-      "Le technicien envoie un diagnostic après son arrivée, même s'il ne propose pas de réparation.",
+    id: "diagnostic",
+    question: "Saurai-je ce qui ne va pas ?",
+    answer: "Oui : le technicien envoie un diagnostic après son arrivée, même s'il ne propose pas de réparation.",
   },
   {
-    term: "Ce que coûte la réparation",
-    description:
+    id: "devis",
+    question: "Combien coûte la réparation ?",
+    answer:
       "Le devis détaille pièces, main-d'œuvre et TVA, ligne par ligne, avec les créneaux proposés. Vous choisissez de réparer tout de suite, de planifier ou de refuser.",
   },
   {
-    term: "L'histoire de chaque appareil",
-    description:
-      "Chaque équipement a sa fiche : documents, pannes et réparations restent rattachés à l'appareil.",
+    id: "historique",
+    question: "Et l'historique de mes appareils ?",
+    answer: "Chaque équipement a sa fiche : documents, pannes et réparations restent rattachés à l'appareil.",
   },
 ];
 
@@ -82,45 +86,6 @@ const technicianPoints: string[] = [
   "Quand vous êtes en ligne, les demandes compatibles vous sont proposées. Vous acceptez celles qui vous conviennent.",
   "Sur place, vous envoyez le diagnostic puis, si vous le souhaitez, un devis avec vos créneaux.",
   "Votre dossier et vos justificatifs sont vérifiés avant votre première mission.",
-];
-
-// Questions fréquentes : chaque réponse reprend une règle des fiches F13 à F15 (zones, frais, annulation, devis).
-const faqItems: FaqItem[] = [
-  {
-    id: "zone",
-    question: "Où intervenez-vous ?",
-    answer:
-      "À Paris et en Île-de-France : départements 75, 77, 78, 91, 92, 93, 94 et 95. Ailleurs, une demande ne peut pas encore être envoyée.",
-  },
-  {
-    id: "frais",
-    question: "Comment sont calculés les frais de déplacement ?",
-    answer:
-      "Selon la zone de votre établissement et l'urgence choisie. Le montant s'affiche avant l'envoi et ne change plus une fois la demande envoyée.",
-  },
-  {
-    id: "technicien",
-    question: "Qui vient chez moi ?",
-    answer:
-      "Un technicien dont le dossier et les justificatifs ont été vérifiés, compétent pour votre type d'équipement et proche de votre établissement. Le premier qui accepte prend la demande.",
-  },
-  {
-    id: "annuler",
-    question: "Puis-je annuler une demande ?",
-    answer: "Oui, tant qu'aucun technicien ne l'a prise.",
-  },
-  {
-    id: "devis",
-    question: "Que faire quand je reçois le devis ?",
-    answer:
-      "Choisir de réparer tout de suite, de planifier la réparation sur l'un des créneaux proposés, ou de refuser. Le devis indique jusqu'à quand choisir.",
-  },
-  {
-    id: "pro",
-    question: "Je suis technicien : comment recevoir des demandes ?",
-    answer:
-      "Créez votre compte, déclarez vos compétences, votre zone et vos horaires, puis envoyez vos justificatifs. Une fois votre dossier vérifié, les demandes compatibles vous sont proposées quand vous êtes en ligne.",
-  },
 ];
 
 export default function HomePage() {
@@ -158,25 +123,15 @@ export default function HomePage() {
           </figure>
         </section>
 
-        {/* Restaurateurs : une liste de définitions en lignes, pas une grille de cartes. */}
+        {/* Restaurateurs : questions et réponses en fil de conversation, une réponse ouverte à la fois. */}
         <section aria-labelledby="restaurateurs" className="border-t border-border">
           <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-24">
             <div className="lg:col-span-4">
               <h2 id="restaurateurs" className="text-2xl font-semibold sm:text-3xl">
                 Ce que vous savez avant et pendant chaque intervention
               </h2>
-              <p className="mt-4 max-w-md text-muted-foreground">
-                Pour les gérants et les équipes de cuisine des cafés, hôtels et restaurants.
-              </p>
             </div>
-            <dl className="divide-y divide-border border-y border-border lg:col-span-8">
-              {guarantees.map((item) => (
-                <div key={item.term} className="grid gap-1 py-5 sm:grid-cols-5 sm:gap-6">
-                  <dt className="font-heading text-lg font-medium sm:col-span-2">{item.term}</dt>
-                  <dd className="max-w-prose text-muted-foreground sm:col-span-3">{item.description}</dd>
-                </div>
-              ))}
-            </dl>
+            <Faq items={guarantees} defaultValue="frais" className="lg:col-span-8" />
           </div>
         </section>
 
@@ -187,9 +142,6 @@ export default function HomePage() {
               <h2 id="techniciens" className="text-2xl font-semibold sm:text-3xl">
                 Techniciens : des demandes dans votre zone et vos compétences
               </h2>
-              <p className="mt-4 max-w-md text-muted-foreground">
-                Pour les indépendants de la maintenance en cuisine professionnelle.
-              </p>
               <Link
                 href="/inscription/technicien"
                 className={cn(buttonVariants({ size: "touch" }), "mt-8 w-full sm:w-auto")}
@@ -208,18 +160,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Questions fréquentes : un fil de conversation, une réponse ouverte à la fois. */}
-        <section aria-labelledby="questions" className="border-t border-border">
-          <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-24">
-            <div className="lg:col-span-4">
-              <h2 id="questions" className="text-2xl font-semibold sm:text-3xl">
-                Questions fréquentes
-              </h2>
-              <p className="mt-4 max-w-md text-muted-foreground">Touchez une question pour lire la réponse.</p>
-            </div>
-            <Faq items={faqItems} defaultValue="frais" className="lg:col-span-8" />
-          </div>
-        </section>
       </main>
 
       <SiteFooter />

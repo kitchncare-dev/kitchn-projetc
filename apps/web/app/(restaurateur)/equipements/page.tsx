@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CircleCheck, Plus } from "lucide-react";
 
+import { DismissibleConfirmation } from "@/components/site/dismissible-confirmation";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { withoutParam } from "@/lib/url-params";
 import { equipmentHref } from "@/lib/customer/equipment";
 import { fetchEquipmentPage, fetchLibraries, safeId } from "@/lib/customer/equipment-server";
 import { getSessionContext } from "@/lib/session/context";
@@ -59,15 +61,12 @@ async function Equipment({
   return (
     <div className="flex flex-col gap-6">
       {added > 0 ? (
-        <p
-          role="status"
-          className="flex items-start gap-2 rounded-md border border-border bg-card px-4 py-3"
-        >
+        <DismissibleConfirmation href={withoutParam("/equipements", params, "ajoutes")}>
           <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
           <span className="font-medium">
             {added > 1 ? `${added} équipements ajoutés` : "Équipement ajouté"}
           </span>
-        </p>
+        </DismissibleConfirmation>
       ) : null}
       {canManage ? (
         <Link

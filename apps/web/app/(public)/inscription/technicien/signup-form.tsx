@@ -237,7 +237,6 @@ export function TechnicianSignupForm({
             value={values.email}
             onChange={set("email")}
             errorMessage={errors.email}
-            description="Elle sert à vous connecter et à recevoir les demandes et le suivi de votre dossier."
           />
           <TextField
             label="Téléphone"
@@ -250,7 +249,6 @@ export function TechnicianSignupForm({
             value={values.phone}
             onChange={set("phone")}
             errorMessage={errors.phone}
-            description="Enregistré aussi comme téléphone professionnel de votre dossier."
           />
           <TextField
             label="Mot de passe"
@@ -262,7 +260,7 @@ export function TechnicianSignupForm({
             value={values.password}
             onChange={set("password")}
             errorMessage={errors.password}
-            description={`${PASSWORD_MIN_LENGTH} caractères au moins. Une phrase facile à retenir fait un bon mot de passe.`}
+            description={`${PASSWORD_MIN_LENGTH} caractères au moins.`}
             addon={
               <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
             }
@@ -273,8 +271,7 @@ export function TechnicianSignupForm({
         <FieldSet hidden={step !== 2} disabled={pending}>
           <FieldLegend className="sr-only">Votre entreprise</FieldLegend>
           <p className="-mt-2 text-muted-foreground">
-            Vous vous inscrivez en indépendant. Ces informations sont vérifiées par l&apos;administration avec
-            votre justificatif d&apos;immatriculation.
+            Vous vous inscrivez en indépendant.
           </p>
           <TextField
             label="SIRET"
@@ -312,7 +309,6 @@ export function TechnicianSignupForm({
             value={values.address_line1}
             onChange={set("address_line1")}
             errorMessage={errors.address_line1}
-            description="L'adresse de votre entreprise."
           />
           <TextField
             label="Complément d'adresse"
@@ -353,7 +349,6 @@ export function TechnicianSignupForm({
             value={values.bio}
             onChange={set("bio")}
             errorMessage={errors.bio}
-            description="Votre expérience et vos spécialités, en quelques lignes."
           />
           {locked ? null : legalConsent}
         </FieldSet>

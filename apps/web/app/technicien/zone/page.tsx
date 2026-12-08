@@ -18,7 +18,7 @@ async function Zone() {
   const locked = !coverage.allowed_actions.includes("update");
   return (
     <>
-      {locked ? <LockedNotice /> : null}
+      {locked ? <LockedNotice userId={context.session.me.id} /> : null}
       <ZoneForm area={coverage.service_area} locked={locked} />
     </>
   );
@@ -28,7 +28,6 @@ export default function ZonePage() {
   return (
     <ProfileSection
       title="Zone d'intervention"
-      intro="Vous recevez les demandes situées dans ce rayon autour de votre adresse de départ."
     >
       <Suspense fallback={<SectionSkeleton />}>
         <Zone />

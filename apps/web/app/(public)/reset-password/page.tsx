@@ -27,9 +27,6 @@ export default function ResetPasswordPage() {
           <h1 className="text-3xl font-semibold tracking-tight">
             Nouveau mot de passe
           </h1>
-          <p className="mt-2 text-muted-foreground">
-            Choisissez le mot de passe de votre compte Kitchn.
-          </p>
           <div className="mt-8">
             <Suspense
               fallback={

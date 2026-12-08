@@ -63,7 +63,7 @@ export function CategoryRow({ category, typesHref }: { category: Row; typesHref:
           }}
         >
           <TextField label="Nom" isRequired maxLength={100} value={name} onChange={setName} errorMessage={fields.name} />
-          <TextField label="Position" type="number" inputMode="numeric" description="Ordre d'affichage parmi ses voisines (0 en premier)." value={position} onChange={setPosition} errorMessage={fields.position} />
+          <TextField label="Position" type="number" inputMode="numeric" description="0 en premier." value={position} onChange={setPosition} errorMessage={fields.position} />
           <Checkbox isSelected={active} onChange={setActive}>
             Active (ses sous-catégories et types restent proposés)
           </Checkbox>
@@ -121,7 +121,7 @@ export function NewType({ categories, defaultCategory }: { categories: { value: 
       }}
     >
       <SelectField label="Catégorie" value={categoryId} onChange={setCategoryId} placeholder="Choisir une catégorie" options={categories} error={fields.category_id} />
-      <TextField label="Nom du type" isRequired maxLength={150} value={name} onChange={setName} errorMessage={fields.name} description="Par exemple « Four mixte »." />
+      <TextField label="Nom du type" isRequired maxLength={150} value={name} onChange={setName} errorMessage={fields.name} />
       <TextField label="Description" optional multiline maxLength={1000} value={description} onChange={setDescription} errorMessage={fields.description} />
       <ActionNotes offline={offline} what="ajouter" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">

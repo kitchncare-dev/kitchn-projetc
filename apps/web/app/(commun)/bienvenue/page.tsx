@@ -117,10 +117,6 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
       <div className="flex flex-col gap-10">
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">Invitations en attente</h1>
-          <p className="text-muted-foreground">
-            Rejoindre une organisation l&apos;ajoute à vos espaces : vous passerez de l&apos;une à l&apos;autre
-            depuis le menu de votre profil.
-          </p>
         </div>
         <Invitations invitations={invitations ?? []} />
         <Link

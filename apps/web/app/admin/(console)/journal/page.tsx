@@ -229,7 +229,7 @@ async function JournalView({ searchParams }: { searchParams: PageProps<"/admin/j
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            {result.total} entrée{result.total > 1 ? "s" : ""}, de la plus récente à la plus ancienne.
+            {result.total} entrée{result.total > 1 ? "s" : ""}.
           </p>
           <ol className="divide-y divide-border border-y border-border">
             {result.items.map((log) => (

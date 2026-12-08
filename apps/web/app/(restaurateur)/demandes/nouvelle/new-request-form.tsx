@@ -725,8 +725,7 @@ function RequestForm({
 
       <Section title="Photos">
         <p className="-mt-2 text-sm text-muted-foreground">
-          Facultatif. L&apos;équipement, sa plaque signalétique, le message
-          d&apos;erreur : le technicien arrive mieux préparé.
+          Facultatif : la plaque signalétique, le message d&apos;erreur.
         </p>
         {photos.length > 0 ? (
           <ul className="divide-y divide-border border-y border-border">

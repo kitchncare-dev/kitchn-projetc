@@ -698,7 +698,6 @@ export function NewEquipmentForm({
               label="Nom"
               optional
               placeholder="Four du passe"
-              description="Pour le reconnaître parmi plusieurs appareils du même type."
               value={name}
               onChange={(value) => { clear("name"); setName(value); }}
               errorMessage={errors.name}
