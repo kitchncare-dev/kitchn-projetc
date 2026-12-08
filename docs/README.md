@@ -34,11 +34,11 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 6. Statuts possibles d'une fonctionnalité : `prévue`, `en cours`, `faite`, `abandonnée`.
 
 ## Graphe du code (graphify)
-`graphify-out/` est régénéré en entier à chaque mise à jour (`graphify update .`) : deux branches qui l'ont reconstruit entrent toujours en conflit. `.gitattributes` garde la version de la branche courante lors d'une fusion (`merge=ours`), à activer une fois par poste :
-```bash
-git config merge.ours.driver true
-```
-Après la fusion, reconstruire le graphe avec `graphify update .`. GitHub n'utilise pas ce pilote : si une PR affiche un conflit sur `graphify-out/`, fusionner `dev` en local dans la branche (`git merge origin/dev`), puis `graphify update .`, commiter et pousser.
+Le graphe (`graphify-out/graph.json`, `GRAPH_REPORT.md`…) **n'est pas commité** : il se reconstruit à partir du code avec `graphify update .` (quelques secondes, sans coût d'API), au démarrage de chaque session Claude Code (hook `SessionStart` de `.claude/settings.json`) et après chaque modification du code. Commité, il était régénéré en entier par chaque branche et entrait en conflit à chaque fusion.
+
+Seul `graphify-out/cache/semantic/` est suivi : l'extraction par LLM (payante), un fichier par contenu, ajouté et jamais modifié, donc sans conflit. Une reconstruction ne reprend que les documents dont l'extraction est encore à jour, et pas les noms des communautés : pour les retrouver, `/graphify --update` (coût en jetons), puis commiter les nouveaux fichiers du cache sémantique. Les agents de GitHub Actions n'ont pas graphify : ils lisent les fichiers directement.
+
+Sur un poste, à la main : `graphify update .` après un `git pull`.
 
 ## Ordre de lecture pour un agent
 

@@ -87,15 +87,11 @@ apps/api/src/generated/
 .agent-context/
 .gitleaks-report.json
 
-# graphify : chemins propres à la machine et visualisation régénérable (graphify export html)
-graphify-out/.graphify_python
-graphify-out/.graphify_root
-graphify-out/graph.html
-# graphify : état propre à une session ou à une construction (régénéré à chaque mise à jour)
-graphify-out/cache/hook_sessions/
-graphify-out/cache/last_query_stamp
-graphify-out/.graphify_build_state.json
-graphify-out/.graphify_labels.pending.json
-graphify-out/.graphify_partition_cache.json
-graphify-out/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
-graphify-out/cache/stat-index.json
+# graphify : le graphe se reconstruit à partir du code (graphify update ., quelques secondes, sans coût
+# d'API) ; commité, il était régénéré en entier par chaque branche et entrait en conflit à chaque fusion.
+# Seul le cache sémantique (extraction par LLM, payante) est suivi : un fichier par contenu, ajouté et jamais
+# modifié, donc sans conflit. Git ne réinclut pas un fichier dont le dossier est exclu, d'où cette chaîne.
+graphify-out/*
+!graphify-out/cache/
+graphify-out/cache/*
+!graphify-out/cache/semantic/
