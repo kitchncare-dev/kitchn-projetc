@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { AdminBackLink } from "@/components/admin/back-link";
-import { requirePlatform } from "@/lib/admin/guard";
+import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import {
   COMPLIANCE_LABEL,
@@ -198,7 +198,11 @@ export default function DossierPage({ params }: PageProps<"/admin/techniciens/[i
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-2xl">
-        <AdminBackLink href="/admin/techniciens">Techniciens</AdminBackLink>
+        <Suspense fallback={<div aria-hidden="true" className="h-5 w-24 animate-pulse rounded-md bg-muted" />}>
+          <PlatformGate permission="admin:technician.read">
+            <AdminBackLink href="/admin/techniciens">Techniciens</AdminBackLink>
+          </PlatformGate>
+        </Suspense>
         <div className="mt-2">
           <Suspense
             fallback={

@@ -6,7 +6,7 @@ import { AdminBackLink } from "@/components/admin/back-link";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { TextField } from "@/components/ui/field";
-import { requirePlatform } from "@/lib/admin/guard";
+import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import { COMPLIANCE_LABEL, FILTER_LABEL, STRUCTURE_LABEL, VERIFICATION_LABEL, VERIFICATION_STATUSES } from "@/lib/admin/technicians";
 import { PAGE_SIZE, fetchTechnicians } from "@/lib/admin/technicians-server";
@@ -136,19 +136,23 @@ export default function TechniciansPage({ searchParams }: PageProps<"/admin/tech
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-4xl">
         <AdminBackLink href="/admin">Administration</AdminBackLink>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Techniciens</h1>
-        <div className="mt-8">
-          <Suspense
-            fallback={
-              <div aria-hidden="true" className="flex flex-col gap-6">
-                <div className="h-11 w-3/4 animate-pulse rounded-md bg-muted" />
-                <div className="h-64 animate-pulse rounded-md bg-muted" />
-              </div>
-            }
-          >
-            <TechniciansView searchParams={searchParams} />
-          </Suspense>
-        </div>
+        <Suspense fallback={<div aria-hidden="true" className="mt-2 h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
+          <PlatformGate permission="admin:technician.read">
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Techniciens</h1>
+            <div className="mt-8">
+              <Suspense
+                fallback={
+                  <div aria-hidden="true" className="flex flex-col gap-6">
+                    <div className="h-11 w-3/4 animate-pulse rounded-md bg-muted" />
+                    <div className="h-64 animate-pulse rounded-md bg-muted" />
+                  </div>
+                }
+              >
+                <TechniciansView searchParams={searchParams} />
+              </Suspense>
+            </div>
+          </PlatformGate>
+        </Suspense>
       </div>
     </main>
   );

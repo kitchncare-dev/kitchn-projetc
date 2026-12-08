@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AdminBackLink } from "@/components/admin/back-link";
-import { requirePlatform } from "@/lib/admin/guard";
+import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import { fetchDocumentTypes } from "@/lib/admin/technicians-server";
 
@@ -39,13 +39,17 @@ export default function DocumentTypesPage() {
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-2xl">
-        <AdminBackLink href="/admin/techniciens">Techniciens</AdminBackLink>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Justificatifs</h1>
-        <div className="mt-8">
-          <Suspense fallback={<div aria-hidden="true" className="h-72 animate-pulse rounded-md bg-muted" />}>
-            <TypesView />
-          </Suspense>
-        </div>
+        <Suspense fallback={<div aria-hidden="true" className="h-16 w-1/2 animate-pulse rounded-md bg-muted" />}>
+          <PlatformGate permission="admin:technician.read">
+            <AdminBackLink href="/admin/techniciens">Techniciens</AdminBackLink>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Justificatifs</h1>
+            <div className="mt-8">
+              <Suspense fallback={<div aria-hidden="true" className="h-72 animate-pulse rounded-md bg-muted" />}>
+                <TypesView />
+              </Suspense>
+            </div>
+          </PlatformGate>
+        </Suspense>
       </div>
     </main>
   );
