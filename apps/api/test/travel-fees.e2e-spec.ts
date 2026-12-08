@@ -285,7 +285,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             .expect(422),
         ),
       ).toBe('invalid_fee_bounds');
-      await http()
+      const tooHigh = await http()
         .put('/v1/admin/travel-fees')
         .set(admin)
         .send({
@@ -295,6 +295,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           urgent_coefficient: 1000,
         })
         .expect(422);
+      // Message de validation en français, sans le nom technique du champ.
+      expect(tooHigh.body.errors).toEqual([
+        { field: 'urgent_coefficient', messages: ['300 au plus.'] },
+      ]);
       expect(
         (
           (await http().get('/v1/admin/travel-fees').set(admin).expect(200))
