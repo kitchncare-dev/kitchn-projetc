@@ -65,7 +65,7 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 |---|---|---|
 | Comptes (recherche, détail, suspension) | `/admin/utilisateurs`, `/admin/utilisateurs/{id}` (A10, A11, `../web/pages-admin.md`) | à faire |
 | Organisations (recherche, détail, suspension) | `/admin/organisations`, `/admin/organisations/{id}` (A12, A13) | à faire |
-| Activation du second facteur (QR code, phrase de secours), saisie du code à la connexion, récupération | `/admin/securite`, `/admin/verification` (A01, A02) | faite (2026-12-08 ; clé en texte et lien `otpauth://`, pas encore de QR code) |
+| Activation du second facteur (QR code, phrase de secours), saisie du code à la connexion, récupération | `/admin/securite`, `/admin/verification` (A01, A02) | faite (2026-12-08) |
 | Journal d'audit (F05) | `/admin/journal` (A15) | à faire |
 
 ## Critères d'acceptation

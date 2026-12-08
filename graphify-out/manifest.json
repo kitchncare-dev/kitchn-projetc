@@ -2268,9 +2268,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/admin/securite/mfa-setup.tsx": {
-    "mtime": 1796724058.62468,
-    "seen": 1796724321.256939,
-    "ast_hash": "daabc1f21313114db51d3ef3442bdb00",
+    "mtime": 1796725492.2241814,
+    "seen": 1796725603.0729268,
+    "ast_hash": "ca4fdb7100df186eddff148af43b3db3",
     "semantic_hash": ""
   },
   "apps/web/app/admin/securite/page.tsx": {
@@ -2730,9 +2730,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/admin/mfa-actions.ts": {
-    "mtime": 1796724014.7533271,
-    "seen": 1796724321.2570243,
-    "ast_hash": "45c32729e15dd319174305b62d42cf8d",
+    "mtime": 1796725492.2227876,
+    "seen": 1796725603.074469,
+    "ast_hash": "6de9f1556be87bc3f992c2bdb773804c",
     "semantic_hash": ""
   },
   "apps/web/lib/admin/platform-server.ts": {
@@ -3138,9 +3138,9 @@
     "semantic_hash": ""
   },
   "apps/web/package.json": {
-    "mtime": 1796644653.9155695,
-    "seen": 1796724321.2571092,
-    "ast_hash": "e728a102c1fa2dc72715f3cd8bb43813",
+    "mtime": 1796725473.0673876,
+    "seen": 1796725603.0756922,
+    "ast_hash": "cb211dbf0d90ad3656cecba3fb51e5a2",
     "semantic_hash": ""
   },
   "apps/web/proxy.ts": {
@@ -3390,9 +3390,9 @@
     "semantic_hash": ""
   },
   "docs/fonctionnalites/F06-back-office.md": {
-    "mtime": 1796724316.1574404,
-    "seen": 1796724321.2571657,
-    "ast_hash": "fa687f0cfc5084ac63c49f30239b8f35",
+    "mtime": 1796725597.4190223,
+    "seen": 1796725603.07638,
+    "ast_hash": "174e0a335ce667db5ccf8342cf015fbc",
     "semantic_hash": ""
   },
   "docs/fonctionnalites/F07-catalogue.md": {
@@ -3510,9 +3510,9 @@
     "semantic_hash": ""
   },
   "docs/web/pages-admin.md": {
-    "mtime": 1796724430.5257864,
-    "seen": 1796724473.2808251,
-    "ast_hash": "7d61dea2f96a5528322893e5eef3b057",
+    "mtime": 1796725597.415867,
+    "seen": 1796725603.0766683,
+    "ast_hash": "c255cfdf843577455c07d1a46372e0aa",
     "semantic_hash": ""
   },
   "docs/web/pages-communes.md": {
@@ -3545,6 +3545,12 @@
     "ast_hash": "022367f2f8dd036cd4596b0cba6b65eb",
     "semantic_hash": ""
   },
+  "apps/web/lib/admin/qr.ts": {
+    "mtime": 1796725492.1998632,
+    "seen": 1796725603.074511,
+    "ast_hash": "e3c8b4c8081408540c0e664bd01debfc",
+    "semantic_hash": ""
+  },
   "apps/api/package-lock.json": {
     "mtime": 1796311517.951487,
     "seen": 1796724321.2571979,
@@ -3552,9 +3558,9 @@
     "semantic_hash": ""
   },
   "apps/web/package-lock.json": {
-    "mtime": 1796644653.9155695,
-    "seen": 1796724321.257199,
-    "ast_hash": "195bf618bd53770fffaad335bd271270",
+    "mtime": 1796725473.0673876,
+    "seen": 1796725603.0767624,
+    "ast_hash": "aeefdd7410d3be6bf3367ff3ffe0a572",
     "semantic_hash": ""
   }
 }

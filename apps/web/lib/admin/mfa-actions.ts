@@ -1,6 +1,7 @@
 "use server";
 
 import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
+import { qrPath } from "@/lib/admin/qr";
 import { SESSION_LOST, UNAVAILABLE, failureOf } from "@/lib/customer/action-failure";
 import type { ActionFailure } from "@/lib/offline/outbox";
 import { getFreshAccessToken } from "@/lib/session/cookies";
@@ -26,7 +27,8 @@ async function send<T>(path: string, body?: unknown): Promise<{ ok: true; data: 
 }
 
 export async function startMfaSetup() {
-  return send<{ secret: string; otpauth_url: string }>("/setup");
+  const result = await send<{ secret: string; otpauth_url: string }>("/setup");
+  return result.ok ? { ok: true as const, data: { ...result.data, qr: qrPath(result.data.otpauth_url) } } : result;
 }
 
 export async function verifyMfaCode(code: string) {

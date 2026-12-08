@@ -14,7 +14,7 @@ Pages **faites** : A01, A02, A03 et l'accès à l'espace (2026-12-08). Les autre
 ## Accès
 
 ### A01 `/admin/securite` : activer le second facteur (F06)
-- **Statut** : faite (`app/admin/securite/`, actions `lib/admin/mfa-actions.ts`). « Activer » affiche la clé (par groupes de 4) et « Ouvrir l'application » (lien `otpauth://`), puis « Code à 6 chiffres » ; la phrase de secours s'affiche ensuite une fois, avec « J'ai noté la phrase ». **Écart** : pas de QR code (il faudrait une dépendance pour le dessiner, à valider). Déjà activé : « Le second facteur est activé. »
+- **Statut** : faite (`app/admin/securite/`, actions `lib/admin/mfa-actions.ts`). « Activer » affiche le QR code (calculé côté serveur par la bibliothèque `qrcode`, dessiné en SVG aux couleurs du thème, sombre sur clair dans les deux thèmes), la clé par groupes de 4 et « Ouvrir l'application » (lien `otpauth://`), puis « Code à 6 chiffres » ; la phrase de secours s'affiche ensuite une fois, avec « J'ai noté la phrase ». Déjà activé : « Le second facteur est activé. »
 - **Données** : `GET /v1/auth/mfa` (activé ou non, vérifié pour la session).
 
 | Bouton | Affiché si | Action | Ensuite |

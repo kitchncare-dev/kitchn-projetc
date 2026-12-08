@@ -9,12 +9,16 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { TextField } from "@/components/ui/field";
 import { startMfaSetup, verifyMfaCode } from "@/lib/admin/mfa-actions";
 import { ADMIN_HOME } from "@/lib/admin/platform";
+import type { QrPath } from "@/lib/admin/qr";
 import { useIsOffline } from "@/lib/offline/connection";
 
 // A01 : activer le second facteur. Clé à ajouter dans l'application, premier code, puis phrase de secours
 // affichée une seule fois. Tout reste dans l'état du composant : rien n'est gardé sur l'appareil.
 
-type Step = { kind: "start" } | { kind: "code"; secret: string; otpauth: string } | { kind: "phrase"; phrase: string };
+type Step =
+  | { kind: "start" }
+  | { kind: "code"; secret: string; otpauth: string; qr: QrPath }
+  | { kind: "phrase"; phrase: string };
 
 export function MfaSetup() {
   const router = useRouter();
@@ -30,7 +34,7 @@ export function MfaSetup() {
     startTransition(async () => {
       const result = await startMfaSetup();
       if (!result.ok) return setMessage(result.message);
-      setStep({ kind: "code", secret: result.data.secret, otpauth: result.data.otpauth_url });
+      setStep({ kind: "code", secret: result.data.secret, otpauth: result.data.otpauth_url, qr: result.data.qr });
     });
   }
 
@@ -65,7 +69,18 @@ export function MfaSetup() {
           verify();
         }}
       >
-        <p>Ajoutez cette clé dans votre application d&apos;authentification :</p>
+        <p>Scannez ce code avec votre application d&apos;authentification.</p>
+        {/* Sombre sur clair dans les deux thèmes : les lecteurs lisent mal un code inversé. */}
+        <svg
+          role="img"
+          aria-label="QR code du second facteur"
+          viewBox={`-4 -4 ${step.qr.size + 8} ${step.qr.size + 8}`}
+          shapeRendering="crispEdges"
+          className="size-56 self-center rounded-md border border-border bg-background fill-foreground dark:bg-foreground dark:fill-background"
+        >
+          <path d={step.qr.path} />
+        </svg>
+        <p className="text-sm text-muted-foreground">Ou saisissez la clé :</p>
         <p className="rounded-md border border-border px-4 py-3 font-mono text-lg break-all">
           {step.secret.match(/.{1,4}/g)?.join(" ")}
         </p>
