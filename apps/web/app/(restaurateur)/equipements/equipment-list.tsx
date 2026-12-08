@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, CloudUpload } from "lucide-react";
+import { Archive, ArchiveRestore, CloudUpload, Flame, Snowflake } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { TextField } from "@/components/ui/field";
+import { CardList, CardMeta, CardTitle, cardClass, cardLinkClass } from "@/components/ui/card-list";
+import { SearchField } from "@/components/ui/search-field";
+import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/toaster";
 import {
   EQUIPMENT_PAGE_SIZE,
@@ -170,11 +172,10 @@ export function EquipmentList({
       ) : null}
 
       {noEquipmentAtAll ? null : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <TextField
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <SearchField
             className="flex-1"
-            label="Rechercher"
-            type="search"
+            label="Rechercher un équipement"
             placeholder="Nom, marque, modèle, n° de série"
             value={search}
             onChange={setSearch}
@@ -194,9 +195,9 @@ export function EquipmentList({
           <h2 id="queued-title" className="text-lg font-semibold">
             En attente d&apos;envoi
           </h2>
-          <ul className="divide-y divide-border border-y border-border">
+          <CardList>
             {queuedCreates.map((item) => (
-              <li key={item.id} className="flex items-start gap-3 py-4">
+              <li key={item.id} className={cn(cardClass, "flex items-start gap-3 border-dashed")}>
                 <CloudUpload aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
                   <p className="font-medium">{item.label}</p>
@@ -208,12 +209,12 @@ export function EquipmentList({
                 </div>
               </li>
             ))}
-          </ul>
+          </CardList>
         </section>
       ) : null}
 
       {noEquipmentAtAll ? (
-        <div className="border-y border-border py-8">
+        <div className={cn(cardClass, "py-8 sm:p-8")}>
           <h2 className="text-xl font-semibold">Aucun équipement pour l&apos;instant</h2>
           <p className="mt-2 max-w-prose text-muted-foreground">
             Enregistrez vos fours, chambres froides et lave-vaisselle pour signaler une panne en quelques secondes.
@@ -228,7 +229,7 @@ export function EquipmentList({
           ) : null}
         </div>
       ) : visible.length === 0 && queuedCreates.length === 0 ? (
-        <div className="border-y border-border py-8">
+        <div className={cn(cardClass, "py-8 sm:p-8")}>
           <h2 className="text-xl font-semibold">
             {q ? "Aucun équipement ne correspond" : "Aucun équipement ici"}
           </h2>
@@ -250,7 +251,12 @@ export function EquipmentList({
             {localSearch ? " dans la liste gardée sur cet appareil" : ""}
             {pages > 1 && !localSearch ? ` · page ${page} sur ${pages}` : ""}
           </p>
-          <ul className={cn("divide-y divide-border border-y border-border", query.isPlaceholderData && !localSearch && "opacity-60")}>
+          <CardList
+            className={cn(
+              "transition-opacity sm:grid sm:grid-cols-2",
+              query.isPlaceholderData && !localSearch && "opacity-60",
+            )}
+          >
             {visible.map(({ item, archivedNow }) => (
               <EquipmentRow
                 key={item.id}
@@ -269,7 +275,7 @@ export function EquipmentList({
                 }
               />
             ))}
-          </ul>
+          </CardList>
         </>
       ) : null}
 
@@ -308,46 +314,51 @@ function EquipmentRow({
 }) {
   const detail = equipmentDetail(item);
   const place = showPlace ? `${item.establishment.name} · ${item.library.name}` : item.library.name;
+  const Icon = item.thermal_class === "COLD" ? Snowflake : Flame;
   return (
-    <li className="flex items-start justify-between gap-3 py-4">
+    <li className={cn(cardLinkClass, "items-start gap-3 p-0 sm:p-0", archived && "border-dashed bg-transparent")}>
       <Link
         href={`/equipements/${encodeURIComponent(item.id)}`}
-        className={cn(
-          "-my-2 min-w-0 flex-1 rounded-md py-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-          archived && "text-muted-foreground",
-        )}
+        className="flex min-w-0 flex-1 items-start gap-4 rounded-xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5"
       >
-        <p className="font-medium break-words">{item.display_name}</p>
-        <p className="text-sm text-muted-foreground">
-          {THERMAL_LABEL[item.thermal_class]}
-          {detail ? ` · ${detail}` : ""}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {place}
-          {archived ? " · Archivé" : ""}
-        </p>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted",
+            archived ? "text-muted-foreground" : "text-foreground",
+          )}
+        >
+          <Icon className="size-5" />
+        </span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <CardTitle className={cn("break-words", archived && "text-muted-foreground")}>{item.display_name}</CardTitle>
+          <CardMeta>
+            {THERMAL_LABEL[item.thermal_class]}
+            {detail ? ` · ${detail}` : ""}
+          </CardMeta>
+          <CardMeta>{place}</CardMeta>
+          {archived ? <StatusPill className="mt-1">Archivé</StatusPill> : null}
+        </span>
       </Link>
       {onArchive ? (
         <Button
           variant="ghost"
-          size="lg"
-          className="min-h-11 shrink-0"
+          size="icon"
+          className="m-2 size-11 shrink-0 bg-muted text-muted-foreground hover:text-foreground"
           aria-label={`Archiver ${item.display_name}`}
           onPress={onArchive}
         >
-          <Archive aria-hidden="true" data-icon="inline-start" />
-          Archiver
+          <Archive aria-hidden="true" />
         </Button>
       ) : onRestore ? (
         <Button
           variant="outline"
-          size="lg"
-          className="min-h-11 shrink-0"
+          size="icon"
+          className="m-2 size-11 shrink-0"
           aria-label={`Restaurer ${item.display_name}`}
           onPress={onRestore}
         >
-          <ArchiveRestore aria-hidden="true" data-icon="inline-start" />
-          Restaurer
+          <ArchiveRestore aria-hidden="true" />
         </Button>
       ) : null}
     </li>

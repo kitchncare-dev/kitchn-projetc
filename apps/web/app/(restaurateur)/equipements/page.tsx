@@ -5,6 +5,7 @@ import { CircleCheck, Plus } from "lucide-react";
 
 import { DismissibleConfirmation } from "@/components/site/dismissible-confirmation";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { withoutParam } from "@/lib/url-params";
 import { equipmentHref } from "@/lib/customer/equipment";
 import { fetchEquipmentPage, fetchLibraries, safeId } from "@/lib/customer/equipment-server";
@@ -79,33 +80,18 @@ async function Equipment({
       ) : null}
 
       {libraries.length > 1 ? (
-        <nav aria-label="Filtrer par bibliothèque">
-          <ul className="flex flex-wrap gap-2">
-            {[{ id: undefined, label: "Toutes" }, ...libraries.map((library) => ({
-              id: library.id,
-              label: severalEstablishments
-                ? `${library.establishment_name} · ${library.name}`
-                : library.name,
-            }))].map((item) => {
-              const current = item.id === libraryId;
-              return (
-                <li key={item.id ?? "all"}>
-                  <Link
-                    href={equipmentHref(item.id, archived)}
-                    aria-current={current ? "page" : undefined}
-                    className={buttonVariants({
-                      variant: current ? "default" : "outline",
-                      size: "lg",
-                      className: "min-h-11 px-3",
-                    })}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <FilterChips
+          label="Filtrer par bibliothèque"
+          items={[{ id: undefined, label: "Toutes" }, ...libraries.map((library) => ({
+            id: library.id,
+            label: severalEstablishments ? `${library.establishment_name} · ${library.name}` : library.name,
+          }))].map((item) => ({
+            key: item.id ?? "all",
+            label: item.label,
+            href: equipmentHref(item.id, archived),
+            current: item.id === libraryId,
+          }))}
+        />
       ) : null}
 
       <EquipmentList

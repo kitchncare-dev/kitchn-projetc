@@ -1,15 +1,13 @@
 import type { ReactNode } from "react";
+import { Panel } from "@/components/ui/panel";
 
 // Blocs des fiches de l'administration (A11, A13) : sections titrées et lignes « libellé / valeur ».
 
 export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4">
-      <h2 id={id} className="text-xl font-semibold">
-        {title}
-      </h2>
+    <Panel id={id} title={title}>
       {children}
-    </section>
+    </Panel>
   );
 }
 

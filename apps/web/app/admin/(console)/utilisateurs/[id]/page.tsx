@@ -42,7 +42,7 @@ async function UserView({ params }: { params: Promise<{ id: string }> }) {
   const canOpenOrganization = can(session.platform, "admin:organization.read");
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">
           {user.first_name} {user.last_name}

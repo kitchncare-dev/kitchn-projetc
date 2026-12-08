@@ -58,7 +58,7 @@ export function DecisionPanel({ profileId, actions }: { profileId: string; actio
         )}
         <ActionNotes offline={offline} what="décider" message={message} />
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="submit" size="touch" variant={DESTRUCTIVE.has(chosen) ? "destructive" : "default"} isDisabled={busy || missing}>
+          <Button type="submit" size="touch" variant={DESTRUCTIVE.has(chosen) ? "destructive" : "default"} isDisabled={busy || missing} isPending={pending}>
             {pending ? "Envoi…" : `Confirmer`}
           </Button>
           <Button variant="outline" size="touch" isDisabled={pending} onPress={() => choose(null)}>

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { Plus, Store } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { CardLink, CardList, CardMeta, CardTitle } from "@/components/ui/card-list";
+import { StatusPill } from "@/components/ui/status-pill";
 import { fetchEstablishments } from "@/lib/customer/establishments-server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
@@ -38,29 +40,30 @@ async function Establishments({ searchParams }: { searchParams: Promise<Record<s
       {list.items.length === 0 ? (
         <p className="border-y border-border py-8 text-muted-foreground">Aucun établissement.</p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <CardList className="sm:grid sm:grid-cols-2">
           {list.items.map((item) => (
             <li key={item.id}>
-              <Link
-                href={`/etablissements/${encodeURIComponent(item.id)}`}
-                className="flex items-center justify-between gap-3 rounded-md py-4 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <span className={cn("min-w-0", item.archived_at && "text-muted-foreground")}>
-                  <span className="block font-medium">{item.name}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {item.address_line1}, {item.postal_code} {item.city}
-                    {item.archived_at ? " · Archivé" : ""}
+              <CardLink href={`/etablissements/${encodeURIComponent(item.id)}`} className={cn("h-full", item.archived_at && "border-dashed bg-transparent")}>
+                <div className="flex items-start gap-3">
+                  <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted">
+                    <Store className="size-5" />
                   </span>
-                </span>
-                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-              </Link>
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <CardTitle className={cn(item.archived_at && "text-muted-foreground")}>{item.name}</CardTitle>
+                    <CardMeta>
+                      {[item.address_line1, [item.postal_code, item.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
+                    </CardMeta>
+                    {item.archived_at ? <StatusPill className="mt-1">Archivé</StatusPill> : null}
+                  </span>
+                </div>
+              </CardLink>
             </li>
           ))}
-        </ul>
+        </CardList>
       )}
       <Link
         href={archived ? "/etablissements" : "/etablissements?archives=1"}
-        className="inline-flex min-h-11 items-center self-start rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className={buttonVariants({ variant: "ghost", size: "touch", className: "-ml-4 self-start text-sm" })}
       >
         {archived ? "Masquer les archivés" : "Afficher les archivés"}
       </Link>
@@ -72,8 +75,8 @@ function ListSkeleton() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-3">
       <div className="h-12 w-56 animate-pulse rounded-md bg-muted" />
-      <div className="h-16 animate-pulse rounded-md bg-muted" />
-      <div className="h-16 animate-pulse rounded-md bg-muted" />
+      <div className="h-20 animate-pulse rounded-xl bg-muted" />
+      <div className="h-20 animate-pulse rounded-xl bg-muted" />
     </div>
   );
 }

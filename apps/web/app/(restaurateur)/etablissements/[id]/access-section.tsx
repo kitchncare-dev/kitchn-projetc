@@ -54,7 +54,7 @@ export function AccessSection({
         className="w-full sm:w-auto sm:self-start"
         isDisabled={busy || !changed}
         onPress={() => run(() => setEstablishmentAccess(establishmentId, selected), "Accès enregistrés")}
-      >
+       isPending={pending}>
         {pending ? "Enregistrement…" : "Enregistrer les accès"}
       </Button>
     </div>

@@ -6,6 +6,8 @@ import { FileText } from "lucide-react";
 import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
+import { cardClass } from "@/components/ui/card-list";
+import { cn } from "@/lib/utils";
 import { TextField } from "@/components/ui/field";
 import { addEquipmentDocument, removeEquipmentDocument } from "@/lib/customer/equipment-detail-actions";
 import {
@@ -60,7 +62,7 @@ export function DocumentsSection({
       {documents.length === 0 ? (
         <p className="text-muted-foreground">Aucun document.</p>
       ) : (
-        <ul className="divide-y divide-border border-b border-border">
+        <ul className={cn(cardClass, "divide-y divide-border py-1 sm:py-1")}>
           {documents.map((document) => (
             <li key={document.id} className="flex items-center justify-between gap-3 py-2">
               <a
@@ -136,7 +138,7 @@ export function DocumentsSection({
           </div>
           <ActionNotes offline={offline} what="ajouter un document" message={message} />
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button size="touch" isDisabled={busy || !file || !kind} onPress={add}>
+            <Button size="touch" isDisabled={busy || !file || !kind} onPress={add} isPending={pending}>
               {pending ? "Envoi…" : "Ajouter"}
             </Button>
             <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setAdding(false)}>

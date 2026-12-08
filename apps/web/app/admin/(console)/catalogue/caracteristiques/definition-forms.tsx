@@ -76,7 +76,7 @@ export function DefinitionRow({ definition }: { definition: AttributeDefinition 
         >
           <Shared values={values} setValues={setValues} valueType={definition.value_type} errors={fields} />
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !values.label.trim()}>
+          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !values.label.trim()} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </form>
@@ -125,7 +125,7 @@ export function NewDefinition() {
       <Shared values={values} setValues={setValues} valueType={valueType} errors={fields} />
       <ActionNotes offline={offline} what="ajouter" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !code.trim() || !values.label.trim()}>
+        <Button type="submit" size="touch" isDisabled={busy || !code.trim() || !values.label.trim()} isPending={pending}>
           {pending ? "Ajout…" : "Ajouter"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>

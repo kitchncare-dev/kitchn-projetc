@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { AdminBackLink } from "@/components/admin/back-link";
 import { FilterLinks, Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/field";
+import { SearchField } from "@/components/ui/search-field";
 import {
   ACCOUNT_STATUSES,
   ORGANIZATION_STATUS_FILTER_LABEL,
@@ -77,17 +77,11 @@ async function OrganizationsView({ searchParams }: { searchParams: PageProps<"/a
         />
       </div>
 
-      <form action="/admin/organisations" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <form action="/admin/organisations" className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {filter.type ? <input type="hidden" name="type" value={filter.type} /> : null}
         {filter.statut ? <input type="hidden" name="statut" value={filter.statut} /> : null}
         <div className="flex-1">
-          <TextField
-            label="Rechercher"
-            name="q"
-            defaultValue={filter.q}
-            maxLength={100}
-            description="Raison sociale, nom commercial, ville ou début du SIRET."
-          />
+          <SearchField label="Rechercher" name="q" defaultValue={filter.q} maxLength={100} placeholder="Raison sociale, nom commercial, ville ou début du SIRET" />
         </div>
         <Button type="submit" variant="outline" size="touch">
           Rechercher

@@ -5,6 +5,7 @@ import { CircleCheck, Plus } from "lucide-react";
 
 import { DismissibleConfirmation } from "@/components/site/dismissible-confirmation";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { withoutParam } from "@/lib/url-params";
 import { REQUEST_STATUSES, parsePage, parseStatus } from "@/lib/customer/requests";
 import { fetchRequestsPage } from "@/lib/customer/requests-server";
@@ -76,28 +77,15 @@ async function Requests({
           Nouvelle demande
         </Link>
       ) : null}
-      <nav aria-label="Filtrer par statut">
-        <ul className="flex flex-wrap gap-2">
-          {[{ value: undefined, filter: "Toutes" }, ...REQUEST_STATUSES].map((item) => {
-            const current = item.value === status;
-            return (
-              <li key={item.filter}>
-                <Link
-                  href={filterHref(item.value)}
-                  aria-current={current ? "page" : undefined}
-                  className={buttonVariants({
-                    variant: current ? "default" : "outline",
-                    size: "lg",
-                    className: "min-h-11 px-3",
-                  })}
-                >
-                  {item.filter}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <FilterChips
+        label="Filtrer par statut"
+        items={[{ value: undefined, filter: "Toutes" }, ...REQUEST_STATUSES].map((item) => ({
+          key: item.filter,
+          label: item.filter,
+          href: filterHref(item.value),
+          current: item.value === status,
+        }))}
+      />
 
       <RequestsList
         key={`${status ?? "all"}:${page}`}

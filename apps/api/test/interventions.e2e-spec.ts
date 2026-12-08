@@ -688,9 +688,15 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .get(`/v1/service-requests/${immediate.requestId}`)
           .set(client.auth)
           .expect(200)
-      ).body as { status: string; allowed_actions: string[] };
+      ).body as {
+        status: string;
+        allowed_actions: string[];
+        assignment: { id: string } | null;
+      };
       expect(detail.status).toBe('COMPLETED');
       expect(detail.allowed_actions).toEqual([]);
+      // Le restaurateur garde le technicien, le rapport et le devis après la clôture
+      expect(detail.assignment?.id).toBe(immediate.assignmentId);
       const history = (
         await http()
           .get(`/v1/equipment/${immediate.equipmentId}/history`)
@@ -833,6 +839,13 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .expect(200)
       ).body as { status: string };
       expect(closed.status).toBe('COMPLETED');
+      const closedDetail = (
+        await http()
+          .get(`/v1/service-requests/${refused.requestId}`)
+          .set(client.auth)
+          .expect(200)
+      ).body as { assignment: { id: string } | null };
+      expect(closedDetail.assignment?.id).toBe(refused.assignmentId);
       const history = (
         await http()
           .get(`/v1/equipment/${refused.equipmentId}/history`)

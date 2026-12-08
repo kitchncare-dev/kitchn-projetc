@@ -32,7 +32,7 @@ export const DETAIL_INCLUDE = {
   ...SUMMARY_INCLUDE,
   cancelledBy: { select: { id: true, firstName: true, lastName: true } },
   assignments: {
-    where: { status: 'ACTIVE' },
+    where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
     select: {
       id: true,
       assignedAt: true,

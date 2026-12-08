@@ -173,7 +173,7 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
               Connexion nécessaire pour enregistrer la zone : l&apos;adresse doit être localisée.
             </p>
           ) : null}
-          <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline}>
+          <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending}>
             {pending ? "Localisation de l'adresse…" : "Enregistrer"}
           </Button>
         </div>

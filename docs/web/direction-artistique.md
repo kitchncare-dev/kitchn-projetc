@@ -23,12 +23,12 @@ Le site est surtout une **application de travail** (demandes, devis, missions), 
 | Sujet | Règle | Exemple dans notre site |
 |---|---|---|
 | Identité | Une identité visuelle propre au métier de la maintenance en cuisine professionnelle, définie **avant** de coder (palette, typographie, rayon) dans `kitchn-design`, section 1. | Pas de gabarit SaaS générique. |
-| Mise en page | Hiérarchie nette entre l'information principale et le secondaire ; espace vide utilisé volontairement ; pas la même composition répétée de section en section. | `/demandes/{id}` : le statut et l'action attendue en tête, le reste en dessous, séparé par des filets et des titres. |
-| Cartes | Une carte seulement pour un objet qu'on peut ouvrir ou manipuler comme un tout. Les listes sont des **lignes** séparées par des filets ; les blocs d'une page, des **sections** avec un titre. Jamais de carte dans une carte. | Liste des demandes : lignes, pas une grille de cartes. |
+| Mise en page | Hiérarchie nette entre l'information principale et le secondaire ; espace vide utilisé volontairement ; pas la même composition répétée de section en section. | `/demandes/{id}` : le statut et l'action attendue en tête, le reste en dessous, en panneaux titrés. |
+| Cartes | **Révisé le 2026-12-08** (voir « Refonte de l'interface ») : chaque élément d'une liste d'objets est une **carte légère** (bord fin, sans ombre, cliquable en entier) ; les blocs d'une page de détail sont des **panneaux** titrés. Jamais de carte dans une carte. | Liste des demandes, des équipements, des propositions et des missions : une carte par objet. |
 | Typographie | Élément central : un vrai couple de polices choisi pour la marque (pas Inter par défaut), contrastes forts entre titres, texte, libellés et métadonnées, longueur de ligne et interlignage soignés. | Montants et délais en chiffres tabulaires bien visibles. |
 | Couleurs | Palette limitée et décidée ; une couleur d'accent utilisée avec intention (action principale, alerte) ; pas de violet-bleu-rose « IA ». Aucun dégradé sans raison de design écrite. | Le compte à rebours du devis peut utiliser l'accent ; le reste reste neutre. |
 | Composants | Boutons, navigation, menus et états interactifs dessinés pour le projet (thème de shadcn/ui), pas laissés par défaut ; rayons variés selon l'usage (pilule pour ce qui se clique, rayon net pour ce qui contient) ; ombres et bordures seulement quand elles séparent quelque chose ou que l'élément flotte. | Bouton principal cuivre unique par zone. |
-| Formes à éviter par défaut | Conteneurs très arrondis ou en pilule (la pilule est réservée à ce qui se clique, décision du 2026-12-08), verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
+| Formes à éviter par défaut | Conteneurs très arrondis ou en pilule (la pilule est réservée à ce qui se clique et aux champs d'une ligne, décisions du 2026-12-08), verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
 | Images | Photos réelles et pertinentes (équipements, cuisines), cadrages choisis ; aucune illustration générique ou générée ; jamais d'image pour remplir un vide. Dans l'application, les images sont celles des utilisateurs (photos d'équipement, pièces jointes). | Fiche équipement : photo de l'appareil. |
 | Animations | Discrètes et utiles (retour d'une action, apparition d'un bloc) ; pas d'animations au défilement, de parallaxe ni d'éléments flottants ; respecter `prefers-reduced-motion`. | Confirmation après « Envoyer le devis ». |
 | Textes | Précis, crédibles, propres au métier ; pas de phrases marketing ; **jamais** de faux témoignages, chiffres, logos clients ou promesses inventés. Titres de section qui disent ce qu'ils contiennent. | « Devis à choisir avant 14 h 32 », pas « Votre réparation, simplifiée ». |
@@ -46,13 +46,34 @@ Le propriétaire a fourni une analyse du site web d'Uber (format `design.md` de 
 - titres en casse de phrase, sans capitales espacées.
 On ne copie ni ses couleurs exactes, ni ses polices, ni ses textes, ni ses visuels : c'est une inspiration, pas un modèle à reproduire.
 
+## Refonte de l'interface (2026-12-08)
+Décidée par le propriétaire (consigne recopiée en annexe) pour rendre les listes et les formulaires plus lisibles. Elle **remplace**, pour les points ci-dessous, la règle 2 « pas d'abus de cartes » et la ligne « Liste » de `kitchn-design` ; la skill est mise à jour par le propriétaire.
+
+| Élément | Rendu | Composant |
+|---|---|---|
+| Liste d'objets (demandes, équipements, établissements, propositions, missions, notifications) | Une **carte légère** par objet : `rounded-xl`, bord fin, `p-4` (`p-5` sur ordinateur), sans ombre, cliquable en entier, chevron à droite qui glisse au survol. Titre en `font-heading text-lg font-semibold`, nettement plus grand que les métadonnées (`text-sm text-muted-foreground`). Statut en pilule en tête de carte. Grille de deux colonnes sur ordinateur quand les cartes sont courtes (équipements, établissements). | `components/ui/card-list.tsx` (`CardList`, `CardLink`, `CardTitle`, `CardMeta`, `cardClass`) |
+| Badge de statut | Pilule `text-sm` avec un point ; ton neutre (`bg-muted`), « action » (cuivre clair, quand la personne doit agir), « terminé », « danger ». Le texte passe à la ligne, il n'est jamais tronqué. | `components/ui/status-pill.tsx` |
+| Bloc d'une page de détail (R03, R12, T13, compte, organisation, fiches admin) | **Panneau** : `rounded-xl`, bord fin, `p-4` (`p-6` sur ordinateur), titre `text-xl font-semibold`. Le panneau qui attend une décision (devis, hausse des frais, démarrage) prend un bord cuivre. | `components/ui/panel.tsx` |
+| Champs d'une ligne (texte, e-mail, date, heure, liste déroulante, choix de fichier) | **Pilule** (`rounded-full`), 48 px de haut, fond `bg-card`, contour `--input` (contraste ≥ 3:1) ; au focus, contour et halo cuivre. Les zones de texte sur plusieurs lignes restent `rounded-xl`. | `components/ui/field.tsx`, `components/customer/select-field.tsx` |
+| Barre de recherche | Pilule de 48 px, loupe à gauche, bouton rond d'effacement à droite (caché quand le champ est vide), libellé lu par les lecteurs d'écran. | `components/ui/search-field.tsx` |
+| Filtres et onglets de liste | Puces en pilule (`bg-secondary`, sélectionnée `bg-foreground text-background`), défilement horizontal sur mobile. Les onglets d'une fiche (R12) : pilules dans un fond `bg-muted`. | `components/ui/filter-chips.tsx` |
+| Choix exclusifs (équipement, urgence, diagnostic, disponibilité) | Cartes de choix : bouton radio natif dans une carte `rounded-xl`, cochée en bord cuivre sur fond `bg-accent`. | `components/ui/choice-card.tsx` |
+
+Les petites listes **à l'intérieur d'un panneau** (membres de l'organisation, appareils connectés, bibliothèques et accès d'un établissement, activité du profil technicien, lignes d'un devis) restent des lignes séparées par des filets : une carte y ferait une carte dans une carte. Les listes de la console d'administration restent aussi en lignes, plus denses, pour un usage de bureau.
+
+**Animations** (toutes coupées si `prefers-reduced-motion`) :
+- boutons : léger enfoncement à l'appui (`scale-97`) et transitions de 200 ms ;
+- bouton qui envoie (formulaire, ajout de pièce jointe, décision) : roue de chargement à gauche du libellé et bouton désactivé tant que l'envoi dure (`Button isPending`) ;
+- pièce jointe : ligne « Envoi de … » avec roue pendant le téléversement, puis la photo apparaît en fondu ;
+- listes et panneaux : apparition en fondu court ; message d'erreur d'un champ : fondu et glissement court.
+
 ## Contrôle avant de rendre une page
 En plus de la liste de `kitchn-design` (section 7) :
 1. La page pourrait-elle passer pour un gabarit généré par une IA ?
 2. A-t-elle une identité reconnaissable, cohérente avec les autres pages ?
 3. La mise en page est-elle voulue, avec une hiérarchie claire ?
 4. La typographie est-elle travaillée (couple de polices, tailles, interlignage) ?
-5. Les cartes, bordures ou ombres sont-elles utilisées plus que nécessaire ?
+5. Les cartes, bordures ou ombres sont-elles utilisées plus que nécessaire ? (Les listes d'objets sont en cartes légères, sans ombre, jamais de carte dans une carte.)
 6. Chaque élément décoratif sert-il à quelque chose ?
 7. L'expérience mobile est-elle aussi soignée que l'ordinateur (vérifiée à 360 px) ?
 8. Aucun dégradé, aucun emoji ?
@@ -185,3 +206,9 @@ Si la réponse à la question 1 est oui, la page est reprise avant d'être livr�
 > take this design.md as an example and an inspiration mix it with my own visual identity (you are free to modifie all you want)
 
 (Le `design.md` fourni est l'analyse « Uber-design-analysis » de `getdesign.md` ; il n'est pas recopié ici, ce qui en est retenu est dans `kitchn-design`.)
+
+## Annexe : consigne ajoutée le 2026-12-08 sur l'interface (texte d'origine)
+
+> Fait une revue complète du site web et retravail l'UI/UX, aligne bien tout les bouton, les barre de recherche styliser moderne et pas de simple carré, idem pour les formulaires. Ajoute des animation pour les bouton avec action (submission d'un formulaire, ajout d'une pièce jointe ect) rend les informations plus lisible par exemple une liste d'objet , fait des petites cartes ou des bloques bien distinct ici les titres sont quasiment de la meme taile que l'information (pour les interventions ou pour les liste d'equipements). utilises les skills de desinges que tu as
+
+Précisions du propriétaire : listes en « cartes légères » ; tous les champs d'une ligne en pilule.

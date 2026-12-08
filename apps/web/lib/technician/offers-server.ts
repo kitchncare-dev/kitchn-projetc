@@ -1,6 +1,7 @@
 import "server-only";
 
 import { apiFetch } from "@/lib/api/server";
+import type { Intervention } from "@/lib/intervention";
 import {
   OFFERS_PAGE_SIZE,
   type Assignment,
@@ -66,3 +67,6 @@ export const fetchDiagnosis = (accessToken: string, assignmentId: string) =>
 
 export const fetchQuote = (accessToken: string, assignmentId: string) =>
   optional<Quote>(accessToken, `/v1/assignments/${encodeURIComponent(assignmentId)}/quote`);
+
+export const fetchIntervention = (accessToken: string, assignmentId: string) =>
+  optional<Intervention>(accessToken, `/v1/assignments/${encodeURIComponent(assignmentId)}/intervention`);

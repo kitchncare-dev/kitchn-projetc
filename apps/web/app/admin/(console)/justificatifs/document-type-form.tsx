@@ -94,7 +94,7 @@ export function DocumentTypeRowEditor({ type, canEdit }: { type: DocumentTypeRow
         >
           <Fields values={values} onChange={setValues} showActive errors={fields} />
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy || !values.label.trim()}>
+          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy || !values.label.trim()} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </form>
@@ -139,7 +139,7 @@ export function NewDocumentType() {
       <Fields values={values} onChange={setValues} showActive={false} errors={fields} />
       <ActionNotes offline={offline} what="ajouter" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || code.length < 2 || !values.label.trim()}>
+        <Button type="submit" size="touch" isDisabled={busy || code.length < 2 || !values.label.trim()} isPending={pending}>
           {pending ? "Enregistrement…" : "Ajouter"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>

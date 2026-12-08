@@ -5,6 +5,8 @@ import { Suspense, type ReactNode } from "react";
 import { ChevronLeft, Wrench } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { cardClass } from "@/components/ui/card-list";
+import { StatusPill } from "@/components/ui/status-pill";
 import { apiFetch } from "@/lib/api/server";
 import { THERMAL_LABEL } from "@/lib/customer/equipment";
 import {
@@ -80,7 +82,7 @@ function Facts({ equipment, labels }: { equipment: EquipmentDetail; labels: Map<
   const shown = rows.filter(([, value]) => value !== null && value !== undefined && value !== "");
   return (
     <div className="flex flex-col gap-4">
-      <dl className="divide-y divide-border border-b border-border">
+      <dl className={cn(cardClass, "divide-y divide-border py-1 sm:py-1")}>
         {shown.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4 py-3">
             <dt className="text-muted-foreground">{label}</dt>
@@ -111,7 +113,7 @@ async function TabContent({ tab, equipment, token, canManage }: { tab: Equipment
     return events.items.length === 0 ? (
       <p className="text-muted-foreground">Aucun événement.</p>
     ) : (
-      <ol className="divide-y divide-border border-b border-border">
+      <ol className={cn(cardClass, "divide-y divide-border py-1 sm:py-1")}>
         {events.items.map((event) => (
           <li key={event.id} className="flex justify-between gap-4 py-3">
             <span>{EVENT_LABEL[event.event_type] ?? event.event_type}</span>
@@ -169,11 +171,11 @@ async function EquipmentView({
     <div className="flex flex-col">
       <div className="mb-8 flex flex-col gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{equipment.display_name}</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-balance">{equipment.display_name}</h1>
           <p className="text-sm text-muted-foreground">
             {equipment.establishment.name} · {equipment.library.name} · {THERMAL_LABEL[equipment.thermal_class]}
           </p>
-          {archived ? <p className="mt-2 font-medium text-primary">Archivé</p> : null}
+          {archived ? <StatusPill className="mt-3">Archivé</StatusPill> : null}
         </div>
         {!archived && organization.permissions.includes("request.create") ? (
           <Link
@@ -200,8 +202,8 @@ async function EquipmentView({
         />
       </div>
 
-      <nav aria-label="Sections de la fiche" className="mb-4 -mx-4 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
-        <ul className="flex gap-1">
+      <nav aria-label="Sections de la fiche" className="mb-6">
+        <ul className="grid grid-cols-4 gap-1 rounded-full bg-muted p-1 sm:inline-grid">
           {EQUIPMENT_TABS.map((item) => (
             <li key={item.value}>
               <Link
@@ -210,8 +212,8 @@ async function EquipmentView({
                 replace
                 scroll={false}
                 className={cn(
-                  "-mb-px flex min-h-11 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                  item.value === tab ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                  "flex min-h-11 items-center justify-center rounded-full px-2 text-sm sm:px-5 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  item.value === tab ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {item.label}

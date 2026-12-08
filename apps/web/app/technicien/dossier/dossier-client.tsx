@@ -51,7 +51,7 @@ export function RemoveDocument({ id }: { id: string }) {
             else setError(result.message);
           })
         }
-      >
+       isPending={pending}>
         {pending ? "Retrait…" : "Retirer"}
       </Button>
       {error ? (

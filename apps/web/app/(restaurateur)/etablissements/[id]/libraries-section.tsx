@@ -50,7 +50,7 @@ export function LibrariesSection({
       <TextField label={label} isRequired autoFocus maxLength={100} value={name} onChange={(value) => { key.current = null; setName(value); }} />
       <ActionNotes offline={offline} what="enregistrer" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !name.trim()}>
+        <Button type="submit" size="touch" isDisabled={busy || !name.trim()} isPending={pending}>
           {pending ? "Enregistrement…" : "Enregistrer"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setEditing(null)}>

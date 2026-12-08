@@ -23,7 +23,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TARGET = /^[A-Za-z0-9_-]{1,100}$/;
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Paris" });
 const selectClass =
-  "block h-12 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30";
+  "block h-12 w-full min-w-0 cursor-pointer rounded-full border border-input bg-card px-5 text-base text-foreground outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20";
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /** Minuit, heure de Paris, du jour `day` (AAAA-MM-JJ), décalé de `plusDays` jours, en ISO. */

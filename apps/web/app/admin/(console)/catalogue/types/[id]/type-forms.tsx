@@ -36,7 +36,7 @@ export function TypeEditor({ typeId, initial, categories }: { typeId: string; in
         Actif (proposé à l&apos;ajout d&apos;un équipement)
       </Checkbox>
       <ActionNotes offline={offline} what="enregistrer" message={message} />
-      <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !changed || !values.name.trim()}>
+      <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !changed || !values.name.trim()} isPending={pending}>
         {pending ? "Enregistrement…" : "Enregistrer le type"}
       </Button>
     </form>
@@ -157,7 +157,7 @@ export function AttributesEditor({ typeId, initial, definitions }: { typeId: str
 
       <ActionNotes offline={offline} what="enregistrer" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !changed}>
+        <Button type="submit" size="touch" isDisabled={busy || !changed} isPending={pending}>
           {pending ? "Enregistrement…" : "Enregistrer les caractéristiques"}
         </Button>
         {changed ? (

@@ -79,7 +79,7 @@ export function SuspensionPanel({ kind, id, suspended }: { kind: "user" | "organ
           size="touch"
           variant={suspended ? "default" : "destructive"}
           isDisabled={busy || reason.trim().length < REASON_MIN}
-        >
+         isPending={pending}>
           {pending ? "Envoi…" : "Confirmer"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={close}>

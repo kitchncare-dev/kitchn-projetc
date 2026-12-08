@@ -37,7 +37,7 @@ export function SessionRow({ session }: { session: Session }) {
             aria-label={`Déconnecter ${label}`}
             isDisabled={busy}
             onPress={() => run(() => revokeSession(session.id), "Appareil déconnecté")}
-          >
+           isPending={pending}>
             {pending ? "Déconnexion…" : "Déconnecter"}
           </Button>
         )}

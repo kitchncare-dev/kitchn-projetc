@@ -39,7 +39,7 @@ export function LogoutAll() {
               void purgeDevice("everything").finally(() => router.replace("/connexion"));
             })
           }
-        >
+         isPending={pending}>
           {pending ? "Déconnexion…" : "Tout déconnecter"}
         </Button>
         <Button variant="ghost" size="touch" isDisabled={busy} onPress={() => setConfirming(false)}>

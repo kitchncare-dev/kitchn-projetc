@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { buttonVariants } from "@/components/ui/button-variants";
+import { chipClass } from "@/components/ui/filter-chips";
 import { parsePage } from "@/lib/customer/notifications";
 import { fetchNotificationsPage } from "@/lib/customer/notifications-server";
 import { getSessionContext } from "@/lib/session/context";
@@ -47,11 +47,7 @@ async function Notifications({
                 <Link
                   href={filter.href}
                   aria-current={current ? "page" : undefined}
-                  className={buttonVariants({
-                    variant: current ? "default" : "outline",
-                    size: "lg",
-                    className: "min-h-11 px-3",
-                  })}
+                  className={chipClass(current)}
                 >
                   {filter.label}
                 </Link>

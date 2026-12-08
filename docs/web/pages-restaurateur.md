@@ -56,7 +56,7 @@ Accessible aussi depuis la fiche d'un équipement (`?equipement={id}` prérempli
 
 Erreurs à prévoir : une demande déjà en cours pour cet équipement, date planifiée dans le passé, établissement sans adresse localisée.
 
-### R03 `/demandes/{id}` : suivi d'une demande (F13, F14, F15) — lien des notifications
+### R03 `/demandes/{id}` : suivi d'une demande (F13, F14, F15, F16) — lien des notifications
 Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix du devis. Les blocs s'affichent selon l'avancement.
 - **Statut** : faite (`apps/web/app/(restaurateur)/demandes/[id]/`, actions `lib/customer/request-actions.ts`, types du devis communs avec T13 dans `lib/quote.ts`).
   - **Ordre à l'écran** : titre (équipement), établissement et urgence, statut ; puis les blocs vivants (relance plus chère, technicien, diagnostic, devis) **avant** le résumé de la demande, pour que la décision attendue soit en haut sur téléphone ; historique replié en bas.
@@ -64,6 +64,7 @@ Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix d
   - **Devis** : statut vu par le restaurateur (« À décider », « À planifier »…), échéance et temps restant (`decision_deadline`, puis `scheduling_deadline`) ; à zéro, la page est relue. Total « Réparation immédiate » seulement quand ce choix est possible (ou déjà fait). Chaque choix passe par une confirmation courte qui montre le montant engagé ; refuser rappelle le déplacement dû. « Réparer maintenant » envoie une clé `Idempotency-Key` (la même à chaque nouvel essai).
   - **Brouillon** : « Modifier » mène au formulaire de R02 (`?brouillon=`) ; « Envoyer » et « Ajouter une photo » réutilisent les actions de R02.
   - **Hors ligne** (ADR 0013) : toutes les décisions se confirment en ligne ; boutons inactifs et « Connexion nécessaire pour … ». La page n'est pas gardée dans le cache client (écart : lisible hors ligne seulement si elle est déjà ouverte).
+  - **Intervention (F16, 2026-12-08)** : devis planifié, **code de démarrage** sous le créneau (`quote.start_code`, en gros chiffres) à donner au technicien ; code bloqué après 5 erreurs signalé ; « Nouveau code » (`renew_start_code`, `POST /v1/quotes/{id}/renew-start-code`, confirmé en ligne). Intervention démarrée ou terminée : bloc « Intervention » en tête (`GET /v1/service-requests/{id}/intervention`) : début ou fin, équipement remis en service, travaux, remarque, pièces remplacées, photos avant / après (`/bff/demandes/{id}/photos/{photoId}`). Statut `COMPLETED` « Terminée », aussi en filtre de R01 (« Terminées »). Pas de validation du restaurateur.
   - Photos : `GET /bff/demandes/{id}/pieces/{pieceId}` redirige vers le lien temporaire de l'API. Demande inconnue ou d'une autre organisation : « Page introuvable ». API injoignable : « Page indisponible » (`app/(restaurateur)/error.tsx`).
 - **Données** : `GET /v1/service-requests/{id}` (avec `allowed_actions`, `dispatch`, `price_increase`, `assignment`), `GET /v1/service-requests/{id}/status-history`, `GET /v1/service-requests/{id}/diagnosis` (404 tant qu'il n'existe pas), `GET /v1/service-requests/{id}/quote` (idem, avec ses propres `allowed_actions`).
 - **Blocs** :
