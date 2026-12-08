@@ -52,6 +52,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         unreadCount={await unreadCount(session.accessToken)}
         nav={<SpaceNav placement="top" />}
         canSwitchSpace={session.organizations.length > 1}
+        organizationLinks
       />
       <OfflineBanner />
       {session.me.email_verified ? null : (

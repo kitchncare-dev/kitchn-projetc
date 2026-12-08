@@ -1,11 +1,11 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande), R12 (fiche d'un équipement), R20 et R21 (établissements), R30 (organisation) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Navigation de l'espace (faite)
-- **En haut** : à gauche, le profil (initiales, organisation, nom ; menu avec l'adresse e-mail, « Mon compte » et « Se déconnecter », fermé par Échap ou clic en dehors) ; à droite, la cloche vers `/notifications` avec le nombre de non-lues (composant client `components/customer/notification-bell.tsx`, relu toutes les minutes par `GET /bff/notifications/non-lues` et baissé dès qu'une notification est lue, même hors ligne) (`GET /v1/me/notifications/unread-count`, absent si l'API ne répond pas).
+- **En haut** : à gauche, le profil (initiales, organisation, nom ; menu avec l'adresse e-mail, « Mon compte », « Établissements » (R20), « Organisation » (R30) et « Se déconnecter », fermé par Échap ou clic en dehors) ; à droite, la cloche vers `/notifications` avec le nombre de non-lues (composant client `components/customer/notification-bell.tsx`, relu toutes les minutes par `GET /bff/notifications/non-lues` et baissé dès qu'une notification est lue, même hors ligne) (`GET /v1/me/notifications/unread-count`, absent si l'API ne répond pas).
 - **En bas sur téléphone** (dans l'en-tête à partir de `md`) : Accueil, Demandes, Équipements ; la rubrique ouverte est marquée (`aria-current`).
 - Code : `app/(restaurateur)/layout.tsx`, `components/customer/`.
 
@@ -21,8 +21,8 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 ### R01 `/demandes` : liste des demandes (F13)
 - **Statut** : faite (`apps/web/app/(restaurateur)/demandes/`), en lecture seule. Filtre par statut (`?statut=`), 20 demandes par page (`?page=`), du plus récent au plus ancien ; mention « Décision attendue » quand `allowed_actions` contient `accept_price_increase`. États : squelette, liste vide (avec ou sans filtre), rôle sans `request.read`, erreur « Page indisponible » (`app/error.tsx`).
 - Bouton « Nouvelle demande » (permission `request.create`) ; après un envoi, `?envoyee=1` affiche « Demande envoyée ».
-- **Hors ligne** (ADR 0013) : premier affichage rendu par le serveur, puis liste dans le cache client (`GET /bff/demandes`, clé `service-requests`) : lisible hors ligne, même après rechargement (service worker), avec « Hors ligne : liste du … ». Les brouillons gardés sur l'appareil apparaissent en tête, « En attente d'envoi ». Un brouillon envoyable (`submit` dans `allowed_actions`) est un lien « Reprendre le brouillon » vers `/demandes/nouvelle?brouillon={id}`.
-- **Non fait** : le clic sur une ligne envoyée (R03), masqué tant que la page n'existe pas ; filtres urgence, établissement, équipement et date.
+- **Hors ligne** (ADR 0013) : premier affichage rendu par le serveur, puis liste dans le cache client (`GET /bff/demandes`, clé `service-requests`) : lisible hors ligne, même après rechargement (service worker), avec « Hors ligne : liste du … ». Les brouillons gardés sur l'appareil apparaissent en tête, « En attente d'envoi ». Un brouillon envoyable (`submit` dans `allowed_actions`) est un lien « Reprendre le brouillon » vers `/demandes/nouvelle?brouillon={id}` ; toute autre ligne ouvre son suivi (R03).
+- **Non fait** : filtres urgence, établissement, équipement et date.
 - **Données** : `GET /v1/organizations/{org}/service-requests` (filtres : statut, urgence, établissement, équipement, date de création ; paginé).
 - **Affiche** : équipement, établissement, urgence, statut (brouillon, envoyée, technicien trouvé, en cours, sans technicien, annulée), date ; pastille quand une décision est attendue (relance plus chère proposée, devis à choisir).
 
@@ -58,6 +58,13 @@ Erreurs à prévoir : une demande déjà en cours pour cet équipement, date pla
 
 ### R03 `/demandes/{id}` : suivi d'une demande (F13, F14, F15) — lien des notifications
 Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix du devis. Les blocs s'affichent selon l'avancement.
+- **Statut** : faite (`apps/web/app/(restaurateur)/demandes/[id]/`, actions `lib/customer/request-actions.ts`, types du devis communs avec T13 dans `lib/quote.ts`).
+  - **Ordre à l'écran** : titre (équipement), établissement et urgence, statut ; puis les blocs vivants (relance plus chère, technicien, diagnostic, devis) **avant** le résumé de la demande, pour que la décision attendue soit en haut sur téléphone ; historique replié en bas.
+  - **Statut** : libellés de R01, plus `IN_PROGRESS` « Technicien sur place ». Recherche : « Réponses attendues jusqu'à HH:MM » (fin de la vague). Annulée : date et motif.
+  - **Devis** : statut vu par le restaurateur (« À décider », « À planifier »…), échéance et temps restant (`decision_deadline`, puis `scheduling_deadline`) ; à zéro, la page est relue. Total « Réparation immédiate » seulement quand ce choix est possible (ou déjà fait). Chaque choix passe par une confirmation courte qui montre le montant engagé ; refuser rappelle le déplacement dû. « Réparer maintenant » envoie une clé `Idempotency-Key` (la même à chaque nouvel essai).
+  - **Brouillon** : « Modifier » mène au formulaire de R02 (`?brouillon=`) ; « Envoyer » et « Ajouter une photo » réutilisent les actions de R02.
+  - **Hors ligne** (ADR 0013) : toutes les décisions se confirment en ligne ; boutons inactifs et « Connexion nécessaire pour … ». La page n'est pas gardée dans le cache client (écart : lisible hors ligne seulement si elle est déjà ouverte).
+  - Photos : `GET /bff/demandes/{id}/pieces/{pieceId}` redirige vers le lien temporaire de l'API. Demande inconnue ou d'une autre organisation : « Page introuvable ». API injoignable : « Page indisponible » (`app/(restaurateur)/error.tsx`).
 - **Données** : `GET /v1/service-requests/{id}` (avec `allowed_actions`, `dispatch`, `price_increase`, `assignment`), `GET /v1/service-requests/{id}/status-history`, `GET /v1/service-requests/{id}/diagnosis` (404 tant qu'il n'existe pas), `GET /v1/service-requests/{id}/quote` (idem, avec ses propres `allowed_actions`).
 - **Blocs** :
   1. **Résumé** : équipement, établissement, urgence, description, photos (téléchargement par `GET /v1/service-requests/{id}/attachments/{attachmentId}/download`), frais de déplacement.
@@ -95,7 +102,8 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
   - **Restaurer** (vue des archivés, `restore`) : même fonctionnement, « Annuler » archive à nouveau.
   - Après un ajout : `?ajoutes=n` affiche « Équipement ajouté » ou « n équipements ajoutés ».
 - **Hors ligne** (ADR 0013) : premier affichage rendu par le serveur, puis liste dans le cache client (`GET /bff/equipements`, clé `equipment`) ; une recherche jamais faite cherche dans la première page gardée sur l'appareil (nom, marque, modèle, n° de série). Archiver, restaurer et ajouter sont des actions **en file** ; les ajouts en attente apparaissent en tête, « En attente d'envoi ».
-- **Non fait** : le clic sur une ligne (R12 n'existe pas encore) ; filtres catégorie, type, marque, classe, garantie ; actions groupées.
+- Une ligne ouvre la fiche (R12) ; le bouton Archiver / Restaurer reste à part.
+- **Non fait** : filtres catégorie, type, marque, classe, garantie ; actions groupées.
 - **Données** : `GET /v1/organizations/{org}/equipment` (recherche `q`, filtres : établissement, bibliothèque, catégorie, type, marque, classe chaud / froid, garantie, archivés), `GET /v1/organizations/{org}/libraries`.
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -103,7 +111,7 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
 | Ajouter un équipement | permission `equipment.manage` | lien (avec la bibliothèque filtrée) | `/equipements/nouveau` |
 | Archiver (par ligne) | `archive` | en file : `POST /v1/equipment/{id}/archive` | ligne retirée, toast « Annuler » |
 | Restaurer (par ligne, archivés) | `restore` | en file : `POST /v1/equipment/{id}/restore` | ligne active, toast « Annuler » |
-| (clic sur une ligne) | R12 faite | lien | `/equipements/{id}` |
+| (clic sur une ligne) | toujours | lien | `/equipements/{id}` |
 
 ### R11 `/equipements/nouveau` : ajout (F07, F08)
 - **Statut** : faite (`apps/web/app/(restaurateur)/equipements/nouveau/`), permission `equipment.manage`. Le plus de choix possible préremplis :
@@ -114,7 +122,7 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
   - **« Plus de détails »** (replié) : marque (suggestions `GET /bff/catalogue/marques`, en ligne seulement ; sinon marque saisie librement), modèle, n° de série (quantité 1), emplacement, nom.
 - Les refus de l'API s'affichent sous le champ concerné (caractéristiques comprises).
 - **Hors ligne ou service indisponible** : l'ajout est mis en file avec sa clé `Idempotency-Key` et envoyé au retour du réseau ; hors ligne, le formulaire est vidé pour ajouter le suivant (« En attente d'envoi : … »), car la liste n'est pas garantie lisible hors ligne par une navigation interne. Un type dont les caractéristiques ne sont pas connues sur l'appareil ne peut pas être ajouté hors ligne (message sous le type).
-- **Écart** : un ajout simple revient à `/equipements` (et non à la fiche, R12 n'existe pas encore).
+- **Écart** : un ajout simple revient à `/equipements` et non à la fiche : hors ligne, l'équipement n'a pas encore d'identifiant.
 - **Données** : bibliothèques (`GET /v1/organizations/{org}/libraries`), établissements, catalogue (`GET /v1/catalog/equipment-types`, `GET /v1/catalog/equipment-types/{id}` pour les caractéristiques, `GET /v1/catalog/brands` pour les suggestions de marque).
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -124,6 +132,14 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
 | Annuler | toujours | lien | `/equipements` |
 
 ### R12 `/equipements/{id}` : fiche d'un équipement (F08, F09)
+- **Statut** : faite (`apps/web/app/(restaurateur)/equipements/[id]/`, actions `lib/customer/equipment-detail-actions.ts`), permission `equipment.read` (sinon « Page introuvable »).
+  - **En-tête** : nom, établissement · bibliothèque · Chaud / Froid, « Archivé » ; « Demander une intervention » en bouton principal ; « Déplacer » (choix de la bibliothèque, préfixée de l'établissement s'il y en a plusieurs) et « Archiver » (confirmation).
+  - **Onglets par adresse** (`?onglet=documents|historique|journal`, « Infos » par défaut) : chaque onglet ne lit que ses données. Infos : lignes non vides seulement (type, marque, modèle, n° de série, emplacement, achat, garantie, puissance, caractéristiques avec leur libellé du catalogue), description ; « Modifier » ouvre nom, modèle, n° de série, emplacement, description, enregistrés avec la `version` lue (fiche changée entre-temps : 409, page relue, « Refaites la modification »).
+  - **Documents** : titre ou nom du fichier, type, date ; « Retirer » ; ajout d'un fichier à la fois (type obligatoire, titre facultatif, clé `Idempotency-Key`), bouton « Choisir un fichier » en français (champ natif masqué). Téléchargement par `GET /bff/equipements/{id}/documents/{documentId}` (redirection vers le lien temporaire).
+  - **Historique** : frise du plus récent au plus ancien, « Vérifié » pour les entrées de la plateforme ; déclarer (type, date facultative, description) ; « Retirer » avec motif obligatoire, l'entrée reste barrée avec son motif.
+  - **Journal** : événements de l'API (ajouté, modifié, déplacé, archivé…), date et heure.
+  - **Hors ligne** (ADR 0013) : archiver et restaurer partent dans la file des équipements (comme R10), retour à la liste ; **écart** : modifier, déplacer, documents et historique se font en ligne seulement (boutons inactifs, « Connexion nécessaire pour … »), et la fiche n'est pas gardée dans le cache client.
+  - **Non fait** : modification de la marque, du type, de l'achat et de la garantie (formulaire de R11 à réutiliser).
 - **Données** : `GET /v1/equipment/{id}` (avec `allowed_actions`), `GET /v1/equipment/{id}/documents`, `GET /v1/equipment/{id}/history` (avec `allowed_actions` par entrée), `GET /v1/equipment/{id}/events`.
 - **Onglets** : informations, photos et documents, historique technique, journal (déplacements, archivage).
 
@@ -145,6 +161,7 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 ## Établissements
 
 ### R20 `/etablissements` : liste (F04)
+- **Statut** : faite (`apps/web/app/(restaurateur)/etablissements/`), ouverte depuis le menu du profil ; permission `establishment.read` (sinon une phrase). Ligne : nom, adresse, « Archivé » ; elle ouvre la fiche (R21). « Afficher les archivés » (`?archives=1`). Liste vide : « Aucun établissement. »
 - **Données** : `GET /v1/organizations/{org}/establishments` (`include_archived`).
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -152,6 +169,12 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 | Ajouter un établissement | permission `establishment.create` | lien | `/etablissements/nouveau` |
 
 ### R21 `/etablissements/nouveau` et `/etablissements/{id}` : création et fiche (F04, F08)
+- **Statut** : faite, sauf « Gérer les accès » (`apps/web/app/(restaurateur)/etablissements/`, actions `lib/customer/establishment-actions.ts`).
+  - **Formulaire commun** (création et fiche) : nom ; adresse (numéro et rue, complément, code postal, ville) ; sur place (contact, téléphone, consignes d'accès : « Visibles par le technicien une fois la demande acceptée. »). Refus de l'API sous les champs (adresse introuvable…). Création : `/etablissements/{id}` ensuite. Sans `establishment.update`, ou établissement archivé : champs en lecture seule, sans bouton.
+  - **Bibliothèques** : liste (lien vers les équipements de la bibliothèque, R10 filtrée), « Renommer » en ligne, « Ajouter une bibliothèque » (clé `Idempotency-Key`) ; permission `library.manage`.
+  - **Archiver l'établissement** : confirmation, puis retour à la liste ; message de l'API s'il refuse.
+  - **Hors ligne** : **écart** à l'ADR 0013, tout se fait en ligne (l'adresse est localisée par l'API à chaque enregistrement) ; boutons inactifs et « Connexion nécessaire pour … ».
+  - **Non fait : « Gérer les accès »**. L'API n'a que `PUT /v1/establishments/{id}/members` (liste complète des membres qui remplace l'ancienne) et aucune lecture des accès actuels : sans elle, la page ne peut pas afficher qui a accès, et un enregistrement risquerait de retirer des accès. Il manque une route de lecture (par exemple `GET /v1/establishments/{id}/members`, permission `organization.manage_members`).
 - **Données** : `GET /v1/establishments/{id}`, `GET /v1/establishments/{id}/libraries`, `GET /v1/organizations/{org}/members` (pour les accès).
 - **Champs** : nom, adresse, contact sur place, téléphone, consignes d'accès (montrées au technicien après acceptation).
 
@@ -168,6 +191,11 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 
 ### R30 `/organisation` : informations et membres (F04, F08)
 - **Données** : `GET /v1/organizations/{org}`, `GET /v1/organizations/{org}/members`, `GET /v1/organizations/{org}/invitations`, `GET /v1/organizations/{org}/members/{userId}/permissions`.
+- **Statut** : faite (`apps/web/app/(restaurateur)/organisation/`, actions `lib/customer/organization-actions.ts`), ouverte depuis le menu du profil ; permission `organization.read` (sinon une phrase).
+  - **Informations** : raison sociale, nom commercial, SIRET, adresse. En lecture seule sans `organization.update`. Erreurs de l'API sous le champ concerné.
+  - **Membres** : lignes nom, rôle, adresse e-mail, « (vous) » pour soi. « Gérer » (pas sur soi, avec `organization.manage_members`) ouvre le rôle (« Changer »), les droits en plus (cases des permissions délégables, lues membre par membre ; absentes si le rôle n'en a pas) et « Retirer de l'organisation » avec confirmation.
+  - **Invitations en attente** (avec `organization.manage_members`) : adresse, rôle, date d'expiration. « Inviter un membre » ouvre l'adresse e-mail et le rôle.
+  - Tout est confirmé en ligne (droits d'une autre personne, e-mail à l'invité) : boutons désactivés hors ligne avec « Connexion nécessaire pour … ». Écarts : pas d'annulation d'une invitation ni de transfert de propriété (pas de route dans l'API) ; au-delà de 100 membres, seuls les 100 premiers sont listés.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|

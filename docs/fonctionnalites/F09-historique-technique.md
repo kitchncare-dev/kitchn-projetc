@@ -1,6 +1,6 @@
 # F09 : Historique technique des équipements
 
-- **Statut** : faite (API ; écrans à faire avec le front). Les entrées vérifiées viendront des interventions (F16).
+- **Statut** : faite (API ; écran du restaurateur fait le 2026-12-07). Les entrées vérifiées viendront des interventions (F16).
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F08 (équipements, documents)
 - **Utilisée par / prévue pour** : F13 (contexte d'une demande d'intervention), F16 (entrées vérifiées), F20 (alertes, export), F28 (lecture automatique des factures)
@@ -34,7 +34,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la déclaration d'une en
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Historique technique dans la fiche équipement (frise, déclaration, retrait) | `/equipements/{id}`, onglet historique (R12, `../web/pages-restaurateur.md`) | à faire |
+| Historique technique dans la fiche équipement (frise, déclaration, retrait) | `/equipements/{id}`, onglet historique (R12, `../web/pages-restaurateur.md`) | faite |
 
 ## Critères d'acceptation
 - [x] Déclaration d'une panne, réparation, entretien ou pièce changée, avec date exacte, approximative ou inconnue.

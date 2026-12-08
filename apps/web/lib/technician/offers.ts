@@ -2,6 +2,18 @@
 // navigateur. Les montants arrivent en centimes ; aucun calcul de prix n'est fait ici.
 
 import type { Urgency } from "@/lib/customer/requests";
+import { dateTimeFormat, type Quote } from "@/lib/quote";
+
+export {
+  LINE_KIND_LABEL,
+  dateTimeFormat,
+  formatCents,
+  type Diagnosis,
+  type Quote,
+  type QuoteLine,
+  type QuoteLineKind,
+  type QuoteSlot,
+} from "@/lib/quote";
 
 export const OFFERS_PAGE_SIZE = 20;
 
@@ -94,24 +106,6 @@ export const ASSIGNMENTS_KEY = "technician-assignments";
 export const assignmentsKey = (ownerId: string) => [ASSIGNMENTS_KEY, ownerId] as const;
 export const ASSIGNMENTS_BFF_PATH = "/bff/technicien/missions";
 
-const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-
-/** Montant en centimes, affiché en euros (« 42,00 € »). */
-export function formatCents(cents: number, currency = "EUR"): string {
-  return currency === "EUR"
-    ? money.format(cents / 100)
-    : new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(cents / 100);
-}
-
-export const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
-  weekday: "short",
-  day: "numeric",
-  month: "long",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Paris",
-});
-
 /** Nom de l'équipement : nom donné, sinon type et marque. */
 export function equipmentName(equipment: EquipmentSnapshot): string {
   return (
@@ -162,46 +156,6 @@ export type Assignment = {
 
 export type AssignmentsPage = { items: Assignment[]; total: number; fetchedAt: number };
 
-// ------------------------------------------------------------------ rapport et devis (F15)
-
-export type Diagnosis = { id: string; cause_identified: boolean; findings: string; created_at: string };
-
-export type QuoteLineKind = "PART" | "LABOR" | "OTHER";
-export type QuoteLine = {
-  position: number;
-  kind: QuoteLineKind;
-  label: string;
-  quantity: number;
-  unit_price_cents: number;
-  vat_rate_bp: number;
-  total_cents: number;
-};
-export type QuoteSlot = { id: string; starts_at: string; ends_at: string };
-
-export type Quote = {
-  id: string;
-  status: "SUBMITTED" | "ACCEPTED" | "TO_SCHEDULE" | "SCHEDULED" | "REFUSED" | "EXPIRED" | "REOPENED";
-  version: {
-    number: number;
-    immediate_available: boolean;
-    note: string | null;
-    currency: string;
-    lines: QuoteLine[];
-    slots: QuoteSlot[];
-    subtotal_cents: number;
-    vat_cents: number;
-    total_cents: number;
-    travel_fee_cents: number;
-    total_with_travel_fee_cents: number;
-  };
-  decision_deadline: string;
-  scheduling_deadline: string | null;
-  chosen_slot: QuoteSlot | null;
-  travel_fee_included: boolean | null;
-  decided_at: string | null;
-  allowed_actions: string[];
-};
-
 export const QUOTE_STATUS_LABEL: Record<Quote["status"], string> = {
   SUBMITTED: "Envoyé : en attente du choix du client",
   ACCEPTED: "Accepté : intervention immédiate",
@@ -212,8 +166,3 @@ export const QUOTE_STATUS_LABEL: Record<Quote["status"], string> = {
   REOPENED: "Rouvert : proposez de nouveaux créneaux",
 };
 
-export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
-  PART: "Pièce",
-  LABOR: "Main-d'œuvre",
-  OTHER: "Autre",
-};

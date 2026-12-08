@@ -33,6 +33,12 @@ export const REQUEST_STATUSES: { value: string; label: string; filter: string }[
   { value: "CANCELLED", label: "Annulée", filter: "Annulées" },
 ];
 
+/** Libellé de chaque statut, y compris ceux qui ne servent pas de filtre (IN_PROGRESS). */
+export const REQUEST_STATUS_LABEL: Record<string, string> = {
+  ...Object.fromEntries(REQUEST_STATUSES.map((item) => [item.value, item.label])),
+  IN_PROGRESS: "Technicien sur place",
+};
+
 export const URGENCY_LABEL: Record<Urgency, string> = {
   URGENT: "Urgente",
   NORMAL: "Normale",
