@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../core/database/database.module.js';
+import { IdempotencyModule } from '../core/idempotency/idempotency.module.js';
 import { DispatchModule } from '../modules/dispatch/dispatch.module.js';
 import { DispatchProcessor } from '../modules/dispatch/dispatch.processor.js';
 import { MailProcessor } from '../modules/mail/mail.processor.js';
@@ -16,10 +17,13 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
  * - « maintenance » : tâches planifiées (alertes des justificatifs chaque matin) ;
  * - « dispatch » : avancement des vagues de diffusion des demandes, chaque minute (F14, ADR 0011) ;
  * - « quotes » : délais des devis (choix du restaurateur, planification), chaque minute (F15, ADR 0012).
+ * Les modules importés déclarent des contrôleurs : Nest construit aussi leurs intercepteurs, d'où les modules
+ * globaux de l'API (base, idempotence). Sans eux, le worker s'arrête avant d'ouvrir son port de santé.
  */
 @Module({
   imports: [
     DatabaseModule,
+    IdempotencyModule,
     MailModule,
     NotificationsModule,
     DispatchModule,
