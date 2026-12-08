@@ -19,8 +19,8 @@ const SECTIONS: { label: string; permission: string; href?: string }[] = [
   { label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },
   { label: "Catalogue", permission: "admin:catalog.manage", href: "/admin/catalogue" },
   { label: "Frais de déplacement", permission: "admin:pricing.manage", href: "/admin/tarifs" },
-  { label: "Diffusion", permission: "admin:dispatch.manage" },
-  { label: "Délais des devis", permission: "admin:quote.manage" },
+  { label: "Diffusion", permission: "admin:dispatch.manage", href: "/admin/diffusion" },
+  { label: "Délais des devis", permission: "admin:quote.manage", href: "/admin/devis" },
   { label: "Rôles", permission: "admin:role.read", href: "/admin/roles" },
   { label: "Journal", permission: "admin:audit.read", href: "/admin/journal" },
 ];
