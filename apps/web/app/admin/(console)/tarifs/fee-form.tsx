@@ -82,7 +82,7 @@ export function FeeForm({ current }: { current: TravelFeeSettings }) {
   const group = (title: string, help: string, items: readonly { key: Key; label: string }[], unit: "€" | "%") => (
     <fieldset className="flex flex-col gap-4">
       <legend className="text-lg font-semibold">{title}</legend>
-      <p className="-mt-2 text-sm text-muted-foreground">{help}</p>
+      <p className="text-sm text-muted-foreground">{help}</p>
       <div className="grid gap-4 sm:grid-cols-3">
         {items.map(({ key, label }) => (
           <TextField
@@ -111,7 +111,7 @@ export function FeeForm({ current }: { current: TravelFeeSettings }) {
       {group("Coefficient par zone", "En pourcentage, de 50 à 300 : 100 applique le montant tel quel.", ZONES, "%")}
       {group("Coefficient par urgence", "En pourcentage, de 50 à 300.", URGENCIES, "%")}
       <p className="text-sm text-muted-foreground">
-        L&apos;enregistrement crée une nouvelle version. Elle s&apos;applique aux demandes suivantes ; les devis déjà émis gardent leurs frais.
+        L&apos;enregistrement crée une nouvelle version. Elle s&apos;applique aux demandes envoyées ensuite ; les demandes déjà envoyées gardent leurs frais.
       </p>
       <ActionNotes offline={offline} what="enregistrer" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">

@@ -75,18 +75,27 @@ Suspendre demande une confirmation avec motif ; le dernier `SUPER_ADMIN` ne peut
 
 | Page | Permission | Données | Boutons → action |
 |---|---|---|---|
-| A30 `/admin/catalogue` (F07) | `admin:catalog.manage` | `GET /v1/admin/catalog/categories`, `GET /v1/admin/catalog/equipment-types` | Ajouter une catégorie → `POST /v1/admin/catalog/categories` ; Modifier → `PATCH …/categories/{id}` ; Ajouter un type → `POST /v1/admin/catalog/equipment-types` ; Modifier → `PATCH …/equipment-types/{id}` |
-| A31 `/admin/catalogue/types/{id}` (F07) | `admin:catalog.manage` | `GET /v1/catalog/equipment-types/{id}`, `GET /v1/admin/catalog/attribute-definitions` | Enregistrer les caractéristiques du type → `PUT /v1/admin/catalog/equipment-types/{id}/attributes` ; Ajouter une caractéristique → `POST /v1/admin/catalog/attribute-definitions` ; Modifier → `PATCH …/{id}` |
-| A32 `/admin/catalogue/marques` (F08) | `admin:catalog.manage` | `GET /v1/admin/catalog/brands` | Ajouter → `POST /v1/admin/catalog/brands` ; Modifier → `PATCH …/{id}` ; Types associés → `PUT /v1/admin/catalog/brands/{id}/equipment-types` |
+| A30 `/admin/catalogue` (F07), faite | `admin:catalog.manage` | `GET /v1/admin/catalog/categories`, `GET /v1/admin/catalog/equipment-types` (`?etat=actifs\|inactifs`, `?q=`, `?categorie=`, `?page=`, 50 par page) | Ajouter (sous-catégorie) → `POST /v1/admin/catalog/categories` ; Modifier → `PATCH …/categories/{id}` ; Ajouter un type → `POST /v1/admin/catalog/equipment-types` |
+| A31 `/admin/catalogue/types/{id}` (F07), faite | `admin:catalog.manage` | `GET /v1/catalog/equipment-types/{id}`, `GET /v1/admin/catalog/categories`, `GET /v1/admin/catalog/attribute-definitions` | Enregistrer le type → `PATCH /v1/admin/catalog/equipment-types/{id}` ; Enregistrer les caractéristiques → `PUT …/equipment-types/{id}/attributes` |
+| A33 `/admin/catalogue/caracteristiques` (F07), faite | `admin:catalog.manage` | `GET /v1/admin/catalog/attribute-definitions` | Ajouter une caractéristique → `POST /v1/admin/catalog/attribute-definitions` ; Modifier → `PATCH …/attribute-definitions/{id}` |
+| A32 `/admin/catalogue/marques` (F08), faite | `admin:catalog.manage` | `GET /v1/admin/catalog/brands` (`?etat=actives\|inactives`, `?q=`, `?page=`), `GET /v1/admin/catalog/equipment-types` (tous, pour les types associés) | Ajouter → `POST /v1/admin/catalog/brands` ; Modifier → `PATCH …/{id}` ; Types associés → `PUT /v1/admin/catalog/brands/{id}/equipment-types` |
+
+- **A30** : types de produits en tête (filtres, recherche, catégorie choisie depuis l'arbre, lien vers A31), puis l'arbre des catégories (Chaud et Froid à la racine, sous-catégories en retrait) ; « Ajouter » crée une sous-catégorie, « Modifier » change nom, position et état. Liens vers A32 et A33.
+- **A31** : nom, catégorie, description, actif ; caractéristiques du type en liste ordonnée (monter, descendre, obligatoire, retirer, ajouter), l'ensemble envoyé en une fois ; « Annuler les changements ». Type inconnu : « Page introuvable ».
+- **A33** : une ligne par caractéristique (libellé, nature, unité ou choix) ; « Modifier » : libellé, unité (nombre, texte), choix (liste, un par ligne). Code et nature fixés à la création ; code déjà pris : erreur sur le champ.
+- **A32** : « Types » ouvre la liste de tous les types (cases à cocher, groupées par Chaud / Froid et catégorie, filtre texte, les types cochés restent visibles) ; l'ensemble est envoyé en une fois. « Modifier » : nom, active.
+- Toutes ces actions sont en ligne seulement (ADR 0013).
 
 ## Paramètres de la plateforme
 
 | Page | Permission | Données | Boutons → action |
 |---|---|---|---|
-| A40 `/admin/tarifs` : frais de déplacement (F13 B) | `admin:pricing.manage` | `GET /v1/admin/travel-fees` (version en vigueur) | Enregistrer une nouvelle version → `PUT /v1/admin/travel-fees` |
+| A40 `/admin/tarifs` : frais de déplacement (F13 B), faite | `admin:pricing.manage` | `GET /v1/admin/travel-fees` (version en vigueur) | Enregistrer une nouvelle version → `PUT /v1/admin/travel-fees` |
 | A41 `/admin/diffusion` : zones, vagues, relance, arrivée (F14) | `admin:dispatch.manage` | `GET /v1/admin/dispatch-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/dispatch-settings` |
 | A42 `/admin/devis` : délais des devis (F15) | `admin:quote.manage` | `GET /v1/admin/quote-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/quote-settings` |
 
 Chaque enregistrement crée une version (auditée) qui s'applique aux opérations suivantes : la page le rappelle avant de confirmer.
+
+- **A40** : version en vigueur (numéro, date) et départements de chaque zone (fixés par l'API) ; formulaire : montants en euros (envoyés en centimes), coefficients par zone et par urgence en % (100 = ×1). Une saisie qui n'est pas un nombre est signalée sur le champ avant l'envoi ; les bornes et « minimum ≤ maximum » sont vérifiées par l'API (erreur sur le champ). Le front ne calcule aucun frais. En ligne seulement.
 
 Prévu : paiements et remboursements (F17), litiges et conversations (F24), indicateurs (F29).

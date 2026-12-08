@@ -56,9 +56,9 @@ async function TypeView({ params }: { params: Promise<{ id: string }> }) {
 
       <Section id="attributes-title" title="Caractéristiques">
         <p className="text-sm text-muted-foreground">
-          Demandées à l&apos;ajout d&apos;un équipement de ce type, dans cet ordre. Pour en créer ou en modifier une :{" "}
+          Demandées à l&apos;ajout d&apos;un équipement de ce type, dans cet ordre. Elles se créent et se modifient dans la page{" "}
           <Link href="/admin/catalogue/caracteristiques" className="font-medium underline underline-offset-4">
-            caractéristiques
+            Caractéristiques
           </Link>
           .
         </p>
