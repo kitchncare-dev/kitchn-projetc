@@ -24,3 +24,6 @@ export const fetchEstablishment = (accessToken: string, id: string) =>
 
 export const fetchEstablishmentLibraries = (accessToken: string, id: string) =>
   read<EstablishmentLibrary[]>(accessToken, `/v1/establishments/${encodeURIComponent(id)}/libraries`);
+
+export const fetchEstablishmentAccess = (accessToken: string, id: string) =>
+  read<{ establishment_id: string; user_ids: string[] }>(accessToken, `/v1/establishments/${encodeURIComponent(id)}/members`);

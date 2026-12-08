@@ -113,6 +113,23 @@ export class EstablishmentsController {
     return EstablishmentDto.from(await this.establishments.archive(id));
   }
 
+  @Get('establishments/:id/members')
+  @RequireOrganizationPermission('organization.manage_members', 'establishment')
+  @ApiOperation({
+    summary: 'Membres ayant accès à l’établissement',
+    description:
+      'Membres actifs à qui l’établissement est attribué. Ceux qui ont « establishment.access_all » voient aussi l’établissement sans y figurer.',
+  })
+  @ApiOkResponse({ type: EstablishmentMembersDto })
+  async listMembers(
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<EstablishmentMembersDto> {
+    return {
+      establishment_id: id,
+      user_ids: await this.establishments.listMembers(id),
+    };
+  }
+
   @Put('establishments/:id/members')
   @RequireOrganizationPermission('organization.manage_members', 'establishment')
   @ApiOperation({

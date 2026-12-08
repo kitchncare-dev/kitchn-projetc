@@ -180,6 +180,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(outsider.auth)
         .send({ name: 'X' })
         .expect(404);
+      await http()
+        .get(`/v1/establishments/${establishmentId}/members`)
+        .set(outsider.auth)
+        .expect(404);
       // Ses propres listes ne contiennent rien de l'autre organisation
       const mine = await http()
         .get('/v1/me/organizations')
@@ -310,11 +314,29 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(employee.auth)
         .expect(404);
 
+      const none = await http()
+        .get(`/v1/establishments/${establishmentId}/members`)
+        .set(owner.auth)
+        .expect(200);
+      expect(none.body).toEqual({
+        establishment_id: establishmentId,
+        user_ids: [],
+      });
       await http()
         .put(`/v1/establishments/${establishmentId}/members`)
         .set(owner.auth)
         .send({ user_ids: [employee.id] })
         .expect(200);
+      const granted = await http()
+        .get(`/v1/establishments/${establishmentId}/members`)
+        .set(owner.auth)
+        .expect(200);
+      expect(granted.body.user_ids).toEqual([employee.id]);
+      // Lire les accès demande organization.manage_members
+      await http()
+        .get(`/v1/establishments/${establishmentId}/members`)
+        .set(employee.auth)
+        .expect(403);
       const after = await http()
         .get(`/v1/organizations/${orgId}/establishments`)
         .set(employee.auth)
@@ -452,6 +474,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .get(`/v1/establishments/${establishmentId}`)
         .set(employee.auth)
         .expect(404);
+      const access = await http()
+        .get(`/v1/establishments/${establishmentId}/members`)
+        .set(owner.auth)
+        .expect(200);
+      expect(access.body.user_ids).not.toContain(employee.id);
 
       await addMember(orgId, employee, 'CUSTOMER_EMPLOYEE');
       await http()
