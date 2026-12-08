@@ -1,7 +1,7 @@
 # Espace restaurateur
 
 Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `{org}` désigne l'organisation active.
-Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande), R12 (fiche d'un équipement), R20 et R21 (établissements), R30 (organisation) (2026-12-07). P12 `/compte` affiche pour l'instant « Cette page arrive bientôt » (`components/customer/coming-soon.tsx`) : le lien existe déjà dans la navigation. Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande), R12 (fiche d'un équipement), R20 et R21 (établissements), R30 (organisation) (2026-12-07). P12 `/compte` (mon compte, `pages-communes.md`) est faite (2026-12-08). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
 ## Navigation de l'espace (faite)
