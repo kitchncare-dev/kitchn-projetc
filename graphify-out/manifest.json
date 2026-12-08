@@ -2590,6 +2590,10 @@
     "seen": 1796684869.1077244,
     "ast_hash": "8af1f2625c41f0487dccc859dabdddf7",
     "semantic_hash": "8af1f2625c41f0487dccc859dabdddf7"
+    "mtime": 1796683787.3144133,
+    "seen": 1796683789.05622,
+    "ast_hash": "b8b310778d9843e9eea89a4a6abe677c",
+    "semantic_hash": ""
   },
   "docs/architecture/api.md": {
     "mtime": 1796597504.5107803,
