@@ -95,24 +95,23 @@ export default function HomePage() {
 
       <main id="contenu" className="flex-1">
         {/* Ouverture : la promesse en clair, puis le bon d'intervention qui la montre. */}
-        <section className="mx-auto grid w-full max-w-6xl gap-12 px-4 pt-10 pb-16 sm:px-6 sm:pt-16 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:pt-24 lg:pb-28">
+        <section className="mx-auto grid w-full max-w-6xl gap-12 px-4 pt-10 pb-16 sm:px-8 sm:pt-16 lg:grid-cols-12 lg:gap-8 lg:pt-24 lg:pb-28">
           <div className="lg:col-span-7">
-            <h1 className="text-display font-semibold">
+            <h1 className="text-display font-bold">
               Signalez la panne. Un technicien qualifié, à proximité, prend la demande.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground">
               Kitchn relie les cafés, hôtels et restaurants aux techniciens qui entretiennent et réparent
               leurs équipements de cuisine, du chaud comme du froid.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/inscription" className={buttonVariants({ size: "touch" })}>
-                Créer un compte
-                <ArrowRight aria-hidden="true" data-icon="inline-end" />
-              </Link>
-              <Link href="/connexion" className={buttonVariants({ size: "touch", variant: "outline" })}>
-                Se connecter
-              </Link>
-            </div>
+            {/* Une seule action : « Se connecter » est déjà dans l'en-tête. */}
+            <Link
+              href="/inscription"
+              className={cn(buttonVariants({ size: "touch" }), "mt-8 w-full sm:w-auto")}
+            >
+              Créer un compte
+              <ArrowRight aria-hidden="true" data-icon="inline-end" />
+            </Link>
           </div>
 
           <figure className="lg:col-span-5 lg:mt-24">
@@ -125,7 +124,7 @@ export default function HomePage() {
 
         {/* Restaurateurs : questions et réponses en fil de conversation, une réponse ouverte à la fois. */}
         <section aria-labelledby="restaurateurs" className="border-t border-border">
-          <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-24">
+          <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:gap-8 lg:py-24">
             <div className="lg:col-span-4">
               <h2 id="restaurateurs" className="text-2xl font-semibold sm:text-3xl">
                 Ce que vous savez avant et pendant chaque intervention
@@ -137,7 +136,7 @@ export default function HomePage() {
 
         {/* Techniciens : bande sombre, seul changement de fond de la page. */}
         <section aria-labelledby="techniciens" className="dark bg-background text-foreground">
-          <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-24">
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:gap-8 lg:py-24">
             <div className="lg:col-span-6">
               <h2 id="techniciens" className="text-2xl font-semibold sm:text-3xl">
                 Techniciens : des demandes dans votre zone et vos compétences
@@ -169,9 +168,9 @@ export default function HomePage() {
 
 function InterventionTicket() {
   return (
-    <div className="rounded-md border border-border bg-card shadow-sm">
+    <div className="rounded-xl border border-border bg-card">
       <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-input px-5 py-4">
-        <p className="font-heading text-sm font-medium tracking-wide uppercase">Bon d&apos;intervention</p>
+        <p className="font-heading font-medium">Bon d&apos;intervention</p>
         <p className="text-sm text-muted-foreground">Exemple</p>
       </div>
 

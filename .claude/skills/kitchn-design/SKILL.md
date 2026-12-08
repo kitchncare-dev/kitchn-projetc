@@ -95,7 +95,7 @@ L'interface est un **duo** : papier (`--background`) et encre (`--foreground`), 
   | Sélecteur à onglets (2 ou 3 choix) | pilules côte à côte dans un fond `bg-muted` arrondi `rounded-full` |
   | Badge de statut | pilule `text-sm`, fond `bg-muted` ; seul un statut qui attend une action de la personne prend l'accent cuivre |
   | Liste (demandes, missions, devis) | lignes séparées par des filets, sans carte (règle du propriétaire) |
-  | Questions fréquentes | lignes dépliables séparées par des filets, question en `font-medium`, sans carte |
+  | Questions fréquentes | lignes dépliables séparées par des filets, question en `font-medium`, sans carte. **Exception (2026-12-08)** : la FAQ de la page d'accueil (`components/site/faq.tsx`) reste en fil de conversation, bulles `rounded-xl` à un coin net, réponse en cuivre, fondu court sans rebond ; ce rendu ne s'étend pas aux autres pages |
   | Formulaire mis en avant (accueil) | une carte `rounded-xl` niveau 1, `p-4`, champs empilés, bouton cuivre `touch` en bas |
   | Bouton icône | rond (`rounded-full`), fond `bg-muted`, `aria-label` obligatoire |
 - Formulaires : `components/ui/field.tsx` (`TextField` : libellé, aide, erreur reliés au champ ; `FieldSet`, `FieldLegend`) et `components/ui/checkbox.tsx`, construits sur `react-aria-components` (style shadcn « aria »). Champs de 48 px de haut ; mention « (facultatif) » sur les champs non obligatoires plutôt qu'un astérisque sur les autres ; l'erreur s'affiche sous le champ à « Continuer » ou à l'envoi, puis s'efface dès que la saisie est correcte.
