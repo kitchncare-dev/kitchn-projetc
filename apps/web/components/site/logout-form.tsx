@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useContext, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 
 import { logout } from "@/lib/auth/logout";
 import { purgeDevice } from "@/lib/offline/storage";
@@ -10,11 +10,11 @@ import { purgeDevice } from "@/lib/offline/storage";
 // attente, pages du service worker), puis ferme la session côté serveur.
 
 export function LogoutForm({ children }: { children: ReactNode }) {
-  const client = useQueryClient();
+  const client = useContext(QueryClientContext);
   return (
     <form
       action={async () => {
-        client.clear();
+        client?.clear();
         await purgeDevice("everything");
         await logout();
       }}
