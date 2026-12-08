@@ -56,7 +56,7 @@ async function CatalogView({ searchParams }: { searchParams: PageProps<"/admin/c
       page,
     }),
   ]);
-  if (!categories || !types) return <p className="text-muted-foreground">Catalogue indisponible.</p>;
+  if (!categories || !types) return <p className="text-muted-foreground">Catalogue indisponible. Rechargez la page dans un instant.</p>;
   const tree = categoryTree(categories);
   const options = tree.map((category) => ({
     value: category.id,

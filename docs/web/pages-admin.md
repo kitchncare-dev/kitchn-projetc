@@ -82,7 +82,7 @@ Suspendre demande une confirmation avec motif ; le dernier `SUPER_ADMIN` ne peut
 
 - **A30** : types de produits en tête (filtres, recherche, catégorie choisie depuis l'arbre, lien vers A31), puis l'arbre des catégories (Chaud et Froid à la racine, sous-catégories en retrait) ; « Ajouter » crée une sous-catégorie, « Modifier » change nom, position et état. Liens vers A32 et A33.
 - **A31** : nom, catégorie, description, actif ; caractéristiques du type en liste ordonnée (monter, descendre, obligatoire, retirer, ajouter), l'ensemble envoyé en une fois ; « Annuler les changements ». Type inconnu : « Page introuvable ».
-- **A33** : une ligne par caractéristique (libellé, nature, unité ou choix) ; « Modifier » : libellé, unité (nombre, texte), choix (liste, un par ligne). Code et nature fixés à la création ; code déjà pris : erreur sur le champ.
+- **A33** : une ligne par caractéristique (libellé, nature, unité ou choix) ; « Modifier » : libellé, unité (nature Nombre seulement), choix (liste, un par ligne). Code et nature fixés à la création ; code déjà pris : erreur sur le champ.
 - **A32** : « Types » ouvre la liste de tous les types (cases à cocher, groupées par Chaud / Froid et catégorie, filtre texte, les types cochés restent visibles) ; l'ensemble est envoyé en une fois. « Modifier » : nom, active.
 - Toutes ces actions sont en ligne seulement (ADR 0013).
 
@@ -96,6 +96,6 @@ Suspendre demande une confirmation avec motif ; le dernier `SUPER_ADMIN` ne peut
 
 Chaque enregistrement crée une version (auditée) qui s'applique aux opérations suivantes : la page le rappelle avant de confirmer.
 
-- **A40** : version en vigueur (numéro, date) et départements de chaque zone (fixés par l'API) ; formulaire : montants en euros (envoyés en centimes), coefficients par zone et par urgence en % (100 = ×1). Une saisie qui n'est pas un nombre est signalée sur le champ avant l'envoi ; les bornes et « minimum ≤ maximum » sont vérifiées par l'API (erreur sur le champ). Le front ne calcule aucun frais. En ligne seulement.
+- **A40** : version en vigueur (numéro, date) et départements de chaque zone (fixés par l'API) ; formulaire : montants en euros (envoyés en centimes), coefficients par zone et par urgence en % (100 = ×1). Une saisie qui n'est pas un nombre est signalée sur le champ avant l'envoi ; les bornes et « minimum ≤ maximum » sont vérifiées par l'API (erreur de borne sur le champ ; minimum supérieur au maximum : message sous les boutons). Le front ne calcule aucun frais. En ligne seulement.
 
 Prévu : paiements et remboursements (F17), litiges et conversations (F24), indicateurs (F29).

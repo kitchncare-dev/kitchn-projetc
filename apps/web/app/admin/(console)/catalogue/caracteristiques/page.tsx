@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Caractéristiques" };
 async function DefinitionsView() {
   const session = await requirePlatform("admin:catalog.manage");
   const definitions = await fetchAttributeDefinitions(session.accessToken);
-  if (!definitions) return <p className="text-muted-foreground">Caractéristiques indisponibles.</p>;
+  if (!definitions) return <p className="text-muted-foreground">Caractéristiques indisponibles. Rechargez la page dans un instant.</p>;
   const sorted = [...definitions].sort((a, b) => a.label.localeCompare(b.label, "fr"));
   return (
     <div className="flex flex-col gap-6">

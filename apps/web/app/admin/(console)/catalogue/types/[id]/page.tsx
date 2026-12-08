@@ -29,7 +29,7 @@ async function TypeView({ params }: { params: Promise<{ id: string }> }) {
   ]);
   if (type === null) return null; // session perdue
   if (!type) notFound();
-  if (!categories || !definitions) return <p className="text-muted-foreground">Catalogue indisponible.</p>;
+  if (!categories || !definitions) return <p className="text-muted-foreground">Catalogue indisponible. Rechargez la page dans un instant.</p>;
   const options = categoryTree(categories).map((category) => ({
     value: category.id,
     label: `${"— ".repeat(category.depth)}${category.name}${category.is_active ? "" : " (désactivée)"}`,

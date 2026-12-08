@@ -37,7 +37,7 @@ async function BrandsView({ searchParams }: { searchParams: PageProps<"/admin/ca
     fetchBrands(session.accessToken, { q: filter.q || null, is_active: filter.etat ? STATES[filter.etat as keyof typeof STATES] : null, page }),
     fetchAllTypes(session.accessToken),
   ]);
-  if (!brands || !types) return <p className="text-muted-foreground">Marques indisponibles.</p>;
+  if (!brands || !types) return <p className="text-muted-foreground">Marques indisponibles. Rechargez la page dans un instant.</p>;
   const options = types
     .map((type) => ({ id: type.id, name: type.is_active ? type.name : `${type.name} (désactivé)`, group: `${THERMAL_LABEL[type.thermal_class]} · ${type.category_name}` }))
     .sort((a, b) => a.group.localeCompare(b.group, "fr") || a.name.localeCompare(b.name, "fr"));
