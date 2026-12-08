@@ -23,6 +23,21 @@ export function idempotency(key: string | null | undefined): HeadersInit | undef
   return key && IDEMPOTENCY_KEY.test(key) ? { "idempotency-key": key } : undefined;
 }
 
+// Messages par défaut de la validation de l'API (class-validator, en anglais) : traduits pour l'interface.
+const VALIDATION_MESSAGES: [RegExp, (match: RegExpMatchArray) => string][] = [
+  [/must not be greater than (\S+)$/, (match) => `${match[1].replace(".", ",")} au plus.`],
+  [/must not be less than (\S+)$/, (match) => `${match[1].replace(".", ",")} au moins.`],
+  [/must be an integer number$/, () => "Nombre entier attendu."],
+];
+
+export function frenchFieldMessage(message: string): string {
+  for (const [pattern, render] of VALIDATION_MESSAGES) {
+    const match = message.match(pattern);
+    if (match) return render(match);
+  }
+  return message;
+}
+
 /**
  * Message d'erreur de l'API (en français), ou message générique ; `kind` guide la file des actions.
  * `reusedKey` : message affiché quand la clé d'idempotence a déjà servi pour un autre contenu.
@@ -53,6 +68,7 @@ export async function failureOf(
   const fields = error.errors?.length
     ? Object.fromEntries(
         error.errors.map((item) => [item.field, item.messages[0] ?? error.detail ?? ""]),
+        error.errors.map((item) => [item.field, item.messages[0] ? frenchFieldMessage(item.messages[0]) : (error.detail ?? "")]),
       )
     : undefined;
   return {
