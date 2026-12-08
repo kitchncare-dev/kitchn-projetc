@@ -33,6 +33,13 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 5. Une information n'est écrite qu'à un seul endroit : les autres fichiers y font référence par un lien.
 6. Statuts possibles d'une fonctionnalité : `prévue`, `en cours`, `faite`, `abandonnée`.
 
+## Graphe du code (graphify)
+`graphify-out/` est régénéré en entier à chaque mise à jour (`graphify update .`) : deux branches qui l'ont reconstruit entrent toujours en conflit. `.gitattributes` garde la version de la branche courante lors d'une fusion (`merge=ours`), à activer une fois par poste :
+```bash
+git config merge.ours.driver true
+```
+Après la fusion, reconstruire le graphe avec `graphify update .`. GitHub n'utilise pas ce pilote : si une PR affiche un conflit sur `graphify-out/`, fusionner `dev` en local dans la branche (`git merge origin/dev`), puis `graphify update .`, commiter et pousser.
+
 ## Ordre de lecture pour un agent
 
 1. Ce fichier.

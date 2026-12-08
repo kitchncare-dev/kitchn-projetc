@@ -1,0 +1,9 @@
+# Graphe graphify (graphify-out/) : régénéré en entier à chaque mise à jour, donc toujours en conflit quand
+# deux branches l'ont reconstruit. Lors d'une fusion, la version de la branche courante est gardée (merge=ours),
+# puis le graphe est reconstruit à partir du code : `graphify update .`.
+# Le pilote « ours » n'est pas intégré à git : chaque poste l'active une fois avec
+#   git config merge.ours.driver true
+# GitHub n'exécute pas les pilotes de fusion personnalisés : sur une PR, le conflit se règle en local
+# (git merge origin/dev, puis graphify update .), sans édition à la main.
+# linguist-generated : diff replié dans les PR et fichiers exclus des statistiques de langage.
+graphify-out/** merge=ours linguist-generated=true
