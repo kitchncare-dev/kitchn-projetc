@@ -163,7 +163,99 @@
   }
 }
 
-/* Seul mouvement de la page d'accueil : le filet du bon d'intervention se trace, étape après étape, au chargement. */
+/* Bon d'intervention de la page d'accueil (components/site/intervention-ticket.tsx), seul mouvement de la page :
+   à son tour, chaque étape s'allume en cuivre, puis passe à l'encre quand la suivante commence ; le filet se trace
+   jusqu'à l'étape suivante ; la dernière (devis reçu, en attente de choix) reste en cuivre.
+   Sans animation (mouvement réduit, script désactivé), le bon s'affiche directement dans son état final. */
+.ticket-dot {
+  background: var(--foreground);
+  box-shadow: 0 0 0 4px var(--card);
+}
+
+.ticket [data-last] .ticket-dot {
+  background: var(--primary);
+  box-shadow:
+    0 0 0 4px var(--card),
+    0 0 0 7px color-mix(in oklab, var(--primary) 30%, transparent);
+}
+
+.ticket [data-last] .ticket-title {
+  color: var(--primary);
+}
+
+.ticket-rail {
+  transform-origin: top;
+}
+
+/* Avant que le bon soit visible, les étapes attendent en gris. */
+@media (scripting: enabled) {
+  .ticket:not([data-play]) .ticket-dot {
+    background: var(--input);
+    box-shadow: 0 0 0 4px var(--card);
+  }
+
+  .ticket:not([data-play]) .ticket-title {
+    color: var(--muted-foreground);
+  }
+
+  .ticket:not([data-play]) .ticket-rail {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes ticket-dot-on {
+  0% {
+    background: var(--input);
+    box-shadow: 0 0 0 4px var(--card);
+    transform: scale(1);
+  }
+  40% {
+    background: var(--primary);
+    box-shadow:
+      0 0 0 4px var(--card),
+      0 0 0 10px color-mix(in oklab, var(--primary) 30%, transparent);
+    transform: scale(1.75);
+  }
+  100% {
+    background: var(--primary);
+    box-shadow:
+      0 0 0 4px var(--card),
+      0 0 0 7px color-mix(in oklab, var(--primary) 30%, transparent);
+    transform: scale(1);
+  }
+}
+
+@keyframes ticket-dot-done {
+  from {
+    background: var(--primary);
+    box-shadow:
+      0 0 0 4px var(--card),
+      0 0 0 7px color-mix(in oklab, var(--primary) 30%, transparent);
+  }
+  to {
+    background: var(--foreground);
+    box-shadow: 0 0 0 4px var(--card);
+  }
+}
+
+@keyframes ticket-title-on {
+  from {
+    color: var(--muted-foreground);
+  }
+  to {
+    color: var(--primary);
+  }
+}
+
+@keyframes ticket-title-done {
+  from {
+    color: var(--primary);
+  }
+  to {
+    color: var(--foreground);
+  }
+}
+
 @keyframes trace-rail {
   from {
     transform: scaleY(0);
@@ -173,9 +265,29 @@
   }
 }
 
-.animate-trace-rail {
-  transform-origin: top;
-  animation: trace-rail 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+/* --at : début du tour de l'étape ; --next : début du tour de la suivante (posés sur chaque ligne). */
+.ticket[data-play] .ticket-dot {
+  animation:
+    ticket-dot-on 700ms ease-out var(--at) both,
+    ticket-dot-done 600ms ease-out var(--next) forwards;
+}
+
+.ticket[data-play] .ticket-title {
+  animation:
+    ticket-title-on 500ms ease-out var(--at) both,
+    ticket-title-done 600ms ease-out var(--next) forwards;
+}
+
+.ticket[data-play] .ticket-rail {
+  animation: trace-rail 800ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--at) + 300ms) both;
+}
+
+.ticket[data-play] [data-last] .ticket-dot {
+  animation: ticket-dot-on 700ms ease-out var(--at) both;
+}
+
+.ticket[data-play] [data-last] .ticket-title {
+  animation: ticket-title-on 500ms ease-out var(--at) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

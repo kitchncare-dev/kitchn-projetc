@@ -212,3 +212,11 @@ Si la réponse à la question 1 est oui, la page est reprise avant d'être livr�
 > Fait une revue complète du site web et retravail l'UI/UX, aligne bien tout les bouton, les barre de recherche styliser moderne et pas de simple carré, idem pour les formulaires. Ajoute des animation pour les bouton avec action (submission d'un formulaire, ajout d'une pièce jointe ect) rend les informations plus lisible par exemple une liste d'objet , fait des petites cartes ou des bloques bien distinct ici les titres sont quasiment de la meme taile que l'information (pour les interventions ou pour les liste d'equipements). utilises les skills de desinges que tu as
 
 Précisions du propriétaire : listes en « cartes légères » ; tous les champs d'une ligne en pilule.
+
+## Annexe : consigne ajoutée le 2026-12-08 sur la page d'accueil (texte d'origine)
+
+> reprend la page d'acceuil ralenti l'animation et accentue la (chaque etape change de couleur quand c'est son tour)sur le bon d'intervention et ajoute, enlève les horaries pour chaque etape et met juste "1h30 depuis l'envoi de la demande" (tu peux reformuler)
+> Et supprime les petit texte explicatif (ex :Sa position est vérifiée à l'adresse de l'établissement.)
+> enlève Exemple et ceci est un exemple fictif les délaies sont a tritres d'exemple...
+
+Application : `docs/web/pages-communes.md` (P01).
