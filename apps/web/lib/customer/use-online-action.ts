@@ -17,6 +17,12 @@ export function useOnlineAction() {
   const [message, setMessage] = useState<string | null>(null);
   const [fields, setFields] = useState<Partial<Record<string, string>>>({});
 
+  /** Efface le message d'un échec précédent (autre action choisie, retour). */
+  function clear() {
+    setMessage(null);
+    setFields({});
+  }
+
   function run(action: () => Promise<{ ok: true } | ActionFailure>, success: string, after?: () => void) {
     setMessage(null);
     setFields({});
@@ -34,5 +40,5 @@ export function useOnlineAction() {
     });
   }
 
-  return { run, pending, offline, message, fields, busy: pending || offline };
+  return { run, clear, pending, offline, message, fields, busy: pending || offline };
 }

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { AdminBar } from "@/components/admin/admin-bar";
+import { Toaster } from "@/components/ui/toaster";
 import { isPlatformUser } from "@/lib/admin/platform";
 import { getSessionContext } from "@/lib/session/context";
 
@@ -31,6 +32,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <Suspense fallback={<div aria-hidden="true" className="h-17 border-b border-border" />}>
         <AdminShell>{children}</AdminShell>
       </Suspense>
+      {/* Confirmations des actions (useOnlineAction) : l'espace d'administration n'a pas le fournisseur hors ligne qui l'affiche ailleurs. */}
+      <Toaster />
     </div>
   );
 }

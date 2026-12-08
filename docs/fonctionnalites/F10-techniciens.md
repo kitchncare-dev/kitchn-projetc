@@ -1,6 +1,6 @@
 # F10 : Inscription et validation des techniciens
 
-- **Statut** : faite pour les **indépendants** (API ; écrans d'inscription et du dossier faits, `/inscription/technicien` et `/technicien/dossier` ; administration à faire). Sociétés de réparation et leurs techniciens : modèle prêt, à faire.
+- **Statut** : faite pour les **indépendants** (API ; écrans d'inscription, du dossier et de l'administration faits : `/inscription/technicien`, `/technicien/dossier`, `/admin/techniciens`, `/admin/justificatifs`). Sociétés de réparation et leurs techniciens : modèle prêt, à faire.
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-03)
 - **Dépend de** : F04 (organisations), F05 (audit), F06 (back-office), F08 (stockage des fichiers, ADR 0008)
 - **Utilisée par / prévue pour** : F11 (compétences, zones, disponibilité : faite, `F11-competences-zones-disponibilites.md`), F14 (seuls les techniciens acceptés reçoivent des demandes), F16 (interventions), F23 (avis)
@@ -74,7 +74,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la dépôt d'un justific
 | Inscription d'un nouveau technicien (compte, entreprise, justificatifs, envoi du dossier) | `/inscription/technicien` (P03, `../web/pages-communes.md`) | faite : chargement (squelette des documents légaux, boutons en attente), erreurs par champ et par pièce, reprise après échec partiel, succès « Votre dossier est envoyé » |
 | Mon dossier : état, justificatifs (dépôt, retrait, renouvellement), envoi | `/technicien/dossier` (T02, `../web/pages-technicien.md`) | faite : squelette, erreur avec « Réessayer », pièces manquantes, succès (page relue après chaque action) ; modification des informations et téléchargement à faire |
 | Devenir technicien depuis un compte existant | `/technicien/inscription` (T01) | à faire |
-| Instruction des dossiers (liste, dossier, décisions, justificatifs) | `/admin/techniciens`, `/admin/justificatifs` (A20 à A22, `../web/pages-admin.md`) | à faire |
+| Instruction des dossiers (liste, dossier, décisions, justificatifs) | `/admin/techniciens`, `/admin/justificatifs` (A20 à A22, `../web/pages-admin.md`) | fait (squelettes, liste vide selon le filtre, erreurs de l'API sous les boutons, notification de succès puis relecture) |
 
 ## Critères d'acceptation
 - [x] Inscription en indépendant : SIRET obligatoire et contrôlé, organisation d'un seul membre, dossier en brouillon.
@@ -86,7 +86,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la dépôt d'un justific
 - [x] Expiration des justificatifs exigés (R20) : alerte à 3 semaines (indicateur), 7 jours de grâce, puis blocage jusqu'au dépôt d'un justificatif valable.
 - [x] Envoi des alertes d'expiration, de fin de grâce et de blocage (notification + e-mail, tâche quotidienne du worker, F12).
 - [x] Écran d'inscription d'un nouveau technicien (`/inscription/technicien`).
-- [ ] Écrans du dossier (T01, T02) et de l'administration (A20 à A22).
+- [x] Écrans du dossier (T01, T02) et de l'administration (A20 à A22).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F11 : **faite** (`F11-competences-zones-disponibilites.md`) ; `is_available` se règle par `PUT /v1/me/technician-profile/availability`.
