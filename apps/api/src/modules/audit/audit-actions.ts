@@ -55,6 +55,10 @@ export const AuditAction = {
   QuoteAccepted: 'quote.accepted',
   QuoteSlotChosen: 'quote.slot_chosen',
   QuoteRefused: 'quote.refused',
+  /** Intervention (F16) : démarrée (prix du devis figé), terminée (demande clôturée) ; clôture avec le seul rapport */
+  InterventionStarted: 'intervention.started',
+  InterventionCompleted: 'intervention.completed',
+  ServiceRequestClosed: 'service_request.closed',
   /** Délais des devis (F15) : nouvelle version */
   QuoteSettingsUpdated: 'quote_settings.updated',
   /** Ensemble des permissions d'un rôle modifié */
@@ -95,6 +99,7 @@ export const AuditResource = {
   Assignment: 'assignment',
   Quote: 'quote',
   QuoteSettings: 'quote_settings',
+  Intervention: 'intervention',
 } as const;
 
 export type AuditResourceType =

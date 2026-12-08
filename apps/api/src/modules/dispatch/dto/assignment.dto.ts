@@ -92,7 +92,7 @@ export class AssignedRequestDto {
 
 export class AssignmentDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ enum: ['ACTIVE', 'ENDED'] }) status!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'ENDED', 'COMPLETED'] }) status!: string;
   @ApiProperty({ format: 'uuid' }) technician_user_id!: string;
   @ApiProperty({ format: 'date-time' }) assigned_at!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })

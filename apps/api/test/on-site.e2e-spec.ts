@@ -810,7 +810,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         status: 'SCHEDULED',
         chosen_slot: { id: revised.version.slots[1].id },
         travel_fee_included: false,
-        allowed_actions: [],
+        // Seule action restante : un nouveau code de démarrage (F16)
+        allowed_actions: ['renew_start_code'],
       });
       expect(await audited('quote.slot_chosen')).toContain(quoteA.id);
     });

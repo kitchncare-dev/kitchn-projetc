@@ -24,7 +24,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F13 | Demande d'intervention (A : création, envoi, annulation) et tarification du déplacement (B) | P1 | faite (API, A et B ; écrans du restaurateur et barème de l'administration faits) | F08, F12 | F14, F15, F16, F18 | `F13-demandes-intervention.md` |
 | F14 | Matching, diffusion et choix du technicien | P1 | en cours (API : vagues, propositions, premier qui accepte, relance plus chère, bouton en ligne, départ et arrivée sur place, écrans du technicien, du restaurateur et paramètres de l'administration ; désistement, annulation après affectation à faire) | F11, F13 | F15, F16, F26 | `F14-diffusion-matching.md` |
 | F15 | Diagnostic et devis (versions, acceptation, refus) | P1 | en cours (API : rapport, devis versionné, choix immédiat / à planifier / refus, délais, réouverture, écrans du technicien, du restaurateur et délais de l'administration ; paiement à faire) | F14 | F16, F17, F18 | `F15-diagnostic-devis.md` |
-| F16 | Intervention, compte rendu et clôture | P1 | prévue | F15, F09 | F17, F23, F24 | à rédiger |
+| F16 | Intervention, compte rendu et clôture | P1 | en cours (API : démarrage immédiat ou par code, compte rendu, photos, fin sans validation, clôture avec le seul rapport, historique vérifié ; écrans à faire) | F15, F09 | F17, F23, F24 | `F16-intervention-cloture.md` |
 | F17 | Paiement initial et suivi financier | P1 | prévue | F15, F16 | F24, F25 | à rédiger |
 | F18 | Interventions planifiées | P2 | prévue | F15, F11 | F21 | à rédiger |
 | F19 | Partage des bibliothèques | P2 | prévue | F08 | — | à rédiger |

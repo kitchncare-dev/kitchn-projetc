@@ -100,6 +100,21 @@ export class QuotesController {
     return this.quotes.schedule(id, access, auth.userId);
   }
 
+  @Post('quotes/:id/renew-start-code')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(QUOTE_APPROVE, 'quote')
+  @ApiOperation({
+    summary:
+      'Nouveau code de démarrage d’une intervention planifiée (le précédent ne marche plus)',
+  })
+  @ApiOkResponse({ type: QuoteDto })
+  renewStartCode(
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<QuoteDto> {
+    return this.quotes.renewStartCode(id, access);
+  }
+
   @Post('quotes/:id/choose-slot')
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(QUOTE_APPROVE, 'quote')

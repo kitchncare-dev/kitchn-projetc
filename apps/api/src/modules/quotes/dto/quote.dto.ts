@@ -233,6 +233,15 @@ export class QuoteTechnicianDto {
   @ApiProperty() last_name!: string;
 }
 
+export class QuoteStartCodeDto {
+  @ApiProperty({ example: '482913' }) code!: string;
+  @ApiProperty({
+    description:
+      '5 saisies erronées : créer un nouveau code (renew-start-code)',
+  })
+  locked!: boolean;
+}
+
 export class QuoteDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) service_request_id!: string;
@@ -241,6 +250,13 @@ export class QuoteDto {
   @ApiProperty({ type: QuoteTechnicianDto }) technician!: QuoteTechnicianDto;
   @ApiProperty({ type: QuoteVersionDto, description: 'Version en vigueur' })
   version!: QuoteVersionDto;
+  @ApiProperty({
+    type: QuoteStartCodeDto,
+    nullable: true,
+    description:
+      'Restaurateur seulement, devis planifié et intervention non démarrée : code à donner au technicien pour démarrer',
+  })
+  start_code!: QuoteStartCodeDto | null;
   @ApiProperty({
     format: 'date-time',
     description: 'Fin du délai de choix du restaurateur',
@@ -271,7 +287,7 @@ export class QuoteDto {
     type: [String],
     example: ['accept', 'schedule', 'refuse'],
     description:
-      'Restaurateur : accept, schedule, refuse, choose_slot, reopen ; technicien : revise',
+      'Restaurateur : accept, schedule, refuse, choose_slot, reopen, renew_start_code ; technicien : revise',
   })
   allowed_actions!: string[];
   @ApiProperty({ format: 'date-time' }) created_at!: string;
