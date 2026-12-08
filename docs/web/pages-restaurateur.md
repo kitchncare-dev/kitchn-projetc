@@ -169,13 +169,13 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 | Ajouter un établissement | permission `establishment.create` | lien | `/etablissements/nouveau` |
 
 ### R21 `/etablissements/nouveau` et `/etablissements/{id}` : création et fiche (F04, F08)
-- **Statut** : faite, sauf « Gérer les accès » (`apps/web/app/(restaurateur)/etablissements/`, actions `lib/customer/establishment-actions.ts`).
+- **Statut** : faite (`apps/web/app/(restaurateur)/etablissements/`, actions `lib/customer/establishment-actions.ts`).
   - **Formulaire commun** (création et fiche) : nom ; adresse (numéro et rue, complément, code postal, ville) ; sur place (contact, téléphone, consignes d'accès : « Visibles par le technicien une fois la demande acceptée. »). Refus de l'API sous les champs (adresse introuvable…). Création : `/etablissements/{id}` ensuite. Sans `establishment.update`, ou établissement archivé : champs en lecture seule, sans bouton.
   - **Bibliothèques** : liste (lien vers les équipements de la bibliothèque, R10 filtrée), « Renommer » en ligne, « Ajouter une bibliothèque » (clé `Idempotency-Key`) ; permission `library.manage`.
   - **Archiver l'établissement** : confirmation, puis retour à la liste ; message de l'API s'il refuse.
   - **Hors ligne** : **écart** à l'ADR 0013, tout se fait en ligne (l'adresse est localisée par l'API à chaque enregistrement) ; boutons inactifs et « Connexion nécessaire pour … ».
-  - **Non fait : « Gérer les accès »**. L'API n'a que `PUT /v1/establishments/{id}/members` (liste complète des membres qui remplace l'ancienne) et aucune lecture des accès actuels : sans elle, la page ne peut pas afficher qui a accès, et un enregistrement risquerait de retirer des accès. Il manque une route de lecture (par exemple `GET /v1/establishments/{id}/members`, permission `organization.manage_members`).
-- **Données** : `GET /v1/establishments/{id}`, `GET /v1/establishments/{id}/libraries`, `GET /v1/organizations/{org}/members` (pour les accès).
+  - **Accès** (avec `organization.manage_members`, établissement non archivé) : une case par membre (nom, rôle), cochée s'il a accès ; « Enregistrer les accès » envoie la liste complète (2026-12-08). Un membre avec `establishment.access_all` voit l'établissement même sans case cochée.
+- **Données** : `GET /v1/establishments/{id}`, `GET /v1/establishments/{id}/libraries`, `GET /v1/organizations/{org}/members` et `GET /v1/establishments/{id}/members` (pour les accès).
 - **Champs** : nom, adresse, contact sur place, téléphone, consignes d'accès (montrées au technicien après acceptation).
 
 | Bouton | Affiché si | Action | Ensuite |

@@ -3,17 +3,19 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { toInput } from "@/lib/customer/establishments";
-import { fetchEstablishment, fetchEstablishmentLibraries } from "@/lib/customer/establishments-server";
+import { fetchEstablishment, fetchEstablishmentAccess, fetchEstablishmentLibraries } from "@/lib/customer/establishments-server";
+import { fetchMembers } from "@/lib/customer/organization-server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
 import { BackLink } from "../back-link";
 import { EstablishmentForm } from "../establishment-form";
+import { AccessSection } from "./access-section";
 import { ArchiveEstablishment } from "./archive-establishment";
 import { LibrariesSection } from "./libraries-section";
 
 // R21 : fiche d'un établissement (F04, F08) : informations (modifiables avec `establishment.update`),
-// bibliothèques, archivage. Les accès des membres ne sont pas encore gérés ici (voir la fiche de la page).
+// bibliothèques, accès des membres (avec `organization.manage_members`), archivage.
 
 export const metadata: Metadata = { title: "Établissement" };
 
@@ -22,9 +24,12 @@ async function EstablishmentView({ params }: { params: Promise<{ id: string }> }
   const organization = session ? customerOrganization(session) : undefined;
   if (!session || !organization) return null; // le layout a déjà redirigé
   const { id } = await params;
-  const [establishment, libraries] = await Promise.all([
+  const manageAccess = organization.permissions.includes("organization.manage_members");
+  const [establishment, libraries, access, members] = await Promise.all([
     fetchEstablishment(session.accessToken, id),
     fetchEstablishmentLibraries(session.accessToken, id),
+    manageAccess ? fetchEstablishmentAccess(session.accessToken, id) : Promise.resolve(undefined),
+    manageAccess ? fetchMembers(session.accessToken, organization.id) : Promise.resolve(undefined),
   ]);
   if (establishment === null) return null; // session perdue
   if (establishment === undefined) notFound();
@@ -48,6 +53,14 @@ async function EstablishmentView({ params }: { params: Promise<{ id: string }> }
           canManage={organization.permissions.includes("library.manage") && !archived}
         />
       </section>
+      {access && members && !archived ? (
+        <section aria-labelledby="access-title" className="flex flex-col gap-4">
+          <h2 id="access-title" className="text-xl font-semibold">
+            Accès
+          </h2>
+          <AccessSection key={access.user_ids.join()} establishmentId={establishment.id} members={members.items} granted={access.user_ids} />
+        </section>
+      ) : null}
       {canUpdate ? <ArchiveEstablishment establishmentId={establishment.id} /> : null}
     </div>
   );
