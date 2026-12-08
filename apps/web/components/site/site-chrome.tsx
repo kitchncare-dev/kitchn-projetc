@@ -36,7 +36,7 @@ export function SiteHeader({ showLogin = true }: { showLogin?: boolean }) {
       >
         Aller au contenu
       </a>
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:px-8">
         <Wordmark />
         {showLogin ? (
           <Link
@@ -57,7 +57,7 @@ export function SiteHeader({ showLogin = true }: { showLogin?: boolean }) {
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <p>
           Kitchn, la maintenance des équipements de cuisine professionnelle.
         </p>

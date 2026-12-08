@@ -9,9 +9,11 @@ import { cn } from "@/lib/utils";
 // Questions fréquentes en fil de conversation : la question à gauche, la réponse de Kitchn à droite.
 // Couleurs, rayons et tailles viennent du thème (kitchn-design) ; mouvement coupé si l'utilisateur le demande.
 
-const SEND: Transition = { type: "spring", visualDuration: 0.42, bounce: 0.28 };
-const SHIFT: Transition = { type: "spring", visualDuration: 0.4, bounce: 0.1 };
-const LEAVE: Transition = { duration: 0.16, ease: [0.4, 0, 1, 1] };
+// Une seule courbe, sans rebond : fondu court et montée de quelques pixels.
+const EASE = [0.16, 1, 0.3, 1] as const;
+const SEND: Transition = { duration: 0.24, ease: EASE };
+const SHIFT: Transition = { duration: 0.24, ease: EASE };
+const LEAVE: Transition = { duration: 0.12, ease: EASE };
 const INSTANT: Transition = { duration: 0 };
 
 const QUESTION = '[data-slot="faq-question"]';
@@ -54,10 +56,9 @@ function Question({ item, ids, open, openId, reduced, onToggle }: BubbleProps & 
       layout="position"
       layoutDependency={openId}
       transition={reduced ? INSTANT : SHIFT}
-      whileTap={reduced ? undefined : { scale: 0.97 }}
       className={cn(
-        "mr-8 min-h-11 cursor-pointer self-start sm:mr-16 rounded-2xl rounded-bl-sm px-4 py-2.5 text-left transition-colors duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        open ? "border border-border bg-card shadow-sm" : "border border-transparent bg-muted hover:bg-accent",
+        "mr-8 min-h-11 cursor-pointer self-start sm:mr-16 rounded-xl rounded-bl-sm px-4 py-2.5 text-left transition-colors duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        open ? "border border-border bg-card" : "border border-transparent bg-muted hover:bg-accent",
       )}
     >
       {item.question}
@@ -74,9 +75,9 @@ function Answer({ item, ids, open, openId, reduced, avatar }: BubbleProps & { av
           data-slot="faq-answer"
           layout="position"
           layoutDependency={openId}
-          initial={{ opacity: 0, scale: 0.6, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.9, transition: reduced ? INSTANT : LEAVE }}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: reduced ? INSTANT : LEAVE }}
           transition={reduced ? INSTANT : SEND}
           style={{ originX: 1, originY: 1 }}
           className="ml-8 flex items-end justify-end gap-2 sm:ml-16"
@@ -85,7 +86,7 @@ function Answer({ item, ids, open, openId, reduced, avatar }: BubbleProps & { av
             id={ids.answer}
             role="region"
             aria-labelledby={ids.question}
-            className="rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground"
+            className="rounded-xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground"
           >
             {item.answer}
           </div>
