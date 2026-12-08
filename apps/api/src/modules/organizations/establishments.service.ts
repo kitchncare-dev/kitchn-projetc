@@ -197,6 +197,16 @@ export class EstablishmentsService {
     return this.get(id);
   }
 
+  /** Membres à qui l'établissement est attribué (attribution active ; retirer un membre retire ses attributions). */
+  async listMembers(id: string): Promise<string[]> {
+    const rows = await this.prisma.client.establishmentMembership.findMany({
+      where: { establishmentId: id, revokedAt: null },
+      select: { userId: true },
+      orderBy: { userId: 'asc' },
+    });
+    return rows.map((row) => row.userId);
+  }
+
   /** Définit les membres ayant accès à l'établissement (ils doivent être membres actifs de l'organisation). */
   async setMembers(
     access: OrganizationAccess,
