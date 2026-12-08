@@ -69,7 +69,7 @@ export function PasswordForm() {
       />
       <p className="text-sm text-muted-foreground">Vos autres appareils seront déconnectés.</p>
       <ActionNotes offline={offline} what="changer le mot de passe" message={message} />
-      <Button type="submit" size="touch" variant="outline" className="w-full sm:w-auto sm:self-start" isDisabled={busy}>
+      <Button type="submit" size="touch" variant="outline" className="w-full sm:w-auto sm:self-start" isDisabled={busy} isPending={pending}>
         {pending ? "Changement…" : "Changer le mot de passe"}
       </Button>
     </form>

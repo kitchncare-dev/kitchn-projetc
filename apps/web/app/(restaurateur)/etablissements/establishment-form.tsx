@@ -114,7 +114,7 @@ export function EstablishmentForm({
       {readOnly ? null : (
         <div className="flex flex-col gap-3">
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={pending || offline}>
+          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={pending || offline} isPending={pending}>
             {pending ? "Enregistrement…" : creating ? "Créer" : "Enregistrer"}
           </Button>
         </div>

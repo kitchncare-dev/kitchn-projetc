@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
+import { cardClass } from "@/components/ui/card-list";
 import { TextField } from "@/components/ui/field";
 import { declareHistoryEntry, withdrawHistoryEntry } from "@/lib/customer/equipment-detail-actions";
 import { HISTORY_KINDS, HISTORY_KIND_LABEL, type HistoryEntry } from "@/lib/customer/equipment-detail";
@@ -71,7 +72,7 @@ export function HistorySection({
               type="date"
               value={occurredOn}
               onChange={(event) => { key.current = null; setOccurredOn(event.target.value); }}
-              className="block h-12 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+              className="block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
             />
           </div>
           <TextField
@@ -84,7 +85,7 @@ export function HistorySection({
           />
           <ActionNotes offline={offline} what="compléter l'historique" message={message} />
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button size="touch" isDisabled={busy || !kind || !description.trim()} onPress={declare}>
+            <Button size="touch" isDisabled={busy || !kind || !description.trim()} onPress={declare} isPending={pending}>
               {pending ? "Envoi…" : "Ajouter"}
             </Button>
             <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setDeclaring(false)}>
@@ -97,11 +98,11 @@ export function HistorySection({
       {entries.length === 0 ? (
         <p className="text-muted-foreground">Aucune panne ni réparation enregistrée.</p>
       ) : (
-        <ol className="divide-y divide-border border-y border-border">
+        <ol className="flex flex-col gap-3">
           {entries.map((entry) => {
             const withdrawn = entry.withdrawn_at !== null;
             return (
-              <li key={entry.id} className="flex flex-col gap-2 py-3">
+              <li key={entry.id} className={cn(cardClass, "flex flex-col gap-2", withdrawn && "border-dashed bg-transparent")}>
                 <div className={cn("min-w-0", withdrawn && "text-muted-foreground line-through")}>
                   <p className="font-medium">
                     {HISTORY_KIND_LABEL[entry.kind]}
@@ -130,7 +131,7 @@ export function HistorySection({
                         size="touch"
                         isDisabled={busy || !reason.trim()}
                         onPress={() => run(() => withdrawHistoryEntry(equipmentId, entry.id, reason), "Entrée retirée", () => setWithdrawing(null))}
-                      >
+                       isPending={pending}>
                         {pending ? "Envoi…" : "Retirer"}
                       </Button>
                       <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setWithdrawing(null)}>

@@ -44,7 +44,7 @@ export function StartCode({
           className="self-start"
           isDisabled={busy}
           onPress={() => run(() => renewStartCode(quoteId), "Nouveau code créé")}
-        >
+         isPending={pending}>
           {pending ? "Création…" : "Nouveau code"}
         </Button>
       ) : null}

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { AdminBackLink } from "@/components/admin/back-link";
 import { FilterLinks, Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/field";
+import { SearchField } from "@/components/ui/search-field";
 import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABEL, STATUS_FILTER_LABEL } from "@/lib/admin/accounts";
 import { PAGE_SIZE, fetchUsers } from "@/lib/admin/accounts-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
@@ -49,10 +49,10 @@ async function UsersView({ searchParams }: { searchParams: PageProps<"/admin/uti
         }))}
       />
 
-      <form action="/admin/utilisateurs" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <form action="/admin/utilisateurs" className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {statut ? <input type="hidden" name="statut" value={statut} /> : null}
         <div className="flex-1">
-          <TextField label="Rechercher" name="q" defaultValue={q} maxLength={100} description="Adresse e-mail, prénom ou nom." />
+          <SearchField label="Rechercher" name="q" defaultValue={q} maxLength={100} placeholder="Adresse e-mail, prénom ou nom" />
         </div>
         <Button type="submit" variant="outline" size="touch">
           Rechercher

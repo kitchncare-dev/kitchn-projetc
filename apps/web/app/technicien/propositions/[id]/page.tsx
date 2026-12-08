@@ -16,6 +16,7 @@ import { fetchOffer } from "@/lib/technician/offers-server";
 import { cn } from "@/lib/utils";
 
 import { OfferResponse } from "./offer-response";
+import { Panel } from "@/components/ui/panel";
 
 // T11 : détail d'une proposition (ville seulement ; adresse et contact après acceptation, règle de l'API).
 
@@ -59,12 +60,9 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         ))}
       </dl>
 
-      <section aria-labelledby="problem-title" className="flex flex-col gap-2">
-        <h2 id="problem-title" className="text-xl font-semibold">
-          Panne décrite par le client
-        </h2>
+      <Panel id="problem-title" title="Panne décrite par le client">
         <p className="whitespace-pre-line">{offer.description}</p>
-      </section>
+      </Panel>
 
       <section aria-labelledby="equipment-title" className="flex flex-col gap-2">
         <h2 id="equipment-title" className="sr-only">

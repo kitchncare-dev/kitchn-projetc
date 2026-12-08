@@ -26,7 +26,7 @@ async function RolesView() {
   const describe = new Map(catalog.map((permission) => [permission.code, permission.description ?? permission.code]));
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       {ROLE_SCOPES.map((scope) => {
         const list = roles.filter((role) => role.scope === scope);
         if (list.length === 0) return null;

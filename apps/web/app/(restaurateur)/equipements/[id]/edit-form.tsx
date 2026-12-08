@@ -42,7 +42,7 @@ export function EditEquipment({ equipmentId, version, initial }: { equipmentId: 
       <TextField label="Description" optional multiline maxLength={2000} inputClassName="min-h-24" {...field("description")} />
       <ActionNotes offline={offline} what="enregistrer" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy}>
+        <Button type="submit" size="touch" isDisabled={busy} isPending={pending}>
           {pending ? "Enregistrement…" : "Enregistrer"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>

@@ -110,7 +110,7 @@ export function MemberRow({
             <div className="flex flex-col gap-2">
               <p className="font-medium">Retirer {name} de l&apos;organisation ?</p>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Button variant="destructive" size="touch" isDisabled={busy} onPress={() => run(() => revokeMember(member.user_id), "Membre retiré")}>
+                <Button variant="destructive" size="touch" isDisabled={busy} onPress={() => run(() => revokeMember(member.user_id), "Membre retiré")} isPending={pending}>
                   {pending ? "Envoi…" : "Retirer"}
                 </Button>
                 <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirmRevoke(false)}>

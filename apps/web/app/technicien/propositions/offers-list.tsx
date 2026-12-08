@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, TrendingUp } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
+import { StatusPill } from "@/components/ui/status-pill";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
@@ -77,7 +79,7 @@ export function OffersList({
       ) : null}
 
       {items.length === 0 ? (
-        <div className="border-y border-border py-8">
+        <div className={cn(cardClass, "py-8 sm:p-8")}>
           <h2 className="text-xl font-semibold">{empty.title}</h2>
           <p className="mt-2 max-w-prose text-muted-foreground">{empty.text}</p>
           {status === "PENDING" ? (
@@ -96,11 +98,11 @@ export function OffersList({
             {total} proposition{total > 1 ? "s" : ""}
             {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
           </p>
-          <ul className="divide-y divide-border border-y border-border">
+          <CardList>
             {items.map((offer) => (
               <OfferRow key={offer.id} offer={offer} />
             ))}
-          </ul>
+          </CardList>
         </>
       )}
 
@@ -128,37 +130,32 @@ function OfferRow({ offer }: { offer: Offer }) {
   const urgent = offer.urgency === "URGENT" && offer.status === "PENDING";
   return (
     <li>
-      <Link
-        href={`/technicien/propositions/${encodeURIComponent(offer.id)}`}
-        className="flex items-center gap-3 rounded-md py-4 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2"
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-          <div className="min-w-0">
-            <p className="font-medium">{equipmentName(offer.equipment)}</p>
-            <p className="text-sm text-muted-foreground">
-              {offer.place.city}
-              {offer.distance_km !== null ? ` · ${Math.round(offer.distance_km)} km` : ""}
-            </p>
+      <CardLink href={`/technicien/propositions/${encodeURIComponent(offer.id)}`}>
+        <StatusPill tone={urgent ? "action" : "neutral"}>{urgencyText(offer.urgency, offer.scheduled_for)}</StatusPill>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <CardTitle>{equipmentName(offer.equipment)}</CardTitle>
+            <span className="shrink-0 font-heading text-lg font-semibold tabular-nums">
+              {formatCents(offer.travel_fee_cents, offer.currency)}
+            </span>
           </div>
-          <div className="flex flex-col gap-1 sm:items-end sm:text-right">
-            <p className={cn("text-sm font-medium", urgent && "text-primary")}>
-              {urgencyText(offer.urgency, offer.scheduled_for)} · {formatCents(offer.travel_fee_cents, offer.currency)}
-            </p>
-            {offer.price_increased ? (
-              <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                <TrendingUp aria-hidden="true" className="size-4" />
-                Frais de déplacement augmentés
-              </p>
-            ) : null}
-            {offer.status !== "PENDING" ? (
-              <p className="text-sm text-muted-foreground">{OFFER_STATUS_LABEL[offer.status]}</p>
-            ) : (
-              <p className="text-sm text-muted-foreground">Reçue le {dateTimeFormat.format(new Date(offer.offered_at))}</p>
-            )}
-          </div>
+          <CardMeta>
+            {offer.place.city}
+            {offer.distance_km !== null ? ` · ${Math.round(offer.distance_km)} km` : ""}
+          </CardMeta>
         </div>
-        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-      </Link>
+        {offer.price_increased ? (
+          <CardMeta className="flex items-center gap-2">
+            <TrendingUp aria-hidden="true" className="size-4 shrink-0" />
+            Frais de déplacement augmentés
+          </CardMeta>
+        ) : null}
+        <CardMeta className="tabular-nums">
+          {offer.status !== "PENDING"
+            ? OFFER_STATUS_LABEL[offer.status]
+            : `Reçue le ${dateTimeFormat.format(new Date(offer.offered_at))}`}
+        </CardMeta>
+      </CardLink>
     </li>
   );
 }

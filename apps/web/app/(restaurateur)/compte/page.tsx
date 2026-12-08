@@ -11,6 +11,7 @@ import { LogoutAll } from "./logout-all";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 import { SessionRow } from "./session-row";
+import { Panel } from "@/components/ui/panel";
 
 // P12 : mon compte (docs/web/pages-communes.md, F02) : profil, adresse e-mail, mot de passe, appareils
 // connectés, déconnexion. Ouverte depuis le menu du profil. En ligne seulement : actions de sécurité du compte.
@@ -19,12 +20,9 @@ export const metadata: Metadata = { title: "Mon compte" };
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4">
-      <h2 id={id} className="text-xl font-semibold">
-        {title}
-      </h2>
+    <Panel id={id} title={title}>
       {children}
-    </section>
+    </Panel>
   );
 }
 
@@ -41,7 +39,7 @@ async function AccountView() {
   );
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <Section id="profile-title" title="Profil">
         <ProfileForm
           initial={{ first_name: profile.first_name, last_name: profile.last_name, phone: profile.phone ?? "" }}

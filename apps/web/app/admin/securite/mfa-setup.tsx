@@ -89,7 +89,7 @@ export function MfaSetup() {
         </a>
         <TextField label="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" maxLength={7} isRequired value={code} onChange={setCode} />
         <ActionNotes offline={offline} what="activer le second facteur" message={message} />
-        <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy || code.replace(/\s/g, "").length !== 6}>
+        <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy || code.replace(/\s/g, "").length !== 6} isPending={pending}>
           {pending ? "Vérification…" : "Valider"}
         </Button>
       </form>
@@ -99,7 +99,7 @@ export function MfaSetup() {
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground">Obligatoire pour l&apos;administration. Il faut une application d&apos;authentification sur votre téléphone.</p>
       <ActionNotes offline={offline} what="activer le second facteur" message={message} />
-      <Button size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy} onPress={start}>
+      <Button size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy} onPress={start} isPending={pending}>
         {pending ? "Préparation…" : "Activer"}
       </Button>
     </div>

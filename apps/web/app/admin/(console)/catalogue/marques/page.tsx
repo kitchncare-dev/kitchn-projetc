@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AdminBackLink } from "@/components/admin/back-link";
 import { FilterLinks, Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/field";
+import { SearchField } from "@/components/ui/search-field";
 import { CATALOG_PAGE_SIZE, fetchAllTypes, fetchBrands } from "@/lib/admin/catalog-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { THERMAL_LABEL } from "@/lib/customer/equipment";
@@ -53,10 +53,10 @@ async function BrandsView({ searchParams }: { searchParams: PageProps<"/admin/ca
           { label: "Désactivées", value: "inactives" },
         ].map((option) => ({ label: option.label, href: href({ ...filter, etat: option.value }), current: option.value === filter.etat }))}
       />
-      <form action="/admin/catalogue/marques" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <form action="/admin/catalogue/marques" className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {filter.etat ? <input type="hidden" name="etat" value={filter.etat} /> : null}
         <div className="flex-1">
-          <TextField label="Rechercher une marque" name="q" defaultValue={filter.q} maxLength={100} />
+          <SearchField label="Rechercher une marque" name="q" defaultValue={filter.q} maxLength={100} placeholder="Rechercher une marque" />
         </div>
         <Button type="submit" variant="outline" size="touch">
           Rechercher

@@ -1,11 +1,23 @@
 "use client";
 
 import { useId } from "react";
+import { ChevronDown } from "lucide-react";
 
 // Liste déroulante native (meilleure sur téléphone), au style des champs du thème, avec libellé et erreur.
 
+// Pilule comme les champs d'une ligne ; flèche dessinée par-dessus (`SelectChevron`), la native est masquée.
 export const selectClass =
-  "block h-12 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive";
+  "block h-12 w-full min-w-0 cursor-pointer appearance-none rounded-full border border-input bg-card pr-12 pl-5 text-base text-foreground outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive";
+
+/** Flèche d'une liste déroulante en pilule : à placer dans un parent `relative` avec le `select`. */
+export function SelectChevron() {
+  return (
+    <ChevronDown
+      aria-hidden="true"
+      className="pointer-events-none absolute top-1/2 right-5 size-4 -translate-y-1/2 text-muted-foreground"
+    />
+  );
+}
 
 export function SelectField({
   label,
@@ -30,6 +42,7 @@ export function SelectField({
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
+      <div className="relative">
       <select
         id={id}
         value={value}
@@ -46,6 +59,8 @@ export function SelectField({
           </option>
         ))}
       </select>
+      <SelectChevron />
+      </div>
       {error ? (
         <p id={`${id}-error`} className="text-sm text-destructive">
           {error}

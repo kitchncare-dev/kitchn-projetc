@@ -58,7 +58,7 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
       <Failure message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
         {canSubmit ? (
-          <Button size="touch" isDisabled={busy} onPress={submit}>
+          <Button size="touch" isDisabled={busy} onPress={submit} isPending={pending}>
             {pending ? "Envoi…" : "Envoyer"}
           </Button>
         ) : null}
@@ -104,7 +104,7 @@ export function PriceIncreaseDecision({
       <OfflineNote offline={offline} what="répondre" />
       <Failure message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button size="touch" isDisabled={busy} onPress={() => run(() => acceptPriceIncrease(requestId), "Nouveaux frais acceptés")}>
+        <Button size="touch" isDisabled={busy} onPress={() => run(() => acceptPriceIncrease(requestId), "Nouveaux frais acceptés")} isPending={pending}>
           {pending ? "Envoi…" : newFee !== null ? `Accepter ${formatCents(newFee, currency)}` : "Accepter"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={busy} onPress={() => run(() => declinePriceIncrease(requestId), "Prix actuel conservé")}>
@@ -139,7 +139,7 @@ export function CancelRequest({ requestId }: { requestId: string }) {
           size="touch"
           isDisabled={busy}
           onPress={() => run(() => cancelRequest(requestId, reason), "Demande annulée", () => setConfirming(false))}
-        >
+         isPending={pending}>
           {pending ? "Annulation…" : "Annuler la demande"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>

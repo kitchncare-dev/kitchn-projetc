@@ -76,7 +76,7 @@ export function OfferResponse({ offerId, canAccept, canDecline }: { offerId: str
           <p className="font-medium">Décliner cette proposition ?</p>
           <p className="text-sm text-muted-foreground">Elle ne vous sera plus proposée.</p>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="destructive" size="touch" isDisabled={pending || offline} onPress={decline}>
+            <Button variant="destructive" size="touch" isDisabled={pending || offline} onPress={decline} isPending={pending}>
               {pending ? "Envoi…" : "Décliner"}
             </Button>
             <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirmDecline(false)}>
@@ -87,7 +87,7 @@ export function OfferResponse({ offerId, canAccept, canDecline }: { offerId: str
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row">
           {canAccept ? (
-            <Button size="touch" className="sm:min-w-48" isDisabled={pending || offline} onPress={accept}>
+            <Button size="touch" className="sm:min-w-48" isDisabled={pending || offline} onPress={accept} isPending={pending}>
               {pending ? "Acceptation…" : "Accepter la demande"}
             </Button>
           ) : null}

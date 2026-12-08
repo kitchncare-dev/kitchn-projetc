@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api/server";
 import { WEEKDAYS } from "@/lib/technician/coverage";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 import { cn } from "@/lib/utils";
+import { Panel } from "@/components/ui/panel";
 
 // Profil du technicien : point d'entrée du dossier (T02), des compétences (T03), de la zone (T04) et des
 // disponibilités (T05). Dit d'abord ce qu'il manque pour recevoir des demandes (conditions de l'API).
@@ -75,11 +76,8 @@ async function Profile() {
     .map((day) => WEEKDAYS[day - 1].slice(0, 3).toLocaleLowerCase("fr"));
 
   return (
-    <div className="flex flex-col gap-10">
-      <section aria-labelledby="readiness-title" className="flex flex-col gap-3">
-        <h2 id="readiness-title" className="text-xl font-semibold">
-          {readiness.receives_requests ? "Vous recevez des demandes" : "Pour recevoir des demandes"}
-        </h2>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <Panel id="readiness-title" title={readiness.receives_requests ? "Vous recevez des demandes" : "Pour recevoir des demandes"}>
         {readiness.receives_requests ? (
           <p className="text-muted-foreground">
             Les demandes de votre zone, pour vos compétences, vous sont proposées pendant vos horaires.
@@ -101,12 +99,9 @@ async function Profile() {
             ))}
           </ul>
         )}
-      </section>
+      </Panel>
 
-      <section aria-labelledby="activity-title" className="flex flex-col gap-2">
-        <h2 id="activity-title" className="text-xl font-semibold">
-          Mon activité
-        </h2>
+      <Panel id="activity-title" title="Mon activité">
         <ul className="divide-y divide-border border-y border-border">
           <Row
             href="/technicien/dossier"
@@ -158,7 +153,7 @@ async function Profile() {
             todo={!readiness.is_available}
           />
         </ul>
-      </section>
+      </Panel>
     </div>
   );
 }

@@ -75,7 +75,7 @@ export function RoleEditor({ roleId, roleName, current, catalog }: { roleId: str
       })}
       <ActionNotes offline={offline} what="enregistrer" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !changed}>
+        <Button type="submit" size="touch" isDisabled={busy || !changed} isPending={pending}>
           {pending ? "Enregistrement…" : "Enregistrer"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={close}>

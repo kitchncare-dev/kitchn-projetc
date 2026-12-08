@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { ImageIcon, Plus, X } from "lucide-react";
+import { Camera, ImageIcon, LoaderCircle, Plus, X } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
+import { choiceCardClass } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { PHOTO_KIND_LABEL, type Intervention, type PhotoKind, type ReportInput } from "@/lib/intervention";
@@ -55,7 +56,7 @@ export function StartIntervention({ assignmentId, needsCode }: { assignmentId: s
         />
       ) : null}
       <ActionNotes offline={offline} what="démarrer" message={message} />
-      <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={busy}>
+      <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={busy} isPending={pending}>
         {pending ? "Démarrage…" : "Démarrer l'intervention"}
       </Button>
     </form>
@@ -180,7 +181,7 @@ export function InterventionWork({
       <InterventionPhotos assignmentId={assignmentId} intervention={intervention} />
 
       <form onSubmit={save} className="flex flex-col gap-6" noValidate>
-        <h3 className="font-semibold">Compte rendu</h3>
+        <h3 className="text-lg font-semibold">Compte rendu</h3>
         <TextField
           multiline
           label="Travaux faits"
@@ -191,13 +192,13 @@ export function InterventionWork({
           errorMessage={errors.work_done ?? action.fields.work_done}
         />
 
-        <fieldset className="flex flex-col gap-1" aria-describedby={errors.back_in_service ? "service-error" : undefined}>
+        <fieldset className="flex flex-col gap-2" aria-describedby={errors.back_in_service ? "service-error" : undefined}>
           <legend className="mb-2 font-medium">L&apos;équipement fonctionne-t-il ?</legend>
           {[
             { value: true, label: "Oui, remis en service" },
             { value: false, label: "Non, pas encore" },
           ].map((option) => (
-            <label key={option.label} className="flex min-h-11 cursor-pointer items-center gap-3">
+            <label key={option.label} className={choiceCardClass(backInService === option.value)}>
               <input
                 type="radio"
                 name="back-in-service"
@@ -290,7 +291,7 @@ export function InterventionWork({
               La demande est clôturée et le client reçoit le compte rendu. Il ne sera plus modifiable.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button size="touch" isDisabled={busy} onPress={complete}>
+              <Button size="touch" isDisabled={busy} onPress={complete} isPending={pending}>
                 {pending ? "Envoi…" : "Confirmer la fin"}
               </Button>
               <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
@@ -310,7 +311,7 @@ export function InterventionWork({
               Terminer l&apos;intervention
             </Button>
             {can("save_report") ? (
-              <Button type="submit" variant="outline" size="touch" isDisabled={busy || !dirty}>
+              <Button type="submit" variant="outline" size="touch" isDisabled={busy || !dirty} isPending={pending}>
                 {pending ? "Enregistrement…" : dirty ? "Enregistrer" : "Enregistré"}
               </Button>
             ) : null}
@@ -323,7 +324,8 @@ export function InterventionWork({
 
 /** Photos avant / après : ajout (une à la fois, 10 Mo au plus) et retrait tant que l'intervention n'est pas finie. */
 function InterventionPhotos({ assignmentId, intervention }: { assignmentId: string; intervention: Intervention }) {
-  const { run, offline, message, busy } = useOnlineAction();
+  const { run, offline, message, busy, pending } = useOnlineAction();
+  const [uploading, setUploading] = useState<{ kind: PhotoKind; name: string } | null>(null);
   const inputs = { BEFORE: useRef<HTMLInputElement>(null), AFTER: useRef<HTMLInputElement>(null) };
   const canAdd = intervention.allowed_actions.includes("add_photo");
   const canRemove = intervention.allowed_actions.includes("remove_photo");
@@ -334,6 +336,7 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
     const data = new FormData();
     data.set("file", file);
     const key = crypto.randomUUID();
+    setUploading({ kind, name: file.name });
     run(() => addInterventionPhoto(assignmentId, kind, data, key), "Photo ajoutée", () => {
       const input = inputs[kind].current;
       if (input) input.value = "";
@@ -347,15 +350,18 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
         const title = `Photos ${PHOTO_KIND_LABEL[kind].toLowerCase()}`;
         return (
           <div key={kind} className="flex flex-col gap-2">
-            <h3 className="font-semibold">{title}</h3>
-            {photos.length === 0 ? (
+            <h3 className="text-lg font-semibold">{title}</h3>
+            {photos.length === 0 && !(pending && uploading?.kind === kind) ? (
               <p className="text-sm text-muted-foreground">
                 {kind === "BEFORE" ? "L'état trouvé en arrivant." : "Le travail terminé."}
               </p>
             ) : (
               <ul className="flex flex-col divide-y divide-border border-y border-border">
                 {photos.map((photo) => (
-                  <li key={photo.id} className="flex items-center justify-between gap-2">
+                  <li
+                    key={photo.id}
+                    className="flex items-center justify-between gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-2"
+                  >
                     <a
                       href={href(photo.id)}
                       target="_blank"
@@ -380,6 +386,12 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
                     ) : null}
                   </li>
                 ))}
+                {pending && uploading?.kind === kind ? (
+                  <li role="status" className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+                    <LoaderCircle aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
+                    <span className="truncate">Envoi de {uploading.name}…</span>
+                  </li>
+                ) : null}
               </ul>
             )}
             {canAdd ? (
@@ -402,8 +414,10 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
                   size="touch"
                   className="self-start"
                   isDisabled={busy}
+                  isPending={pending && uploading?.kind === kind}
                   onPress={() => inputs[kind].current?.click()}
                 >
+                  {pending && uploading?.kind === kind ? null : <Camera aria-hidden="true" data-icon="inline-start" />}
                   Ajouter une photo {PHOTO_KIND_LABEL[kind].toLowerCase()}
                 </Button>
               </>
@@ -441,7 +455,7 @@ export function CloseWithReport({ assignmentId }: { assignmentId: string }) {
             La demande est terminée et le client garde votre rapport de diagnostic.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button size="touch" isDisabled={busy} onPress={close}>
+            <Button size="touch" isDisabled={busy} onPress={close} isPending={pending}>
               {pending ? "Envoi…" : "Confirmer la clôture"}
             </Button>
             <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>

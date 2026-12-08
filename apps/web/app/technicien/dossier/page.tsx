@@ -7,6 +7,7 @@ import { getSessionContext } from "@/lib/session/context";
 import type { DocumentType } from "@/lib/technician/dossier-actions";
 
 import { RemoveDocument, SubmitDossier, UploadRow } from "./dossier-client";
+import { Panel } from "@/components/ui/panel";
 
 // T02 : mon dossier (docs/web/pages-technicien.md, F10). Accueil de l'espace technicien tant que les
 // propositions (T10) n'existent pas. Boutons affichés selon `allowed_actions` de l'API, jamais recalculés.
@@ -232,7 +233,7 @@ async function Dossier() {
   const optional = types.filter((type) => !type.is_required);
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <section
         aria-labelledby="etat"
         className="flex flex-col gap-2 border-b border-border pb-8"
@@ -257,25 +258,19 @@ async function Dossier() {
       </section>
 
       {required.length > 0 ? (
-        <section aria-labelledby="pieces-exigees">
-          <h2 id="pieces-exigees" className="text-xl font-semibold">
-            Pièces exigées
-          </h2>
+        <Panel id="pieces-exigees" title="Pièces exigées">
           <ul className="mt-2 divide-y divide-border border-y border-border">
             {required.map(renderType)}
           </ul>
-        </section>
+        </Panel>
       ) : null}
 
       {optional.length > 0 ? (
-        <section aria-labelledby="pieces-facultatives">
-          <h2 id="pieces-facultatives" className="text-xl font-semibold">
-            Pièces facultatives
-          </h2>
+        <Panel id="pieces-facultatives" title="Pièces facultatives">
           <ul className="mt-2 divide-y divide-border border-y border-border">
             {optional.map(renderType)}
           </ul>
-        </section>
+        </Panel>
       ) : null}
 
       {profile.allowed_actions.includes("submit") ? (
@@ -284,10 +279,7 @@ async function Dossier() {
         </div>
       ) : null}
 
-      <section aria-labelledby="entreprise">
-        <h2 id="entreprise" className="text-xl font-semibold">
-          Votre entreprise
-        </h2>
+      <Panel id="entreprise" title="Votre entreprise">
         <dl className="mt-2 divide-y divide-border border-y border-border">
           {[
             ["Raison sociale", organization.legal_name],
@@ -306,7 +298,7 @@ async function Dossier() {
               </div>
             ))}
         </dl>
-      </section>
+      </Panel>
     </div>
   );
 }

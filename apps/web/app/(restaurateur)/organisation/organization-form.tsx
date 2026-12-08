@@ -40,7 +40,7 @@ export function OrganizationForm({ initial, readOnly }: { initial: OrganizationI
       {readOnly ? null : (
         <>
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy}>
+          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </>

@@ -36,7 +36,7 @@ export function RolesPanel({ userId, current, available }: { userId: string; cur
                     variant="destructive"
                     isDisabled={busy}
                     onPress={() => run(() => removeRole(userId, role.id), "Rôle retiré", () => setRemoving(null))}
-                  >
+                   isPending={pending}>
                     {pending ? "Envoi…" : `Retirer : ${platformRoleLabel(role.code)}`}
                   </Button>
                   <Button

@@ -40,7 +40,7 @@ export function InviteForm() {
       <SelectField label="Rôle" value={role} onChange={setRole} options={CUSTOMER_ROLES.map((value) => ({ value, label: roleLabel(value) }))} />
       <ActionNotes offline={offline} what="inviter" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !email.includes("@")}>
+        <Button type="submit" size="touch" isDisabled={busy || !email.includes("@")} isPending={pending}>
           {pending ? "Envoi…" : "Inviter"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>

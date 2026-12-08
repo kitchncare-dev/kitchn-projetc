@@ -6,6 +6,9 @@ import { ChevronLeft, Paperclip, Phone } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Panel } from "@/components/ui/panel";
+import { StatusPill } from "@/components/ui/status-pill";
 import type { Intervention } from "@/lib/intervention";
 import { getTechnicianContext } from "@/lib/technician/context";
 import { missionStep } from "@/lib/technician/mission-step";
@@ -125,10 +128,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   const closable =
     Boolean(diagnosis) && !started && (!quote || quote.status === "REFUSED" || quote.status === "EXPIRED");
   const interventionSection = started ? (
-    <section aria-labelledby="intervention-title" className="flex flex-col gap-3">
-      <h2 id="intervention-title" className="text-xl font-semibold">
-        Intervention
-      </h2>
+    <Panel id="intervention-title" title="Intervention" tone="highlight">
       {started.status === "STARTED" ? (
         <>
           <p className="text-sm text-muted-foreground">
@@ -145,27 +145,24 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
       ) : (
         <InterventionReport intervention={started} photoHref={photoHref(assignment.id)} />
       )}
-    </section>
+    </Panel>
   ) : null;
   const { place } = request;
   const step = missionStep(assignment);
 
   return (
-    <div className="flex flex-col gap-10">
-      <div>
-        <p className="text-xl font-semibold">{equipmentName(request.equipment)}</p>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <div className="flex flex-col gap-2 pb-2">
+        <p className="font-heading text-2xl font-bold tracking-tight text-balance">{equipmentName(request.equipment)}</p>
         <p className="text-sm text-muted-foreground">
           {urgencyText(request.urgency, request.scheduled_for)} · déplacement {formatCents(request.travel_fee_cents, request.currency)}
         </p>
-        <p className="mt-2 text-sm font-medium text-primary">{started ? "Intervention en cours" : step.label}</p>
+        <StatusPill tone={started || step.action ? "action" : "neutral"}>{started ? "Intervention en cours" : step.label}</StatusPill>
       </div>
 
       {interventionSection}
 
-      <section aria-labelledby="place-title" className="flex flex-col gap-3">
-        <h2 id="place-title" className="text-xl font-semibold">
-          Lieu et contact
-        </h2>
+      <Panel id="place-title" title="Lieu et contact">
         <address className="not-italic">
           {place.name ? <span className="block font-medium">{place.name}</span> : null}
           {place.address_line1 ? <span className="block">{place.address_line1}</span> : null}
@@ -183,18 +180,15 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         {place.contact_phone ? (
           <a
             href={`tel:${place.contact_phone.replace(/[^\d+]/g, "")}`}
-            className="inline-flex min-h-11 items-center gap-2 self-start rounded-md border border-input px-4 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className={buttonVariants({ variant: "outline", size: "touch", className: "self-start" })}
           >
             <Phone aria-hidden="true" className="size-4" />
             Appeler {place.contact_name ?? "le contact"}
           </a>
         ) : null}
-      </section>
+      </Panel>
 
-      <section aria-labelledby="travel-title" className="flex flex-col gap-3">
-        <h2 id="travel-title" className="text-xl font-semibold">
-          Trajet et arrivée
-        </h2>
+      <Panel id="travel-title" title="Trajet et arrivée">
         <TravelTracker
           assignmentId={assignment.id}
           initialArrival={assignment.arrival}
@@ -202,12 +196,9 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           canStart={assignment.allowed_actions.includes("start_travel")}
           canSend={assignment.allowed_actions.includes("send_position")}
         />
-      </section>
+      </Panel>
 
-      <section aria-labelledby="problem-title" className="flex flex-col gap-3">
-        <h2 id="problem-title" className="text-xl font-semibold">
-          Panne
-        </h2>
+      <Panel id="problem-title" title="Panne">
         <p className="whitespace-pre-line">{request.description}</p>
         {request.attachments.length > 0 ? (
           <ul className="flex flex-col">
@@ -239,13 +230,10 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         ) : (
           <EquipmentFacts equipment={request.equipment} />
         )}
-      </section>
+      </Panel>
 
       {onSite ? (
-        <section aria-labelledby="diagnosis-title" className="flex flex-col gap-3">
-          <h2 id="diagnosis-title" className="text-xl font-semibold">
-            Rapport rapide
-          </h2>
+        <Panel id="diagnosis-title" title="Rapport rapide">
           {diagnosis ? (
             <div className="flex flex-col gap-1">
               <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause pas encore identifiée"}</p>
@@ -255,14 +243,11 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           ) : (
             <DiagnosisForm assignmentId={assignment.id} />
           )}
-        </section>
+        </Panel>
       ) : null}
 
       {onSite && diagnosis ? (
-        <section aria-labelledby="quote-title" className="flex flex-col gap-3">
-          <h2 id="quote-title" className="text-xl font-semibold">
-            Devis
-          </h2>
+        <Panel id="quote-title" title="Devis">
           {quote ? <QuoteSummary quote={quote} /> : null}
           {!quote ? (
             <QuoteForm assignmentId={assignment.id} revise={false} />
@@ -285,31 +270,25 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
               />
             </div>
           ) : null}
-        </section>
+        </Panel>
       ) : null}
 
       {startable && quote ? (
-        <section aria-labelledby="start-title" className="flex flex-col gap-3">
-          <h2 id="start-title" className="text-xl font-semibold">
-            Intervention
-          </h2>
+        <Panel id="start-title" title="Intervention" tone="highlight">
           <p className="text-sm text-muted-foreground">
             {quote.status === "SCHEDULED" ? "Au créneau prévu, avec le code du client." : "Le client a accepté la réparation immédiate."}
           </p>
           <StartIntervention assignmentId={assignment.id} needsCode={quote.status === "SCHEDULED"} />
-        </section>
+        </Panel>
       ) : null}
 
       {closable ? (
-        <section aria-labelledby="close-title" className="flex flex-col gap-3">
-          <h2 id="close-title" className="text-xl font-semibold">
-            Clôture
-          </h2>
+        <Panel id="close-title" title="Clôture">
           <p className="text-sm text-muted-foreground">
             {quote ? "Le devis n'a pas abouti." : "Pas de réparation à proposer ?"} Clôturez avec votre rapport.
           </p>
           <CloseWithReport assignmentId={assignment.id} />
-        </section>
+        </Panel>
       ) : null}
     </div>
   );
@@ -321,12 +300,9 @@ const photoHref = (assignmentId: string) => (photoId: string) =>
 /** Mission terminée : compte rendu en lecture seule. */
 function CompletedMission({ assignmentId, intervention }: { assignmentId: string; intervention: Intervention }) {
   return (
-    <section aria-labelledby="intervention-title" className="flex flex-col gap-3">
-      <h2 id="intervention-title" className="text-xl font-semibold">
-        Compte rendu
-      </h2>
+    <Panel id="intervention-title" title="Compte rendu">
       <InterventionReport intervention={intervention} photoHref={photoHref(assignmentId)} />
-    </section>
+    </Panel>
   );
 }
 

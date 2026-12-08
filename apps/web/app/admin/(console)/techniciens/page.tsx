@@ -4,8 +4,9 @@ import { Suspense } from "react";
 
 import { AdminBackLink } from "@/components/admin/back-link";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/ui/search-field";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { TextField } from "@/components/ui/field";
+import { chipClass } from "@/components/ui/filter-chips";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import { COMPLIANCE_LABEL, FILTER_LABEL, STRUCTURE_LABEL, VERIFICATION_LABEL, VERIFICATION_STATUSES } from "@/lib/admin/technicians";
@@ -51,7 +52,7 @@ async function TechniciansView({ searchParams }: { searchParams: PageProps<"/adm
                 <Link
                   href={href(value, q)}
                   aria-current={current ? "page" : undefined}
-                  className={buttonVariants({ variant: current ? "default" : "outline", size: "lg", className: "min-h-11 px-3" })}
+                  className={chipClass(current)}
                 >
                   {value === ALL ? "Tous" : FILTER_LABEL[value]}
                 </Link>
@@ -61,10 +62,10 @@ async function TechniciansView({ searchParams }: { searchParams: PageProps<"/adm
         </ul>
       </nav>
 
-      <form action="/admin/techniciens" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <form action="/admin/techniciens" className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {statut !== "SUBMITTED" ? <input type="hidden" name="statut" value={statut} /> : null}
         <div className="flex-1">
-          <TextField label="Rechercher" name="q" defaultValue={q} maxLength={100} description="Raison sociale, SIRET, nom ou adresse e-mail." />
+          <SearchField label="Rechercher" name="q" defaultValue={q} maxLength={100} placeholder="Raison sociale, SIRET, nom ou adresse e-mail" />
         </div>
         <Button type="submit" variant="outline" size="touch">
           Rechercher

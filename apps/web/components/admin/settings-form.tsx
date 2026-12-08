@@ -77,7 +77,7 @@ export function SettingsForm({
       <p className="text-sm text-muted-foreground">{notice}</p>
       <ActionNotes offline={offline} what="enregistrer" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !changed}>
+        <Button type="submit" size="touch" isDisabled={busy || !changed} isPending={pending}>
           {pending ? "Enregistrement…" : "Enregistrer une nouvelle version"}
         </Button>
         {changed ? (
