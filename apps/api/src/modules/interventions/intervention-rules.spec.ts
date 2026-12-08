@@ -3,6 +3,7 @@ import {
   canCloseWithReportOnly,
   MAX_INTERVENTION_PHOTOS,
   parisDay,
+  reminderDue,
   partsSummary,
   readParts,
   technicianActions,
@@ -70,6 +71,23 @@ describe('intervention-rules', () => {
     // 23 h 30 UTC le 31 décembre = 0 h 30 le 1er janvier à Paris
     expect(parisDay(new Date('2026-12-31T23:30:00Z')).toISOString()).toBe(
       '2027-01-01T00:00:00.000Z',
+    );
+  });
+
+  it('relance 3 h après le démarrage, puis 3 h après la précédente (R22)', () => {
+    const start = new Date('2026-12-08T08:00:00Z');
+    expect(reminderDue(start, null, new Date('2026-12-08T10:59:00Z'))).toBe(
+      false,
+    );
+    expect(reminderDue(start, null, new Date('2026-12-08T11:00:00Z'))).toBe(
+      true,
+    );
+    const last = new Date('2026-12-08T11:00:00Z');
+    expect(reminderDue(start, last, new Date('2026-12-08T13:00:00Z'))).toBe(
+      false,
+    );
+    expect(reminderDue(start, last, new Date('2026-12-08T14:00:00Z'))).toBe(
+      true,
     );
   });
 });

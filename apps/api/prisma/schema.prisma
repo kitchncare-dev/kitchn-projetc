@@ -1926,6 +1926,9 @@ model Intervention {
   remark                   String?            @db.VarChar(1000)
   /// Pièces remplacées : [{ label, reference, quantity }] (prix : dans le devis)
   replacedParts            Json               @default("[]") @map("replaced_parts")
+  /// Relances du technicien tant que l'intervention n'est pas terminée (R22 : toutes les 3 h)
+  remindersSent            Int                @default(0) @map("reminders_sent")
+  lastReminderAt           DateTime?          @map("last_reminder_at") @db.Timestamptz(6)
   createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

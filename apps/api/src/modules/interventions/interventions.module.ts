@@ -13,7 +13,8 @@ import { TechnicianInterventionsController } from './technician-interventions.co
 
 /**
  * Intervention, compte rendu et clôture (F16) : démarrage sur un devis accepté ou planifié (code de démarrage),
- * compte rendu, photos, fin sans validation du restaurateur ; clôture avec le seul rapport de diagnostic.
+ * compte rendu, photos, fin sans validation du restaurateur ; clôture avec le seul rapport de diagnostic. La
+ * relance périodique du technicien (InterventionsProcessor, R22) est déclarée par le worker.
  */
 @Module({
   imports: [
@@ -28,5 +29,6 @@ import { TechnicianInterventionsController } from './technician-interventions.co
   ],
   controllers: [TechnicianInterventionsController, InterventionsController],
   providers: [InterventionsService],
+  exports: [InterventionsService],
 })
 export class InterventionsModule {}

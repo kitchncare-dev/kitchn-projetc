@@ -11,6 +11,7 @@ import { PrismaService } from '../src/core/database/prisma.service.js';
 import { AssignmentsService } from '../src/modules/dispatch/assignments.service.js';
 import { Geocoder } from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
+import { InterventionsService } from '../src/modules/interventions/interventions.service.js';
 import { QuotesService } from '../src/modules/quotes/quotes.service.js';
 import { enrollMfa } from './mfa-helper.js';
 
@@ -795,6 +796,19 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       const after = (await clientQuote(ids.requestId)) as Quoted;
       expect(after.start_code).toBeNull();
       expect(after.allowed_actions).not.toContain('renew_start_code');
+    });
+
+    it('relance du technicien toutes les 3 h tant que l’intervention n’est pas terminée (R22)', async () => {
+      const service = app.get(InterventionsService);
+      const in3h = new Date(Date.now() + 3 * 3_600_000 + 60_000);
+      expect(await service.remind(in3h)).toBe(1);
+      // Une seule relance par période, même si le passage revient
+      expect(await service.remind(in3h)).toBe(0);
+      expect(
+        await service.remind(new Date(in3h.getTime() + 3 * 3_600_000)),
+      ).toBe(1);
+      const reminders = await notifications(tech, 'intervention.reminder');
+      expect(reminders).toHaveLength(2);
     });
 
     it('clôture avec le seul rapport : devis refusé ; refusée avec un devis accepté', async () => {

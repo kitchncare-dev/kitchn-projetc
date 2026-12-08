@@ -77,3 +77,17 @@ export function parisDay(now: Date): Date {
   }).format(now);
   return new Date(`${day}T00:00:00.000Z`);
 }
+
+/** R22 : relance du technicien toutes les 3 h tant que l'intervention démarrée n'est pas terminée. */
+export const REMINDER_EVERY_MS = 3 * 3_600_000;
+
+/** Une relance est due 3 h après le démarrage, puis 3 h après la précédente. */
+export function reminderDue(
+  startedAt: Date,
+  lastReminderAt: Date | null,
+  now: Date,
+): boolean {
+  return (
+    now.getTime() - (lastReminderAt ?? startedAt).getTime() >= REMINDER_EVERY_MS
+  );
+}

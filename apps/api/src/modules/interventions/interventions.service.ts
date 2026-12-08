@@ -27,6 +27,8 @@ import {
   parisDay,
   partsSummary,
   readParts,
+  REMINDER_EVERY_MS,
+  reminderDue,
   STARTABLE_QUOTE_STATUSES,
   technicianActions,
 } from './intervention-rules.js';
@@ -458,6 +460,74 @@ export class InterventionsService {
       status: 'COMPLETED',
       closed_at: now.toISOString(),
     };
+  }
+
+  // ------------------------------------------------------------------ relances (worker, R22)
+
+  /**
+   * Relance le technicien d'une intervention démarrée depuis 3 h (puis toutes les 3 h) : toujours en cours ?
+   * Sinon, la clôturer avec le compte rendu ; le versement n'est fait qu'à la clôture. Renvoie le nombre de relances.
+   */
+  async remind(now = new Date()): Promise<number> {
+    const due = await asInterventionsSystem(
+      async () =>
+        await this.prisma.client.intervention.findMany({
+          where: {
+            status: 'STARTED',
+            startedAt: { lte: new Date(now.getTime() - REMINDER_EVERY_MS) },
+          },
+          select: {
+            id: true,
+            assignmentId: true,
+            serviceRequestId: true,
+            startedAt: true,
+            lastReminderAt: true,
+            remindersSent: true,
+            technicianUser: {
+              select: { id: true, email: true, firstName: true },
+            },
+          },
+          orderBy: { startedAt: 'asc' },
+          take: 200,
+        }),
+    );
+    let count = 0;
+    for (const row of due) {
+      if (!reminderDue(row.startedAt, row.lastReminderAt, now)) continue;
+      // Mise à jour conditionnelle : une seule relance même avec plusieurs passages simultanés
+      const { count: claimed } = await asInterventionsSystem(
+        async () =>
+          await this.prisma.client.intervention.updateMany({
+            where: {
+              id: row.id,
+              status: 'STARTED',
+              remindersSent: row.remindersSent,
+            },
+            data: { remindersSent: { increment: 1 }, lastReminderAt: now },
+          }),
+      );
+      if (claimed !== 1) continue;
+      try {
+        await this.notifications.notify(row.technicianUser, {
+          type: 'intervention.reminder',
+          title: 'Intervention toujours en cours ?',
+          body: 'Si elle est terminée, clôturez-la et envoyez le compte rendu : le versement n’est fait qu’à la clôture.',
+          link: `/technicien/affectations/${row.assignmentId}`,
+          data: {
+            service_request_id: row.serviceRequestId,
+            intervention_id: row.id,
+          },
+          dedupeKey: `intervention.reminder:${row.id}:${row.remindersSent + 1}`,
+          email: true,
+        });
+        count += 1;
+      } catch (error) {
+        this.logger.error(
+          `Relance de l'intervention ${row.id} non envoyée : ${(error as Error).message}`,
+        );
+      }
+    }
+    return count;
   }
 
   // ------------------------------------------------------------------ interne

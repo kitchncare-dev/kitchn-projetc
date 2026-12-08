@@ -19,10 +19,12 @@ Décisions du propriétaire du 2026-12-08 :
 - **Photos** avant / après : images seulement (JPEG, PNG, WebP, HEIC), 10 Mo, 20 au plus ; fichiers de l'organisation du technicien, lisibles par l'organisation cliente. Retirables avant la fin (fichier conservé). Facultatives.
 - **Fin** : compte rendu complet exigé. Effets, dans une seule transaction : intervention `COMPLETED`, demande `COMPLETED`, affectation `COMPLETED` (date de fin), entrée **`VERIFIED`** dans l'historique de l'équipement (`PART_REPLACEMENT` s'il y a des pièces, sinon `REPAIR`, rattachée à l'intervention), journal d'audit ; le restaurateur est prévenu (notification et e-mail).
 - **Clôture avec le seul rapport** : possible sans devis, ou devis `REFUSED` ou `EXPIRED`, après le rapport de diagnostic. Entrée `VERIFIED` de type `BREAKDOWN` (le constat du rapport). Un devis expiré ne peut plus être rouvert ensuite.
+- **Relance (R22)** : intervention démarrée depuis **3 h** et non terminée : le technicien est relancé (notification et e-mail), puis toutes les 3 h (worker, file `interventions`, passage toutes les 5 minutes). Le versement au technicien n'est fait qu'à la clôture (F17).
+- **Pièce hors devis (R21)** : autorisée ; la liste des pièces est libre, sans prix.
 - **Après la clôture** : l'équipement est libéré (une nouvelle demande est possible) ; plus aucune décision sur le devis (`request_closed`) ; le technicien garde la lecture de l'intervention mais plus celle de la demande.
 
 ## Données concernées
-Migrations `f16_statuses` (valeurs `COMPLETED` des statuts de demande et d'affectation, seules : une valeur d'énumération ajoutée ne sert pas dans la même transaction) et `f16_interventions` : tables `quote_start_codes`, `interventions`, `intervention_photos`, colonne `equipment_history_entries.intervention_id`, index « une demande ouverte par équipement » recréé (clôture exclue). Détail : `../architecture/modele-donnees.md`. Contexte système `interventions` : `../architecture/decisions/0014-contexte-systeme-interventions.md`.
+Migrations `f16_statuses`, `f16_reminders` (colonnes `reminders_sent`, `last_reminder_at`, politique du contexte système sur `interventions`) (valeurs `COMPLETED` des statuts de demande et d'affectation, seules : une valeur d'énumération ajoutée ne sert pas dans la même transaction) et `f16_interventions` : tables `quote_start_codes`, `interventions`, `intervention_photos`, colonne `equipment_history_entries.intervention_id`, index « une demande ouverte par équipement » recréé (clôture exclue). Détail : `../architecture/modele-donnees.md`. Contexte système `interventions` : `../architecture/decisions/0014-contexte-systeme-interventions.md`.
 
 ## Routes API
 | Méthode | Route | Rôle | Statut |
@@ -56,12 +58,13 @@ La fin et la clôture préviennent le restaurateur : confirmées en ligne, jamai
 - [x] Fin : demande et affectation clôturées, entrée `VERIFIED` rattachée, notification, audit, équipement libéré.
 - [x] Clôture avec le seul rapport (devis refusé) ; refusée avec un devis en attente ; plus de réouverture.
 - [x] Isolation : une autre organisation ne voit ni intervention, ni photos, ni codes (API et RLS).
+- [x] Relance toutes les 3 h, une seule par période (e2e).
 - [ ] Écrans du technicien et du restaurateur.
 - [ ] Analyse antivirus des photos avant leur ouverture à l'organisation cliente (ADR 0008) : **à faire**.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
-- **F17** : facturer la réparation à `interventions.completed_at` (version `quote_version` du devis) ; capture de l'empreinte 48 h après sans contestation (R16).
+- **F17** : aucun versement au technicien avant la clôture (R22) ; facturer la réparation à `interventions.completed_at` (version `quote_version` du devis) ; capture de l'empreinte 48 h après sans contestation (R16).
 - **F24** : contestation ouverte à partir de `completed_at` ; preuves : compte rendu, photos, positions de l'arrivée, historique du devis.
 - **F23** : avis possible sur une demande `COMPLETED`.
 - **F18** : le créneau choisi n'est pas vérifié contre l'agenda du technicien ; le code ne limite pas l'heure de démarrage.
-- **Questions ouvertes** (voir `regles-a-valider.md`, R21 et R22) : pièce remplacée absente du devis ; demande bloquée si le technicien ne clôture jamais (devis à planifier ou expiré).
+- **Question ouverte** (R22, suite) : demande bloquée avant tout démarrage (devis à planifier sans réponse, expiré non clôturé).
