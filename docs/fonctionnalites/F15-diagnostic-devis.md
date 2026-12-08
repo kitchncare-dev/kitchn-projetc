@@ -67,7 +67,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'un devi
 |---|---|---|
 | Rapport et devis (technicien) | `/technicien/affectations/{id}` (T13, `../web/pages-technicien.md`) | faits (chargement en squelette, vide, erreur, confirmation) ; brouillon du devis gardé sur l'appareil |
 | Devis et choix (restaurateur), compte à rebours | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | faite |
-| Paramètres des devis (administration) | `/admin/devis` (A42) | à faire |
+| Paramètres des devis (administration) | `/admin/devis` (A42) | faite (2026-12-08) |
 
 ## Critères d'acceptation
 - [x] Rapport refusé avant l'arrivée confirmée, accepté après, unique (e2e `on-site.e2e-spec.ts`).

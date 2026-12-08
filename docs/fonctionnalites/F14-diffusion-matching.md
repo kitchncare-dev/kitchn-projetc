@@ -74,7 +74,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une pro
 | Détail d'une proposition (accepter, décliner) | `/technicien/propositions/{id}` (T11) | faits (chargement en squelette, vide, erreur, confirmation) ; « pris par un autre » |
 | Suivi de la recherche et relance plus chère (restaurateur) | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | faite |
 | Affectations du technicien : départ, envoi des positions, arrivée | `/technicien/affectations` (T12), `/technicien/affectations/{id}` (T13) | faits (chargement en squelette, vide, erreur, confirmation) ; position toutes les minutes, page ouverte |
-| Paramètres de diffusion (administration) | `/admin/diffusion` (A41) | à faire |
+| Paramètres de diffusion (administration) | `/admin/diffusion` (A41) | faite (2026-12-08) |
 
 ## Critères d'acceptation
 - [x] Vagues A, B, C cumulatives ; vague vide terminée aussitôt (e2e `dispatch.e2e-spec.ts`).

@@ -91,11 +91,12 @@ Suspendre demande une confirmation avec motif ; le dernier `SUPER_ADMIN` ne peut
 | Page | Permission | Données | Boutons → action |
 |---|---|---|---|
 | A40 `/admin/tarifs` : frais de déplacement (F13 B), faite | `admin:pricing.manage` | `GET /v1/admin/travel-fees` (version en vigueur) | Enregistrer une nouvelle version → `PUT /v1/admin/travel-fees` |
-| A41 `/admin/diffusion` : zones, vagues, relance, arrivée (F14) | `admin:dispatch.manage` | `GET /v1/admin/dispatch-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/dispatch-settings` |
-| A42 `/admin/devis` : délais des devis (F15) | `admin:quote.manage` | `GET /v1/admin/quote-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/quote-settings` |
+| A41 `/admin/diffusion` : zones, vagues, relance, arrivée (F14), faite | `admin:dispatch.manage` | `GET /v1/admin/dispatch-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/dispatch-settings` |
+| A42 `/admin/devis` : délais des devis (F15), faite | `admin:quote.manage` | `GET /v1/admin/quote-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/quote-settings` |
 
 Chaque enregistrement crée une version (auditée) qui s'applique aux opérations suivantes : la page le rappelle avant de confirmer.
 
 - **A40** : version en vigueur (numéro, date) et départements de chaque zone (fixés par l'API) ; formulaire : montants en euros (envoyés en centimes), coefficients par zone et par urgence en % (100 = ×1). Une saisie qui n'est pas un nombre est signalée sur le champ avant l'envoi ; les bornes et « minimum ≤ maximum » sont vérifiées par l'API (erreur de borne sur le champ ; minimum supérieur au maximum : message sous les boutons). Le front ne calcule aucun frais. En ligne seulement.
+- **A41, A42** : même gabarit que A40 (`components/admin/settings-form.tsx`, `settings-page.tsx`) : version en vigueur, champs entiers groupés (A41 : zones, durée des vagues, demande planifiée, relance plus chère, arrivée sur place ; A42 : délai de choix, délai de planification), rappel de ce à quoi s'applique la nouvelle version (A41 : vagues lancées ensuite, y compris les demandes en cours de diffusion ; A42 : délais qui commencent ensuite). Saisie non entière signalée sur le champ ; bornes et « zone A < zone B » vérifiées par l'API. Les messages de validation par défaut de l'API (en anglais) sont traduits par le front (`frenchFieldMessage`, `lib/customer/action-failure.ts`).
 
 Prévu : paiements et remboursements (F17), litiges et conversations (F24), indicateurs (F29).
