@@ -1200,15 +1200,15 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/organizations/establishments.controller.ts": {
-    "mtime": 1796723857.44417,
-    "seen": 1796724321.256697,
-    "ast_hash": "8f005a96d0f65c13c9502a8cac036c2c",
+    "mtime": 1796727000.8462973,
+    "seen": 1796727009.4588902,
+    "ast_hash": "98a9dbdd8818070874e06edaa2c55c21",
     "semantic_hash": ""
   },
   "apps/api/src/modules/organizations/establishments.service.ts": {
-    "mtime": 1796723857.44417,
-    "seen": 1796724321.2566981,
-    "ast_hash": "e38e494f15099bafcf74675db9e7d126",
+    "mtime": 1796727000.8501801,
+    "seen": 1796727009.4588923,
+    "ast_hash": "47b7fd12e2e0fa48f35a7a94f8f92008",
     "semantic_hash": ""
   },
   "apps/api/src/modules/organizations/invitations.controller.ts": {
@@ -1746,9 +1746,9 @@
     "semantic_hash": ""
   },
   "apps/api/test/organizations.e2e-spec.ts": {
-    "mtime": 1796723857.44817,
-    "seen": 1796724321.2568095,
-    "ast_hash": "41391c952656f861eebafcb44c7714e4",
+    "mtime": 1796727000.8501801,
+    "seen": 1796727009.4606404,
+    "ast_hash": "7923ce827a10907170afcd5f1a68637c",
     "semantic_hash": ""
   },
   "apps/api/test/password-reset.e2e-spec.ts": {
@@ -2184,9 +2184,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/etablissements/[id]/page.tsx": {
-    "mtime": 1796723857.44817,
-    "seen": 1796724321.256924,
-    "ast_hash": "0722c45f45a6e89debcb0dd5d76414c0",
+    "mtime": 1796727000.8501801,
+    "seen": 1796727009.462096,
+    "ast_hash": "92e74708ffeb69ab32df9bbde7a70448",
     "semantic_hash": ""
   },
   "apps/web/app/(restaurateur)/etablissements/back-link.tsx": {
@@ -2256,14 +2256,14 @@
     "semantic_hash": ""
   },
   "apps/web/app/admin/(console)/page.tsx": {
-    "mtime": 1796724058.6319187,
-    "seen": 1796724321.256937,
+    "mtime": 1796727000.111458,
+    "seen": 1796727009.4623027,
     "ast_hash": "5cb24381238dc7678c4ca7dd8d082934",
     "semantic_hash": ""
   },
   "apps/web/app/admin/layout.tsx": {
-    "mtime": 1796724014.755991,
-    "seen": 1796724321.256938,
+    "mtime": 1796727000.111458,
+    "seen": 1796727009.462304,
     "ast_hash": "dcad59d1552e0861d372ff7dfb608f3f",
     "semantic_hash": ""
   },
@@ -2850,15 +2850,15 @@
     "semantic_hash": ""
   },
   "apps/web/lib/customer/establishment-actions.ts": {
-    "mtime": 1796723857.44817,
-    "seen": 1796724321.2570486,
-    "ast_hash": "980162f2ea07b7272acfc085a2f158ed",
+    "mtime": 1796727000.8501801,
+    "seen": 1796727009.4642534,
+    "ast_hash": "5cf87df12a2f203dd6f5910533aacc37",
     "semantic_hash": ""
   },
   "apps/web/lib/customer/establishments-server.ts": {
-    "mtime": 1796723857.44817,
-    "seen": 1796724321.2570498,
-    "ast_hash": "49f84bfd473bb585c4efd229ec7d6fb2",
+    "mtime": 1796727000.8501801,
+    "seen": 1796727009.4642553,
+    "ast_hash": "306a709c41f97d702594880259c28415",
     "semantic_hash": ""
   },
   "apps/web/lib/customer/establishments.ts": {
@@ -2952,8 +2952,8 @@
     "semantic_hash": ""
   },
   "apps/web/lib/customer/use-online-action.ts": {
-    "mtime": 1796686086.3307464,
-    "seen": 1796724321.2570693,
+    "mtime": 1796727000.111458,
+    "seen": 1796727009.4645164,
     "ast_hash": "118b068215fe0322bddd376f2948f910",
     "semantic_hash": ""
   },
@@ -3336,9 +3336,9 @@
     "semantic_hash": ""
   },
   "docs/architecture/routes.md": {
-    "mtime": 1796723857.44817,
-    "seen": 1796724321.2571523,
-    "ast_hash": "b85169faec5fa07aa74be54ee6e5a812",
+    "mtime": 1796727000.8501801,
+    "seen": 1796727009.4656317,
+    "ast_hash": "7b015251e43f717a2f61ae19f2296410",
     "semantic_hash": ""
   },
   "docs/architecture/securite.md": {
@@ -3378,9 +3378,9 @@
     "semantic_hash": ""
   },
   "docs/fonctionnalites/F04-organisations-etablissements.md": {
-    "mtime": 1796723857.44817,
-    "seen": 1796724321.2571626,
-    "ast_hash": "c5775d02a804d33245cd8a04cfd1998a",
+    "mtime": 1796727000.8501801,
+    "seen": 1796727009.4657261,
+    "ast_hash": "b49572a550d517aaf4694478cb533ecb",
     "semantic_hash": ""
   },
   "docs/fonctionnalites/F05-journal-audit.md": {
@@ -3414,8 +3414,8 @@
     "semantic_hash": ""
   },
   "docs/fonctionnalites/F10-techniciens.md": {
-    "mtime": 1796597504.5107803,
-    "seen": 1796724321.257171,
+    "mtime": 1796727000.111458,
+    "seen": 1796727009.465839,
     "ast_hash": "27444b99bbfd8a0b78625e362f92e05c",
     "semantic_hash": ""
   },
@@ -3456,9 +3456,9 @@
     "semantic_hash": ""
   },
   "docs/fonctionnalites/carte.md": {
-    "mtime": 1796724316.157749,
-    "seen": 1796724321.25718,
-    "ast_hash": "d1bb021541356b479145f5ea25694d15",
+    "mtime": 1796727000.851962,
+    "seen": 1796727009.4659314,
+    "ast_hash": "6668d9e93de8e080d0a3b2ed88400a51",
     "semantic_hash": ""
   },
   "docs/fonctionnalites/regles-a-valider.md": {
@@ -3510,8 +3510,8 @@
     "semantic_hash": ""
   },
   "docs/web/pages-admin.md": {
-    "mtime": 1796725597.415867,
-    "seen": 1796725603.0766683,
+    "mtime": 1796727000.111458,
+    "seen": 1796727009.466056,
     "ast_hash": "c255cfdf843577455c07d1a46372e0aa",
     "semantic_hash": ""
   },
@@ -3522,9 +3522,9 @@
     "semantic_hash": ""
   },
   "docs/web/pages-restaurateur.md": {
-    "mtime": 1796723857.45206,
-    "seen": 1796724321.2571933,
-    "ast_hash": "92641a365da83f5a79c3323e7e0615ea",
+    "mtime": 1796727000.851962,
+    "seen": 1796727009.4660735,
+    "ast_hash": "dbc2b928d5fca4f584843c0294edabd8",
     "semantic_hash": ""
   },
   "docs/web/pages-technicien.md": {
@@ -3549,6 +3549,12 @@
     "mtime": 1796725492.1998632,
     "seen": 1796725603.074511,
     "ast_hash": "e3c8b4c8081408540c0e664bd01debfc",
+    "semantic_hash": ""
+  },
+  "apps/web/app/(restaurateur)/etablissements/[id]/access-section.tsx": {
+    "mtime": 1796727000.8501801,
+    "seen": 1796727009.4620512,
+    "ast_hash": "3f0490548a4aafdb489e9996beb6242b",
     "semantic_hash": ""
   },
   "apps/api/package-lock.json": {
