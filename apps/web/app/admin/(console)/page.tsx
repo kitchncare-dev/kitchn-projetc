@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
+
+import { ChevronRight } from "lucide-react";
 
 import { can, type PlatformAccess } from "@/lib/admin/platform";
 import { apiFetch } from "@/lib/api/server";
@@ -10,10 +13,10 @@ import { getSessionContext } from "@/lib/session/context";
 
 export const metadata: Metadata = { title: "Administration" };
 
-const SECTIONS: { label: string; permission: string }[] = [
+const SECTIONS: { label: string; permission: string; href?: string }[] = [
   { label: "Utilisateurs", permission: "admin:user.read" },
   { label: "Organisations", permission: "admin:organization.read" },
-  { label: "Techniciens", permission: "admin:technician.read" },
+  { label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },
   { label: "Catalogue", permission: "admin:catalog.manage" },
   { label: "Frais de déplacement", permission: "admin:pricing.manage" },
   { label: "Diffusion", permission: "admin:dispatch.manage" },
@@ -43,11 +46,13 @@ async function HomeView() {
   return (
     <div className="flex flex-col gap-8">
       {dossiers !== null ? (
-        <p className="text-lg">
-          {dossiers === 0
-            ? "Aucun dossier technicien à instruire."
-            : `${dossiers} dossier${dossiers > 1 ? "s" : ""} technicien${dossiers > 1 ? "s" : ""} à instruire.`}
-        </p>
+        dossiers === 0 ? (
+          <p className="text-lg">Aucun dossier technicien à instruire.</p>
+        ) : (
+          <Link href="/admin/techniciens" className="self-start text-lg font-medium underline underline-offset-4">
+            {`${dossiers} dossier${dossiers > 1 ? "s" : ""} technicien${dossiers > 1 ? "s" : ""} à instruire`}
+          </Link>
+        )
       ) : null}
       <section aria-labelledby="sections-title" className="flex flex-col gap-4">
         <h2 id="sections-title" className="text-xl font-semibold">
@@ -58,9 +63,21 @@ async function HomeView() {
         ) : (
           <ul className="divide-y divide-border border-y border-border">
             {sections.map((section) => (
-              <li key={section.permission} className="flex min-h-12 items-center justify-between gap-3 py-3">
-                <span className="font-medium">{section.label}</span>
-                <span className="text-sm text-muted-foreground">Bientôt</span>
+              <li key={section.permission}>
+                {section.href ? (
+                  <Link
+                    href={section.href}
+                    className="flex min-h-12 items-center justify-between gap-3 py-3 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2"
+                  >
+                    {section.label}
+                    <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                  </Link>
+                ) : (
+                  <span className="flex min-h-12 items-center justify-between gap-3 py-3 sm:px-2">
+                    <span className="font-medium">{section.label}</span>
+                    <span className="text-sm text-muted-foreground">Bientôt</span>
+                  </span>
+                )}
               </li>
             ))}
           </ul>
