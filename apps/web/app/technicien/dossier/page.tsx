@@ -272,9 +272,6 @@ async function Dossier() {
           <h2 id="pieces-facultatives" className="text-xl font-semibold">
             Pièces facultatives
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Qualifications utiles selon les équipements que vous réparez.
-          </p>
           <ul className="mt-2 divide-y divide-border border-y border-border">
             {optional.map(renderType)}
           </ul>

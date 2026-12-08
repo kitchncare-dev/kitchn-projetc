@@ -114,8 +114,7 @@ export function DocumentsStep({
       />
 
       <p className="-mt-2 text-muted-foreground">
-        Votre compte est créé. Déposez les pièces exigées, puis envoyez votre
-        dossier : l&apos;administration le vérifie avant votre première mission.
+        Votre compte est créé. Déposez les pièces exigées, puis envoyez votre dossier.
       </p>
 
       {showSubmitError ? (
@@ -176,9 +175,6 @@ export function DocumentsStep({
           <h3 id="pieces-facultatives" className="text-xl font-semibold">
             Pièces facultatives
           </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Qualifications utiles selon les équipements que vous réparez.
-          </p>
           <ul className="mt-2 divide-y divide-border border-y border-border">
             {optional.map((type) => (
               <DocumentRow
@@ -219,8 +215,7 @@ export function DocumentsStep({
           )}
         </Button>
         <p className="text-sm text-muted-foreground sm:text-right">
-          Vous pouvez aussi l&apos;envoyer plus tard : votre compte et votre
-          dossier sont enregistrés.
+          Vous pouvez aussi l&apos;envoyer plus tard.
         </p>
       </div>
     </div>

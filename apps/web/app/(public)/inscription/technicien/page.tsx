@@ -27,10 +27,6 @@ export default function TechnicianSignupPage() {
             Inscription
           </Link>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">Créer un compte technicien</h1>
-          <p className="mt-2 text-muted-foreground">
-            Trois étapes : vous, votre entreprise, puis vos justificatifs. Votre dossier est vérifié par
-            l&apos;administration avant votre première mission.
-          </p>
 
           <div className="mt-10">
             <TechnicianSignupForm

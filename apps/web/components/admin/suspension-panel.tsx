@@ -66,7 +66,6 @@ export function SuspensionPanel({ kind, id, suspended }: { kind: "user" | "organ
       </div>
       <TextField
         label="Motif"
-        description="Conservé dans le journal d'audit."
         multiline
         maxLength={REASON_MAX}
         isRequired

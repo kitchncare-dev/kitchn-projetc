@@ -26,9 +26,6 @@ export default function CustomerSignupPage() {
             Inscription
           </Link>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">Créer un compte restaurateur</h1>
-          <p className="mt-2 text-muted-foreground">
-            Trois étapes : vous, votre entreprise, puis l&apos;établissement où ont lieu les interventions.
-          </p>
 
           <div className="mt-10">
             <CustomerSignupForm

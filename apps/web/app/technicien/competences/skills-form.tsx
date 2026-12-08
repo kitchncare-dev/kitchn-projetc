@@ -114,9 +114,6 @@ export function SkillsForm({
 
       <FieldSet>
         <FieldLegend>Catégories</FieldLegend>
-        <p className="text-sm text-muted-foreground">
-          Cochez une famille entière si vous intervenez sur tous ses équipements.
-        </p>
         {tree.length === 0 ? (
           <p className="text-muted-foreground">Le catalogue est vide pour le moment.</p>
         ) : (

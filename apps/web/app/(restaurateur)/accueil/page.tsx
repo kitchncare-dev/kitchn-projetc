@@ -34,9 +34,6 @@ async function Home() {
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">
           Bonjour, {session.me.first_name}
         </h1>
-        <p className="mt-1 text-muted-foreground">
-          Votre cuisine, entre de bonnes mains.
-        </p>
       </header>
 
       <section aria-labelledby="equipement-en-panne" className="mt-10">
@@ -44,8 +41,7 @@ async function Home() {
           Un équipement en panne ?
         </h2>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          Décrivez la panne : un technicien qualifié, à proximité, prend la
-          demande. Les frais de déplacement sont affichés avant l&apos;envoi.
+          Les frais de déplacement sont affichés avant l&apos;envoi.
         </p>
         {canCreate ? (
           <Link

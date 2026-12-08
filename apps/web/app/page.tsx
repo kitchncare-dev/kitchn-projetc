@@ -125,9 +125,6 @@ export default function HomePage() {
               <h2 id="restaurateurs" className="text-2xl font-semibold sm:text-3xl">
                 Ce que vous savez avant et pendant chaque intervention
               </h2>
-              <p className="mt-4 max-w-md text-muted-foreground">
-                Pour les gérants et les équipes de cuisine des cafés, hôtels et restaurants.
-              </p>
             </div>
             <dl className="divide-y divide-border border-y border-border lg:col-span-8">
               {guarantees.map((item) => (
@@ -147,9 +144,6 @@ export default function HomePage() {
               <h2 id="techniciens" className="text-2xl font-semibold sm:text-3xl">
                 Techniciens : des demandes dans votre zone et vos compétences
               </h2>
-              <p className="mt-4 max-w-md text-muted-foreground">
-                Pour les indépendants de la maintenance en cuisine professionnelle.
-              </p>
               <Link
                 href="/inscription/technicien"
                 className={cn(buttonVariants({ size: "touch" }), "mt-8 w-full sm:w-auto")}

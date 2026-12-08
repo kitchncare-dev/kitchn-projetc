@@ -118,7 +118,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
       </h2>
       {visible.length === 0 ? (
         <p className="text-muted-foreground">
-          Aucune absence prévue. Déclarez vos congés pour ne pas recevoir de proposition pendant ces jours.
+          Aucune absence prévue.
         </p>
       ) : (
         <ul className="divide-y divide-border border-y border-border">

@@ -40,7 +40,6 @@ export default function DefinitionsPage() {
         <Suspense fallback={<div aria-hidden="true" className="mt-2 h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
           <PlatformGate permission="admin:catalog.manage">
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">Caractéristiques</h1>
-            <p className="mt-2 text-muted-foreground">Communes à tous les types ; chaque type choisit les siennes.</p>
             <div className="mt-8">
               <Suspense fallback={<div aria-hidden="true" className="h-96 animate-pulse rounded-md bg-muted" />}>
                 <DefinitionsView />

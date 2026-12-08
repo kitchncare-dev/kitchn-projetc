@@ -30,7 +30,7 @@ function Shared({
     <>
       <TextField label="Libellé" isRequired maxLength={100} value={values.label} onChange={(label) => setValues({ ...values, label })} errorMessage={errors.label} />
       {valueType === "NUMBER" ? (
-        <TextField label="Unité" optional maxLength={20} description="Par exemple kW, L ou °C." value={values.unit} onChange={(unit) => setValues({ ...values, unit })} errorMessage={errors.unit} />
+        <TextField label="Unité" optional maxLength={20} value={values.unit} onChange={(unit) => setValues({ ...values, unit })} errorMessage={errors.unit} />
       ) : null}
       {valueType === "ENUM" ? (
         <TextField

@@ -113,8 +113,7 @@ export function VerifyEmail() {
       return (
         <Outcome tone="error" title="Ce lien n'est plus valable">
           <p className="text-muted-foreground">
-            Un lien de vérification est valable 48 heures et ne sert qu&apos;une
-            fois ; une nouvelle demande rend les précédents caducs.
+            Un lien est valable 48 heures et ne sert qu&apos;une fois.
           </p>
           {result.signedIn ? (
             <ResendVerification variant="default" />

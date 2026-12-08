@@ -105,7 +105,6 @@ export function ForgotPasswordForm() {
           setError("");
         }}
         errorMessage={error}
-        description="Celle avec laquelle vous vous connectez."
       />
       <Button
         type="submit"

@@ -43,8 +43,7 @@ export function MissionsList({ ownerId, initial }: { ownerId: string; initial: A
         <div className="border-y border-border py-8">
           <h2 className="text-xl font-semibold">Aucune mission en cours</h2>
           <p className="mt-2 max-w-prose text-muted-foreground">
-            Quand vous acceptez une proposition, elle devient une mission : adresse, contact sur place, départ et
-            devis se gèrent ici.
+            Les propositions que vous acceptez apparaissent ici.
           </p>
           <Link href="/technicien/propositions" className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}>
             Voir les propositions
