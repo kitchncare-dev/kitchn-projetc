@@ -2,11 +2,18 @@
 
 Utilisateurs ayant au moins une permission **plateforme** (`GET /v1/me/permissions` → `platform`), second facteur vérifié pour la session (`espaces.md`). Adresses sous `/admin`. `SUPER_ADMIN` a toutes les permissions.
 Chaque rubrique n'apparaît dans le menu que si l'utilisateur a sa permission de lecture ; chaque bouton, que s'il a la permission d'action indiquée.
-Toutes les pages sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : A01, A02, A03 et l'accès à l'espace (2026-12-08). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+
+**Accès** (codé : `proxy.ts`, `app/admin/layout.tsx`, `app/admin/(console)/layout.tsx`, `lib/admin/`) :
+- sans session ou sans rôle plateforme (`GET /v1/me/permissions` → `platform.roles` vide) : la page 404 ordinaire, avec un vrai statut 404, sur toutes les adresses `/admin…` (aucune redirection vers la connexion, rien qui révèle l'administration) ;
+- second facteur pas activé → `/admin/securite` ; pas validé pour la session → `/admin/verification?suite=…` (retour seulement vers une adresse `/admin`). Vérifié dans `proxy.ts`, et refait par le layout des pages de console (une page rendue par une redirection d'action serveur, comme après la connexion, ne passe pas par `proxy.ts`). L'API refuse de toute façon ses routes d'administration sans tout cela ;
+- en ligne seulement : ni cache de pages (le service worker ne couvre pas `/admin`), ni file d'actions ; le secret et la phrase de secours ne vivent que dans l'état de la page ;
+- lien « Administration » dans le menu du profil des espaces restaurateur et technicien pour qui a un rôle plateforme ; « Mon espace » dans l'en-tête de l'administration pour qui a aussi une organisation. Un membre de l'équipe sans organisation arrive sur `/admin` après la connexion (au lieu de `/bienvenue`).
 
 ## Accès
 
 ### A01 `/admin/securite` : activer le second facteur (F06)
+- **Statut** : faite (`app/admin/securite/`, actions `lib/admin/mfa-actions.ts`). « Activer » affiche la clé (par groupes de 4) et « Ouvrir l'application » (lien `otpauth://`), puis « Code à 6 chiffres » ; la phrase de secours s'affiche ensuite une fois, avec « J'ai noté la phrase ». **Écart** : pas de QR code (il faudrait une dépendance pour le dessiner, à valider). Déjà activé : « Le second facteur est activé. »
 - **Données** : `GET /v1/auth/mfa` (activé ou non, vérifié pour la session).
 
 | Bouton | Affiché si | Action | Ensuite |
@@ -15,6 +22,7 @@ Toutes les pages sont **à faire** ; l'API de chaque page est **faite** sauf men
 | Valider le code | activation en cours | `POST /v1/auth/mfa/verify` | `/admin` |
 
 ### A02 `/admin/verification` : code du second facteur (F06)
+- **Statut** : faite (`app/admin/verification/`). « Utiliser la phrase de secours » remplace le champ ; après la phrase, retour à A01 pour réactiver.
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
 | Valider | toujours | code à 6 chiffres ; `POST /v1/auth/mfa/verify` | adresse demandée, ou `/admin` |
@@ -22,6 +30,7 @@ Toutes les pages sont **à faire** ; l'API de chaque page est **faite** sauf men
 
 ### A03 `/admin` : accueil
 Liens vers les rubriques permises, et compteurs utiles (dossiers techniciens à instruire). Pas d'indicateurs d'activité avant F29.
+- **Statut** : faite (`app/admin/(console)/page.tsx`). Nombre de dossiers `SUBMITTED` (`GET /v1/admin/technician-profiles?status=SUBMITTED&limit=1`, avec `admin:technician.read`) ; rubriques permises, marquées « Bientôt » tant que leur page n'est pas faite.
 
 ## Comptes et organisations
 

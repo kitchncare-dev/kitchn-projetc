@@ -4,6 +4,7 @@ import { cache } from "react";
 
 import { cookies } from "next/headers";
 
+import type { PlatformAccess } from "@/lib/admin/platform";
 import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
 import { ACTIVE_ORG_COOKIE, REFRESH_COOKIE, readAccessToken } from "@/lib/session/cookies";
 import { validActiveId } from "@/lib/session/spaces";
@@ -37,6 +38,8 @@ export type SessionContext = {
   organizations: MyOrganization[];
   /** Organisation choisie (cookie `kitchn_org`) si elle figure encore dans `organizations`, sinon `null`. */
   activeOrganizationId: string | null;
+  /** Rôles et permissions plateforme (équipe de Kitchn) ; vides pour les autres. */
+  platform: PlatformAccess;
 };
 
 /** `null` sans session valable ; lève ApiUnavailableError si l'API ne répond pas. */
@@ -49,14 +52,16 @@ export const getSessionContext = cache(
         throw new ApiUnavailableError("renouvellement de session impossible");
       return null;
     }
-    const [meResponse, organizationsResponse] = await Promise.all([
+    const [meResponse, organizationsResponse, permissionsResponse] = await Promise.all([
       apiFetch("/v1/me", { accessToken }),
       apiFetch("/v1/me/organizations?limit=100", { accessToken }),
+      apiFetch("/v1/me/permissions", { accessToken }),
     ]);
-    if (meResponse.status === 401 || organizationsResponse.status === 401)
+    if (meResponse.status === 401 || organizationsResponse.status === 401 || permissionsResponse.status === 401)
       return null;
-    if (!meResponse.ok || !organizationsResponse.ok)
+    if (!meResponse.ok || !organizationsResponse.ok || !permissionsResponse.ok)
       throw new Error("Contexte de session indisponible");
+    const { platform } = (await permissionsResponse.json()) as { platform: PlatformAccess };
     const me = (await meResponse.json()) as Me;
     const organizations = (
       (await organizationsResponse.json()) as { items: MyOrganization[] }
@@ -65,6 +70,6 @@ export const getSessionContext = cache(
       organizations,
       (await cookies()).get(ACTIVE_ORG_COOKIE)?.value,
     );
-    return { accessToken, me, organizations, activeOrganizationId };
+    return { accessToken, me, organizations, activeOrganizationId, platform };
   },
 );
