@@ -14,8 +14,8 @@ import { getSessionContext } from "@/lib/session/context";
 export const metadata: Metadata = { title: "Administration" };
 
 const SECTIONS: { label: string; permission: string; href?: string }[] = [
-  { label: "Utilisateurs", permission: "admin:user.read" },
-  { label: "Organisations", permission: "admin:organization.read" },
+  { label: "Utilisateurs", permission: "admin:user.read", href: "/admin/utilisateurs" },
+  { label: "Organisations", permission: "admin:organization.read", href: "/admin/organisations" },
   { label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },
   { label: "Catalogue", permission: "admin:catalog.manage" },
   { label: "Frais de déplacement", permission: "admin:pricing.manage" },

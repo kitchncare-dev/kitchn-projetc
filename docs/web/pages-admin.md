@@ -2,7 +2,7 @@
 
 Utilisateurs ayant au moins une permission **plateforme** (`GET /v1/me/permissions` → `platform`), second facteur vérifié pour la session (`espaces.md`). Adresses sous `/admin`. `SUPER_ADMIN` a toutes les permissions.
 Chaque rubrique n'apparaît dans le menu que si l'utilisateur a sa permission de lecture ; chaque bouton, que s'il a la permission d'action indiquée.
-Pages **faites** : A01, A02, A03, l'accès à l'espace, et la rubrique Techniciens A20 à A22 (2026-12-08). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
+Pages **faites** : A01, A02, A03, l'accès à l'espace, les rubriques Utilisateurs et Organisations A10 à A13 et la rubrique Techniciens A20 à A22 (2026-12-08). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 
 **Accès** (codé : `proxy.ts`, `app/admin/layout.tsx`, `app/admin/(console)/layout.tsx`, `lib/admin/`) :
 - sans session ou sans rôle plateforme (`GET /v1/me/permissions` → `platform.roles` vide) : la page 404 ordinaire, avec un vrai statut 404, sur toutes les adresses `/admin…` (aucune redirection vers la connexion, rien qui révèle l'administration) ;
@@ -46,6 +46,13 @@ Liens vers les rubriques permises, et compteurs utiles (dossiers techniciens à 
 | A15 `/admin/journal` (F05) | `admin:audit.read` | `GET /v1/admin/audit-logs` (filtres : action, ressource, organisation, auteur, période) | aucun (lecture seule) |
 
 Suspendre demande une confirmation avec motif ; le dernier `SUPER_ADMIN` ne peut pas être retiré, et un administrateur ne retire pas ses propres rôles (l'API le refuse).
+
+**Statut A10 à A13** : faites (`app/admin/(console)/utilisateurs/`, `app/admin/(console)/organisations/`, `lib/admin/accounts*.ts`, `lib/admin/account-actions.ts`, `components/admin/`). A14 et A15 restent à faire. Comme pour les techniciens, sans la permission de lecture la page n'affiche que « Page introuvable » (`PlatformGate`).
+- **A10** : filtres par statut en liens (`?statut=ACTIVE|SUSPENDED`, « Tous » par défaut), recherche `?q=` (adresse e-mail, prénom, nom), 20 comptes par page (`?page=`). Chaque ligne : nom, adresse e-mail, statut (suspendu en rouge), date d'inscription.
+- **A11** : en-tête (statut, date et motif de suspension ; « C'est votre compte. » sur le sien), puis sections **Suspension** ou **Réactivation** (avec `admin:user.suspend`, absente sur son propre compte), **Compte**, **Rôles plateforme**, **Organisations** (lien vers A13 seulement avec `admin:organization.read`), **Sessions ouvertes** (appareil, dernière activité, expiration). Les rôles se gèrent avec `admin:role.assign` **et** `admin:role.read` (la liste `GET /v1/admin/roles` donne l'identifiant à envoyer ; seuls les rôles `PLATFORM` sont proposés, sans ceux déjà tenus) ; Retirer demande une seconde pression. Sans ces permissions, les rôles se lisent sans bouton.
+- **A12** : filtres en liens par type (`?type=CUSTOMER|TECHNICIAN`) et par statut (`?statut=`), cumulables, recherche `?q=` (raison sociale, nom commercial, ville, début du SIRET), 20 par page. Chaque ligne : nom commercial ou raison sociale, type, ville, SIRET, statut, « Archivée ».
+- **A13** : en-tête (type, statut, motif, date d'archivage), sections **Suspension** ou **Réactivation** (avec `admin:organization.suspend`), **Identité**, **Membres** (lien vers A11 seulement avec `admin:user.read`), **Établissements** (archivés signalés). L'API renvoie les 100 premiers membres et établissements : « 100 affichés sur N » au-delà.
+- Suspendre et réactiver ouvrent une confirmation avec motif obligatoire (3 caractères au moins, conservé dans le journal d'audit) ; en ligne seulement (ADR 0013), désactivé hors connexion. Les refus de l'API (son propre compte, dernier super-administrateur, ses propres rôles) s'affichent sous les boutons.
 
 ## Techniciens
 
