@@ -58,6 +58,8 @@ Décidée par le propriétaire (consigne recopiée en annexe) pour rendre les li
 | Barre de recherche | Pilule de 48 px, loupe à gauche, bouton rond d'effacement à droite (caché quand le champ est vide), libellé lu par les lecteurs d'écran. | `components/ui/search-field.tsx` |
 | Filtres et onglets de liste | Puces en pilule (`bg-secondary`, sélectionnée `bg-foreground text-background`), défilement horizontal sur mobile. Les onglets d'une fiche (R12) : pilules dans un fond `bg-muted`. | `components/ui/filter-chips.tsx` |
 | Choix exclusifs (équipement, urgence, diagnostic, disponibilité) | Cartes de choix : bouton radio natif dans une carte `rounded-xl`, cochée en bord cuivre sur fond `bg-accent`. | `components/ui/choice-card.tsx` |
+| Fil d'étapes (suivi d'une demande, R03) | Lignes reliées par un filet, sans carte, dans un panneau : icône à gauche (encre si fait, roue grise si en cours, cuivre si la personne doit décider, rouge si échec), titre, heure ; précisions dépliables. Pas de bulles ni de blocs de code. | `components/ui/trace.tsx` |
+| Nouveau mot de passe (inscriptions) | Pilule comme les autres champs ; jauge de 4 traits sur fond `bg-muted` : rouge (`destructive`) si trop court, encre ensuite. Pas de vert, orange ni jaune (une seule couleur d'accent). **Exception** : police à chasse fixe (`font-mono`) dans ce seul champ, pour que chaque caractère dessiné tombe sous celui du vrai champ. | `components/ui/new-password-field.tsx` |
 
 Les petites listes **à l'intérieur d'un panneau** (membres de l'organisation, appareils connectés, bibliothèques et accès d'un établissement, activité du profil technicien, lignes d'un devis) restent des lignes séparées par des filets : une carte y ferait une carte dans une carte. Les listes de la console d'administration restent aussi en lignes, plus denses, pour un usage de bureau.
 
@@ -220,3 +222,7 @@ Précisions du propriétaire : listes en « cartes légères » ; tous les champ
 > enlève Exemple et ceci est un exemple fictif les délaies sont a tritres d'exemple...
 
 Application : `docs/web/pages-communes.md` (P01).
+
+## Annexe : consigne ajoutée le 2026-12-08 sur le mot de passe et le suivi (résumé)
+
+Le propriétaire a fourni deux composants à adapter au design : un champ « mot de passe » animé (jauge de robustesse, œil animé), à utiliser à la création du mot de passe, et un fil d'étapes (« trace ») d'une démonstration de conversation, à utiliser pour suivre l'avancement d'une demande. Ils sont repris avec les variables du thème, en français, sans dépendance nouvelle (`motion` était déjà installé ; rien de la démonstration de conversation n'est repris).

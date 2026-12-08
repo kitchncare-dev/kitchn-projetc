@@ -48,7 +48,7 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 #### `/inscription/restaurateur` : inscription d'un restaurateur
 - **Statut** : faite (`apps/web/app/(public)/inscription/restaurateur/`).
 - **Parcours en trois étapes** sur la même page (mobile d'abord : formulaires courts), avec indicateur « Étape n sur 3 » :
-  1. **Vous** : prénom, nom, adresse e-mail, téléphone (facultatif), mot de passe (12 caractères au moins, bouton « Afficher »).
+  1. **Vous** : prénom, nom, adresse e-mail, téléphone (facultatif), mot de passe (12 caractères au moins) dans le champ animé `components/ui/new-password-field.tsx` (2026-12-08) : points qui se changent en caractères quand on affiche le mot de passe, œil qui s'ouvre et se ferme, jauge de robustesse sous le champ (« Trop court », « Correct », « Bon », « Solide », selon la seule longueur, comme la règle de l'API : sous 12 caractères, toujours « Trop court »). Même champ pour l'inscription technicien ; la connexion, la réinitialisation et « Mon compte » gardent le champ simple.
   2. **Votre entreprise** : raison sociale (obligatoire), nom commercial (facultatif), SIRET (facultatif, 14 chiffres).
   3. **Votre établissement** : nom (pré-rempli avec le nom commercial ou la raison sociale), adresse, complément (facultatif), code postal (5 chiffres), ville ; case d'acceptation des CGU et de la politique de confidentialité.
 - **Données** : `GET /v1/legal-documents/current`, lu à chaque visite (bloc en `Suspense`, squelette pendant le chargement ; message si l'API ne répond pas : l'inscription est alors impossible). Les identifiants des versions affichées sont envoyés seulement si la case est cochée.

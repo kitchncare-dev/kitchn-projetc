@@ -59,7 +59,8 @@ Erreurs à prévoir : une demande déjà en cours pour cet équipement, date pla
 ### R03 `/demandes/{id}` : suivi d'une demande (F13, F14, F15, F16) — lien des notifications
 Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix du devis. Les blocs s'affichent selon l'avancement.
 - **Statut** : faite (`apps/web/app/(restaurateur)/demandes/[id]/`, actions `lib/customer/request-actions.ts`, types du devis communs avec T13 dans `lib/quote.ts`).
-  - **Ordre à l'écran** : titre (équipement), établissement et urgence, statut ; puis les blocs vivants (relance plus chère, technicien, diagnostic, devis) **avant** le résumé de la demande, pour que la décision attendue soit en haut sur téléphone ; historique replié en bas.
+  - **Suivi (2026-12-08)** : premier bloc sous le statut, fil des étapes passées et de l'étape en cours (`components/ui/trace.tsx`, étapes construites par `lib/customer/request-timeline.ts` à partir de la fiche, de l'historique des statuts, du diagnostic, du devis et de l'intervention ; rien n'est déduit hors de ces champs). Une ligne par étape : icône (fait : coche ; en cours : roue qui tourne ; votre décision attendue : cuivre ; aucun technicien : rouge ; annulée : grisée), titre, date et heure (sous le titre sur mobile). Une étape qui a des précisions (envoyée par, frais, technicien, constat, motif) se déplie ; celle qui attend une décision est dépliée d'office. Les lignes apparaissent l'une après l'autre à l'ouverture. Il remplace l'ancien « Historique » en bas de page et l'« Historique du devis ».
+  - **Ordre à l'écran** : titre (équipement), établissement et urgence, statut, suivi ; puis les blocs vivants (relance plus chère, technicien, diagnostic, devis) **avant** le résumé de la demande, pour que la décision attendue soit en haut sur téléphone ; historique replié en bas.
   - **Statut** : libellés de R01, plus `IN_PROGRESS` « Technicien sur place ». Recherche : « Réponses attendues jusqu'à HH:MM » (fin de la vague). Annulée : date et motif.
   - **Devis** : statut vu par le restaurateur (« À décider », « À planifier »…), échéance et temps restant (`decision_deadline`, puis `scheduling_deadline`) ; à zéro, la page est relue. Total « Réparation immédiate » seulement quand ce choix est possible (ou déjà fait). Chaque choix passe par une confirmation courte qui montre le montant engagé ; refuser rappelle le déplacement dû. « Réparer maintenant » envoie une clé `Idempotency-Key` (la même à chaque nouvel essai).
   - **Brouillon** : « Modifier » mène au formulaire de R02 (`?brouillon=`) ; « Envoyer » et « Ajouter une photo » réutilisent les actions de R02.
@@ -73,8 +74,8 @@ Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix d
   3. **Relance plus chère** (urgence sans réponse, `price_increase.status = PROPOSED`) : nouveaux frais proposés.
   4. **Technicien** (`ASSIGNED`, `IN_PROGRESS`) : prénom et initiale, « en route », « arrivé » (`assignment.travel_started_at`, `assignment.arrived_at`).
   5. **Diagnostic** : cause identifiée ou non, constat.
-  6. **Devis** : lignes, totaux HT, TVA, TTC, frais de déplacement, total si réparation immédiate, créneaux proposés, **compte à rebours** jusqu'à `decision_deadline` (puis `scheduling_deadline`), historique du devis.
-  7. **Historique** de la demande.
+  6. **Devis** : lignes, totaux HT, TVA, TTC, frais de déplacement, total si réparation immédiate, créneaux proposés, **compte à rebours** jusqu'à `decision_deadline` (puis `scheduling_deadline`) ; l'historique du devis est dans le suivi.
+  7. **Suivi** (en tête de page) : étapes de la demande, voir plus haut.
 
 | Bouton | Affiché si (`allowed_actions`) | Action | Ensuite |
 |---|---|---|---|
