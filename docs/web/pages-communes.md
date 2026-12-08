@@ -156,6 +156,7 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 | Administration | permissions plateforme | lien | `/admin` (**à faire** avec l'espace d'administration, A01) |
 
 ### P12 `/compte` : mon compte (F02, F06)
+- **Statut** : faite pour l'espace restaurateur (`apps/web/app/(restaurateur)/compte/`, actions `lib/account/account-actions.ts`, 2026-12-08), ouverte depuis le menu du profil ; à reprendre dans l'espace technicien. En ligne seulement (actions de sécurité du compte). Sections : profil (prénom, nom, téléphone), adresse e-mail (vérifiée ou non, « Renvoyer le lien »), mot de passe (ancien exigé, confirmation ; les autres appareils sont déconnectés), appareils connectés (nom tiré du navigateur, « Déconnecter » sauf cet appareil, « Déconnecter tous les appareils » confirmé en deux temps : l'appareil efface ensuite ses données et revient à `/connexion`), « Se déconnecter ». Second facteur : page `/admin/securite` pour l'équipe de la plateforme.
 - **Données** : `GET /v1/me`, `GET /v1/auth/sessions`, `GET /v1/auth/mfa` (si permission plateforme).
 - **Sections** : profil, adresse e-mail, mot de passe, appareils connectés, second facteur (administration).
 
