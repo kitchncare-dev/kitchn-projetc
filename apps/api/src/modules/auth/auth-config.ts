@@ -5,6 +5,12 @@ import { randomBytes } from 'node:crypto';
 export const ACCESS_TOKEN_TTL_SECONDS = 10 * 60;
 export const SESSION_IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const SESSION_ABSOLUTE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/**
+ * Délai pendant lequel un refresh token qui vient d'être remplacé est encore accepté : deux requêtes parties
+ * en même temps (deux onglets, une page et une action, deux instances du front) présentent le même jeton.
+ * Au-delà, sa réutilisation signale un vol probable et ferme toute la session.
+ */
+export const REFRESH_REUSE_GRACE_MS = 30 * 1000;
 
 const MIN_SECRET_LENGTH = 32;
 

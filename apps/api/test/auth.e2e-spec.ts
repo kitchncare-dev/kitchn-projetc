@@ -5,6 +5,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { PrismaService } from '../src/core/database/prisma.service.js';
 
 /** Parcours F02 sur une vraie base (DATABASE_URL). Ignoré sans base. */
 describe.skipIf(!process.env.E2E_HAS_DATABASE)(
@@ -12,6 +13,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
   () => {
     let app: INestApplication<App>;
     let legalIds: string[];
+    let prisma: PrismaService;
     const password = 'mot de passe très solide';
 
     const http = () => request(app.getHttpServer());
@@ -44,6 +46,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       app = moduleRef.createNestApplication();
       configureApp(app);
       await app.init();
+      prisma = app.get(PrismaService);
       const res = await http().get('/v1/legal-documents/current').expect(200);
       legalIds = (res.body as { id: string }[]).map((document) => document.id);
     });
@@ -180,7 +183,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(second.body.refresh_token).not.toBe(first.refresh_token);
       expect(second.body.session_id).toBe(first.session_id);
 
-      // Réutilisation de l'ancien jeton : vol probable, toute la session est fermée.
+      // Réutilisation de l'ancien jeton après le délai de tolérance : vol probable, toute la session est fermée.
+      await prisma.client.authSession.updateMany({
+        where: { tokenFamilyId: first.session_id, rotatedAt: { not: null } },
+        data: { rotatedAt: new Date(Date.now() - 60_000) },
+      });
       await http()
         .post('/v1/auth/refresh')
         .send({ refresh_token: first.refresh_token })
@@ -193,6 +200,55 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       await http()
         .get('/v1/me')
         .set('Authorization', `Bearer ${second.body.access_token}`)
+        .expect(401);
+    });
+
+    it('accepte deux renouvellements simultanés avec le même refresh token sans fermer la session', async () => {
+      const first = await register();
+      const [a, b] = await Promise.all([
+        http()
+          .post('/v1/auth/refresh')
+          .send({ refresh_token: first.refresh_token }),
+        http()
+          .post('/v1/auth/refresh')
+          .send({ refresh_token: first.refresh_token }),
+      ]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect(a.body.session_id).toBe(first.session_id);
+      expect(b.body.session_id).toBe(first.session_id);
+      expect(a.body.refresh_token).not.toBe(b.body.refresh_token);
+
+      // Les deux jetons restent utilisables ; la session n'apparaît qu'une fois.
+      for (const res of [a, b]) {
+        await http()
+          .get('/v1/me')
+          .set('Authorization', `Bearer ${res.body.access_token}`)
+          .expect(200);
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refresh_token: res.body.refresh_token })
+          .expect(200);
+      }
+      const sessions = await http()
+        .get('/v1/auth/sessions')
+        .set('Authorization', `Bearer ${a.body.access_token}`)
+        .expect(200);
+      expect(sessions.body).toHaveLength(1);
+    });
+
+    it('refuse le délai de tolérance une fois la session fermée', async () => {
+      const first = await register();
+      const second = await http()
+        .post('/v1/auth/refresh')
+        .send({ refresh_token: first.refresh_token })
+        .expect(200);
+      await http()
+        .post('/v1/auth/logout')
+        .set('Authorization', `Bearer ${second.body.access_token}`)
+        .expect(204);
+      await http()
+        .post('/v1/auth/refresh')
+        .send({ refresh_token: first.refresh_token })
         .expect(401);
     });
 

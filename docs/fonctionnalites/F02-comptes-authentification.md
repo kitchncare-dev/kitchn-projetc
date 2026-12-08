@@ -12,7 +12,7 @@ Un utilisateur crée son compte en acceptant les documents légaux en vigueur, s
 - **Garde globale** : toute route exige `Authorization: Bearer <access_token>` d'une session active, sauf `@Public()`. La session et le statut du compte sont relus en base à chaque requête : une révocation ou une suspension prend effet immédiatement.
 - **Jetons** (ADR 0004) : access token JWT HS256 de 10 minutes (`sub`, `sid`) ; refresh token opaque de 32 octets, stocké sous forme d'empreinte SHA-256, **renouvelé à chaque utilisation**.
 - **Session** = famille de refresh tokens (`token_family_id`), identifiant exposé `session_id`. Expiration après 7 jours d'inactivité et au plus tard 30 jours après l'ouverture.
-- **Réutilisation d'un refresh token déjà remplacé** : toute la session est révoquée (`refresh_token_reused`).
+- **Réutilisation d'un refresh token déjà remplacé** : toute la session est révoquée (`refresh_token_reused`), sauf dans les **30 secondes** qui suivent son remplacement (`REFRESH_REUSE_GRACE_MS`) : deux requêtes parties en même temps (deux onglets, deux instances du front) présentent le même jeton ; la seconde reçoit alors un nouveau jeton dans la même session (celui que le client ne garde pas expire seul). Une session fermée entre-temps (déconnexion, révocation) n'en profite pas. La liste des sessions n'affiche qu'une ligne par session.
 - **Mot de passe** : 12 à 128 caractères, haché en Argon2id. Connexion refusée avec le même message que le compte existe ou non (`invalid_credentials`, temps de réponse comparable). Un compte suspendu reçoit `account_suspended` (403).
 - **Changement de mot de passe** : ancien mot de passe exigé ; toutes les **autres** sessions sont fermées.
 - **Inscription** : les versions en vigueur des CGU et de la politique de confidentialité doivent être acceptées (`legal_acceptance_required`) ; adresse unique sans tenir compte de la casse (`email_taken`, 409).
@@ -60,6 +60,7 @@ Droits de `app_runtime` : `SELECT, INSERT, UPDATE` sur `users` et `auth_sessions
 ## Critères d'acceptation
 - [x] Inscription, connexion, profil, sessions, déconnexion, changement de mot de passe et acceptation des documents légaux couverts par des tests e2e sur PostgreSQL.
 - [x] Réutilisation d'un refresh token remplacé : session entière révoquée, access token refusé.
+- [x] Renouvellements simultanés avec le même refresh token (moins de 30 s) : acceptés, session conservée (test e2e).
 - [x] Message identique pour un compte inconnu et un mauvais mot de passe.
 - [x] Champs inconnus refusés (422), mot de passe jamais renvoyé.
 - [x] `app_runtime` sans `DELETE` ni `TRUNCATE` sur les tables de F02 (test e2e).

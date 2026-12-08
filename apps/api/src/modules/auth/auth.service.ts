@@ -19,6 +19,7 @@ import { UserDto } from '../users/dto/user.dto.js';
 import { UsersService } from '../users/users.service.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  REFRESH_REUSE_GRACE_MS,
   SESSION_ABSOLUTE_TTL_MS,
   SESSION_IDLE_TTL_MS,
 } from './auth-config.js';
@@ -158,7 +159,8 @@ export class AuthService {
 
   /**
    * Rotation du refresh token. Un jeton déjà remplacé et présenté à nouveau signale un vol probable :
-   * toute la session (famille) est révoquée.
+   * toute la session (famille) est révoquée, sauf dans les `REFRESH_REUSE_GRACE_MS` qui suivent son
+   * remplacement (requêtes simultanées) : la session reçoit alors un jeton de plus, sans être fermée.
    */
   async refresh(refreshToken: string, client: ClientInfo): Promise<TokensDto> {
     const now = new Date();
@@ -167,7 +169,10 @@ export class AuthService {
       include: { user: true },
     });
     if (!current) throw INVALID_REFRESH_TOKEN();
-    if (current.rotatedAt) {
+    const concurrent =
+      current.rotatedAt !== null &&
+      now.getTime() - current.rotatedAt.getTime() <= REFRESH_REUSE_GRACE_MS;
+    if (current.rotatedAt && !concurrent) {
       await this.revokeFamily(current.tokenFamilyId, 'reuse_detected');
       throw new ApiException(
         HttpStatus.UNAUTHORIZED,
@@ -186,14 +191,33 @@ export class AuthService {
       await this.revokeFamily(current.tokenFamilyId, 'account_suspended');
       throw ACCOUNT_SUSPENDED();
     }
+    if (concurrent) {
+      // Jeton remplacé il y a quelques secondes, session toujours ouverte (une déconnexion ou une
+      // révocation l'aurait marqué) : nouveau jeton dans la même session ; celui que le client ne garde
+      // pas expire seul.
+      return this.prisma.client.$transaction((tx) =>
+        this.issueTokens(current.user, current, client, tx),
+      );
+    }
 
     return this.prisma.client.$transaction(async (tx) => {
-      // Mise à jour conditionnelle : deux rafraîchissements simultanés ne produisent qu'un seul successeur.
+      // Mise à jour conditionnelle : le jeton n'est marqué remplacé qu'une fois. Si une requête simultanée
+      // vient de le faire (même jeton, session toujours ouverte), c'est le cas toléré ci-dessus.
       const { count } = await tx.authSession.updateMany({
         where: { id: current.id, rotatedAt: null, revokedAt: null },
         data: { rotatedAt: now },
       });
-      if (count !== 1) throw INVALID_REFRESH_TOKEN();
+      if (count !== 1) {
+        const latest = await tx.authSession.findUnique({
+          where: { id: current.id },
+          select: { rotatedAt: true, revokedAt: true },
+        });
+        const justRotated =
+          latest?.rotatedAt &&
+          !latest.revokedAt &&
+          Date.now() - latest.rotatedAt.getTime() <= REFRESH_REUSE_GRACE_MS;
+        if (!justRotated) throw INVALID_REFRESH_TOKEN();
+      }
       return this.issueTokens(current.user, current, client, tx);
     });
   }
@@ -222,7 +246,13 @@ export class AuthService {
       },
       orderBy: { lastUsedAt: 'desc' },
     });
-    return sessions.map((session) => ({
+    // Une session peut avoir deux jetons vivants après des renouvellements simultanés : une ligne par session.
+    const latest = new Map<string, (typeof sessions)[number]>();
+    for (const session of sessions) {
+      if (!latest.has(session.tokenFamilyId))
+        latest.set(session.tokenFamilyId, session);
+    }
+    return [...latest.values()].map((session) => ({
       id: session.tokenFamilyId,
       device_name: session.deviceName,
       device_type: session.deviceType,
