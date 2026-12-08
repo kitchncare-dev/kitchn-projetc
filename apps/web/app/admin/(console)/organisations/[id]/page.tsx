@@ -134,6 +134,17 @@ async function OrganizationView({ params }: { params: Promise<{ id: string }> })
           )}
         </Section>
       ) : null}
+
+      {can(session.platform, "admin:audit.read") ? (
+        <Section id="journal-title" title="Journal">
+          <Link
+            href={`/admin/journal?organisation=${organization.id}`}
+            className="inline-flex min-h-11 items-center self-start font-medium underline underline-offset-4"
+          >
+            Actions dans cette organisation
+          </Link>
+        </Section>
+      ) : null}
     </div>
   );
 }

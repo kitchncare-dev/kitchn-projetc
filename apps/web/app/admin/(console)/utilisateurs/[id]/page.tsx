@@ -160,6 +160,22 @@ async function UserView({ params }: { params: Promise<{ id: string }> }) {
           </ul>
         )}
       </Section>
+
+      {can(session.platform, "admin:audit.read") ? (
+        <Section id="journal-title" title="Journal">
+          <div className="flex flex-col gap-1">
+            <Link href={`/admin/journal?auteur=${user.id}`} className="inline-flex min-h-11 items-center self-start font-medium underline underline-offset-4">
+              Actions faites par ce compte
+            </Link>
+            <Link
+              href={`/admin/journal?ressource=user&cible=${user.id}`}
+              className="inline-flex min-h-11 items-center self-start font-medium underline underline-offset-4"
+            >
+              Actions sur ce compte
+            </Link>
+          </div>
+        </Section>
+      ) : null}
     </div>
   );
 }

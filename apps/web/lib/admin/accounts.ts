@@ -81,3 +81,10 @@ export const REASON_MAX = 1000;
 /** Nom des rôles plateforme ; le code brut pour un rôle sans nom validé (glossaire). */
 const PLATFORM_ROLE_LABEL: Record<string, string> = { SUPER_ADMIN: "Super-administrateur" };
 export const platformRoleLabel = (code: string) => PLATFORM_ROLE_LABEL[code] ?? code;
+
+export const ROLE_SCOPES = ["PLATFORM", "CUSTOMER", "TECHNICIAN"] as const;
+export const ROLE_SCOPE_LABEL: Record<string, string> = {
+  PLATFORM: "Équipe Kitchn",
+  CUSTOMER: "Restaurateurs",
+  TECHNICIAN: "Techniciens",
+};

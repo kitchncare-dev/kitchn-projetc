@@ -44,3 +44,9 @@ export const fetchOrganizations = (
 
 export const fetchOrganization = (accessToken: string, id: string) =>
   read<AdminOrganizationDetail>(accessToken, `/v1/admin/organizations/${encodeURIComponent(id)}`);
+
+/** Tous les rôles (plateforme, restaurateur, technicien) et le catalogue des permissions (A14). */
+export const fetchRoles = (accessToken: string) => read<PlatformRole[]>(accessToken, "/v1/admin/roles");
+
+export const fetchPermissions = (accessToken: string) =>
+  read<{ id: string; code: string; description: string | null }[]>(accessToken, "/v1/admin/permissions");

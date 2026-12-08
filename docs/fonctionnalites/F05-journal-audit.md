@@ -54,7 +54,7 @@ Table `audit_logs` (migration `f05_audit_logs`), permission `admin:audit.read`, 
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Journal d'audit (back-office) | `/admin/journal` (A15, `../web/pages-admin.md`) | à faire (F06) |
+| Journal d'audit (back-office) | `/admin/journal` (A15, `../web/pages-admin.md`) | faite (2026-12-08) : filtres, détails avant/après, liens depuis les fiches A11 et A13 |
 
 ## Critères d'acceptation
 - [x] La table est en ajout seul : `UPDATE` et `DELETE` refusés au rôle de l'API (test e2e).
