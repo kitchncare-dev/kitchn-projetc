@@ -6,6 +6,7 @@ import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
 import { assignRole, removeRole } from "@/lib/admin/account-actions";
+import { platformRoleLabel } from "@/lib/admin/accounts";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 
 // Rôles plateforme d'un compte (A11, F03) : attribuer ou retirer, avec confirmation du retrait. L'API refuse
@@ -27,7 +28,7 @@ export function RolesPanel({ userId, current, available }: { userId: string; cur
         <ul className="divide-y divide-border border-y border-border">
           {current.map((role) => (
             <li key={role.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <span className="font-medium">{role.code}</span>
+              <span className="font-medium">{platformRoleLabel(role.code)}</span>
               {removing?.id === role.id ? (
                 <span className="flex flex-col gap-2 sm:flex-row">
                   <Button
@@ -36,7 +37,7 @@ export function RolesPanel({ userId, current, available }: { userId: string; cur
                     isDisabled={busy}
                     onPress={() => run(() => removeRole(userId, role.id), "Rôle retiré", () => setRemoving(null))}
                   >
-                    {pending ? "Envoi…" : `Retirer ${role.code}`}
+                    {pending ? "Envoi…" : `Retirer : ${platformRoleLabel(role.code)}`}
                   </Button>
                   <Button
                     size="touch"
@@ -56,7 +57,7 @@ export function RolesPanel({ userId, current, available }: { userId: string; cur
                   variant="ghost"
                   className="self-start text-destructive"
                   isDisabled={busy}
-                  aria-label={`Retirer le rôle ${role.code}`}
+                  aria-label={`Retirer le rôle ${platformRoleLabel(role.code)}`}
                   onPress={() => {
                     clear();
                     setRemoving(role);
@@ -89,7 +90,7 @@ export function RolesPanel({ userId, current, available }: { userId: string; cur
                 setRoleId(value);
               }}
               placeholder="Choisir un rôle"
-              options={assignable.map((role) => ({ value: role.id, label: role.code }))}
+              options={assignable.map((role) => ({ value: role.id, label: platformRoleLabel(role.code) }))}
             />
           </div>
           <Button type="submit" size="touch" variant="outline" isDisabled={busy || !roleId}>

@@ -77,3 +77,7 @@ export type AdminOrganizationDetail = AdminOrganization & {
 /** Motif exigé par l'API pour suspendre ou réactiver (3 à 1000 caractères). */
 export const REASON_MIN = 3;
 export const REASON_MAX = 1000;
+
+/** Nom des rôles plateforme ; le code brut pour un rôle sans nom validé (glossaire). */
+const PLATFORM_ROLE_LABEL: Record<string, string> = { SUPER_ADMIN: "Super-administrateur" };
+export const platformRoleLabel = (code: string) => PLATFORM_ROLE_LABEL[code] ?? code;

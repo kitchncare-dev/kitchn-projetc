@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { AdminBackLink } from "@/components/admin/back-link";
 import { Facts, Section } from "@/components/admin/detail";
 import { SuspensionPanel } from "@/components/admin/suspension-panel";
-import { ACCOUNT_STATUS_LABEL, DEVICE_LABEL, ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL } from "@/lib/admin/accounts";
+import { ACCOUNT_STATUS_LABEL, DEVICE_LABEL, ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL, platformRoleLabel } from "@/lib/admin/accounts";
 import { fetchPlatformRoles, fetchUser } from "@/lib/admin/accounts-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
@@ -101,7 +101,7 @@ async function UserView({ params }: { params: Promise<{ id: string }> }) {
           <ul className="divide-y divide-border border-y border-border">
             {user.platform_roles.map((code) => (
               <li key={code} className="py-3 font-medium">
-                {code}
+                {platformRoleLabel(code)}
               </li>
             ))}
           </ul>
