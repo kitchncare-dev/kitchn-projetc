@@ -52,7 +52,7 @@ Format unique :
 ```
 - 400 / 422 : entrée invalide ; 401 : non authentifié ; 403 : interdit (permission manquante) ; 404 : introuvable **ou hors périmètre** ; 409 : conflit (transition de statut interdite, double affectation, version obsolète) ; 429 : trop de requêtes ; 500 : erreur interne (sans détail technique ni secret dans le message).
 - `code` : identifiant stable en `snake_case`, que le front peut tester (`invalid_transition`, `already_assigned`, `email_taken`).
-- Un filtre d'exceptions global produit ce format pour toutes les erreurs. Erreurs de validation : 422, `code: "validation_error"`, détail par champ dans `errors`.
+- Un filtre d'exceptions global produit ce format pour toutes les erreurs. Erreurs de validation : 422, `code: "validation_error"`, détail par champ dans `errors`. Chaque message de `errors[].messages` est en français et sans le nom technique du champ (« 300 au plus. », « Doit contenir 14 chiffres. ») : il s'affiche tel quel sous le champ. Les messages par défaut de class-validator sont traduits et les messages des DTO perdent leur préfixe « champ doit… » (`core/errors/validation-messages.ts`) ; un nouveau message de DTO s'écrit directement ainsi.
 
 ## Pagination et filtres
 Paramètres `limit` (défaut 20, max 100) et `offset`. Réponse : `{"items": [...], "total": <n>}`.
