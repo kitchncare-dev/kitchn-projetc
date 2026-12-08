@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, Paperclip } from "lucide-react";
-import { cn } from "cn";
+import { ChevronLeft, Paperclip } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { cardClass } from "@/components/ui/card-list";
 import { Panel } from "@/components/ui/panel";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
@@ -22,6 +20,7 @@ import {
   fetchRequestQuote,
   fetchStatusHistory,
 } from "@/lib/customer/request-detail-server";
+import { requestTimeline } from "@/lib/customer/request-timeline";
 import { REQUEST_STATUS_LABEL, URGENCY_LABEL } from "@/lib/customer/requests";
 import { LINE_KIND_LABEL, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
@@ -30,6 +29,7 @@ import { customerOrganization } from "@/lib/session/organizations";
 import { Countdown } from "./countdown";
 import { QuoteDecision } from "./quote-decision";
 import { CancelRequest, DraftActions, PriceIncreaseDecision } from "./request-decisions";
+import { RequestTimeline } from "./request-timeline";
 import { slotText } from "./slot-text";
 import { StartCode } from "./start-code";
 
@@ -163,22 +163,6 @@ function QuoteBlock({ quote }: { quote: Quote }) {
       </dl>
       {version.note ? <p className="border-l-2 border-border pl-3 text-sm whitespace-pre-line">{version.note}</p> : null}
       <QuoteDecision quote={quote} />
-      {quote.history.length > 0 ? (
-        <details className="group border-t border-border pt-2">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-            Historique du devis
-            <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
-          </summary>
-          <ol className="flex flex-col gap-1 text-sm">
-            {quote.history.map((entry) => (
-              <li key={entry.id}>
-                <span className="text-muted-foreground">{at(entry.occurred_at)}</span> · {CUSTOMER_QUOTE_STATUS[entry.to_status]}
-                {entry.reason ? ` : ${entry.reason}` : ""}
-              </li>
-            ))}
-          </ol>
-        </details>
-      ) : null}
     </Section>
   );
 }
@@ -227,6 +211,10 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           <p className="mt-2 border-l-2 border-border pl-3 text-sm">{request.cancel_reason}</p>
         ) : null}
       </div>
+
+      <Section id="timeline-title" title="Suivi">
+        <RequestTimeline steps={requestTimeline({ request, history, diagnosis, quote, intervention })} />
+      </Section>
 
       {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
         <Section id="increase-title" title="Aucun technicien n'a répondu" highlight>
@@ -299,23 +287,6 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
 
       {can("cancel") ? <CancelRequest requestId={request.id} /> : null}
 
-      {history && history.length > 0 ? (
-        <details className={cn(cardClass, "group py-2 sm:py-2")}>
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md font-heading text-lg font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-            Historique
-            <ChevronDown aria-hidden="true" className="size-5 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
-          </summary>
-          <ol className="flex flex-col gap-1 pb-3 text-sm">
-            {history.map((entry) => (
-              <li key={entry.id}>
-                <span className="text-muted-foreground">{at(entry.occurred_at)}</span> ·{" "}
-                {REQUEST_STATUS_LABEL[entry.to_status] ?? entry.to_status}
-                {entry.reason ? ` : ${entry.reason}` : ""}
-              </li>
-            ))}
-          </ol>
-        </details>
-      ) : null}
     </div>
   );
 }

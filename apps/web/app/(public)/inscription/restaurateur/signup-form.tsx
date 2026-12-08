@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 import type { SignedInAccount } from "../_shared/account";
 import { ConsentErrorContext } from "../_shared/consent-context";
-import { PasswordToggle } from "@/components/ui/password-toggle";
+import { NewPasswordField } from "@/components/ui/new-password-field";
 
 import { signupCustomer, type SignupState } from "./actions";
 import {
@@ -119,7 +119,6 @@ export function CustomerSignupForm({
       ? { ...emptyValues, first_name: account.first_name, last_name: account.last_name, email: account.email }
       : emptyValues,
   );
-  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [seenState, setSeenState] = useState(state);
   const formRef = useRef<HTMLFormElement>(null);
@@ -348,20 +347,13 @@ export function CustomerSignupForm({
             onChange={set("phone")}
             errorMessage={errors.phone}
           />
-          <TextField
-            label="Mot de passe"
+          <NewPasswordField
             name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="new-password"
             isRequired
             isReadOnly={locked}
             value={values.password}
             onChange={set("password")}
             errorMessage={errors.password}
-            description={`${PASSWORD_MIN_LENGTH} caractères au moins.`}
-            addon={
-              <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((value) => !value)} />
-            }
           />
         </FieldSet>
 
