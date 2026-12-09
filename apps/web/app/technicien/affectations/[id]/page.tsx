@@ -5,12 +5,16 @@ import { Suspense } from "react";
 import { ChevronLeft, Paperclip, Phone } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
+import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { Intervention } from "@/lib/intervention";
+import { fetchConversation, missionMessagesPath } from "@/lib/messages/server";
+import type { Conversation as ConversationData } from "@/lib/messages/types";
 import { getTechnicianContext } from "@/lib/technician/context";
+import { sendMissionMessage } from "@/lib/technician/message-actions";
 import { missionStep } from "@/lib/technician/mission-step";
 import {
   LINE_KIND_LABEL,
@@ -29,7 +33,8 @@ import { QuoteForm } from "./quote-form";
 import { TravelTracker } from "./travel-tracker";
 
 // T13 : mission en cours (F14, F15, F16) : lieu et contact, panne, trajet et arrivée, rapport rapide, devis,
-// intervention (démarrage, photos, compte rendu, fin) ou clôture avec le seul rapport. Une fois la mission
+// intervention (démarrage, photos, compte rendu, fin) ou clôture avec le seul rapport ; messages avec le
+// restaurant (F22). Une fois la mission
 // terminée, l'API ne donne plus la demande : seul le compte rendu reste lisible.
 
 export const metadata: Metadata = { title: "Mission" };
@@ -113,16 +118,22 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   const assignment = await fetchAssignment(token, id);
   if (assignment === null) return null;
   if (assignment === undefined) {
-    // Mission terminée : la demande n'est plus lisible, le compte rendu l'est encore.
-    const done = await fetchIntervention(token, id);
-    if (!done) notFound();
-    return <CompletedMission assignmentId={id} intervention={done} />;
+    // Mission terminée : la demande n'est plus lisible, le compte rendu et les messages le sont encore.
+    const [done, conversation] = await Promise.all([
+      fetchIntervention(token, id),
+      fetchConversation(token, missionMessagesPath(id)),
+    ]);
+    if (!done && !conversation?.items.length) notFound();
+    return <CompletedMission assignmentId={id} intervention={done ?? undefined} conversation={conversation ?? undefined} />;
   }
   const request = assignment.service_request;
   const onSite = request.status === "IN_PROGRESS" || assignment.arrival.status === "CONFIRMED";
-  const [diagnosis, quote, intervention] = onSite
-    ? await Promise.all([fetchDiagnosis(token, id), fetchQuote(token, id), fetchIntervention(token, id)])
-    : [undefined, undefined, undefined];
+  const [[diagnosis, quote, intervention], conversation] = await Promise.all([
+    onSite
+      ? Promise.all([fetchDiagnosis(token, id), fetchQuote(token, id), fetchIntervention(token, id)])
+      : Promise.resolve([undefined, undefined, undefined] as const),
+    fetchConversation(token, missionMessagesPath(id)),
+  ]);
   const started = intervention ?? undefined;
   const startable = !started && (quote?.status === "ACCEPTED" || quote?.status === "SCHEDULED");
   const closable =
@@ -290,6 +301,12 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           <CloseWithReport assignmentId={assignment.id} />
         </Panel>
       ) : null}
+
+      {conversation ? (
+        <MissionConversation assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
+      ) : conversation === undefined ? (
+        <ConversationUnavailable />
+      ) : null}
     </div>
   );
 }
@@ -297,12 +314,47 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
 const photoHref = (assignmentId: string) => (photoId: string) =>
   `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/photos/${encodeURIComponent(photoId)}`;
 
-/** Mission terminée : compte rendu en lecture seule. */
-function CompletedMission({ assignmentId, intervention }: { assignmentId: string; intervention: Intervention }) {
+function MissionConversation({
+  assignmentId,
+  conversation,
+  counterpart,
+}: {
+  assignmentId: string;
+  conversation: ConversationData;
+  counterpart: string;
+}) {
   return (
-    <Panel id="intervention-title" title="Compte rendu">
-      <InterventionReport intervention={intervention} photoHref={photoHref(assignmentId)} />
-    </Panel>
+    <Conversation
+      initial={conversation}
+      viewerSide="TECHNICIAN"
+      counterpart={counterpart}
+      href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
+      send={sendMissionMessage.bind(null, assignmentId)}
+    />
+  );
+}
+
+/** Mission terminée : compte rendu et messages en lecture seule. */
+function CompletedMission({
+  assignmentId,
+  intervention,
+  conversation,
+}: {
+  assignmentId: string;
+  intervention?: Intervention;
+  conversation?: ConversationData;
+}) {
+  return (
+    <div className="flex flex-col gap-4 sm:gap-6">
+      {intervention ? (
+        <Panel id="intervention-title" title="Compte rendu">
+          <InterventionReport intervention={intervention} photoHref={photoHref(assignmentId)} />
+        </Panel>
+      ) : null}
+      {conversation?.items.length ? (
+        <MissionConversation assignmentId={assignmentId} conversation={conversation} counterpart="le restaurant" />
+      ) : null}
+    </div>
   );
 }
 

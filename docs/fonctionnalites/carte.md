@@ -30,7 +30,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F19 | Partage des bibliothèques | P2 | prévue | F08 | — | à rédiger |
 | F20 | Gestion avancée des équipements (garanties, alertes, QR code, export) | P2 | prévue | F09 | F27 | à rédiger |
 | F21 | Planning technicien | P2 | prévue | F11, F18 | — | à rédiger |
-| F22 | Messagerie liée à une demande | P2 | prévue | F14 | F24 | à rédiger |
+| F22 | Messagerie liée à une demande | P2 | en cours (API et écrans R03, T13 : texte et photos, de l'acceptation à la clôture, puis lecture seule ; relecture toutes les 5 s en attendant Socket.IO ; antivirus des photos et accès administratif (F24) à faire) | F14 | F24 | `F22-messagerie.md` |
 | F23 | Avis et qualité de service | P2 | prévue | F16 | F26 | à rédiger |
 | F24 | Administration opérationnelle et litiges | P2 | prévue | F06, F16, F17 | — | à rédiger |
 | F25 | Gestion financière avancée (commissions, reversements, exports) | P2 | prévue | F17 | — | à rédiger |

@@ -1,0 +1,29 @@
+// Messagerie liée à une demande (F22) : formes renvoyées par l'API, communes au restaurateur (R03) et au
+// technicien (T13). L'API décide si la conversation est ouverte et qui peut écrire (allowed_actions).
+
+export type MessageSide = "CUSTOMER" | "TECHNICIAN";
+
+export type Message = {
+  id: string;
+  assignment_id: string;
+  author_side: MessageSide;
+  author_first_name: string;
+  mine: boolean;
+  body: string | null;
+  photo: { original_name: string; mime_type: string; size_bytes: number } | null;
+  created_at: string;
+};
+
+export type Conversation = {
+  open: boolean;
+  allowed_actions: string[];
+  items: Message[];
+  total: number;
+};
+
+/** Longueur maximale d'un message, contrôlée aussi par l'API. */
+export const MESSAGE_MAX_LENGTH = 2000;
+/** Photo : 10 Mo au plus (ADR 0008), contrôlé aussi par l'API. */
+export const MESSAGE_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+
+export type SendResult = { ok: true; message: Message } | { ok: false; message: string; kind: string };

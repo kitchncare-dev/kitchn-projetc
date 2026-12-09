@@ -315,6 +315,12 @@ Intervention, fiche `../fonctionnalites/F16-intervention-cloture.md` ; contexte 
 
 Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les trois tables ; jamais de `DELETE`. Contexte système `interventions` (`FOR ALL`) sur `interventions` (relances du worker), `service_requests`, `service_request_status_history`, `assignments`, `equipment_history_entries`.
 
+### F22 (migration `f22_messages`)
+Messagerie liée à une demande, fiche `../fonctionnalites/F22-messagerie.md`. Type `message_author_side` (`CUSTOMER`, `TECHNICIAN`).
+- `service_request_messages` : `organization_id` (client), `service_request_id`, `assignment_id`, `technician_organization_id`, `author_user_id` → `users`, `author_side`, `author_first_name` (`varchar(100)`, figé à l'envoi), `body` (`varchar(2000)`, nullable), `file_id` (unique, nullable → `files`, fichier de l'organisation de l'auteur), `created_at` ; pas de `updated_at` : un message n'est jamais modifié. Clés étrangères composées vers `service_requests` (`service_request_id`, `organization_id`) et `assignments` (`assignment_id`, `service_request_id`, `organization_id`, `technician_organization_id`, contrainte unique ajoutée sur `assignments`). `CHECK` : texte ou photo ; texte jamais vide ; prénom jamais vide. Index par demande et par affectation (avec `created_at`).
+
+Droits `app_runtime` : `SELECT, INSERT` seulement (jamais modifié ni supprimé, trace pour les litiges). **RLS** : lecture par l'organisation cliente et par celle du technicien ; écriture par l'utilisateur connecté (`author_user_id = app.current_user_id()`), pour son côté (`author_side`), tant que l'affectation est `ACTIVE`. Photos lues par l'autre organisation : fonction `app.message_file_ids()` (`SECURITY DEFINER`) et politique `files_message_member`.
+
 ### Transversal (migration `idempotency_keys`)
 En-tête `Idempotency-Key` : `api.md`, section « Idempotence et concurrence ».
 - `idempotency_keys` : `id`, `user_id` → `users`, `key` (`varchar(255)`, unique par utilisateur, `^[A-Za-z0-9._:-]{1,255}$`), `method`, `path` (chemin réel de la requête), `request_hash` (SHA-256 hexadécimal : méthode, chemin, paramètres, corps, contenu du fichier), `response_status` (2xx ; null tant que la requête est en cours ou après un échec), `response_body` (`jsonb`), `locked_until` (verrou de la requête en cours, 2 min), `created_at`, `expires_at` (8 jours).
@@ -381,7 +387,7 @@ Restent prévus :
 ### Paiements, communication, administration (F12, F17, F22 à F25)
 - `payments`, `refunds`, `commissions`, `payouts` (F17, F25), `payment_events` (webhooks reçus, unique par identifiant d'événement du prestataire : idempotence).
 - `notifications` (F12, **créée**) ; `notification_preferences` (préférences par canal, à venir).
-- `conversations`, `messages` (F22).
+- `service_request_messages` (F22, **créée**) : pas de table `conversations`, la conversation est celle de l'affectation ; une table de dernière lecture (non lus) est à venir.
 - `reviews` (F23), `disputes` (F24).
 - `outbox_events` : événements métier enregistrés dans la même transaction que le changement, puis publiés vers les tâches asynchrones (voir `decisions/0003-stack-marketplace.md`).
 

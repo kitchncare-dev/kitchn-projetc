@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { ChevronLeft, Paperclip } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
+import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -20,8 +21,10 @@ import {
   fetchRequestQuote,
   fetchStatusHistory,
 } from "@/lib/customer/request-detail-server";
+import { sendRequestMessage } from "@/lib/customer/message-actions";
 import { requestTimeline } from "@/lib/customer/request-timeline";
 import { REQUEST_STATUS_LABEL, URGENCY_LABEL } from "@/lib/customer/requests";
+import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
 import { LINE_KIND_LABEL, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
@@ -35,7 +38,7 @@ import { StartCode } from "./start-code";
 
 // R03 : suivi d'une demande (docs/web/pages-restaurateur.md, F13, F14, F15), ouverte depuis la liste et les
 // notifications. Les blocs suivent l'avancement donné par l'API : recherche, hausse des frais, technicien,
-// rapport, devis, intervention (code de démarrage, compte rendu, photos, F16). Les décisions se confirment en ligne (ADR 0013) ; à l'échéance du devis, la page est relue.
+// rapport, devis, intervention (code de démarrage, compte rendu, photos, F16), messages avec le technicien (F22). Les décisions se confirment en ligne (ADR 0013) ; à l'échéance du devis, la page est relue.
 
 export const metadata: Metadata = { title: "Demande" };
 
@@ -179,13 +182,14 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   if (request === undefined) notFound();
   const withTechnician = request.assignment !== null;
   const started = request.status === "IN_PROGRESS" || request.status === "COMPLETED";
-  const [diagnosis, quote, intervention] = withTechnician
+  const [diagnosis, quote, intervention, conversation] = withTechnician
     ? await Promise.all([
         fetchRequestDiagnosis(token, id),
         fetchRequestQuote(token, id),
         started ? fetchRequestIntervention(token, id) : undefined,
+        fetchConversation(token, requestMessagesPath(id)),
       ])
-    : [undefined, undefined, undefined];
+    : [undefined, undefined, undefined, undefined];
 
   const can = (action: string) => request.allowed_actions.includes(action);
   const currency = request.currency ?? "EUR";
@@ -240,6 +244,17 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       {request.assignment ? <TechnicianBlock assignment={request.assignment} /> : null}
       {diagnosis ? <DiagnosisBlock diagnosis={diagnosis} /> : null}
       {quote ? <QuoteBlock quote={quote} /> : null}
+      {conversation ? (
+        <Conversation
+          initial={conversation}
+          viewerSide="CUSTOMER"
+          counterpart={request.assignment ? technicianName(request.assignment.technician) : "le technicien"}
+          href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
+          send={sendRequestMessage.bind(null, request.id)}
+        />
+      ) : withTechnician && conversation === undefined ? (
+        <ConversationUnavailable />
+      ) : null}
 
       <Section id="request-title" title="Demande">
         <p className="whitespace-pre-line">{request.description}</p>

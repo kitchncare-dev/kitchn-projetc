@@ -100,6 +100,7 @@ model User {
   quotesAsTechnician        Quote[]                        @relation("QuoteTechnicianUser")
   interventionsAsTechnician Intervention[]                 @relation("InterventionTechnicianUser")
   interventionPhotosCreated InterventionPhoto[]            @relation("InterventionPhotoCreatedBy")
+  messagesWritten           ServiceRequestMessage[]        @relation("ServiceRequestMessageAuthor")
   quotesRequested           Quote[]                        @relation("QuoteRequestedBy")
   quoteVersionsCreated      QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
   requestAttachmentsAdded   ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
@@ -814,6 +815,7 @@ model File {
   technicianDocument       TechnicianDocument?
   serviceRequestAttachment ServiceRequestAttachment?
   interventionPhoto        InterventionPhoto?
+  serviceRequestMessage    ServiceRequestMessage?
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -1283,6 +1285,7 @@ model ServiceRequest {
   diagnosticReports DiagnosticReport[]
   quotes            Quote[]
   interventions     Intervention[]
+  messages          ServiceRequestMessage[]
 
   @@unique([id, organizationId])
   @@index([organizationId, createdAt(sort: Desc)])
@@ -1537,16 +1540,18 @@ model Assignment {
   createdAt                DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  serviceRequest    ServiceRequest       @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  offer             TechnicianOffer      @relation(fields: [offerId], references: [id], onDelete: Restrict)
-  technicianProfile TechnicianProfile    @relation(fields: [technicianProfileId, technicianOrganizationId], references: [id, organizationId], onDelete: Restrict)
-  technicianUser    User                 @relation("AssignmentTechnicianUser", fields: [technicianUserId], references: [id], onDelete: Restrict)
+  serviceRequest    ServiceRequest          @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  offer             TechnicianOffer         @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  technicianProfile TechnicianProfile       @relation(fields: [technicianProfileId, technicianOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  technicianUser    User                    @relation("AssignmentTechnicianUser", fields: [technicianUserId], references: [id], onDelete: Restrict)
   positions         AssignmentPosition[]
   diagnosticReport  DiagnosticReport?
   quote             Quote?
   intervention      Intervention?
+  messages          ServiceRequestMessage[]
 
   @@unique([id, organizationId, technicianOrganizationId])
+  @@unique([id, serviceRequestId, organizationId, technicianOrganizationId])
   @@index([serviceRequestId, organizationId])
   @@index([technicianProfileId, technicianOrganizationId])
   @@index([technicianUserId])
@@ -1976,4 +1981,48 @@ model InterventionPhoto {
   @@index([technicianOrganizationId])
   @@index([createdById])
   @@map("intervention_photos")
+}
+
+/// Côté de l'auteur d'un message (F22)
+enum MessageAuthorSide {
+  /// Membre de l'organisation cliente qui voit la demande
+  CUSTOMER
+  /// Membre de l'organisation du technicien affecté
+  TECHNICIAN
+
+  @@map("message_author_side")
+}
+
+/**
+ * Message de la conversation d'une demande (F22), entre l'organisation cliente et celle du technicien affecté.
+ * Ouverte à l'affectation, en lecture seule quand l'affectation se termine (clôture, désistement). Un message
+ * n'est jamais modifié ni supprimé (trace pour les litiges, F24) : texte, photo (fichier de l'organisation de
+ * l'auteur), ou les deux. Le prénom de l'auteur est figé à l'envoi : il s'affiche des deux côtés.
+ */
+model ServiceRequestMessage {
+  id                       String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String            @map("organization_id") @db.Uuid
+  serviceRequestId         String            @map("service_request_id") @db.Uuid
+  assignmentId             String            @map("assignment_id") @db.Uuid
+  technicianOrganizationId String            @map("technician_organization_id") @db.Uuid
+  authorUserId             String            @map("author_user_id") @db.Uuid
+  authorSide               MessageAuthorSide @map("author_side")
+  authorFirstName          String            @map("author_first_name") @db.VarChar(100)
+  /// Texte (2 000 caractères au plus) ; null pour une photo sans légende
+  body                     String?           @db.VarChar(2000)
+  /// Photo jointe (image, 10 Mo au plus)
+  fileId                   String?           @unique @map("file_id") @db.Uuid
+  createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignment     Assignment     @relation(fields: [assignmentId, serviceRequestId, organizationId, technicianOrganizationId], references: [id, serviceRequestId, organizationId, technicianOrganizationId], onDelete: Restrict)
+  author         User           @relation("ServiceRequestMessageAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+  file           File?          @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([serviceRequestId, organizationId, createdAt])
+  @@index([assignmentId, organizationId, technicianOrganizationId, createdAt])
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@index([authorUserId])
+  @@map("service_request_messages")
 }
