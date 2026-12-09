@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 
 import { Faq, type FaqItem } from "@/components/site/faq";
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
+import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,8 @@ type TicketStep = {
   time: string;
   title: string;
   detail: string;
+  /** Technicien cité à cette étape : avatar et « Prénom N. », comme dans l'application. */
+  technician?: { firstName: string; lastName: string };
 };
 
 // Exemple fictif, signalé comme tel sous le bon : les délais réels dépendent des techniciens disponibles.
@@ -31,6 +34,7 @@ const ticketSteps: TicketStep[] = [
     time: "14 h 03",
     title: "Technicien trouvé",
     detail: "Le premier technicien compatible et proche qui accepte prend la demande.",
+    technician: { firstName: "Julien", lastName: "Marchand" },
   },
   {
     time: "14 h 31",
@@ -194,6 +198,14 @@ function InterventionTicket() {
                 <time className="text-sm text-muted-foreground">{step.time}</time>
               </p>
               <p className="mt-0.5 text-sm text-muted-foreground">{step.detail}</p>
+              {step.technician ? (
+                <p className="mt-2 flex items-center gap-2 text-sm">
+                  <Avatar firstName={step.technician.firstName} lastName={step.technician.lastName} size="sm" />
+                  <span className="font-medium">
+                    {step.technician.firstName} {step.technician.lastName.charAt(0)}.
+                  </span>
+                </p>
+              ) : null}
             </div>
           </li>
         ))}

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ChevronLeft, Paperclip } from "lucide-react";
 
+import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
   CUSTOMER_QUOTE_STATUS,
@@ -62,9 +63,12 @@ function TechnicianBlock({ assignment }: { assignment: NonNullable<ServiceReques
       : `Affecté le ${at(assignment.assigned_at)}`;
   return (
     <Section id="technician-title" title="Technicien">
-      <div>
-        <p className="font-medium">{technicianName(assignment.technician)}</p>
-        <p className="text-sm text-muted-foreground">{step}</p>
+      <div className="flex items-center gap-3">
+        <Avatar firstName={assignment.technician.first_name} lastName={assignment.technician.last_name} size="lg" />
+        <div className="min-w-0">
+          <p className="font-medium">{technicianName(assignment.technician)}</p>
+          <p className="text-sm text-muted-foreground">{step}</p>
+        </div>
       </div>
     </Section>
   );

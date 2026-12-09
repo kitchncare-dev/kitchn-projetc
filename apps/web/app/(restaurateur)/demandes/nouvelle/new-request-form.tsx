@@ -759,7 +759,7 @@ function RequestForm({
             />
             <label
               htmlFor={`${ids}-fichiers`}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-5 text-sm font-medium hover:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
             >
               <Camera aria-hidden="true" className="size-4" />
               Ajouter des photos

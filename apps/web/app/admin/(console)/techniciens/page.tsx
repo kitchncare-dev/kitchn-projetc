@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { AdminBackLink } from "@/components/admin/back-link";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { TextField } from "@/components/ui/field";
@@ -81,12 +82,15 @@ async function TechniciansView({ searchParams }: { searchParams: PageProps<"/adm
                 href={`/admin/techniciens/${item.id}`}
                 className="flex flex-col gap-1 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-2"
               >
+                <span className="flex min-w-0 items-center gap-3">
+                <Avatar firstName={item.user.first_name} lastName={item.user.last_name} />
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{item.legal_name}</span>
                   <span className="block truncate text-sm text-muted-foreground">
                     {item.user.first_name} {item.user.last_name} · {STRUCTURE_LABEL[item.technician_structure] ?? item.technician_structure}
                     {item.siret ? ` · ${item.siret}` : ""}
                   </span>
+                </span>
                 </span>
                 <span className="shrink-0 text-sm sm:text-right">
                   <span className="block font-medium">{VERIFICATION_LABEL[item.verification_status] ?? item.verification_status}</span>

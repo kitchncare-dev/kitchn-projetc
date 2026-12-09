@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 export function DismissibleConfirmation({ href, children }: { href: string; children: ReactNode }) {
   const router = useRouter();
   return (
-    <div role="status" className="flex items-start gap-2 rounded-md border border-border bg-card py-3 pr-1 pl-4">
+    <div role="status" className="flex items-start gap-2 border-b border-border pb-3">
       <div className="flex min-w-0 flex-1 items-start gap-2">{children}</div>
       <button
         type="button"

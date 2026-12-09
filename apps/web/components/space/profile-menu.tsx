@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftRight, Building2, LogOut, ShieldCheck, Store, UserRound } from "lucide-react";
 
 import { LogoutForm } from "@/components/site/logout-form";
+import { Avatar } from "@/components/ui/avatar";
 
 /** Bouton du profil (initiales) et son menu : identité, « Mon compte », « Changer d'espace », « Se déconnecter ». */
 export function ProfileMenu({
@@ -34,7 +35,6 @@ export function ProfileMenu({
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
 
   // Fermeture au clic en dehors et à la touche Échap (le focus revient au bouton).
   useEffect(() => {
@@ -67,12 +67,7 @@ export function ProfileMenu({
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 items-center gap-3 rounded-md pr-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <span
-          aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-medium text-secondary-foreground"
-        >
-          {initials}
-        </span>
+        <Avatar firstName={firstName} lastName={lastName} />
         <span aria-hidden="true" className="min-w-0">
           <span className="block truncate font-medium">{organization}</span>
           <span className="block truncate text-sm text-muted-foreground">

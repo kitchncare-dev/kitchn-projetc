@@ -144,7 +144,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         {place.contact_phone ? (
           <a
             href={`tel:${place.contact_phone.replace(/[^\d+]/g, "")}`}
-            className="inline-flex min-h-11 items-center gap-2 self-start rounded-md border border-input px-4 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex min-h-11 items-center gap-2 self-start rounded-full border border-input px-5 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <Phone aria-hidden="true" className="size-4" />
             Appeler {place.contact_name ?? "le contact"}
