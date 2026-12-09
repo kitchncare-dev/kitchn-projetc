@@ -468,7 +468,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             access_instructions: 'Entrée côté cour',
           },
         },
-        allowed_actions: ['start_travel', 'send_position'],
+        allowed_actions: ['start_travel', 'send_position', 'enter_start_code'],
       });
       const [attachment] = detail.service_request.attachments;
       const link = await http()
@@ -515,6 +515,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(200);
       expect((started.body as Assignment).allowed_actions).toEqual([
         'send_position',
+        'enter_start_code',
       ]);
       expect(
         code(
@@ -614,7 +615,147 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(await audited('assignment.created')).toContain(assignmentA);
     });
 
+    it('code de démarrage : lu par le restaurateur seul, arrivée sans attendre, usage unique, blocage et renouvellement', async () => {
+      const { requestId, assignmentId } = await assignedRequest('Four à code');
+      type StartCodeView = {
+        start_code: {
+          code: string;
+          locked: boolean;
+          purpose: string;
+          allowed_actions: string[];
+        } | null;
+      };
+      const view = async () =>
+        (
+          (
+            await http()
+              .get(`/v1/service-requests/${requestId}/start-code`)
+              .set(client.auth)
+              .expect(200)
+          ).body as StartCodeView
+        ).start_code;
+      const first = await view();
+      expect(first).toMatchObject({
+        locked: false,
+        purpose: 'ARRIVAL',
+        allowed_actions: ['renew'],
+      });
+      expect(first!.code).toMatch(/^[0-9]{4}$/);
+      // Ni le technicien ni un autre restaurateur ne le lisent
+      await http()
+        .get(`/v1/service-requests/${requestId}/start-code`)
+        .set(tech.auth)
+        .expect(404);
+      await http()
+        .get(`/v1/service-requests/${requestId}/start-code`)
+        .set(rival.auth)
+        .expect(404);
+      const mission = await http()
+        .get(`/v1/assignments/${assignmentId}`)
+        .set(tech.auth)
+        .expect(200);
+      expect(JSON.stringify(mission.body)).not.toContain(`"${first!.code}"`);
+      await runtime.query('BEGIN');
+      try {
+        await runtime.query("SELECT set_config('app.user_id', $1, true)", [
+          tech.id,
+        ]);
+        const rows = await runtime.query<{ count: string }>(
+          'SELECT count(*) FROM app.assignment_start_codes',
+        );
+        expect(rows.rows[0].count).toBe('0');
+      } finally {
+        await runtime.query('ROLLBACK');
+      }
+
+      const withCode = (account: Account, value: string) =>
+        http()
+          .post(`/v1/assignments/${assignmentId}/arrival-code`)
+          .set(account.auth)
+          .send({ code: value });
+      expect(code(await withCode(tech, '12a4').expect(422))).toBe(
+        'validation_error',
+      );
+      await withCode(rival, first!.code).expect(404);
+      const wrong = first!.code === '0000' ? '1111' : '0000';
+      for (let i = 0; i < 4; i += 1)
+        expect(code(await withCode(tech, wrong).expect(422))).toBe(
+          'start_code_invalid',
+        );
+      expect(code(await withCode(tech, wrong).expect(409))).toBe(
+        'start_code_locked',
+      );
+      // Bloqué : même le bon code est refusé, jusqu'au renouvellement
+      expect(code(await withCode(tech, first!.code).expect(409))).toBe(
+        'start_code_locked',
+      );
+      expect(await view()).toMatchObject({ locked: true });
+      await http()
+        .post(`/v1/service-requests/${requestId}/start-code/renew`)
+        .set(rival.auth)
+        .expect(404);
+      const renewed = (
+        (
+          await http()
+            .post(`/v1/service-requests/${requestId}/start-code/renew`)
+            .set(client.auth)
+            .expect(200)
+        ).body as StartCodeView
+      ).start_code!;
+      expect(renewed.locked).toBe(false);
+
+      const arrived = (await withCode(tech, renewed.code).expect(200))
+        .body as Assignment & { arrival: { method: string | null } };
+      expect(arrived).toMatchObject({
+        arrival: { status: 'CONFIRMED', method: 'CODE' },
+        service_request: { status: 'IN_PROGRESS' },
+        allowed_actions: [],
+      });
+      expect(code(await withCode(tech, renewed.code).expect(409))).toBe(
+        'already_arrived',
+      );
+      // Arrivé sans intervention planifiée : plus de code à donner, plus de renouvellement
+      expect(await view()).toBeNull();
+      expect(
+        code(
+          await http()
+            .post(`/v1/service-requests/${requestId}/start-code/renew`)
+            .set(client.auth)
+            .expect(409),
+        ),
+      ).toBe('start_code_not_needed');
+      const seen = (
+        await http()
+          .get(`/v1/service-requests/${requestId}`)
+          .set(client.auth)
+          .expect(200)
+      ).body as { status: string; assignment: { arrived_at: string | null } };
+      expect(seen.status).toBe('IN_PROGRESS');
+      expect(seen.assignment.arrived_at).not.toBeNull();
+      expect(
+        (await notifications(client, 'service_request.technician_arrived'))
+          .length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(await audited('assignment.arrived')).toContain(assignmentId);
+      // Usage unique : le code utilisé a été remplacé (lu par le restaurateur, sous RLS)
+      await runtime.query('BEGIN');
+      try {
+        await runtime.query("SELECT set_config('app.user_id', $1, true)", [
+          client.id,
+        ]);
+        const stored = await runtime.query<{ code: string }>(
+          'SELECT code FROM app.assignment_start_codes WHERE assignment_id = $1',
+          [assignmentId],
+        );
+        expect(stored.rows).toHaveLength(1);
+        expect(stored.rows[0].code).toMatch(/^[0-9]{4}$/);
+      } finally {
+        await runtime.query('ROLLBACK');
+      }
+    });
+
     it('rapport de diagnostic : une fois, après l’arrivée, visible du restaurateur', async () => {
+
       expect(
         code(
           await http()

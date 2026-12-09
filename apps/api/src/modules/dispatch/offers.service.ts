@@ -6,6 +6,7 @@ import type { Page, Paginated } from '../../core/pagination/pagination.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
+import { StartCodesService } from './start-codes.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
 import { ServiceRequestsService } from '../requests/service-requests.service.js';
@@ -121,6 +122,7 @@ export class OffersService {
     private readonly requests: ServiceRequestsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly startCodes: StartCodesService,
   ) {}
 
   async listMine(
@@ -207,6 +209,8 @@ export class OffersService {
                 technicianUserId: userId,
               },
             });
+            // Code à 4 chiffres pour valider l'arrivée sans attendre 10 min (lu par le restaurateur seulement)
+            await this.startCodes.create(tx, assignment);
             await this.audit.record(
               {
                 action: AuditAction.AssignmentCreated,
@@ -259,7 +263,7 @@ export class OffersService {
       await this.notifications.notify(request.createdBy, {
         type: 'service_request.assigned',
         title: 'Un technicien a accepté votre demande',
-        body: `${technician.firstName} ${technician.lastName.slice(0, 1)}. a accepté votre demande pour « ${equipmentOf(request.equipmentSnapshot).displayName} ».`,
+        body: `${technician.firstName} ${technician.lastName.slice(0, 1)}. a accepté votre demande pour « ${equipmentOf(request.equipmentSnapshot).displayName} ». Le code à lui donner à son arrivée est sur la demande.`,
         link: `/demandes/${request.id}`,
         data: { service_request_id: request.id },
         dedupeKey: `service_request.assigned:${request.id}:${offerId}`,

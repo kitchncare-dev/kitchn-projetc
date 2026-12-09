@@ -1426,6 +1426,18 @@ enum AssignmentStatus {
   @@map("assignment_status")
 }
 
+/// Façon dont l'arrivée sur place, ou le démarrage d'une intervention planifiée, a été validé
+enum StartCheckMethod {
+  /// Présence de `arrival_minutes` dans le rayon d'arrivée (géolocalisation, R05)
+  PRESENCE
+  /// Code à 4 chiffres donné par le restaurateur
+  CODE
+  /// Intervention immédiate : technicien déjà sur place, sans contrôle
+  IMMEDIATE
+
+  @@map("start_check_method")
+}
+
 /// Paramètres de la diffusion, versionnés comme le barème (administrables, ajout seul).
 model DispatchSetting {
   id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1537,6 +1549,12 @@ model Assignment {
   /// Position qui a validé l'arrivée : distance à l'établissement et précision annoncée par l'appareil
   arrivalDistanceM         Int?             @map("arrival_distance_m")
   arrivalAccuracyM         Int?             @map("arrival_accuracy_m")
+  /// Arrivée validée par la présence (géolocalisation) ou par le code du restaurateur (null avant l'arrivée)
+  arrivalMethod            StartCheckMethod? @map("arrival_method")
+  /// Intervention planifiée (F16) : présence en cours dans le rayon, comptée après le choix du créneau
+  startOnSiteSince         DateTime?        @map("start_on_site_since") @db.Timestamptz(6)
+  /// Présence suffisante pour démarrer l'intervention planifiée sans code
+  startPresenceConfirmedAt DateTime?        @map("start_presence_confirmed_at") @db.Timestamptz(6)
   createdAt                DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1549,6 +1567,7 @@ model Assignment {
   quote             Quote?
   intervention      Intervention?
   messages          ServiceRequestMessage[]
+  startCode         AssignmentStartCode?
 
   @@unique([id, organizationId, technicianOrganizationId])
   @@unique([id, serviceRequestId, organizationId, technicianOrganizationId])
@@ -1875,6 +1894,29 @@ model IdempotencyKey {
  * Code de démarrage d'une intervention planifiée (6 chiffres), créé au choix du créneau. Lu par le seul
  * restaurateur ; le technicien le saisit, vérifié par la fonction app.check_quote_start_code (jamais lu).
  */
+/// Code de démarrage d'une affectation (4 chiffres), créé à l'acceptation : le restaurateur le donne au
+/// technicien pour valider son arrivée, ou le démarrage d'une intervention planifiée, sans attendre les 10 min de
+/// présence. Lu par l'organisation cliente seulement ; usage unique (remplacé après chaque validation) ; bloqué
+/// après 5 erreurs, renouvelable par le restaurateur.
+model AssignmentStartCode {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Organisation cliente
+  organizationId String    @map("organization_id") @db.Uuid
+  assignmentId   String    @unique @map("assignment_id") @db.Uuid
+  code           String    @db.Char(4)
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@map("assignment_start_codes")
+}
+
+/// Ancien code de démarrage par devis (6 chiffres), remplacé par `AssignmentStartCode` : plus écrit ni lu.
+/// Table à supprimer dans une PR ultérieure (validation humaine).
 model QuoteStartCode {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId String    @map("organization_id") @db.Uuid
@@ -1920,8 +1962,10 @@ model Intervention {
   quoteId                  String             @unique @map("quote_id") @db.Uuid
   /// Version du devis en vigueur au démarrage (prix figé)
   quoteVersion             Int                @map("quote_version")
-  /// Démarrée au créneau choisi, avec le code du restaurateur (sinon : intervention immédiate)
+  /// Démarrée au créneau choisi (code du restaurateur ou présence sur place), sinon intervention immédiate
   scheduled                Boolean
+  /// Contrôle du démarrage : IMMEDIATE, CODE ou PRESENCE (null pour les interventions antérieures)
+  startMethod              StartCheckMethod?  @map("start_method")
   status                   InterventionStatus @default(STARTED)
   startedAt                DateTime           @default(now()) @map("started_at") @db.Timestamptz(6)
   completedAt              DateTime?          @map("completed_at") @db.Timestamptz(6)

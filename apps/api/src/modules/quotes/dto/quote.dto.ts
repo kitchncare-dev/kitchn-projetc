@@ -254,7 +254,7 @@ export class QuoteDto {
     type: QuoteStartCodeDto,
     nullable: true,
     description:
-      'Restaurateur seulement, devis planifié et intervention non démarrée : code à donner au technicien pour démarrer',
+      'Obsolète (remplacé par GET /v1/service-requests/{id}/start-code) : restaurateur seulement, devis planifié et intervention non démarrée, code à 4 chiffres de l’affectation',
   })
   start_code!: QuoteStartCodeDto | null;
   @ApiProperty({
