@@ -7,7 +7,10 @@ const trim = ({ value }: { value: unknown }) =>
 
 /** Code de démarrage vu par le restaurateur. */
 export class StartCodeDto {
-  @ApiProperty({ example: '4821', description: 'Code à 4 chiffres à donner au technicien' })
+  @ApiProperty({
+    example: '4821',
+    description: 'Code à 4 chiffres à donner au technicien',
+  })
   code!: string;
   @ApiProperty({
     description: 'Bloqué après 5 erreurs de saisie : créer un nouveau code',
@@ -43,7 +46,8 @@ export class StartCodeViewDto {
 export class StartCodeInputDto {
   @ApiProperty({
     example: '4821',
-    description: 'Code à 4 chiffres donné par le restaurateur (5 erreurs bloquent le code)',
+    description:
+      'Code à 4 chiffres donné par le restaurateur (5 erreurs bloquent le code)',
   })
   @Transform(trim)
   @IsString()

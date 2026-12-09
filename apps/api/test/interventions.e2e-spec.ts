@@ -278,8 +278,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         assignmentsService.recordPosition(assignmentId, tech.id, near, at),
       );
 
-    const arrive = async (assignmentId: string) => {
-      const start = Date.now();
+    const arrive = async (assignmentId: string, start = Date.now()) => {
       await positionAt(assignmentId, minutesFrom(start, 0));
       const arrived = await positionAt(assignmentId, minutesFrom(start, 11));
       expect(arrived.arrival.status).toBe('CONFIRMED');
@@ -464,9 +463,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     };
 
     /** Demande affectée, arrivée validée, rapport et devis envoyés. */
-    async function quoted(name: string) {
+    async function quoted(name: string, arrivedFrom?: number) {
       const ids = await assignedRequest(name);
-      await arrive(ids.assignmentId);
+      await arrive(ids.assignmentId, arrivedFrom);
       await diagnose(ids.assignmentId).expect(201);
       const quote = (
         await http()
@@ -763,7 +762,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .expect(200);
       expect(onRequest.body).toMatchObject({
-        start_code: { code: chosen.start_code!.code, purpose: 'SCHEDULED_START' },
+        start_code: {
+          code: chosen.start_code!.code,
+          purpose: 'SCHEDULED_START',
+        },
       });
       expect(chosen.allowed_actions).toContain('renew_start_code');
       const startCode = chosen.start_code!.code;
@@ -831,11 +833,13 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     });
 
     it('intervention planifiée : 10 minutes sur place suffisent, sans code', async () => {
-      const ids = await quoted('Four planifié sur place');
+      // Arrivé il y a une heure : les positions suivantes restent dans l'ordre du temps
+      const ids = await quoted(
+        'Four planifié sur place',
+        Date.now() - 60 * 60_000,
+      );
       // « À planifier » : par le restaurateur, ou déjà par la tâche des délais d'un autre fichier e2e en parallèle
-      await http()
-        .post(`/v1/quotes/${ids.quote.id}/schedule`)
-        .set(client.auth);
+      await http().post(`/v1/quotes/${ids.quote.id}/schedule`).set(client.auth);
       await http()
         .post(`/v1/quotes/${ids.quote.id}/choose-slot`)
         .set(client.auth)
@@ -860,7 +864,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(before.scheduled_start).toMatchObject({ status: 'NOT_ON_SITE' });
       expect(before.allowed_actions).toContain('send_position');
 
-      const from = Date.now() + 60 * 60_000;
+      // Présence commencée il y a 30 minutes : acquise, mais plus récente (le technicien a pu repartir)
+      const from = Date.now() - 30 * 60_000;
       const checking = (await positionAt(
         ids.assignmentId,
         minutesFrom(from, 0),
@@ -872,7 +877,28 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         minutesFrom(from, 10),
       )) as unknown as Mission;
       expect(confirmed.scheduled_start).toMatchObject({ status: 'CONFIRMED' });
-      expect(confirmed.allowed_actions).not.toContain('send_position');
+      // La position continue de partir : le démarrage sans code exige d'être encore sur place
+      expect(confirmed.allowed_actions).toContain('send_position');
+      expect(code(await start().expect(422))).toBe('start_code_required');
+      // Une position hors du rayon remet la présence à zéro
+      const left = (await requestContext.run({ userId: tech.id }, () =>
+        assignmentsService.recordPosition(
+          ids.assignmentId,
+          tech.id,
+          away,
+          minutesFrom(from, 11),
+        ),
+      )) as unknown as Mission;
+      expect(left.scheduled_start).toMatchObject({ status: 'NOT_ON_SITE' });
+      await positionAt(ids.assignmentId, minutesFrom(from, 12));
+      await positionAt(ids.assignmentId, minutesFrom(from, 22));
+      expect(code(await start().expect(422))).toBe('start_code_required');
+      // De nouveau 10 minutes sur place, et une position à l'instant : démarrage sans code
+      const back = (await positionAt(
+        ids.assignmentId,
+        new Date(),
+      )) as unknown as Mission;
+      expect(back.scheduled_start).toMatchObject({ status: 'CONFIRMED' });
 
       const started = (await start().expect(201)).body as Intervention & {
         start_method: string;

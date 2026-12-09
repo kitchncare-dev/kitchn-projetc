@@ -52,6 +52,12 @@ const ON_THE_WAY_STATUSES = ['ASSIGNED'];
  * (affectation, positions, statut de la demande) se font dans le contexte « dispatch » (ADR 0011) ; la demande
  * est lue sous l'identité du technicien (RLS : affectation active de son organisation).
  */
+/**
+ * Démarrage planifié sans code : la dernière position doit dater de moins de 2 minutes (deux envois de la page de
+ * la mission, une position par minute) et être dans le rayon.
+ */
+export const START_PRESENCE_FRESH_MS = 2 * 60_000;
+
 @Injectable()
 export class AssignmentsService {
   private readonly logger = new Logger(AssignmentsService.name);
@@ -335,15 +341,32 @@ export class AssignmentsService {
   async verifyScheduledStart(
     assignment: Assignment,
     code: string | undefined,
+    now = new Date(),
   ): Promise<StartCheckMethod> {
     if (code) {
       await this.startCodes.verify(assignment.id, code);
       return 'CODE';
     }
-    if (assignment.startPresenceConfirmedAt) return 'PRESENCE';
+    // Présence acquise ET toujours sur place : la dernière position est récente et dans le rayon
+    if (assignment.startPresenceConfirmedAt) {
+      // Positions lisibles dans le seul contexte système de la diffusion (RLS)
+      const last = await asDispatchSystem(
+        async () =>
+          await this.prisma.client.assignmentPosition.findFirst({
+            where: { assignmentId: assignment.id, createdAt: { lte: now } },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true, withinRadius: true },
+          }),
+      );
+      if (
+        last?.withinRadius &&
+        last.createdAt.getTime() >= now.getTime() - START_PRESENCE_FRESH_MS
+      )
+        return 'PRESENCE';
+    }
     throw new ApiException(
       HttpStatus.UNPROCESSABLE_ENTITY,
-      'Intervention planifiée : saisissez le code donné par le restaurateur, ou restez 10 minutes sur place',
+      'Intervention planifiée : saisissez le code donné par le restaurateur, ou restez sur place, page de la mission ouverte, le temps demandé',
       'start_code_required',
     );
   }
@@ -422,7 +445,8 @@ export class AssignmentsService {
 
   /**
    * Position reçue avant le démarrage d'une intervention planifiée : même règle que l'arrivée (rayon et durée de
-   * présence), comptée à part ; la présence acquise permet de démarrer sans code.
+   * présence), comptée à part ; la présence acquise permet de démarrer sans code tant que le technicien reste sur
+   * place (positions récentes dans le rayon) ; une position hors du rayon la remet à zéro.
    */
   private async recordStartPresence(
     assignment: Assignment,
@@ -432,7 +456,6 @@ export class AssignmentsService {
     now: Date,
   ): Promise<AssignmentDto> {
     const id = assignment.id;
-    if (assignment.startPresenceConfirmedAt) return this.get(id, userId);
     const target = placeOf(request.establishmentSnapshot).location;
     if (!target)
       throw conflict(
@@ -448,8 +471,7 @@ export class AssignmentsService {
           const current = await tx.assignment.findUniqueOrThrow({
             where: { id },
           });
-          if (current.status !== 'ACTIVE' || current.startPresenceConfirmedAt)
-            return;
+          if (current.status !== 'ACTIVE') return;
           const step = nextArrivalStep(
             current.startOnSiteSince,
             distanceM,
@@ -473,7 +495,10 @@ export class AssignmentsService {
             where: { id },
             data: {
               startOnSiteSince: step.onSiteSince,
-              startPresenceConfirmedAt: step.confirmed ? now : null,
+              // Une position hors du rayon remet la présence à zéro, même acquise
+              startPresenceConfirmedAt: step.confirmed
+                ? (current.startPresenceConfirmedAt ?? now)
+                : null,
             },
           });
         }),
@@ -597,8 +622,8 @@ function toAssignmentDto(
   if (mine && onTheWay && !assignment.arrivalConfirmedAt)
     actions.push('send_position', 'enter_start_code');
   const startPending = mine && awaitingScheduledStart;
-  if (startPending && !assignment.startPresenceConfirmedAt)
-    actions.push('send_position');
+  // La position continue de partir après la présence acquise : le démarrage sans code exige d'être encore sur place
+  if (startPending) actions.push('send_position');
   const confirmsAt = (since: Date | null, confirmed: Date | null) =>
     since && !confirmed
       ? new Date(since.getTime() + rule.arrivalMinutes * 60_000).toISOString()

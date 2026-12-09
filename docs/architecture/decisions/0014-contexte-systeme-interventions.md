@@ -12,6 +12,7 @@
 - Politiques `FOR ALL`, `app.current_system() = 'interventions'`, **limitées à cinq tables** : `service_requests`, `service_request_status_history`, `assignments`, `equipment_history_entries`, et `interventions` (relances du worker, R22 : toutes les 3 h tant que l'intervention n'est pas terminée ; `InterventionsService.remind`, file `interventions`).
 - Seul `InterventionsService` l'utilise (`complete`, `closeWithReport`), après avoir vérifié sous l'identité du technicien : affectation active à son nom, arrivée validée, demande en cours, compte rendu complet ou devis compatible. Les mises à jour sont conditionnelles (`IN_PROGRESS` → `COMPLETED`, `ACTIVE` → `COMPLETED`) : une double clôture échoue.
 - Le code de démarrage n'utilise pas de contexte système : la fonction `SECURITY DEFINER` `app.check_quote_start_code(quote_id, code)` le compare et compte les erreurs, sans jamais le renvoyer.
+  - Note du 2026-12-09 : remplacée par `app.check_assignment_start_code(assignment_id, code, next_code)` (code à 4 chiffres par affectation, usage unique, migration `start_codes`) ; même principe, toujours sans contexte système.
 
 ## Conséquences
 - Tout usage de `asInterventionsSystem` hors de `InterventionsService` ouvrirait ces cinq tables : relecture obligatoire (recherche `asInterventionsSystem`).

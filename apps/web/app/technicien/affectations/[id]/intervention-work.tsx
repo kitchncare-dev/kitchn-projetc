@@ -31,7 +31,7 @@ const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "
 function presenceText(presence: ScheduledStart | null, requiredMinutes: number): string {
   switch (presence?.status) {
     case "CONFIRMED":
-      return "Présence sur place confirmée : vous pouvez démarrer sans code.";
+      return "Présence sur place confirmée : vous pouvez démarrer sans code tant que vous restez sur place.";
     case "CHECKING":
       return presence.confirms_at
         ? `Vous êtes sur place : démarrage sans code possible vers ${timeFormat.format(new Date(presence.confirms_at))} si vous y restez.`
@@ -62,15 +62,19 @@ export function StartIntervention({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [presence, setPresence] = useState(initialPresence);
+  const lastStatus = useRef(initialPresence?.status);
   const presenceConfirmed = presence?.status === "CONFIRMED";
   const needsCode = scheduled && !presenceConfirmed;
+  // La position continue de partir après la présence acquise : l'API exige d'être encore sur place pour démarrer sans code
   const { geolocation, geoError } = usePositionTracking(
     assignmentId,
-    scheduled && canSendPosition && !presenceConfirmed,
+    scheduled && canSendPosition,
     useCallback((assignment: Assignment) => {
-      setPresence(assignment.scheduled_start);
-      if (assignment.scheduled_start?.status === "CONFIRMED")
+      const next = assignment.scheduled_start;
+      if (next?.status === "CONFIRMED" && lastStatus.current !== "CONFIRMED")
         toast({ title: "Présence confirmée", description: "Vous pouvez démarrer l'intervention sans code." });
+      lastStatus.current = next?.status;
+      setPresence(next);
     }, []),
   );
 
@@ -78,19 +82,19 @@ export function StartIntervention({
     event.preventDefault();
     if (busy) return;
     const value = cleanStartCode(code);
-    if (needsCode && !START_CODE_PATTERN.test(value)) {
+    if ((needsCode || value) && !START_CODE_PATTERN.test(value)) {
       setError(START_CODE_HINT);
       return;
     }
     setError(undefined);
-    run(() => startIntervention(assignmentId, needsCode ? value : undefined), "Intervention démarrée");
+    run(() => startIntervention(assignmentId, scheduled && value ? value : undefined), "Intervention démarrée");
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      {needsCode ? (
+      {scheduled ? (
         <StartCodeField
-          label="Code de démarrage"
+          label={needsCode ? "Code de démarrage" : "Code de démarrage (facultatif)"}
           description="Demandez-le au client : il le voit dans le suivi de sa demande."
           value={code}
           onChange={setCode}
@@ -102,12 +106,12 @@ export function StartIntervention({
           <p className={presenceConfirmed ? "font-medium" : "text-sm text-muted-foreground"}>
             {presenceText(presence, requiredMinutes)}
           </p>
-          {!presenceConfirmed && !geolocation ? (
+          {!geolocation ? (
             <p role="alert" className="text-sm font-medium text-destructive">
               Votre téléphone ne donne pas sa position : saisissez le code donné par le client.
             </p>
           ) : null}
-          {!presenceConfirmed && geoError ? (
+          {geoError ? (
             <p role="alert" className="text-sm font-medium text-destructive">
               {geoError}
             </p>
