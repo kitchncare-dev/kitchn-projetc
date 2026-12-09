@@ -248,7 +248,7 @@ async function Dossier() {
           </p>
         ) : null}
         {profile.decision_reason ? (
-          <p className="mt-2 border-l-2 border-border pl-4">
+          <p className="mt-2 rounded-md border border-border bg-card px-4 py-3">
             <span className="block text-sm font-medium">
               Message de l&apos;administration
             </span>
