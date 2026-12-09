@@ -4,6 +4,7 @@ import { PrismaService } from '../../core/database/prisma.service.js';
 import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { OrganizationAccess } from '../organizations/organization-access.service.js';
+import { DispatchSettingsService } from './dispatch-settings.service.js';
 import type { StartCodeDto, StartCodeViewDto } from './dto/start-code.dto.js';
 
 /** Longueur du code de démarrage donné par le restaurateur (décision du propriétaire, 2026-12-09). */
@@ -75,7 +76,10 @@ const NO_CODE = () =>
  */
 @Injectable()
 export class StartCodesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: DispatchSettingsService,
+  ) {}
 
   /** À l'acceptation, dans la transaction de l'appelant (contexte « dispatch ») : insertion sans relecture. */
   async create(
@@ -116,8 +120,15 @@ export class StartCodesService {
     access: OrganizationAccess,
     serviceRequestId: string,
   ): Promise<StartCodeViewDto> {
-    const assignment = await this.activeAssignment(serviceRequestId);
-    return { start_code: assignment ? this.toDto(access, assignment) : null };
+    const [assignment, rule] = await Promise.all([
+      this.activeAssignment(serviceRequestId),
+      this.settings.current(),
+    ]);
+    return {
+      start_code: assignment
+        ? this.toDto(access, assignment, rule.arrivalMinutes)
+        : null,
+    };
   }
 
   /** Nouveau code (le précédent est perdu, erreurs remises à zéro). */
@@ -159,6 +170,7 @@ export class StartCodesService {
   private toDto(
     access: OrganizationAccess,
     assignment: AssignmentRow,
+    presenceMinutes: number,
   ): StartCodeDto | null {
     const purpose = purposeOf(assignment);
     if (!purpose || !assignment.startCode) return null;
@@ -166,6 +178,7 @@ export class StartCodesService {
       code: assignment.startCode.code,
       locked: assignment.startCode.lockedAt !== null,
       purpose,
+      presence_minutes: presenceMinutes,
       allowed_actions:
         access.organization.status === 'SUSPENDED' ? [] : ['renew'],
     };

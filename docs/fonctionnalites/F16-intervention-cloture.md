@@ -14,7 +14,8 @@ Décisions du propriétaire du 2026-12-08 :
 - **Prix** : celui du devis accepté (version figée au démarrage, `quote_version`). La première empreinte couvre le déplacement et le diagnostic (une heure de travail comprise) ; le devis porte ensuite la main-d'œuvre et les **pièces** (lignes `PART`). Facturation : F17.
 - **Démarrage** :
   - devis **accepté** (intervention immédiate) : le technicien est déjà sur place, sans code ;
-  - devis **planifié** (créneau choisi) : le technicien saisit le **code de démarrage** donné par le restaurateur (6 chiffres, créé au choix du créneau, visible du seul restaurateur). Après **5 erreurs**, le code est bloqué ; le restaurateur en crée un nouveau (`renew-start-code`). Le propriétaire avait proposé 4 ou 6 chiffres : 6 retenus.
+  - devis **planifié** (créneau choisi) : **l'un ou l'autre suffit** (décision du propriétaire, 2026-12-09) : le **code de démarrage** donné par le restaurateur (**4 chiffres**, un par demande, créé à l'acceptation du technicien, visible du seul restaurateur), ou **10 minutes de présence** sur place (rayon et durée de `dispatch_settings`). Le code est à usage unique : celui qui a validé l'arrivée est remplacé, le restaurateur donne le nouveau au rendez-vous. Après **5 erreurs**, le code est bloqué ; le restaurateur en crée un nouveau (`POST /v1/service-requests/{id}/start-code/renew`). Sans code ni présence : `start_code_required` (422). La méthode est enregistrée (`interventions.start_method` : `CODE`, `PRESENCE` ou `IMMEDIATE`) et auditée.
+  - Présence avant le démarrage planifié : positions envoyées par la page de la mission (`POST /v1/assignments/{id}/positions`) ; comptée **à partir du moment où le devis est planifié**, sans fenêtre autour du créneau (règle provisoire, voir `regles-a-valider.md`). État dans `assignment.scheduled_start`.
 - **Compte rendu** : travaux faits (obligatoire), équipement remis en service (oui / non, obligatoire), remarque (facultative), pièces remplacées (désignation, référence, quantité ; préremplies avec les lignes `PART` du devis ; sans prix). Modifiable autant que voulu jusqu'à la fin, **figé** ensuite (API et RLS).
 - **Photos** avant / après : images seulement (JPEG, PNG, WebP, HEIC), 10 Mo, 20 au plus ; fichiers de l'organisation du technicien, lisibles par l'organisation cliente. Retirables avant la fin (fichier conservé). Facultatives.
 - **Fin** : compte rendu complet exigé. Effets, dans une seule transaction : intervention `COMPLETED`, demande `COMPLETED`, affectation `COMPLETED` (date de fin), entrée **`VERIFIED`** dans l'historique de l'équipement (`PART_REPLACEMENT` s'il y a des pièces, sinon `REPAIR`, rattachée à l'intervention), journal d'audit ; le restaurateur est prévenu (notification et e-mail).
@@ -24,7 +25,7 @@ Décisions du propriétaire du 2026-12-08 :
 - **Après la clôture** : l'équipement est libéré (une nouvelle demande est possible) ; plus aucune décision sur le devis (`request_closed`) ; le technicien garde la lecture de l'intervention mais plus celle de la demande.
 
 ## Données concernées
-Migrations `f16_statuses`, `f16_reminders` (colonnes `reminders_sent`, `last_reminder_at`, politique du contexte système sur `interventions`) (valeurs `COMPLETED` des statuts de demande et d'affectation, seules : une valeur d'énumération ajoutée ne sert pas dans la même transaction) et `f16_interventions` : tables `quote_start_codes`, `interventions`, `intervention_photos`, colonne `equipment_history_entries.intervention_id`, index « une demande ouverte par équipement » recréé (clôture exclue). Détail : `../architecture/modele-donnees.md`. Contexte système `interventions` : `../architecture/decisions/0014-contexte-systeme-interventions.md`.
+Migrations `f16_statuses`, `f16_reminders` (colonnes `reminders_sent`, `last_reminder_at`, politique du contexte système sur `interventions`) (valeurs `COMPLETED` des statuts de demande et d'affectation, seules : une valeur d'énumération ajoutée ne sert pas dans la même transaction) et `f16_interventions` : tables `quote_start_codes` (inutilisée depuis le 2026-12-09, suppression à valider), `interventions`, `intervention_photos`, colonne `equipment_history_entries.intervention_id`, index « une demande ouverte par équipement » recréé (clôture exclue). Migration `start_codes` (2026-12-09) : table `assignment_start_codes`, colonnes `assignments.arrival_method`, `start_on_site_since`, `start_presence_confirmed_at`, `interventions.start_method`, fonction `app.check_assignment_start_code`. Détail : `../architecture/modele-donnees.md`. Contexte système `interventions` : `../architecture/decisions/0014-contexte-systeme-interventions.md`.
 
 ## Routes API
 | Méthode | Route | Rôle | Statut |
@@ -37,7 +38,8 @@ Migrations `f16_statuses`, `f16_reminders` (colonnes `reminders_sent`, `last_rem
 | POST | `/v1/assignments/{id}/intervention/complete` | `intervention.update` | faite |
 | POST | `/v1/assignments/{id}/close` | `intervention.update` | faite |
 | GET | `/v1/service-requests/{id}/intervention`, `…/photos/{photoId}/download` | `intervention.read` | faite |
-| POST | `/v1/quotes/{id}/renew-start-code` | `quote.approve` | faite |
+| POST | `/v1/quotes/{id}/renew-start-code` | `quote.approve` | faite (gardée pour compatibilité ; remplacée par `/v1/service-requests/{id}/start-code/renew`) |
+| GET / POST | `/v1/service-requests/{id}/start-code`, `…/start-code/renew` | `request.read` | faites (2026-12-09) |
 | GET | `/v1/me/interventions` (historique du technicien) | connecté | prévue |
 
 `Idempotency-Key` accepté sur l'ajout de photo, la fin et la clôture.
@@ -45,8 +47,8 @@ Migrations `f16_statuses`, `f16_reminders` (colonnes `reminders_sent`, `last_rem
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Intervention (technicien) : démarrage (code), compte rendu, photos, fin, clôture avec le rapport | `/technicien/affectations/{id}` (T13) | fait (2026-12-08) : squelette, « Aucune pièce », messages de l'API, toasts ; vue en lecture après la fin |
-| Code de démarrage, compte rendu et photos (restaurateur) | `/demandes/{id}` (R03) | fait (2026-12-08) : code bloqué signalé, nouveau code, compte rendu et photos |
+| Intervention (technicien) : démarrage (code ou présence), compte rendu, photos, fin, clôture avec le rapport | `/technicien/affectations/{id}` (T13) | fait (2026-12-08) : squelette, « Aucune pièce », messages de l'API, toasts ; vue en lecture après la fin |
+| Code de démarrage, compte rendu et photos (restaurateur) | `/demandes/{id}` (R03) | fait (2026-12-08 ; code déplacé dans le bloc « Technicien » le 2026-12-09) : code bloqué signalé, nouveau code, compte rendu et photos |
 | Entrée vérifiée dans l'historique de l'équipement | `/equipements/{id}` (R12) | fait (mention « Vérifié ») |
 
 La fin et la clôture préviennent le restaurateur : confirmées en ligne, jamais mises en file (ADR 0013).

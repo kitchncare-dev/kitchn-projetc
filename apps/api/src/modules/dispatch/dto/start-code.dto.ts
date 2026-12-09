@@ -19,6 +19,12 @@ export class StartCodeDto {
       'Sert à valider l’arrivée du technicien, ou à démarrer l’intervention planifiée',
   })
   purpose!: string;
+  @ApiProperty({
+    example: 10,
+    description:
+      'Minutes de présence sur place qui remplacent le code (réglage de la plateforme)',
+  })
+  presence_minutes!: number;
   @ApiProperty({ type: [String], example: ['renew'] })
   allowed_actions!: string[];
 }

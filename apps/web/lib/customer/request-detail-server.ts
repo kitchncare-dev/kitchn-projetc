@@ -30,3 +30,23 @@ export const fetchRequestQuote = (accessToken: string, id: string) => read<Quote
 
 export const fetchRequestIntervention = (accessToken: string, id: string) =>
   read<Intervention>(accessToken, `${base(id)}/intervention`);
+
+/** Code de démarrage à donner au technicien (null quand il ne sert plus) ; `undefined` si la lecture échoue. */
+export type StartCodeView = {
+  start_code: {
+    code: string;
+    locked: boolean;
+    purpose: "ARRIVAL" | "SCHEDULED_START";
+    /** Minutes sur place qui remplacent le code (réglage de la plateforme) */
+    presence_minutes: number;
+    allowed_actions: string[];
+  } | null;
+};
+
+export async function fetchRequestStartCode(accessToken: string, id: string): Promise<StartCodeView | undefined> {
+  try {
+    return (await read<StartCodeView>(accessToken, `${base(id)}/start-code`)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}

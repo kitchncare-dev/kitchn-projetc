@@ -638,6 +638,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(first).toMatchObject({
         locked: false,
         purpose: 'ARRIVAL',
+        presence_minutes: expect.any(Number),
         allowed_actions: ['renew'],
       });
       expect(first!.code).toMatch(/^[0-9]{4}$/);
