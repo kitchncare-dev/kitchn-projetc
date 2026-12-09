@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { ChevronLeft, Paperclip } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, FileText, MessageSquare, Paperclip, ReceiptText, UserRound, Wrench } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
-import { StatusPill } from "@/components/ui/status-pill";
+import { Sheet } from "@/components/ui/sheet";
 import {
   CUSTOMER_QUOTE_STATUS,
   technicianName,
@@ -22,11 +22,11 @@ import {
   fetchRequestQuote,
   fetchRequestStartCode,
   fetchStatusHistory,
-  type StartCodeView,
 } from "@/lib/customer/request-detail-server";
 import { sendRequestMessage } from "@/lib/customer/message-actions";
 import { requestTimeline } from "@/lib/customer/request-timeline";
-import { REQUEST_STATUS_LABEL, URGENCY_LABEL } from "@/lib/customer/requests";
+import { URGENCY_LABEL } from "@/lib/customer/requests";
+import { cn } from "@/lib/utils";
 import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
 import { LINE_KIND_LABEL, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
@@ -74,69 +74,78 @@ function progress(request: ServiceRequestDetail): string | null {
   return null;
 }
 
-function TechnicianBlock({
-  requestId,
-  assignment,
-  startCode,
-}: {
-  requestId: string;
-  assignment: NonNullable<ServiceRequestDetail["assignment"]>;
-  startCode: StartCodeView["start_code"] | undefined;
-}) {
-  const step = assignment.arrived_at
-    ? `Arrivé à ${timeFormat.format(new Date(assignment.arrived_at))}`
-    : assignment.travel_started_at
-      ? `En route depuis ${timeFormat.format(new Date(assignment.travel_started_at))}`
-      : `Affecté le ${at(assignment.assigned_at)}`;
+/**
+ * Phase affichée sur le bouton de statut : recherche, technicien trouvé, en route, en intervention, clôturée.
+ * Lue seulement dans les champs de l'API (statut, heures de départ et d'arrivée) ; rien n'est décidé ici.
+ */
+type Phase = { label: string; tone: "search" | "active" | "done" | "danger" | "neutral" };
+
+function phaseOf(request: ServiceRequestDetail): Phase {
+  const assignment = request.assignment;
+  switch (request.status) {
+    case "DRAFT":
+      return { label: "Brouillon", tone: "neutral" };
+    case "SUBMITTED":
+      return { label: "En recherche", tone: "search" };
+    case "NO_TECHNICIAN":
+      return { label: "Aucun technicien", tone: "danger" };
+    case "CANCELLED":
+      return { label: "Annulée", tone: "danger" };
+    case "COMPLETED":
+      return { label: "Clôturée", tone: "done" };
+    case "IN_PROGRESS":
+      return { label: "En intervention", tone: "active" };
+    default:
+      if (assignment?.arrived_at) return { label: "En intervention", tone: "active" };
+      if (assignment?.travel_started_at) return { label: "En route", tone: "active" };
+      return { label: "Technicien trouvé", tone: "search" };
+  }
+}
+
+const PHASE_CLASS: Record<Phase["tone"], string> = {
+  search: "bg-accent text-primary hover:bg-accent/70",
+  active: "bg-primary text-primary-foreground hover:bg-primary/85",
+  done: "bg-foreground text-background hover:bg-foreground/85",
+  danger: "bg-destructive/10 text-destructive hover:bg-destructive/15",
+  neutral: "bg-muted text-foreground hover:bg-muted/70",
+};
+
+function StatusButton({ phase }: { phase: Phase }) {
   return (
-    <Section id="technician-title" title="Technicien" highlight={Boolean(startCode?.locked)}>
-      <div className="flex items-center gap-3">
-        <Avatar firstName={assignment.technician.first_name} lastName={assignment.technician.last_name} size="lg" />
-        <div className="min-w-0">
-          <p className="font-medium">{technicianName(assignment.technician)}</p>
-          <p className="text-sm text-muted-foreground">{step}</p>
-        </div>
-      </div>
-      {startCode ? (
-        <StartCode
-          requestId={requestId}
-          code={startCode.code}
-          locked={startCode.locked}
-          purpose={startCode.purpose}
-          presenceMinutes={startCode.presence_minutes}
-          canRenew={startCode.allowed_actions.includes("renew")}
-        />
-      ) : startCode === undefined ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Code de démarrage indisponible pour le moment. Rechargez la page pour le voir.
-        </p>
-      ) : null}
-    </Section>
+    <a
+      href="#suivi"
+      aria-label={`Statut : ${phase.label}. Voir le suivi`}
+      className={cn(buttonVariants({ size: "touch" }), "gap-2", PHASE_CLASS[phase.tone])}
+    >
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
+      {phase.label}
+    </a>
   );
 }
 
-function DiagnosisBlock({ diagnosis }: { diagnosis: Diagnosis }) {
+function DiagnosisContent({ diagnosis }: { diagnosis: Diagnosis }) {
   return (
-    <Section id="diagnosis-title" title="Diagnostic">
-      <div className="flex flex-col gap-1">
-        <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause non identifiée"}</p>
-        <p className="whitespace-pre-line">{diagnosis.findings}</p>
-      </div>
-    </Section>
+    <div className="flex flex-col gap-1">
+      <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause non identifiée"}</p>
+      <p className="whitespace-pre-line">{diagnosis.findings}</p>
+    </div>
   );
 }
 
-function QuoteBlock({ quote }: { quote: Quote }) {
+function quoteDeadline(quote: Quote): string | null {
+  return quote.status === "SUBMITTED"
+    ? quote.decision_deadline
+    : quote.status === "TO_SCHEDULE"
+      ? quote.scheduling_deadline
+      : null;
+}
+
+function QuoteContent({ quote }: { quote: Quote }) {
   const { version } = quote;
   const money = (cents: number) => formatCents(cents, version.currency);
-  const deadline =
-    quote.status === "SUBMITTED"
-      ? quote.decision_deadline
-      : quote.status === "TO_SCHEDULE"
-        ? quote.scheduling_deadline
-        : null;
+  const deadline = quoteDeadline(quote);
   return (
-    <Section id="quote-title" title="Devis" highlight={quote.allowed_actions.some((action) => action !== "renew_start_code")}>
+    <>
       <div>
         <p className="font-medium text-primary">
           {CUSTOMER_QUOTE_STATUS[quote.status]}
@@ -186,7 +195,23 @@ function QuoteBlock({ quote }: { quote: Quote }) {
       </dl>
       {version.note ? <p className="border-l-2 border-border pl-3 text-sm whitespace-pre-line">{version.note}</p> : null}
       <QuoteDecision quote={quote} />
-    </Section>
+    </>
+  );
+}
+
+/** Ligne d'action de la liste du bas (messages, détails), comme une ligne de réglage : icône, libellé, chevron. */
+function RowLink({ icon, label, detail }: { icon: ReactNode; label: string; detail?: string }) {
+  return (
+    <span className="flex min-h-14 w-full items-center gap-4 py-3 text-left">
+      <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center text-muted-foreground">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{label}</span>
+        {detail ? <span className="block truncate text-sm text-muted-foreground">{detail}</span> : null}
+      </span>
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+    </span>
   );
 }
 
@@ -220,27 +245,99 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       : URGENCY_LABEL[request.urgency];
   const line = progress(request);
   const increase = request.price_increase;
+  const assignment = request.assignment;
+  const phase = phaseOf(request);
+  const quoteToDecide = quote ? quote.allowed_actions.some((action) => action !== "renew_start_code") : false;
+  const deadline = quote ? quoteDeadline(quote) : null;
+  const code = startCode === undefined ? undefined : startCode.start_code;
+  const technician = assignment ? technicianName(assignment.technician) : null;
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-6">
-      <div className="pb-2">
-        <h1 className="text-3xl font-bold tracking-tight text-balance">{request.equipment.display_name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {request.establishment.name} · {urgency}
-        </p>
-        <StatusPill className="mt-3" tone={request.status === "COMPLETED" ? "done" : request.status === "NO_TECHNICIAN" ? "danger" : "neutral"}>
-          {REQUEST_STATUS_LABEL[request.status] ?? request.status}
-        </StatusPill>
-        {line ? <p className="text-sm text-muted-foreground">{line}</p> : null}
-        {request.status === "CANCELLED" && request.cancel_reason ? (
-          <p className="mt-2 border-l-2 border-border pl-3 text-sm">{request.cancel_reason}</p>
+    <div className="flex flex-col gap-8">
+      {/* En-tête : avec qui, quand, combien ; l'avatar à droite. */}
+      <section aria-labelledby="request-heading" className="flex flex-col gap-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">{request.equipment.display_name}</p>
+            <h1 id="request-heading" className="mt-1 text-3xl font-bold tracking-tight text-balance">
+              {technician ? `Intervention avec ${technician}` : phase.tone === "search" ? "Recherche d'un technicien" : request.equipment.display_name}
+            </h1>
+          </div>
+          {assignment ? (
+            <Avatar firstName={assignment.technician.first_name} lastName={assignment.technician.last_name} size="xl" />
+          ) : (
+            <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <UserRound className="size-7" />
+            </span>
+          )}
+        </div>
+        <dl className="flex flex-col gap-1">
+          <div>
+            <dt className="sr-only">Établissement et urgence</dt>
+            <dd>
+              {request.establishment.name} · {urgency}
+            </dd>
+          </div>
+          <div>
+            <dt className="sr-only">{request.submitted_at ? "Envoyée le" : "Créée le"}</dt>
+            <dd className="text-muted-foreground">{at(request.submitted_at ?? request.created_at)}</dd>
+          </div>
+          {request.travel_fee_cents !== null ? (
+            <div className="mt-1 flex items-baseline gap-2">
+              <dt className="text-muted-foreground">Déplacement</dt>
+              <dd className="font-heading text-2xl font-semibold tabular-nums">{formatCents(request.travel_fee_cents, currency)}</dd>
+            </div>
+          ) : null}
+        </dl>
+
+        <div className="flex flex-wrap gap-3">
+          <StatusButton phase={phase} />
+          {request.status !== "DRAFT" ? (
+            <>
+              <Sheet
+                label="Diagnostic"
+                icon={<ClipboardList aria-hidden="true" />}
+                disabled={!diagnosis}
+                hint={diagnosis ? undefined : "pas encore envoyé"}
+              >
+                {diagnosis ? <DiagnosisContent diagnosis={diagnosis} /> : null}
+              </Sheet>
+              <Sheet
+                label={quoteToDecide ? "Devis à décider" : "Devis"}
+                title="Devis"
+                icon={<ReceiptText aria-hidden="true" />}
+                variant={quoteToDecide ? "default" : "secondary"}
+                disabled={!quote}
+                hint={quote ? undefined : "pas encore envoyé"}
+              >
+                {quote ? <QuoteContent quote={quote} /> : null}
+              </Sheet>
+              {intervention ? (
+                <Sheet label="Compte rendu" title="Intervention" icon={<Wrench aria-hidden="true" />}>
+                  <InterventionReport
+                    intervention={intervention}
+                    photoHref={(photoId) =>
+                      `/bff/demandes/${encodeURIComponent(request.id)}/photos/${encodeURIComponent(photoId)}`
+                    }
+                  />
+                </Sheet>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+        {quoteToDecide && deadline ? (
+          <p className="text-sm text-primary">
+            Devis à choisir · reste <Countdown deadline={deadline} />
+          </p>
+        ) : line ? (
+          <p className="text-sm text-muted-foreground">{line}</p>
         ) : null}
-      </div>
+        {request.status === "CANCELLED" && request.cancel_reason ? (
+          <p className="border-l-2 border-border pl-3 text-sm">{request.cancel_reason}</p>
+        ) : null}
+      </section>
 
-      <Section id="timeline-title" title="Suivi">
-        <RequestTimeline steps={requestTimeline({ request, history, diagnosis, quote, intervention })} />
-      </Section>
-
+      {/* Décisions et code : les seules cartes de la page, parce qu'elles attendent la personne. */}
       {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
         <Section id="increase-title" title="Aucun technicien n'a répondu" highlight>
           <PriceIncreaseDecision
@@ -251,84 +348,107 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           />
         </Section>
       ) : null}
-
-      {intervention ? (
-        <Section id="intervention-title" title="Intervention">
-          <InterventionReport
-            intervention={intervention}
-            photoHref={(photoId) =>
-              `/bff/demandes/${encodeURIComponent(request.id)}/photos/${encodeURIComponent(photoId)}`
-            }
+      {assignment && code ? (
+        <Section id="start-code-title" title="Code de démarrage" highlight={code.locked}>
+          <StartCode
+            requestId={request.id}
+            code={code.code}
+            locked={code.locked}
+            purpose={code.purpose}
+            presenceMinutes={code.presence_minutes}
+            canRenew={code.allowed_actions.includes("renew")}
           />
         </Section>
-      ) : null}
-      {request.assignment ? (
-        <TechnicianBlock
-          requestId={request.id}
-          assignment={request.assignment}
-          startCode={startCode === undefined ? undefined : startCode.start_code}
-        />
-      ) : null}
-      {diagnosis ? <DiagnosisBlock diagnosis={diagnosis} /> : null}
-      {quote ? <QuoteBlock quote={quote} /> : null}
-      {conversation ? (
-        <Conversation
-          initial={conversation}
-          viewerSide="CUSTOMER"
-          counterpart={request.assignment ? technicianName(request.assignment.technician) : "le technicien"}
-          href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
-          send={sendRequestMessage.bind(null, request.id)}
-        />
-      ) : withTechnician && conversation === undefined ? (
-        <ConversationUnavailable />
+      ) : assignment && code === undefined ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Code de démarrage indisponible pour le moment. Rechargez la page pour le voir.
+        </p>
       ) : null}
 
-      <Section id="request-title" title="Demande">
-        <p className="whitespace-pre-line">{request.description}</p>
-        {request.attachments.length > 0 ? (
-          <ul className="flex flex-col">
-            {request.attachments.map((file) => (
-              <li key={file.id}>
-                <a
-                  href={`/bff/demandes/${encodeURIComponent(request.id)}/pieces/${encodeURIComponent(file.id)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  <Paperclip aria-hidden="true" className="size-4" />
-                  {file.original_name}
-                </a>
-              </li>
-            ))}
-          </ul>
+      {/* Suivi : les étapes en lignes, sans carte. */}
+      <section id="suivi" aria-labelledby="timeline-title" className="flex scroll-mt-6 flex-col gap-3">
+        <h2 id="timeline-title" className="text-xl font-semibold">
+          Suivi
+        </h2>
+        <RequestTimeline steps={requestTimeline({ request, history, diagnosis, quote, intervention })} />
+      </section>
+
+      {/* Le reste en lignes qui ouvrent un panneau : la page reste courte. */}
+      <ul className="divide-y divide-border border-y border-border">
+        {conversation ? (
+          <li id="conversation" className="scroll-mt-6">
+            <Sheet
+              openOnHash="conversation"
+              label="Messages"
+              title={`Messages avec ${technician ?? "le technicien"}`}
+              row={<RowLink icon={<MessageSquare className="size-5" />} label="Messages" detail={technician ?? undefined} />}
+            >
+              <Conversation
+                initial={conversation}
+                viewerSide="CUSTOMER"
+                counterpart={technician ?? "le technicien"}
+                href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
+                send={sendRequestMessage.bind(null, request.id)}
+              />
+            </Sheet>
+          </li>
+        ) : withTechnician && conversation === undefined ? (
+          <li className="py-3">
+            <ConversationUnavailable />
+          </li>
         ) : null}
-        <dl className="flex flex-col gap-1 text-sm">
-          {request.travel_fee_cents !== null ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Déplacement</dt>
-              <dd className="tabular-nums">{formatCents(request.travel_fee_cents, currency)}</dd>
+        <li>
+          <details className="group">
+            <summary className="cursor-pointer list-none hover:bg-accent focus-visible:ring-2 sm:px-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+              <RowLink
+                icon={<FileText className="size-5" />}
+                label="Détails de la demande"
+                detail={request.description}
+              />
+            </summary>
+            <div className="flex flex-col gap-4 pb-5 pl-10">
+              <p className="whitespace-pre-line">{request.description}</p>
+              {request.attachments.length > 0 ? (
+                <ul className="flex flex-col">
+                  {request.attachments.map((file) => (
+                    <li key={file.id}>
+                      <a
+                        href={`/bff/demandes/${encodeURIComponent(request.id)}/pieces/${encodeURIComponent(file.id)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        <Paperclip aria-hidden="true" className="size-4" />
+                        {file.original_name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <p className="text-sm text-muted-foreground">
+                {request.submitted_at ? "Envoyée" : "Créée"} le {at(request.submitted_at ?? request.created_at)} par{" "}
+                {request.created_by.first_name}
+              </p>
             </div>
+          </details>
+        </li>
+      </ul>
+
+      {can("update") || can("submit") || can("add_attachment") ? (
+        <div className="flex flex-col gap-3">
+          {can("update") ? (
+            <Link
+              href={`/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`}
+              className={buttonVariants({ variant: "outline", size: "touch", className: "self-start" })}
+            >
+              Modifier
+            </Link>
           ) : null}
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{request.submitted_at ? "Envoyée" : "Créée"}</dt>
-            <dd>
-              {at(request.submitted_at ?? request.created_at)} · {request.created_by.first_name}
-            </dd>
-          </div>
-        </dl>
-        {can("update") ? (
-          <Link
-            href={`/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`}
-            className={buttonVariants({ variant: "outline", size: "touch", className: "self-start" })}
-          >
-            Modifier
-          </Link>
-        ) : null}
-        <DraftActions requestId={request.id} canSubmit={can("submit")} canAddPhoto={can("add_attachment")} />
-      </Section>
+          <DraftActions requestId={request.id} canSubmit={can("submit")} canAddPhoto={can("add_attachment")} />
+        </div>
+      ) : null}
 
       {can("cancel") ? <CancelRequest requestId={request.id} /> : null}
-
     </div>
   );
 }

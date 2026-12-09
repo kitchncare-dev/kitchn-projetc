@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { PALETTE_SCRIPT } from "@/lib/theme/palettes";
 import { cn } from "@/lib/utils";
 
 // Polices auto-hébergées (sous-ensemble latin, qui couvre le français) : fichiers variables,
@@ -30,7 +31,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={cn("h-full antialiased", display.variable, text.variable)}>
+    // `data-palette` est posé avant l'affichage par le script ci-dessous (palette choisie dans la console).
+    <html lang="fr" suppressHydrationWarning className={cn("h-full antialiased", display.variable, text.variable)}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

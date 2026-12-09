@@ -34,6 +34,9 @@ Les couleurs sont définies **une seule fois**, comme variables CSS dans `apps/w
 | Danger | `--destructive` | `#B42318` | `#F08A7E` | Suppression, erreurs |
 | Bordure | `--border` / `--input` | `#E3DED6` / `#8A8276` | `#3A362F` / `#7D756A` | Filets séparateurs / contours de champs (contraste ≥ 3:1) |
 
+### Palettes au choix (2026-12-09)
+Trois palettes, une seule couleur d'accent chacune, définies dans `globals.css` (`:root[data-palette=…]`) et listées dans `lib/theme/palettes.ts` : **Cuivre** (par défaut), **Encre** (action principale en encre), **Inox** (gris acier et bleu froid). La console (`/admin/apparence`) permet de les essayer sur son navigateur. Une nouvelle palette suit les mêmes rôles que le tableau ci-dessus, contrastes vérifiés (texte ≥ 4,5:1, contours de champs ≥ 3:1).
+
 ### Typographie
 - Titres : **Space Grotesk** (`font-heading`). Texte : **IBM Plex Sans** (`font-sans`, par défaut). Fichiers auto-hébergés dans `apps/web/app/fonts/`, chargés avec `next/font/local`, jamais par un lien externe.
 - Échelle (à n'utiliser que dans cette liste) : `text-sm` (aide), `text-base` (texte), `text-lg`, `text-xl`, `text-2xl` et `text-3xl` (titres de page et de section). `text-display` (taille fluide, définie dans `globals.css`) est réservée au titre de la page d'accueil publique. Pas de taille arbitraire (`text-[17px]`).
@@ -94,7 +97,10 @@ L'interface est un **duo** : papier (`--background`) et encre (`--foreground`), 
   | Puce de catégorie ou de filtre | pilule `bg-secondary`, `text-sm font-medium`, icône `lucide-react` avant le libellé, sélectionnée : `bg-foreground text-background` ; rangée en `flex-wrap gap-3`, défilement horizontal sur mobile si nécessaire |
   | Sélecteur à onglets (2 ou 3 choix) | pilules côte à côte dans un fond `bg-muted` arrondi `rounded-full` |
   | Badge de statut | pilule `text-sm`, fond `bg-muted` ; seul un statut qui attend une action de la personne prend l'accent cuivre |
-  | Liste (demandes, missions, devis) | lignes séparées par des filets, sans carte (règle du propriétaire) |
+  | Liste d'objets (demandes, équipements, missions…) | **hybride (2026-12-09)** : une carte légère par objet quand elle aide à lire (objet qu'on ouvre en entier, avec statut et informations) ; les petites listes et les informations simples restent des lignes à filets |
+  | Page de détail d'un objet (ex. R03, suivi d'une demande) | **compacte, sans long défilement** : en-tête « avec qui, quand, combien » et avatar à droite ; une rangée de pilules (statut coloré, documents) ; seules les décisions et codes en carte (filet cuivre) ; le suivi en lignes ; le reste (messages, détails) en lignes qui ouvrent un panneau (`components/ui/sheet.tsx`, feuille du bas sur mobile) |
+  | Bouton de statut | pilule colorée par phase : recherche `bg-accent text-primary`, en route ou en intervention `bg-primary`, clôturée `bg-foreground`, annulée ou sans technicien `bg-destructive/10` ; mène au suivi |
+  | Document pas encore fourni (diagnostic, devis) | pilule visible mais grisée (désactivée), jamais cachée |
   | Questions fréquentes | lignes dépliables séparées par des filets, question en `font-medium` avec chevron, réponse en `text-muted-foreground` dessous ; sans carte ni bulle (`components/site/faq.tsx`) |
   | Personne citée (technicien, compte) | `Avatar` (`components/ui/avatar.tsx`) : photo de profil si elle existe, sinon initiales sur fond `bg-secondary`, rond ; le nom est toujours écrit à côté. Technicien vu par un restaurateur : « Prénom N. », jamais le nom complet |
   | Confirmation ou message dans une page | texte avec icône, séparé par un filet ; pas d'encadré. Seules les erreurs gardent un cadre (couleur danger) |

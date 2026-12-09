@@ -9,6 +9,7 @@ const SIZES = {
   sm: "size-8 text-xs",
   md: "size-10 text-sm",
   lg: "size-12 text-base",
+  xl: "size-16 text-xl",
 } as const;
 
 export type AvatarProps = {
