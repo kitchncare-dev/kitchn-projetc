@@ -6,7 +6,6 @@ import { ChevronLeft, Paperclip } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
-import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -90,12 +89,9 @@ function TechnicianBlock({
       : `Affecté le ${at(assignment.assigned_at)}`;
   return (
     <Section id="technician-title" title="Technicien" highlight={Boolean(startCode?.locked)}>
-      <div className="flex items-center gap-3">
-        <Avatar firstName={assignment.technician.first_name} lastName={assignment.technician.last_name} size="lg" />
-        <div className="min-w-0">
-          <p className="font-medium">{technicianName(assignment.technician)}</p>
-          <p className="text-sm text-muted-foreground">{step}</p>
-        </div>
+      <div>
+        <p className="font-medium">{technicianName(assignment.technician)}</p>
+        <p className="text-sm text-muted-foreground">{step}</p>
       </div>
       {startCode ? (
         <StartCode
