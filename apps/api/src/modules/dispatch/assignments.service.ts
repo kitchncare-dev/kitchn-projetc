@@ -88,6 +88,13 @@ export class AssignmentsService {
     return assignment;
   }
 
+  /** Affectation active d'une demande (organisation cliente ou du technicien, sous RLS), ou null. */
+  async activeForRequest(serviceRequestId: string): Promise<Assignment | null> {
+    return this.prisma.client.assignment.findFirst({
+      where: { serviceRequestId, status: 'ACTIVE' },
+    });
+  }
+
   /**
    * Affectation active dont l'utilisateur est le technicien, arrivée acquise : préalable au rapport et au devis
    * (F15). Renvoie aussi la demande, lue sous l'identité du technicien.

@@ -274,11 +274,14 @@ Règles de mise à jour :
 | F21 | GET | `/v1/me/working-hours` | Horaires habituels | connecté | TODO | TODO |
 | F21 | PUT | `/v1/me/working-hours` | Définir ses horaires habituels | connecté | TODO | TODO |
 | **F22 Messagerie** | | | | | | |
-| F22 | GET | `/v1/service-requests/{id}/conversation` | Conversation de la demande (restaurateur et technicien affecté) | message.read | TODO | TODO |
-| F22 | GET | `/v1/conversations/{id}/messages` | Messages (pagination) | message.read | TODO | TODO |
-| F22 | POST | `/v1/conversations/{id}/messages` | Envoyer un message (pièces jointes autorisées) | message.send | TODO | TODO |
-| F22 | POST | `/v1/conversations/{id}/read` | Marquer la conversation comme lue | message.read | TODO | TODO |
-| F22 | GET | `/v1/admin/conversations/{id}` | Accès administratif encadré (litige, motif, audité) | admin:dispute.manage | TODO | TODO |
+| F22 | GET | `/v1/service-requests/{id}/messages` | Conversation de la demande (restaurateur) : ouverte ou en lecture seule, `allowed_actions`, 300 derniers messages | request.read | OK | Yes |
+| F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté : texte (2 000 caractères), photo, ou les deux ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | GET | `/v1/service-requests/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | request.read | OK | Yes |
+| F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), lisible après la clôture | assignment.read | OK | Yes |
+| F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | assignment.read | OK | Yes |
+| F22 | POST | `/v1/service-requests/{id}/messages/read` | Marquer la conversation comme lue (compteur de non lus) | request.read | TODO | TODO |
+| F22 | GET | `/v1/admin/service-requests/{id}/messages` | Accès administratif encadré (litige, motif, audité) | admin:dispute.manage | OK | TODO |
 | **F23 Avis et qualité de service** | | | | | | |
 | F23 | POST | `/v1/interventions/{id}/review` | Noter le technicien après intervention | review.create | TODO | TODO |
 | F23 | GET | `/v1/technician-profiles/{id}` | Profil public d'un technicien (compétences, fiabilité) | connecté | TODO | TODO |

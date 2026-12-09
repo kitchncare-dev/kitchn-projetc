@@ -20,6 +20,7 @@ import { PermissionsModule } from './modules/permissions/permissions.module.js';
 import { DispatchModule } from './modules/dispatch/dispatch.module.js';
 import { QuotesModule } from './modules/quotes/quotes.module.js';
 import { InterventionsModule } from './modules/interventions/interventions.module.js';
+import { MessagesModule } from './modules/messages/messages.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { RequestsModule } from './modules/requests/requests.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -46,6 +47,7 @@ import { UsersModule } from './modules/users/users.module.js';
     DispatchModule,
     QuotesModule,
     InterventionsModule,
+    MessagesModule,
   ],
 })
 export class AppModule implements NestModule {

@@ -1,0 +1,452 @@
+"use client";
+
+import Image from "next/image";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Camera, MessageSquare, RotateCcw, X } from "lucide-react";
+import { cn } from "cn";
+
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/ui/panel";
+import { TextField } from "@/components/ui/field";
+import { bffGet, SessionLostError } from "@/lib/offline/bff";
+import { useIsOffline } from "@/lib/offline/connection";
+import {
+  MESSAGE_MAX_LENGTH,
+  MESSAGE_PHOTO_MAX_BYTES,
+  type Conversation as ConversationData,
+  type Message,
+  type MessageSide,
+  type SendResult,
+} from "@/lib/messages/types";
+
+// Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). La conversation est
+// relue toutes les 5 secondes tant que la page est visible et la conversation ouverte (pas de temps réel : ADR 0003
+// prévoit Socket.IO plus tard). Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
+// (ADR 0013). Le message apparaît tout de suite, marqué « Envoi… », puis « Non envoyé » avec Réessayer en cas
+// d'échec. L'API décide si l'on peut écrire (allowed_actions) ; un message n'est jamais modifié.
+
+const POLL_MS = 5_000;
+const COUNTER_FROM = MESSAGE_MAX_LENGTH - 200;
+
+const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+const dayKey = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" });
+
+function when(iso: string): string {
+  const date = new Date(iso);
+  const time = timeFormat.format(date);
+  return dayKey.format(date) === dayKey.format(new Date()) ? time : `${dayFormat.format(date)}, ${time}`;
+}
+
+type Pending = {
+  key: string;
+  body: string;
+  photo: File | null;
+  status: "sending" | "failed";
+  error?: string;
+};
+
+export type ConversationProps = {
+  /** Conversation lue par le serveur au chargement de la page. */
+  initial: ConversationData;
+  /** Côté de la personne connectée : ses messages et ceux de son équipe s'alignent à droite. */
+  viewerSide: MessageSide;
+  /** Qui lit de l'autre côté, pour les textes (« le technicien », « le restaurant »). */
+  counterpart: string;
+  /** Route /bff de lecture de la conversation ; la photo d'un message est à `${href}/{id}`. */
+  href: string;
+  /** Action serveur d'envoi (confirmée en ligne). */
+  send: (formData: FormData, key: string) => Promise<SendResult>;
+};
+
+export function Conversation({ initial, viewerSide, counterpart, href, send }: ConversationProps) {
+  const photoHref = (messageId: string) => `${href}/${encodeURIComponent(messageId)}`;
+  const [data, setData] = useState(initial);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const offline = useIsOffline();
+  const canSend = data.allowed_actions.includes("send_message");
+
+  const refresh = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const next = await bffGet<ConversationData>(href, signal);
+        setData(next);
+        setRefreshError(null);
+      } catch (cause) {
+        if (signal?.aborted) return;
+        setRefreshError(
+          cause instanceof SessionLostError
+            ? "Votre session a expiré : rechargez la page pour voir les nouveaux messages."
+            : "Nouveaux messages indisponibles pour le moment.",
+        );
+      }
+    },
+    [href],
+  );
+
+  // Relecture périodique : page visible, en ligne, conversation ouverte.
+  useEffect(() => {
+    if (!data.open || offline) return;
+    const controller = new AbortController();
+    const tick = () => {
+      if (document.visibilityState === "visible") void refresh(controller.signal);
+    };
+    const timer = window.setInterval(tick, POLL_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [data.open, offline, refresh]);
+
+  async function deliver(item: Pending) {
+    setPending((list) => list.map((p) => (p.key === item.key ? { ...item, status: "sending", error: undefined } : p)));
+    const form = new FormData();
+    if (item.body) form.set("body", item.body);
+    if (item.photo) form.set("file", item.photo, item.photo.name);
+    let result: SendResult;
+    try {
+      result = await send(form, item.key);
+    } catch {
+      result = { ok: false, kind: "unavailable", message: "Le message n'est pas parti. Vérifiez la connexion, puis réessayez." };
+    }
+    if (result.ok) {
+      const message = result.message;
+      setPending((list) => list.filter((p) => p.key !== item.key));
+      setData((current) =>
+        current.items.some((m) => m.id === message.id)
+          ? current
+          : { ...current, items: [...current.items, message], total: current.total + 1 },
+      );
+      return;
+    }
+    setPending((list) => list.map((p) => (p.key === item.key ? { ...item, status: "failed", error: result.message } : p)));
+    // Conversation fermée entre-temps (clôture) : relire pour passer en lecture seule
+    if (result.kind === "conflict") void refresh();
+  }
+
+  return (
+    <div id="conversation" className="scroll-mt-20">
+      <Panel
+        id="conversation-title"
+        title="Messages"
+        description={
+          data.open
+            ? `Échangez avec ${counterpart} jusqu'à la fin de l'intervention.`
+            : data.items.length
+              ? "Conversation terminée : les messages restent consultables."
+              : undefined
+        }
+      >
+        <MessageList
+          items={data.items}
+          total={data.total}
+          pending={pending}
+          viewerSide={viewerSide}
+          counterpart={counterpart}
+          photoHref={photoHref}
+          onRetry={(item) => void deliver(item)}
+          onDiscard={(key) => setPending((list) => list.filter((p) => p.key !== key))}
+        />
+        {refreshError && data.open ? (
+          <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            {refreshError}
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              className="min-h-11 rounded-md font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              Réessayer
+            </button>
+          </p>
+        ) : null}
+        {canSend ? (
+          <Composer
+            offline={offline}
+            counterpart={counterpart}
+            onSend={(body, photo) => {
+              const item: Pending = { key: crypto.randomUUID(), body, photo, status: "sending" };
+              setPending((list) => [...list, item]);
+              void deliver(item);
+            }}
+          />
+        ) : !data.open && data.items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            La conversation s&apos;ouvre quand un technicien accepte la demande.
+          </p>
+        ) : null}
+      </Panel>
+    </div>
+  );
+}
+
+function MessageList({
+  items,
+  total,
+  pending,
+  viewerSide,
+  counterpart,
+  photoHref,
+  onRetry,
+  onDiscard,
+}: {
+  items: Message[];
+  total: number;
+  pending: Pending[];
+  viewerSide: MessageSide;
+  counterpart: string;
+  photoHref: (messageId: string) => string;
+  onRetry: (item: Pending) => void;
+  onDiscard: (key: string) => void;
+}) {
+  const scroller = useRef<HTMLOListElement>(null);
+  const count = items.length + pending.length;
+  const last = items.at(-1)?.id;
+  // Un échec d'envoi ajoute un message sous la bulle : il doit rester visible
+  const pendingState = pending.map((p) => p.status).join();
+
+  // Nouveau message : la liste descend en bas, sauf si la personne relit plus haut
+  const stick = useRef(true);
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element && stick.current) element.scrollTop = element.scrollHeight;
+  }, [count, last, pendingState]);
+
+  if (count === 0)
+    return (
+      <div className="flex flex-col items-start gap-2 rounded-xl bg-muted p-4">
+        <MessageSquare aria-hidden="true" className="size-5 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">
+          Aucun message pour l&apos;instant. Écrivez à {counterpart} pour préciser un accès, un horaire ou envoyer une
+          photo.
+        </p>
+      </div>
+    );
+
+  return (
+    <ol
+      ref={scroller}
+      role="log"
+      aria-label="Messages"
+      aria-live="polite"
+      tabIndex={0}
+      onScroll={(event) => {
+        const element = event.currentTarget;
+        stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
+      }}
+      className="-mx-1 flex max-h-112 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      {total > items.length ? (
+        <li className="text-center text-sm text-muted-foreground">
+          Seuls les {items.length} derniers messages sont affichés.
+        </li>
+      ) : null}
+      {items.map((message, index) => {
+        const ours = message.author_side === viewerSide;
+        const previous = items[index - 1];
+        const grouped =
+          previous !== undefined &&
+          previous.author_side === message.author_side &&
+          previous.author_first_name === message.author_first_name &&
+          new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() < 5 * 60_000;
+        return (
+          <Bubble
+            key={message.id}
+            ours={ours}
+            meta={grouped ? null : `${message.mine ? "Vous" : message.author_first_name} · ${when(message.created_at)}`}
+            body={message.body}
+            photo={
+              message.photo ? (
+                <a
+                  href={photoHref(message.id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Image
+                    src={photoHref(message.id)}
+                    alt={`Photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                    width={240}
+                    height={180}
+                    unoptimized
+                    loading="lazy"
+                    className="h-auto max-h-60 w-60 max-w-full bg-muted object-cover"
+                  />
+                </a>
+              ) : null
+            }
+          />
+        );
+      })}
+      {pending.map((item) => (
+        <Bubble
+          key={item.key}
+          ours
+          meta={item.status === "sending" ? "Envoi…" : null}
+          body={item.body || null}
+          dimmed={item.status === "sending"}
+          photo={
+            item.photo ? (
+              <span className="flex items-center gap-2 text-sm">
+                <Camera aria-hidden="true" className="size-4 shrink-0" />
+                <span className="truncate">{item.photo.name}</span>
+              </span>
+            ) : null
+          }
+          footer={
+            item.status === "failed" ? (
+              <div role="alert" className="flex flex-col items-end gap-1 text-sm">
+                <p className="font-medium text-destructive">Non envoyé : {item.error}</p>
+                <div className="flex gap-3">
+                  <Button variant="ghost" className="min-h-11" onPress={() => onDiscard(item.key)}>
+                    Supprimer
+                  </Button>
+                  <Button variant="outline" className="min-h-11" onPress={() => onRetry(item)}>
+                    <RotateCcw aria-hidden="true" data-icon="inline-start" />
+                    Réessayer
+                  </Button>
+                </div>
+              </div>
+            ) : null
+          }
+        />
+      ))}
+    </ol>
+  );
+}
+
+function Bubble({
+  ours,
+  meta,
+  body,
+  photo,
+  footer,
+  dimmed,
+}: {
+  ours: boolean;
+  meta: string | null;
+  body: string | null;
+  photo: ReactNode;
+  footer?: ReactNode;
+  dimmed?: boolean;
+}) {
+  return (
+    <li className={cn("flex max-w-5/6 flex-col gap-1", ours ? "items-end self-end" : "items-start self-start")}>
+      {meta ? <p className="px-1 text-sm text-muted-foreground tabular-nums">{meta}</p> : null}
+      <div
+        className={cn(
+          "flex flex-col gap-2 rounded-xl px-4 py-3 transition-opacity",
+          ours ? "bg-foreground text-background" : "bg-muted text-foreground",
+          dimmed && "opacity-60",
+        )}
+      >
+        {photo}
+        {body ? <p className="break-words whitespace-pre-line">{body}</p> : null}
+      </div>
+      {footer}
+    </li>
+  );
+}
+
+function Composer({
+  offline,
+  counterpart,
+  onSend,
+}: {
+  offline: boolean;
+  counterpart: string;
+  onSend: (body: string, photo: File | null) => void;
+}) {
+  const [body, setBody] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const empty = body.trim() === "" && !photo;
+
+  function submit(event?: FormEvent) {
+    event?.preventDefault();
+    if (empty || offline) return;
+    if (body.length > MESSAGE_MAX_LENGTH) {
+      setError(`${MESSAGE_MAX_LENGTH} caractères au plus.`);
+      return;
+    }
+    onSend(body.trim(), photo);
+    setBody("");
+    setPhoto(null);
+    setError(null);
+  }
+
+  function pick(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Seules les photos sont acceptées : JPEG, PNG, WebP ou HEIC.");
+      return;
+    }
+    if (file.size > MESSAGE_PHOTO_MAX_BYTES) {
+      setError("Photo trop lourde : 10 Mo au plus.");
+      return;
+    }
+    setError(null);
+    setPhoto(file);
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 border-t border-border pt-4">
+      <TextField
+        label="Votre message"
+        multiline
+        value={body}
+        onChange={(value) => {
+          setBody(value);
+          if (error && value.length <= MESSAGE_MAX_LENGTH) setError(null);
+        }}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit();
+        }}
+        placeholder={`Votre message pour ${counterpart}`}
+        inputClassName="min-h-24"
+        errorMessage={error ?? undefined}
+        description={
+          body.length >= COUNTER_FROM ? `${body.length} / ${MESSAGE_MAX_LENGTH} caractères` : undefined
+        }
+      />
+      {photo ? (
+        <p className="flex min-h-11 items-center gap-2 self-start rounded-full bg-muted py-1 pr-1 pl-4 text-sm">
+          <Camera aria-hidden="true" className="size-4 shrink-0" />
+          <span className="max-w-48 truncate">{photo.name}</span>
+          <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer la photo" onPress={() => setPhoto(null)}>
+            <X aria-hidden="true" />
+          </Button>
+        </p>
+      ) : null}
+      {offline ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Hors ligne : reconnectez-vous pour envoyer un message.
+        </p>
+      ) : null}
+      <div className="flex items-center justify-between gap-3">
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            pick(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+        <Button variant="outline" size="touch" onPress={() => input.current?.click()} isDisabled={Boolean(photo)}>
+          <Camera aria-hidden="true" data-icon="inline-start" />
+          Photo
+        </Button>
+        <Button type="submit" size="touch" isDisabled={empty || offline}>
+          Envoyer
+        </Button>
+      </div>
+    </form>
+  );
+}
