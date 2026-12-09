@@ -13,6 +13,7 @@ Une demande envoyée est proposée automatiquement aux techniciens compatibles, 
 - **Bouton en ligne / hors ligne** du technicien : hors ligne, il **reçoit quand même les propositions** (visibles dans sa liste) mais **sans notification**, sauf pour les **demandes urgentes qui n'ont pas trouvé de technicien**.
 - **Relance plus chère (R02)** : demande urgente, aucune réponse après **deux vagues** (zones A et B) : au lancement de la vague C, on propose **en même temps** au restaurateur de relancer plus cher (**+15 à 20 %** ; 15 % par défaut, modifiable par l'administration). S'il accepte, la recherche **repart de la zone A** au nouveau prix.
 - **Arrivée sur place (R05)** : acquise seulement si le technicien reste **à 200 m au plus de l'établissement pendant plus de 10 minutes**. L'adaptation à la précision GPS est une proposition non validée : non appliquée.
+- **Code de démarrage (2026-12-09)** : la présence de 10 minutes **ou** un code aléatoire à **4 chiffres** donné par le restaurateur suffit. Le code est créé à l'acceptation, visible dès lors du seul restaurateur (R03).
 - **Délais (R04)** : la diffusion avance par vagues dont la durée dépend de l'urgence (paramètres modifiables) ; la prise en compte du nombre de techniciens en ligne viendra avec F26.
 
 ## Règles métier
@@ -33,15 +34,17 @@ Une demande envoyée est proposée automatiquement aux techniciens compatibles, 
 - **Ce que voit le restaurateur** (détail de la demande) : `price_increase`, `assignment` (technicien affecté), `dispatch` (vague en cours : numéro, zone, fin) ; jamais la liste des propositions.
 - **Annulation** : possible en `DRAFT`, `SUBMITTED` et `NO_TECHNICIAN` ; la vague est close (`CANCELLED`), les propositions retirées. Après affectation : à définir (R01, R05).
 - **Paramètres** (`GET` / `PUT /v1/admin/dispatch-settings`, `admin:dispatch.manage`) : zones (1 ≤ A < B ≤ 200 km, sinon `invalid_dispatch_zones`), durées des vagues (1 à 1 440 min ; planifiée 1 à 10 080), arrêt avant créneau (0 à 168 h), hausse de relance (1 à 100 %), rayon d'arrivée (`arrival_radius_m`, 50 à 2 000 m, défaut 200) et durée de présence (`arrival_minutes`, 1 à 120 min, défaut 10). Chaque modification crée une version, auditée (`dispatch_settings.updated`).
-- **Affectations du technicien** (`GET /v1/me/assignments`, `GET /v1/assignments/{id}`, `assignment.read`) : demande complète (adresse, contact, consignes, équipement, description, pièces jointes avec lien de téléchargement), état du départ et de l'arrivée, dernière distance, actions permises (`start_travel`, `send_position`). Seul le technicien affecté y accède (`not_assigned_technician` 403) ; une autre organisation reçoit 404 (`assignment_not_found`). La lecture passe par des politiques RLS dédiées au technicien d'une affectation **active** (migration `f14_arrival`).
+- **Affectations du technicien** (`GET /v1/me/assignments`, `GET /v1/assignments/{id}`, `assignment.read`) : demande complète (adresse, contact, consignes, équipement, description, pièces jointes avec lien de téléchargement), état du départ et de l'arrivée, dernière distance, actions permises (`start_travel`, `send_position`, `enter_start_code`), méthode d'arrivée (`arrival.method` : `PRESENCE` ou `CODE`), présence avant un démarrage planifié (`scheduled_start`, F16). Seul le technicien affecté y accède (`not_assigned_technician` 403) ; une autre organisation reçoit 404 (`assignment_not_found`). La lecture passe par des politiques RLS dédiées au technicien d'une affectation **active** (migration `f14_arrival`).
 - **Départ** (`POST /v1/assignments/{id}/start-travel`, `assignment.update`) : facultatif, une fois (`travel_already_started` 409), avant l'arrivée (`already_arrived` 409) ; le restaurateur est prévenu (`service_request.technician_on_the_way`).
 - **Positions** (`POST /v1/assignments/{id}/positions`, `assignment.update`) : latitude, longitude, précision facultative (m). L'heure est celle du serveur. Chaque position est enregistrée avec sa distance à l'établissement (à vol d'oiseau) :
   - hors du rayon : la présence en cours est interrompue ;
   - dans le rayon : la présence commence (ou continue) ;
   - l'arrivée est **acquise** quand une position dans le rayon arrive au moins `arrival_minutes` après le début de la présence, sans position hors du rayon entre les deux. L'application doit donc envoyer des positions régulièrement (aucun écart maximal n'est imposé aujourd'hui).
   - À l'arrivée : `arrived_at` = début de la présence, `arrival_confirmed_at` = heure de la position qui valide ; la demande passe à **`IN_PROGRESS`** (historique : auteur = technicien) ; le déplacement est dû (R01) ; audit `assignment.arrived` ; le restaurateur est prévenu (`service_request.technician_arrived`, e-mail).
-  - Établissement non géocodé : `establishment_not_located` (409) ; positions après l'arrivée : `already_arrived` (409). La précision est enregistrée, pas encore utilisée.
-- **Audit** : `assignment.created` (acceptation d'une proposition), `assignment.arrived`.
+  - Établissement non géocodé : `establishment_not_located` (409, le message propose le code) ; positions après l'arrivée : `already_arrived` (409), sauf pendant l'attente d'un démarrage planifié (F16). La précision est enregistrée, pas encore utilisée.
+- **Arrivée par code** (`POST /v1/assignments/{id}/arrival-code`, `assignment.update`, corps `{ code }` à 4 chiffres) : confirme l'arrivée tout de suite, avant ou après le départ, avec les mêmes effets que l'arrivée par présence (`arrival_method` = `CODE`, sans distance). Code faux : `start_code_invalid` (422) ; après **5 erreurs** : `start_code_locked` (409), le restaurateur crée un nouveau code. Le code est à **usage unique** : il est remplacé dès qu'il a servi (le technicien ne peut pas le réutiliser pour démarrer une intervention planifiée). Vérification par la fonction `SECURITY DEFINER` `app.check_assignment_start_code`, qui ne renvoie jamais le code au technicien.
+- **Code vu par le restaurateur** (`GET /v1/service-requests/{id}/start-code`, `POST …/start-code/renew`, `request.read`) : `{ start_code: { code, locked, purpose, presence_minutes, allowed_actions } | null }` ; `purpose` = `ARRIVAL` avant l'arrivée, `SCHEDULED_START` pour une intervention planifiée pas encore démarrée ; `null` quand le code ne sert plus. Nouveau code : erreurs remises à zéro ; `start_code_not_needed` (409) s'il ne sert plus ; `organization_suspended` (409).
+- **Audit** : `assignment.created` (acceptation d'une proposition), `assignment.arrived` (avec la méthode).
 - **Isolation** (ADR 0011) : la diffusion tourne dans le contexte système `dispatch` ; l'organisation cliente ne voit jamais les propositions ; un technicien ne voit que les siennes (404 `offer_not_found` sinon).
 
 ## Données concernées
@@ -63,6 +66,9 @@ Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_o
 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | `assignment.read` | faite |
 | POST | `/v1/assignments/{id}/start-travel` | `assignment.update` | faite |
 | POST | `/v1/assignments/{id}/positions` (arrivée, R05) | `assignment.update` | faite |
+| POST | `/v1/assignments/{id}/arrival-code` (arrivée par le code du restaurateur) | `assignment.update` | faite |
+| GET | `/v1/service-requests/{id}/start-code` | `request.read` | faite |
+| POST | `/v1/service-requests/{id}/start-code/renew` | `request.read` | faite |
 | POST | `/v1/assignments/{id}/withdraw` (désistement) | `assignment.update` | prévue (R01, R02) |
 
 Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une proposition ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
@@ -73,8 +79,9 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une pro
 | Propositions du technicien, bouton en ligne / hors ligne | `/technicien/propositions` (T10, `../web/pages-technicien.md`) | faits (chargement en squelette, vide, erreur, confirmation) ; lisible hors ligne, relue toutes les 30 s |
 | Détail d'une proposition (accepter, décliner) | `/technicien/propositions/{id}` (T11) | faits (chargement en squelette, vide, erreur, confirmation) ; « pris par un autre » |
 | Suivi de la recherche et relance plus chère (restaurateur) | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | faite |
-| Affectations du technicien : départ, envoi des positions, arrivée | `/technicien/affectations` (T12), `/technicien/affectations/{id}` (T13) | faits (chargement en squelette, vide, erreur, confirmation) ; position toutes les minutes, page ouverte |
-| Paramètres de diffusion (administration) | `/admin/diffusion` (A41) | à faire |
+| Affectations du technicien : départ, envoi des positions, arrivée (présence ou code du client) | `/technicien/affectations` (T12), `/technicien/affectations/{id}` (T13) | faits (chargement en squelette, vide, erreur, confirmation) ; position toutes les minutes, page ouverte ; champ « Code du client » |
+| Code de démarrage à donner au technicien | `/demandes/{id}` (R03, bloc « Technicien ») | fait (2026-12-09) : code en gros chiffres, blocage signalé, nouveau code |
+| Paramètres de diffusion (administration) | `/admin/diffusion` (A41) | faite (2026-12-08) |
 
 ## Critères d'acceptation
 - [x] Vagues A, B, C cumulatives ; vague vide terminée aussitôt (e2e `dispatch.e2e-spec.ts`).
@@ -86,6 +93,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une pro
 - [x] Isolation : le client et les autres techniciens ne voient pas les propositions (API et RLS).
 - [x] Technicien affecté : lit la demande, ses pièces jointes ; un confrère et une autre organisation non (e2e `on-site.e2e-spec.ts`).
 - [x] Départ signalé une fois ; arrivée acquise après 10 min dans le rayon, présence interrompue par une position hors du rayon ; demande `IN_PROGRESS`, audit et notification.
+- [x] Arrivée acquise tout de suite avec le code à 4 chiffres du restaurateur ; code lu par le seul restaurateur, à usage unique, bloqué après 5 erreurs, renouvelable.
 - [ ] Désistement, annulation après affectation.
 - [x] Écrans du technicien (interrupteur en ligne, T10 à T13).
 - [ ] Écrans du restaurateur (R03) et de l'administration (A41).

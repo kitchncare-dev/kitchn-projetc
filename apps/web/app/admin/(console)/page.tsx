@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { can, type PlatformAccess } from "@/lib/admin/platform";
 import { apiFetch } from "@/lib/api/server";
 import { getSessionContext } from "@/lib/session/context";
+import { Panel } from "@/components/ui/panel";
 
 // A03 : accueil de l'administration (docs/web/pages-admin.md) : rubriques permises et dossiers techniciens à
 // instruire. Les rubriques arrivent page par page ; tant qu'elles ne sont pas faites, elles sont listées sans lien.
@@ -19,8 +20,8 @@ const SECTIONS: { label: string; permission: string; href?: string }[] = [
   { label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },
   { label: "Catalogue", permission: "admin:catalog.manage", href: "/admin/catalogue" },
   { label: "Frais de déplacement", permission: "admin:pricing.manage", href: "/admin/tarifs" },
-  { label: "Diffusion", permission: "admin:dispatch.manage" },
-  { label: "Délais des devis", permission: "admin:quote.manage" },
+  { label: "Diffusion", permission: "admin:dispatch.manage", href: "/admin/diffusion" },
+  { label: "Délais des devis", permission: "admin:quote.manage", href: "/admin/devis" },
   { label: "Rôles", permission: "admin:role.read", href: "/admin/roles" },
   { label: "Journal", permission: "admin:audit.read", href: "/admin/journal" },
 ];
@@ -54,10 +55,7 @@ async function HomeView() {
           </Link>
         )
       ) : null}
-      <section aria-labelledby="sections-title" className="flex flex-col gap-4">
-        <h2 id="sections-title" className="text-xl font-semibold">
-          Rubriques
-        </h2>
+      <Panel id="sections-title" title="Rubriques">
         {sections.length === 0 ? (
           <p className="text-muted-foreground">Votre rôle ne donne accès à aucune rubrique.</p>
         ) : (
@@ -82,7 +80,7 @@ async function HomeView() {
             ))}
           </ul>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

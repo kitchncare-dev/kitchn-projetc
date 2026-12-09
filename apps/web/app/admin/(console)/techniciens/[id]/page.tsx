@@ -17,6 +17,7 @@ import { WEEKDAYS } from "@/lib/technician/coverage";
 
 import { DecisionPanel } from "./decision-panel";
 import { DocumentActions } from "./document-actions";
+import { Panel } from "@/components/ui/panel";
 
 // A21 : dossier d'un technicien (docs/web/pages-admin.md, F10, F11). Décisions et revue des justificatifs
 // selon `allowed_actions` et la permission `admin:technician.verify` ; l'API vérifie tout.
@@ -30,12 +31,9 @@ const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4">
-      <h2 id={id} className="text-xl font-semibold">
-        {title}
-      </h2>
+    <Panel id={id} title={title}>
       {children}
-    </section>
+    </Panel>
   );
 }
 
@@ -68,7 +66,7 @@ async function DossierView({ params }: { params: Promise<{ id: string }> }) {
   const address = [org.address_line1, org.address_line2, [org.postal_code, org.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">{org.trade_name ?? org.legal_name}</h1>
         <p className="mt-2 font-medium">{VERIFICATION_LABEL[profile.verification_status] ?? profile.verification_status}</p>

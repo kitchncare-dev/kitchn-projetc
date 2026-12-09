@@ -10,7 +10,7 @@ export function PasswordToggle({ visible, onToggle }: { visible: boolean; onTogg
       onClick={onToggle}
       aria-pressed={visible}
       aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-      className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground"
+      className="absolute inset-y-1 right-1 flex w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       {visible ? (
         <EyeOff aria-hidden="true" className="size-5" />

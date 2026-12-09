@@ -6,7 +6,7 @@ import { AdminBackLink } from "@/components/admin/back-link";
 import { Section } from "@/components/admin/detail";
 import { FilterLinks, Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/field";
+import { SearchField } from "@/components/ui/search-field";
 import { categoryTree } from "@/lib/admin/catalog";
 import { CATALOG_PAGE_SIZE, fetchCategories, fetchTypes } from "@/lib/admin/catalog-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
@@ -65,7 +65,7 @@ async function CatalogView({ searchParams }: { searchParams: PageProps<"/admin/c
   const selected = tree.find((category) => category.id === filter.categorie);
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <nav aria-label="Autres pages du catalogue" className="flex flex-wrap gap-x-6">
         <Link href="/admin/catalogue/marques" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
           Marques
@@ -84,11 +84,11 @@ async function CatalogView({ searchParams }: { searchParams: PageProps<"/admin/c
             { label: "Désactivés", value: "inactifs" },
           ].map((option) => ({ label: option.label, href: href({ ...filter, etat: option.value }), current: option.value === filter.etat }))}
         />
-        <form action="/admin/catalogue" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <form action="/admin/catalogue" className="flex flex-col gap-3 sm:flex-row sm:items-center">
           {filter.categorie ? <input type="hidden" name="categorie" value={filter.categorie} /> : null}
           {filter.etat ? <input type="hidden" name="etat" value={filter.etat} /> : null}
           <div className="flex-1">
-            <TextField label="Rechercher un type" name="q" defaultValue={filter.q} maxLength={100} />
+            <SearchField label="Rechercher un type" name="q" defaultValue={filter.q} maxLength={100} placeholder="Rechercher un type" />
           </div>
           <Button type="submit" variant="outline" size="touch">
             Rechercher

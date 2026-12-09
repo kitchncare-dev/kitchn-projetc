@@ -1,0 +1,85 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { MAX_MESSAGE_LENGTH } from '../message-rules.js';
+
+export const MESSAGE_SIDES = ['CUSTOMER', 'TECHNICIAN'] as const;
+
+const emptyToNull = ({ value }: { value: unknown }) => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+};
+
+// ---------------------------------------------------------------------------
+// Entrées
+// ---------------------------------------------------------------------------
+
+/**
+ * Nouveau message : texte (JSON ou champ « body » d'un envoi multipart), photo (champ « file »), ou les deux.
+ */
+export class SendMessageDto {
+  @ApiPropertyOptional({
+    maxLength: MAX_MESSAGE_LENGTH,
+    nullable: true,
+    type: String,
+    example: 'Le code du portail est 4821, entrée côté cour.',
+    description: 'Texte du message ; facultatif avec une photo',
+  })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(MAX_MESSAGE_LENGTH)
+  body?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Sorties
+// ---------------------------------------------------------------------------
+
+export class MessagePhotoDto {
+  @ApiProperty() original_name!: string;
+  @ApiProperty() mime_type!: string;
+  @ApiProperty() size_bytes!: number;
+}
+
+export class MessageDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) assignment_id!: string;
+  @ApiProperty({
+    enum: MESSAGE_SIDES,
+    description: 'Côté de l’auteur : organisation cliente ou technicien',
+  })
+  author_side!: string;
+  @ApiProperty({ description: 'Prénom de l’auteur, figé à l’envoi' })
+  author_first_name!: string;
+  @ApiProperty({ description: 'Écrit par l’utilisateur connecté' })
+  mine!: boolean;
+  @ApiProperty({ nullable: true, type: String }) body!: string | null;
+  @ApiProperty({ nullable: true, type: MessagePhotoDto })
+  photo!: MessagePhotoDto | null;
+  @ApiProperty({ format: 'date-time' }) created_at!: string;
+}
+
+export class ConversationDto {
+  @ApiProperty({
+    description:
+      'Ouverte de l’acceptation par le technicien jusqu’à la clôture (ou son désistement) : lecture seule ensuite',
+  })
+  open!: boolean;
+  @ApiProperty({
+    type: [String],
+    example: ['send_message'],
+    description:
+      'send_message : écrire (conversation ouverte, permission message.send)',
+  })
+  allowed_actions!: string[];
+  @ApiProperty({
+    type: [MessageDto],
+    description:
+      'Messages les plus récents (300 au plus), du plus ancien au plus récent',
+  })
+  items!: MessageDto[];
+  @ApiProperty({ description: 'Nombre total de messages de la conversation' })
+  total!: number;
+}

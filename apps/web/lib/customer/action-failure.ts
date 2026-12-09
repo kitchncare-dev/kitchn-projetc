@@ -51,7 +51,9 @@ export async function failureOf(
     };
   const field = error.errors?.[0]?.field;
   const fields = error.errors?.length
-    ? Object.fromEntries(error.errors.map((item) => [item.field, item.messages[0] ?? error.detail ?? ""]))
+    ? Object.fromEntries(
+        error.errors.map((item) => [item.field, item.messages[0] ?? error.detail ?? ""]),
+      )
     : undefined;
   return {
     ok: false,

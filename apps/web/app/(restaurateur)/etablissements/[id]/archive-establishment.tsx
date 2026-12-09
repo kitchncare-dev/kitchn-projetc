@@ -32,7 +32,7 @@ export function ArchiveEstablishment({ establishmentId }: { establishmentId: str
           size="touch"
           isDisabled={busy}
           onPress={() => run(() => archiveEstablishment(establishmentId), "Établissement archivé", () => router.push("/etablissements"))}
-        >
+         isPending={pending}>
           {pending ? "Envoi…" : "Archiver"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>

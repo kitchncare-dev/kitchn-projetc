@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, CloudUpload, Minus, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { choiceCardClass } from "@/components/ui/choice-card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
@@ -48,7 +49,7 @@ type TypeDetail = { id: string; attributes: TypeAttribute[] };
 type Brand = { id: string; name: string };
 
 const inputClass =
-  "block h-12 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive";
+  "block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -73,10 +74,7 @@ function ChoiceRow({
   return (
     <li>
       <label
-        className={cn(
-          "flex min-h-14 cursor-pointer items-center gap-3 px-3 py-3 has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset",
-          checked ? "bg-accent" : "hover:bg-accent",
-        )}
+        className={choiceCardClass(checked)}
       >
         <input
           type="radio"
@@ -445,7 +443,7 @@ export function NewEquipmentForm({
         {establishments.length > 1 || here.length > 1 || needsLibrary ? (
           <Section title="Où se trouve-t-il ?">
             {establishments.length > 1 ? (
-              <ul aria-label="Établissement" className="divide-y divide-border border-y border-border">
+              <ul aria-label="Établissement" className="flex flex-col gap-2">
                 {establishments.map((item) => (
                   <ChoiceRow
                     key={item.id}
@@ -466,7 +464,7 @@ export function NewEquipmentForm({
                 <p className="text-sm font-medium" id="library-label">
                   Bibliothèque
                 </p>
-                <ul aria-labelledby="library-label" className="divide-y divide-border border-y border-border">
+                <ul aria-labelledby="library-label" className="flex flex-col gap-2">
                   {here.map((library) => (
                     <ChoiceRow
                       key={library.id}
@@ -551,10 +549,7 @@ export function NewEquipmentForm({
                 ).map(([value, label, hint]) => (
                   <label
                     key={value}
-                    className={cn(
-                      "flex min-h-14 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                      thermal === value ? "border-primary bg-accent" : "border-border hover:bg-accent",
-                    )}
+                    className={choiceCardClass(thermal === value)}
                   >
                     <input
                       type="radio"
@@ -708,7 +703,7 @@ export function NewEquipmentForm({
       </fieldset>
 
       <div className="flex flex-col gap-3 sm:flex-row-reverse sm:justify-start">
-        <Button type="submit" size="touch" isDisabled={sending || blocked} className="w-full sm:w-auto">
+        <Button type="submit" size="touch" isDisabled={sending || blocked} className="w-full sm:w-auto" isPending={sending}>
           {sending ? "Ajout en cours" : quantity > 1 ? `Ajouter (${quantity})` : "Ajouter"}
         </Button>
         <Button type="button" variant="outline" size="touch" className="w-full sm:w-auto" onPress={() => router.push("/equipements")}>

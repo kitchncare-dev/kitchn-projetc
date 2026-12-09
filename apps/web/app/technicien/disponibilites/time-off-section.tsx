@@ -10,6 +10,7 @@ import { useIsOffline } from "@/lib/offline/connection";
 import { addTimeOff, cancelTimeOff } from "@/lib/technician/coverage-actions";
 import type { TimeOff } from "@/lib/technician/coverage";
 import { TIME_ZONE, parisDateTime, parisDay } from "@/lib/technician/paris-time";
+import { Panel } from "@/components/ui/panel";
 
 // T05 : absences (congés, indisponibilités). Confirmées en ligne (ADR 0013) : une période se juge par rapport au
 // moment présent (l'API refuse une période passée). Saisie en journées entières, heure de Paris.
@@ -112,10 +113,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
   }
 
   return (
-    <section aria-labelledby="time-off-title" className="flex flex-col gap-4">
-      <h2 id="time-off-title" className="text-xl font-semibold">
-        Absences
-      </h2>
+    <Panel id="time-off-title" title="Absences">
       {visible.length === 0 ? (
         <p className="text-muted-foreground">
           Aucune absence prévue.
@@ -165,11 +163,11 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
               Connexion nécessaire pour ajouter ou retirer une absence.
             </p>
           ) : null}
-          <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline}>
+          <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending}>
             {pending ? "Enregistrement…" : "Ajouter l'absence"}
           </Button>
         </form>
       )}
-    </section>
+    </Panel>
   );
 }

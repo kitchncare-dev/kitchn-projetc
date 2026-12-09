@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { DismissibleNotice } from "@/components/site/dismissible-notice";
 import { NotOperating } from "@/components/technician/not-operating";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { isNoticeHidden } from "@/lib/notices/server";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 import { OFFER_TABS, parseOfferStatus, parsePage } from "@/lib/technician/offers";
@@ -41,28 +41,15 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
           </Link>
         </DismissibleNotice>
       ) : null}
-      <nav aria-label="Filtrer par statut" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <ul className="flex gap-2 sm:flex-wrap">
-          {OFFER_TABS.map((tab) => {
-            const current = tab.value === status;
-            return (
-              <li key={tab.value} className="shrink-0">
-                <Link
-                  href={tab.value === "PENDING" ? "/technicien/propositions" : `/technicien/propositions?statut=${tab.value}`}
-                  aria-current={current ? "page" : undefined}
-                  className={buttonVariants({
-                    variant: current ? "default" : "outline",
-                    size: "lg",
-                    className: "min-h-11 px-3",
-                  })}
-                >
-                  {tab.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <FilterChips
+        label="Filtrer par statut"
+        items={OFFER_TABS.map((tab) => ({
+          key: tab.value,
+          label: tab.label,
+          href: tab.value === "PENDING" ? "/technicien/propositions" : `/technicien/propositions?statut=${tab.value}`,
+          current: tab.value === status,
+        }))}
+      />
       <OffersList key={`${status}:${page}`} ownerId={session.me.id} status={status} page={page} initial={initial} />
     </div>
   );

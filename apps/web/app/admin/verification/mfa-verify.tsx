@@ -84,7 +84,7 @@ export function MfaVerify() {
         size="touch"
         className="w-full sm:w-auto sm:self-start"
         isDisabled={busy || (mode === "code" ? value.replace(/\s/g, "").length !== 6 : value.trim().length < 20)}
-      >
+       isPending={pending}>
         {pending ? "Vérification…" : "Valider"}
       </Button>
       <Button

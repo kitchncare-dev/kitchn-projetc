@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import { AdminBackLink } from "@/components/admin/back-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/ui/search-field";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { TextField } from "@/components/ui/field";
+import { chipClass } from "@/components/ui/filter-chips";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import { COMPLIANCE_LABEL, FILTER_LABEL, STRUCTURE_LABEL, VERIFICATION_LABEL, VERIFICATION_STATUSES } from "@/lib/admin/technicians";
@@ -52,7 +53,7 @@ async function TechniciansView({ searchParams }: { searchParams: PageProps<"/adm
                 <Link
                   href={href(value, q)}
                   aria-current={current ? "page" : undefined}
-                  className={buttonVariants({ variant: current ? "default" : "outline", size: "lg", className: "min-h-11 px-3" })}
+                  className={chipClass(current)}
                 >
                   {value === ALL ? "Tous" : FILTER_LABEL[value]}
                 </Link>
@@ -62,10 +63,10 @@ async function TechniciansView({ searchParams }: { searchParams: PageProps<"/adm
         </ul>
       </nav>
 
-      <form action="/admin/techniciens" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <form action="/admin/techniciens" className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {statut !== "SUBMITTED" ? <input type="hidden" name="statut" value={statut} /> : null}
         <div className="flex-1">
-          <TextField label="Rechercher" name="q" defaultValue={q} maxLength={100} description="Raison sociale, SIRET, nom ou adresse e-mail." />
+          <SearchField label="Rechercher" name="q" defaultValue={q} maxLength={100} placeholder="Raison sociale, SIRET, nom ou adresse e-mail" />
         </div>
         <Button type="submit" variant="outline" size="touch">
           Rechercher
@@ -83,14 +84,14 @@ async function TechniciansView({ searchParams }: { searchParams: PageProps<"/adm
                 className="flex flex-col gap-1 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-2"
               >
                 <span className="flex min-w-0 items-center gap-3">
-                <Avatar firstName={item.user.first_name} lastName={item.user.last_name} />
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{item.legal_name}</span>
-                  <span className="block truncate text-sm text-muted-foreground">
-                    {item.user.first_name} {item.user.last_name} · {STRUCTURE_LABEL[item.technician_structure] ?? item.technician_structure}
-                    {item.siret ? ` · ${item.siret}` : ""}
+                  <Avatar firstName={item.user.first_name} lastName={item.user.last_name} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{item.legal_name}</span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {item.user.first_name} {item.user.last_name} · {STRUCTURE_LABEL[item.technician_structure] ?? item.technician_structure}
+                      {item.siret ? ` · ${item.siret}` : ""}
+                    </span>
                   </span>
-                </span>
                 </span>
                 <span className="shrink-0 text-sm sm:text-right">
                   <span className="block font-medium">{VERIFICATION_LABEL[item.verification_status] ?? item.verification_status}</span>

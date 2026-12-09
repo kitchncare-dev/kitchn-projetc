@@ -13,6 +13,8 @@ import { DispatchService } from './dispatch.service.js';
 import { OfferScopeResolver } from './offer-scope.resolver.js';
 import { OffersController } from './offers.controller.js';
 import { OffersService } from './offers.service.js';
+import { StartCodesController } from './start-codes.controller.js';
+import { StartCodesService } from './start-codes.service.js';
 
 /**
  * Diffusion des demandes (F14) : vagues par zone, propositions aux techniciens, affectation au premier qui
@@ -30,6 +32,7 @@ import { OffersService } from './offers.service.js';
     OffersController,
     AssignmentsController,
     AdminDispatchController,
+    StartCodesController,
   ],
   providers: [
     AssignmentsService,
@@ -38,7 +41,8 @@ import { OffersService } from './offers.service.js';
     DispatchSettingsService,
     OffersService,
     OfferScopeResolver,
+    StartCodesService,
   ],
-  exports: [DispatchService, AssignmentsService],
+  exports: [DispatchService, AssignmentsService, StartCodesService],
 })
 export class DispatchModule {}

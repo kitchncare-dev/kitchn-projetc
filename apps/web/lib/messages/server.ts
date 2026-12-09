@@ -1,0 +1,102 @@
+import "server-only";
+
+import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
+import { NO_STORE, bffError, sessionLost } from "@/lib/bff/server";
+import { GENERIC, SESSION_LOST, failureOf, idempotency } from "@/lib/customer/action-failure";
+import { safeId } from "@/lib/customer/equipment-server";
+import type { Conversation, Message, SendResult } from "@/lib/messages/types";
+import { getFreshAccessToken } from "@/lib/session/cookies";
+
+// Messagerie (F22) côté serveur : lecture de la conversation, envoi d'un message (confirmé en ligne, jamais mis
+// en file : il prévient l'autre côté, ADR 0013), lien vers une photo. `path` : base API de la conversation,
+// `/v1/service-requests/{id}/messages` (restaurateur) ou `/v1/assignments/{id}/messages` (technicien).
+
+export const requestMessagesPath = (requestId: string) =>
+  `/v1/service-requests/${encodeURIComponent(requestId)}/messages`;
+export const missionMessagesPath = (assignmentId: string) =>
+  `/v1/assignments/${encodeURIComponent(assignmentId)}/messages`;
+
+/** Conversation ; `null` : session perdue (401) ; `undefined` : introuvable ou indisponible. */
+export async function fetchConversation(accessToken: string, path: string): Promise<Conversation | null | undefined> {
+  try {
+    const response = await apiFetch(path, { accessToken });
+    if (response.status === 401) return null;
+    if (!response.ok) return undefined;
+    return (await response.json()) as Conversation;
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError) return undefined;
+    throw cause;
+  }
+}
+
+/** Envoi : texte en JSON, ou multipart avec la photo (l'API vérifie type, taille et longueur). */
+export async function sendMessage(path: string, formData: FormData, key: string): Promise<SendResult> {
+  const text = formData.get("body");
+  const body = typeof text === "string" ? text.trim() : "";
+  const file = formData.get("file");
+  const photo = file instanceof File && file.size > 0 ? file : null;
+  if (!body && !photo) return { ok: false, kind: "rejected", message: "Écrivez un message ou joignez une photo." };
+  try {
+    const accessToken = await getFreshAccessToken();
+    if (!accessToken) return { ok: false, kind: SESSION_LOST.kind, message: SESSION_LOST.message };
+    let payload: BodyInit = JSON.stringify({ body });
+    if (photo) {
+      const multipart = new FormData();
+      if (body) multipart.set("body", body);
+      multipart.set("file", photo, photo.name);
+      payload = multipart;
+    }
+    const response = await apiFetch(path, {
+      method: "POST",
+      accessToken,
+      headers: idempotency(key),
+      body: payload,
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (response.ok) return { ok: true, message: (await response.json()) as Message };
+    const failure = await failureOf(response, "Ce message a peut-être déjà été envoyé. Rechargez la page.");
+    return { ok: false, kind: failure.kind, message: failure.message };
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError) return { ok: false, kind: "unavailable", message: GENERIC.unavailable };
+    throw cause;
+  }
+}
+
+/** Gestionnaire GET /bff/…/messages : conversation relue par le navigateur pendant que la page est ouverte. */
+export async function conversationResponse(path: (id: string) => string, id: string): Promise<Response> {
+  const safe = safeId(id);
+  if (!safe) return bffError(404, "Conversation introuvable", "not_found");
+  try {
+    const accessToken = await getFreshAccessToken();
+    if (!accessToken) return sessionLost();
+    const response = await apiFetch(path(safe), { accessToken });
+    if (response.status === 401) return sessionLost();
+    if (!response.ok) return bffError(404, "Conversation introuvable", "not_found");
+    return Response.json(await response.json(), { headers: NO_STORE });
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError)
+      return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");
+    throw cause;
+  }
+}
+
+/** Gestionnaire GET /bff/…/messages/{messageId}/photo : renvoi vers le lien temporaire (5 minutes) de l'API. */
+export async function messagePhotoResponse(path: (id: string) => string, id: string, messageId: string) {
+  const safe = safeId(id);
+  const safeMessage = safeId(messageId);
+  if (!safe || !safeMessage) return bffError(404, "Photo introuvable", "not_found");
+  try {
+    const accessToken = await getFreshAccessToken();
+    if (!accessToken) return sessionLost();
+    const response = await apiFetch(`${path(safe)}/${safeMessage}/photo`, { accessToken });
+    if (response.status === 401) return sessionLost();
+    if (!response.ok) return bffError(404, "Photo introuvable", "not_found");
+    const { url } = (await response.json()) as { url: string };
+    if (!/^https:\/\//.test(url)) return bffError(404, "Photo introuvable", "not_found");
+    return new Response(null, { status: 302, headers: { ...NO_STORE, location: url } });
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError)
+      return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");
+    throw cause;
+  }
+}

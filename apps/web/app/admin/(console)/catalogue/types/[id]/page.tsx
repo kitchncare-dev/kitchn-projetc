@@ -36,7 +36,7 @@ async function TypeView({ params }: { params: Promise<{ id: string }> }) {
   }));
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">{type.name}</h1>
         <p className="mt-2 text-muted-foreground">

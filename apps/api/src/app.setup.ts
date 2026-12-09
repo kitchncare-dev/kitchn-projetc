@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { HttpExceptionFilter } from './core/errors/http-exception.filter.js';
+import { frenchValidationMessage } from './core/errors/validation-messages.js';
 import { API_VERSION } from './health/health.controller.js';
 
 /** Réglages communs à l'application et aux tests e2e. */
@@ -23,7 +24,9 @@ export function configureApp(app: INestApplication): void {
           code: 'validation_error',
           errors: errors.map((error) => ({
             field: error.property,
-            messages: Object.values(error.constraints ?? {}),
+            messages: Object.values(error.constraints ?? {}).map((message) =>
+              frenchValidationMessage(error.property, message),
+            ),
           })),
         }),
     }),

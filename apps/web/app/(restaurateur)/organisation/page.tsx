@@ -15,6 +15,7 @@ import { customerOrganization } from "@/lib/session/organizations";
 import { InviteForm } from "./invite-form";
 import { MemberRow } from "./member-row";
 import { OrganizationForm } from "./organization-form";
+import { Panel } from "@/components/ui/panel";
 
 // R30 : organisation (docs/web/pages-restaurateur.md, F04, F08) : informations, membres (rôle, droits délégués,
 // retrait), invitations. Ouverte depuis le menu du profil. L'API décide de qui peut faire quoi.
@@ -25,12 +26,9 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "lo
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4">
-      <h2 id={id} className="text-xl font-semibold">
-        {title}
-      </h2>
+    <Panel id={id} title={title}>
       {children}
-    </section>
+    </Panel>
   );
 }
 
@@ -60,7 +58,7 @@ async function OrganizationView() {
   const pending = (invitations ?? []).filter((invitation) => invitation.status === "PENDING");
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <Section id="info-title" title="Informations">
         <OrganizationForm initial={toOrganizationInput(info)} readOnly={!organization.permissions.includes("organization.update")} />
       </Section>

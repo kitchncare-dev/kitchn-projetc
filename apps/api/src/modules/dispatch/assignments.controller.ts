@@ -29,6 +29,7 @@ import {
   AssignmentListDto,
   PositionDto,
 } from './dto/assignment.dto.js';
+import { StartCodeInputDto } from './dto/start-code.dto.js';
 
 export const ASSIGNMENT_READ = 'assignment.read';
 
@@ -93,7 +94,7 @@ export class AssignmentsController {
   @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')
   @ApiOperation({
     summary:
-      'Envoyer sa position : l’arrivée est acquise après 10 min à 200 m au plus de l’établissement (R05)',
+      'Envoyer sa position : l’arrivée (ou, pour une intervention planifiée, le droit de démarrer sans code) est acquise après 10 min à 200 m au plus de l’établissement (R05)',
   })
   @ApiOkResponse({ type: AssignmentDto })
   position(
@@ -102,5 +103,23 @@ export class AssignmentsController {
     @Body() input: PositionDto,
   ): Promise<AssignmentDto> {
     return this.assignments.recordPosition(id, auth.userId, input);
+  }
+
+  @Post('assignments/:id/arrival-code')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')
+  @ApiOperation({
+    summary:
+      'Valider son arrivée avec le code à 4 chiffres du restaurateur, sans attendre les 10 minutes de présence',
+    description:
+      'Erreurs : start_code_invalid (422, erreur comptée), start_code_locked (409, 5 erreurs : nouveau code à demander), already_arrived (409).',
+  })
+  @ApiOkResponse({ type: AssignmentDto })
+  arriveWithCode(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Body() input: StartCodeInputDto,
+  ): Promise<AssignmentDto> {
+    return this.assignments.arriveWithCode(id, auth.userId, input.code);
   }
 }

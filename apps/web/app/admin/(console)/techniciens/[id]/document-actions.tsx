@@ -30,7 +30,7 @@ export function DocumentActions({ documentId, label, actions }: { documentId: st
         <TextField label={`Motif du refus : ${label}`} description="Envoyé au technicien." multiline maxLength={1000} isRequired value={reason} onChange={setReason} />
         <ActionNotes offline={offline} what="décider" message={message} />
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="submit" variant="destructive" size="touch" isDisabled={busy || !reason.trim()}>
+          <Button type="submit" variant="destructive" size="touch" isDisabled={busy || !reason.trim()} isPending={pending}>
             {pending ? "Envoi…" : "Refuser"}
           </Button>
           <Button variant="outline" size="touch" isDisabled={pending} onPress={() => { clear(); setRejecting(false); }}>

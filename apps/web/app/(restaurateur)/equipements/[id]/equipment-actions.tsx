@@ -83,7 +83,7 @@ export function EquipmentActions({
             size="touch"
             isDisabled={busy || !target}
             onPress={() => run(() => moveEquipment(equipmentId, target, version), "Équipement déplacé", () => setStep(null))}
-          >
+           isPending={pending}>
             {pending ? "Envoi…" : "Déplacer"}
           </Button>
           <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setStep(null)}>
@@ -99,7 +99,7 @@ export function EquipmentActions({
         <p className="font-medium">Archiver cet équipement ?</p>
         <ActionNotes offline={false} what="" message={message} />
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button variant="destructive" size="touch" isDisabled={pending} onPress={() => setArchived(true)}>
+          <Button variant="destructive" size="touch" isDisabled={pending} onPress={() => setArchived(true)} isPending={pending}>
             {pending ? "Envoi…" : "Archiver"}
           </Button>
           <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setStep(null)}>
@@ -115,7 +115,7 @@ export function EquipmentActions({
       <ActionNotes offline={false} what="" message={message} />
       <div className="flex flex-wrap gap-2">
         {canRestore ? (
-          <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setArchived(false)}>
+          <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setArchived(false)} isPending={pending}>
             {pending ? "Envoi…" : "Restaurer"}
           </Button>
         ) : null}

@@ -57,6 +57,8 @@ export type Quote = {
     travel_fee_cents: number;
     total_with_travel_fee_cents: number;
   };
+  /** Obsolète : le code de démarrage se lit sur la demande (`/start-code`). */
+  start_code?: { code: string; locked: boolean } | null;
   decision_deadline: string;
   scheduling_deadline: string | null;
   chosen_slot: QuoteSlot | null;

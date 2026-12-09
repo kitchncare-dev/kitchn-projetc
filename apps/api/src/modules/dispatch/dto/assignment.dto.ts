@@ -58,10 +58,33 @@ export class ArrivalDto {
   confirmed_at!: string | null;
   @ApiProperty({
     nullable: true,
+    enum: ['PRESENCE', 'CODE'],
+    description:
+      'Arrivée validée par la présence sur place (géolocalisation) ou par le code du restaurateur',
+  })
+  method!: string | null;
+  @ApiProperty({
+    nullable: true,
     type: Number,
     description: 'Distance de la dernière position à l’établissement (m)',
   })
   last_distance_m!: number | null;
+}
+
+/** Intervention planifiée pas encore démarrée : présence sur place qui permet de démarrer sans code (F16). */
+export class ScheduledStartDto {
+  @ApiProperty({
+    enum: ['NOT_ON_SITE', 'CHECKING', 'CONFIRMED'],
+    description:
+      'CONFIRMED : présence suffisante, l’intervention peut démarrer sans code',
+  })
+  status!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  on_site_since!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  confirms_at!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' })
+  confirmed_at!: string | null;
 }
 
 export class AssignedPlaceDto extends OfferPlaceDto {}
@@ -92,17 +115,24 @@ export class AssignedRequestDto {
 
 export class AssignmentDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ enum: ['ACTIVE', 'ENDED'] }) status!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'ENDED', 'COMPLETED'] }) status!: string;
   @ApiProperty({ format: 'uuid' }) technician_user_id!: string;
   @ApiProperty({ format: 'date-time' }) assigned_at!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   travel_started_at!: string | null;
   @ApiProperty({ type: ArrivalDto }) arrival!: ArrivalDto;
+  @ApiProperty({
+    type: ScheduledStartDto,
+    nullable: true,
+    description:
+      'Devis planifié, intervention pas encore démarrée : présence sur place ou code du restaurateur',
+  })
+  scheduled_start!: ScheduledStartDto | null;
   @ApiProperty({ type: AssignedRequestDto })
   service_request!: AssignedRequestDto;
   @ApiProperty({
     type: [String],
-    example: ['start_travel', 'send_position'],
+    example: ['start_travel', 'send_position', 'enter_start_code'],
     description: 'Actions du technicien affecté (vides pour ses collègues)',
   })
   allowed_actions!: string[];

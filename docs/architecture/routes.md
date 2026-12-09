@@ -188,7 +188,7 @@ Règles de mise à jour :
 | F13 | POST | `/v1/service-requests/{id}/attachments/{attachmentId}/remove` | Retirer une pièce jointe d'un brouillon | request.create | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/submit` | Envoyer la demande : figée (copies de l'équipement et de l'établissement, frais de déplacement) et diffusée aux techniciens (F14) (`Idempotency-Key`) | request.create | OK | Yes |
 | F13 | GET | `/v1/organizations/{id}/service-requests` | Lister les demandes des établissements accessibles (filtres : statut, urgence, établissement, équipement, dates) | request.read | OK | Yes |
-| F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`, pièces jointes, copies figées) | request.read | OK | Yes |
+| F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`, pièces jointes, copies figées ; `assignment` : affectation en cours ou terminée) | request.read | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (brouillon, envoyée ou sans technicien ; après affectation : R01, R05) | request.cancel | OK | Yes |
 | **F14 Matching, diffusion et choix du technicien** | | | | | | |
@@ -207,7 +207,10 @@ Règles de mise à jour :
 | F14 | GET | `/v1/assignments/{id}` | Détail d'une affectation : adresse, contact, équipement, pièces jointes, arrivée | assignment.read | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe de la demande affectée | assignment.read | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part vers l'établissement (restaurateur prévenu) | assignment.update | OK | Yes |
-| F14 | POST | `/v1/assignments/{id}/positions` | Position du technicien : arrivée acquise après 10 min à 200 m au plus (R05), demande « en cours » | assignment.update | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/positions` | Position du technicien : arrivée acquise après 10 min à 200 m au plus (R05), demande « en cours » ; après l'arrivée, présence avant un démarrage planifié (F16) | assignment.update | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/arrival-code` | Arrivée confirmée tout de suite par le code à 4 chiffres du restaurateur (usage unique, 5 erreurs bloquent, audité) | assignment.update | OK | Yes |
+| F14 | GET | `/v1/service-requests/{id}/start-code` | Code de démarrage à donner au technicien (restaurateur seul ; `null` quand il ne sert plus) | request.read | OK | Yes |
+| F14 | POST | `/v1/service-requests/{id}/start-code/renew` | Nouveau code (erreurs remises à zéro, blocage levé) | request.read | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste (conséquences à définir) | assignment.update | TODO | TODO |
 | F14 | GET | `/v1/me/events` | Flux temps réel (SSE puis Socket.IO) des changements de statut | connecté | TODO | TODO |
 | **F15 Diagnostic et devis** | | | | | | |
@@ -228,13 +231,17 @@ Règles de mise à jour :
 | F15 | GET | `/v1/admin/quote-settings` | Délais en vigueur (choix, planification) | admin:quote.manage | OK | Yes |
 | F15 | PUT | `/v1/admin/quote-settings` | Nouveaux délais (nouvelle version, auditée) | admin:quote.manage | OK | Yes |
 | **F16 Intervention et clôture** | | | | | | |
-| F16 | GET | `/v1/interventions/{id}` | Détail d'une intervention | intervention.read | TODO | TODO |
-| F16 | POST | `/v1/service-requests/{id}/interventions` | Démarrer l'intervention après acceptation du devis | intervention.update | TODO | TODO |
-| F16 | PUT | `/v1/interventions/{id}/report` | Compte rendu du technicien | intervention.update | TODO | TODO |
-| F16 | POST | `/v1/interventions/{id}/replaced-parts` | Déclarer une pièce remplacée | intervention.update | TODO | TODO |
-| F16 | POST | `/v1/interventions/{id}/photos` | Ajouter des photos avant / après | intervention.update | TODO | TODO |
-| F16 | POST | `/v1/interventions/{id}/complete` | Déclarer la fin (heure de fin, événement dans l'historique de l'équipement) | intervention.update | TODO | TODO |
-| F16 | POST | `/v1/interventions/{id}/validate` | Validation par le restaurateur | intervention.validate | TODO | TODO |
+| F16 | GET | `/v1/assignments/{id}/intervention` | Intervention du technicien affecté : compte rendu, pièces, photos | assignment.read | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention` | Démarrer : devis accepté (sans code) ou planifié (code à 4 chiffres du restaurateur ou 10 min de présence sur place ; 5 erreurs bloquent ; méthode auditée) | intervention.update | OK | Yes |
+| F16 | PUT | `/v1/assignments/{id}/intervention/report` | Compte rendu : travaux faits, remise en service, remarque, pièces remplacées (jusqu'à la fin) | intervention.update | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention/photos` | Ajouter une photo avant / après (image, 10 Mo, 20 au plus, `Idempotency-Key`) | intervention.update | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention/photos/{photoId}/remove` | Retirer une photo avant la fin | intervention.update | OK | Yes |
+| F16 | GET | `/v1/assignments/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo | assignment.read | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention/complete` | Fin : demande clôturée sans validation, entrée vérifiée de l'historique, restaurateur prévenu (`Idempotency-Key`, audité) | intervention.update | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/close` | Clôturer avec le seul rapport : sans devis, ou devis refusé ou expiré (`Idempotency-Key`, audité) | intervention.update | OK | Yes |
+| F16 | GET | `/v1/service-requests/{id}/intervention` | Intervention de la demande (restaurateur) | intervention.read | OK | Yes |
+| F16 | GET | `/v1/service-requests/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo (restaurateur) | intervention.read | OK | Yes |
+| F16 | POST | `/v1/quotes/{id}/renew-start-code` | Nouveau code de démarrage d'une intervention planifiée (compatibilité ; voir `…/start-code/renew`) | quote.approve | OK | Yes |
 | F16 | GET | `/v1/me/interventions` | Historique des interventions (technicien) | connecté | TODO | TODO |
 | **F17 Paiement initial** | | | | | | |
 | F17 | POST | `/v1/service-requests/{id}/payments` | Créer un paiement (déplacement ou devis, `Idempotency-Key`) | payment.create | TODO | TODO |
@@ -270,11 +277,14 @@ Règles de mise à jour :
 | F21 | GET | `/v1/me/working-hours` | Horaires habituels | connecté | TODO | TODO |
 | F21 | PUT | `/v1/me/working-hours` | Définir ses horaires habituels | connecté | TODO | TODO |
 | **F22 Messagerie** | | | | | | |
-| F22 | GET | `/v1/service-requests/{id}/conversation` | Conversation de la demande (restaurateur et technicien affecté) | message.read | TODO | TODO |
-| F22 | GET | `/v1/conversations/{id}/messages` | Messages (pagination) | message.read | TODO | TODO |
-| F22 | POST | `/v1/conversations/{id}/messages` | Envoyer un message (pièces jointes autorisées) | message.send | TODO | TODO |
-| F22 | POST | `/v1/conversations/{id}/read` | Marquer la conversation comme lue | message.read | TODO | TODO |
-| F22 | GET | `/v1/admin/conversations/{id}` | Accès administratif encadré (litige, motif, audité) | admin:dispute.manage | TODO | TODO |
+| F22 | GET | `/v1/service-requests/{id}/messages` | Conversation de la demande (restaurateur) : ouverte ou en lecture seule, `allowed_actions`, 300 derniers messages | request.read | OK | Yes |
+| F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté : texte (2 000 caractères), photo, ou les deux ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | GET | `/v1/service-requests/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | request.read | OK | Yes |
+| F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), lisible après la clôture | assignment.read | OK | Yes |
+| F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | assignment.read | OK | Yes |
+| F22 | POST | `/v1/service-requests/{id}/messages/read` | Marquer la conversation comme lue (compteur de non lus) | request.read | TODO | TODO |
+| F22 | GET | `/v1/admin/service-requests/{id}/messages` | Accès administratif encadré (litige, motif, audité) | admin:dispute.manage | OK | TODO |
 | **F23 Avis et qualité de service** | | | | | | |
 | F23 | POST | `/v1/interventions/{id}/review` | Noter le technicien après intervention | review.create | TODO | TODO |
 | F23 | GET | `/v1/technician-profiles/{id}` | Profil public d'un technicien (compétences, fiabilité) | connecté | TODO | TODO |

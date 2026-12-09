@@ -4,8 +4,17 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ChevronLeft, Paperclip, Phone } from "lucide-react";
 
+import { InterventionReport } from "@/components/intervention/intervention-report";
+import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Panel } from "@/components/ui/panel";
+import { StatusPill } from "@/components/ui/status-pill";
+import type { Intervention } from "@/lib/intervention";
+import { fetchConversation, missionMessagesPath } from "@/lib/messages/server";
+import type { Conversation as ConversationData } from "@/lib/messages/types";
 import { getTechnicianContext } from "@/lib/technician/context";
+import { sendMissionMessage } from "@/lib/technician/message-actions";
 import { missionStep } from "@/lib/technician/mission-step";
 import {
   LINE_KIND_LABEL,
@@ -16,13 +25,17 @@ import {
   urgencyText,
   type Quote,
 } from "@/lib/technician/offers";
-import { fetchAssignment, fetchDiagnosis, fetchQuote } from "@/lib/technician/offers-server";
+import { fetchAssignment, fetchDiagnosis, fetchIntervention, fetchQuote } from "@/lib/technician/offers-server";
 
 import { DiagnosisForm } from "./diagnosis-form";
+import { CloseWithReport, InterventionWork, StartIntervention } from "./intervention-work";
 import { QuoteForm } from "./quote-form";
 import { TravelTracker } from "./travel-tracker";
 
-// T13 : mission en cours (F14, F15) : lieu et contact, panne, trajet et arrivée, rapport rapide, devis.
+// T13 : mission en cours (F14, F15, F16) : lieu et contact, panne, trajet et arrivée, rapport rapide, devis,
+// intervention (démarrage, photos, compte rendu, fin) ou clôture avec le seul rapport ; messages avec le
+// restaurant (F22). Une fois la mission
+// terminée, l'API ne donne plus la demande : seul le compte rendu reste lisible.
 
 export const metadata: Metadata = { title: "Mission" };
 
@@ -104,29 +117,63 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   const token = context.session.accessToken;
   const assignment = await fetchAssignment(token, id);
   if (assignment === null) return null;
-  if (assignment === undefined) notFound();
+  if (assignment === undefined) {
+    // Mission terminée : la demande n'est plus lisible, le compte rendu et les messages le sont encore.
+    const [done, conversation] = await Promise.all([
+      fetchIntervention(token, id),
+      fetchConversation(token, missionMessagesPath(id)),
+    ]);
+    if (!done && !conversation?.items.length) notFound();
+    return <CompletedMission assignmentId={id} intervention={done ?? undefined} conversation={conversation ?? undefined} />;
+  }
   const request = assignment.service_request;
   const onSite = request.status === "IN_PROGRESS" || assignment.arrival.status === "CONFIRMED";
-  const [diagnosis, quote] = onSite
-    ? await Promise.all([fetchDiagnosis(token, id), fetchQuote(token, id)])
-    : [undefined, undefined];
+  const [[diagnosis, quote, intervention], conversation] = await Promise.all([
+    onSite
+      ? Promise.all([fetchDiagnosis(token, id), fetchQuote(token, id), fetchIntervention(token, id)])
+      : Promise.resolve([undefined, undefined, undefined] as const),
+    fetchConversation(token, missionMessagesPath(id)),
+  ]);
+  const started = intervention ?? undefined;
+  const startable = !started && (quote?.status === "ACCEPTED" || quote?.status === "SCHEDULED");
+  const closable =
+    Boolean(diagnosis) && !started && (!quote || quote.status === "REFUSED" || quote.status === "EXPIRED");
+  const interventionSection = started ? (
+    <Panel id="intervention-title" title="Intervention" tone="highlight">
+      {started.status === "STARTED" ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Démarrée le {dateTimeFormat.format(new Date(started.started_at))}
+          </p>
+          <InterventionWork
+            assignmentId={assignment.id}
+            intervention={started}
+            quoteParts={(quote?.version.lines ?? [])
+              .filter((line) => line.kind === "PART")
+              .map(({ label, quantity }) => ({ label, quantity }))}
+          />
+        </>
+      ) : (
+        <InterventionReport intervention={started} photoHref={photoHref(assignment.id)} />
+      )}
+    </Panel>
+  ) : null;
   const { place } = request;
   const step = missionStep(assignment);
 
   return (
-    <div className="flex flex-col gap-10">
-      <div>
-        <p className="text-xl font-semibold">{equipmentName(request.equipment)}</p>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <div className="flex flex-col gap-2 pb-2">
+        <p className="font-heading text-2xl font-bold tracking-tight text-balance">{equipmentName(request.equipment)}</p>
         <p className="text-sm text-muted-foreground">
           {urgencyText(request.urgency, request.scheduled_for)} · déplacement {formatCents(request.travel_fee_cents, request.currency)}
         </p>
-        <p className="mt-2 text-sm font-medium text-primary">{step.label}</p>
+        <StatusPill tone={started || step.action ? "action" : "neutral"}>{started ? "Intervention en cours" : step.label}</StatusPill>
       </div>
 
-      <section aria-labelledby="place-title" className="flex flex-col gap-3">
-        <h2 id="place-title" className="text-xl font-semibold">
-          Lieu et contact
-        </h2>
+      {interventionSection}
+
+      <Panel id="place-title" title="Lieu et contact">
         <address className="not-italic">
           {place.name ? <span className="block font-medium">{place.name}</span> : null}
           {place.address_line1 ? <span className="block">{place.address_line1}</span> : null}
@@ -144,31 +191,27 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         {place.contact_phone ? (
           <a
             href={`tel:${place.contact_phone.replace(/[^\d+]/g, "")}`}
-            className="inline-flex min-h-11 items-center gap-2 self-start rounded-full border border-input px-5 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className={buttonVariants({ variant: "outline", size: "touch", className: "self-start" })}
           >
             <Phone aria-hidden="true" className="size-4" />
             Appeler {place.contact_name ?? "le contact"}
           </a>
         ) : null}
-      </section>
+      </Panel>
 
-      <section aria-labelledby="travel-title" className="flex flex-col gap-3">
-        <h2 id="travel-title" className="text-xl font-semibold">
-          Trajet et arrivée
-        </h2>
+      <Panel id="travel-title" title="Trajet et arrivée">
         <TravelTracker
+          key={assignment.arrival.confirmed_at ?? "en-route"}
           assignmentId={assignment.id}
           initialArrival={assignment.arrival}
           initialTravelStartedAt={assignment.travel_started_at}
           canStart={assignment.allowed_actions.includes("start_travel")}
-          canSend={assignment.allowed_actions.includes("send_position")}
+          canSend={assignment.allowed_actions.includes("send_position") && assignment.arrival.status !== "CONFIRMED"}
+          canEnterCode={assignment.allowed_actions.includes("enter_start_code")}
         />
-      </section>
+      </Panel>
 
-      <section aria-labelledby="problem-title" className="flex flex-col gap-3">
-        <h2 id="problem-title" className="text-xl font-semibold">
-          Panne
-        </h2>
+      <Panel id="problem-title" title="Panne">
         <p className="whitespace-pre-line">{request.description}</p>
         {request.attachments.length > 0 ? (
           <ul className="flex flex-col">
@@ -200,13 +243,10 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         ) : (
           <EquipmentFacts equipment={request.equipment} />
         )}
-      </section>
+      </Panel>
 
       {onSite ? (
-        <section aria-labelledby="diagnosis-title" className="flex flex-col gap-3">
-          <h2 id="diagnosis-title" className="text-xl font-semibold">
-            Rapport rapide
-          </h2>
+        <Panel id="diagnosis-title" title="Rapport rapide">
           {diagnosis ? (
             <div className="flex flex-col gap-1">
               <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause pas encore identifiée"}</p>
@@ -216,14 +256,11 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           ) : (
             <DiagnosisForm assignmentId={assignment.id} />
           )}
-        </section>
+        </Panel>
       ) : null}
 
       {onSite && diagnosis ? (
-        <section aria-labelledby="quote-title" className="flex flex-col gap-3">
-          <h2 id="quote-title" className="text-xl font-semibold">
-            Devis
-          </h2>
+        <Panel id="quote-title" title="Devis">
           {quote ? <QuoteSummary quote={quote} /> : null}
           {!quote ? (
             <QuoteForm assignmentId={assignment.id} revise={false} />
@@ -246,7 +283,86 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
               />
             </div>
           ) : null}
-        </section>
+        </Panel>
+      ) : null}
+
+      {startable && quote ? (
+        <Panel id="start-title" title="Intervention" tone="highlight">
+          <p className="text-sm text-muted-foreground">
+            {quote.status === "SCHEDULED"
+              ? `Au créneau prévu, avec le code du client ou après ${assignment.arrival.required_minutes} minutes sur place.`
+              : "Le client a accepté la réparation immédiate."}
+          </p>
+          <StartIntervention
+            assignmentId={assignment.id}
+            scheduled={quote.status === "SCHEDULED"}
+            initialPresence={assignment.scheduled_start}
+            canSendPosition={assignment.allowed_actions.includes("send_position")}
+            requiredMinutes={assignment.arrival.required_minutes}
+          />
+        </Panel>
+      ) : null}
+
+      {closable ? (
+        <Panel id="close-title" title="Clôture">
+          <p className="text-sm text-muted-foreground">
+            {quote ? "Le devis n'a pas abouti." : "Pas de réparation à proposer ?"} Clôturez avec votre rapport.
+          </p>
+          <CloseWithReport assignmentId={assignment.id} />
+        </Panel>
+      ) : null}
+
+      {conversation ? (
+        <MissionConversation assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
+      ) : conversation === undefined ? (
+        <ConversationUnavailable />
+      ) : null}
+    </div>
+  );
+}
+
+const photoHref = (assignmentId: string) => (photoId: string) =>
+  `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/photos/${encodeURIComponent(photoId)}`;
+
+function MissionConversation({
+  assignmentId,
+  conversation,
+  counterpart,
+}: {
+  assignmentId: string;
+  conversation: ConversationData;
+  counterpart: string;
+}) {
+  return (
+    <Conversation
+      initial={conversation}
+      viewerSide="TECHNICIAN"
+      counterpart={counterpart}
+      href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
+      send={sendMissionMessage.bind(null, assignmentId)}
+    />
+  );
+}
+
+/** Mission terminée : compte rendu et messages en lecture seule. */
+function CompletedMission({
+  assignmentId,
+  intervention,
+  conversation,
+}: {
+  assignmentId: string;
+  intervention?: Intervention;
+  conversation?: ConversationData;
+}) {
+  return (
+    <div className="flex flex-col gap-4 sm:gap-6">
+      {intervention ? (
+        <Panel id="intervention-title" title="Compte rendu">
+          <InterventionReport intervention={intervention} photoHref={photoHref(assignmentId)} />
+        </Panel>
+      ) : null}
+      {conversation?.items.length ? (
+        <MissionConversation assignmentId={assignmentId} conversation={conversation} counterpart="le restaurant" />
       ) : null}
     </div>
   );

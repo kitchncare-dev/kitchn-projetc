@@ -65,3 +65,8 @@ export async function refuseQuote(quoteId: string, reason: string) {
 export async function reopenQuote(quoteId: string) {
   return post(`${quote(quoteId)}/reopen`);
 }
+
+/** Nouveau code de démarrage de la demande (l'ancien ne sert plus, un code bloqué est débloqué). */
+export async function renewStartCode(requestId: string) {
+  return post(`${request(requestId)}/start-code/renew`);
+}

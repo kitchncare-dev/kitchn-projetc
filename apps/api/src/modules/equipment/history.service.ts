@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
+import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Page, Paginated } from '../../core/pagination/pagination.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -65,6 +66,7 @@ function toDto(
     occurred_on_precision: entry.occurredOnPrecision,
     description: entry.description,
     replaced_parts: entry.replacedParts,
+    intervention_id: entry.interventionId,
     document: entry.document
       ? {
           id: entry.document.id,
@@ -202,6 +204,39 @@ export class EquipmentHistoryService {
       return created;
     });
     return toDto(entry, access.permissions.has(EQUIPMENT_MANAGE), false);
+  }
+
+  /**
+   * Entrée VERIFIED constatée par une intervention de la plateforme (F16), dans la transaction de clôture
+   * (contexte système « interventions ») : jamais retirée.
+   */
+  async recordVerified(
+    tx: Tx,
+    input: {
+      organizationId: string;
+      equipmentId: string;
+      kind: 'REPAIR' | 'PART_REPLACEMENT' | 'BREAKDOWN';
+      occurredOn: Date;
+      description: string;
+      replacedParts: string | null;
+      interventionId: string | null;
+      createdById: string;
+    },
+  ): Promise<void> {
+    await tx.equipmentHistoryEntry.create({
+      data: {
+        organizationId: input.organizationId,
+        equipmentId: input.equipmentId,
+        source: 'VERIFIED',
+        kind: input.kind,
+        occurredOn: input.occurredOn,
+        occurredOnPrecision: 'DAY',
+        description: input.description.slice(0, 2000),
+        replacedParts: input.replacedParts?.slice(0, 1000) ?? null,
+        interventionId: input.interventionId,
+        createdById: input.createdById,
+      },
+    });
   }
 
   /** Retire une déclaration erronée : elle reste visible (include_withdrawn) avec son motif. */

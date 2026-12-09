@@ -4,8 +4,12 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ChevronLeft, Paperclip } from "lucide-react";
 
+import { InterventionReport } from "@/components/intervention/intervention-report";
+import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { Panel } from "@/components/ui/panel";
+import { StatusPill } from "@/components/ui/status-pill";
 import {
   CUSTOMER_QUOTE_STATUS,
   technicianName,
@@ -14,10 +18,16 @@ import {
 import {
   fetchRequest,
   fetchRequestDiagnosis,
+  fetchRequestIntervention,
   fetchRequestQuote,
+  fetchRequestStartCode,
   fetchStatusHistory,
+  type StartCodeView,
 } from "@/lib/customer/request-detail-server";
+import { sendRequestMessage } from "@/lib/customer/message-actions";
+import { requestTimeline } from "@/lib/customer/request-timeline";
 import { REQUEST_STATUS_LABEL, URGENCY_LABEL } from "@/lib/customer/requests";
+import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
 import { LINE_KIND_LABEL, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
@@ -25,25 +35,34 @@ import { customerOrganization } from "@/lib/session/organizations";
 import { Countdown } from "./countdown";
 import { QuoteDecision } from "./quote-decision";
 import { CancelRequest, DraftActions, PriceIncreaseDecision } from "./request-decisions";
+import { RequestTimeline } from "./request-timeline";
 import { slotText } from "./slot-text";
+import { StartCode } from "./start-code";
 
 // R03 : suivi d'une demande (docs/web/pages-restaurateur.md, F13, F14, F15), ouverte depuis la liste et les
 // notifications. Les blocs suivent l'avancement donné par l'API : recherche, hausse des frais, technicien,
-// rapport, devis. Les décisions se confirment en ligne (ADR 0013) ; à l'échéance du devis, la page est relue.
+// rapport, devis, intervention (code de démarrage, compte rendu, photos, F16), messages avec le technicien (F22). Les décisions se confirment en ligne (ADR 0013) ; à l'échéance du devis, la page est relue.
 
 export const metadata: Metadata = { title: "Demande" };
 
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 const at = (iso: string) => dateTimeFormat.format(new Date(iso));
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({
+  id,
+  title,
+  children,
+  highlight,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+  highlight?: boolean;
+}) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-xl font-semibold">
-        {title}
-      </h2>
+    <Panel id={id} title={title} tone={highlight ? "highlight" : "default"}>
       {children}
-    </section>
+    </Panel>
   );
 }
 
@@ -55,14 +74,22 @@ function progress(request: ServiceRequestDetail): string | null {
   return null;
 }
 
-function TechnicianBlock({ assignment }: { assignment: NonNullable<ServiceRequestDetail["assignment"]> }) {
+function TechnicianBlock({
+  requestId,
+  assignment,
+  startCode,
+}: {
+  requestId: string;
+  assignment: NonNullable<ServiceRequestDetail["assignment"]>;
+  startCode: StartCodeView["start_code"] | undefined;
+}) {
   const step = assignment.arrived_at
     ? `Arrivé à ${timeFormat.format(new Date(assignment.arrived_at))}`
     : assignment.travel_started_at
       ? `En route depuis ${timeFormat.format(new Date(assignment.travel_started_at))}`
       : `Affecté le ${at(assignment.assigned_at)}`;
   return (
-    <Section id="technician-title" title="Technicien">
+    <Section id="technician-title" title="Technicien" highlight={Boolean(startCode?.locked)}>
       <div className="flex items-center gap-3">
         <Avatar firstName={assignment.technician.first_name} lastName={assignment.technician.last_name} size="lg" />
         <div className="min-w-0">
@@ -70,6 +97,20 @@ function TechnicianBlock({ assignment }: { assignment: NonNullable<ServiceReques
           <p className="text-sm text-muted-foreground">{step}</p>
         </div>
       </div>
+      {startCode ? (
+        <StartCode
+          requestId={requestId}
+          code={startCode.code}
+          locked={startCode.locked}
+          purpose={startCode.purpose}
+          presenceMinutes={startCode.presence_minutes}
+          canRenew={startCode.allowed_actions.includes("renew")}
+        />
+      ) : startCode === undefined ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Code de démarrage indisponible pour le moment. Rechargez la page pour le voir.
+        </p>
+      ) : null}
     </Section>
   );
 }
@@ -95,7 +136,7 @@ function QuoteBlock({ quote }: { quote: Quote }) {
         ? quote.scheduling_deadline
         : null;
   return (
-    <Section id="quote-title" title="Devis">
+    <Section id="quote-title" title="Devis" highlight={quote.allowed_actions.some((action) => action !== "renew_start_code")}>
       <div>
         <p className="font-medium text-primary">
           {CUSTOMER_QUOTE_STATUS[quote.status]}
@@ -145,21 +186,6 @@ function QuoteBlock({ quote }: { quote: Quote }) {
       </dl>
       {version.note ? <p className="border-l-2 border-border pl-3 text-sm whitespace-pre-line">{version.note}</p> : null}
       <QuoteDecision quote={quote} />
-      {quote.history.length > 0 ? (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center rounded-md text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            Historique du devis
-          </summary>
-          <ol className="flex flex-col gap-1 text-sm">
-            {quote.history.map((entry) => (
-              <li key={entry.id}>
-                <span className="text-muted-foreground">{at(entry.occurred_at)}</span> · {CUSTOMER_QUOTE_STATUS[entry.to_status]}
-                {entry.reason ? ` : ${entry.reason}` : ""}
-              </li>
-            ))}
-          </ol>
-        </details>
-      ) : null}
     </Section>
   );
 }
@@ -175,9 +201,16 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   if (request === null) return null; // session perdue : proxy.ts redirige à la prochaine navigation
   if (request === undefined) notFound();
   const withTechnician = request.assignment !== null;
-  const [diagnosis, quote] = withTechnician
-    ? await Promise.all([fetchRequestDiagnosis(token, id), fetchRequestQuote(token, id)])
-    : [undefined, undefined];
+  const started = request.status === "IN_PROGRESS" || request.status === "COMPLETED";
+  const [diagnosis, quote, intervention, conversation, startCode] = withTechnician
+    ? await Promise.all([
+        fetchRequestDiagnosis(token, id),
+        fetchRequestQuote(token, id),
+        started ? fetchRequestIntervention(token, id) : undefined,
+        fetchConversation(token, requestMessagesPath(id)),
+        fetchRequestStartCode(token, id),
+      ])
+    : [undefined, undefined, undefined, undefined, undefined];
 
   const can = (action: string) => request.allowed_actions.includes(action);
   const currency = request.currency ?? "EUR";
@@ -189,21 +222,27 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   const increase = request.price_increase;
 
   return (
-    <div className="flex flex-col gap-10">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{request.equipment.display_name}</h1>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <div className="pb-2">
+        <h1 className="text-3xl font-bold tracking-tight text-balance">{request.equipment.display_name}</h1>
         <p className="text-sm text-muted-foreground">
           {request.establishment.name} · {urgency}
         </p>
-        <p className="mt-3 font-medium text-primary">{REQUEST_STATUS_LABEL[request.status] ?? request.status}</p>
+        <StatusPill className="mt-3" tone={request.status === "COMPLETED" ? "done" : request.status === "NO_TECHNICIAN" ? "danger" : "neutral"}>
+          {REQUEST_STATUS_LABEL[request.status] ?? request.status}
+        </StatusPill>
         {line ? <p className="text-sm text-muted-foreground">{line}</p> : null}
         {request.status === "CANCELLED" && request.cancel_reason ? (
           <p className="mt-2 border-l-2 border-border pl-3 text-sm">{request.cancel_reason}</p>
         ) : null}
       </div>
 
+      <Section id="timeline-title" title="Suivi">
+        <RequestTimeline steps={requestTimeline({ request, history, diagnosis, quote, intervention })} />
+      </Section>
+
       {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
-        <Section id="increase-title" title="Aucun technicien n'a répondu">
+        <Section id="increase-title" title="Aucun technicien n'a répondu" highlight>
           <PriceIncreaseDecision
             requestId={request.id}
             currentFee={request.travel_fee_cents}
@@ -213,9 +252,36 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
 
-      {request.assignment ? <TechnicianBlock assignment={request.assignment} /> : null}
+      {intervention ? (
+        <Section id="intervention-title" title="Intervention">
+          <InterventionReport
+            intervention={intervention}
+            photoHref={(photoId) =>
+              `/bff/demandes/${encodeURIComponent(request.id)}/photos/${encodeURIComponent(photoId)}`
+            }
+          />
+        </Section>
+      ) : null}
+      {request.assignment ? (
+        <TechnicianBlock
+          requestId={request.id}
+          assignment={request.assignment}
+          startCode={startCode === undefined ? undefined : startCode.start_code}
+        />
+      ) : null}
       {diagnosis ? <DiagnosisBlock diagnosis={diagnosis} /> : null}
       {quote ? <QuoteBlock quote={quote} /> : null}
+      {conversation ? (
+        <Conversation
+          initial={conversation}
+          viewerSide="CUSTOMER"
+          counterpart={request.assignment ? technicianName(request.assignment.technician) : "le technicien"}
+          href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
+          send={sendRequestMessage.bind(null, request.id)}
+        />
+      ) : withTechnician && conversation === undefined ? (
+        <ConversationUnavailable />
+      ) : null}
 
       <Section id="request-title" title="Demande">
         <p className="whitespace-pre-line">{request.description}</p>
@@ -263,22 +329,6 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
 
       {can("cancel") ? <CancelRequest requestId={request.id} /> : null}
 
-      {history && history.length > 0 ? (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center rounded-md font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            Historique
-          </summary>
-          <ol className="flex flex-col gap-1 text-sm">
-            {history.map((entry) => (
-              <li key={entry.id}>
-                <span className="text-muted-foreground">{at(entry.occurred_at)}</span> ·{" "}
-                {REQUEST_STATUS_LABEL[entry.to_status] ?? entry.to_status}
-                {entry.reason ? ` : ${entry.reason}` : ""}
-              </li>
-            ))}
-          </ol>
-        </details>
-      ) : null}
     </div>
   );
 }

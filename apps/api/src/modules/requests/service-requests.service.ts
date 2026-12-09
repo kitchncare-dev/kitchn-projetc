@@ -54,6 +54,7 @@ const ASSIGNED_SELECT = {
   urgency: true,
   scheduledFor: true,
   description: true,
+  equipmentId: true,
   equipmentSnapshot: true,
   establishmentSnapshot: true,
   travelFeeCents: true,
@@ -637,6 +638,30 @@ export class ServiceRequestsService {
     return true;
   }
 
+  /**
+   * Clôture par le technicien (F16) : intervention terminée ou rapport seul. Dans la transaction de l'appelant,
+   * contexte système « interventions ».
+   */
+  async markCompleted(
+    tx: Tx,
+    request: { id: string; organizationId: string },
+    technicianUserId: string,
+  ): Promise<boolean> {
+    const { count } = await tx.serviceRequest.updateMany({
+      where: { id: request.id, status: 'IN_PROGRESS' },
+      data: { status: 'COMPLETED' },
+    });
+    if (count !== 1) return false;
+    await this.addHistory(
+      tx,
+      request,
+      'IN_PROGRESS',
+      'COMPLETED',
+      technicianUserId,
+    );
+    return true;
+  }
+
   async markNoTechnician(
     tx: Tx,
     request: { id: string; organizationId: string },
@@ -731,10 +756,10 @@ export class ServiceRequestsService {
     );
   }
 
-  /** Une seule demande en cours (non annulée) par équipement. */
+  /** Une seule demande ouverte (ni annulée ni clôturée) par équipement. */
   private async ensureNoOpenRequest(equipmentId: string): Promise<void> {
     const open = await this.prisma.client.serviceRequest.findFirst({
-      where: { equipmentId, status: { not: 'CANCELLED' } },
+      where: { equipmentId, status: { notIn: ['CANCELLED', 'COMPLETED'] } },
       select: { id: true },
     });
     if (open) throw OPEN_REQUEST_EXISTS();

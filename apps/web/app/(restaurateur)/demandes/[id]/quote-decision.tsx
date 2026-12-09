@@ -69,7 +69,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
               const key = acceptKey.current;
               run(() => acceptQuote(quote.id, key), "Devis accepté", done);
             }}
-          >
+           isPending={pending}>
             {pending ? "Envoi…" : "Confirmer"}
           </Button>
           {back}
@@ -84,7 +84,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
         <p className="text-sm text-muted-foreground">Déplacement de ce jour facturé à part : {money(version.travel_fee_cents)}.</p>
         {notes}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button size="touch" isDisabled={busy} onPress={() => run(() => scheduleQuote(quote.id), "Créneau à choisir", done)}>
+          <Button size="touch" isDisabled={busy} onPress={() => run(() => scheduleQuote(quote.id), "Créneau à choisir", done)} isPending={pending}>
             {pending ? "Envoi…" : "Confirmer"}
           </Button>
           {back}
@@ -100,7 +100,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
         <TextField label="Motif" optional multiline value={reason} onChange={setReason} maxLength={1000} inputClassName="min-h-20" />
         {notes}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button variant="destructive" size="touch" isDisabled={busy} onPress={() => run(() => refuseQuote(quote.id, reason), "Devis refusé", done)}>
+          <Button variant="destructive" size="touch" isDisabled={busy} onPress={() => run(() => refuseQuote(quote.id, reason), "Devis refusé", done)} isPending={pending}>
             {pending ? "Envoi…" : "Refuser"}
           </Button>
           {back}
@@ -141,7 +141,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
           </Button>
         ) : null}
         {can("reopen") ? (
-          <Button size="touch" isDisabled={busy} onPress={() => run(() => reopenQuote(quote.id), "Devis rouvert")}>
+          <Button size="touch" isDisabled={busy} onPress={() => run(() => reopenQuote(quote.id), "Devis rouvert")} isPending={pending}>
             {pending ? "Envoi…" : "Rouvrir le devis"}
           </Button>
         ) : null}

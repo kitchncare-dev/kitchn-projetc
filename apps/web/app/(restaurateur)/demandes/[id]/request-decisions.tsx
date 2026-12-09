@@ -35,14 +35,18 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
   // Même clé à chaque nouvel essai du même envoi ou de la même photo (ADR 0013).
   const submitKey = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Action en cours, pour n'animer que le bouton concerné.
+  const [action, setAction] = useState<"submit" | "photo" | null>(null);
 
   function submit() {
+    setAction("submit");
     submitKey.current ??= crypto.randomUUID();
     const key = submitKey.current;
     run(() => sendRequest(requestId, key), "Demande envoyée");
   }
 
   function addPhoto(file: File) {
+    setAction("photo");
     const data = new FormData();
     data.set("file", file);
     const key = crypto.randomUUID();
@@ -58,8 +62,8 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
       <Failure message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
         {canSubmit ? (
-          <Button size="touch" isDisabled={busy} onPress={submit}>
-            {pending ? "Envoi…" : "Envoyer"}
+          <Button size="touch" isDisabled={busy} onPress={submit} isPending={pending && action === "submit"}>
+            {pending && action === "submit" ? "Envoi…" : "Envoyer"}
           </Button>
         ) : null}
         {canAddPhoto ? (
@@ -76,8 +80,14 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
                 if (file) addPhoto(file);
               }}
             />
-            <Button variant="outline" size="touch" isDisabled={busy} onPress={() => fileInput.current?.click()}>
-              Ajouter une photo
+            <Button
+              variant="outline"
+              size="touch"
+              isDisabled={busy}
+              isPending={pending && action === "photo"}
+              onPress={() => fileInput.current?.click()}
+            >
+              {pending && action === "photo" ? "Envoi de la photo…" : "Ajouter une photo"}
             </Button>
           </>
         ) : null}
@@ -104,7 +114,7 @@ export function PriceIncreaseDecision({
       <OfflineNote offline={offline} what="répondre" />
       <Failure message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button size="touch" isDisabled={busy} onPress={() => run(() => acceptPriceIncrease(requestId), "Nouveaux frais acceptés")}>
+        <Button size="touch" isDisabled={busy} onPress={() => run(() => acceptPriceIncrease(requestId), "Nouveaux frais acceptés")} isPending={pending}>
           {pending ? "Envoi…" : newFee !== null ? `Accepter ${formatCents(newFee, currency)}` : "Accepter"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={busy} onPress={() => run(() => declinePriceIncrease(requestId), "Prix actuel conservé")}>
@@ -139,7 +149,7 @@ export function CancelRequest({ requestId }: { requestId: string }) {
           size="touch"
           isDisabled={busy}
           onPress={() => run(() => cancelRequest(requestId, reason), "Demande annulée", () => setConfirming(false))}
-        >
+         isPending={pending}>
           {pending ? "Annulation…" : "Annuler la demande"}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>

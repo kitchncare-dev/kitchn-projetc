@@ -1,0 +1,690 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { randomInt, randomUUID } from 'node:crypto';
+import pg from 'pg';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { requestContext } from '../src/core/database/request-context.js';
+import { PrismaService } from '../src/core/database/prisma.service.js';
+import { AssignmentsService } from '../src/modules/dispatch/assignments.service.js';
+import { Geocoder } from '../src/modules/geocoding/geocoder.js';
+import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
+import { enrollMfa } from './mfa-helper.js';
+
+type Auth = { Authorization: string };
+type Account = { id: string; auth: Auth };
+type Technician = Account & { profileId: string };
+type Assignment = {
+  id: string;
+  status: string;
+  travel_started_at: string | null;
+  arrival: {
+    status: string;
+    radius_m: number;
+    required_minutes: number;
+    on_site_since: string | null;
+    confirms_at: string | null;
+    arrived_at: string | null;
+    confirmed_at: string | null;
+    last_distance_m: number | null;
+  };
+  service_request: {
+    id: string;
+    status: string;
+    place: Record<string, string | null>;
+    attachments: { id: string }[];
+  };
+  allowed_actions: string[];
+};
+const PDF = Buffer.from('%PDF-1.7\n% justificatif\n');
+const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.from('photo de la panne'),
+]);
+
+function randomSiret(): string {
+  const digits = [
+    1 + randomInt(9),
+    ...Array.from({ length: 12 }, () => randomInt(10)),
+  ];
+  const sum = digits.reduce((total, digit, index) => {
+    if (index % 2 === 0) {
+      const doubled = digit * 2;
+      return total + (doubled > 9 ? doubled - 9 : doubled);
+    }
+    return total + digit;
+  }, 0);
+  return [...digits, (10 - (sum % 10)) % 10].join('');
+}
+
+const randomPostalCode = (department: string) =>
+  `${department}${String(100 + randomInt(800)).padStart(3, '0')}`;
+const minutesFrom = (start: number, minutes: number) =>
+  new Date(start + minutes * 60_000);
+
+/**
+ * Messagerie liée à une demande (F22) : fermée avant l'acceptation, ouverte pendant l'affectation (texte, photo,
+ * les deux), notifications regroupées, photos lues par l'autre organisation, cloisonnement, lecture seule après
+ * la clôture, aucun message modifiable. Ignoré sans base. Même décor que interventions.e2e-spec.ts.
+ */
+describe.skipIf(!process.env.E2E_HAS_DATABASE)(
+  'Messagerie liée à une demande (e2e)',
+  () => {
+    let app: INestApplication<App>;
+    let assignmentsService: AssignmentsService;
+    let runtime: pg.Client;
+    let legalIds: string[];
+    let admin: Account;
+    let client: Account;
+    let tech: Technician;
+    let rival: Technician;
+    let establishmentId: string;
+    let libraryId: string;
+    let typeId: string;
+
+    const vincennes = { latitude: 48.8473, longitude: 2.4393 };
+    const saintMande = { latitude: 48.8421, longitude: 2.4186 };
+    const postal = {
+      vincennes: randomPostalCode('94'),
+      saintMande: randomPostalCode('94'),
+    };
+    /** Position à ~110 m de l'établissement (dans le rayon d'arrivée) */
+    const near = { latitude: 48.8483, longitude: 2.4393, accuracy_m: 12 };
+
+    const http = () => request(app.getHttpServer());
+    const nextYear = `${new Date().getUTCFullYear() + 1}-12-31`;
+    const code = (res: request.Response) => (res.body as { code: string }).code;
+
+    async function register(prefix: string): Promise<Account> {
+      const res = await http()
+        .post('/v1/auth/register')
+        .send({
+          email: `${prefix}.${randomUUID()}@example.com`,
+          password: 'mot de passe très solide',
+          first_name: 'Alex',
+          last_name: 'Durand',
+          accepted_legal_document_ids: legalIds,
+        })
+        .expect(201);
+      const body = res.body as { access_token: string; user: { id: string } };
+      return {
+        id: body.user.id,
+        auth: { Authorization: `Bearer ${body.access_token}` },
+      };
+    }
+
+    async function technician(prefix: string): Promise<Technician> {
+      const account = await register(prefix);
+      const profile = await http()
+        .post('/v1/me/technician-profile')
+        .set(account.auth)
+        .send({
+          legal_name: `Froid ${prefix}`,
+          siret: randomSiret(),
+          address_line1: '4 rue des Artisans',
+          postal_code: postal.saintMande,
+          city: 'Saint-Mandé',
+        })
+        .expect(201);
+      const profileId = (profile.body as { id: string }).id;
+      for (const [type, expiresOn] of [
+        ['REGISTRATION', undefined],
+        ['IDENTITY', nextYear],
+        ['INSURANCE', nextYear],
+      ] as const) {
+        const req = http()
+          .post('/v1/me/technician-profile/documents')
+          .set(account.auth)
+          .field('document_type', type);
+        if (expiresOn) req.field('expires_on', expiresOn);
+        await req
+          .attach('file', PDF, {
+            filename: `${type.toLowerCase()}.pdf`,
+            contentType: 'application/pdf',
+          })
+          .expect(201);
+      }
+      await http()
+        .post('/v1/me/technician-profile/submit')
+        .set(account.auth)
+        .expect(200);
+      for (const action of ['start-review', 'accept'])
+        await http()
+          .post(`/v1/admin/technician-profiles/${profileId}/${action}`)
+          .set(admin.auth)
+          .send({})
+          .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/skills')
+        .set(account.auth)
+        .send({ category_ids: [], equipment_type_ids: [typeId] })
+        .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/service-area')
+        .set(account.auth)
+        .send({
+          address_line1: '4 rue des Artisans',
+          postal_code: postal.saintMande,
+          city: 'Saint-Mandé',
+          radius_km: 4,
+        })
+        .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/availability')
+        .set(account.auth)
+        .send({ is_available: true, weekly_hours: [] })
+        .expect(200);
+      return { ...account, profileId };
+    }
+
+    /** Demande urgente envoyée (avec une photo), acceptée par `tech` : renvoie demande et affectation. */
+    async function assignedRequest(name: string): Promise<{
+      requestId: string;
+      assignmentId: string;
+      equipmentId: string;
+    }> {
+      const equipment = await http()
+        .post(`/v1/libraries/${libraryId}/equipment`)
+        .set(client.auth)
+        .send({ equipment_type_id: typeId, name, thermal_class: 'HOT' })
+        .expect(201);
+      const draft = await http()
+        .post(`/v1/establishments/${establishmentId}/service-requests`)
+        .set(client.auth)
+        .send({
+          equipment_id: (equipment.body as { id: string }).id,
+          urgency: 'URGENT',
+          description: 'Le four ne chauffe plus',
+        })
+        .expect(201);
+      const requestId = (draft.body as { id: string }).id;
+      await http()
+        .post(`/v1/service-requests/${requestId}/attachments`)
+        .set(client.auth)
+        .attach('file', PNG, { filename: 'panne.png' })
+        .expect(201);
+      await http()
+        .post(`/v1/service-requests/${requestId}/submit`)
+        .set(client.auth)
+        .expect(200);
+      const offers = (
+        await http()
+          .get('/v1/me/offers')
+          .query({ limit: 100 })
+          .set(tech.auth)
+          .expect(200)
+      ).body as { items: { id: string; service_request_id: string }[] };
+      const offer = offers.items.find(
+        (o) => o.service_request_id === requestId,
+      );
+      expect(offer).toBeDefined();
+      await http()
+        .post(`/v1/offers/${offer!.id}/accept`)
+        .set(tech.auth)
+        .expect(200);
+      const mine = (
+        await http().get('/v1/me/assignments').set(tech.auth).expect(200)
+      ).body as { items: Assignment[] };
+      const assignment = mine.items.find(
+        (a) => a.service_request.id === requestId,
+      );
+      expect(assignment).toBeDefined();
+      return {
+        requestId,
+        assignmentId: assignment!.id,
+        equipmentId: (equipment.body as { id: string }).id,
+      };
+    }
+
+    /** Position envoyée à une heure donnée (le délai de présence ne s'attend pas dans un test). */
+    const positionAt = (assignmentId: string, at: Date) =>
+      requestContext.run({ userId: tech.id }, () =>
+        assignmentsService.recordPosition(assignmentId, tech.id, near, at),
+      );
+
+    const arrive = async (assignmentId: string) => {
+      const start = Date.now();
+      await positionAt(assignmentId, minutesFrom(start, 0));
+      const arrived = await positionAt(assignmentId, minutesFrom(start, 11));
+      expect(arrived.arrival.status).toBe('CONFIRMED');
+    };
+
+    const diagnose = (assignmentId: string) =>
+      http()
+        .post(`/v1/assignments/${assignmentId}/diagnosis`)
+        .set(tech.auth)
+        .send({
+          cause_identified: true,
+          findings: 'Résistance de sole hors service (circuit ouvert).',
+        });
+
+    const notifications = async (account: Account, type: string) =>
+      (
+        (
+          await http()
+            .get('/v1/me/notifications')
+            .query({ limit: 100 })
+            .set(account.auth)
+            .expect(200)
+        ).body as {
+          items: { type: string; data: Record<string, unknown> | null }[];
+        }
+      ).items.filter((item) => item.type === type);
+
+    beforeAll(async () => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [AppModule],
+      }).compile();
+      app = moduleRef.createNestApplication();
+      configureApp(app);
+      await app.init();
+      assignmentsService = app.get(AssignmentsService);
+      const geocoder = app.get(Geocoder) as MemoryGeocoder;
+      geocoder.register(postal.vincennes, vincennes);
+      geocoder.register(postal.saintMande, saintMande);
+      const url = new URL(process.env.DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      runtime = new pg.Client({ connectionString: url.toString() });
+      await runtime.connect();
+
+      const legal = await http().get('/v1/legal-documents/current').expect(200);
+      legalIds = (legal.body as { id: string }[]).map((doc) => doc.id);
+      admin = await register('f22.admin');
+      await enrollMfa(http, admin.auth);
+      const prisma = app.get(PrismaService);
+      const superAdmin = await prisma.client.role.findUniqueOrThrow({
+        where: { code: 'SUPER_ADMIN' },
+      });
+      await prisma.client.userRole.create({
+        data: { userId: admin.id, roleId: superAdmin.id },
+      });
+
+      const tree = (
+        await http().get('/v1/catalog/categories').set(admin.auth).expect(200)
+      ).body as { name: string; children: { id: string; name: string }[] }[];
+      const cooking = tree
+        .find((root) => root.name === 'Chaud')!
+        .children.find((child) => child.name === 'Cuisson')!;
+      typeId = (
+        (
+          await http()
+            .post('/v1/admin/catalog/equipment-types')
+            .set(admin.auth)
+            .send({
+              category_id: cooking.id,
+              name: `Four messagerie ${randomUUID().slice(0, 8)}`,
+            })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+
+      client = await register('f22.client');
+      const organization = await http()
+        .post('/v1/organizations')
+        .set(client.auth)
+        .send({ type: 'CUSTOMER', legal_name: 'Brasserie de Vincennes' })
+        .expect(201);
+      const establishment = await http()
+        .post(
+          `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,
+        )
+        .set(client.auth)
+        .send({
+          name: 'Bistrot du Château',
+          address_line1: '2 avenue de Paris',
+          postal_code: postal.vincennes,
+          city: 'Vincennes',
+          contact_name: 'Inès Leroy',
+          contact_phone: '0102030405',
+          access_instructions: 'Entrée côté cour',
+        })
+        .expect(201);
+      establishmentId = (establishment.body as { id: string }).id;
+      libraryId = (
+        (
+          await http()
+            .post(`/v1/establishments/${establishmentId}/libraries`)
+            .set(client.auth)
+            .send({ name: 'Cuisine' })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+      tech = await technician('f22.tech');
+      rival = await technician('f22.rival');
+    });
+
+    afterAll(async () => {
+      for (const account of [tech, rival].filter(Boolean))
+        await http()
+          .put('/v1/me/technician-profile/availability')
+          .set(account.auth)
+          .send({ is_available: false, weekly_hours: [] });
+      await runtime?.end();
+      await app.close();
+    });
+
+    type Message = {
+      id: string;
+      assignment_id: string;
+      author_side: string;
+      author_first_name: string;
+      mine: boolean;
+      body: string | null;
+      photo: { original_name: string; mime_type: string } | null;
+    };
+    type Conversation = {
+      open: boolean;
+      allowed_actions: string[];
+      items: Message[];
+      total: number;
+    };
+
+    const customerPath = (requestId: string) =>
+      `/v1/service-requests/${requestId}/messages`;
+    const technicianPath = (assignmentId: string) =>
+      `/v1/assignments/${assignmentId}/messages`;
+    const conversation = async (path: string, account: Account) =>
+      (await http().get(path).set(account.auth).expect(200))
+        .body as Conversation;
+
+    /** Lecture directe en base sous l'identité d'un utilisateur (rôle soumis à la RLS). */
+    async function asUser<T>(
+      userId: string,
+      run: () => Promise<T>,
+    ): Promise<T> {
+      await runtime.query('BEGIN');
+      try {
+        await runtime.query("SELECT set_config('app.user_id', $1, true)", [
+          userId,
+        ]);
+        return await run();
+      } finally {
+        await runtime.query('ROLLBACK');
+      }
+    }
+
+    let ids: { requestId: string; assignmentId: string };
+
+    it('fermée tant qu’aucun technicien n’a accepté la demande', async () => {
+      const equipment = await http()
+        .post(`/v1/libraries/${libraryId}/equipment`)
+        .set(client.auth)
+        .send({ equipment_type_id: typeId, name: 'Four brouillon' })
+        .expect(201);
+      const draft = await http()
+        .post(`/v1/establishments/${establishmentId}/service-requests`)
+        .set(client.auth)
+        .send({
+          equipment_id: (equipment.body as { id: string }).id,
+          urgency: 'URGENT',
+          description: 'Le four ne chauffe plus',
+        })
+        .expect(201);
+      const draftId = (draft.body as { id: string }).id;
+      const closed = await conversation(customerPath(draftId), client);
+      expect(closed).toMatchObject({
+        open: false,
+        allowed_actions: [],
+        items: [],
+        total: 0,
+      });
+      expect(
+        code(
+          await http()
+            .post(customerPath(draftId))
+            .set(client.auth)
+            .send({ body: 'Bonjour' })
+            .expect(409),
+        ),
+      ).toBe('conversation_closed');
+    });
+
+    it('ouverte à l’acceptation : texte, photo, notifications regroupées', async () => {
+      ids = await assignedRequest('Four conversation');
+      const opened = await conversation(customerPath(ids.requestId), client);
+      expect(opened.open).toBe(true);
+      expect(opened.allowed_actions).toEqual(['send_message']);
+
+      const first = (
+        await http()
+          .post(customerPath(ids.requestId))
+          .set(client.auth)
+          .send({ body: '  Le code du portail est 4821.  ' })
+          .expect(201)
+      ).body as Message;
+      expect(first).toMatchObject({
+        author_side: 'CUSTOMER',
+        author_first_name: 'Alex',
+        mine: true,
+        body: 'Le code du portail est 4821.',
+        photo: null,
+        assignment_id: ids.assignmentId,
+      });
+
+      const withPhoto = (
+        await http()
+          .post(technicianPath(ids.assignmentId))
+          .set(tech.auth)
+          .field('body', 'Voici la plaque signalétique')
+          .attach('file', PNG, { filename: 'plaque.png' })
+          .expect(201)
+      ).body as Message;
+      expect(withPhoto).toMatchObject({
+        author_side: 'TECHNICIAN',
+        mine: true,
+        body: 'Voici la plaque signalétique',
+      });
+      expect(withPhoto.photo?.mime_type).toBe('image/png');
+      const photoOnly = (
+        await http()
+          .post(technicianPath(ids.assignmentId))
+          .set(tech.auth)
+          .attach('file', PNG, { filename: 'joint.png' })
+          .expect(201)
+      ).body as Message;
+      expect(photoOnly.body).toBeNull();
+
+      // Contenu refusé : vide, autre chose qu'une image, trop long
+      expect(
+        code(
+          await http()
+            .post(customerPath(ids.requestId))
+            .set(client.auth)
+            .send({ body: '   ' })
+            .expect(422),
+        ),
+      ).toBe('message_empty');
+      expect(
+        code(
+          await http()
+            .post(technicianPath(ids.assignmentId))
+            .set(tech.auth)
+            .attach('file', PDF, {
+              filename: 'devis.pdf',
+              contentType: 'application/pdf',
+            })
+            .expect(422),
+        ),
+      ).toBe('unsupported_file_type');
+      await http()
+        .post(customerPath(ids.requestId))
+        .set(client.auth)
+        .send({ body: 'a'.repeat(2001) })
+        .expect(422);
+
+      // Les deux côtés lisent la même conversation, dans l'ordre
+      const seenByClient = await conversation(
+        customerPath(ids.requestId),
+        client,
+      );
+      expect(seenByClient.total).toBe(3);
+      expect(seenByClient.items.map((m) => m.id)).toEqual([
+        first.id,
+        withPhoto.id,
+        photoOnly.id,
+      ]);
+      expect(seenByClient.items.map((m) => m.mine)).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      const seenByTech = await conversation(
+        technicianPath(ids.assignmentId),
+        tech,
+      );
+      expect(seenByTech.open).toBe(true);
+      expect(seenByTech.items.map((m) => m.mine)).toEqual([false, true, true]);
+
+      // Photo du technicien lue par l'organisation cliente (et par lui-même)
+      const link = (
+        await http()
+          .get(`${customerPath(ids.requestId)}/${withPhoto.id}/photo`)
+          .set(client.auth)
+          .expect(200)
+      ).body as { url: string };
+      expect(link.url).toBeTruthy();
+      await http()
+        .get(`${technicianPath(ids.assignmentId)}/${photoOnly.id}/photo`)
+        .set(tech.auth)
+        .expect(200);
+      await http()
+        .get(`${customerPath(ids.requestId)}/${first.id}/photo`)
+        .set(client.auth)
+        .expect(404);
+
+      // Une notification pour l'autre côté (deux messages du technicien regroupés, sauf fenêtre franchie)
+      const toTech = await notifications(tech, 'message.created');
+      expect(toTech).toHaveLength(1);
+      expect(toTech[0].data).toMatchObject({
+        service_request_id: ids.requestId,
+        assignment_id: ids.assignmentId,
+      });
+      const toClient = await notifications(client, 'message.created');
+      expect(toClient.length).toBeGreaterThanOrEqual(1);
+      expect(toClient.length).toBeLessThanOrEqual(2);
+    });
+
+    it('cloisonnement : une autre organisation ne lit ni n’écrit', async () => {
+      const intruder = await register('f22.intruder');
+      await http()
+        .get(customerPath(ids.requestId))
+        .set(intruder.auth)
+        .expect(404);
+      await http()
+        .post(customerPath(ids.requestId))
+        .set(intruder.auth)
+        .send({ body: 'Intrusion' })
+        .expect(404);
+      await http()
+        .get(technicianPath(ids.assignmentId))
+        .set(rival.auth)
+        .expect(404);
+      await http()
+        .post(technicianPath(ids.assignmentId))
+        .set(rival.auth)
+        .send({ body: 'Intrusion' })
+        .expect(404);
+      // Le restaurateur ne passe pas par les routes du technicien
+      await http()
+        .post(technicianPath(ids.assignmentId))
+        .set(client.auth)
+        .send({ body: 'Mauvais côté' })
+        .expect(404);
+      // En base : ni messages ni photos des messages pour un tiers ou un autre technicien
+      for (const outsider of [intruder.id, rival.id]) {
+        await asUser(outsider, async () => {
+          const messages = await runtime.query<{ count: string }>(
+            'SELECT count(*) FROM app.service_request_messages',
+          );
+          expect(messages.rows[0].count).toBe('0');
+          const files = await runtime.query<{ count: string }>(
+            'SELECT count(*) FROM app.files WHERE id IN (SELECT app.message_file_ids())',
+          );
+          expect(files.rows[0].count).toBe('0');
+        });
+      }
+      // Personne n'écrit pour l'autre côté, même en base
+      await asUser(client.id, async () => {
+        await expect(
+          runtime.query(
+            `INSERT INTO app.service_request_messages
+               (organization_id, service_request_id, assignment_id, technician_organization_id,
+                author_user_id, author_side, author_first_name, body)
+             SELECT organization_id, service_request_id, id, technician_organization_id,
+                    $2, 'TECHNICIAN', 'Faux', 'Message usurpé'
+             FROM app.assignments WHERE id = $1`,
+            [ids.assignmentId, client.id],
+          ),
+        ).rejects.toThrow(/row-level security/);
+      });
+    });
+
+    it('jamais modifié ni supprimé', async () => {
+      await asUser(client.id, async () => {
+        await expect(
+          runtime.query(
+            "UPDATE app.service_request_messages SET body = 'modifié'",
+          ),
+        ).rejects.toThrow(/permission denied/);
+      });
+      await asUser(client.id, async () => {
+        await expect(
+          runtime.query('DELETE FROM app.service_request_messages'),
+        ).rejects.toThrow(/permission denied/);
+      });
+    });
+
+    it('lecture seule après la clôture, pour les deux côtés', async () => {
+      await arrive(ids.assignmentId);
+      await diagnose(ids.assignmentId).expect(201);
+      await http()
+        .post(`/v1/assignments/${ids.assignmentId}/close`)
+        .set(tech.auth)
+        .expect(200);
+
+      const customerView = await conversation(
+        customerPath(ids.requestId),
+        client,
+      );
+      expect(customerView).toMatchObject({
+        open: false,
+        allowed_actions: [],
+        total: 3,
+      });
+      const technicianView = await conversation(
+        technicianPath(ids.assignmentId),
+        tech,
+      );
+      expect(technicianView).toMatchObject({
+        open: false,
+        allowed_actions: [],
+        total: 3,
+      });
+      for (const [path, account] of [
+        [customerPath(ids.requestId), client],
+        [technicianPath(ids.assignmentId), tech],
+      ] as const)
+        expect(
+          code(
+            await http()
+              .post(path)
+              .set(account.auth)
+              .send({ body: 'Encore une question' })
+              .expect(409),
+          ),
+        ).toBe('conversation_closed');
+      // Les photos restent lisibles par les deux côtés
+      const photoId = technicianView.items.find((m) => m.photo)!.id;
+      await http()
+        .get(`${customerPath(ids.requestId)}/${photoId}/photo`)
+        .set(client.auth)
+        .expect(200);
+      await http()
+        .get(`${technicianPath(ids.assignmentId)}/${photoId}/photo`)
+        .set(tech.auth)
+        .expect(200);
+    });
+  },
+);

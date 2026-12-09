@@ -68,7 +68,7 @@ function BrandRow({ brand, types }: { brand: AdminBrand; types: TypeOption[] }) 
             Active (proposée à l&apos;ajout d&apos;un équipement)
           </Checkbox>
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !name.trim()}>
+          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !name.trim()} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </form>
@@ -108,7 +108,7 @@ function BrandRow({ brand, types }: { brand: AdminBrand; types: TypeOption[] }) 
             </fieldset>
           ))}
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !changed}>
+          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !changed} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer les types"}
           </Button>
         </form>
@@ -142,7 +142,7 @@ export function NewBrand() {
         <TextField label="Nouvelle marque" maxLength={100} value={name} onChange={setName} errorMessage={fields.name} />
         <ActionNotes offline={offline} what="ajouter" message={message} />
       </div>
-      <Button type="submit" variant="outline" size="touch" className="sm:mt-7" isDisabled={busy || !name.trim()}>
+      <Button type="submit" variant="outline" size="touch" className="sm:mt-7" isDisabled={busy || !name.trim()} isPending={pending}>
         {pending ? "Ajout…" : "Ajouter"}
       </Button>
     </form>

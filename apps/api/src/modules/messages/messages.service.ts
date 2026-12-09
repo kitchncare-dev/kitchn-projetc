@@ -1,0 +1,310 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../../core/database/prisma.service.js';
+import { ApiException } from '../../core/errors/api-exceptions.js';
+import type { Assignment, Prisma } from '../../generated/prisma/client.js';
+import { AssignmentsService } from '../dispatch/assignments.service.js';
+import { detectFileType } from '../files/file-type.js';
+import { FilesService, type UploadedFileData } from '../files/files.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import type { OrganizationAccess } from '../organizations/organization-access.service.js';
+import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
+import { ServiceRequestsService } from '../requests/service-requests.service.js';
+import type { ConversationDto, MessageDto } from './dto/message.dto.js';
+import {
+  conversationActions,
+  MAX_LISTED_MESSAGES,
+  MAX_MESSAGE_PHOTOS,
+  messageNotificationKey,
+  notificationBody,
+  type MessageSide,
+} from './message-rules.js';
+
+export const MESSAGE_SEND = 'message.send';
+
+const MESSAGE_INCLUDE = {
+  file: { select: { originalName: true, mimeType: true, sizeBytes: true } },
+} satisfies Prisma.ServiceRequestMessageInclude;
+type MessageRow = Prisma.ServiceRequestMessageGetPayload<{
+  include: typeof MESSAGE_INCLUDE;
+}>;
+
+const CONVERSATION_CLOSED = () =>
+  new ApiException(
+    HttpStatus.CONFLICT,
+    'La conversation n’est pas ouverte : elle commence quand un technicien accepte la demande et passe en lecture seule à la clôture',
+    'conversation_closed',
+  );
+const invalid = (detail: string, code: string) =>
+  new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, detail, code);
+const PHOTO_NOT_FOUND = () =>
+  new ApiException(
+    HttpStatus.NOT_FOUND,
+    'Photo introuvable',
+    'photo_not_found',
+  );
+
+type Where = { serviceRequestId: string } | { assignmentId: string };
+
+/**
+ * Messagerie liée à une demande (F22) : conversation entre l'organisation cliente (membres qui voient la demande)
+ * et l'organisation du technicien affecté. Ouverte de l'acceptation (affectation active) jusqu'à la clôture ou au
+ * désistement, puis en lecture seule. Un message (texte, photo ou les deux) n'est jamais modifié ni supprimé.
+ * Chaque message prévient l'autre côté dans le centre de notifications (une notification par fenêtre de 10 min).
+ * Seul module qui écrit dans service_request_messages.
+ */
+@Injectable()
+export class MessagesService {
+  private readonly logger = new Logger(MessagesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly assignments: AssignmentsService,
+    private readonly requests: ServiceRequestsService,
+    private readonly files: FilesService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  // ------------------------------------------------------------------ restaurateur
+
+  /** Conversation d'une demande : tous ses messages (affectations successives comprises). */
+  async forRequest(
+    access: OrganizationAccess,
+    serviceRequestId: string,
+    userId: string,
+  ): Promise<ConversationDto> {
+    const active = await this.assignments.activeForRequest(serviceRequestId);
+    return this.conversation(
+      { serviceRequestId },
+      Boolean(active),
+      access,
+      userId,
+    );
+  }
+
+  /** Message d'un membre de l'organisation cliente, tant qu'un technicien est affecté. */
+  async sendAsCustomer(
+    serviceRequestId: string,
+    userId: string,
+    body: string | null | undefined,
+    upload: UploadedFileData | undefined,
+  ): Promise<MessageDto> {
+    const assignment =
+      await this.assignments.activeForRequest(serviceRequestId);
+    if (!assignment) throw CONVERSATION_CLOSED();
+    const row = await this.create(assignment, 'CUSTOMER', userId, body, upload);
+    await this.notify(assignment.technicianUserId, userId, row, {
+      link: `/technicien/affectations/${assignment.id}#conversation`,
+    });
+    return toDto(row, userId);
+  }
+
+  // ------------------------------------------------------------------ technicien
+
+  /** Conversation d'une affectation (organisation du technicien), lisible après la clôture. */
+  async forAssignment(
+    access: OrganizationAccess,
+    assignmentId: string,
+    userId: string,
+  ): Promise<ConversationDto> {
+    const assignment = await this.assignments.find(assignmentId);
+    return this.conversation(
+      { assignmentId },
+      assignment.status === 'ACTIVE',
+      access,
+      userId,
+    );
+  }
+
+  /** Message d'un membre de l'organisation du technicien, tant que l'affectation est active. */
+  async sendAsTechnician(
+    assignmentId: string,
+    userId: string,
+    body: string | null | undefined,
+    upload: UploadedFileData | undefined,
+  ): Promise<MessageDto> {
+    const assignment = await this.assignments.find(assignmentId);
+    if (assignment.status !== 'ACTIVE') throw CONVERSATION_CLOSED();
+    const [request] = await this.requests.findAssigned([
+      assignment.serviceRequestId,
+    ]);
+    if (!request) throw OUT_OF_SCOPE('assignment');
+    const row = await this.create(
+      assignment,
+      'TECHNICIAN',
+      userId,
+      body,
+      upload,
+    );
+    await this.notify(request.createdById, userId, row, {
+      link: `/demandes/${assignment.serviceRequestId}#conversation`,
+    });
+    return toDto(row, userId);
+  }
+
+  // ------------------------------------------------------------------ commun
+
+  /** Lien temporaire vers la photo d'un message (les deux organisations, sous RLS). */
+  async photoLink(
+    where: Where,
+    messageId: string,
+  ): Promise<{ url: string; expires_at: string }> {
+    const message = await this.prisma.client.serviceRequestMessage.findFirst({
+      where: { id: messageId, ...where, fileId: { not: null } },
+      select: { fileId: true },
+    });
+    if (!message?.fileId) throw PHOTO_NOT_FOUND();
+    const link = await this.files.signedUrl(message.fileId);
+    return { url: link.url, expires_at: link.expiresAt.toISOString() };
+  }
+
+  // ------------------------------------------------------------------ interne
+
+  private async conversation(
+    where: Where,
+    open: boolean,
+    access: OrganizationAccess,
+    userId: string,
+  ): Promise<ConversationDto> {
+    const [rows, total] = await Promise.all([
+      this.prisma.client.serviceRequestMessage.findMany({
+        where,
+        include: MESSAGE_INCLUDE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: MAX_LISTED_MESSAGES,
+      }),
+      this.prisma.client.serviceRequestMessage.count({ where }),
+    ]);
+    return {
+      open,
+      allowed_actions: conversationActions(
+        open,
+        access.permissions.has(MESSAGE_SEND),
+      ),
+      items: rows.reverse().map((row) => toDto(row, userId)),
+      total,
+    };
+  }
+
+  private async create(
+    assignment: Assignment,
+    side: MessageSide,
+    userId: string,
+    body: string | null | undefined,
+    upload: UploadedFileData | undefined,
+  ): Promise<MessageRow> {
+    const text = body?.trim() || null;
+    const hasFile = Boolean(upload);
+    if (!text && !hasFile)
+      throw invalid('Écrivez un message ou joignez une photo', 'message_empty');
+    if (
+      upload?.buffer.length &&
+      !detectFileType(upload.buffer)?.startsWith('image/')
+    )
+      throw invalid(
+        'Seules les photos sont acceptées : JPEG, PNG, WebP ou HEIC',
+        'unsupported_file_type',
+      );
+    const author = await this.prisma.client.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { firstName: true },
+    });
+    const ownerOrganizationId =
+      side === 'CUSTOMER'
+        ? assignment.organizationId
+        : assignment.technicianOrganizationId;
+    try {
+      return await this.prisma.client.$transaction(async (tx) => {
+        let fileId: string | null = null;
+        if (hasFile) {
+          const photos = await tx.serviceRequestMessage.count({
+            where: { assignmentId: assignment.id, fileId: { not: null } },
+          });
+          if (photos >= MAX_MESSAGE_PHOTOS)
+            throw new ApiException(
+              HttpStatus.CONFLICT,
+              `${MAX_MESSAGE_PHOTOS} photos au plus par conversation`,
+              'too_many_photos',
+            );
+          fileId = (
+            await this.files.store(tx, ownerOrganizationId, userId, upload)
+          ).id;
+        }
+        return tx.serviceRequestMessage.create({
+          data: {
+            organizationId: assignment.organizationId,
+            serviceRequestId: assignment.serviceRequestId,
+            assignmentId: assignment.id,
+            technicianOrganizationId: assignment.technicianOrganizationId,
+            authorUserId: userId,
+            authorSide: side,
+            authorFirstName: author.firstName,
+            body: text,
+            fileId,
+          },
+          include: MESSAGE_INCLUDE,
+        });
+      });
+    } catch (error) {
+      // Clôture ou désistement pendant l'envoi : la RLS refuse l'écriture
+      if (error instanceof ApiException) throw error;
+      const current = await this.assignments.find(assignment.id);
+      if (current.status !== 'ACTIVE') throw CONVERSATION_CLOSED();
+      throw error;
+    }
+  }
+
+  /** Notification à l'autre côté ; un échec n'annule pas l'envoi. */
+  private async notify(
+    recipientId: string,
+    authorId: string,
+    row: MessageRow,
+    { link }: { link: string },
+  ): Promise<void> {
+    if (recipientId === authorId) return;
+    try {
+      const recipient = await this.prisma.client.user.findUniqueOrThrow({
+        where: { id: recipientId },
+        select: { id: true, email: true, firstName: true },
+      });
+      await this.notifications.notify(recipient, {
+        type: 'message.created',
+        title: 'Nouveau message',
+        body: notificationBody(row.authorFirstName, row.body),
+        link,
+        data: {
+          service_request_id: row.serviceRequestId,
+          assignment_id: row.assignmentId,
+          message_id: row.id,
+        },
+        dedupeKey: messageNotificationKey(
+          row.assignmentId,
+          recipientId,
+          row.createdAt,
+        ),
+      });
+    } catch (error) {
+      this.logger.error(
+        `Notification message.created non créée : ${(error as Error).message}`,
+      );
+    }
+  }
+}
+
+function toDto(row: MessageRow, userId: string): MessageDto {
+  return {
+    id: row.id,
+    assignment_id: row.assignmentId,
+    author_side: row.authorSide,
+    author_first_name: row.authorFirstName,
+    mine: row.authorUserId === userId,
+    body: row.body,
+    photo: row.file
+      ? {
+          original_name: row.file.originalName,
+          mime_type: row.file.mimeType,
+          size_bytes: row.file.sizeBytes,
+        }
+      : null,
+    created_at: row.createdAt.toISOString(),
+  };
+}
