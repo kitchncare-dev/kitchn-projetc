@@ -3,14 +3,17 @@
 import { type CSSProperties, useEffect, useRef } from "react";
 import { Clock } from "lucide-react";
 
+import { Avatar } from "@/components/ui/avatar";
+
 // Bon d'intervention de la page d'accueil (P01) : les étapes d'une demande s'allument l'une après l'autre
 // quand le bon devient visible. Les styles et le minutage sont dans globals.css (« Bon d'intervention »).
 
-type TicketStep = { title: string };
+// `technician` : technicien cité à cette étape, avec son avatar et « Prénom N. », comme dans l'application.
+type TicketStep = { title: string; technician?: { firstName: string; lastName: string } };
 
 const STEPS: TicketStep[] = [
   { title: "Demande envoyée" },
-  { title: "Technicien trouvé" },
+  { title: "Technicien trouvé", technician: { firstName: "Julien", lastName: "Marchand" } },
   { title: "Arrivée sur place" },
   { title: "Diagnostic envoyé" },
   { title: "Devis reçu" },
@@ -69,7 +72,15 @@ export function InterventionTicket() {
             >
               {last ? null : <span aria-hidden="true" className="ticket-rail absolute top-5 bottom-1 left-1 w-px bg-input" />}
               <span aria-hidden="true" className="ticket-dot relative size-2" />
-              <span className="ticket-title font-medium">{step.title}</span>
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="ticket-title font-medium">{step.title}</span>
+                {step.technician ? (
+                  <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Avatar firstName={step.technician.firstName} lastName={step.technician.lastName} size="sm" />
+                    {step.technician.firstName} {step.technician.lastName.charAt(0)}.
+                  </span>
+                ) : null}
+              </span>
             </li>
           );
         })}

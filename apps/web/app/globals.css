@@ -127,6 +127,103 @@
   --sidebar-ring: #d9784c;
 }
 
+/*
+ * Palettes au choix (console, « Apparence ») : `data-palette` sur <html> remplace les variables de la palette
+ * Cuivre. Une seule couleur d'accent par palette ; les bandes `dark` suivent la palette choisie.
+ */
+:root[data-palette="encre"] {
+  --primary: #1c1a17;
+  --primary-foreground: #ffffff;
+  --accent: #ece7df;
+  --ring: #1c1a17;
+  --chart-1: #1c1a17;
+  --chart-2: #645d53;
+  --sidebar-primary: #1c1a17;
+  --sidebar-accent: #ece7df;
+  --sidebar-ring: #1c1a17;
+}
+
+:root[data-palette="encre"] .dark,
+:root[data-palette="encre"].dark {
+  --primary: #f2efea;
+  --primary-foreground: #1c1a17;
+  --accent: #2e2a25;
+  --ring: #f2efea;
+  --chart-1: #f2efea;
+  --chart-2: #aaa297;
+  --sidebar-primary: #f2efea;
+  --sidebar-primary-foreground: #1c1a17;
+  --sidebar-accent: #2e2a25;
+  --sidebar-ring: #f2efea;
+}
+
+:root[data-palette="inox"] {
+  --background: #f5f6f7;
+  --foreground: #15191d;
+  --card: #fbfbfc;
+  --card-foreground: #15191d;
+  --popover: #fbfbfc;
+  --popover-foreground: #15191d;
+  --primary: #2e5a78;
+  --primary-foreground: #ffffff;
+  --secondary: #e9ecef;
+  --secondary-foreground: #15191d;
+  --muted: #e9ecef;
+  --muted-foreground: #5b6670;
+  --accent: #e6edf2;
+  --accent-foreground: #15191d;
+  --border: #dde1e5;
+  --input: #7c8892;
+  --ring: #2e5a78;
+  --chart-1: #2e5a78;
+  --chart-2: #15191d;
+  --chart-3: #5b6670;
+  --chart-4: #7c8892;
+  --chart-5: #dde1e5;
+  --sidebar: #fbfbfc;
+  --sidebar-foreground: #15191d;
+  --sidebar-primary: #2e5a78;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6edf2;
+  --sidebar-accent-foreground: #15191d;
+  --sidebar-border: #dde1e5;
+  --sidebar-ring: #2e5a78;
+}
+
+:root[data-palette="inox"] .dark,
+:root[data-palette="inox"].dark {
+  --background: #15191d;
+  --foreground: #eef1f3;
+  --card: #1c2126;
+  --card-foreground: #eef1f3;
+  --popover: #1c2126;
+  --popover-foreground: #eef1f3;
+  --primary: #8db4cf;
+  --primary-foreground: #15191d;
+  --secondary: #252b31;
+  --secondary-foreground: #eef1f3;
+  --muted: #252b31;
+  --muted-foreground: #9aa5af;
+  --accent: #1f2c36;
+  --accent-foreground: #eef1f3;
+  --border: #2e353c;
+  --input: #76828c;
+  --ring: #8db4cf;
+  --chart-1: #8db4cf;
+  --chart-2: #eef1f3;
+  --chart-3: #9aa5af;
+  --chart-4: #76828c;
+  --chart-5: #2e353c;
+  --sidebar: #1c2126;
+  --sidebar-foreground: #eef1f3;
+  --sidebar-primary: #8db4cf;
+  --sidebar-primary-foreground: #15191d;
+  --sidebar-accent: #1f2c36;
+  --sidebar-accent-foreground: #eef1f3;
+  --sidebar-border: #2e353c;
+  --sidebar-ring: #8db4cf;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
