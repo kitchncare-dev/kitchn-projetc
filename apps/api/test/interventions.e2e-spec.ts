@@ -838,8 +838,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         'Four planifié sur place',
         Date.now() - 60 * 60_000,
       );
-      // « À planifier » : par le restaurateur, ou déjà par la tâche des délais d'un autre fichier e2e en parallèle
-      await http().post(`/v1/quotes/${ids.quote.id}/schedule`).set(client.auth);
+      await http()
+        .post(`/v1/quotes/${ids.quote.id}/schedule`)
+        .set(client.auth)
+        .expect(200);
       await http()
         .post(`/v1/quotes/${ids.quote.id}/choose-slot`)
         .set(client.auth)

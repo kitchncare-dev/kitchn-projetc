@@ -429,6 +429,29 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       rival = await technician('onsite.rival');
     });
 
+    /** Échéance d'un devis reculée (connexion du propriétaire, hors RLS) : délais testés sans avancer l'horloge. */
+    async function backdateQuote(
+      quoteId: string,
+      column: 'decision_deadline' | 'scheduling_deadline',
+      at: Date,
+    ) {
+      const url = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      const owner = new pg.Client({ connectionString: url.toString() });
+      await owner.connect();
+      try {
+        // Nom de colonne choisi parmi deux valeurs fixes ; valeurs paramétrées
+        await owner.query(
+          column === 'decision_deadline'
+            ? 'UPDATE app.quotes SET decision_deadline = $1 WHERE id = $2'
+            : 'UPDATE app.quotes SET scheduling_deadline = $1 WHERE id = $2',
+          [at, quoteId],
+        );
+      } finally {
+        await owner.end();
+      }
+    }
+
     afterAll(async () => {
       for (const account of [tech, rival].filter(Boolean))
         await http()
@@ -756,7 +779,6 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     });
 
     it('rapport de diagnostic : une fois, après l’arrivée, visible du restaurateur', async () => {
-
       expect(
         code(
           await http()
@@ -871,10 +893,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     });
 
     it('sans réponse en 15 minutes : à planifier ; sans créneau en 48 h : expiré ; réouverture et nouvelle version', async () => {
-      const decided = new Date(quoteA.decision_deadline).getTime();
-      expect(
-        await quotesService.sweep(minutesFrom(decided, 1)),
-      ).toBeGreaterThanOrEqual(1);
+      // Les échéances de CE devis sont reculées, puis les délais passent à l'heure réelle : une horloge avancée
+      // traiterait aussi les devis des autres fichiers e2e lancés en parallèle (devis expirés à tort).
+      const decided = Date.now() - 60_000;
+      await backdateQuote(quoteA.id, 'decision_deadline', new Date(decided));
+      expect(await quotesService.sweep()).toBeGreaterThanOrEqual(1);
       const toSchedule = await clientQuote(requestA);
       expect(toSchedule).toMatchObject({
         status: 'TO_SCHEDULE',
@@ -895,7 +918,12 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(409);
       expect(await notifications(tech, 'quote.to_schedule')).toHaveLength(1);
 
-      await quotesService.sweep(minutesFrom(decided, 48 * 60 + 1));
+      await backdateQuote(
+        quoteA.id,
+        'scheduling_deadline',
+        new Date(Date.now() - 60_000),
+      );
+      await quotesService.sweep();
       const expired = await clientQuote(requestA);
       expect(expired).toMatchObject({
         status: 'EXPIRED',
