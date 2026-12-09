@@ -32,17 +32,20 @@ const emptyToNull = ({ value }: { value: unknown }) => {
 // Entrées
 // ---------------------------------------------------------------------------
 
-/** Démarrage : rien pour une intervention immédiate ; code du restaurateur pour une intervention planifiée. */
+/**
+ * Démarrage : rien pour une intervention immédiate ; pour une intervention planifiée, le code du restaurateur, sauf
+ * si le technicien est resté 10 minutes sur place (`scheduled_start.status` = CONFIRMED sur l'affectation).
+ */
 export class StartInterventionDto {
   @ApiPropertyOptional({
-    example: '482913',
+    example: '4821',
     description:
-      'Intervention planifiée : code à 6 chiffres donné par le restaurateur (5 erreurs bloquent le code)',
+      'Intervention planifiée : code à 4 chiffres donné par le restaurateur (5 erreurs bloquent le code) ; facultatif après 10 minutes de présence',
   })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @Matches(/^[0-9]{6}$/, { message: 'start_code doit contenir 6 chiffres' })
+  @Matches(/^[0-9]{4}$/, { message: 'start_code doit contenir 4 chiffres' })
   start_code?: string;
 }
 
@@ -151,6 +154,13 @@ export class InterventionDto {
       'Démarrée au créneau choisi, avec le code du restaurateur (sinon : intervention immédiate)',
   })
   scheduled!: boolean;
+  @ApiProperty({
+    nullable: true,
+    enum: ['IMMEDIATE', 'CODE', 'PRESENCE'],
+    description:
+      'Démarrage : immédiat (déjà sur place), code du restaurateur ou 10 minutes de présence (null avant 2026-12-09)',
+  })
+  start_method!: string | null;
   @ApiProperty({ enum: INTERVENTION_STATUSES }) status!: string;
   @ApiProperty({ format: 'date-time' }) started_at!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })

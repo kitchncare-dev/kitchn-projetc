@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { asQuotesSystem } from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
@@ -33,6 +32,7 @@ import {
   type DeadlineStep,
   type QuoteStatusValue,
 } from './quote-rules.js';
+import { StartCodesService } from '../dispatch/start-codes.service.js';
 import { QuoteSettingsService } from './quote-settings.service.js';
 
 export const QUOTE_WRITE = 'quote.write';
@@ -53,8 +53,10 @@ const QUOTE_INCLUDE = {
     },
   },
   statusHistory: { orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] },
-  // Code de démarrage (F16) : la RLS ne le montre qu'à l'organisation cliente ; jamais renvoyé au technicien
-  startCode: { select: { code: true, lockedAt: true } },
+  // Code de démarrage de l'affectation : la RLS ne le montre qu'à l'organisation cliente ; jamais au technicien
+  assignment: {
+    select: { startCode: { select: { code: true, lockedAt: true } } },
+  },
   intervention: { select: { status: true } },
 } satisfies Prisma.QuoteInclude;
 type QuoteRow = Prisma.QuoteGetPayload<{ include: typeof QUOTE_INCLUDE }>;
@@ -89,11 +91,6 @@ const DIAGNOSIS_NOT_FOUND = () =>
   );
 const QUOTE_NOT_FOUND = () => OUT_OF_SCOPE('quote');
 
-/** Code de démarrage d'une intervention planifiée : 6 chiffres tirés au hasard (F16). */
-const newStartCode = () => randomInt(0, 1_000_000).toString().padStart(6, '0');
-
-/** Résultat de la vérification d'un code de démarrage (fonction app.check_quote_start_code). */
-export type StartCodeCheck = 'ok' | 'invalid' | 'locked' | 'missing';
 
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string } | null)?.code === 'P2002';
@@ -126,6 +123,7 @@ export class QuotesService {
     private readonly settings: QuoteSettingsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly startCodes: StartCodesService,
   ) {}
 
   // ------------------------------------------------------------------ rapport de diagnostic
@@ -535,13 +533,6 @@ export class QuotesService {
           where: { id: quote.id },
           data: { status: 'SCHEDULED', chosenSlotId: slot.id },
         });
-        await tx.quoteStartCode.create({
-          data: {
-            organizationId: quote.organizationId,
-            quoteId: quote.id,
-            code: newStartCode(),
-          },
-        });
         await this.addHistory(tx, quote, 'TO_SCHEDULE', 'SCHEDULED', userId);
         await this.recordAudit(tx, quote, AuditAction.QuoteSlotChosen, userId, {
           version: quote.currentVersion,
@@ -590,33 +581,18 @@ export class QuotesService {
         'Organisation suspendue : aucune décision possible',
         'organization_suspended',
       );
-    await this.prisma.client.$transaction(async (tx) => {
-      const quote = await this.lock(tx, quoteId);
-      await this.ensureOpen(tx, quote);
-      if (quote.status !== 'SCHEDULED' || quote.intervention)
-        throw NOT_ALLOWED(quote.status);
-      await tx.quoteStartCode.upsert({
-        where: { quoteId: quote.id },
-        create: {
-          organizationId: quote.organizationId,
-          quoteId: quote.id,
-          code: newStartCode(),
-        },
-        update: { code: newStartCode(), failedAttempts: 0, lockedAt: null },
-      });
+    const quote = await this.prisma.client.$transaction(async (tx) => {
+      const locked = await this.lock(tx, quoteId);
+      await this.ensureOpen(tx, locked);
+      if (locked.status !== 'SCHEDULED' || locked.intervention)
+        throw NOT_ALLOWED(locked.status);
+      return locked;
     });
+    await this.startCodes.renewForAssignment(
+      quote.assignmentId,
+      quote.organizationId,
+    );
     return this.get(quoteId, access);
-  }
-
-  /**
-   * Compare le code saisi par le technicien, sans jamais le lire (fonction SECURITY DEFINER) ; une erreur est
-   * comptée, 5 erreurs bloquent le code. Hors transaction : l'erreur comptée n'est pas annulée.
-   */
-  async checkStartCode(quoteId: string, code: string): Promise<StartCodeCheck> {
-    const [row] = await this.prisma.client.$queryRaw<
-      { result: StartCodeCheck }[]
-    >`SELECT app.check_quote_start_code(${quoteId}::uuid, ${code}) AS result`;
-    return row?.result ?? 'missing';
   }
 
   /** Devis d'une affectation pour démarrer l'intervention : statut, version en vigueur, pièces prévues. */
@@ -1147,10 +1123,13 @@ function toQuoteDto(quote: QuoteRow, viewer: Viewer): QuoteDto {
       created_at: version.createdAt.toISOString(),
     },
     start_code:
-      viewer.kind === 'customer' && quote.startCode && !quote.intervention
+      viewer.kind === 'customer' &&
+      status === 'SCHEDULED' &&
+      quote.assignment.startCode &&
+      !quote.intervention
         ? {
-            code: quote.startCode.code,
-            locked: quote.startCode.lockedAt !== null,
+            code: quote.assignment.startCode.code,
+            locked: quote.assignment.startCode.lockedAt !== null,
           }
         : null,
     decision_deadline: quote.decisionDeadline.toISOString(),

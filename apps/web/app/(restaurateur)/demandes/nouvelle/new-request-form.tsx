@@ -824,9 +824,7 @@ function RequestForm({
             ? progress
             : offline
               ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l'enverrez ensuite depuis « Mes demandes »."
-              : cancelled
-                ? null
-                : `Les techniciens qualifiés et proches sont prévenus ${GRACE_SECONDS} secondes après l'envoi : vous pouvez encore l'annuler d'ici là.`}
+              : null}
         </p>
       </div>
       )}

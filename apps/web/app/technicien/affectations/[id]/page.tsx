@@ -201,11 +201,13 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
 
       <Panel id="travel-title" title="Trajet et arrivée">
         <TravelTracker
+          key={assignment.arrival.confirmed_at ?? "en-route"}
           assignmentId={assignment.id}
           initialArrival={assignment.arrival}
           initialTravelStartedAt={assignment.travel_started_at}
           canStart={assignment.allowed_actions.includes("start_travel")}
-          canSend={assignment.allowed_actions.includes("send_position")}
+          canSend={assignment.allowed_actions.includes("send_position") && assignment.arrival.status !== "CONFIRMED"}
+          canEnterCode={assignment.allowed_actions.includes("enter_start_code")}
         />
       </Panel>
 
@@ -287,9 +289,17 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
       {startable && quote ? (
         <Panel id="start-title" title="Intervention" tone="highlight">
           <p className="text-sm text-muted-foreground">
-            {quote.status === "SCHEDULED" ? "Au créneau prévu, avec le code du client." : "Le client a accepté la réparation immédiate."}
+            {quote.status === "SCHEDULED"
+              ? `Au créneau prévu, avec le code du client ou après ${assignment.arrival.required_minutes} minutes sur place.`
+              : "Le client a accepté la réparation immédiate."}
           </p>
-          <StartIntervention assignmentId={assignment.id} needsCode={quote.status === "SCHEDULED"} />
+          <StartIntervention
+            assignmentId={assignment.id}
+            scheduled={quote.status === "SCHEDULED"}
+            initialPresence={assignment.scheduled_start}
+            canSendPosition={assignment.allowed_actions.includes("send_position")}
+            requiredMinutes={assignment.arrival.required_minutes}
+          />
         </Panel>
       ) : null}
 

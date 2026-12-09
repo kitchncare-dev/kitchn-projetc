@@ -19,7 +19,9 @@ import {
   fetchRequestDiagnosis,
   fetchRequestIntervention,
   fetchRequestQuote,
+  fetchRequestStartCode,
   fetchStatusHistory,
+  type StartCodeView,
 } from "@/lib/customer/request-detail-server";
 import { sendRequestMessage } from "@/lib/customer/message-actions";
 import { requestTimeline } from "@/lib/customer/request-timeline";
@@ -71,18 +73,40 @@ function progress(request: ServiceRequestDetail): string | null {
   return null;
 }
 
-function TechnicianBlock({ assignment }: { assignment: NonNullable<ServiceRequestDetail["assignment"]> }) {
+function TechnicianBlock({
+  requestId,
+  assignment,
+  startCode,
+}: {
+  requestId: string;
+  assignment: NonNullable<ServiceRequestDetail["assignment"]>;
+  startCode: StartCodeView["start_code"] | undefined;
+}) {
   const step = assignment.arrived_at
     ? `Arrivé à ${timeFormat.format(new Date(assignment.arrived_at))}`
     : assignment.travel_started_at
       ? `En route depuis ${timeFormat.format(new Date(assignment.travel_started_at))}`
       : `Affecté le ${at(assignment.assigned_at)}`;
   return (
-    <Section id="technician-title" title="Technicien">
+    <Section id="technician-title" title="Technicien" highlight={Boolean(startCode?.locked)}>
       <div>
         <p className="font-medium">{technicianName(assignment.technician)}</p>
         <p className="text-sm text-muted-foreground">{step}</p>
       </div>
+      {startCode ? (
+        <StartCode
+          requestId={requestId}
+          code={startCode.code}
+          locked={startCode.locked}
+          purpose={startCode.purpose}
+          presenceMinutes={startCode.presence_minutes}
+          canRenew={startCode.allowed_actions.includes("renew")}
+        />
+      ) : startCode === undefined ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Code de démarrage indisponible pour le moment. Rechargez la page pour le voir.
+        </p>
+      ) : null}
     </Section>
   );
 }
@@ -122,14 +146,6 @@ function QuoteBlock({ quote }: { quote: Quote }) {
         ) : null}
         {quote.chosen_slot ? <p className="mt-2 border-l-2 border-primary pl-3">{slotText(quote.chosen_slot)}</p> : null}
       </div>
-      {quote.start_code ? (
-        <StartCode
-          quoteId={quote.id}
-          code={quote.start_code.code}
-          locked={quote.start_code.locked}
-          canRenew={quote.allowed_actions.includes("renew_start_code")}
-        />
-      ) : null}
       <ul className="divide-y divide-border border-y border-border">
         {version.lines.map((line) => (
           <li key={line.position} className="flex items-start justify-between gap-4 py-3">
@@ -182,14 +198,15 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   if (request === undefined) notFound();
   const withTechnician = request.assignment !== null;
   const started = request.status === "IN_PROGRESS" || request.status === "COMPLETED";
-  const [diagnosis, quote, intervention, conversation] = withTechnician
+  const [diagnosis, quote, intervention, conversation, startCode] = withTechnician
     ? await Promise.all([
         fetchRequestDiagnosis(token, id),
         fetchRequestQuote(token, id),
         started ? fetchRequestIntervention(token, id) : undefined,
         fetchConversation(token, requestMessagesPath(id)),
+        fetchRequestStartCode(token, id),
       ])
-    : [undefined, undefined, undefined, undefined];
+    : [undefined, undefined, undefined, undefined, undefined];
 
   const can = (action: string) => request.allowed_actions.includes(action);
   const currency = request.currency ?? "EUR";
@@ -241,7 +258,13 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           />
         </Section>
       ) : null}
-      {request.assignment ? <TechnicianBlock assignment={request.assignment} /> : null}
+      {request.assignment ? (
+        <TechnicianBlock
+          requestId={request.id}
+          assignment={request.assignment}
+          startCode={startCode === undefined ? undefined : startCode.start_code}
+        />
+      ) : null}
       {diagnosis ? <DiagnosisBlock diagnosis={diagnosis} /> : null}
       {quote ? <QuoteBlock quote={quote} /> : null}
       {conversation ? (

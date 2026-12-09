@@ -278,8 +278,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         assignmentsService.recordPosition(assignmentId, tech.id, near, at),
       );
 
-    const arrive = async (assignmentId: string) => {
-      const start = Date.now();
+    const arrive = async (assignmentId: string, start = Date.now()) => {
       await positionAt(assignmentId, minutesFrom(start, 0));
       const arrived = await positionAt(assignmentId, minutesFrom(start, 11));
       expect(arrived.arrival.status).toBe('CONFIRMED');
@@ -464,9 +463,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     };
 
     /** Demande affectée, arrivée validée, rapport et devis envoyés. */
-    async function quoted(name: string) {
+    async function quoted(name: string, arrivedFrom?: number) {
       const ids = await assignedRequest(name);
-      await arrive(ids.assignmentId);
+      await arrive(ids.assignmentId, arrivedFrom);
       await diagnose(ids.assignmentId).expect(201);
       const quote = (
         await http()
@@ -655,6 +654,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             'interventions',
             'intervention_photos',
             'quote_start_codes',
+            'assignment_start_codes',
           ]) {
             const rows = await runtime.query<{ count: string }>(
               `SELECT count(*) FROM app.${table}`,
@@ -755,7 +755,18 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .send({ slot_id: ids.quote.version.slots[0].id })
           .expect(200)
       ).body as Quoted;
-      expect(chosen.start_code?.code).toMatch(/^[0-9]{6}$/);
+      expect(chosen.start_code?.code).toMatch(/^[0-9]{4}$/);
+      // Même code sur la demande, pour le démarrage planifié
+      const onRequest = await http()
+        .get(`/v1/service-requests/${ids.requestId}/start-code`)
+        .set(client.auth)
+        .expect(200);
+      expect(onRequest.body).toMatchObject({
+        start_code: {
+          code: chosen.start_code!.code,
+          purpose: 'SCHEDULED_START',
+        },
+      });
       expect(chosen.allowed_actions).toContain('renew_start_code');
       const startCode = chosen.start_code!.code;
       // Jamais montré au technicien
@@ -772,7 +783,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .set(tech.auth)
           .send(body);
       expect(code(await start({}).expect(422))).toBe('start_code_required');
-      const wrong = startCode === '000000' ? '111111' : '000000';
+      expect(code(await start({ start_code: '123456' }).expect(422))).toBe(
+        'validation_error',
+      );
+      const wrong = startCode === '0000' ? '1111' : '0000';
       for (let i = 0; i < 4; i += 1)
         expect(code(await start({ start_code: wrong }).expect(422))).toBe(
           'start_code_invalid',
@@ -798,6 +812,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         await start({ start_code: renewed.start_code!.code }).expect(201)
       ).body as Intervention;
       expect(started.scheduled).toBe(true);
+      expect(started).toMatchObject({ start_method: 'CODE' });
       // Démarrée : le code n'est plus affiché ni renouvelable
       const after = (await clientQuote(ids.requestId)) as Quoted;
       expect(after.start_code).toBeNull();
@@ -815,6 +830,107 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).toBe(1);
       const reminders = await notifications(tech, 'intervention.reminder');
       expect(reminders).toHaveLength(2);
+    });
+
+    it('intervention planifiée : 10 minutes sur place suffisent, sans code', async () => {
+      // Arrivé il y a une heure : les positions suivantes restent dans l'ordre du temps
+      const ids = await quoted(
+        'Four planifié sur place',
+        Date.now() - 60 * 60_000,
+      );
+      await http()
+        .post(`/v1/quotes/${ids.quote.id}/schedule`)
+        .set(client.auth)
+        .expect(200);
+      await http()
+        .post(`/v1/quotes/${ids.quote.id}/choose-slot`)
+        .set(client.auth)
+        .send({ slot_id: ids.quote.version.slots[0].id })
+        .expect(200);
+      const start = () =>
+        http()
+          .post(`/v1/assignments/${ids.assignmentId}/intervention`)
+          .set(tech.auth)
+          .send({});
+      expect(code(await start().expect(422))).toBe('start_code_required');
+      type Mission = {
+        scheduled_start: { status: string; confirms_at: string | null } | null;
+        allowed_actions: string[];
+      };
+      const before = (
+        await http()
+          .get(`/v1/assignments/${ids.assignmentId}`)
+          .set(tech.auth)
+          .expect(200)
+      ).body as Mission;
+      expect(before.scheduled_start).toMatchObject({ status: 'NOT_ON_SITE' });
+      expect(before.allowed_actions).toContain('send_position');
+
+      // Présence commencée il y a 30 minutes : acquise, mais plus récente (le technicien a pu repartir)
+      const from = Date.now() - 30 * 60_000;
+      const checking = (await positionAt(
+        ids.assignmentId,
+        minutesFrom(from, 0),
+      )) as unknown as Mission;
+      expect(checking.scheduled_start).toMatchObject({ status: 'CHECKING' });
+      expect(code(await start().expect(422))).toBe('start_code_required');
+      const confirmed = (await positionAt(
+        ids.assignmentId,
+        minutesFrom(from, 10),
+      )) as unknown as Mission;
+      expect(confirmed.scheduled_start).toMatchObject({ status: 'CONFIRMED' });
+      // La position continue de partir : le démarrage sans code exige d'être encore sur place
+      expect(confirmed.allowed_actions).toContain('send_position');
+      expect(code(await start().expect(422))).toBe('start_code_required');
+      // Une position hors du rayon remet la présence à zéro
+      const left = (await requestContext.run({ userId: tech.id }, () =>
+        assignmentsService.recordPosition(
+          ids.assignmentId,
+          tech.id,
+          away,
+          minutesFrom(from, 11),
+        ),
+      )) as unknown as Mission;
+      expect(left.scheduled_start).toMatchObject({ status: 'NOT_ON_SITE' });
+      await positionAt(ids.assignmentId, minutesFrom(from, 12));
+      await positionAt(ids.assignmentId, minutesFrom(from, 22));
+      expect(code(await start().expect(422))).toBe('start_code_required');
+      // De nouveau 10 minutes sur place, et une position à l'instant : démarrage sans code
+      const back = (await positionAt(
+        ids.assignmentId,
+        new Date(),
+      )) as unknown as Mission;
+      expect(back.scheduled_start).toMatchObject({ status: 'CONFIRMED' });
+
+      const started = (await start().expect(201)).body as Intervention & {
+        start_method: string;
+      };
+      expect(started).toMatchObject({
+        scheduled: true,
+        start_method: 'PRESENCE',
+      });
+      // Démarrée : plus de présence comptée, plus de code à donner
+      const after = (
+        await http()
+          .get(`/v1/assignments/${ids.assignmentId}`)
+          .set(tech.auth)
+          .expect(200)
+      ).body as Mission;
+      expect(after.scheduled_start).toBeNull();
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${ids.assignmentId}/positions`)
+            .set(tech.auth)
+            .send(near)
+            .expect(409),
+        ),
+      ).toBe('already_arrived');
+      const view = await http()
+        .get(`/v1/service-requests/${ids.requestId}/start-code`)
+        .set(client.auth)
+        .expect(200);
+      expect(view.body).toEqual({ start_code: null });
     });
 
     it('clôture avec le seul rapport : devis refusé ; refusée avec un devis accepté', async () => {

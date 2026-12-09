@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Camera, ImageIcon, LoaderCircle, Plus, X } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
@@ -18,42 +18,105 @@ import {
   saveInterventionReport,
   startIntervention,
 } from "@/lib/technician/intervention-actions";
+import type { Assignment, ScheduledStart } from "@/lib/technician/offers";
+import { toast } from "@/components/ui/toaster";
+import { usePositionTracking } from "./position-tracking";
+import { START_CODE_HINT, START_CODE_PATTERN, StartCodeField, cleanStartCode } from "./start-code-field";
 
 // T13, intervention (F16) : démarrage, photos avant / après, compte rendu, fin ; ou clôture avec le seul rapport.
 // Tout se confirme en ligne (ADR 0013) : la fin prévient le client et déclenche le paiement. L'API décide.
 
-/** Démarrer : réparation immédiate sans code, créneau planifié avec le code à 6 chiffres du restaurateur. */
-export function StartIntervention({ assignmentId, needsCode }: { assignmentId: string; needsCode: boolean }) {
+const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+
+function presenceText(presence: ScheduledStart | null, requiredMinutes: number): string {
+  switch (presence?.status) {
+    case "CONFIRMED":
+      return "Présence sur place confirmée : vous pouvez démarrer sans code tant que vous restez sur place.";
+    case "CHECKING":
+      return presence.confirms_at
+        ? `Vous êtes sur place : démarrage sans code possible vers ${timeFormat.format(new Date(presence.confirms_at))} si vous y restez.`
+        : `Vous êtes sur place : démarrage sans code possible après ${requiredMinutes} min.`;
+    default:
+      return `Sans code, restez ${requiredMinutes} minutes sur place : gardez cette page ouverte, votre position part toutes les minutes.`;
+  }
+}
+
+/**
+ * Démarrer : réparation immédiate sans condition ; créneau planifié avec le code à 4 chiffres du client, ou après
+ * quelques minutes sur place (l'API compte la présence à partir des positions envoyées).
+ */
+export function StartIntervention({
+  assignmentId,
+  scheduled,
+  initialPresence,
+  canSendPosition,
+  requiredMinutes,
+}: {
+  assignmentId: string;
+  scheduled: boolean;
+  initialPresence: ScheduledStart | null;
+  canSendPosition: boolean;
+  requiredMinutes: number;
+}) {
   const { run, pending, offline, message, fields, busy } = useOnlineAction();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>();
+  const [presence, setPresence] = useState(initialPresence);
+  const lastStatus = useRef(initialPresence?.status);
+  const presenceConfirmed = presence?.status === "CONFIRMED";
+  const needsCode = scheduled && !presenceConfirmed;
+  // La position continue de partir après la présence acquise : l'API exige d'être encore sur place pour démarrer sans code
+  const { geolocation, geoError } = usePositionTracking(
+    assignmentId,
+    scheduled && canSendPosition,
+    useCallback((assignment: Assignment) => {
+      const next = assignment.scheduled_start;
+      if (next?.status === "CONFIRMED" && lastStatus.current !== "CONFIRMED")
+        toast({ title: "Présence confirmée", description: "Vous pouvez démarrer l'intervention sans code." });
+      lastStatus.current = next?.status;
+      setPresence(next);
+    }, []),
+  );
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const value = code.replace(/\s/g, "");
-    if (needsCode && !/^\d{6}$/.test(value)) {
-      setError("Saisissez les 6 chiffres donnés par le client.");
+    const value = cleanStartCode(code);
+    if ((needsCode || value) && !START_CODE_PATTERN.test(value)) {
+      setError(START_CODE_HINT);
       return;
     }
     setError(undefined);
-    run(() => startIntervention(assignmentId, needsCode ? value : undefined), "Intervention démarrée");
+    run(() => startIntervention(assignmentId, scheduled && value ? value : undefined), "Intervention démarrée");
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      {needsCode ? (
-        <TextField
-          label="Code de démarrage"
+      {scheduled ? (
+        <StartCodeField
+          label={needsCode ? "Code de démarrage" : "Code de démarrage (facultatif)"}
           description="Demandez-le au client : il le voit dans le suivi de sa demande."
           value={code}
           onChange={setCode}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={7}
-          inputClassName="max-w-40 text-lg tracking-widest tabular-nums"
           errorMessage={error ?? fields.start_code}
         />
+      ) : null}
+      {scheduled ? (
+        <div className="flex flex-col gap-2" aria-live="polite">
+          <p className={presenceConfirmed ? "font-medium" : "text-sm text-muted-foreground"}>
+            {presenceText(presence, requiredMinutes)}
+          </p>
+          {!geolocation ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              Votre téléphone ne donne pas sa position : saisissez le code donné par le client.
+            </p>
+          ) : null}
+          {geoError ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {geoError}
+            </p>
+          ) : null}
+        </div>
       ) : null}
       <ActionNotes offline={offline} what="démarrer" message={message} />
       <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={busy} isPending={pending}>

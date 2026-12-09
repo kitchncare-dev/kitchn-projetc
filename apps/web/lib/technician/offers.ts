@@ -130,8 +130,21 @@ export type Arrival = {
   confirms_at: string | null;
   arrived_at: string | null;
   confirmed_at: string | null;
+  /** Arrivée validée par la présence sur place ou par le code du client */
+  method: "PRESENCE" | "CODE" | null;
   last_distance_m: number | null;
 };
+
+/** Intervention planifiée pas encore démarrée : 10 minutes sur place permettent de démarrer sans code. */
+export type ScheduledStart = {
+  status: "NOT_ON_SITE" | "CHECKING" | "CONFIRMED";
+  on_site_since: string | null;
+  confirms_at: string | null;
+  confirmed_at: string | null;
+};
+
+/** Code de démarrage donné par le client : 4 chiffres. */
+export const START_CODE_LENGTH = 4;
 
 export type Assignment = {
   id: string;
@@ -139,6 +152,7 @@ export type Assignment = {
   assigned_at: string;
   travel_started_at: string | null;
   arrival: Arrival;
+  scheduled_start: ScheduledStart | null;
   service_request: {
     id: string;
     status: string;

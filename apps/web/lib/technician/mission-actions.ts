@@ -47,6 +47,11 @@ export async function sendPosition(
   return post<Assignment>(`${base(assignmentId)}/positions`, position);
 }
 
+/** Arrivée validée par le code à 4 chiffres du client, sans attendre les 10 minutes sur place. */
+export async function arriveWithCode(assignmentId: string, code: string) {
+  return post<Assignment>(`${base(assignmentId)}/arrival-code`, { code });
+}
+
 export async function submitDiagnosis(assignmentId: string, input: { cause_identified: boolean; findings: string }) {
   return post<unknown>(`${base(assignmentId)}/diagnosis`, input);
 }

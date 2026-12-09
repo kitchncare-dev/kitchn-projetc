@@ -6,6 +6,7 @@ import { ApiException } from '../../core/errors/api-exceptions.js';
 import type {
   Assignment,
   DispatchSetting,
+  StartCheckMethod,
 } from '../../generated/prisma/client.js';
 import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -28,6 +29,7 @@ import type {
   AssignmentListDto,
   PositionDto,
 } from './dto/assignment.dto.js';
+import { StartCodesService } from './start-codes.service.js';
 
 export const ASSIGNMENT_UPDATE = 'assignment.update';
 
@@ -50,6 +52,12 @@ const ON_THE_WAY_STATUSES = ['ASSIGNED'];
  * (affectation, positions, statut de la demande) se font dans le contexte « dispatch » (ADR 0011) ; la demande
  * est lue sous l'identité du technicien (RLS : affectation active de son organisation).
  */
+/**
+ * Démarrage planifié sans code : la dernière position doit dater de moins de 2 minutes (deux envois de la page de
+ * la mission, une position par minute) et être dans le rayon.
+ */
+export const START_PRESENCE_FRESH_MS = 2 * 60_000;
+
 @Injectable()
 export class AssignmentsService {
   private readonly logger = new Logger(AssignmentsService.name);
@@ -60,6 +68,7 @@ export class AssignmentsService {
     private readonly settings: DispatchSettingsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly startCodes: StartCodesService,
   ) {}
 
   /** Affectations actives du technicien connecté, les plus récentes d'abord. */
@@ -109,7 +118,7 @@ export class AssignmentsService {
       throw conflict('Cette affectation est terminée', 'assignment_ended');
     if (!assignment.arrivalConfirmedAt)
       throw conflict(
-        'L’arrivée sur place doit d’abord être validée (géolocalisation)',
+        'L’arrivée sur place doit d’abord être validée (10 minutes sur place ou code du restaurateur)',
         'arrival_not_confirmed',
       );
     const [request] = await this.requests.findAssigned([
@@ -187,15 +196,21 @@ export class AssignmentsService {
   ): Promise<AssignmentDto> {
     const assignment = await this.ownActive(id, userId);
     const request = await this.requestFor(assignment);
-    if (
-      assignment.arrivalConfirmedAt ||
-      !ON_THE_WAY_STATUSES.includes(request.status)
-    )
+    if (assignment.arrivalConfirmedAt) {
+      // Intervention planifiée (F16) : la présence sur place remplace le code pour démarrer
+      if (!(await this.awaitingScheduledStart([id])).has(id))
+        throw conflict(
+          'L’arrivée sur place est déjà validée',
+          'already_arrived',
+        );
+      return this.recordStartPresence(assignment, request, userId, input, now);
+    }
+    if (!ON_THE_WAY_STATUSES.includes(request.status))
       throw conflict('L’arrivée sur place est déjà validée', 'already_arrived');
     const target = placeOf(request.establishmentSnapshot).location;
     if (!target)
       throw conflict(
-        'L’adresse de l’établissement n’a pas pu être localisée : l’arrivée ne peut pas être vérifiée',
+        'L’adresse de l’établissement n’a pas pu être localisée : saisissez le code donné par le restaurateur',
         'establishment_not_located',
       );
     const rule = await this.settings.current();
@@ -243,59 +258,253 @@ export class AssignmentsService {
             });
             return false;
           }
-          await tx.assignment.update({
-            where: { id },
-            data: {
-              onSiteSince: step.onSiteSince,
-              arrivedAt: step.onSiteSince,
-              arrivalConfirmedAt: now,
-              arrivalDistanceM: distanceM,
-              arrivalAccuracyM: input.accuracy_m ?? null,
-            },
+          await this.confirmArrival(tx, current, request, userId, {
+            method: 'PRESENCE',
+            arrivedAt: step.onSiteSince ?? now,
+            now,
+            distanceM,
+            accuracyM: input.accuracy_m ?? null,
+            audit: { radius_m: radius.radiusM, minutes: radius.minutes },
           });
-          if (!(await this.requests.markInProgress(tx, request, userId)))
-            throw conflict(
-              'La demande n’est plus en attente du technicien',
-              'request_not_assigned',
-            );
-          await this.audit.record(
-            {
-              action: AuditAction.AssignmentArrived,
-              resourceType: AuditResource.Assignment,
-              resourceId: id,
-              organizationId: current.organizationId,
-              actorUserId: userId,
-              after: {
-                service_request_id: current.serviceRequestId,
-                arrived_at: step.onSiteSince?.toISOString() ?? null,
-                confirmed_at: now.toISOString(),
-                distance_m: distanceM,
-                accuracy_m: input.accuracy_m ?? null,
-                radius_m: radius.radiusM,
-                minutes: radius.minutes,
-              },
-            },
-            tx,
-          );
           return true;
         }),
     );
 
-    if (confirmed) {
-      const technician = await this.technicianName(userId);
-      await this.notifyClient(request, {
-        type: 'service_request.technician_arrived',
-        title: 'Le technicien est arrivé',
-        body: `${technician} est arrivé dans votre établissement pour « ${equipmentOf(request.equipmentSnapshot).displayName} ». Il va vous transmettre son diagnostic.`,
-        link: `/demandes/${request.id}`,
-        data: { service_request_id: request.id, assignment_id: id },
-        dedupeKey: `service_request.technician_arrived:${id}`,
-      });
-    }
+    if (confirmed) await this.notifyArrival(request, id, userId);
     return this.get(id, userId);
   }
 
+  /**
+   * Arrivée validée par le code du restaurateur, sans attendre les 10 minutes de présence (ni la géolocalisation,
+   * utile quand l'adresse n'a pas pu être localisée). Mêmes effets que l'arrivée par la présence.
+   */
+  async arriveWithCode(
+    id: string,
+    userId: string,
+    code: string,
+    now = new Date(),
+  ): Promise<AssignmentDto> {
+    const assignment = await this.ownActive(id, userId);
+    const request = await this.requestFor(assignment);
+    if (
+      assignment.arrivalConfirmedAt ||
+      !ON_THE_WAY_STATUSES.includes(request.status)
+    )
+      throw conflict('L’arrivée sur place est déjà validée', 'already_arrived');
+    await this.startCodes.verify(id, code);
+    await asDispatchSystem(
+      async () =>
+        await this.prisma.client.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM app.assignments WHERE id = ${id}::uuid FOR UPDATE`;
+          const current = await tx.assignment.findUniqueOrThrow({
+            where: { id },
+          });
+          if (current.status !== 'ACTIVE' || current.arrivalConfirmedAt)
+            throw conflict(
+              'L’arrivée sur place est déjà validée',
+              'already_arrived',
+            );
+          await this.confirmArrival(tx, current, request, userId, {
+            method: 'CODE',
+            arrivedAt: now,
+            now,
+            distanceM: null,
+            accuracyM: null,
+            audit: {},
+          });
+        }),
+    );
+    await this.notifyArrival(request, id, userId);
+    return this.get(id, userId);
+  }
+
+  /**
+   * Affectations (parmi ids) dont le devis est planifié et l'intervention pas encore démarrée : la présence de
+   * 10 minutes sur place ou le code du restaurateur permet alors de démarrer (F16).
+   */
+  async awaitingScheduledStart(ids: string[]): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows = await this.prisma.client.assignment.findMany({
+      where: {
+        id: { in: ids },
+        status: 'ACTIVE',
+        arrivalConfirmedAt: { not: null },
+        quote: { is: { status: 'SCHEDULED' } },
+        intervention: { is: null },
+      },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
+  }
+
+  /** Démarrage d'une intervention planifiée : présence suffisante sur place, ou code du restaurateur. */
+  async verifyScheduledStart(
+    assignment: Assignment,
+    code: string | undefined,
+    now = new Date(),
+  ): Promise<StartCheckMethod> {
+    if (code) {
+      await this.startCodes.verify(assignment.id, code);
+      return 'CODE';
+    }
+    // Présence acquise ET toujours sur place : la dernière position est récente et dans le rayon
+    if (assignment.startPresenceConfirmedAt) {
+      // Positions lisibles dans le seul contexte système de la diffusion (RLS)
+      const last = await asDispatchSystem(
+        async () =>
+          await this.prisma.client.assignmentPosition.findFirst({
+            where: { assignmentId: assignment.id, createdAt: { lte: now } },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true, withinRadius: true },
+          }),
+      );
+      if (
+        last?.withinRadius &&
+        last.createdAt.getTime() >= now.getTime() - START_PRESENCE_FRESH_MS
+      )
+        return 'PRESENCE';
+    }
+    throw new ApiException(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'Intervention planifiée : saisissez le code donné par le restaurateur, ou restez sur place, page de la mission ouverte, le temps demandé',
+      'start_code_required',
+    );
+  }
+
   // ------------------------------------------------------------------ interne
+
+  /** Arrivée acquise (présence ou code) : demande « en cours », déplacement dû (R01), journal d'audit. */
+  private async confirmArrival(
+    tx: Tx,
+    current: Assignment,
+    request: AssignedRequestRow,
+    userId: string,
+    arrival: {
+      method: 'PRESENCE' | 'CODE';
+      arrivedAt: Date;
+      now: Date;
+      distanceM: number | null;
+      accuracyM: number | null;
+      audit: Record<string, number>;
+    },
+  ): Promise<void> {
+    await tx.assignment.update({
+      where: { id: current.id },
+      data: {
+        ...(arrival.method === 'PRESENCE'
+          ? { onSiteSince: arrival.arrivedAt }
+          : {}),
+        arrivedAt: arrival.arrivedAt,
+        arrivalConfirmedAt: arrival.now,
+        arrivalDistanceM: arrival.distanceM,
+        arrivalAccuracyM: arrival.accuracyM,
+        arrivalMethod: arrival.method,
+      },
+    });
+    if (!(await this.requests.markInProgress(tx, request, userId)))
+      throw conflict(
+        'La demande n’est plus en attente du technicien',
+        'request_not_assigned',
+      );
+    await this.audit.record(
+      {
+        action: AuditAction.AssignmentArrived,
+        resourceType: AuditResource.Assignment,
+        resourceId: current.id,
+        organizationId: current.organizationId,
+        actorUserId: userId,
+        after: {
+          service_request_id: current.serviceRequestId,
+          method: arrival.method,
+          arrived_at: arrival.arrivedAt.toISOString(),
+          confirmed_at: arrival.now.toISOString(),
+          distance_m: arrival.distanceM,
+          accuracy_m: arrival.accuracyM,
+          ...arrival.audit,
+        },
+      },
+      tx,
+    );
+  }
+
+  private async notifyArrival(
+    request: AssignedRequestRow,
+    id: string,
+    userId: string,
+  ): Promise<void> {
+    const technician = await this.technicianName(userId);
+    await this.notifyClient(request, {
+      type: 'service_request.technician_arrived',
+      title: 'Le technicien est arrivé',
+      body: `${technician} est arrivé dans votre établissement pour « ${equipmentOf(request.equipmentSnapshot).displayName} ». Il va vous transmettre son diagnostic.`,
+      link: `/demandes/${request.id}`,
+      data: { service_request_id: request.id, assignment_id: id },
+      dedupeKey: `service_request.technician_arrived:${id}`,
+    });
+  }
+
+  /**
+   * Position reçue avant le démarrage d'une intervention planifiée : même règle que l'arrivée (rayon et durée de
+   * présence), comptée à part ; la présence acquise permet de démarrer sans code tant que le technicien reste sur
+   * place (positions récentes dans le rayon) ; une position hors du rayon la remet à zéro.
+   */
+  private async recordStartPresence(
+    assignment: Assignment,
+    request: AssignedRequestRow,
+    userId: string,
+    input: PositionDto,
+    now: Date,
+  ): Promise<AssignmentDto> {
+    const id = assignment.id;
+    const target = placeOf(request.establishmentSnapshot).location;
+    if (!target)
+      throw conflict(
+        'L’adresse de l’établissement n’a pas pu être localisée : saisissez le code donné par le restaurateur',
+        'establishment_not_located',
+      );
+    const rule = await this.settings.current();
+    const distanceM = distanceMeters(input, target);
+    await asDispatchSystem(
+      async () =>
+        await this.prisma.client.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM app.assignments WHERE id = ${id}::uuid FOR UPDATE`;
+          const current = await tx.assignment.findUniqueOrThrow({
+            where: { id },
+          });
+          if (current.status !== 'ACTIVE') return;
+          const step = nextArrivalStep(
+            current.startOnSiteSince,
+            distanceM,
+            { radiusM: rule.arrivalRadiusM, minutes: rule.arrivalMinutes },
+            now,
+          );
+          await tx.assignmentPosition.create({
+            data: {
+              organizationId: current.organizationId,
+              assignmentId: id,
+              technicianOrganizationId: current.technicianOrganizationId,
+              latitude: input.latitude,
+              longitude: input.longitude,
+              accuracyM: input.accuracy_m ?? null,
+              distanceM,
+              withinRadius: step.onSiteSince !== null,
+              createdAt: now,
+            },
+          });
+          await tx.assignment.update({
+            where: { id },
+            data: {
+              startOnSiteSince: step.onSiteSince,
+              // Une position hors du rayon remet la présence à zéro, même acquise
+              startPresenceConfirmedAt: step.confirmed
+                ? (current.startPresenceConfirmedAt ?? now)
+                : null,
+            },
+          });
+        }),
+    );
+    return this.get(id, userId);
+  }
 
   private async ownActive(id: string, userId: string): Promise<Assignment> {
     const assignment = await this.find(id);
@@ -320,7 +529,7 @@ export class AssignmentsService {
     userId: string,
   ): Promise<AssignmentDto[]> {
     if (!assignments.length) return [];
-    const [requests, rule, lastPositions] = await Promise.all([
+    const [requests, rule, lastPositions, scheduled] = await Promise.all([
       this.requests.findAssigned(
         assignments
           .filter((a) => a.status === 'ACTIVE')
@@ -328,6 +537,9 @@ export class AssignmentsService {
       ),
       this.settings.current(),
       this.lastDistances(assignments.map((a) => a.id)),
+      this.awaitingScheduledStart(
+        assignments.filter((a) => a.status === 'ACTIVE').map((a) => a.id),
+      ),
     ]);
     const byId = new Map(requests.map((row) => [row.id, row]));
     return assignments.flatMap((assignment) => {
@@ -340,6 +552,7 @@ export class AssignmentsService {
               rule,
               lastPositions.get(assignment.id) ?? null,
               userId,
+              scheduled.has(assignment.id),
             ),
           ]
         : [];
@@ -393,6 +606,7 @@ function toAssignmentDto(
   rule: DispatchSetting,
   lastDistanceM: number | null,
   userId: string,
+  awaitingScheduledStart: boolean,
 ): AssignmentDto {
   const place = (request.establishmentSnapshot ?? {}) as Record<
     string,
@@ -406,7 +620,14 @@ function toAssignmentDto(
   if (mine && onTheWay && !assignment.travelStartedAt)
     actions.push('start_travel');
   if (mine && onTheWay && !assignment.arrivalConfirmedAt)
-    actions.push('send_position');
+    actions.push('send_position', 'enter_start_code');
+  const startPending = mine && awaitingScheduledStart;
+  // La position continue de partir après la présence acquise : le démarrage sans code exige d'être encore sur place
+  if (startPending) actions.push('send_position');
+  const confirmsAt = (since: Date | null, confirmed: Date | null) =>
+    since && !confirmed
+      ? new Date(since.getTime() + rule.arrivalMinutes * 60_000).toISOString()
+      : null;
   return {
     id: assignment.id,
     status: assignment.status,
@@ -421,16 +642,30 @@ function toAssignmentDto(
       radius_m: rule.arrivalRadiusM,
       required_minutes: rule.arrivalMinutes,
       on_site_since: assignment.onSiteSince?.toISOString() ?? null,
-      confirms_at:
-        assignment.onSiteSince && !assignment.arrivalConfirmedAt
-          ? new Date(
-              assignment.onSiteSince.getTime() + rule.arrivalMinutes * 60_000,
-            ).toISOString()
-          : null,
+      confirms_at: confirmsAt(
+        assignment.onSiteSince,
+        assignment.arrivalConfirmedAt,
+      ),
       arrived_at: assignment.arrivedAt?.toISOString() ?? null,
       confirmed_at: assignment.arrivalConfirmedAt?.toISOString() ?? null,
+      method: assignment.arrivalMethod,
       last_distance_m: lastDistanceM,
     },
+    scheduled_start: awaitingScheduledStart
+      ? {
+          status: arrivalState(
+            assignment.startOnSiteSince,
+            assignment.startPresenceConfirmedAt,
+          ),
+          on_site_since: assignment.startOnSiteSince?.toISOString() ?? null,
+          confirms_at: confirmsAt(
+            assignment.startOnSiteSince,
+            assignment.startPresenceConfirmedAt,
+          ),
+          confirmed_at:
+            assignment.startPresenceConfirmedAt?.toISOString() ?? null,
+        }
+      : null,
     service_request: {
       id: request.id,
       status: request.status,

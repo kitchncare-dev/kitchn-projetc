@@ -66,7 +66,7 @@ export async function reopenQuote(quoteId: string) {
   return post(`${quote(quoteId)}/reopen`);
 }
 
-/** Intervention planifiée : nouveau code de démarrage (l'ancien ne sert plus, un code bloqué est débloqué). */
-export async function renewStartCode(quoteId: string) {
-  return post(`${quote(quoteId)}/renew-start-code`);
+/** Nouveau code de démarrage de la demande (l'ancien ne sert plus, un code bloqué est débloqué). */
+export async function renewStartCode(requestId: string) {
+  return post(`${request(requestId)}/start-code/renew`);
 }

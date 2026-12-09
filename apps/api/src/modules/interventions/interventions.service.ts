@@ -138,7 +138,8 @@ export class InterventionsService {
   // ------------------------------------------------------------------ technicien
 
   /**
-   * Démarre l'intervention : devis accepté (immédiat) ou planifié (code du restaurateur, vérifié sans être lu).
+   * Démarre l'intervention : devis accepté (immédiat, technicien déjà sur place) ou planifié (10 minutes de
+   * présence sur place, ou code du restaurateur vérifié sans être lu).
    * Le prix est celui de la version du devis en vigueur ; les pièces prévues au devis préremplissent le compte rendu.
    */
   async start(
@@ -170,7 +171,10 @@ export class InterventionsService {
         'quote_not_accepted',
       );
     const scheduled = quote.status === 'SCHEDULED';
-    if (scheduled) await this.checkCode(quote.id, startCode);
+    // Planifiée : 10 minutes de présence sur place, ou code du restaurateur ; immédiate : déjà sur place
+    const startMethod = scheduled
+      ? await this.assignments.verifyScheduledStart(assignment, startCode)
+      : 'IMMEDIATE';
 
     const row = await this.prisma.client.$transaction(async (tx) => {
       const created = await tx.intervention.create({
@@ -183,6 +187,7 @@ export class InterventionsService {
           quoteId: quote.id,
           quoteVersion: quote.version,
           scheduled,
+          startMethod,
           replacedParts: quote.parts.map((part) => ({
             label: part.label,
             reference: null,
@@ -203,6 +208,7 @@ export class InterventionsService {
             quote_id: quote.id,
             quote_version: quote.version,
             scheduled,
+            start_method: startMethod,
           },
         },
         tx,
@@ -549,30 +555,6 @@ export class InterventionsService {
       );
   }
 
-  private async checkCode(quoteId: string, code: string | undefined) {
-    if (!code)
-      throw invalid(
-        'Intervention planifiée : saisissez le code donné par le restaurateur',
-        'start_code_required',
-      );
-    const result = await this.quotes.checkStartCode(quoteId, code);
-    if (result === 'ok') return;
-    if (result === 'locked')
-      throw conflict(
-        'Code bloqué après 5 erreurs : demandez un nouveau code au restaurateur',
-        'start_code_locked',
-      );
-    if (result === 'invalid')
-      throw invalid(
-        'Code incorrect : vérifiez-le auprès du restaurateur',
-        'start_code_invalid',
-      );
-    throw conflict(
-      'Aucun code de démarrage pour ce devis',
-      'start_code_missing',
-    );
-  }
-
   /** Intervention démarrée de l'affectation, dont l'utilisateur est le technicien. */
   private async ownStarted(assignmentId: string, userId: string) {
     const assignment = await this.assignments.find(assignmentId);
@@ -622,6 +604,7 @@ function toDto(row: InterventionRow, isTechnician: boolean): InterventionDto {
     quote_id: row.quoteId,
     quote_version: row.quoteVersion,
     scheduled: row.scheduled,
+    start_method: row.startMethod,
     status: row.status,
     started_at: row.startedAt.toISOString(),
     completed_at: row.completedAt?.toISOString() ?? null,

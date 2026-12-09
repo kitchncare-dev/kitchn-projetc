@@ -207,7 +207,10 @@ Règles de mise à jour :
 | F14 | GET | `/v1/assignments/{id}` | Détail d'une affectation : adresse, contact, équipement, pièces jointes, arrivée | assignment.read | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe de la demande affectée | assignment.read | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part vers l'établissement (restaurateur prévenu) | assignment.update | OK | Yes |
-| F14 | POST | `/v1/assignments/{id}/positions` | Position du technicien : arrivée acquise après 10 min à 200 m au plus (R05), demande « en cours » | assignment.update | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/positions` | Position du technicien : arrivée acquise après 10 min à 200 m au plus (R05), demande « en cours » ; après l'arrivée, présence avant un démarrage planifié (F16) | assignment.update | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/arrival-code` | Arrivée confirmée tout de suite par le code à 4 chiffres du restaurateur (usage unique, 5 erreurs bloquent, audité) | assignment.update | OK | Yes |
+| F14 | GET | `/v1/service-requests/{id}/start-code` | Code de démarrage à donner au technicien (restaurateur seul ; `null` quand il ne sert plus) | request.read | OK | Yes |
+| F14 | POST | `/v1/service-requests/{id}/start-code/renew` | Nouveau code (erreurs remises à zéro, blocage levé) | request.read | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste (conséquences à définir) | assignment.update | TODO | TODO |
 | F14 | GET | `/v1/me/events` | Flux temps réel (SSE puis Socket.IO) des changements de statut | connecté | TODO | TODO |
 | **F15 Diagnostic et devis** | | | | | | |
@@ -229,7 +232,7 @@ Règles de mise à jour :
 | F15 | PUT | `/v1/admin/quote-settings` | Nouveaux délais (nouvelle version, auditée) | admin:quote.manage | OK | Yes |
 | **F16 Intervention et clôture** | | | | | | |
 | F16 | GET | `/v1/assignments/{id}/intervention` | Intervention du technicien affecté : compte rendu, pièces, photos | assignment.read | OK | Yes |
-| F16 | POST | `/v1/assignments/{id}/intervention` | Démarrer : devis accepté (sans code) ou planifié (code à 6 chiffres du restaurateur, 5 erreurs bloquent, audité) | intervention.update | OK | Yes |
+| F16 | POST | `/v1/assignments/{id}/intervention` | Démarrer : devis accepté (sans code) ou planifié (code à 4 chiffres du restaurateur ou 10 min de présence sur place ; 5 erreurs bloquent ; méthode auditée) | intervention.update | OK | Yes |
 | F16 | PUT | `/v1/assignments/{id}/intervention/report` | Compte rendu : travaux faits, remise en service, remarque, pièces remplacées (jusqu'à la fin) | intervention.update | OK | Yes |
 | F16 | POST | `/v1/assignments/{id}/intervention/photos` | Ajouter une photo avant / après (image, 10 Mo, 20 au plus, `Idempotency-Key`) | intervention.update | OK | Yes |
 | F16 | POST | `/v1/assignments/{id}/intervention/photos/{photoId}/remove` | Retirer une photo avant la fin | intervention.update | OK | Yes |
@@ -238,7 +241,7 @@ Règles de mise à jour :
 | F16 | POST | `/v1/assignments/{id}/close` | Clôturer avec le seul rapport : sans devis, ou devis refusé ou expiré (`Idempotency-Key`, audité) | intervention.update | OK | Yes |
 | F16 | GET | `/v1/service-requests/{id}/intervention` | Intervention de la demande (restaurateur) | intervention.read | OK | Yes |
 | F16 | GET | `/v1/service-requests/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo (restaurateur) | intervention.read | OK | Yes |
-| F16 | POST | `/v1/quotes/{id}/renew-start-code` | Nouveau code de démarrage d'une intervention planifiée | quote.approve | OK | Yes |
+| F16 | POST | `/v1/quotes/{id}/renew-start-code` | Nouveau code de démarrage d'une intervention planifiée (compatibilité ; voir `…/start-code/renew`) | quote.approve | OK | Yes |
 | F16 | GET | `/v1/me/interventions` | Historique des interventions (technicien) | connecté | TODO | TODO |
 | **F17 Paiement initial** | | | | | | |
 | F17 | POST | `/v1/service-requests/{id}/payments` | Créer un paiement (déplacement ou devis, `Idempotency-Key`) | payment.create | TODO | TODO |
