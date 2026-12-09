@@ -15,7 +15,7 @@ Décisions du propriétaire (2026-12-09) :
 - **Contenu** : texte de 2 000 caractères au plus, une photo (image JPEG, PNG, WebP ou HEIC, 10 Mo au plus, ADR 0008), ou les deux. Message vide refusé (`422 message_empty`).
 - **Jamais modifié ni supprimé** : ni par l'API (aucune route), ni en base (`app_runtime` n'a que `SELECT, INSERT`).
 
-Choix techniques provisoires (à confirmer par le propriétaire) :
+Choix techniques provisoires (à confirmer par le propriétaire, `regles-a-valider.md`, R23) :
 - 50 photos au plus par conversation (`409 too_many_photos`) ; 300 messages les plus récents renvoyés (`total` donne le nombre réel).
 - **Notification** au côté qui n'a pas écrit, dans le centre (F12, type `message.created`, sans e-mail) : au créateur de la demande pour un message du technicien, au technicien affecté pour un message du client. **Une seule notification par conversation et par destinataire toutes les 10 minutes** (clé de dédoublonnage), pour ne pas inonder le centre pendant un échange.
 - Pas de temps réel : la page relit la conversation **toutes les 5 secondes** tant qu'elle est visible et la conversation ouverte. Écart à l'ADR 0003 (Socket.IO prévu, pas encore en place : son câblage touche l'infrastructure, réservée aux humains) ; la relecture pourra être remplacée par un événement Socket.IO sans changer l'API.
@@ -37,8 +37,8 @@ Table `service_request_messages` et fonction `app.message_file_ids()` (`../archi
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| R03, bloc « Messages » (sous « Technicien ») | `/demandes/{id}#conversation` | oui : squelette de la page, « Aucun message pour l'instant », « Nouveaux messages indisponibles » avec Réessayer, message affiché à l'envoi |
-| T13, bloc « Messages » (sous « Lieu et contact ») ; mission terminée : messages en lecture seule sous le compte rendu | `/technicien/affectations/{id}#conversation` | oui, idem |
+| R03, bloc « Messages » (après le devis, avant le résumé) | `/demandes/{id}#conversation` | oui : squelette de la page, « Aucun message pour l'instant », « Messages indisponibles pour le moment » (première lecture) et « Nouveaux messages indisponibles » (relecture) avec Réessayer, message affiché à l'envoi |
+| T13, bloc « Messages » (en fin de page, après les blocs du déroulé) ; mission terminée : messages en lecture seule sous le compte rendu | `/technicien/affectations/{id}#conversation` | oui, idem |
 
 Composant commun `apps/web/components/messages/conversation.tsx`. L'envoi se confirme en ligne (il prévient l'autre côté, ADR 0013) : le message apparaît aussitôt, « Envoi… », puis « Non envoyé » avec Réessayer (même clé `Idempotency-Key`) ou Supprimer. Hors ligne : « Envoyer » inactif. Photos : miniature ouverte dans un nouvel onglet, servie par `/bff/…/messages/{messageId}` (renvoi vers le lien temporaire).
 

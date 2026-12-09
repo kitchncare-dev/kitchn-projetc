@@ -5,7 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { ChevronLeft, Paperclip } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
-import { Conversation } from "@/components/messages/conversation";
+import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -242,6 +242,8 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
       {request.assignment ? <TechnicianBlock assignment={request.assignment} /> : null}
+      {diagnosis ? <DiagnosisBlock diagnosis={diagnosis} /> : null}
+      {quote ? <QuoteBlock quote={quote} /> : null}
       {conversation ? (
         <Conversation
           initial={conversation}
@@ -250,9 +252,9 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
           send={sendRequestMessage.bind(null, request.id)}
         />
+      ) : withTechnician && conversation === undefined ? (
+        <ConversationUnavailable />
       ) : null}
-      {diagnosis ? <DiagnosisBlock diagnosis={diagnosis} /> : null}
-      {quote ? <QuoteBlock quote={quote} /> : null}
 
       <Section id="request-title" title="Demande">
         <p className="whitespace-pre-line">{request.description}</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Camera, MessageSquare, RotateCcw, X } from "lucide-react";
 import { cn } from "cn";
@@ -177,6 +178,23 @@ export function Conversation({ initial, viewerSide, counterpart, href, send }: C
             La conversation s&apos;ouvre quand un technicien accepte la demande.
           </p>
         ) : null}
+      </Panel>
+    </div>
+  );
+}
+
+/** Première lecture impossible (API injoignable) : le bloc reste visible, avec un moyen de réessayer. */
+export function ConversationUnavailable() {
+  const router = useRouter();
+  return (
+    <div id="conversation" className="scroll-mt-20">
+      <Panel id="conversation-title" title="Messages">
+        <p role="status" className="text-sm text-muted-foreground">
+          Messages indisponibles pour le moment.
+        </p>
+        <Button variant="outline" size="touch" className="self-start" onPress={() => router.refresh()}>
+          Réessayer
+        </Button>
       </Panel>
     </div>
   );

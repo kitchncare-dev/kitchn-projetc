@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ChevronLeft, Paperclip, Phone } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
-import { Conversation } from "@/components/messages/conversation";
+import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
@@ -199,10 +199,6 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         ) : null}
       </Panel>
 
-      {conversation ? (
-        <MissionConversation assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
-      ) : null}
-
       <Panel id="travel-title" title="Trajet et arrivée">
         <TravelTracker
           assignmentId={assignment.id}
@@ -304,6 +300,12 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           </p>
           <CloseWithReport assignmentId={assignment.id} />
         </Panel>
+      ) : null}
+
+      {conversation ? (
+        <MissionConversation assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
+      ) : conversation === undefined ? (
+        <ConversationUnavailable />
       ) : null}
     </div>
   );
