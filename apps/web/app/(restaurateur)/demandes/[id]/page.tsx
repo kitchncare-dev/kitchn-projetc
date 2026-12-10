@@ -22,6 +22,7 @@ import {
   fetchRequest,
   fetchRequestDiagnosis,
   fetchRequestIntervention,
+  fetchFinalPrice,
   fetchRequestQuote,
   fetchRequestStartCode,
   fetchStatusHistory,
@@ -237,6 +238,8 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   if (request === undefined) notFound();
   const withTechnician = request.assignment !== null;
   const started = request.status === "IN_PROGRESS" || request.status === "COMPLETED";
+  // Demande clôturée : le prix final (devis réalisé + déplacement) remplace le déplacement en tête de page
+  const finalPrice = request.status === "COMPLETED" ? await fetchFinalPrice(token, id) : undefined;
   const [diagnosis, quote, intervention, conversation, startCode] = withTechnician
     ? await Promise.all([
         fetchRequestDiagnosis(token, id),
@@ -296,7 +299,21 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
             <dt className="sr-only">{request.submitted_at ? "Envoyée le" : "Créée le"}</dt>
             <dd className="text-muted-foreground">{at(request.submitted_at ?? request.created_at)}</dd>
           </div>
-          {request.travel_fee_cents !== null ? (
+          {finalPrice ? (
+            <div className="mt-1">
+              <dt className="text-muted-foreground">Prix final</dt>
+              <dd>
+                <span className="block font-heading text-2xl font-semibold tabular-nums">
+                  {formatCents(finalPrice.total_cents, finalPrice.currency)}
+                </span>
+                <span className="block text-sm text-muted-foreground tabular-nums">
+                  {finalPrice.quote_total_cents !== null
+                    ? `Réparation ${formatCents(finalPrice.quote_total_cents, finalPrice.currency)} TTC + déplacement ${formatCents(finalPrice.travel_fee_cents, finalPrice.currency)}`
+                    : "Déplacement seul : aucune réparation réalisée"}
+                </span>
+              </dd>
+            </div>
+          ) : request.travel_fee_cents !== null ? (
             <div className="mt-1 flex items-baseline gap-2">
               <dt className="text-muted-foreground">Déplacement</dt>
               <dd className="font-heading text-2xl font-semibold tabular-nums">{formatCents(request.travel_fee_cents, currency)}</dd>

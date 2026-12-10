@@ -81,6 +81,14 @@ export class OfferDto {
   @ApiProperty({ format: 'date-time' }) offered_at!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   responded_at!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description:
+      'Proposition acceptée : affectation (fiche de mission, en cours ou terminée) ; null sinon',
+  })
+  assignment_id!: string | null;
   @ApiProperty({ type: [String], example: ['accept', 'decline'] })
   allowed_actions!: string[];
 }

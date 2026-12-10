@@ -60,6 +60,7 @@ function toOfferDto(
   offer: OfferRow,
   request: RequestRow,
   round: RoundRow,
+  assignmentId: string | null = null,
 ): OfferDto {
   const accepted = offer.status === 'ACCEPTED';
   const equipment = (request.equipmentSnapshot ?? {}) as Record<
@@ -105,6 +106,7 @@ function toOfferDto(
     price_increased: round.priceIncreased,
     offered_at: offer.createdAt.toISOString(),
     responded_at: offer.respondedAt?.toISOString() ?? null,
+    assignment_id: accepted ? assignmentId : null,
     allowed_actions:
       offer.status === 'PENDING' && request.status === 'SUBMITTED'
         ? ['accept', 'decline']
@@ -151,12 +153,24 @@ export class OffersService {
       }),
       this.prisma.client.technicianOffer.count({ where }),
     ]);
-    const { requests, rounds } = await this.contextOf(offers);
+    const [{ requests, rounds }, assignments] = await Promise.all([
+      this.contextOf(offers),
+      this.assignmentsOf(offers, userId),
+    ]);
     return {
       items: offers.flatMap((offer) => {
         const request = requests.get(offer.serviceRequestId);
         const round = rounds.get(offer.dispatchRoundId);
-        return request && round ? [toOfferDto(offer, request, round)] : [];
+        return request && round
+          ? [
+              toOfferDto(
+                offer,
+                request,
+                round,
+                assignments.get(offer.serviceRequestId) ?? null,
+              ),
+            ]
+          : [];
       }),
       total,
     };
@@ -164,11 +178,19 @@ export class OffersService {
 
   async get(offerId: string, userId: string): Promise<OfferDto> {
     const offer = await this.ownOffer(offerId, userId);
-    const { requests, rounds } = await this.contextOf([offer]);
+    const [{ requests, rounds }, assignments] = await Promise.all([
+      this.contextOf([offer]),
+      this.assignmentsOf([offer], userId),
+    ]);
     const request = requests.get(offer.serviceRequestId);
     const round = rounds.get(offer.dispatchRoundId);
     if (!request || !round) throw OUT_OF_SCOPE('technician_offer');
-    return toOfferDto(offer, request, round);
+    return toOfferDto(
+      offer,
+      request,
+      round,
+      assignments.get(offer.serviceRequestId) ?? null,
+    );
   }
 
   /** Acceptation : affectation atomique (verrou de la demande + index unique), autres propositions « prises ». */
@@ -375,6 +397,26 @@ export class OffersService {
    * Demandes et vagues des propositions, lues dans le contexte de la diffusion : le technicien n'a pas accès aux
    * données de l'organisation cliente.
    */
+  /**
+   * Affectation née de chaque proposition acceptée (même demande, même technicien), la plus récente : lien de la
+   * proposition vers la fiche de mission, en cours ou terminée.
+   */
+  private async assignmentsOf(
+    offers: OfferRow[],
+    userId: string,
+  ): Promise<Map<string, string>> {
+    const requestIds = offers
+      .filter((offer) => offer.status === 'ACCEPTED')
+      .map((offer) => offer.serviceRequestId);
+    if (!requestIds.length) return new Map();
+    const rows = await this.prisma.client.assignment.findMany({
+      where: { technicianUserId: userId, serviceRequestId: { in: requestIds } },
+      orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, serviceRequestId: true },
+    });
+    return new Map(rows.map((row) => [row.serviceRequestId, row.id]));
+  }
+
   private async contextOf(offers: OfferRow[]): Promise<{
     requests: Map<string, RequestRow>;
     rounds: Map<string, RoundRow>;

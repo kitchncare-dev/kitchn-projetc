@@ -40,7 +40,8 @@ Migrations `f16_statuses`, `f16_reminders` (colonnes `reminders_sent`, `last_rem
 | GET | `/v1/service-requests/{id}/intervention`, `…/photos/{photoId}/download` | `intervention.read` | faite |
 | POST | `/v1/quotes/{id}/renew-start-code` | `quote.approve` | faite (gardée pour compatibilité ; remplacée par `/v1/service-requests/{id}/start-code/renew`) |
 | GET / POST | `/v1/service-requests/{id}/start-code`, `…/start-code/renew` | `request.read` | faites (2026-12-09) |
-| GET | `/v1/me/interventions` (historique du technicien) | connecté | prévue |
+| GET | `/v1/me/interventions`, `/v1/me/interventions/{id}` (historique du technicien : missions terminées, résumé de la demande sans contact ni consignes d'accès) | connecté | faite (2026-12-10) |
+| GET | `/v1/service-requests/{id}/final-price` (prix final : déplacement + devis réalisé, version figée au démarrage ; déplacement seul si clôture avec le rapport) | `request.read` | faite (2026-12-10) |
 
 `Idempotency-Key` accepté sur l'ajout de photo, la fin et la clôture.
 

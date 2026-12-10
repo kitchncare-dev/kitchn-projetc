@@ -21,19 +21,24 @@ import {
 } from "@/lib/technician/offers";
 import { cn } from "@/lib/utils";
 
+import { UpcomingSchedule } from "@/components/schedule/upcoming";
+import type { SchedulePage } from "@/lib/schedule/types";
+
 import { MissionCard } from "./affectations/missions-list";
 
-// Accueil technicien (T00) : les missions acceptées, puis les interventions planifiées des jours à venir, puis les
-// propositions en attente. Mêmes caches que les onglets Missions et Propositions (ADR 0013) : lisible hors ligne.
+// Accueil technicien (T00) : les missions acceptées, puis les rendez-vous les plus proches (interventions planifiées
+// et réparations aux créneaux choisis, avec le calendrier pour tout voir), puis les propositions en attente. Mêmes caches que les onglets Missions et Propositions (ADR 0013) : lisible hors ligne.
 
 export function HomeBoard({
   ownerId,
   missions,
   offers,
+  schedule,
 }: {
   ownerId: string;
   missions: AssignmentsPage;
   offers: OffersPage | null;
+  schedule: SchedulePage | null;
 }) {
   const offline = useIsOffline();
   const queryClient = useQueryClient();
@@ -64,9 +69,8 @@ export function HomeBoard({
   }, [offers, offersUpdatedAt, queryClient, ownerId]);
 
   const items = missionsQuery.data.items.filter((assignment) => assignment.status === "ACTIVE");
-  const upcoming = items
-    .filter((assignment) => isUpcoming(assignment))
-    .sort((a, b) => (a.service_request.scheduled_for ?? "").localeCompare(b.service_request.scheduled_for ?? ""));
+  // Les interventions planifiées des jours suivants sont dans « À venir » (planning), pas dans les missions du jour
+  const upcoming = items.filter((assignment) => isUpcoming(assignment));
   const current = items.filter((assignment) => !upcoming.includes(assignment));
   const pending = offersQuery.data?.total;
 
@@ -98,18 +102,7 @@ export function HomeBoard({
         )}
       </section>
 
-      {upcoming.length > 0 ? (
-        <section aria-labelledby="interventions-planifiees" className="flex flex-col gap-4">
-          <h2 id="interventions-planifiees" className="text-xl font-semibold">
-            Interventions planifiées
-          </h2>
-          <CardList>
-            {upcoming.map((assignment) => (
-              <MissionCard key={assignment.id} assignment={assignment} />
-            ))}
-          </CardList>
-        </section>
-      ) : null}
+      <UpcomingSchedule side="technician" ownerId={ownerId} initial={schedule} />
 
       <section aria-labelledby="propositions" className={cn(cardClass, "flex flex-col gap-2")}>
         <h2 id="propositions" className="text-xl font-semibold">

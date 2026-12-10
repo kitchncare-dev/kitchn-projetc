@@ -1,19 +1,29 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { FilterChips } from "@/components/ui/filter-chips";
 import { getTechnicianContext } from "@/lib/technician/context";
-import { fetchAssignments } from "@/lib/technician/offers-server";
+import { parsePage } from "@/lib/technician/offers";
+import { fetchAssignments, fetchMissionHistory } from "@/lib/technician/offers-server";
 
+import { HistoryList } from "./history-list";
 import { MissionsList } from "./missions-list";
 
-// T12 : missions en cours du technicien (affectations actives, F14).
+// T12 : missions du technicien. Onglet « En cours » (affectations actives, F14, cache client) et onglet
+// « Historique » (missions terminées, F16) : une mission clôturée reste consultable.
 
 export const metadata: Metadata = { title: "Missions" };
 
-async function Missions() {
+async function Missions({ history, page }: { history: boolean; page: number }) {
   const context = await getTechnicianContext();
   if (!context) return null;
-  const initial = await fetchAssignments(context.session.accessToken);
+  const token = context.session.accessToken;
+  if (history) {
+    const data = await fetchMissionHistory(token, page);
+    if (!data) return null;
+    return <HistoryList page={page} data={data} />;
+  }
+  const initial = await fetchAssignments(token);
   if (!initial) return null;
   return <MissionsList ownerId={context.session.me.id} initial={initial} />;
 }
@@ -27,14 +37,40 @@ function MissionsSkeleton() {
   );
 }
 
-export default function MissionsPage() {
+async function Content({ searchParams }: { searchParams: PageProps<"/technicien/affectations">["searchParams"] }) {
+  const params = await searchParams;
+  const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+  const history = one(params.onglet) === "historique";
+  const page = parsePage(one(params.page));
+  return (
+    <>
+      <FilterChips
+        label="Missions"
+        items={[
+          { key: "en-cours", label: "En cours", href: "/technicien/affectations", current: !history },
+          {
+            key: "historique",
+            label: "Historique",
+            href: "/technicien/affectations?onglet=historique",
+            current: history,
+          },
+        ]}
+      />
+      <Suspense key={`${history}:${page}`} fallback={<MissionsSkeleton />}>
+        <Missions history={history} page={page} />
+      </Suspense>
+    </>
+  );
+}
+
+export default function MissionsPage({ searchParams }: PageProps<"/technicien/affectations">) {
   return (
     <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
       <div className="mx-auto w-full max-w-4xl">
-        <h1 className="text-3xl font-semibold tracking-tight">Missions en cours</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Missions</h1>
         <div className="mt-8 flex flex-col gap-6">
           <Suspense fallback={<MissionsSkeleton />}>
-            <Missions />
+            <Content searchParams={searchParams} />
           </Suspense>
         </div>
       </div>

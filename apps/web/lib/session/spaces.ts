@@ -68,6 +68,6 @@ export function spaceOfPath(path: string): OrganizationType | null {
   const pathname = path.split(/[?#]/)[0];
   const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
   if (under("/technicien")) return "TECHNICIAN";
-  const customer = ["/accueil", "/demandes", "/equipements", "/etablissements", "/organisation"];
+  const customer = ["/accueil", "/planning", "/demandes", "/equipements", "/etablissements", "/organisation"];
   return customer.some(under) ? "CUSTOMER" : null;
 }

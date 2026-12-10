@@ -112,6 +112,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     let legalIds: string[];
     let admin: Account;
     let client: Account;
+    let clientOrgId: string;
     let tech: Technician;
     let rival: Technician;
     let establishmentId: string;
@@ -410,6 +411,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .send({ type: 'CUSTOMER', legal_name: 'Bistrot de Vincennes' })
         .expect(201);
+      clientOrgId = (organization.body as { id: string }).id;
       const establishment = await http()
         .post(
           `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,

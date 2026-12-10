@@ -36,8 +36,12 @@ async function respond(offerId: string, action: "accept" | "decline", key?: stri
       return { ...(await failureOf(response)), taken };
     }
     if (action === "decline") return { ok: true, assignmentId: null };
-    const offer = (await response.json()) as { service_request_id: string };
-    return { ok: true, assignmentId: await assignmentFor(accessToken, offer.service_request_id) };
+    const offer = (await response.json()) as { service_request_id: string; assignment_id?: string | null };
+    // L'API renvoie la mission née de l'acceptation ; sinon (ancienne version de l'API), recherche dans les missions
+    return {
+      ok: true,
+      assignmentId: offer.assignment_id ?? (await assignmentFor(accessToken, offer.service_request_id)),
+    };
   } catch (cause) {
     if (cause instanceof ApiUnavailableError) return UNAVAILABLE;
     throw cause;

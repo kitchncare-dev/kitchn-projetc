@@ -61,6 +61,8 @@ export type Offer = {
   price_increased: boolean;
   offered_at: string;
   responded_at: string | null;
+  /** Proposition acceptée : fiche de mission (en cours ou terminée) */
+  assignment_id: string | null;
   allowed_actions: string[];
 };
 
@@ -184,3 +186,30 @@ export const QUOTE_STATUS_LABEL: Record<Quote["status"], string> = {
   REOPENED: "Rouvert : proposez de nouveaux créneaux",
 };
 
+
+/** Mission terminée (historique, F16) : résumé de la demande seulement, sans contact ni consignes d'accès. */
+export type MissionHistoryItem = {
+  id: string;
+  service_request_id: string;
+  assigned_at: string;
+  completed_at: string;
+  outcome: "INTERVENTION" | "REPORT_ONLY";
+  equipment_name: string;
+  description: string;
+  place: {
+    name: string | null;
+    address_line1: string | null;
+    address_line2: string | null;
+    postal_code: string;
+    city: string;
+  };
+};
+
+export type MissionHistoryPage = { items: MissionHistoryItem[]; total: number };
+
+export const HISTORY_PAGE_SIZE = 20;
+
+export const OUTCOME_LABEL: Record<MissionHistoryItem["outcome"], string> = {
+  INTERVENTION: "Réparation faite",
+  REPORT_ONLY: "Clôturée avec le rapport",
+};

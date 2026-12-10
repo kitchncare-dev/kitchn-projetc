@@ -10,6 +10,8 @@ import {
   UUID_PARAM,
 } from '../organizations/require-organization-permission.decorator.js';
 import { RequestDownloadLinkDto } from '../requests/dto/service-request.dto.js';
+import { REQUEST_READ } from '../requests/service-request.mapper.js';
+import { FinalPriceDto } from './dto/final-price.dto.js';
 import { InterventionDto } from './dto/intervention.dto.js';
 import {
   INTERVENTION_READ,
@@ -42,5 +44,24 @@ export class InterventionsController {
     @Param('photoId', UUID_PARAM) photoId: string,
   ): Promise<RequestDownloadLinkDto> {
     return this.interventions.photoLink({ serviceRequestId: id }, photoId);
+  }
+}
+
+/** Prix final d'une demande clôturée (F16), vu par le restaurateur. */
+@ApiTags('demandes d’intervention')
+@ApiBearerAuth()
+@Controller('v1/service-requests/:id')
+export class FinalPriceController {
+  constructor(private readonly interventions: InterventionsService) {}
+
+  @Get('final-price')
+  @RequireOrganizationPermission(REQUEST_READ, 'service_request')
+  @ApiOperation({
+    summary:
+      'Prix final de la demande clôturée : déplacement + devis réalisé (409 avant la clôture)',
+  })
+  @ApiOkResponse({ type: FinalPriceDto })
+  finalPrice(@Param('id', UUID_PARAM) id: string): Promise<FinalPriceDto> {
+    return this.interventions.finalPrice(id);
   }
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronLeft, Paperclip, Phone } from "lucide-react";
+import { ChevronLeft, Download, Paperclip, Phone } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { ConversationUnavailable } from "@/components/messages/conversation";
@@ -19,14 +19,23 @@ import { sendMissionMessage } from "@/lib/technician/message-actions";
 import { missionStep } from "@/lib/technician/mission-step";
 import {
   LINE_KIND_LABEL,
+  OUTCOME_LABEL,
   QUOTE_STATUS_LABEL,
   dateTimeFormat,
   equipmentName,
   formatCents,
   urgencyText,
+  type Diagnosis,
+  type MissionHistoryItem,
   type Quote,
 } from "@/lib/technician/offers";
-import { fetchAssignment, fetchDiagnosis, fetchIntervention, fetchQuote } from "@/lib/technician/offers-server";
+import {
+  fetchAssignment,
+  fetchDiagnosis,
+  fetchIntervention,
+  fetchMissionHistoryItem,
+  fetchQuote,
+} from "@/lib/technician/offers-server";
 
 import { DiagnosisForm } from "./diagnosis-form";
 import { CloseWithReport, InterventionWork, StartIntervention } from "./intervention-work";
@@ -35,8 +44,8 @@ import { TravelTracker } from "./travel-tracker";
 
 // T13 : mission en cours (F14, F15, F16) : lieu et contact, panne, trajet et arrivée, rapport rapide, devis,
 // intervention (démarrage, photos, compte rendu, fin) ou clôture avec le seul rapport ; messages avec le
-// restaurant (F22). Une fois la mission
-// terminée, l'API ne donne plus la demande : seul le compte rendu reste lisible.
+// restaurant (F22). Une fois la mission terminée (historique) : résumé de la demande (sans contact), rapport,
+// devis téléchargeable, compte rendu et messages.
 
 export const metadata: Metadata = { title: "Mission" };
 
@@ -121,13 +130,26 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   const assignment = await fetchAssignment(token, id);
   if (assignment === null) return null;
   if (assignment === undefined) {
-    // Mission terminée : la demande n'est plus lisible, le compte rendu et les messages le sont encore.
-    const [done, conversation] = await Promise.all([
+    // Mission terminée : la demande n'est plus lisible en entier ; son résumé, le rapport, le devis, le compte rendu
+    // et les messages le sont encore (historique, F16).
+    const [summary, diagnosis, quote, done, conversation] = await Promise.all([
+      fetchMissionHistoryItem(token, id),
+      fetchDiagnosis(token, id),
+      fetchQuote(token, id),
       fetchIntervention(token, id),
       fetchConversation(token, missionMessagesPath(id)),
     ]);
-    if (!done && !conversation?.items.length) notFound();
-    return <CompletedMission assignmentId={id} intervention={done ?? undefined} conversation={conversation ?? undefined} />;
+    if (summary === null) return null;
+    if (!summary) notFound();
+    return (
+      <CompletedMission
+        summary={summary}
+        diagnosis={diagnosis ?? undefined}
+        quote={quote ?? undefined}
+        intervention={done ?? undefined}
+        conversation={conversation ?? undefined}
+      />
+    );
   }
   const request = assignment.service_request;
   const onSite = request.status === "IN_PROGRESS" || assignment.arrival.status === "CONFIRMED";
@@ -272,6 +294,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
       {onSite && diagnosis ? (
         <Panel id="quote-title" title="Devis">
           {quote ? <QuoteSummary quote={quote} /> : null}
+          {quote && downloadable(quote) ? <QuoteDownload assignmentId={assignment.id} /> : null}
           {!quote ? (
             <QuoteForm assignmentId={assignment.id} revise={false} />
           ) : quote.allowed_actions.includes("propose_slots") ? (
@@ -359,17 +382,77 @@ function MissionConversation({
 }
 
 /** Mission terminée : compte rendu et messages en lecture seule. */
+const dayFormat = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "Europe/Paris",
+});
+
+/** Devis accepté (immédiat ou planifié) : document téléchargeable, déplacement compris ou non. */
+const downloadable = (quote: Quote) => quote.status === "ACCEPTED" || quote.status === "SCHEDULED";
+
+function QuoteDownload({ assignmentId }: { assignmentId: string }) {
+  return (
+    <Link
+      href={`/technicien/affectations/${encodeURIComponent(assignmentId)}/devis`}
+      className={buttonVariants({ variant: "outline", className: "self-start" })}
+    >
+      <Download aria-hidden="true" className="size-4" />
+      Télécharger le devis
+    </Link>
+  );
+}
+
 function CompletedMission({
-  assignmentId,
+  summary,
+  diagnosis,
+  quote,
   intervention,
   conversation,
 }: {
-  assignmentId: string;
+  summary: MissionHistoryItem;
+  diagnosis?: Diagnosis;
+  quote?: Quote;
   intervention?: Intervention;
   conversation?: ConversationData;
 }) {
+  const assignmentId = summary.id;
+  const { place } = summary;
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
+      <div className="flex flex-col gap-2 pb-2">
+        <p className="font-heading text-2xl font-bold tracking-tight text-balance">{summary.equipment_name}</p>
+        <p className="text-sm text-muted-foreground">
+          Terminée le {dayFormat.format(new Date(summary.completed_at))}
+        </p>
+        <StatusPill tone="neutral">{OUTCOME_LABEL[summary.outcome]}</StatusPill>
+      </div>
+      <Panel id="place-title" title="Lieu">
+        <address className="not-italic">
+          {place.name ? <span className="block font-medium">{place.name}</span> : null}
+          {place.address_line1 ? <span className="block">{place.address_line1}</span> : null}
+          {place.address_line2 ? <span className="block">{place.address_line2}</span> : null}
+          <span className="block">
+            {place.postal_code} {place.city}
+          </span>
+        </address>
+      </Panel>
+      <Panel id="problem-title" title="Panne">
+        <p className="whitespace-pre-line">{summary.description}</p>
+      </Panel>
+      {diagnosis ? (
+        <Panel id="diagnosis-title" title="Rapport rapide">
+          <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause non identifiée"}</p>
+          <p className="whitespace-pre-line">{diagnosis.findings}</p>
+        </Panel>
+      ) : null}
+      {quote ? (
+        <Panel id="quote-title" title="Devis">
+          <QuoteSummary quote={quote} />
+          {downloadable(quote) ? <QuoteDownload assignmentId={assignmentId} /> : null}
+        </Panel>
+      ) : null}
       {intervention ? (
         <Panel id="intervention-title" title="Compte rendu">
           <InterventionReport intervention={intervention} photoHref={photoHref(assignmentId)} />

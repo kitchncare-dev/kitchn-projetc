@@ -106,7 +106,12 @@ export class AssignedRequestDto {
     description: 'Adresse, contact et consignes d’accès',
   })
   place!: AssignedPlaceDto;
-  @ApiProperty({ nullable: true, type: Number, example: 4200, description: 'Frais de déplacement payés par le client' })
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    example: 4200,
+    description: 'Frais de déplacement payés par le client',
+  })
   travel_fee_cents!: number | null;
   @ApiProperty({
     nullable: true,

@@ -5,6 +5,7 @@ import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type {
   Assignment,
+  Prisma,
   DispatchSetting,
   StartCheckMethod,
 } from '../../generated/prisma/client.js';
@@ -24,6 +25,8 @@ import {
 import { arrivalState, distanceMeters, nextArrivalStep } from './arrival.js';
 import { DispatchSettingsService } from './dispatch-settings.service.js';
 import { equipmentOf, placeOf } from './dispatch.service.js';
+import type { MissionHistoryItemDto } from './dto/mission-history.dto.js';
+import type { Page, Paginated } from '../../core/pagination/pagination.js';
 import type {
   AssignmentDto,
   AssignmentListDto,
@@ -58,6 +61,18 @@ const ON_THE_WAY_STATUSES = ['ASSIGNED'];
  */
 export const START_PRESENCE_FRESH_MS = 2 * 60_000;
 
+const HISTORY_SELECT = {
+  id: true,
+  serviceRequestId: true,
+  assignedAt: true,
+  endedAt: true,
+  intervention: { select: { id: true } },
+} satisfies Prisma.AssignmentSelect;
+
+type HistoryRow = Prisma.AssignmentGetPayload<{
+  select: typeof HISTORY_SELECT;
+}>;
+
 @Injectable()
 export class AssignmentsService {
   private readonly logger = new Logger(AssignmentsService.name);
@@ -80,6 +95,77 @@ export class AssignmentsService {
     });
     const items = await this.toDtos(assignments, userId);
     return { items, total: items.length };
+  }
+
+  /** Missions terminées du technicien connecté (F16), les plus récentes d'abord. */
+  async history(
+    userId: string,
+    page: Page,
+  ): Promise<Paginated<MissionHistoryItemDto>> {
+    const where = { technicianUserId: userId, status: 'COMPLETED' } as const;
+    const [rows, total] = await Promise.all([
+      this.prisma.client.assignment.findMany({
+        where,
+        orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+        select: HISTORY_SELECT,
+        ...page,
+      }),
+      this.prisma.client.assignment.count({ where }),
+    ]);
+    return { items: await this.toHistoryDtos(rows), total };
+  }
+
+  /** Une mission terminée du technicien connecté ; 404 si elle n'est pas à lui ou pas terminée. */
+  async historyItem(
+    id: string,
+    userId: string,
+  ): Promise<MissionHistoryItemDto> {
+    const row = await this.prisma.client.assignment.findFirst({
+      where: { id, technicianUserId: userId, status: 'COMPLETED' },
+      select: HISTORY_SELECT,
+    });
+    const [dto] = row ? await this.toHistoryDtos([row]) : [];
+    if (!dto) throw OUT_OF_SCOPE('assignment');
+    return dto;
+  }
+
+  private async toHistoryDtos(
+    rows: HistoryRow[],
+  ): Promise<MissionHistoryItemDto[]> {
+    if (!rows.length) return [];
+    // Demande terminée : plus lisible sous RLS, seul son résumé l'est (fonction de la migration technician_history)
+    const summaries = await this.prisma.client.$queryRaw<
+      {
+        service_request_id: string;
+        description: string;
+        equipment_snapshot: unknown;
+        place: Record<string, string | null>;
+      }[]
+    >`SELECT * FROM app.technician_completed_requests()`;
+    const byId = new Map(summaries.map((s) => [s.service_request_id, s]));
+    return rows.flatMap((row) => {
+      const summary = byId.get(row.serviceRequestId);
+      if (!summary) return [];
+      const place = summary.place;
+      return [
+        {
+          id: row.id,
+          service_request_id: row.serviceRequestId,
+          assigned_at: row.assignedAt.toISOString(),
+          completed_at: (row.endedAt ?? row.assignedAt).toISOString(),
+          outcome: row.intervention ? 'INTERVENTION' : 'REPORT_ONLY',
+          equipment_name: equipmentOf(summary.equipment_snapshot).displayName,
+          description: summary.description,
+          place: {
+            name: place.name ?? null,
+            address_line1: place.address_line1 ?? null,
+            address_line2: place.address_line2 ?? null,
+            postal_code: place.postal_code ?? '',
+            city: place.city ?? '',
+          },
+        },
+      ];
+    });
   }
 
   async get(id: string, userId: string): Promise<AssignmentDto> {

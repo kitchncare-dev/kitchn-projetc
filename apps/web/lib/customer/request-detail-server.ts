@@ -31,6 +31,25 @@ export const fetchRequestQuote = (accessToken: string, id: string) => read<Quote
 export const fetchRequestIntervention = (accessToken: string, id: string) =>
   read<Intervention>(accessToken, `${base(id)}/intervention`);
 
+/** Prix final d'une demande clôturée (centimes) : déplacement + devis réalisé, calculé par l'API. */
+export type FinalPrice = {
+  travel_fee_cents: number;
+  quote_total_cents: number | null;
+  quote_subtotal_cents: number | null;
+  quote_vat_cents: number | null;
+  total_cents: number;
+  currency: string;
+};
+
+/** Lu seulement pour une demande clôturée ; `undefined` si la lecture échoue (l'en-tête garde le déplacement). */
+export async function fetchFinalPrice(accessToken: string, id: string): Promise<FinalPrice | null | undefined> {
+  try {
+    return await read<FinalPrice>(accessToken, `${base(id)}/final-price`);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Code de démarrage à donner au technicien (null quand il ne sert plus) ; `undefined` si la lecture échoue. */
 export type StartCodeView = {
   start_code: {

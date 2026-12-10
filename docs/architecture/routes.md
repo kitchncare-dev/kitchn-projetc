@@ -195,7 +195,7 @@ Règles de mise à jour :
 | F13 | DELETE | `/v1/service-requests/{id}` | Supprimer un brouillon ou une demande sans technicien (suppression logique) | request.cancel | OK | Yes |
 | **F14 Matching, diffusion et choix du technicien** | | | | | | |
 | F14 | — | file `dispatch` (worker, chaque minute) | Avancer les vagues de diffusion, expirer les propositions (pas de route : tâche BullMQ, ADR 0011) | worker | OK | Yes |
-| F14 | GET | `/v1/me/offers?status=` | Ses propositions (en attente par défaut), en ligne ou hors ligne | connecté | OK | Yes |
+| F14 | GET | `/v1/me/offers?status=` | Ses propositions (en attente par défaut), en ligne ou hors ligne ; acceptée : `assignment_id` (fiche de mission) | connecté | OK | Yes |
 | F14 | GET | `/v1/offers/{id}` | Détail d'une proposition (ville seulement ; adresse et contact après acceptation) | offer.read | OK | Yes |
 | F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) (`Idempotency-Key`) | offer.respond | OK | Yes |
 | F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | OK | Yes |
@@ -249,7 +249,9 @@ Règles de mise à jour :
 | F16 | GET | `/v1/service-requests/{id}/intervention` | Intervention de la demande (restaurateur) | intervention.read | OK | Yes |
 | F16 | GET | `/v1/service-requests/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo (restaurateur) | intervention.read | OK | Yes |
 | F16 | POST | `/v1/quotes/{id}/renew-start-code` | Nouveau code de démarrage d'une intervention planifiée (compatibilité ; voir `…/start-code/renew`) | quote.approve | OK | Yes |
-| F16 | GET | `/v1/me/interventions` | Historique des interventions (technicien) | connecté | TODO | TODO |
+| F16 | GET | `/v1/me/interventions` | Historique : ses missions terminées (résumé de la demande sans contact ni consignes, issue, date de clôture), paginé | connecté | OK | Yes |
+| F16 | GET | `/v1/me/interventions/{id}` | Une de ses missions terminées (id de l'affectation) | connecté | OK | Yes |
+| F16 | GET | `/v1/service-requests/{id}/final-price` | Prix final de la demande clôturée : déplacement + devis réalisé (409 `request_not_completed` avant) | request.read | OK | Yes |
 | **F17 Paiement initial** | | | | | | |
 | F17 | POST | `/v1/service-requests/{id}/payments` | Créer un paiement (déplacement ou devis, `Idempotency-Key`) | payment.create | TODO | TODO |
 | F17 | GET | `/v1/payments` | Lister les paiements (filtres) | payment.read | TODO | TODO |
@@ -259,7 +261,9 @@ Règles de mise à jour :
 | F17 | POST | `/v1/admin/payments/{id}/refunds` | Rembourser (total ou partiel, motif, audité) | admin:payment.refund | TODO | TODO |
 | **F18 Interventions planifiées** | | | | | | |
 | F18 | POST | `/v1/service-requests/{id}/schedule` | Demander une intervention ultérieure (date ou plage horaire) | request.create | TODO | TODO |
-| F18 | GET | `/v1/me/appointments` | Rendez-vous planifiés (restaurateur ou technicien) | connecté | TODO | TODO |
+| F18 | GET | `/v1/organizations/{id}/schedule` | Rendez-vous à venir des établissements accessibles : demandes planifiées (date souhaitée) et réparations au créneau choisi, du plus proche au plus lointain | request.read | OK | Yes |
+| F18 | GET | `/v1/me/schedule` | Rendez-vous à venir du technicien : interventions planifiées acceptées et réparations au créneau choisi | connecté | OK | Yes |
+| F18 | GET | `/v1/me/appointments` | (remplacée par les deux routes `schedule` ci-dessus, 2026-12-10) | connecté | TODO | TODO |
 | F18 | GET | `/v1/appointments/{id}` | Détail d'un rendez-vous | appointment.read | TODO | TODO |
 | F18 | POST | `/v1/appointments/{id}/confirm` | Confirmer le créneau (contrôle des conflits de calendrier) | appointment.update | TODO | TODO |
 | F18 | POST | `/v1/appointments/{id}/reschedule` | Proposer un autre créneau | appointment.update | TODO | TODO |
