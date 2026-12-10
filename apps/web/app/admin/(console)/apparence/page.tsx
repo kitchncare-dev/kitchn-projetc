@@ -1,38 +1,36 @@
 import type { Metadata } from "next";
 
-import { AdminBackLink } from "@/components/admin/back-link";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { SettingsPage, VersionHeader } from "@/components/admin/settings-page";
+import { requirePlatform } from "@/lib/admin/guard";
+import { fetchAppearance } from "@/lib/admin/settings-server";
+import { DEFAULT_PALETTE, isPaletteId } from "@/lib/theme/palettes";
 
 import { PalettePicker } from "./palette-picker";
 
-// Apparence : essai des palettes proposées (kitchn-design, section 1). Le choix vaut pour ce navigateur seulement ;
-// la palette de tout le site reste Cuivre tant qu'une autre n'est pas retenue dans globals.css.
+// Apparence : palette de couleurs de tout le site, pour tous les visiteurs (kitchn-design, section 1).
+// Chaque changement est une nouvelle version, enregistrée et tracée par l'API.
 
 export const metadata: Metadata = { title: "Apparence" };
 
+const PERMISSION = "admin:appearance.manage";
+
+async function AppearanceView() {
+  const session = await requirePlatform(PERMISSION);
+  const current = await fetchAppearance(session.accessToken);
+  if (!current)
+    return <p className="text-muted-foreground">Apparence indisponible. Rechargez la page dans un instant.</p>;
+  return (
+    <div className="flex flex-col gap-8">
+      <VersionHeader version={current.version} createdAt={current.created_at} />
+      <PalettePicker key={current.version} saved={isPaletteId(current.palette) ? current.palette : DEFAULT_PALETTE} />
+    </div>
+  );
+}
+
 export default function AppearancePage() {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-8 sm:pt-12">
-      <div className="mx-auto w-full max-w-3xl">
-        <AdminBackLink href="/admin">Administration</AdminBackLink>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Apparence</h1>
-        <p className="mt-2 text-muted-foreground">Sur cet appareil seulement.</p>
-        <div className="mt-8 flex flex-col gap-8">
-          <PalettePicker />
-          <section aria-labelledby="apercu" className="flex flex-col gap-3">
-            <h2 id="apercu" className="text-xl font-semibold">
-              Aperçu
-            </h2>
-            <div aria-hidden="true" className="flex flex-wrap gap-3">
-              <span className={buttonVariants({ size: "touch" })}>Envoyer la demande</span>
-              <span className={buttonVariants({ size: "touch", variant: "outline" })}>Annuler</span>
-            </div>
-            <p>
-              Frais de déplacement <a href="#apercu" className="text-primary underline">détaillés ici</a>.
-            </p>
-          </section>
-        </div>
-      </div>
-    </main>
+    <SettingsPage title="Apparence" permission={PERMISSION}>
+      <AppearanceView />
+    </SettingsPage>
   );
 }

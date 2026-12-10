@@ -67,6 +67,7 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 | Organisations (recherche, détail, suspension) | `/admin/organisations`, `/admin/organisations/{id}` (A12, A13) | faite (2026-12-08) |
 | Activation du second facteur (QR code, phrase de secours), saisie du code à la connexion, récupération | `/admin/securite`, `/admin/verification` (A01, A02) | faite (2026-12-08) |
 | Journal d'audit (F05) | `/admin/journal` (A15) | faite (2026-12-08) |
+| Apparence : palette de tout le site, pour tous les visiteurs (`GET /v1/appearance` public, `GET` / `PUT /v1/admin/appearance`, `admin:appearance.manage`, versionnée et auditée `appearance_settings.updated`) | `/admin/apparence` (A43) | faite (2026-12-10) |
 
 ## Critères d'acceptation
 - [x] Recherche et détail réservés à `admin:user.read` ; suspension et réactivation à `admin:user.suspend` (tests e2e 401 / 403).
@@ -75,6 +76,7 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 - [x] Motif obligatoire, audité ; auto-suspension et suspension du dernier super-administrateur refusées.
 - [x] Lot 2 : recherche et détail d'une organisation hors du périmètre de l'administrateur ; suspension (lecture seule pour les membres) et réactivation avec motif, auditées.
 - [x] Lot 3 : routes d'administration refusées sans second facteur validé pour la session ; activation, validation par session (conservée à la rotation), refus du rejeu, phrase de secours à usage unique ; secret chiffré et phrase hachée (tests e2e et vecteurs RFC 6238).
+- [x] Apparence : la palette choisie dans la console s'applique à tout le site, pour tous les visiteurs ; seule `admin:appearance.manage` la change (tests e2e 401 / 403 / 422, version et audit).
 - [ ] Écrans du back-office (faits : A01 à A03, A10 à A15, A20 à A22 ; à faire : catalogue et paramètres).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { PALETTE_SCRIPT } from "@/lib/theme/palettes";
+import { DEFAULT_PALETTE } from "@/lib/theme/palettes";
+import { fetchSitePalette } from "@/lib/theme/site-palette";
 import { cn } from "@/lib/utils";
 
 // Polices auto-hébergées (sous-ensemble latin, qui couvre le français) : fichiers variables,
@@ -29,13 +30,16 @@ export const metadata: Metadata = {
     "Cafés, hôtels et restaurants : signalez une panne d'équipement, un technicien qualifié à proximité accepte la demande. Frais de déplacement affichés avant l'envoi.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Palette de tout le site, choisie dans la console (Apparence) : la même pour tous les visiteurs.
+  const palette = await fetchSitePalette();
   return (
-    // `data-palette` est posé avant l'affichage par le script ci-dessous (palette choisie dans la console).
-    <html lang="fr" suppressHydrationWarning className={cn("h-full antialiased", display.variable, text.variable)}>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: PALETTE_SCRIPT }} />
-      </head>
+    <html
+      lang="fr"
+      suppressHydrationWarning
+      data-palette={palette === DEFAULT_PALETTE ? undefined : palette}
+      className={cn("h-full antialiased", display.variable, text.variable)}
+    >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

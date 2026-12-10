@@ -2092,3 +2092,17 @@ model ServiceRequestMessage {
   @@index([authorUserId])
   @@map("service_request_messages")
 }
+
+/// Apparence du site (palette de couleurs), commune à tous les visiteurs. Versionnée comme les autres
+/// paramètres (ajout seul) : la version la plus haute est en vigueur.
+model AppearanceSetting {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version     Int      @unique
+  /// Palette : cuivre, encre ou inox (apps/web/lib/theme/palettes.ts)
+  palette     String   @db.VarChar(20)
+  createdById String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("appearance_settings")
+}
