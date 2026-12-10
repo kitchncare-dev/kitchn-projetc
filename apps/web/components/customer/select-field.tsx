@@ -21,6 +21,7 @@ export function SelectChevron() {
 
 export function SelectField({
   label,
+  name,
   value,
   onChange,
   options,
@@ -29,6 +30,8 @@ export function SelectField({
   disabled,
 }: {
   label: string;
+  /** Nom du champ, pour un formulaire envoyé par action serveur. */
+  name?: string;
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
@@ -45,6 +48,7 @@ export function SelectField({
       <div className="relative">
       <select
         id={id}
+        name={name}
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}

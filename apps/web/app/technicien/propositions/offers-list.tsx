@@ -1,5 +1,6 @@
 "use client";
 
+import { establishmentKindLabel } from "@/lib/customer/establishment-kinds";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp } from "lucide-react";
@@ -148,6 +149,7 @@ function OfferRow({ offer }: { offer: Offer }) {
             </span>
           </div>
           <CardMeta>
+            {establishmentKindLabel(offer.place.kind) ? `${establishmentKindLabel(offer.place.kind)} · ` : ""}
             {offer.place.city}
             {offer.distance_km !== null ? ` · ${Math.round(offer.distance_km)} km` : ""}
           </CardMeta>

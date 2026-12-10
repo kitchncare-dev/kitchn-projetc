@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { ReceivedReviewBlock } from "@/components/reviews/received-review";
+import { fetchAssignmentReview } from "@/lib/technician/reviews-server";
+import type { ReceivedReview } from "@/lib/technician/reviews";
+import { establishmentKindLabel } from "@/lib/customer/establishment-kinds";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -133,12 +137,13 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   if (assignment === undefined) {
     // Mission terminée : la demande n'est plus lisible en entier ; son résumé, le rapport, le devis, le compte rendu
     // et les messages le sont encore (historique, F16).
-    const [summary, diagnosis, quote, done, conversation] = await Promise.all([
+    const [summary, diagnosis, quote, done, conversation, review] = await Promise.all([
       fetchMissionHistoryItem(token, id),
       fetchDiagnosis(token, id),
       fetchQuote(token, id),
       fetchIntervention(token, id),
       fetchConversation(token, missionMessagesPath(id)),
+      fetchAssignmentReview(token, id),
     ]);
     if (summary === null) return null;
     if (!summary) notFound();
@@ -149,6 +154,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         quote={quote ?? undefined}
         intervention={done ?? undefined}
         conversation={conversation ?? undefined}
+        review={review?.review ?? undefined}
       />
     );
   }
@@ -216,6 +222,9 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
       <Panel id="place-title" title="Lieu et contact">
         <address className="not-italic">
           {place.name ? <span className="block font-medium">{place.name}</span> : null}
+          {establishmentKindLabel(place.kind) ? (
+            <span className="block text-sm text-muted-foreground">{establishmentKindLabel(place.kind)}</span>
+          ) : null}
           {place.address_line1 ? <span className="block">{place.address_line1}</span> : null}
           {place.address_line2 ? <span className="block">{place.address_line2}</span> : null}
           <span className="block">
@@ -444,12 +453,15 @@ function CompletedMission({
   quote,
   intervention,
   conversation,
+  review,
 }: {
   summary: MissionHistoryItem;
   diagnosis?: Diagnosis;
   quote?: Quote;
   intervention?: Intervention;
   conversation?: ConversationData;
+  /** Avis du client (F23), lien de la notification « nouvel avis » : `#avis`. */
+  review?: ReceivedReview;
 }) {
   const assignmentId = summary.id;
   const { place } = summary;
@@ -500,6 +512,11 @@ function CompletedMission({
           ) : null}
         </div>
       </div>
+      {review ? (
+        <Panel id="avis" title="Avis du client" className="scroll-mt-24">
+          <ReceivedReviewBlock review={review} />
+        </Panel>
+      ) : null}
       {conversation ? (
         <MissionConversation assignmentId={assignmentId} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
       ) : (

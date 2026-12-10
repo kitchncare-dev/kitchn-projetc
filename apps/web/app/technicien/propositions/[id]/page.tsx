@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { establishmentKindLabel } from "@/lib/customer/establishment-kinds";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -35,6 +36,9 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
   if (offer === undefined) notFound();
   const pending = offer.status === "PENDING";
   const facts: [string, string][] = [
+    ...(establishmentKindLabel(offer.place.kind)
+      ? ([["Type de lieu", establishmentKindLabel(offer.place.kind) ?? ""]] as [string, string][])
+      : []),
     ["Lieu", `${offer.place.city} (${offer.place.postal_code})${offer.distance_km !== null ? ` · à ${Math.round(offer.distance_km)} km` : ""}`],
     ["Délai", urgencyText(offer.urgency, offer.scheduled_for)],
     ["Vous percevez pour le déplacement", formatCents(offer.technician_fee_cents ?? offer.travel_fee_cents, offer.currency)],

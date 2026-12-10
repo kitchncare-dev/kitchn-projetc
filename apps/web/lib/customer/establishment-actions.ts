@@ -36,6 +36,8 @@ const orNull = (value: string) => (value.trim() ? value.trim() : null);
 function body(input: EstablishmentInput) {
   return {
     name: input.name.trim(),
+    // Sans choix, le champ n'est pas envoyé : l'API garde la valeur actuelle.
+    ...(input.kind ? { kind: input.kind } : {}),
     address_line1: input.address_line1.trim(),
     address_line2: orNull(input.address_line2),
     postal_code: input.postal_code.trim(),

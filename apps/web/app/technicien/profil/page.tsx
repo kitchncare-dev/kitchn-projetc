@@ -152,6 +152,7 @@ async function Profile() {
               .join(" · ")}
             todo={!readiness.is_available}
           />
+          <Row href="/technicien/avis" title="Mes avis" detail="Notes et commentaires des clients" todo={false} />
         </ul>
       </Panel>
     </div>

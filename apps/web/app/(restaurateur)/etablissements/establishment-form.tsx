@@ -4,10 +4,16 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
+import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
 import { createEstablishment, updateEstablishment } from "@/lib/customer/establishment-actions";
+import {
+  ACCESS_INSTRUCTIONS_HELP,
+  ESTABLISHMENT_KIND_OPTIONS,
+  isEstablishmentKind,
+} from "@/lib/customer/establishment-kinds";
 import type { EstablishmentInput } from "@/lib/customer/establishments";
 import { useIsOffline } from "@/lib/offline/connection";
 
@@ -41,7 +47,7 @@ export function EstablishmentForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const creating = establishmentId === undefined;
 
-  const field = (key: keyof EstablishmentInput) => ({
+  const field = (key: Exclude<keyof EstablishmentInput, "kind">) => ({
     value: values[key],
     isReadOnly: readOnly,
     errorMessage: errors[key],
@@ -58,6 +64,10 @@ export function EstablishmentForm({
   function submit() {
     setMessage(null);
     setErrors({});
+    if (creating && !values.kind) {
+      setErrors({ kind: "Choisissez le type de lieu." });
+      return;
+    }
     startTransition(async () => {
       if (creating) {
         const result = await createEstablishment(values);
@@ -90,6 +100,22 @@ export function EstablishmentForm({
       }}
     >
       <TextField label="Nom" isRequired maxLength={200} {...field("name")} />
+      <SelectField
+        label="Type de lieu"
+        value={values.kind}
+        disabled={readOnly}
+        placeholder="Choisir…"
+        options={ESTABLISHMENT_KIND_OPTIONS}
+        error={errors.kind}
+        onChange={(value) => {
+          setValues((current) => ({ ...current, kind: isEstablishmentKind(value) ? value : "" }));
+          setErrors((current) => {
+            const next = { ...current };
+            delete next.kind;
+            return next;
+          });
+        }}
+      />
       <Group title="Adresse">
         <TextField label="Numéro et rue" isRequired autoComplete="address-line1" maxLength={200} {...field("address_line1")} />
         <TextField label="Complément" optional autoComplete="address-line2" maxLength={200} {...field("address_line2")} />
@@ -107,7 +133,7 @@ export function EstablishmentForm({
           multiline
           maxLength={1000}
           inputClassName="min-h-24"
-          description="Visibles par le technicien une fois la demande acceptée."
+          description={ACCESS_INSTRUCTIONS_HELP}
           {...field("access_instructions")}
         />
       </Group>

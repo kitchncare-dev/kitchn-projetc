@@ -1,5 +1,5 @@
 // Champs du formulaire d'inscription restaurateur, leur étape et le message affiché
-// quand l'API les refuse (422). Les noms sont ceux de l'API, sauf `establishment_name`.
+// quand l'API les refuse (422). Les noms sont ceux de l'API, sauf `establishment_name` et `establishment_kind`.
 
 import { PASSWORD_MESSAGE } from "@/lib/auth/password";
 
@@ -15,10 +15,12 @@ export const STEP_OF_FIELD = {
   trade_name: 2,
   siret: 2,
   establishment_name: 3,
+  establishment_kind: 3,
   address_line1: 3,
   address_line2: 3,
   postal_code: 3,
   city: 3,
+  access_instructions: 3,
   accepted_legal_document_ids: 3,
 } as const satisfies Record<string, SignupStep>;
 
@@ -36,10 +38,12 @@ export const FIELD_MESSAGES: Record<SignupField, string> = {
   trade_name: "Le nom commercial ne peut pas dépasser 200 caractères.",
   siret: "Le SIRET compte 14 chiffres.",
   establishment_name: "Indiquez le nom de l'établissement.",
+  establishment_kind: "Choisissez le type de lieu : restaurant, cantine, dark kitchen…",
   address_line1: "Indiquez l'adresse de l'établissement.",
   address_line2: "Le complément d'adresse ne peut pas dépasser 200 caractères.",
   postal_code: "Indiquez un code postal à 5 chiffres.",
   city: "Indiquez la ville.",
+  access_instructions: "Les consignes d'accès ne peuvent pas dépasser 1 000 caractères.",
   accepted_legal_document_ids:
     "Cochez la case pour accepter les conditions d'utilisation et la politique de confidentialité.",
 };

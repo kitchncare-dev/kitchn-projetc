@@ -77,9 +77,13 @@ export type ReviewState = {
     punctuality_rating: number;
     competence_rating: number;
     comment: string | null;
-    author_first_name: string;
+    /** Commentaire masqué par l'administration après un signalement (le texte n'est plus renvoyé). */
+    comment_hidden: boolean;
+    author_first_name: string | null;
     created_at: string;
   } | null;
+  /** Fin de la période pour noter : une semaine après la clôture (F23, R26). */
+  deadline: string | null;
   allowed_actions: string[];
 };
 

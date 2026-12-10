@@ -33,6 +33,8 @@ export type EquipmentSnapshot = {
 };
 
 export type Place = {
+  /** Type de lieu (restaurant, cantine, dark kitchen…), visible dès la proposition. */
+  kind?: string | null;
   city: string;
   postal_code: string;
   name: string | null;
