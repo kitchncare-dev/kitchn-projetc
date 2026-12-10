@@ -130,7 +130,14 @@ function OfferRow({ offer }: { offer: Offer }) {
   const urgent = offer.urgency === "URGENT" && offer.status === "PENDING";
   return (
     <li>
-      <CardLink href={`/technicien/propositions/${encodeURIComponent(offer.id)}`}>
+      {/* Proposition acceptée : la carte mène à la fiche de mission (en cours ou terminée) */}
+      <CardLink
+        href={
+          offer.assignment_id
+            ? `/technicien/affectations/${encodeURIComponent(offer.assignment_id)}`
+            : `/technicien/propositions/${encodeURIComponent(offer.id)}`
+        }
+      >
         <StatusPill tone={urgent ? "action" : "neutral"}>{urgencyText(offer.urgency, offer.scheduled_for)}</StatusPill>
         <div className="flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
@@ -152,7 +159,9 @@ function OfferRow({ offer }: { offer: Offer }) {
         ) : null}
         <CardMeta className="tabular-nums">
           {offer.status !== "PENDING"
-            ? OFFER_STATUS_LABEL[offer.status]
+            ? offer.assignment_id
+              ? `${OFFER_STATUS_LABEL[offer.status]} · voir la fiche de mission`
+              : OFFER_STATUS_LABEL[offer.status]
             : `Reçue le ${dateTimeFormat.format(new Date(offer.offered_at))}`}
         </CardMeta>
       </CardLink>

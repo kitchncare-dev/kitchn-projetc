@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -30,6 +31,14 @@ import {
   PositionDto,
 } from './dto/assignment.dto.js';
 import { StartCodeInputDto } from './dto/start-code.dto.js';
+import {
+  MissionHistoryItemDto,
+  PaginatedMissionHistoryDto,
+} from './dto/mission-history.dto.js';
+import {
+  PaginationQueryDto,
+  toPage,
+} from '../../core/pagination/pagination.js';
 
 export const ASSIGNMENT_READ = 'assignment.read';
 
@@ -46,6 +55,33 @@ export class AssignmentsController {
   @ApiOkResponse({ type: AssignmentListDto })
   list(@CurrentAuth() auth: AuthContext): Promise<AssignmentListDto> {
     return this.assignments.listMine(auth.userId);
+  }
+
+  @Get('me/interventions')
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'Historique : ses missions terminées (résumé de la demande, sans contact ni consignes)',
+  })
+  @ApiOkResponse({ type: PaginatedMissionHistoryDto })
+  history(
+    @CurrentAuth() auth: AuthContext,
+    @Query() query: PaginationQueryDto,
+  ): Promise<PaginatedMissionHistoryDto> {
+    return this.assignments.history(auth.userId, toPage(query));
+  }
+
+  @Get('me/interventions/:id')
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary: 'Une de ses missions terminées (id de l’affectation)',
+  })
+  @ApiOkResponse({ type: MissionHistoryItemDto })
+  historyItem(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<MissionHistoryItemDto> {
+    return this.assignments.historyItem(id, auth.userId);
   }
 
   @Get('assignments/:id')

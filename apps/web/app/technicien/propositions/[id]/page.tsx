@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ArrowRight, ChevronLeft } from "lucide-react";
 
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
 import {
   OFFER_STATUS_LABEL,
@@ -53,6 +54,16 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
           </p>
         ) : null}
       </div>
+
+      {offer.assignment_id ? (
+        <Link
+          href={`/technicien/affectations/${encodeURIComponent(offer.assignment_id)}`}
+          className={buttonVariants({ size: "touch", className: "w-full justify-between px-5 sm:w-fit sm:gap-6" })}
+        >
+          Voir la fiche de mission
+          <ArrowRight aria-hidden="true" className="size-5" />
+        </Link>
+      ) : null}
 
       <dl className="divide-y divide-border border-y border-border">
         {facts.map(([label, value]) => (

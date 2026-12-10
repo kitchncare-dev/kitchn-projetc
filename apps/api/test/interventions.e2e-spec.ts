@@ -530,6 +530,15 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .expect(201)
       ).body as Intervention;
       interventionId = started.id;
+      // Prix final : connu à la clôture seulement
+      expect(
+        code(
+          await http()
+            .get(`/v1/service-requests/${ids.requestId}/final-price`)
+            .set(client.auth)
+            .expect(409),
+        ),
+      ).toBe('request_not_completed');
       expect(started).toMatchObject({
         status: 'STARTED',
         scheduled: false,
@@ -736,6 +745,83 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).body as { items: { id: string }[] };
       expect(mine.items.map((a) => a.id)).not.toContain(immediate.assignmentId);
       await http().get(path).set(tech.auth).expect(200);
+
+      // Historique du technicien : la mission terminée, résumée, sans contact ni consignes d'accès
+      type HistoryItem = {
+        id: string;
+        service_request_id: string;
+        outcome: string;
+        equipment_name: string;
+        place: Record<string, string | null>;
+      };
+      const past = (
+        await http().get('/v1/me/interventions').set(tech.auth).expect(200)
+      ).body as { items: HistoryItem[]; total: number };
+      const item = past.items.find((i) => i.id === immediate.assignmentId);
+      expect(item).toMatchObject({
+        service_request_id: immediate.requestId,
+        outcome: 'INTERVENTION',
+      });
+      expect(Object.keys(item!.place).sort()).toEqual([
+        'address_line1',
+        'address_line2',
+        'city',
+        'name',
+        'postal_code',
+      ]);
+      await http()
+        .get(`/v1/me/interventions/${immediate.assignmentId}`)
+        .set(tech.auth)
+        .expect(200);
+      await http()
+        .get(`/v1/me/interventions/${immediate.assignmentId}`)
+        .set(rival.auth)
+        .expect(404);
+      // Le devis réalisé reste lisible par le technicien (document à télécharger)
+      const quote = (
+        await http()
+          .get(`/v1/assignments/${immediate.assignmentId}/quote`)
+          .set(tech.auth)
+          .expect(200)
+      ).body as {
+        status: string;
+        version: {
+          total_cents: number;
+          travel_fee_cents: number;
+          total_with_travel_fee_cents: number;
+        };
+      };
+      expect(quote.status).toBe('ACCEPTED');
+      // La proposition acceptée mène à la fiche de mission
+      const accepted = (
+        await http()
+          .get('/v1/me/offers')
+          .query({ status: 'ACCEPTED', limit: 100 })
+          .set(tech.auth)
+          .expect(200)
+      ).body as {
+        items: { service_request_id: string; assignment_id: string | null }[];
+      };
+      expect(
+        accepted.items.find((o) => o.service_request_id === immediate.requestId)
+          ?.assignment_id,
+      ).toBe(immediate.assignmentId);
+      // Prix final côté restaurateur : devis réalisé + déplacement
+      const price = (
+        await http()
+          .get(`/v1/service-requests/${immediate.requestId}/final-price`)
+          .set(client.auth)
+          .expect(200)
+      ).body as Record<string, number | null>;
+      expect(price).toMatchObject({
+        quote_total_cents: quote.version.total_cents,
+        travel_fee_cents: quote.version.travel_fee_cents,
+        total_cents: quote.version.total_with_travel_fee_cents,
+      });
+      await http()
+        .get(`/v1/service-requests/${immediate.requestId}/final-price`)
+        .set(rival.auth)
+        .expect((res) => expect([403, 404]).toContain(res.status));
       // Le même équipement peut recevoir une nouvelle demande
       await http()
         .post(`/v1/establishments/${establishmentId}/service-requests`)
@@ -963,6 +1049,26 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).body as { status: string; assignment: { id: string } | null };
       expect(closedDetail.status).toBe('COMPLETED');
       expect(closedDetail.assignment?.id).toBe(refused.assignmentId);
+      // Clôture sans devis accepté : prix final = déplacement seul ; mission dans l'historique, rapport seul
+      const price = (
+        await http()
+          .get(`/v1/service-requests/${refused.requestId}/final-price`)
+          .set(client.auth)
+          .expect(200)
+      ).body as {
+        quote_total_cents: number | null;
+        total_cents: number;
+        travel_fee_cents: number;
+      };
+      expect(price.quote_total_cents).toBeNull();
+      expect(price.total_cents).toBe(price.travel_fee_cents);
+      const item = (
+        await http()
+          .get(`/v1/me/interventions/${refused.assignmentId}`)
+          .set(tech.auth)
+          .expect(200)
+      ).body as { outcome: string };
+      expect(item.outcome).toBe('REPORT_ONLY');
       await http()
         .post(`/v1/assignments/${refused.assignmentId}/close`)
         .set(tech.auth)

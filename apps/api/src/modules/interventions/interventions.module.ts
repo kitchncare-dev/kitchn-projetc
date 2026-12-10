@@ -7,7 +7,10 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { QuotesModule } from '../quotes/quotes.module.js';
 import { RequestsModule } from '../requests/requests.module.js';
-import { InterventionsController } from './interventions.controller.js';
+import {
+  FinalPriceController,
+  InterventionsController,
+} from './interventions.controller.js';
 import { InterventionsService } from './interventions.service.js';
 import { TechnicianInterventionsController } from './technician-interventions.controller.js';
 
@@ -27,7 +30,11 @@ import { TechnicianInterventionsController } from './technician-interventions.co
     QuotesModule,
     RequestsModule,
   ],
-  controllers: [TechnicianInterventionsController, InterventionsController],
+  controllers: [
+    TechnicianInterventionsController,
+    InterventionsController,
+    FinalPriceController,
+  ],
   providers: [InterventionsService],
   exports: [InterventionsService],
 })

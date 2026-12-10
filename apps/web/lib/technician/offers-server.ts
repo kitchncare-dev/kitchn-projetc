@@ -3,7 +3,10 @@ import "server-only";
 import { apiFetch } from "@/lib/api/server";
 import type { Intervention } from "@/lib/intervention";
 import {
+  HISTORY_PAGE_SIZE,
   OFFERS_PAGE_SIZE,
+  type MissionHistoryItem,
+  type MissionHistoryPage,
   type Assignment,
   type AssignmentsPage,
   type Diagnosis,
@@ -70,3 +73,27 @@ export const fetchQuote = (accessToken: string, assignmentId: string) =>
 
 export const fetchIntervention = (accessToken: string, assignmentId: string) =>
   optional<Intervention>(accessToken, `/v1/assignments/${encodeURIComponent(assignmentId)}/intervention`);
+
+/** Missions terminées (historique) ; null : session expirée. */
+export async function fetchMissionHistory(accessToken: string, page: number): Promise<MissionHistoryPage | null> {
+  const query = new URLSearchParams({
+    limit: String(HISTORY_PAGE_SIZE),
+    offset: String((page - 1) * HISTORY_PAGE_SIZE),
+  });
+  const response = await apiFetch(`/v1/me/interventions?${query}`, { accessToken });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error("Historique indisponible");
+  return (await response.json()) as MissionHistoryPage;
+}
+
+/** Une mission terminée ; null : session expirée, undefined : introuvable (pas à lui ou pas terminée). */
+export async function fetchMissionHistoryItem(
+  accessToken: string,
+  id: string,
+): Promise<MissionHistoryItem | null | undefined> {
+  const response = await apiFetch(`/v1/me/interventions/${encodeURIComponent(id)}`, { accessToken });
+  if (response.status === 401) return null;
+  if (response.status === 404 || response.status === 400) return undefined;
+  if (!response.ok) throw new Error("Mission indisponible");
+  return (await response.json()) as MissionHistoryItem;
+}

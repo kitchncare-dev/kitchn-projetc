@@ -239,7 +239,15 @@ export class DispatchService implements OnModuleInit {
         where: { serviceRequestId: id, status: 'PENDING' },
         data: { status: 'WITHDRAWN' },
       });
-      const round = await this.openRound(tx, request, settings, 'A', number, now, notices);
+      const round = await this.openRound(
+        tx,
+        request,
+        settings,
+        'A',
+        number,
+        now,
+        notices,
+      );
       await this.refresh(tx, request, round, settings, now, notices);
       return;
     }
@@ -258,7 +266,15 @@ export class DispatchService implements OnModuleInit {
       await this.finish(tx, request, notices);
       return;
     }
-    const round = await this.openRound(tx, request, settings, zone, number, now, notices);
+    const round = await this.openRound(
+      tx,
+      request,
+      settings,
+      zone,
+      number,
+      now,
+      notices,
+    );
     await this.refresh(tx, request, round, settings, now, notices);
   }
 

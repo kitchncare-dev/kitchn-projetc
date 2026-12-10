@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { asInterventionsSystem } from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
+import type { FinalPriceDto } from './dto/final-price.dto.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -108,6 +109,55 @@ export class InterventionsService {
     });
     if (!row) throw INTERVENTION_NOT_FOUND();
     return toDto(row, assignment.technicianUserId === userId);
+  }
+
+  /**
+   * Prix final d'une demande clôturée (restaurateur) : déplacement + devis réalisé (version figée au démarrage),
+   * ou le déplacement seul si la demande a été clôturée avec le seul rapport.
+   */
+  async finalPrice(serviceRequestId: string): Promise<FinalPriceDto> {
+    const request = await this.prisma.client.serviceRequest.findUnique({
+      where: { id: serviceRequestId },
+      select: { status: true, travelFeeCents: true, currency: true },
+    });
+    if (!request)
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Demande introuvable',
+        'not_found',
+      );
+    if (request.status !== 'COMPLETED')
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        'Le prix final est connu à la clôture de la demande',
+        'request_not_completed',
+      );
+    const done = await this.prisma.client.intervention.findFirst({
+      where: { serviceRequestId, status: 'COMPLETED' },
+      orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],
+      select: { quoteId: true, quoteVersion: true },
+    });
+    const version = done
+      ? await this.prisma.client.quoteVersion.findFirst({
+          where: { quoteId: done.quoteId, number: done.quoteVersion },
+          select: {
+            subtotalCents: true,
+            vatCents: true,
+            totalCents: true,
+            travelFeeCents: true,
+            currency: true,
+          },
+        })
+      : null;
+    const travel = version?.travelFeeCents ?? request.travelFeeCents ?? 0;
+    return {
+      travel_fee_cents: travel,
+      quote_total_cents: version?.totalCents ?? null,
+      quote_subtotal_cents: version?.subtotalCents ?? null,
+      quote_vat_cents: version?.vatCents ?? null,
+      total_cents: travel + (version?.totalCents ?? 0),
+      currency: version?.currency ?? request.currency ?? 'EUR',
+    };
   }
 
   /** Intervention d'une demande (restaurateur), la plus récente. */
