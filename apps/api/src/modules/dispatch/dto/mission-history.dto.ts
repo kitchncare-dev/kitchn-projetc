@@ -21,7 +21,8 @@ export class MissionHistoryItemDto {
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'Frais de déplacement perçus, en centimes (proposition acceptée)',
+    description:
+      'Frais de déplacement perçus, en centimes (proposition acceptée)',
   })
   technician_fee_cents!: number | null;
   @ApiProperty({

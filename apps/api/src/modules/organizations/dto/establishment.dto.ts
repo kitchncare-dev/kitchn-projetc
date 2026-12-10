@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -16,6 +17,21 @@ import { PaginationQueryDto } from '../../../core/pagination/pagination.js';
 import { PHONE_PATTERN } from '../../users/dto/update-me.dto.js';
 
 const COUNTRY = /^[A-Z]{2}$/;
+
+/** Type de lieu (2026-12-10) : montré au technicien avec l'adresse et les consignes d'accès. */
+export const ESTABLISHMENT_KINDS = [
+  'RESTAURANT',
+  'BAR_CAFE',
+  'HOTEL',
+  'SCHOOL_CANTEEN',
+  'COMPANY_CANTEEN',
+  'HEALTHCARE_CANTEEN',
+  'DARK_KITCHEN',
+  'CATERER',
+  'BAKERY',
+  'OTHER',
+] as const;
+export type EstablishmentKind = (typeof ESTABLISHMENT_KINDS)[number];
 
 class EstablishmentOptionalFieldsDto {
   @ApiPropertyOptional({ maxLength: 200, nullable: true })
@@ -47,12 +63,23 @@ class EstablishmentOptionalFieldsDto {
   @ApiPropertyOptional({
     nullable: true,
     maxLength: 2000,
-    description: 'Accès, horaires, code de porte…',
+    description:
+      'Comment trouver le lieu : accès, étage, accueil, horaires, code de porte…',
   })
   @ValidateIf((_o, v) => v !== null && v !== undefined)
   @IsString()
   @Length(1, 2000)
   access_instructions?: string | null;
+
+  @ApiPropertyOptional({
+    enum: ESTABLISHMENT_KINDS,
+    nullable: true,
+    description:
+      'Type de lieu : restaurant, bar ou café, hôtel, cantine scolaire, d’entreprise ou d’établissement de santé, dark kitchen, traiteur, boulangerie, autre',
+  })
+  @ValidateIf((_o, v) => v !== null && v !== undefined)
+  @IsIn(ESTABLISHMENT_KINDS)
+  kind?: EstablishmentKind | null;
 }
 
 export class CreateEstablishmentDto extends EstablishmentOptionalFieldsDto {
@@ -130,6 +157,8 @@ export class EstablishmentDto {
   @ApiProperty({ nullable: true, type: String }) contact_phone!: string | null;
   @ApiProperty({ nullable: true, type: String }) access_instructions!:
     string | null;
+  @ApiProperty({ enum: ESTABLISHMENT_KINDS, nullable: true })
+  kind!: EstablishmentKind | null;
   @ApiProperty({ nullable: true, type: String }) archived_at!: string | null;
   @ApiProperty() created_at!: string;
 
@@ -146,6 +175,7 @@ export class EstablishmentDto {
       contact_name: establishment.contactName,
       contact_phone: establishment.contactPhone,
       access_instructions: establishment.accessInstructions,
+      kind: establishment.kind,
       archived_at: establishment.archivedAt?.toISOString() ?? null,
       created_at: establishment.createdAt.toISOString(),
     };

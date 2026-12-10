@@ -37,6 +37,13 @@ export class OfferPlaceDto {
   @ApiProperty({ nullable: true, type: String }) contact_phone!: string | null;
   @ApiProperty({ nullable: true, type: String })
   access_instructions!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Type de lieu (RESTAURANT, SCHOOL_CANTEEN, COMPANY_CANTEEN, DARK_KITCHEN…), null si non renseigné',
+  })
+  kind!: string | null;
 }
 
 export class OfferDto {

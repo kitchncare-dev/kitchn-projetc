@@ -10,10 +10,14 @@ import {
   resolveRedisOptions,
 } from '../../core/queue/redis-config.js';
 import { DocumentAlertsService } from './document-alerts.service.js';
+import { NotificationsService } from './notifications.service.js';
 
 /** Tâche quotidienne des alertes de justificatifs : 7 h, heure de Paris. */
 export const DOCUMENT_ALERTS_JOB = 'technician-document-alerts';
 export const DOCUMENT_ALERTS_CRON = '0 7 * * *';
+/** Effacement quotidien des notifications supprimées depuis plus de 2 jours : 3 h 20, heure de Paris. */
+export const NOTIFICATIONS_PURGE_JOB = 'notifications-purge';
+export const NOTIFICATIONS_PURGE_CRON = '20 3 * * *';
 
 /**
  * Tâches planifiées (service my-api-worker, ADR 0010) : planificateur BullMQ (une seule exécution par échéance,
@@ -27,7 +31,10 @@ export class MaintenanceProcessor
   private queue?: Queue;
   private worker?: Worker;
 
-  constructor(private readonly documentAlerts: DocumentAlertsService) {}
+  constructor(
+    private readonly documentAlerts: DocumentAlertsService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     const connection = resolveRedisOptions();
@@ -44,13 +51,23 @@ export class MaintenanceProcessor
         opts: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 } },
       },
     );
+    await this.queue.upsertJobScheduler(
+      NOTIFICATIONS_PURGE_JOB,
+      { pattern: NOTIFICATIONS_PURGE_CRON, tz: 'Europe/Paris' },
+      {
+        name: NOTIFICATIONS_PURGE_JOB,
+        opts: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 } },
+      },
+    );
     this.logger.log(
-      `Tâche planifiée « ${DOCUMENT_ALERTS_JOB} » : ${DOCUMENT_ALERTS_CRON} (Europe/Paris).`,
+      `Tâches planifiées « ${DOCUMENT_ALERTS_JOB} » (${DOCUMENT_ALERTS_CRON}) et « ${NOTIFICATIONS_PURGE_JOB} » (${NOTIFICATIONS_PURGE_CRON}), Europe/Paris.`,
     );
     this.worker = new Worker(
       MAINTENANCE_QUEUE,
       async (job) => {
         if (job.name === DOCUMENT_ALERTS_JOB) return this.documentAlerts.run();
+        if (job.name === NOTIFICATIONS_PURGE_JOB)
+          return this.notifications.purgeDeleted();
         this.logger.warn(`Tâche inconnue ignorée : ${job.name}`);
         return undefined;
       },

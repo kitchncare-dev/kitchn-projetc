@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -9,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -18,6 +20,7 @@ import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import { toPage } from '../../core/pagination/pagination.js';
 import { UUID_PARAM } from '../organizations/require-organization-permission.decorator.js';
 import {
+  DeleteNotificationsQueryDto,
   NotificationDto,
   NotificationsQueryDto,
   PaginatedNotificationsDto,
@@ -66,6 +69,36 @@ export class NotificationsController {
   async readAll(@CurrentAuth() auth: AuthContext): Promise<UnreadCountDto> {
     await this.notifications.markAllRead(auth.userId);
     return { unread_count: 0 };
+  }
+
+  @Delete()
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'Supprimer toutes ses notifications (ou les lues seulement) ; effacées de la base 2 jours après',
+  })
+  @ApiOkResponse({ type: UnreadCountDto })
+  async removeAll(
+    @CurrentAuth() auth: AuthContext,
+    @Query() query: DeleteNotificationsQueryDto,
+  ): Promise<UnreadCountDto> {
+    await this.notifications.removeAll(auth.userId, query.read_only ?? false);
+    return { unread_count: await this.notifications.unreadCount(auth.userId) };
+  }
+
+  @Delete(':notificationId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'Supprimer une notification : masquée aussitôt, effacée de la base 2 jours après',
+  })
+  @ApiNoContentResponse()
+  remove(
+    @CurrentAuth() auth: AuthContext,
+    @Param('notificationId', UUID_PARAM) notificationId: string,
+  ): Promise<void> {
+    return this.notifications.remove(auth.userId, notificationId);
   }
 
   @Post(':notificationId/read')

@@ -435,6 +435,7 @@ export class ServiceRequestsService {
       contact_name: establishment.contactName,
       contact_phone: establishment.contactPhone,
       access_instructions: establishment.accessInstructions,
+      kind: establishment.kind,
       // Position géocodée (F11) : point de départ de la recherche des techniciens (F14)
       ...(await this.coordinates(establishment.id)),
     };
@@ -886,6 +887,7 @@ export class ServiceRequestsService {
         contactName: true,
         contactPhone: true,
         accessInstructions: true,
+        kind: true,
         archivedAt: true,
       },
     });

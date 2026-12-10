@@ -370,8 +370,22 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           contact_name: 'Léa Bernard',
           contact_phone: '0102030405',
           access_instructions: 'Porte de service',
+          kind: 'COMPANY_CANTEEN',
         })
         .expect(201);
+      expect(establishment.body).toMatchObject({ kind: 'COMPANY_CANTEEN' });
+      // Type de lieu inconnu refusé
+      await http()
+        .post(`/v1/organizations/${organizationId}/establishments`)
+        .set(client.auth)
+        .send({
+          name: 'Lieu inconnu',
+          address_line1: '1 rue du Lac',
+          postal_code: postal.creteil,
+          city: 'Créteil',
+          kind: 'SPACESHIP',
+        })
+        .expect(422);
       establishmentId = (establishment.body as { id: string }).id;
       const library = await http()
         .post(`/v1/establishments/${establishmentId}/libraries`)
@@ -593,6 +607,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           contact_name: null,
           contact_phone: null,
           access_instructions: null,
+          // Type de lieu montré avant l'acceptation
+          kind: 'COMPANY_CANTEEN',
         },
       });
       expect(nearOffer.distance_km).toBeGreaterThan(4);
@@ -736,6 +752,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           contact_name: 'Léa Bernard',
           contact_phone: '0102030405',
           access_instructions: 'Porte de service',
+          kind: 'COMPANY_CANTEEN',
         },
       });
       await online(nearOffline, true);

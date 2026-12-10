@@ -77,6 +77,8 @@ export const AuditAction = {
   MemberPermissionsUpdated: 'organization_member.permissions_updated',
   /** Accès des membres à un établissement */
   EstablishmentMembersUpdated: 'establishment.members_updated',
+  /** Signalement d'avis traité par l'administration (F23) : avis conservé ou commentaire masqué */
+  ReviewReportResolved: 'review_report.resolved',
 } as const;
 
 export type AuditActionCode = (typeof AuditAction)[keyof typeof AuditAction];
@@ -103,6 +105,7 @@ export const AuditResource = {
   Quote: 'quote',
   QuoteSettings: 'quote_settings',
   Intervention: 'intervention',
+  ReviewReport: 'review_report',
 } as const;
 
 export type AuditResourceType =

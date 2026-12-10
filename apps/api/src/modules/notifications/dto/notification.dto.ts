@@ -16,6 +16,20 @@ export class NotificationsQueryDto extends PaginationQueryDto {
   unread_only?: boolean;
 }
 
+/** Suppression en masse : toutes, ou seulement les lues. */
+export class DeleteNotificationsQueryDto {
+  @ApiPropertyOptional({
+    description: 'Seulement les notifications déjà lues',
+    default: false,
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  read_only?: boolean;
+}
+
 export class NotificationDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'technician_document.expiring_soon' }) type!: string;
