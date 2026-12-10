@@ -6,9 +6,11 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/core/database/prisma.service.js';
+import { requestContext } from '../src/core/database/request-context.js';
 import { DispatchService } from '../src/modules/dispatch/dispatch.service.js';
 import { Geocoder } from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
+import { TechnicianCoverageService } from '../src/modules/technicians/technician-coverage.service.js';
 import { enrollMfa } from './mfa-helper.js';
 
 type Auth = { Authorization: string };
@@ -23,6 +25,7 @@ type Offer = {
   place: Record<string, string | null>;
   distance_km: number | null;
   travel_fee_cents: number;
+  technician_fee_cents: number;
   zone: string;
   price_increased: boolean;
   allowed_actions: string[];
@@ -57,6 +60,14 @@ type Settings = {
   price_increase_percent: number;
   arrival_radius_m: number;
   arrival_minutes: number;
+  travel_fee_commission_percent: number;
+};
+type OnlineStatus = {
+  online: boolean;
+  source: string | null;
+  until: string | null;
+  paused_until: string | null;
+  changed_at: string | null;
 };
 
 const PDF = Buffer.from('%PDF-1.7\n% justificatif\n');
@@ -109,6 +120,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     let typeId: string;
     let urgentId: string;
     let normalId: string;
+    let libraryId: string;
+    let organizationId: string;
 
     const creteil = { latitude: 48.7904, longitude: 2.4556 };
     const sucy = { latitude: 48.7697, longitude: 2.5228 };
@@ -345,9 +358,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .send({ type: 'CUSTOMER', legal_name: 'Brasserie de Créteil' })
         .expect(201);
+      organizationId = (organization.body as { id: string }).id;
       const establishment = await http()
         .post(
-          `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,
+          `/v1/organizations/${organizationId}/establishments`,
         )
         .set(client.auth)
         .send({
@@ -366,7 +380,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .send({ name: 'Cuisine' })
         .expect(201);
-      const libraryId = (library.body as { id: string }).id;
+      libraryId = (library.body as { id: string }).id;
       urgentId = await equipment(libraryId, 'Four à sole');
       normalId = await equipment(libraryId, 'Four mixte');
 
@@ -386,7 +400,16 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       await app.close();
     });
 
-    it('bouton en ligne / hors ligne du technicien', async () => {
+    const online = async (tech: Account, value: boolean) =>
+      (
+        await http()
+          .put('/v1/me/technician-profile/online-status')
+          .set(tech.auth)
+          .send({ online: value })
+          .expect(200)
+      ).body as OnlineStatus;
+
+    it('en ligne hors horaires : 30 min, prolongées par l’activité ; jamais rétabli une fois écoulé', async () => {
       expect(
         (
           await http()
@@ -394,24 +417,80 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             .set(near.auth)
             .expect(200)
         ).body,
-      ).toEqual({ online: false, changed_at: null });
-      const res = await http()
-        .put('/v1/me/technician-profile/online-status')
-        .set(near.auth)
-        .send({ online: true })
-        .expect(200);
-      expect(res.body).toMatchObject({ online: true });
-      expect((res.body as { changed_at: string }).changed_at).not.toBeNull();
+      ).toEqual({
+        online: false,
+        source: null,
+        until: null,
+        paused_until: null,
+        changed_at: null,
+      });
+      const before = Date.now();
+      const status = await online(near, true);
+      expect(status).toMatchObject({ online: true, source: 'BUTTON' });
+      const until = new Date(status.until!).getTime();
+      expect(until).toBeGreaterThanOrEqual(before + 29 * 60_000);
+      expect(until).toBeLessThanOrEqual(Date.now() + 30 * 60_000 + 1000);
       await http()
         .put('/v1/me/technician-profile/online-status')
         .set(near.auth)
         .send({ online: 'oui' })
         .expect(422);
+      // Activité dans l'application : le délai repart pour 30 min
+      const beat = (
+        await http()
+          .post('/v1/me/technician-profile/presence')
+          .set(near.auth)
+          .expect(200)
+      ).body as OnlineStatus;
+      expect(new Date(beat.until!).getTime()).toBeGreaterThanOrEqual(until);
+      // Délai écoulé : l'activité ne le rétablit pas
+      const coverage = app.get(TechnicianCoverageService);
+      const later = minutesFrom(Date.now(), 45);
+      expect(
+        await requestContext.run({ userId: near.id }, () =>
+          coverage.heartbeat(near.id, later),
+        ),
+      ).toMatchObject({ online: false });
       // Sans dossier technicien
       await http()
         .get('/v1/me/technician-profile/online-status')
         .set(client.auth)
         .expect(404);
+    });
+
+    it('pendant ses horaires : en ligne d’office, pause jusqu’à la fin de la plage', async () => {
+      const allDay = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        weekday,
+        start: '00:00',
+        end: '24:00',
+      }));
+      await http()
+        .put('/v1/me/technician-profile/availability')
+        .set(far.auth)
+        .send({ is_available: true, weekly_hours: allDay })
+        .expect(200);
+      const status = (
+        await http()
+          .get('/v1/me/technician-profile/online-status')
+          .set(far.auth)
+          .expect(200)
+      ).body as OnlineStatus;
+      expect(status).toMatchObject({ online: true, source: 'HOURS' });
+      const paused = await online(far, false);
+      expect(paused).toMatchObject({ online: false, source: null });
+      expect(paused.paused_until).toBe(status.until);
+      expect(await online(far, true)).toMatchObject({
+        online: true,
+        source: 'HOURS',
+        paused_until: null,
+      });
+      // Retour à l'état des autres tests : pas d'horaires, hors ligne
+      await http()
+        .put('/v1/me/technician-profile/availability')
+        .set(far.auth)
+        .send({ is_available: true, weekly_hours: [] })
+        .expect(200);
+      expect(await online(far, false)).toMatchObject({ online: false });
     });
 
     it('paramètres de diffusion : lecture et modification par l’administration, versionnées', async () => {
@@ -422,6 +501,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .expect(200)
       ).body as Settings;
       expect(current.zone_a_km).toBeLessThan(current.zone_b_km);
+      expect(current.travel_fee_commission_percent).toBe(0);
       await http()
         .get('/v1/admin/dispatch-settings')
         .set(client.auth)
@@ -436,6 +516,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         price_increase_percent: current.price_increase_percent,
         arrival_radius_m: current.arrival_radius_m,
         arrival_minutes: current.arrival_minutes,
+        travel_fee_commission_percent: current.travel_fee_commission_percent,
       };
       expect(
         code(
@@ -450,6 +531,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .put('/v1/admin/dispatch-settings')
         .set(admin.auth)
         .send({ ...values, price_increase_percent: 0 })
+        .expect(422);
+      await http()
+        .put('/v1/admin/dispatch-settings')
+        .set(admin.auth)
+        .send({ ...values, travel_fee_commission_percent: 101 })
         .expect(422);
       await http()
         .put('/v1/admin/dispatch-settings')
@@ -476,7 +562,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(audit.items.map((item) => item.resource_id)).toContain(saved.id);
     });
 
-    it('demande urgente : vague A, puis B, puis C avec relance plus chère proposée', async () => {
+    it('demande urgente : tous les techniciens la voient dès l’envoi, la vague décide qui est prévenu', async () => {
       const start = Date.now();
       const submitted = await submitRequest(urgentId, 'URGENT');
       urgentId = submitted.id;
@@ -487,13 +573,16 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       });
       const fee = submitted.travel_fee_cents!;
 
-      // Vague A : les deux techniciens proches, même hors ligne ; seul celui en ligne est prévenu
+      // Vague A : tous les techniciens compatibles ont la proposition, chacun avec sa zone
       const [nearOffer] = await offersOf(near, urgentId);
       const [offlineOffer] = await offersOf(nearOffline, urgentId);
+      const [middleOffer] = await offersOf(middle, urgentId);
+      const [farOffer] = await offersOf(far, urgentId);
       expect(nearOffer).toMatchObject({
         urgency: 'URGENT',
         zone: 'A',
         travel_fee_cents: fee,
+        technician_fee_cents: fee,
         price_increased: false,
         allowed_actions: ['accept', 'decline'],
         equipment: expect.objectContaining({ display_name: 'Four à sole' }),
@@ -510,27 +599,42 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       });
       expect(nearOffer.distance_km).toBeGreaterThan(4);
       expect(nearOffer.distance_km).toBeLessThan(7);
-      expect(offlineOffer).toBeDefined();
-      expect(await offersOf(middle, urgentId)).toEqual([]);
+      expect(offlineOffer).toMatchObject({ zone: 'A' });
+      expect(middleOffer).toMatchObject({ zone: 'B' });
+      expect(farOffer).toMatchObject({ zone: 'C' });
+      // Seul le technicien en ligne de la zone atteinte est prévenu
       expect(await offerNotices(near, [nearOffer])).toHaveLength(1);
       expect(await offerNotices(nearOffline, [offlineOffer])).toHaveLength(0);
+      expect(await offerNotices(middle, [middleOffer])).toHaveLength(0);
+
+      // Hors ligne : la proposition est visible mais ne peut pas être acceptée
+      expect(
+        code(
+          await http()
+            .post(`/v1/offers/${offlineOffer.id}/accept`)
+            .set(nearOffline.auth)
+            .expect(409),
+        ),
+      ).toBe('technician_offline');
 
       // Vague encore ouverte : rien ne bouge
       await dispatch.advance(urgentId, minutesFrom(start, 5));
       expect((await detail(urgentId)).dispatch).toMatchObject({ round: 1 });
 
-      // Vague B (cumulative : les propositions de la zone A restent ouvertes)
+      // Vague B (cumulative) : le technicien de la zone B, hors ligne, n'est pas prévenu…
       await dispatch.advance(urgentId, minutesFrom(start, 11));
       expect((await detail(urgentId)).dispatch).toMatchObject({
         round: 2,
         zone: 'B',
       });
-      const [middleOffer] = await offersOf(middle, urgentId);
-      expect(middleOffer).toMatchObject({ zone: 'B' });
       expect(await offerNotices(middle, [middleOffer])).toHaveLength(0);
+      // … jusqu'à ce qu'il passe en ligne : prévenu aussitôt
+      await online(middle, true);
+      expect(await offerNotices(middle, [middleOffer])).toHaveLength(1);
       expect(await offersOf(near, urgentId)).toHaveLength(1);
+      expect(await offerNotices(near, [nearOffer])).toHaveLength(1);
 
-      // Vague C : technicien hors ligne prévenu (urgence sans technicien), relance plus chère proposée
+      // Vague C : relance plus chère proposée ; le technicien hors ligne n'est pas prévenu (2026-12-10)
       await dispatch.advance(urgentId, minutesFrom(start, 22));
       const atC = await detail(urgentId);
       expect(atC).toMatchObject({
@@ -548,12 +652,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           'decline_price_increase',
         ]),
       );
-      const [farOffer] = await offersOf(far, urgentId);
-      expect(farOffer).toMatchObject({ zone: 'C' });
-      expect(await offerNotices(far, [farOffer])).toHaveLength(1);
+      expect(await offerNotices(far, [farOffer])).toHaveLength(0);
       expect(
         await notifications(client, 'service_request.price_increase_proposed'),
       ).toHaveLength(1);
+      await online(middle, false);
     });
 
     it('les propositions ne sont visibles que du technicien concerné', async () => {
@@ -581,7 +684,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).toBe(0);
     });
 
-    it('relance acceptée : nouveaux frais, recherche relancée en zone A, techniciens hors ligne prévenus', async () => {
+    it('relance plus chère acceptée : nouveaux frais, nouvelle recherche depuis la zone A', async () => {
       const before = await detail(urgentId);
       const accepted = (
         await http()
@@ -604,17 +707,19 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         ),
       ).toBe('no_price_increase_proposed');
 
-      // Anciennes propositions retirées, nouvelles au nouveau prix
-      expect(await offersOf(middle, urgentId)).toEqual([]);
-      expect(await offersOf(far, urgentId)).toEqual([]);
+      // Anciennes propositions retirées, nouvelles au nouveau prix pour tous
       expect(await offersOf(far, urgentId, 'WITHDRAWN')).toHaveLength(1);
-      const [offlineOffer] = await offersOf(nearOffline, urgentId);
-      expect(offlineOffer).toMatchObject({
-        zone: 'A',
+      const [farOffer] = await offersOf(far, urgentId);
+      expect(farOffer).toMatchObject({
+        zone: 'C',
         price_increased: true,
-        travel_fee_cents: accepted.travel_fee_cents,
+        technician_fee_cents: accepted.travel_fee_cents,
       });
-      expect(await offerNotices(nearOffline, [offlineOffer])).toHaveLength(1);
+      const [offlineOffer] = await offersOf(nearOffline, urgentId);
+      expect(offlineOffer).toMatchObject({ zone: 'A', price_increased: true });
+      expect(await offerNotices(nearOffline, [offlineOffer])).toHaveLength(0);
+      const [nearOffer] = await offersOf(near, urgentId);
+      expect(await offerNotices(near, [nearOffer])).toHaveLength(1);
     });
 
     it('le premier technicien qui accepte obtient la demande ; les autres ne peuvent plus', async () => {
@@ -635,6 +740,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           access_instructions: 'Porte de service',
         },
       });
+      await online(nearOffline, true);
       expect(
         code(
           await http()
@@ -643,6 +749,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             .expect(409),
         ),
       ).toBe('offer_not_available');
+      await online(nearOffline, false);
       expect(await offersOf(nearOffline, urgentId, 'TAKEN')).toHaveLength(1);
 
       const assigned = await detail(urgentId);
@@ -660,7 +767,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect((await detail(urgentId)).status).toBe('ASSIGNED');
     });
 
-    it('demande normale sans preneur : techniciens hors ligne non prévenus, puis aucun technicien et annulation', async () => {
+    it('demande normale sans preneur : vagues complètes, aucun technicien, relance aux frais du moment, suppression', async () => {
       const start = Date.now();
       const submitted = await submitRequest(normalId, 'NORMAL');
       normalId = submitted.id;
@@ -674,10 +781,6 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         status: 'DECLINED',
         allowed_actions: [],
       });
-      await http()
-        .post(`/v1/offers/${offlineOffer.id}/accept`)
-        .set(nearOffline.auth)
-        .expect(409);
 
       await dispatch.advance(normalId, minutesFrom(start, 41));
       await dispatch.advance(normalId, minutesFrom(start, 82));
@@ -694,38 +797,121 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(ended).toMatchObject({
         status: 'NO_TECHNICIAN',
         dispatch: null,
-        allowed_actions: ['cancel'],
+        allowed_actions: ['cancel', 'relaunch', 'delete'],
       });
       expect(await offersOf(far, normalId, 'EXPIRED')).toHaveLength(1);
-      expect(await offersOf(near, normalId, 'EXPIRED')).toHaveLength(1);
       expect(
         (await notifications(client, 'service_request.no_technician')).filter(
           (item) => item.data?.service_request_id === normalId,
         ),
       ).toHaveLength(1);
 
-      const cancelled = await http()
-        .post(`/v1/service-requests/${normalId}/cancel`)
+      // Relance : nouvelle recherche depuis la zone A, frais recalculés au barème du moment
+      const estimate = (
+        await http()
+          .get(`/v1/establishments/${establishmentId}/travel-fee-estimate`)
+          .query({ urgency: 'NORMAL' })
+          .set(client.auth)
+      ).body as { travel_fee_cents?: number };
+      const relaunched = (
+        await http()
+          .post(`/v1/service-requests/${normalId}/relaunch`)
+          .set(client.auth)
+          .expect(200)
+      ).body as ServiceRequest;
+      expect(relaunched).toMatchObject({
+        status: 'SUBMITTED',
+        price_increase: null,
+        dispatch: { round: 4, zone: 'A', price_increased: false },
+      });
+      if (estimate.travel_fee_cents !== undefined)
+        expect(relaunched.travel_fee_cents).toBe(estimate.travel_fee_cents);
+      // Nouvelle recherche : le technicien qui avait décliné reçoit une nouvelle proposition
+      expect(await offersOf(nearOffline, normalId)).toHaveLength(1);
+      expect(
+        code(
+          await http()
+            .post(`/v1/service-requests/${normalId}/relaunch`)
+            .set(client.auth)
+            .expect(409),
+        ),
+      ).toBe('request_not_relaunchable');
+      // Pendant la recherche : pas de suppression (annuler reste possible)
+      expect(
+        code(
+          await http()
+            .delete(`/v1/service-requests/${normalId}`)
+            .set(client.auth)
+            .expect(409),
+        ),
+      ).toBe('request_not_deletable');
+
+      const again = Date.now();
+      for (const minutes of [41, 82, 123])
+        await dispatch.advance(normalId, minutesFrom(again, minutes));
+      expect((await detail(normalId)).status).toBe('NO_TECHNICIAN');
+
+      // Suppression : une autre organisation ne la voit pas ; elle disparaît, l'équipement est libéré
+      await http()
+        .delete(`/v1/service-requests/${normalId}`)
+        .set(outsider.auth)
+        .expect(404);
+      await http()
+        .delete(`/v1/service-requests/${normalId}`)
         .set(client.auth)
-        .send({ reason: 'Réparé en interne' })
-        .expect(200);
-      expect(cancelled.body).toMatchObject({ status: 'CANCELLED' });
+        .expect(204);
+      await http()
+        .get(`/v1/service-requests/${normalId}`)
+        .set(client.auth)
+        .expect(404);
+      const list = (
+        await http()
+          .get(`/v1/organizations/${organizationId}/service-requests`)
+          .query({ limit: 100 })
+          .set(client.auth)
+          .expect(200)
+      ).body as { items: { id: string }[] };
+      expect(list.items.map((item) => item.id)).not.toContain(normalId);
     });
 
-    it('le passage périodique reprend les demandes dont la vague est terminée', async () => {
-      // L'équipement « Four mixte » est libéré par l'annulation : nouvelle demande, puis passage à +41 min
+    it('brouillon supprimé : retiré des listes, équipement libre', async () => {
+      const equipmentId = await equipment(libraryId, 'Salamandre');
+      const draft = (
+        await http()
+          .post(`/v1/establishments/${establishmentId}/service-requests`)
+          .set(client.auth)
+          .send({
+            equipment_id: equipmentId,
+            urgency: 'NORMAL',
+            description: 'Ne chauffe plus',
+          })
+          .expect(201)
+      ).body as ServiceRequest;
+      expect(draft.allowed_actions).toContain('delete');
+      await http()
+        .delete(`/v1/service-requests/${draft.id}`)
+        .set(client.auth)
+        .expect(204);
+      await http()
+        .get(`/v1/service-requests/${draft.id}`)
+        .set(client.auth)
+        .expect(404);
+      await http()
+        .post(`/v1/establishments/${establishmentId}/service-requests`)
+        .set(client.auth)
+        .send({
+          equipment_id: equipmentId,
+          urgency: 'NORMAL',
+          description: 'Ne chauffe plus',
+        })
+        .expect(201);
+    });
+
+    it('le passage périodique fait avancer toutes les demandes en recherche', async () => {
+      // Nouvelle demande, puis passage à +41 min
       const start = Date.now();
-      const again = await submitRequest(
-        (
-          (
-            await http()
-              .get(`/v1/service-requests/${normalId}`)
-              .set(client.auth)
-              .expect(200)
-          ).body as { equipment: { id: string } }
-        ).equipment.id,
-        'NORMAL',
-      );
+      const equipmentId = await equipment(libraryId, 'Four mixte 2');
+      const again = await submitRequest(equipmentId, 'NORMAL');
       expect(again.dispatch).toMatchObject({ round: 1, zone: 'A' });
       expect(
         await dispatch.sweep(minutesFrom(start, 41)),

@@ -273,6 +273,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         'add_attachment',
         'submit',
         'cancel',
+        'delete',
       ]);
       expect(await history(owner, draftId)).toEqual([
         expect.objectContaining({

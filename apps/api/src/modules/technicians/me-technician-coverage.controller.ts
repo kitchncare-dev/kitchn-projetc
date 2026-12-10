@@ -95,7 +95,7 @@ export class MeTechnicianCoverageController {
   @AuthenticatedOnly()
   @ApiOperation({
     summary:
-      'Se mettre en ligne ou hors ligne (F14) : hors ligne, les propositions restent visibles mais ne sont notifiées que pour les urgences sans technicien',
+      'Se mettre en ligne ou hors ligne (F14) : en ligne d’office pendant ses horaires ; hors horaires, en ligne pour 30 min (prolongées par son activité) ; hors ligne pendant ses horaires = pause jusqu’à la fin de la plage. Hors ligne, les propositions restent visibles, sans notification, et ne peuvent pas être acceptées',
   })
   @ApiOkResponse({ type: OnlineStatusDto })
   setOnline(
@@ -103,6 +103,18 @@ export class MeTechnicianCoverageController {
     @Body() body: SetOnlineStatusDto,
   ): Promise<OnlineStatusDto> {
     return this.coverage.setOnline(auth.userId, body.online);
+  }
+
+  @Post('presence')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary:
+      'Activité dans l’application (F14) : prolonge de 30 min un passage en ligne hors horaires encore valable',
+  })
+  @ApiOkResponse({ type: OnlineStatusDto })
+  heartbeat(@CurrentAuth() auth: AuthContext): Promise<OnlineStatusDto> {
+    return this.coverage.heartbeat(auth.userId);
   }
 
   @Get('online-status')

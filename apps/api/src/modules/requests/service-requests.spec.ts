@@ -46,13 +46,30 @@ describe('checkSchedule (R04)', () => {
 });
 
 describe('allowedActions', () => {
-  it('brouillon : modifier, joindre, envoyer, annuler', () => {
+  it('brouillon : modifier, joindre, envoyer, annuler, supprimer', () => {
     expect(allowedActions('DRAFT', null, all, false)).toEqual([
       'update',
       'add_attachment',
       'submit',
       'cancel',
+      'delete',
     ]);
+  });
+
+  it('sans technicien : annuler, relancer, supprimer', () => {
+    expect(allowedActions('NO_TECHNICIAN', null, all, false)).toEqual([
+      'cancel',
+      'relaunch',
+      'delete',
+    ]);
+    expect(
+      allowedActions(
+        'NO_TECHNICIAN',
+        null,
+        new Set([REQUEST_READ, REQUEST_CANCEL]),
+        false,
+      ),
+    ).toEqual(['cancel', 'delete']);
   });
 
   it('envoyée : annuler seulement ; annulée : rien', () => {
@@ -71,7 +88,7 @@ describe('allowedActions', () => {
         new Set([REQUEST_READ, REQUEST_CANCEL]),
         false,
       ),
-    ).toEqual(['cancel']);
+    ).toEqual(['cancel', 'delete']);
     expect(allowedActions('DRAFT', null, all, true)).toEqual([]);
   });
 });

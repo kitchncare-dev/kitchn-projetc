@@ -24,6 +24,7 @@ function toDto(settings: DispatchSetting): DispatchSettingsDto {
     price_increase_percent: settings.priceIncreasePercent,
     arrival_radius_m: settings.arrivalRadiusM,
     arrival_minutes: settings.arrivalMinutes,
+    travel_fee_commission_percent: settings.travelFeeCommissionPercent,
     created_by: settings.createdById,
     created_at: settings.createdAt.toISOString(),
   };
@@ -73,6 +74,9 @@ export class DispatchSettingsService {
           priceIncreasePercent: input.price_increase_percent,
           arrivalRadiusM: input.arrival_radius_m,
           arrivalMinutes: input.arrival_minutes,
+          travelFeeCommissionPercent:
+            input.travel_fee_commission_percent ??
+            current.travelFeeCommissionPercent,
           createdById: actorId,
         },
       });

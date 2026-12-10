@@ -10,6 +10,7 @@ import { StartCodesService } from './start-codes.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
 import { ServiceRequestsService } from '../requests/service-requests.service.js';
+import { TechnicianCoverageService } from '../technicians/technician-coverage.service.js';
 import { equipmentOf } from './dispatch.service.js';
 import type { OfferDto, OfferQueryDto } from './dto/offer.dto.js';
 
@@ -97,8 +98,9 @@ function toOfferDto(
     distance_km:
       offer.distanceM === null ? null : Math.round(offer.distanceM / 100) / 10,
     travel_fee_cents: offer.travelFeeCents,
+    technician_fee_cents: offer.technicianFeeCents ?? offer.travelFeeCents,
     currency: request.currency ?? 'EUR',
-    zone: round.zone,
+    zone: offer.zone ?? round.zone,
     price_increased: round.priceIncreased,
     offered_at: offer.createdAt.toISOString(),
     responded_at: offer.respondedAt?.toISOString() ?? null,
@@ -123,6 +125,7 @@ export class OffersService {
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     private readonly startCodes: StartCodesService,
+    private readonly coverage: TechnicianCoverageService,
   ) {}
 
   async listMine(
@@ -192,6 +195,16 @@ export class OffersService {
               select: { status: true },
             });
             if (current.status !== 'PENDING') throw UNAVAILABLE();
+            // Accepter engage le technicien : il doit être en ligne (2026-12-10)
+            const presence = await this.coverage.presence([
+              offer.technicianProfileId,
+            ]);
+            if (!presence.get(offer.technicianProfileId)?.online)
+              throw new ApiException(
+                HttpStatus.CONFLICT,
+                'Passez en ligne pour accepter cette demande',
+                'technician_offline',
+              );
             const target = await tx.serviceRequest.findUniqueOrThrow({
               where: { id: offer.serviceRequestId },
               select: REQUEST_FIELDS,
@@ -207,6 +220,8 @@ export class OffersService {
                 technicianProfileId: offer.technicianProfileId,
                 technicianOrganizationId: offer.technicianOrganizationId,
                 technicianUserId: userId,
+                technicianFeeCents:
+                  offer.technicianFeeCents ?? offer.travelFeeCents,
               },
             });
             // Code à 4 chiffres pour valider l'arrivée sans attendre 10 min (lu par le restaurateur seulement)

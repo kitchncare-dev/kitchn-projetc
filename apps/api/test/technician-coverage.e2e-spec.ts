@@ -607,10 +607,14 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(
         await ids({ ...criteria, location: null, departmentCode: '01' }),
       ).toContain(profileId);
-      // Hors horaires habituels (dimanche) ; sans contrainte d'horaire
+      // Hors horaires habituels (dimanche) : exclu seulement si les horaires sont vérifiés (demande planifiée) ;
+      // sinon candidat quand même (il voit la demande sans notification, 2026-12-10)
+      expect(
+        await ids({ ...criteria, at: nextParisTime(7, 10), checkHours: true }),
+      ).not.toContain(profileId);
       expect(
         await ids({ ...criteria, at: nextParisTime(7, 10) }),
-      ).not.toContain(profileId);
+      ).toContain(profileId);
       expect(await ids({ ...criteria, at: null })).toContain(profileId);
 
       // Absence en cours au moment demandé

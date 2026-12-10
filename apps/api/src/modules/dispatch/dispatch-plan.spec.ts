@@ -1,5 +1,8 @@
 import {
+  MIN_WAVE_MINUTES,
   nextZone,
+  technicianFee,
+  zoneReached,
   shouldNotify,
   shouldProposeIncrease,
   waveEnd,
@@ -48,12 +51,13 @@ describe('waveEnd', () => {
 });
 
 describe('notifications et relance', () => {
-  it('en ligne : toujours ; hors ligne : urgente sans technicien seulement', () => {
-    expect(shouldNotify(true, 'NORMAL', 'A', false)).toBe(true);
-    expect(shouldNotify(false, 'NORMAL', 'C', false)).toBe(false);
-    expect(shouldNotify(false, 'URGENT', 'A', false)).toBe(false);
-    expect(shouldNotify(false, 'URGENT', 'C', false)).toBe(true);
-    expect(shouldNotify(false, 'URGENT', 'A', true)).toBe(true);
+  it('notifié seulement en ligne, quand la vague atteint sa zone', () => {
+    expect(shouldNotify(true, 'A', 'A')).toBe(true);
+    expect(shouldNotify(true, 'B', 'A')).toBe(false);
+    expect(shouldNotify(true, 'B', 'C')).toBe(true);
+    expect(shouldNotify(true, null, 'A')).toBe(true);
+    expect(shouldNotify(false, 'A', 'C')).toBe(false);
+    expect(zoneReached('C', 'B')).toBe(false);
   });
 
   it('relance plus chère proposée une fois, au lancement de la vague C d’une urgente', () => {
@@ -62,5 +66,21 @@ describe('notifications et relance', () => {
     expect(shouldProposeIncrease('NORMAL', 'C', false, false)).toBe(false);
     expect(shouldProposeIncrease('URGENT', 'C', true, false)).toBe(false);
     expect(shouldProposeIncrease('URGENT', 'C', false, true)).toBe(false);
+  });
+});
+
+describe('durée minimale et part du technicien', () => {
+  it('une vague dure au moins 10 min', () => {
+    expect(MIN_WAVE_MINUTES).toBe(10);
+    expect(
+      waveEnd(now, 'URGENT', null, { ...settings, urgentWaveMinutes: 3 }),
+    ).toEqual(plus(10));
+  });
+
+  it('frais moins la commission, arrondis au centime', () => {
+    expect(technicianFee(4900, 0)).toBe(4900);
+    expect(technicianFee(4900, 15)).toBe(4165);
+    expect(technicianFee(4999, 12)).toBe(4399);
+    expect(technicianFee(4900, 100)).toBe(0);
   });
 });

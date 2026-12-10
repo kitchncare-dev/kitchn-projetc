@@ -18,6 +18,25 @@ export function zoneForDistance(
   return 'C';
 }
 
+/** Une vague dure au moins 10 min, même sans technicien : de nouveaux techniciens peuvent se libérer (2026-12-10). */
+export const MIN_WAVE_MINUTES = 10;
+
+/** La vague en cours a-t-elle atteint la zone d'un technicien ? (zone inconnue : oui) */
+export function zoneReached(
+  offerZone: DispatchZone | null,
+  roundZone: DispatchZone,
+): boolean {
+  return (
+    offerZone === null ||
+    ZONE_ORDER.indexOf(offerZone) <= ZONE_ORDER.indexOf(roundZone)
+  );
+}
+
+/** Part du technicien : frais de déplacement moins la commission de la plateforme, à l'euro près en centimes. */
+export function technicianFee(feeCents: number, commissionPercent: number): number {
+  return Math.round((feeCents * (100 - commissionPercent)) / 100);
+}
+
 /** Zone de la vague suivante, ou null après C (fin de la recherche). */
 export function nextZone(zone: DispatchZone): DispatchZone | null {
   return ZONE_ORDER[ZONE_ORDER.indexOf(zone) + 1] ?? null;
@@ -39,7 +58,8 @@ export function waveEnd(
     | 'scheduledCutoffHours'
   >,
 ): Date {
-  const minutes = (n: number) => new Date(now.getTime() + n * 60_000);
+  const minutes = (n: number) =>
+    new Date(now.getTime() + Math.max(n, MIN_WAVE_MINUTES) * 60_000);
   if (urgency === 'URGENT') return minutes(settings.urgentWaveMinutes);
   if (urgency === 'NORMAL') return minutes(settings.normalWaveMinutes);
   const full = minutes(settings.scheduledWaveMinutes);
@@ -53,17 +73,16 @@ export function waveEnd(
 }
 
 /**
- * Notifier le technicien ? En ligne : toujours. Hors ligne : seulement une demande urgente qui n'a pas trouvé de
- * technicien (à partir de la vague C, ou relancée plus chère).
+ * Notifier le technicien (2026-12-10) ? Tous les techniciens compatibles voient la demande dès l'envoi ; la vague
+ * décide qui est prévenu : ceux de sa zone et des zones déjà passées, s'ils sont en ligne. Hors ligne : jamais
+ * (ils la voient en ouvrant l'application et passent en ligne pour l'accepter).
  */
 export function shouldNotify(
   online: boolean,
-  urgency: ServiceRequestUrgency,
-  zone: DispatchZone,
-  priceIncreased: boolean,
+  offerZone: DispatchZone | null,
+  roundZone: DispatchZone,
 ): boolean {
-  if (online) return true;
-  return urgency === 'URGENT' && (zone === 'C' || priceIncreased);
+  return online && zoneReached(offerZone, roundZone);
 }
 
 /**
