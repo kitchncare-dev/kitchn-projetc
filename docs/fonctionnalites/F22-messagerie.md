@@ -19,15 +19,18 @@ Choix techniques provisoires (à confirmer par le propriétaire, `regles-a-valid
 - 50 photos au plus par conversation (`409 too_many_photos`) ; 300 messages les plus récents renvoyés (`total` donne le nombre réel).
 - **Notification** au côté qui n'a pas écrit, dans le centre (F12, type `message.created`, sans e-mail) : au créateur de la demande pour un message du technicien, au technicien affecté pour un message du client. **Une seule notification par conversation et par destinataire toutes les 10 minutes** (clé de dédoublonnage), pour ne pas inonder le centre pendant un échange.
 - Pas de temps réel : la page relit la conversation **toutes les 5 secondes** tant qu'elle est visible et la conversation ouverte. Écart à l'ADR 0003 (Socket.IO prévu, pas encore en place : son câblage touche l'infrastructure, réservée aux humains) ; la relecture pourra être remplacée par un événement Socket.IO sans changer l'API.
+- **Non lus** (décision du propriétaire, 2026-12-10) : un message est lu quand la personne a la **messagerie ouverte** à l'écran, pas quand elle est seulement sur la page de la demande ou de la mission. La lecture est enregistrée par l'API (`message_reads`), par personne : même compteur sur tous les appareils. Le compteur (`unread_count`) ne compte que les messages de l'autre côté.
 - Changement de technicien : chaque message est rattaché à son affectation. Le client voit tous les messages de la demande ; un technicien ne voit que ceux de ses affectations.
 
 ## Données concernées
-Table `service_request_messages` et fonction `app.message_file_ids()` (`../architecture/modele-donnees.md`, F22) ; fichiers (`files`) de l'organisation de l'auteur ; notifications (`notifications`).
+Tables `service_request_messages`, `message_reads` (dernière lecture) et fonction `app.message_file_ids()` (`../architecture/modele-donnees.md`, F22) ; fichiers (`files`) de l'organisation de l'auteur ; notifications (`notifications`).
 
 ## Routes API
 | Méthode | Route | Rôle | Statut |
 |---|---|---|---|
-| GET | `/v1/service-requests/{id}/messages` | Conversation (restaurateur) : `open`, `allowed_actions` (`send_message`), `items`, `total` | faite |
+| GET | `/v1/service-requests/{id}/messages` | Conversation (restaurateur) : `open`, `allowed_actions` (`send_message`), `items`, `total`, `unread_count` | faite |
+| POST | `/v1/service-requests/{id}/messages/read` | Conversation lue (messagerie ouverte) : `204` | faite (2026-12-10) |
+| POST | `/v1/assignments/{id}/messages/read` | Conversation lue par le technicien : `204` | faite (2026-12-10) |
 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien : JSON `{ body }` ou multipart (`body`, `file`), `Idempotency-Key` | faite |
 | GET | `/v1/service-requests/{id}/messages/{messageId}/photo` | Lien temporaire (5 minutes) vers la photo d'un message | faite |
 | GET | `/v1/assignments/{id}/messages` | Conversation (technicien), lisible après la clôture | faite |
@@ -37,10 +40,10 @@ Table `service_request_messages` et fonction `app.message_file_ids()` (`../archi
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| R03, bloc « Messages » (après le devis, avant le résumé) | `/demandes/{id}#conversation` | oui : squelette de la page, « Aucun message pour l'instant », « Messages indisponibles pour le moment » (première lecture) et « Nouveaux messages indisponibles » (relecture) avec Réessayer, message affiché à l'envoi |
-| T13, bloc « Messages » (en fin de page, après les blocs du déroulé) ; mission terminée : messages en lecture seule sous le compte rendu | `/technicien/affectations/{id}#conversation` | oui, idem |
+| R03, ligne « Messages » avec pastille du nombre de non lus (après le suivi) ; messagerie en plein écran | `/demandes/{id}#conversation` | oui : squelette de la page, « Aucun message pour l'instant », « Messages indisponibles pour le moment » (première lecture) et « Nouveaux messages indisponibles » (relecture) avec Réessayer, message affiché à l'envoi |
+| T13, ligne « Messages » avec pastille, en haut de la mission (sous l'étape) ; messagerie en plein écran ; mission terminée : messages en lecture seule sous le compte rendu | `/technicien/affectations/{id}#conversation` | oui, idem |
 
-Composant commun `apps/web/components/messages/conversation.tsx`. L'envoi se confirme en ligne (il prévient l'autre côté, ADR 0013) : le message apparaît aussitôt, « Envoi… », puis « Non envoyé » avec Réessayer (même clé `Idempotency-Key`) ou Supprimer. Hors ligne : « Envoyer » inactif. Photos : miniature ouverte dans un nouvel onglet, servie par `/bff/…/messages/{messageId}` (renvoi vers le lien temporaire).
+Composants communs `apps/web/components/messages/conversation.tsx` (conversation) et `conversation-sheet.tsx` (ligne, pastille et ouverture). **Plein écran** sur téléphone, grande fenêtre sur ordinateur (2026-12-10, demande du propriétaire : plus de messages visibles) ; la liste défile, la saisie reste en bas. À l'ouverture puis à chaque message reçu messagerie ouverte, la lecture est envoyée (`POST /bff/…/messages/read`) et la pastille revient à zéro ; fermée, la ligne relit le nombre toutes les 15 secondes. L'envoi se confirme en ligne (il prévient l'autre côté, ADR 0013) : le message apparaît aussitôt, « Envoi… », puis « Non envoyé » avec Réessayer (même clé `Idempotency-Key`) ou Supprimer. Hors ligne : « Envoyer » inactif. Photos : miniature ouverte dans un nouvel onglet, servie par `/bff/…/messages/{messageId}` (renvoi vers le lien temporaire).
 
 ## Critères d'acceptation
 - [x] Avant l'acceptation, la conversation est fermée et l'envoi refusé (`messages.e2e-spec.ts`).
@@ -50,10 +53,11 @@ Composant commun `apps/web/components/messages/conversation.tsx`. L'envoi se con
 - [x] Une autre organisation (client ou technicien) ne lit ni n'écrit, ni par l'API ni en base ; personne n'écrit pour l'autre côté.
 - [x] Aucun message modifiable ni supprimable en base.
 - [x] Après la clôture : lecture seule pour les deux côtés, photos toujours lisibles.
+- [x] Non lus : messages de l'autre côté seulement, remis à zéro par l'ouverture de la messagerie (pas par la lecture de la page), par personne ; lecture d'une autre organisation refusée, ni lue ni écrite en base pour un autre.
 - [x] Écrans vérifiés à 360 px et 1 440 px (envoi, réponse relue, photo, échec et nouvel essai, hors ligne, lecture seule, vide).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **F24** : route d'administration `GET /v1/admin/service-requests/{id}/messages` (motif, audit), lecture dans un contexte système ou par une politique RLS dédiée aux administrateurs ; rien n'est à changer dans la table.
-- **Non lus** : une table de dernière lecture par utilisateur et par affectation permettrait un compteur ; non fait.
+- **Non lus** : le compteur pourra s'afficher sur les listes (R01, T12) et l'accueil, à partir de `unread_count`.
 - **Antivirus** (ADR 0008) : les photos sont partagées entre organisations, comme celles de F16 ; l'analyse reste à faire.
 - **Temps réel** : quand Socket.IO sera en place, émettre un événement à chaque message et supprimer la relecture périodique.

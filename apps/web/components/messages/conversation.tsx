@@ -58,9 +58,11 @@ export type ConversationProps = {
   href: string;
   /** Action serveur d'envoi (confirmée en ligne). */
   send: (formData: FormData, key: string) => Promise<SendResult>;
+  /** Messagerie à l'écran (plein écran) : les messages reçus sont lus ; appelé après chaque lecture enregistrée. */
+  onRead?: () => void;
 };
 
-export function Conversation({ initial, viewerSide, counterpart, href, send }: ConversationProps) {
+export function Conversation({ initial, viewerSide, counterpart, href, send, onRead }: ConversationProps) {
   const photoHref = (messageId: string) => `${href}/${encodeURIComponent(messageId)}`;
   const [data, setData] = useState(initial);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -102,6 +104,20 @@ export function Conversation({ initial, viewerSide, counterpart, href, send }: C
     };
   }, [data.open, offline, refresh]);
 
+  // La messagerie est à l'écran : les messages de l'autre côté sont lus (à l'ouverture, puis à chaque arrivée).
+  // Sans réseau, rien n'est envoyé : la pastille reviendra à la prochaine lecture de la conversation.
+  const received = data.items.filter((message) => message.author_side !== viewerSide).length;
+  useEffect(() => {
+    if (offline) return;
+    const controller = new AbortController();
+    fetch(`${href}/read`, { method: "POST", signal: controller.signal })
+      .then((response) => {
+        if (response.ok) onRead?.();
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [href, received, offline, onRead]);
+
   async function deliver(item: Pending) {
     setPending((list) => list.map((p) => (p.key === item.key ? { ...item, status: "sending", error: undefined } : p)));
     const form = new FormData();
@@ -129,56 +145,51 @@ export function Conversation({ initial, viewerSide, counterpart, href, send }: C
   }
 
   return (
-    <div id="conversation" className="scroll-mt-20">
-      <Panel
-        id="conversation-title"
-        title="Messages"
-        description={
-          data.open
-            ? `Échangez avec ${counterpart} jusqu'à la fin de l'intervention.`
-            : data.items.length
-              ? "Conversation terminée : les messages restent consultables."
-              : undefined
-        }
-      >
-        <MessageList
-          items={data.items}
-          total={data.total}
-          pending={pending}
-          viewerSide={viewerSide}
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {data.open ? (
+        <p className="shrink-0 text-sm text-muted-foreground">
+          Échangez avec {counterpart} jusqu&apos;à la fin de l&apos;intervention.
+        </p>
+      ) : data.items.length ? (
+        <p className="shrink-0 text-sm text-muted-foreground">Conversation terminée : les messages restent consultables.</p>
+      ) : null}
+      <MessageList
+        items={data.items}
+        total={data.total}
+        pending={pending}
+        viewerSide={viewerSide}
+        counterpart={counterpart}
+        photoHref={photoHref}
+        onRetry={(item) => void deliver(item)}
+        onDiscard={(key) => setPending((list) => list.filter((p) => p.key !== key))}
+      />
+      {refreshError && data.open ? (
+        <p role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+          {refreshError}
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="min-h-11 rounded-md font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            Réessayer
+          </button>
+        </p>
+      ) : null}
+      {canSend ? (
+        <Composer
+          offline={offline}
           counterpart={counterpart}
-          photoHref={photoHref}
-          onRetry={(item) => void deliver(item)}
-          onDiscard={(key) => setPending((list) => list.filter((p) => p.key !== key))}
+          onSend={(body, photo) => {
+            const item: Pending = { key: crypto.randomUUID(), body, photo, status: "sending" };
+            setPending((list) => [...list, item]);
+            void deliver(item);
+          }}
         />
-        {refreshError && data.open ? (
-          <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-            {refreshError}
-            <button
-              type="button"
-              onClick={() => void refresh()}
-              className="min-h-11 rounded-md font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              Réessayer
-            </button>
-          </p>
-        ) : null}
-        {canSend ? (
-          <Composer
-            offline={offline}
-            counterpart={counterpart}
-            onSend={(body, photo) => {
-              const item: Pending = { key: crypto.randomUUID(), body, photo, status: "sending" };
-              setPending((list) => [...list, item]);
-              void deliver(item);
-            }}
-          />
-        ) : !data.open && data.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            La conversation s&apos;ouvre quand un technicien accepte la demande.
-          </p>
-        ) : null}
-      </Panel>
+      ) : !data.open && data.items.length === 0 ? (
+        <p className="shrink-0 text-sm text-muted-foreground">
+          La conversation s&apos;ouvre quand un technicien accepte la demande.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -234,12 +245,14 @@ function MessageList({
 
   if (count === 0)
     return (
-      <div className="flex flex-col items-start gap-2 rounded-xl bg-muted p-4">
-        <MessageSquare aria-hidden="true" className="size-5 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">
-          Aucun message pour l&apos;instant. Écrivez à {counterpart} pour préciser un accès, un horaire ou envoyer une
-          photo.
-        </p>
+      <div className="min-h-0 flex-1">
+        <div className="flex flex-col items-start gap-2 rounded-xl bg-muted p-4">
+          <MessageSquare aria-hidden="true" className="size-5 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">
+            Aucun message pour l&apos;instant. Écrivez à {counterpart} pour préciser un accès, un horaire ou envoyer une
+            photo.
+          </p>
+        </div>
       </div>
     );
 
@@ -254,7 +267,7 @@ function MessageList({
         const element = event.currentTarget;
         stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
       }}
-      className="-mx-1 flex max-h-112 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       {total > items.length ? (
         <li className="text-center text-sm text-muted-foreground">
@@ -411,7 +424,7 @@ function Composer({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 border-t border-border pt-4">
+    <form onSubmit={submit} className="flex shrink-0 flex-col gap-3 border-t border-border pt-3">
       <TextField
         label="Votre message"
         multiline

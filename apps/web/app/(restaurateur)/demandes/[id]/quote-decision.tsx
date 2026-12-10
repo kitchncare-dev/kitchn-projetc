@@ -82,6 +82,11 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
       <div className="flex flex-col gap-3 border-t border-border pt-4">
         <p className="font-medium">Planifier la réparation ?</p>
         <p className="text-sm text-muted-foreground">Déplacement de ce jour facturé à part : {money(version.travel_fee_cents)}.</p>
+        {version.slots.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Le technicien vous proposera ensuite ses créneaux ; vous serez prévenu pour en choisir un.
+          </p>
+        ) : null}
         {notes}
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button size="touch" isDisabled={busy} onPress={() => run(() => scheduleQuote(quote.id), "Créneau à choisir", done)} isPending={pending}>
@@ -127,6 +132,11 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
             </li>
           ))}
         </ul>
+      ) : null}
+      {quote.status === "TO_SCHEDULE" && version.slots.length === 0 ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          En attente des créneaux du technicien : vous serez prévenu dès qu&apos;il les propose.
+        </p>
       ) : null}
       {notes}
       <div className="flex flex-col gap-2 sm:flex-row">

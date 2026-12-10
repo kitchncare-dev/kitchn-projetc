@@ -84,8 +84,10 @@ export function OfferResponse({
 
   if (!canAccept && !canDecline) return null;
 
+  // Barre collée en bas de l'écran pendant le défilement (au-dessus de la navigation du téléphone), qui reprend sa
+  // place à la fin de l'annonce : la réponse reste à portée de pouce sans remonter ni descendre.
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-6">
+    <div className="sticky bottom-16 z-10 -mx-4 flex flex-col gap-3 border-t border-border bg-background px-4 pt-4 pb-4 shadow-md sm:-mx-6 sm:px-6 md:bottom-0">
       {offline ? (
         <p role="status" className="text-sm text-muted-foreground">
           Hors ligne : la réponse à une proposition se fait avec du réseau.

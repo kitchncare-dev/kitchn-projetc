@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsISO8601,
   IsIn,
@@ -109,6 +110,16 @@ export class QuoteSlotInputDto {
   ends_at!: string;
 }
 
+/** Créneaux proposés après coup, pour un devis à planifier envoyé sans créneau (réparation possible tout de suite). */
+export class ProposeQuoteSlotsDto {
+  @ApiProperty({ type: [QuoteSlotInputDto] })
+  @ValidateNested({ each: true })
+  @Type(() => QuoteSlotInputDto)
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_QUOTE_SLOTS)
+  slots!: QuoteSlotInputDto[];
+}
+
 /** Devis (ou nouvelle version d'un devis rouvert) : lignes et créneaux proposés pour une intervention planifiée. */
 export class CreateQuoteDto {
   @ApiProperty({ type: [QuoteLineInputDto] })
@@ -121,11 +132,11 @@ export class CreateQuoteDto {
   @ApiProperty({
     type: [QuoteSlotInputDto],
     description:
-      'Créneaux proposés au restaurateur s’il choisit de planifier (R08)',
+      'Créneaux proposés au restaurateur s’il choisit de planifier (R08) : au moins un, sauf réparation possible tout de suite (les créneaux sont alors proposés plus tard, si le restaurateur choisit de planifier)',
   })
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => QuoteSlotInputDto)
-  @ArrayMinSize(1)
   @ArrayMaxSize(MAX_QUOTE_SLOTS)
   slots!: QuoteSlotInputDto[];
 

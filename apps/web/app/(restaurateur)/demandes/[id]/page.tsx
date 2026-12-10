@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ClipboardList, FileText, MessageSquare, Paperclip, ReceiptText, UserRound, Wrench } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, FileText, Paperclip, ReceiptText, UserRound, Wrench } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
-import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
+import { ConversationUnavailable } from "@/components/messages/conversation";
+import { ConversationSheet } from "@/components/messages/conversation-sheet";
 import { SearchProgress } from "@/components/customer/search-progress";
 import { SearchRadar } from "@/components/customer/search-radar";
 import { Avatar } from "@/components/ui/avatar";
@@ -421,20 +422,15 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       <ul className="divide-y divide-border border-y border-border">
         {conversation ? (
           <li id="conversation" className="scroll-mt-6">
-            <Sheet
-              openOnHash="conversation"
-              label="Messages"
+            <ConversationSheet
               title={`Messages avec ${technician ?? "le technicien"}`}
-              row={<RowLink icon={<MessageSquare className="size-5" />} label="Messages" detail={technician ?? undefined} />}
-            >
-              <Conversation
-                initial={conversation}
-                viewerSide="CUSTOMER"
-                counterpart={technician ?? "le technicien"}
-                href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
-                send={sendRequestMessage.bind(null, request.id)}
-              />
-            </Sheet>
+              detail={technician ?? undefined}
+              initial={conversation}
+              viewerSide="CUSTOMER"
+              counterpart={technician ?? "le technicien"}
+              href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
+              send={sendRequestMessage.bind(null, request.id)}
+            />
           </li>
         ) : withTechnician && conversation === undefined ? (
           <li className="py-3">

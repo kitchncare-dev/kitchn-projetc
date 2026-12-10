@@ -385,6 +385,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       allowed_actions: string[];
       items: Message[];
       total: number;
+      unread_count: number;
     };
 
     const customerPath = (requestId: string) =>
@@ -570,6 +571,76 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       const toClient = await notifications(client, 'message.created');
       expect(toClient.length).toBeGreaterThanOrEqual(1);
       expect(toClient.length).toBeLessThanOrEqual(2);
+    });
+
+    it('non lus : messages de l’autre côté depuis la dernière ouverture de la messagerie', async () => {
+      const own = await assignedRequest('Four non lus');
+      const send = (path: string, account: Account, body: string) =>
+        http().post(path).set(account.auth).send({ body }).expect(201);
+      await send(customerPath(own.requestId), client, 'Bonjour');
+      await send(technicianPath(own.assignmentId), tech, 'J’arrive');
+      await send(technicianPath(own.assignmentId), tech, 'Dans 10 minutes');
+      // Ses propres messages ne comptent pas
+      expect(
+        (await conversation(customerPath(own.requestId), client)).unread_count,
+      ).toBe(2);
+      expect(
+        (await conversation(technicianPath(own.assignmentId), tech))
+          .unread_count,
+      ).toBe(1);
+      // Lire la page ne suffit pas : seule l'ouverture de la messagerie marque comme lu
+      expect(
+        (await conversation(customerPath(own.requestId), client)).unread_count,
+      ).toBe(2);
+      await http()
+        .post(`${customerPath(own.requestId)}/read`)
+        .set(client.auth)
+        .expect(204);
+      expect(
+        (await conversation(customerPath(own.requestId), client)).unread_count,
+      ).toBe(0);
+      // La lecture de l'un ne vaut pas pour l'autre
+      expect(
+        (await conversation(technicianPath(own.assignmentId), tech))
+          .unread_count,
+      ).toBe(1);
+      await send(technicianPath(own.assignmentId), tech, 'Je suis devant');
+      expect(
+        (await conversation(customerPath(own.requestId), client)).unread_count,
+      ).toBe(1);
+      await http()
+        .post(`${technicianPath(own.assignmentId)}/read`)
+        .set(tech.auth)
+        .expect(204);
+      expect(
+        (await conversation(technicianPath(own.assignmentId), tech))
+          .unread_count,
+      ).toBe(0);
+      // Cloisonnement : pas de lecture pour une conversation d'une autre organisation, ni en base
+      await http()
+        .post(`${technicianPath(own.assignmentId)}/read`)
+        .set(rival.auth)
+        .expect(404);
+      await asUser(rival.id, async () => {
+        const rows = await runtime.query<{ count: string }>(
+          'SELECT count(*) FROM app.message_reads',
+        );
+        expect(rows.rows[0].count).toBe('0');
+      });
+      await asUser(client.id, async () => {
+        const rows = await runtime.query<{ user_id: string }>(
+          'SELECT user_id FROM app.message_reads',
+        );
+        expect(rows.rows.map((row) => row.user_id)).toEqual([client.id]);
+        // Personne ne pose la lecture d'un autre
+        await expect(
+          runtime.query(
+            `INSERT INTO app.message_reads (service_request_id, user_id, organization_id, last_read_at)
+             SELECT service_request_id, $2, organization_id, now() FROM app.assignments WHERE id = $1`,
+            [own.assignmentId, tech.id],
+          ),
+        ).rejects.toThrow(/row-level security/);
+      });
     });
 
     it('cloisonnement : une autre organisation ne lit ni n’écrit', async () => {

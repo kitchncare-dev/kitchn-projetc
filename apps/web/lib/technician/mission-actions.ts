@@ -59,3 +59,8 @@ export async function submitDiagnosis(assignmentId: string, input: { cause_ident
 export async function submitQuote(assignmentId: string, input: QuoteInput, revise: boolean) {
   return post<unknown>(`${base(assignmentId)}/quote${revise ? "/revise" : ""}`, input);
 }
+
+/** Créneaux d'un devis à planifier envoyé sans créneau (le client a choisi de planifier). */
+export async function proposeQuoteSlots(assignmentId: string, slots: QuoteInput["slots"]) {
+  return post<unknown>(`${base(assignmentId)}/quote/slots`, { slots });
+}

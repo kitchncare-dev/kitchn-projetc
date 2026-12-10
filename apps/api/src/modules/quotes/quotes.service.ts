@@ -22,6 +22,7 @@ import {
 import type {
   CreateDiagnosisDto,
   CreateQuoteDto,
+  ProposeQuoteSlotsDto,
   DiagnosisDto,
   QuoteDto,
 } from './dto/quote.dto.js';
@@ -339,7 +340,8 @@ export class QuotesService {
       select: { id: true },
     });
     if (!existing) throw QUOTE_NOT_FOUND();
-    this.checkSlots(input, now);
+    // Nouvelle version : le technicien n'est plus sur place, elle porte toujours des créneaux
+    this.checkSlots({ slots: input.slots }, now);
     const settings = await this.settings.current();
     const schedulingDeadline = new Date(
       now.getTime() + settings.schedulingHours * 3_600_000,
@@ -384,6 +386,76 @@ export class QuotesService {
             quote_id: quote.id,
           },
           dedupeKey: `quote.revised:${quote.id}:${number}`,
+          email: true,
+        },
+      });
+      return list;
+    });
+    await this.send(notices);
+    return this.read(existing.id, { kind: 'technician', userId });
+  }
+
+  /**
+   * Créneaux d'un devis à planifier envoyé sans créneau (réparation proposée tout de suite) : ajoutés à la version
+   * en vigueur, prix inchangé ; le restaurateur a de nouveau le délai de planification pour choisir ou refuser.
+   */
+  async proposeSlots(
+    assignmentId: string,
+    userId: string,
+    input: ProposeQuoteSlotsDto,
+    now = new Date(),
+  ): Promise<QuoteDto> {
+    await this.assignments.requireArrived(assignmentId, userId);
+    const existing = await this.prisma.client.quote.findUnique({
+      where: { assignmentId },
+      select: { id: true },
+    });
+    if (!existing) throw QUOTE_NOT_FOUND();
+    this.checkSlots({ slots: input.slots }, now);
+    const settings = await this.settings.current();
+    const schedulingDeadline = new Date(
+      now.getTime() + settings.schedulingHours * 3_600_000,
+    );
+    const notices = await this.prisma.client.$transaction(async (tx) => {
+      const quote = await this.lock(tx, existing.id);
+      const { status, notices: list } = await this.applyDeadlines(
+        tx,
+        quote,
+        settings,
+        now,
+      );
+      const version = quote.versions[0];
+      if (
+        !technicianActions(status, version.slots.length > 0).includes(
+          'propose_slots',
+        )
+      )
+        throw NOT_ALLOWED(status);
+      await tx.quoteSlot.createMany({
+        data: input.slots.map((slot) => ({
+          organizationId: quote.organizationId,
+          technicianOrganizationId: quote.technicianOrganizationId,
+          quoteVersionId: version.id,
+          startsAt: new Date(slot.starts_at),
+          endsAt: new Date(slot.ends_at),
+        })),
+      });
+      await tx.quote.update({
+        where: { id: quote.id },
+        data: { schedulingDeadline },
+      });
+      list.push({
+        recipient: quote.requestedBy,
+        input: {
+          type: 'quote.revised',
+          title: 'Créneaux proposés',
+          body: `Le technicien propose ses créneaux pour la réparation. Vous avez jusqu’à ${when(schedulingDeadline)} pour en choisir un ou refuser le devis.`,
+          link: `/demandes/${quote.serviceRequestId}`,
+          data: {
+            service_request_id: quote.serviceRequestId,
+            quote_id: quote.id,
+          },
+          dedupeKey: `quote.slots_proposed:${quote.id}:${quote.currentVersion}`,
           email: true,
         },
       });
@@ -469,7 +541,10 @@ export class QuotesService {
         return {
           type: 'quote.to_schedule',
           title: 'Devis à planifier',
-          body: `Le restaurateur choisit de planifier la réparation : il choisira l’un de vos créneaux avant le ${when(schedulingDeadline)}.`,
+          body: quote.versions[0]?.slots.length
+            ? `Le restaurateur choisit de planifier la réparation : il choisira l’un de vos créneaux avant le ${when(schedulingDeadline)}.`
+            : `Le restaurateur choisit de planifier la réparation : proposez-lui vos créneaux avant le ${when(schedulingDeadline)}.`,
+          email: !quote.versions[0]?.slots.length,
         };
       },
     );
@@ -767,6 +842,7 @@ export class QuotesService {
         !customerActions(
           status,
           quote.versions[0]?.immediateAvailable ?? false,
+          (quote.versions[0]?.slots.length ?? 0) > 0,
         ).includes(action)
       ) {
         // Les délais écoulés sont enregistrés malgré le refus de l'action
@@ -959,7 +1035,14 @@ export class QuotesService {
     });
   }
 
-  private checkSlots(input: CreateQuoteDto, now: Date): void {
+  private checkSlots(
+    input: { slots: CreateQuoteDto['slots']; immediate_available?: boolean },
+    now: Date,
+  ): void {
+    // Sans créneau seulement si la réparation est possible tout de suite : les créneaux viendront si le
+    // restaurateur choisit de planifier (propose_slots).
+    if (input.slots.length === 0 && !input.immediate_available)
+      throw invalid('Proposez au moins un créneau', 'invalid_quote_slots');
     const problem = slotsProblem(
       input.slots.map((slot) => ({
         starts_at: new Date(slot.starts_at),
@@ -1062,7 +1145,9 @@ function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
         input: {
           type: 'quote.to_schedule',
           title: 'Devis à planifier',
-          body: `Sans réponse de votre part, le devis est à planifier : choisissez un créneau ou refusez-le avant le ${step.schedulingDeadline ? when(step.schedulingDeadline) : 'la fin du délai'}. Le déplacement est facturé à part.`,
+          body: quote.versions[0]?.slots.length
+            ? `Sans réponse de votre part, le devis est à planifier : choisissez un créneau ou refusez-le avant le ${step.schedulingDeadline ? when(step.schedulingDeadline) : 'la fin du délai'}. Le déplacement est facturé à part.`
+            : 'Sans réponse de votre part, le devis est à planifier : le technicien va vous proposer des créneaux. Le déplacement est facturé à part.',
           link: `/demandes/${quote.serviceRequestId}`,
           data,
           dedupeKey: `quote.to_schedule:${dedupe}`,
@@ -1074,7 +1159,9 @@ function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
         input: {
           type: 'quote.to_schedule',
           title: 'Devis à planifier',
-          body: 'Le restaurateur n’a pas choisi dans le délai : le devis est à planifier.',
+          body: quote.versions[0]?.slots.length
+            ? 'Le restaurateur n’a pas choisi dans le délai : le devis est à planifier.'
+            : 'Le restaurateur n’a pas choisi dans le délai : le devis est à planifier, proposez-lui vos créneaux.',
           link: `/technicien/affectations/${quote.assignmentId}`,
           data,
           dedupeKey: `quote.to_schedule.technician:${dedupe}`,
@@ -1138,13 +1225,17 @@ function toQuoteDto(quote: QuoteRow, viewer: Viewer): QuoteDto {
     viewer.permissions.has(QUOTE_APPROVE)
   )
     actions = [
-      ...customerActions(status, version.immediateAvailable),
+      ...customerActions(
+        status,
+        version.immediateAvailable,
+        version.slots.length > 0,
+      ),
       ...(status === 'SCHEDULED' && !quote.intervention
         ? ['renew_start_code']
         : []),
     ];
   if (viewer.kind === 'technician' && viewer.userId === quote.technicianUserId)
-    actions = technicianActions(status);
+    actions = technicianActions(status, version.slots.length > 0);
   const slot = (s: { id: string; startsAt: Date; endsAt: Date }) => ({
     id: s.id,
     starts_at: s.startsAt.toISOString(),

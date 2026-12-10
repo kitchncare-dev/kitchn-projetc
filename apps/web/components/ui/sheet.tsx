@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 // (kitchn-design : ce qui flotte prend `shadow-md`). Sert à garder une page courte : diagnostic, devis, messages…
 // `openOnHash` : s'ouvre seul quand l'adresse se termine par cette ancre (lien d'une notification, ex. `#conversation`).
 // `disabled` : le bouton reste visible, grisé, tant que le contenu n'existe pas (ex. devis pas encore envoyé).
+// `fullScreen` : tout l'écran sur téléphone, grande fenêtre sur ordinateur (messagerie : un maximum de messages
+// visibles) ; le contenu gère lui-même son défilement.
 
 function subscribeHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
@@ -26,6 +28,7 @@ export function Sheet({
   variant = "secondary",
   row,
   openOnHash,
+  fullScreen = false,
   children,
 }: {
   label: string;
@@ -39,6 +42,7 @@ export function Sheet({
   /** Déclencheur en ligne de liste (icône, libellé, chevron) au lieu d'une pilule. */
   row?: ReactNode;
   openOnHash?: string;
+  fullScreen?: boolean;
   children: ReactNode;
 }) {
   const hashOpen = useSyncExternalStore(
@@ -75,10 +79,23 @@ export function Sheet({
       </Button>
       <ModalOverlay
         isDismissable
-        className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 data-[entering]:animate-in data-[entering]:fade-in data-[exiting]:animate-out data-[exiting]:fade-out sm:items-center sm:p-6"
+        className={cn(
+          "fixed inset-0 z-50 flex justify-center bg-foreground/40 data-[entering]:animate-in data-[entering]:fade-in data-[exiting]:animate-out data-[exiting]:fade-out sm:items-center sm:p-6",
+          fullScreen ? "items-stretch" : "items-end",
+        )}
       >
-        <Modal className="w-full max-w-lg data-[entering]:animate-in data-[entering]:slide-in-from-bottom-4 data-[entering]:duration-200">
-          <Dialog className="flex max-h-[85dvh] flex-col overflow-hidden rounded-t-xl bg-background shadow-md outline-none sm:rounded-xl">
+        <Modal
+          className={cn(
+            "w-full data-[entering]:animate-in data-[entering]:slide-in-from-bottom-4 data-[entering]:duration-200",
+            fullScreen ? "h-dvh sm:h-[90dvh] sm:max-w-2xl" : "max-w-lg",
+          )}
+        >
+          <Dialog
+            className={cn(
+              "flex flex-col overflow-hidden bg-background shadow-md outline-none sm:rounded-xl",
+              fullScreen ? "h-full" : "max-h-[85dvh] rounded-t-xl",
+            )}
+          >
             {({ close }) => (
               <>
                 <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
@@ -93,7 +110,16 @@ export function Sheet({
                     <X aria-hidden="true" className="size-5" />
                   </Button>
                 </div>
-                <div className="flex flex-col gap-4 overflow-y-auto px-4 py-5 pb-8 sm:px-6">{children}</div>
+                <div
+                  className={cn(
+                    "flex flex-col gap-4 px-4 sm:px-6",
+                    fullScreen
+                      ? "min-h-0 flex-1 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+                      : "overflow-y-auto py-5 pb-8",
+                  )}
+                >
+                  {children}
+                </div>
               </>
             )}
           </Dialog>

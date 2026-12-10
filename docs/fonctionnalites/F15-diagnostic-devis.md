@@ -20,7 +20,7 @@ Une fois son arrivée confirmée, le technicien envoie un **rapport rapide** (ca
 - **Rapport de diagnostic** (`quote.write`) : un seul par affectation, figé ; seulement après l'arrivée confirmée (`arrival_not_confirmed` 409), par le technicien affecté (`not_assigned_technician` 403), sur une demande `IN_PROGRESS` (`request_not_in_progress` 409) ; second envoi : `diagnosis_already_submitted` (409). Le créateur de la demande est prévenu (`service_request.diagnosis_submitted`).
 - **Devis** (`quote.write`) : un seul par affectation (`quote_already_exists` 409), après le rapport (`diagnosis_required` 409). Contenu :
   - 1 à 30 **lignes** : nature (`PART` pièce, `LABOR` main-d'œuvre, `OTHER`), libellé, quantité (deux décimales), prix unitaire HT en centimes, **taux de TVA par ligne** en points de base (0 pour un technicien non assujetti) ;
-  - 1 à 5 **créneaux** : futurs, 12 h au plus, dans les 90 jours, sans doublon (`invalid_quote_slots` 422) ;
+  - 1 à 5 **créneaux** : futurs, 12 h au plus, dans les 90 jours, sans doublon (`invalid_quote_slots` 422). **Aucun créneau** possible si la réparation est possible tout de suite (décision du propriétaire, 2026-12-10) : le formulaire masque les créneaux quand « Tout de suite » est coché ; si le restaurateur choisit de planifier (ou ne répond pas à temps), le technicien propose ensuite ses créneaux (`propose_slots`) ;
   - `immediate_available` : réparation possible tout de suite ; sinon le restaurateur ne peut que planifier ou refuser ;
   - note facultative.
 - **Totaux** calculés par l'API : total HT de chaque ligne arrondi au centime, TVA calculée ligne par ligne, TTC = HT + TVA. Les frais de déplacement de la demande (relance comprise) sont recopiés dans la version (`travel_fee_cents`) et la réponse donne le total avec déplacement pour le choix immédiat. La commission de la plateforme n'est pas incluse (R15 ouverte).
@@ -33,7 +33,8 @@ Une fois son arrivée confirmée, le technicien envoie un **rapport rapide** (ca
 | `SUBMITTED` | `schedule` | `TO_SCHEDULE` (délai : maintenant + 48 h) | prélevé seul |
 | `SUBMITTED` | `refuse` | `REFUSED` | prélevé seul |
 | `SUBMITTED` | délai de choix écoulé | `TO_SCHEDULE` (délai : fin du délai de choix + 48 h) | prélevé seul |
-| `TO_SCHEDULE` | `choose_slot` (créneau de la version en vigueur, `invalid_quote_slot` 422 ; futur, `quote_slot_past` 409) | `SCHEDULED` | inchangé |
+| `TO_SCHEDULE` | `choose_slot` (créneau de la version en vigueur, `invalid_quote_slot` 422 ; futur, `quote_slot_past` 409) ; seulement si la version a des créneaux | `SCHEDULED` | inchangé |
+| `TO_SCHEDULE` sans créneau | `propose_slots` (technicien : 1 à 5 créneaux ajoutés à la version en vigueur, prix inchangé, une seule fois) | `TO_SCHEDULE` (nouveau délai de 48 h) | inchangé |
 | `TO_SCHEDULE` | `refuse` | `REFUSED` | inchangé |
 | `TO_SCHEDULE` | délai de planification écoulé | `EXPIRED` | inchangé |
 | `EXPIRED` | `reopen` (restaurateur) | `REOPENED` | inchangé |
@@ -41,7 +42,7 @@ Une fois son arrivée confirmée, le technicien envoie un **rapport rapide** (ca
 
 - Toute autre action : `quote_action_not_allowed` (409). Les décisions du restaurateur demandent `quote.approve` ; organisation suspendue : `organization_suspended` (409).
 - **Délais** : appliqués avant chaque décision et à chaque lecture (l'état rendu est toujours à jour), et chaque minute par le worker (file `quotes`, contexte système `quotes`, ADR 0012) pour prévenir les deux parties à temps. Un passage de délai est enregistré dans l'historique sans auteur, même si l'action demandée est ensuite refusée.
-- **Notifications** : au restaurateur (créateur de la demande) `quote.submitted` (e-mail), `quote.to_schedule`, `quote.expired`, `quote.revised` ; au technicien `quote.accepted`, `quote.to_schedule`, `quote.slot_chosen`, `quote.refused`, `quote.expired`, `quote.reopened` (e-mail).
+- **Notifications** : au restaurateur (créateur de la demande) `quote.submitted` (e-mail), `quote.to_schedule`, `quote.expired`, `quote.revised` (aussi pour des créneaux proposés après coup, e-mail) ; au technicien `quote.accepted`, `quote.to_schedule`, `quote.slot_chosen`, `quote.refused`, `quote.expired`, `quote.reopened` (e-mail).
 - **Facturation** : rien n'est prélevé par F15. `travel_fee_included` et `decided_at` disent à F17 quoi facturer et quand (une facture si `true`, deux sinon). Le déplacement reste dû même sans devis (R01).
 - **Audit** : `quote.accepted`, `quote.slot_chosen`, `quote.refused`, `quote_settings.updated`.
 - **Paramètres** (`GET` / `PUT /v1/admin/quote-settings`, `admin:quote.manage`) : délai de choix (1 à 240 min, défaut 15), délai de planification (1 à 720 h, défaut 48). Chaque modification crée une version, auditée ; elle s'applique aux devis envoyés ensuite (le délai de choix est posé à l'envoi) et aux passages « à planifier » suivants.
@@ -56,6 +57,7 @@ Migration `f15_quotes` : `quote_settings`, `diagnostic_reports`, `quotes`, `quot
 | GET / POST | `/v1/assignments/{id}/diagnosis` | `assignment.read` / `quote.write` | faite |
 | GET / POST | `/v1/assignments/{id}/quote` | `assignment.read` / `quote.write` | faite |
 | POST | `/v1/assignments/{id}/quote/revise` | `quote.write` | faite |
+| POST | `/v1/assignments/{id}/quote/slots` | `quote.write` | faite (2026-12-10) |
 | GET | `/v1/service-requests/{id}/diagnosis` | `request.read` | faite |
 | GET | `/v1/service-requests/{id}/quote` | `request.read` | faite |
 | GET | `/v1/quotes/{id}` | `request.read` | faite |
@@ -75,6 +77,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'un devi
 - [x] Rapport refusé avant l'arrivée confirmée, accepté après, unique (e2e `on-site.e2e-spec.ts`).
 - [x] Devis refusé sans rapport ; totaux HT, TVA, TTC calculés par l'API ; créneaux invalides refusés.
 - [x] Immédiat : `ACCEPTED`, déplacement compris ; refusé si `immediate_available` est faux.
+- [x] « Tout de suite » sans créneau : à planifier, puis créneaux proposés par le technicien (prix et version inchangés, une seule fois), choix d'un créneau ; sans créneau et sans « tout de suite » : refusé (`on-site.e2e-spec.ts`).
 - [x] Planifier puis refuser ; sans réponse : à planifier puis expiré (worker) ; réouverture, nouvelle version, choix d'un créneau.
 - [x] Isolation : une autre organisation ne voit ni le rapport ni le devis (API et RLS).
 - [x] Paramètres versionnés et audités.

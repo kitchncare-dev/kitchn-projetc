@@ -409,7 +409,8 @@ Restent prévus :
 ### Paiements, communication, administration (F12, F17, F22 à F25)
 - `payments`, `refunds`, `commissions`, `payouts` (F17, F25), `payment_events` (webhooks reçus, unique par identifiant d'événement du prestataire : idempotence).
 - `notifications` (F12, **créée**) ; `notification_preferences` (préférences par canal, à venir).
-- `service_request_messages` (F22, **créée**) : pas de table `conversations`, la conversation est celle de l'affectation ; une table de dernière lecture (non lus) est à venir.
+- `service_request_messages` (F22, **créée**) : pas de table `conversations`, la conversation est celle de l'affectation.
+- `message_reads` (F22, **créée** le 2026-12-10, migration `message_reads`) : dernière lecture de la conversation d'une demande par une personne. Clé (`service_request_id`, `user_id`), `organization_id` (organisation de la personne pour cette conversation : cliente ou du technicien), `last_read_at`. Droits `SELECT, INSERT, UPDATE` ; RLS : chacun ne lit et n'écrit que sa propre ligne, dans une organisation dont il est membre. Non lus = messages de l'autre côté postérieurs à `last_read_at`.
 - `reviews` (F23), `disputes` (F24).
 - `outbox_events` : événements métier enregistrés dans la même transaction que le changement, puis publiés vers les tâches asynchrones (voir `decisions/0003-stack-marketplace.md`).
 
