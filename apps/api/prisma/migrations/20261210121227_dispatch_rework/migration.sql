@@ -57,6 +57,7 @@ UPDATE "technician_offers" SET "notified_at" = "created_at" WHERE "notified";
 -- hors de ses horaires voit les demandes, sans notification, et doit passer en ligne pour accepter.
 -- p_check_hours : horaires vérifiés à p_at (demande planifiée, au créneau). Les indisponibilités déclarées
 -- excluent toujours le technicien à p_at.
+-- DEFAULT true : la version précédente de l'API (5 arguments) garde son comportement pendant le déploiement.
 -- ---------------------------------------------------------------------------
 DROP FUNCTION app.find_technician_candidates(app.geography, text, uuid, uuid, timestamptz);
 CREATE FUNCTION app.find_technician_candidates(
@@ -65,7 +66,7 @@ CREATE FUNCTION app.find_technician_candidates(
   p_equipment_type_id uuid,
   p_category_id uuid,
   p_at timestamptz,
-  p_check_hours boolean
+  p_check_hours boolean DEFAULT true
 ) RETURNS TABLE (technician_profile_id uuid, organization_id uuid, distance_m double precision)
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp
   AS $$

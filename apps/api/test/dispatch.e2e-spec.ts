@@ -907,6 +907,66 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(201);
     });
 
+    it('aucun candidat : la demande reste en recherche pendant chaque vague, puis « aucun technicien »', async () => {
+      const tree = (
+        await http().get('/v1/catalog/categories').set(admin.auth).expect(200)
+      ).body as { name: string; children: { id: string; name: string }[] }[];
+      const cooking = tree
+        .find((root) => root.name === 'Chaud')!
+        .children.find((child) => child.name === 'Cuisson')!;
+      // Type que personne ne sait réparer
+      const orphanType = (
+        await http()
+          .post('/v1/admin/catalog/equipment-types')
+          .set(admin.auth)
+          .send({
+            category_id: cooking.id,
+            name: `Rôtissoire ${randomUUID().slice(0, 8)}`,
+          })
+          .expect(201)
+      ).body as { id: string };
+      const equipmentId = (
+        (
+          await http()
+            .post(`/v1/libraries/${libraryId}/equipment`)
+            .set(client.auth)
+            .send({
+              equipment_type_id: orphanType.id,
+              name: 'Rôtissoire',
+              thermal_class: 'HOT',
+            })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+      const start = Date.now();
+      const submitted = await submitRequest(equipmentId, 'NORMAL');
+      expect(submitted).toMatchObject({
+        status: 'SUBMITTED',
+        dispatch: { round: 1, zone: 'A' },
+      });
+      // Une vague vide n'est pas écourtée
+      await dispatch.advance(submitted.id, minutesFrom(start, 5));
+      expect((await detail(submitted.id)).dispatch).toMatchObject({
+        round: 1,
+        zone: 'A',
+      });
+      await dispatch.advance(submitted.id, minutesFrom(start, 41));
+      expect((await detail(submitted.id)).dispatch).toMatchObject({
+        round: 2,
+        zone: 'B',
+      });
+      await dispatch.advance(submitted.id, minutesFrom(start, 82));
+      await dispatch.advance(submitted.id, minutesFrom(start, 123));
+      expect(await detail(submitted.id)).toMatchObject({
+        status: 'NO_TECHNICIAN',
+        dispatch: null,
+      });
+      await http()
+        .delete(`/v1/service-requests/${submitted.id}`)
+        .set(client.auth)
+        .expect(204);
+    });
+
     it('le passage périodique fait avancer toutes les demandes en recherche', async () => {
       // Nouvelle demande, puis passage à +41 min
       const start = Date.now();
