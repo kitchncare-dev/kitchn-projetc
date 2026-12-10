@@ -304,6 +304,10 @@ Fiches `../fonctionnalites/F14-diffusion-matching.md` et `F13-demandes-intervent
 - Reprise des données : montants perçus = frais de déplacement ; génération 2 pour les demandes dont la hausse a été acceptée ; `notified_at` = `created_at` des propositions notifiées.
 - Fonction `app.technician_presence(ids uuid[], at timestamptz)` (`SECURITY DEFINER`, exécutable par `app_runtime`) : par technicien, `online`, `source` (`HOURS` ou `BUTTON`), `until`, `slot_end` ; en ligne par horaires (créneau du jour en heure de Paris, sans absence ni pause) ou par le bouton (`online_until > at`).
 
+### Apparence du site (migration `site_appearance`, 2026-12-10)
+Console, rubrique Apparence (`../web/pages-admin.md`, A43).
+- `appearance_settings` : versions de l'apparence commune à tout le site (`version` unique ≥ 1, en vigueur : la plus haute), `palette` (`varchar(20)`, `CHECK` dans `cuivre`, `encre`, `inox`), `created_by` (sans clé étrangère), `created_at`, `updated_at`. Version 1 insérée par la migration : `cuivre`. Sans organisation, donc sans RLS ; droits `SELECT, INSERT` (ajout seul). Permission `admin:appearance.manage` ajoutée au catalogue.
+
 ### F15 (migration `f15_quotes`)
 Diagnostic et devis, fiche `../fonctionnalites/F15-diagnostic-devis.md` ; contexte système `quotes` : ADR 0012. Types énumérés `quote_status` (`SUBMITTED`, `ACCEPTED`, `TO_SCHEDULE`, `SCHEDULED`, `REFUSED`, `EXPIRED`, `REOPENED`), `quote_line_kind` (`PART`, `LABOR`, `OTHER`). Toutes les tables portent `organization_id` (client) et `technician_organization_id`, reprises par clé étrangère composite de l'affectation, du devis ou de la version.
 - `quote_settings` : délais versionnés (`version` unique ≥ 1), `decision_minutes` (1 à 240), `scheduling_hours` (1 à 720), `created_by` (sans clé étrangère), `created_at`, `updated_at`. Version 1 : 15 min, 48 h. Sans RLS ; droits `SELECT, INSERT`.

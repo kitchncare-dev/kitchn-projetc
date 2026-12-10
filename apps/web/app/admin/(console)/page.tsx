@@ -14,8 +14,7 @@ import { Panel } from "@/components/ui/panel";
 
 export const metadata: Metadata = { title: "Administration" };
 
-// `permission: null` : rubrique ouverte à toute personne de l'administration (réglage de son seul navigateur).
-const SECTIONS: { label: string; permission: string | null; href?: string }[] = [
+const SECTIONS: { label: string; permission: string; href?: string }[] = [
   { label: "Utilisateurs", permission: "admin:user.read", href: "/admin/utilisateurs" },
   { label: "Organisations", permission: "admin:organization.read", href: "/admin/organisations" },
   { label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },
@@ -25,7 +24,7 @@ const SECTIONS: { label: string; permission: string | null; href?: string }[] = 
   { label: "Délais des devis", permission: "admin:quote.manage", href: "/admin/devis" },
   { label: "Rôles", permission: "admin:role.read", href: "/admin/roles" },
   { label: "Journal", permission: "admin:audit.read", href: "/admin/journal" },
-  { label: "Apparence", permission: null, href: "/admin/apparence" },
+  { label: "Apparence", permission: "admin:appearance.manage", href: "/admin/apparence" },
 ];
 
 /** Dossiers techniciens envoyés, pas encore pris en charge ; `null` si indisponible. */
@@ -43,7 +42,7 @@ async function HomeView() {
   const session = await getSessionContext();
   if (!session) return null; // le layout a déjà répondu 404
   const access: PlatformAccess = session.platform;
-  const sections = SECTIONS.filter((section) => section.permission === null || can(access, section.permission));
+  const sections = SECTIONS.filter((section) => can(access, section.permission));
   const dossiers = can(access, "admin:technician.read") ? await submittedDossiers(session.accessToken) : null;
 
   return (

@@ -89,6 +89,7 @@ Faits (`apps/api/src/modules/`) :
 | Module | Rôle | Fonctionnalités |
 |---|---|---|
 | `legal` | documents légaux et acceptations | F02 |
+| `appearance` | apparence du site : palette commune à tous les visiteurs, versionnée et auditée (lecture publique, modification `admin:appearance.manage`) | F06 |
 | `users` | comptes, profil | F02 |
 | `auth` | inscription, sessions, garde globale, MFA, réinitialisation du mot de passe, vérification de l'adresse | F02, F06, F12 |
 | `permissions` | rôles, permissions, administration des rôles | F03 |

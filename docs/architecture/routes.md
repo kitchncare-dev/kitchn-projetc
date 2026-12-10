@@ -206,6 +206,9 @@ Règles de mise à jour :
 | F14 | POST | `/v1/me/technician-profile/presence` | Signal d'activité : prolonge de 30 min une fenêtre en ligne encore ouverte | connecté | OK | Yes |
 | F14 | GET | `/v1/admin/dispatch-settings` | Paramètres de diffusion en vigueur (zones, durées des vagues, hausse de relance, commission sur le déplacement) | admin:dispatch.manage | OK | Yes |
 | F14 | PUT | `/v1/admin/dispatch-settings` | Nouveaux paramètres (nouvelle version, audité) | admin:dispatch.manage | OK | Yes |
+| F06 | GET | `/v1/appearance` | Palette de couleurs en vigueur pour tout le site (`{ palette }` seulement) | public | OK | Yes |
+| F06 | GET | `/v1/admin/appearance` | Apparence en vigueur, avec sa version | admin:appearance.manage | OK | Yes |
+| F06 | PUT | `/v1/admin/appearance` | Changer la palette du site pour tous les visiteurs (`cuivre`, `encre` ou `inox` ; nouvelle version, auditée) | admin:appearance.manage | OK | Yes |
 | F14 | GET | `/v1/me/assignments` | Ses affectations en cours (demande complète, départ, arrivée) | connecté | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}` | Détail d'une affectation : adresse, contact, équipement, pièces jointes, arrivée | assignment.read | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe de la demande affectée | assignment.read | OK | Yes |

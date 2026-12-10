@@ -15,3 +15,6 @@ async function read<T>(accessToken: string, path: string): Promise<T | null | un
 
 export const fetchDispatchSettings = (accessToken: string) => read<DispatchSettings>(accessToken, "/v1/admin/dispatch-settings");
 export const fetchQuoteSettings = (accessToken: string) => read<QuoteSettings>(accessToken, "/v1/admin/quote-settings");
+
+export type AppearanceSettings = { id: string; version: number; palette: string; created_at: string };
+export const fetchAppearance = (accessToken: string) => read<AppearanceSettings>(accessToken, "/v1/admin/appearance");
