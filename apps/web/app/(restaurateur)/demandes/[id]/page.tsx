@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, ClipboardList, FileText, MessageSquare, Pape
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
+import { SearchRadar } from "@/components/customer/search-radar";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
@@ -36,6 +37,7 @@ import { Countdown } from "./countdown";
 import { QuoteDecision } from "./quote-decision";
 import { CancelRequest, DraftActions, PriceIncreaseDecision } from "./request-decisions";
 import { RequestTimeline } from "./request-timeline";
+import { SearchWatch } from "./search-radar";
 import { slotText } from "./slot-text";
 import { StartCode } from "./start-code";
 
@@ -68,10 +70,17 @@ function Section({
 
 /** Ligne d'avancement sous le titre : ce qui se passe maintenant. */
 function progress(request: ServiceRequestDetail): string | null {
+  // Recherche en cours : l'échéance de la vague est dans le bloc de recherche (SearchRadar)
+  if (request.status === "SUBMITTED" && request.dispatch && searchShown(request)) return null;
   if (request.status === "SUBMITTED" && request.dispatch)
     return `Réponses attendues jusqu'à ${timeFormat.format(new Date(request.dispatch.round_ends_at))}`;
   if (request.status === "CANCELLED" && request.cancelled_at) return `Le ${at(request.cancelled_at)}`;
   return null;
+}
+
+/** Écran de recherche : demande diffusée, sans décision de hausse des frais en attente. */
+function searchShown(request: ServiceRequestDetail): boolean {
+  return request.status === "SUBMITTED" && request.price_increase?.status !== "PROPOSED";
 }
 
 /**
@@ -336,6 +345,16 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           <p className="border-l-2 border-border pl-3 text-sm">{request.cancel_reason}</p>
         ) : null}
       </section>
+
+      <SearchWatch status={request.status} technician={technician} />
+      {searchShown(request) ? (
+        <SearchRadar
+          establishment={request.establishment.name}
+          roundEndsAt={request.dispatch?.round_ends_at ?? null}
+          priceIncreased={request.dispatch?.price_increased ?? false}
+          countdown={request.dispatch ? <Countdown deadline={request.dispatch.round_ends_at} /> : undefined}
+        />
+      ) : null}
 
       {/* Décisions et code : les seules cartes de la page, parce qu'elles attendent la personne. */}
       {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
