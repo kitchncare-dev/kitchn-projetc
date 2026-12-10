@@ -24,7 +24,7 @@ export type ServiceRequestDetail = ServiceRequestSummary & {
     travel_started_at: string | null;
     arrived_at: string | null;
   } | null;
-  dispatch: { round: number; zone: string; price_increased: boolean; round_ends_at: string } | null;
+  dispatch: { round: number; zone: string; price_increased: boolean; round_started_at: string; round_ends_at: string } | null;
 };
 
 export type StatusHistoryEntry = {

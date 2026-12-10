@@ -43,7 +43,13 @@ export const DETAIL_INCLUDE = {
   },
   dispatchRounds: {
     where: { closedAt: null },
-    select: { number: true, zone: true, priceIncreased: true, endsAt: true },
+    select: {
+      number: true,
+      zone: true,
+      priceIncreased: true,
+      startedAt: true,
+      endsAt: true,
+    },
   },
   attachments: {
     where: { archivedAt: null },
@@ -218,6 +224,7 @@ export function toDetailDto(
           round: request.dispatchRounds[0].number,
           zone: request.dispatchRounds[0].zone,
           price_increased: request.dispatchRounds[0].priceIncreased,
+          round_started_at: request.dispatchRounds[0].startedAt.toISOString(),
           round_ends_at: request.dispatchRounds[0].endsAt.toISOString(),
         }
       : null,

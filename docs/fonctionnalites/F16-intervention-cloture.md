@@ -6,7 +6,7 @@
 - **Utilisée par / prévue pour** : F17 (facturation de la réparation à la fin), F23 (avis après la clôture), F24 (contestation : compte rendu, photos et historique comme preuves), F18 (intervention planifiée au créneau choisi)
 
 ## Objectif
-Le technicien affecté réalise la réparation prévue au devis, remplit son compte rendu (travaux faits, remise en service, pièces remplacées, photos avant / après) et déclare la fin. La demande est alors clôturée et l'équipement garde une trace vérifiée dans son historique. Sans réparation (pas de devis, devis refusé ou expiré), il clôture la demande avec son seul rapport de diagnostic.
+Le technicien affecté réalise la réparation prévue au devis, remplit son compte rendu (travaux faits, remise en service, pièces remplacées, photos avant / après) et déclare la fin. La demande est alors clôturée et l'équipement garde une trace vérifiée dans son historique. Sans réparation (pas de devis, ou devis expiré), il clôture la demande avec son seul rapport de diagnostic ; un devis refusé clôture la demande d'office (F15, 2026-12-10).
 
 ## Règles métier
 Décisions du propriétaire du 2026-12-08 :
@@ -19,7 +19,7 @@ Décisions du propriétaire du 2026-12-08 :
 - **Compte rendu** : travaux faits (obligatoire), équipement remis en service (oui / non, obligatoire), remarque (facultative), pièces remplacées (désignation, référence, quantité ; préremplies avec les lignes `PART` du devis ; sans prix). Modifiable autant que voulu jusqu'à la fin, **figé** ensuite (API et RLS).
 - **Photos** avant / après : images seulement (JPEG, PNG, WebP, HEIC), 10 Mo, 20 au plus ; fichiers de l'organisation du technicien, lisibles par l'organisation cliente. Retirables avant la fin (fichier conservé). Facultatives.
 - **Fin** : compte rendu complet exigé. Effets, dans une seule transaction : intervention `COMPLETED`, demande `COMPLETED`, affectation `COMPLETED` (date de fin), entrée **`VERIFIED`** dans l'historique de l'équipement (`PART_REPLACEMENT` s'il y a des pièces, sinon `REPAIR`, rattachée à l'intervention), journal d'audit ; le restaurateur est prévenu (notification et e-mail).
-- **Clôture avec le seul rapport** : possible sans devis, ou devis `REFUSED` ou `EXPIRED`, après le rapport de diagnostic. Entrée `VERIFIED` de type `BREAKDOWN` (le constat du rapport). Un devis expiré ne peut plus être rouvert ensuite.
+- **Clôture avec le seul rapport** : possible sans devis, ou devis `EXPIRED` (un devis `REFUSED` a déjà clôturé la demande), après le rapport de diagnostic. Entrée `VERIFIED` de type `BREAKDOWN` (le constat du rapport). Un devis expiré ne peut plus être rouvert ensuite.
 - **Relance (R22)** : intervention démarrée depuis **3 h** et non terminée : le technicien est relancé (notification et e-mail), puis toutes les 3 h (worker, file `interventions`, passage toutes les 5 minutes). Le versement au technicien n'est fait qu'à la clôture (F17).
 - **Pièce hors devis (R21)** : autorisée ; la liste des pièces est libre, sans prix.
 - **Après la clôture** : l'équipement est libéré (une nouvelle demande est possible) ; plus aucune décision sur le devis (`request_closed`) ; le technicien garde la lecture de l'intervention mais plus celle de la demande.
@@ -58,7 +58,7 @@ La fin et la clôture préviennent le restaurateur : confirmées en ligne, jamai
 - [x] Démarrage planifié : code exigé, jamais renvoyé au technicien, 5 erreurs bloquent, nouveau code.
 - [x] Compte rendu et photos (image seulement) ; fin refusée sans compte rendu complet ; compte rendu figé après.
 - [x] Fin : demande et affectation clôturées, entrée `VERIFIED` rattachée, notification, audit, équipement libéré.
-- [x] Clôture avec le seul rapport (devis refusé) ; refusée avec un devis en attente ; plus de réouverture.
+- [x] Devis refusé : demande clôturée d'office, technicien désaffecté ; refusée avec un devis en attente ; plus de réouverture.
 - [x] Isolation : une autre organisation ne voit ni intervention, ni photos, ni codes (API et RLS).
 - [x] Relance toutes les 3 h, une seule par période (e2e).
 - [x] Écrans du technicien et du restaurateur (testés dans le navigateur à 360 et 1440 px, fausse API).

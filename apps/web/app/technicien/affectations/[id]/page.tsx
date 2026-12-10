@@ -137,7 +137,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   const started = intervention ?? undefined;
   const startable = !started && (quote?.status === "ACCEPTED" || quote?.status === "SCHEDULED");
   const closable =
-    Boolean(diagnosis) && !started && (!quote || quote.status === "REFUSED" || quote.status === "EXPIRED");
+    Boolean(diagnosis) && !started && (!quote || quote.status === "EXPIRED");
   const interventionSection = started ? (
     <Panel id="intervention-title" title="Intervention" tone="highlight">
       {started.status === "STARTED" ? (

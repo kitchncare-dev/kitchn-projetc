@@ -7,20 +7,16 @@ import { MapPin } from "lucide-react";
 // pendant le délai d'annulation de la nouvelle demande (R02), puis sur le suivi tant que la demande est diffusée
 // (R03). Seul mouvement de ces écrans ; ondes coupées si `prefers-reduced-motion` (globals.css).
 
-const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
-
 export function SearchRadar({
   establishment,
-  roundEndsAt,
+  progress,
   priceIncreased,
-  countdown,
   children,
 }: {
   establishment: string;
-  roundEndsAt: string | null;
+  /** Barre de progression de la vague en cours (absente pendant le délai d'annulation de R02) */
+  progress?: ReactNode;
   priceIncreased: boolean;
-  /** Temps restant jusqu'à la fin de la vague (composant de la page qui l'affiche) */
-  countdown?: ReactNode;
   /** Actions sous le texte (annulation pendant le délai) */
   children?: ReactNode;
 }) {
@@ -42,17 +38,12 @@ export function SearchRadar({
         <h2 id="search-title" className="text-xl font-semibold text-balance">
           Les techniciens qualifiés autour de {establishment} sont prévenus
         </h2>
-        <p className="text-muted-foreground">Le premier qui accepte intervient. Cette page se met à jour toute seule.</p>
-        {roundEndsAt ? (
-          <p className="text-sm text-muted-foreground tabular-nums">
-            Réponses attendues jusqu&apos;à {timeFormat.format(new Date(roundEndsAt))}
-            {countdown ? <> · reste {countdown}</> : null}
-          </p>
-        ) : null}
+        <p className="text-muted-foreground">Le premier qui accepte intervient.</p>
         {priceIncreased ? (
           <p className="text-sm text-muted-foreground">Frais de déplacement relevés : la recherche est élargie.</p>
         ) : null}
       </div>
+      {progress}
       {children}
     </section>
   );

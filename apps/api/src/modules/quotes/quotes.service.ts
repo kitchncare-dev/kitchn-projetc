@@ -1,5 +1,8 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { asQuotesSystem } from '../../core/database/request-context.js';
+import {
+  asInterventionsSystem,
+  asQuotesSystem,
+} from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
@@ -33,6 +36,8 @@ import {
   type QuoteStatusValue,
 } from './quote-rules.js';
 import { StartCodesService } from '../dispatch/start-codes.service.js';
+import { EquipmentHistoryService } from '../equipment/history.service.js';
+import { parisDay } from '../interventions/intervention-rules.js';
 import { QuoteSettingsService } from './quote-settings.service.js';
 
 export const QUOTE_WRITE = 'quote.write';
@@ -91,7 +96,6 @@ const DIAGNOSIS_NOT_FOUND = () =>
   );
 const QUOTE_NOT_FOUND = () => OUT_OF_SCOPE('quote');
 
-
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string } | null)?.code === 'P2002';
 
@@ -124,6 +128,7 @@ export class QuotesService {
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     private readonly startCodes: StartCodesService,
+    private readonly history: EquipmentHistoryService,
   ) {}
 
   // ------------------------------------------------------------------ rapport de diagnostic
@@ -477,12 +482,10 @@ export class QuotesService {
     userId: string,
     reason: string | null,
   ) {
-    return this.decide(
-      quoteId,
-      access,
-      userId,
-      'refuse',
-      async (tx, quote, now) => {
+    // Contexte « interventions » en plus de l'utilisateur : la clôture touche l'affectation et l'historique de
+    // l'équipement, que le restaurateur ne peut pas modifier seul (RLS).
+    return asInterventionsSystem(() =>
+      this.decide(quoteId, access, userId, 'refuse', async (tx, quote, now) => {
         const from = quote.status as QuoteStatusValue;
         await tx.quote.update({
           where: { id: quote.id },
@@ -492,6 +495,19 @@ export class QuotesService {
               : { status: 'REFUSED' },
         });
         await this.addHistory(tx, quote, from, 'REFUSED', userId, reason);
+        // Devis refusé : demande clôturée, le technicien n'est plus affecté (2026-12-10) ; le constat du
+        // diagnostic entre dans l'historique de l'équipement, comme pour une clôture avec le seul rapport.
+        const closed = await this.assignments.closeAfterRefusal(
+          tx,
+          {
+            id: quote.assignmentId,
+            serviceRequestId: quote.serviceRequestId,
+            organizationId: quote.organizationId,
+          },
+          userId,
+          now,
+        );
+        if (closed) await this.recordClosure(tx, quote, userId, now);
         await this.recordAudit(tx, quote, AuditAction.QuoteRefused, userId, {
           version: quote.currentVersion,
           from_status: from,
@@ -501,10 +517,10 @@ export class QuotesService {
           type: 'quote.refused',
           title: 'Devis refusé',
           body: reason
-            ? `Le restaurateur a refusé votre devis : « ${reason} ».`
-            : 'Le restaurateur a refusé votre devis.',
+            ? `Le restaurateur a refusé votre devis : « ${reason} ». La demande est clôturée.`
+            : 'Le restaurateur a refusé votre devis. La demande est clôturée.',
         };
-      },
+      }),
     );
   }
 
@@ -669,6 +685,50 @@ export class QuotesService {
   }
 
   // ------------------------------------------------------------------ interne
+
+  /** Clôture après refus : constat du diagnostic dans l'historique de l'équipement, audit de la clôture. */
+  private async recordClosure(
+    tx: Tx,
+    quote: QuoteRow,
+    userId: string,
+    now: Date,
+  ): Promise<void> {
+    const [request, diagnosis] = await Promise.all([
+      tx.serviceRequest.findUniqueOrThrow({
+        where: { id: quote.serviceRequestId },
+        select: { equipmentId: true },
+      }),
+      tx.diagnosticReport.findUnique({
+        where: { assignmentId: quote.assignmentId },
+        select: { findings: true },
+      }),
+    ]);
+    if (diagnosis)
+      await this.history.recordVerified(tx, {
+        organizationId: quote.organizationId,
+        equipmentId: request.equipmentId,
+        kind: 'BREAKDOWN',
+        occurredOn: parisDay(now),
+        description: diagnosis.findings,
+        replacedParts: null,
+        interventionId: null,
+        createdById: userId,
+      });
+    await this.audit.record(
+      {
+        action: AuditAction.ServiceRequestClosed,
+        resourceType: AuditResource.Assignment,
+        resourceId: quote.assignmentId,
+        organizationId: quote.organizationId,
+        actorUserId: userId,
+        after: {
+          service_request_id: quote.serviceRequestId,
+          quote_status: 'REFUSED',
+        },
+      },
+      tx,
+    );
+  }
 
   private async decide(
     quoteId: string,

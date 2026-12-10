@@ -12,6 +12,7 @@ Une fois son arrivée confirmée, le technicien envoie un **rapport rapide** (ca
 - Le devis est **facultatif** : le rapport de diagnostic suffit pour que le déplacement soit dû (R01).
 - Le technicien propose les **créneaux** (R08) ; le restaurateur en choisit un.
 - **Choix dans les 15 minutes** (délai modifiable) : **immédiat** (déplacement compris dans le total), **planifier** (déplacement prélevé tout de suite, deux factures ; 48 h pour choisir un créneau ou refuser), **refus** (déplacement prélevé).
+- **Refus = demande clôturée (2026-12-10)** : dans la même transaction, la demande passe à `COMPLETED` (« Clôturée », historique : auteur = restaurateur), l'affectation est terminée (`COMPLETED`) : le technicien n'est plus affecté et perd l'accès à la demande. Le constat du rapport de diagnostic entre dans l'historique de l'équipement (`VERIFIED`, `BREAKDOWN`), audit `service_request.closed`. La notification `quote.refused` au technicien l'indique.
 - **Sans réponse** dans le délai : le devis passe « à planifier ». **Sans créneau ni refus en 48 h** : il expire sans autre prélèvement ; le restaurateur peut le rouvrir, le technicien est prévenu.
 
 ## Règles métier
