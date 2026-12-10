@@ -87,9 +87,9 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une pro
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Propositions du technicien, bouton en ligne / hors ligne | `/technicien/propositions` (T10, `../web/pages-technicien.md`) | faits (chargement en squelette, vide, erreur, confirmation) ; lisible hors ligne, relue toutes les 30 s ; échéance « jusqu'à HH:MM » sur le bouton, note quand le technicien est hors ligne |
-| Détail d'une proposition (accepter, décliner) | `/technicien/propositions/{id}` (T11) | faits (chargement en squelette, vide, erreur, confirmation) ; « pris par un autre » ; hors ligne : « Passer en ligne et accepter » ; montant perçu |
-| Suivi de la recherche (écran d'attente animé, relecture toutes les 10 s, 2026-12-10), relance plus chère, relance et suppression après `NO_TECHNICIAN` (restaurateur) | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | faite |
+| Propositions du technicien, bouton en ligne / hors ligne | `/technicien/propositions` (T10, `../web/pages-technicien.md`) | faits (chargement en squelette, vide, erreur, confirmation) ; lisible hors ligne, relue toutes les 30 s |
+| Détail d'une proposition (accepter, décliner) | `/technicien/propositions/{id}` (T11) | faits (chargement en squelette, vide, erreur, confirmation) ; « pris par un autre » |
+| Suivi de la recherche (écran d'attente animé, relecture toutes les 10 s, 2026-12-10) et relance plus chère (restaurateur) | `/demandes/{id}` (R03, `../web/pages-restaurateur.md`) | faite |
 | Affectations du technicien : départ, envoi des positions, arrivée (présence ou code du client) | `/technicien/affectations` (T12), `/technicien/affectations/{id}` (T13) | faits (chargement en squelette, vide, erreur, confirmation) ; position toutes les minutes, page ouverte ; champ « Code du client » |
 | Code de démarrage à donner au technicien | `/demandes/{id}` (R03, bloc « Technicien ») | fait (2026-12-09) : code en gros chiffres, blocage signalé, nouveau code |
 | Paramètres de diffusion (administration) | `/admin/diffusion` (A41) | faite (2026-12-08) ; commission ajoutée le 2026-12-10 |
