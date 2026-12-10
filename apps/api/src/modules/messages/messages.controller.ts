@@ -41,7 +41,7 @@ import { MESSAGE_SEND, MessagesService } from './messages.service.js';
 
 /**
  * Conversation d'une demande vue par le restaurateur (F22) : toute l'équipe qui voit la demande lit et écrit,
- * de l'acceptation par un technicien jusqu'à la clôture.
+ * dès l'acceptation par un technicien, et toujours après la clôture (questions au technicien).
  */
 @ApiTags('demandes d’intervention')
 @ApiBearerAuth()

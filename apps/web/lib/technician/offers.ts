@@ -73,7 +73,6 @@ export const OFFER_TABS: { value: Offer["status"]; label: string }[] = [
   { value: "PENDING", label: "En attente" },
   { value: "ACCEPTED", label: "Acceptées" },
   { value: "DECLINED", label: "Déclinées" },
-  { value: "TAKEN", label: "Prises par un autre" },
   { value: "EXPIRED", label: "Expirées" },
 ];
 
@@ -193,6 +192,7 @@ export type MissionHistoryItem = {
   service_request_id: string;
   assigned_at: string;
   completed_at: string;
+  technician_fee_cents: number | null;
   outcome: "INTERVENTION" | "REPORT_ONLY";
   equipment_name: string;
   description: string;

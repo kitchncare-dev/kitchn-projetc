@@ -23,6 +23,7 @@ import {
   fetchRequestDiagnosis,
   fetchRequestIntervention,
   fetchFinalPrice,
+  fetchReview,
   fetchRequestQuote,
   fetchRequestStartCode,
   fetchStatusHistory,
@@ -40,6 +41,7 @@ import { Countdown } from "./countdown";
 import { QuoteDecision } from "./quote-decision";
 import { estimateTravelFee } from "@/lib/customer/new-request-actions";
 import { CancelRequest, DeleteRequest, DraftActions, PriceIncreaseDecision, RelaunchRequest } from "./request-decisions";
+import { RequestReview } from "./request-review";
 import { RequestTimeline } from "./request-timeline";
 import { SearchWatch } from "./search-radar";
 import { slotText } from "./slot-text";
@@ -239,7 +241,10 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   const withTechnician = request.assignment !== null;
   const started = request.status === "IN_PROGRESS" || request.status === "COMPLETED";
   // Demande clôturée : le prix final (devis réalisé + déplacement) remplace le déplacement en tête de page
-  const finalPrice = request.status === "COMPLETED" ? await fetchFinalPrice(token, id) : undefined;
+  const completed = request.status === "COMPLETED";
+  const [finalPrice, review] = completed
+    ? await Promise.all([fetchFinalPrice(token, id), request.assignment ? fetchReview(token, id) : undefined])
+    : [undefined, undefined];
   const [diagnosis, quote, intervention, conversation, startCode] = withTechnician
     ? await Promise.all([
         fetchRequestDiagnosis(token, id),
@@ -425,6 +430,13 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         <p role="status" className="text-sm text-muted-foreground">
           Code de démarrage indisponible pour le moment. Rechargez la page pour le voir.
         </p>
+      ) : null}
+
+      {/* Avis sur l'intervention clôturée (F23) : à donner une fois, puis affiché. */}
+      {review && (review.review || review.allowed_actions.includes("review")) ? (
+        <Panel id="review-title" title={review.review ? "Votre avis" : "Notez l'intervention"}>
+          <RequestReview requestId={request.id} state={review} technician={technician ?? "le technicien"} />
+        </Panel>
       ) : null}
 
       {/* Suivi : les étapes en lignes, sans carte. */}

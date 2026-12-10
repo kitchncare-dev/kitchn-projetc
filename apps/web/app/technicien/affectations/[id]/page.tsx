@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronLeft, Download, Paperclip, Phone } from "lucide-react";
+import { ChevronLeft, ClipboardList, Download, Handshake, Paperclip, Phone, ReceiptText, Wrench } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { ConversationUnavailable } from "@/components/messages/conversation";
@@ -10,6 +10,7 @@ import { ConversationSheet } from "@/components/messages/conversation-sheet";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
+import { Sheet } from "@/components/ui/sheet";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { Intervention } from "@/lib/intervention";
 import { fetchConversation, missionMessagesPath } from "@/lib/messages/server";
@@ -195,6 +196,13 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           {formatCents(request.technician_fee_cents ?? request.travel_fee_cents, request.currency)} pour le déplacement
         </p>
         <StatusPill tone={started || step.action ? "action" : "neutral"}>{started ? "Intervention en cours" : step.label}</StatusPill>
+        <div className="mt-2 flex flex-wrap gap-3">
+          <ProposalSheet
+            acceptedAt={assignment.assigned_at}
+            urgency={urgencyText(request.urgency, request.scheduled_for)}
+            fee={formatCents(request.technician_fee_cents ?? request.travel_fee_cents, request.currency)}
+          />
+        </div>
       </div>
 
       {conversation ? (
@@ -381,7 +389,33 @@ function MissionConversation({
   );
 }
 
-/** Mission terminée : compte rendu et messages en lecture seule. */
+/** Proposition acceptée, en tête de la mission (comme le devis et le compte rendu côté restaurateur). */
+function ProposalSheet({ acceptedAt, urgency, fee }: { acceptedAt: string; urgency?: string; fee: string | null }) {
+  return (
+    <Sheet label="Proposition acceptée" title="Proposition" icon={<Handshake aria-hidden="true" />}>
+      <dl className="flex flex-col gap-3">
+        <div>
+          <dt className="text-sm text-muted-foreground">Acceptée le</dt>
+          <dd className="tabular-nums">{dateTimeFormat.format(new Date(acceptedAt))}</dd>
+        </div>
+        {urgency ? (
+          <div>
+            <dt className="text-sm text-muted-foreground">Urgence</dt>
+            <dd>{urgency}</dd>
+          </div>
+        ) : null}
+        {fee ? (
+          <div>
+            <dt className="text-sm text-muted-foreground">Déplacement perçu</dt>
+            <dd className="font-heading text-xl font-semibold tabular-nums">{fee}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </Sheet>
+  );
+}
+
+/** Mission terminée : proposition, rapport, devis et compte rendu en tête ; messagerie toujours ouverte. */
 const dayFormat = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
   month: "long",
@@ -427,7 +461,50 @@ function CompletedMission({
           Terminée le {dayFormat.format(new Date(summary.completed_at))}
         </p>
         <StatusPill tone="neutral">{OUTCOME_LABEL[summary.outcome]}</StatusPill>
+        <div className="mt-2 flex flex-wrap gap-3">
+          <ProposalSheet
+            acceptedAt={summary.assigned_at}
+            fee={summary.technician_fee_cents !== null ? formatCents(summary.technician_fee_cents, "EUR") : null}
+          />
+          <Sheet
+            label="Rapport"
+            title="Rapport rapide"
+            icon={<ClipboardList aria-hidden="true" />}
+            disabled={!diagnosis}
+            hint={diagnosis ? undefined : "aucun rapport"}
+          >
+            {diagnosis ? (
+              <div className="flex flex-col gap-2">
+                <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause non identifiée"}</p>
+                <p className="whitespace-pre-line">{diagnosis.findings}</p>
+              </div>
+            ) : null}
+          </Sheet>
+          <Sheet
+            label="Devis"
+            icon={<ReceiptText aria-hidden="true" />}
+            disabled={!quote}
+            hint={quote ? undefined : "aucun devis"}
+          >
+            {quote ? (
+              <div className="flex flex-col gap-4">
+                <QuoteSummary quote={quote} />
+                {downloadable(quote) ? <QuoteDownload assignmentId={assignmentId} /> : null}
+              </div>
+            ) : null}
+          </Sheet>
+          {intervention ? (
+            <Sheet label="Compte rendu" title="Intervention" icon={<Wrench aria-hidden="true" />}>
+              <InterventionReport intervention={intervention} photoHref={photoHref(assignmentId)} />
+            </Sheet>
+          ) : null}
+        </div>
       </div>
+      {conversation ? (
+        <MissionConversation assignmentId={assignmentId} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
+      ) : (
+        <ConversationUnavailable />
+      )}
       <Panel id="place-title" title="Lieu">
         <address className="not-italic">
           {place.name ? <span className="block font-medium">{place.name}</span> : null}
@@ -441,26 +518,6 @@ function CompletedMission({
       <Panel id="problem-title" title="Panne">
         <p className="whitespace-pre-line">{summary.description}</p>
       </Panel>
-      {diagnosis ? (
-        <Panel id="diagnosis-title" title="Rapport rapide">
-          <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause non identifiée"}</p>
-          <p className="whitespace-pre-line">{diagnosis.findings}</p>
-        </Panel>
-      ) : null}
-      {quote ? (
-        <Panel id="quote-title" title="Devis">
-          <QuoteSummary quote={quote} />
-          {downloadable(quote) ? <QuoteDownload assignmentId={assignmentId} /> : null}
-        </Panel>
-      ) : null}
-      {intervention ? (
-        <Panel id="intervention-title" title="Compte rendu">
-          <InterventionReport intervention={intervention} photoHref={photoHref(assignmentId)} />
-        </Panel>
-      ) : null}
-      {conversation?.items.length ? (
-        <MissionConversation assignmentId={assignmentId} conversation={conversation} counterpart="le restaurant" />
-      ) : null}
     </div>
   );
 }

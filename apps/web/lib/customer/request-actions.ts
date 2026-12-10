@@ -88,3 +88,21 @@ export async function reopenQuote(quoteId: string) {
 export async function renewStartCode(requestId: string) {
   return post(`${request(requestId)}/start-code/renew`);
 }
+
+/** Avis sur l'intervention clôturée (F23) : deux notes de 1 à 5 et un commentaire facultatif ; une seule fois. */
+export async function reviewRequest(
+  requestId: string,
+  review: { punctuality_rating: number; competence_rating: number; comment: string },
+  key: string,
+) {
+  const comment = review.comment.trim();
+  return post(
+    `${request(requestId)}/review`,
+    {
+      punctuality_rating: review.punctuality_rating,
+      competence_rating: review.competence_rating,
+      ...(comment ? { comment } : {}),
+    },
+    key,
+  );
+}

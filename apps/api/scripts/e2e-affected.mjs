@@ -53,6 +53,7 @@ const E2E_MODULES = {
   'service-requests': ['requests', 'pricing'],
   'technician-coverage': ['technicians', 'geocoding'],
   technicians: ['technicians', 'files'],
+  reviews: ['reviews', 'dispatch'],
   'travel-fees': ['pricing'],
 };
 

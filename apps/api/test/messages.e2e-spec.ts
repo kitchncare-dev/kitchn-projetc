@@ -66,8 +66,8 @@ const minutesFrom = (start: number, minutes: number) =>
 
 /**
  * Messagerie liée à une demande (F22) : fermée avant l'acceptation, ouverte pendant l'affectation (texte, photo,
- * les deux), notifications regroupées, photos lues par l'autre organisation, cloisonnement, lecture seule après
- * la clôture, aucun message modifiable. Ignoré sans base. Même décor que interventions.e2e-spec.ts.
+ * les deux), notifications regroupées, photos lues par l'autre organisation, cloisonnement, modération des coordonnées,
+ * conversation toujours ouverte après la clôture, aucun message modifiable. Ignoré sans base. Même décor que interventions.e2e-spec.ts.
  */
 describe.skipIf(!process.env.E2E_HAS_DATABASE)(
   'Messagerie liée à une demande (e2e)',
@@ -713,7 +713,33 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       });
     });
 
-    it('lecture seule après la clôture, pour les deux côtés', async () => {
+    it('refuse les coordonnées (modération automatique)', async () => {
+      for (const body of [
+        'Appelez-moi au 06 12 34 56 78',
+        'mon e-mail : tech@exemple.fr',
+        'la notice est sur www.exemple.fr',
+      ])
+        expect(
+          code(
+            await http()
+              .post(technicianPath(ids.assignmentId))
+              .set(tech.auth)
+              .send({ body })
+              .expect(422),
+          ),
+        ).toBe('message_contact_details');
+      expect(
+        code(
+          await http()
+            .post(customerPath(ids.requestId))
+            .set(client.auth)
+            .send({ body: 'Joignable sur WhatsApp' })
+            .expect(422),
+        ),
+      ).toBe('message_contact_details');
+    });
+
+    it('toujours ouverte après la clôture, pour les deux côtés', async () => {
       await arrive(ids.assignmentId);
       await diagnose(ids.assignmentId).expect(201);
       await http()
@@ -726,8 +752,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         client,
       );
       expect(customerView).toMatchObject({
-        open: false,
-        allowed_actions: [],
+        open: true,
+        allowed_actions: ['send_message'],
         total: 3,
       });
       const technicianView = await conversation(
@@ -735,23 +761,38 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         tech,
       );
       expect(technicianView).toMatchObject({
-        open: false,
-        allowed_actions: [],
+        open: true,
+        allowed_actions: ['send_message'],
         total: 3,
       });
-      for (const [path, account] of [
-        [customerPath(ids.requestId), client],
-        [technicianPath(ids.assignmentId), tech],
-      ] as const)
-        expect(
-          code(
-            await http()
-              .post(path)
-              .set(account.auth)
-              .send({ body: 'Encore une question' })
-              .expect(409),
-          ),
-        ).toBe('conversation_closed');
+      await http()
+        .post(customerPath(ids.requestId))
+        .set(client.auth)
+        .send({ body: 'Une question sur la garantie de la pièce' })
+        .expect(201);
+      await http()
+        .post(technicianPath(ids.assignmentId))
+        .set(tech.auth)
+        .send({ body: 'La pièce est garantie un an' })
+        .expect(201);
+      // Destinataire de la notification : le créateur de la demande, que le technicien ne lit plus sous RLS
+      await asUser(tech.id, async () => {
+        const { rows } = await runtime.query(
+          'SELECT app.completed_assignment_request_creator($1) AS creator',
+          [ids.assignmentId],
+        );
+        expect(rows[0].creator).toBe(client.id);
+      });
+      await asUser(client.id, async () => {
+        const { rows } = await runtime.query(
+          'SELECT app.completed_assignment_request_creator($1) AS creator',
+          [ids.assignmentId],
+        );
+        expect(rows[0].creator).toBeNull();
+      });
+      expect(
+        (await conversation(customerPath(ids.requestId), client)).total,
+      ).toBe(5);
       // Les photos restent lisibles par les deux côtés
       const photoId = technicianView.items.find((m) => m.photo)!.id;
       await http()

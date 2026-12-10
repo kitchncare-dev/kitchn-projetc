@@ -19,6 +19,12 @@ export class MissionHistoryItemDto {
   @ApiProperty({ format: 'date-time', description: 'Clôture de la demande' })
   completed_at!: string;
   @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Frais de déplacement perçus, en centimes (proposition acceptée)',
+  })
+  technician_fee_cents!: number | null;
+  @ApiProperty({
     enum: ['INTERVENTION', 'REPORT_ONLY'],
     description:
       'INTERVENTION : réparation faite (devis accepté) ; REPORT_ONLY : clôturée avec le seul rapport',

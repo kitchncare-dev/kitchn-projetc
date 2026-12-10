@@ -11,6 +11,8 @@ import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
 import { ServiceRequestsService } from '../requests/service-requests.service.js';
 import type { ConversationDto, MessageDto } from './dto/message.dto.js';
 import {
+  CONTACT_REFUSAL,
+  contactDetailsIn,
   conversationActions,
   MAX_LISTED_MESSAGES,
   MAX_MESSAGE_PHOTOS,
@@ -31,7 +33,7 @@ type MessageRow = Prisma.ServiceRequestMessageGetPayload<{
 const CONVERSATION_CLOSED = () =>
   new ApiException(
     HttpStatus.CONFLICT,
-    'La conversation n’est pas ouverte : elle commence quand un technicien accepte la demande et passe en lecture seule à la clôture',
+    'La conversation n’est pas ouverte : elle commence quand un technicien accepte la demande et passe en lecture seule après un désistement',
     'conversation_closed',
   );
 const invalid = (detail: string, code: string) =>
@@ -45,10 +47,15 @@ const PHOTO_NOT_FOUND = () =>
 
 type Where = { serviceRequestId: string } | { assignmentId: string };
 
+/** Conversation ouverte : affectation active ou clôturée (pas après un désistement). */
+const isOpen = (assignment: Assignment) =>
+  assignment.status === 'ACTIVE' || assignment.status === 'COMPLETED';
+
 /**
  * Messagerie liée à une demande (F22) : conversation entre l'organisation cliente (membres qui voient la demande)
- * et l'organisation du technicien affecté. Ouverte de l'acceptation (affectation active) jusqu'à la clôture ou au
- * désistement, puis en lecture seule. Un message (texte, photo ou les deux) n'est jamais modifié ni supprimé.
+ * et l'organisation du technicien affecté. Ouverte dès l'acceptation et toujours ouverte après la clôture (questions du
+ * client) ; en lecture seule après un désistement. Les coordonnées (liens, e-mails, téléphones) sont refusées
+ * (modération automatique). Un message (texte, photo ou les deux) n'est jamais modifié ni supprimé.
  * Chaque message prévient l'autre côté dans le centre de notifications (une notification par fenêtre de 10 min).
  * Seul module qui écrit dans service_request_messages.
  */
@@ -72,17 +79,18 @@ export class MessagesService {
     serviceRequestId: string,
     userId: string,
   ): Promise<ConversationDto> {
-    const active = await this.assignments.activeForRequest(serviceRequestId);
+    const open =
+      await this.assignments.openConversationForRequest(serviceRequestId);
     return this.conversation(
       { serviceRequestId },
-      Boolean(active),
+      Boolean(open),
       access,
       userId,
       { serviceRequestId, side: 'CUSTOMER' },
     );
   }
 
-  /** Message d'un membre de l'organisation cliente, tant qu'un technicien est affecté. */
+  /** Message d'un membre de l'organisation cliente, technicien affecté ou intervention clôturée. */
   async sendAsCustomer(
     serviceRequestId: string,
     userId: string,
@@ -90,7 +98,7 @@ export class MessagesService {
     upload: UploadedFileData | undefined,
   ): Promise<MessageDto> {
     const assignment =
-      await this.assignments.activeForRequest(serviceRequestId);
+      await this.assignments.openConversationForRequest(serviceRequestId);
     if (!assignment) throw CONVERSATION_CLOSED();
     const row = await this.create(assignment, 'CUSTOMER', userId, body, upload);
     await this.notify(assignment.technicianUserId, userId, row, {
@@ -110,14 +118,14 @@ export class MessagesService {
     const assignment = await this.assignments.find(assignmentId);
     return this.conversation(
       { assignmentId },
-      assignment.status === 'ACTIVE',
+      isOpen(assignment),
       access,
       userId,
       { serviceRequestId: assignment.serviceRequestId, side: 'TECHNICIAN' },
     );
   }
 
-  /** Message d'un membre de l'organisation du technicien, tant que l'affectation est active. */
+  /** Message d'un membre de l'organisation du technicien : affectation active ou clôturée. */
   async sendAsTechnician(
     assignmentId: string,
     userId: string,
@@ -125,11 +133,14 @@ export class MessagesService {
     upload: UploadedFileData | undefined,
   ): Promise<MessageDto> {
     const assignment = await this.assignments.find(assignmentId);
-    if (assignment.status !== 'ACTIVE') throw CONVERSATION_CLOSED();
-    const [request] = await this.requests.findAssigned([
-      assignment.serviceRequestId,
-    ]);
-    if (!request) throw OUT_OF_SCOPE('assignment');
+    if (!isOpen(assignment)) throw CONVERSATION_CLOSED();
+    // Après la clôture, la demande n'est plus lisible par le technicien : seul son créateur l'est
+    const recipientId =
+      assignment.status === 'ACTIVE'
+        ? (await this.requests.findAssigned([assignment.serviceRequestId]))[0]
+            ?.createdById
+        : await this.assignments.completedRequestCreator(assignment.id);
+    if (!recipientId) throw OUT_OF_SCOPE('assignment');
     const row = await this.create(
       assignment,
       'TECHNICIAN',
@@ -137,7 +148,7 @@ export class MessagesService {
       body,
       upload,
     );
-    await this.notify(request.createdById, userId, row, {
+    await this.notify(recipientId, userId, row, {
       link: `/demandes/${assignment.serviceRequestId}#conversation`,
     });
     return toDto(row, userId);
@@ -253,6 +264,12 @@ export class MessagesService {
     const hasFile = Boolean(upload);
     if (!text && !hasFile)
       throw invalid('Écrivez un message ou joignez une photo', 'message_empty');
+    const contact = text ? contactDetailsIn(text) : null;
+    if (contact)
+      throw invalid(
+        `${CONTACT_REFUSAL[contact]} : les échanges restent sur la plateforme`,
+        'message_contact_details',
+      );
     if (
       upload?.buffer.length &&
       !detectFileType(upload.buffer)?.startsWith('image/')
@@ -302,10 +319,10 @@ export class MessagesService {
         });
       });
     } catch (error) {
-      // Clôture ou désistement pendant l'envoi : la RLS refuse l'écriture
+      // Désistement pendant l'envoi : la RLS refuse l'écriture
       if (error instanceof ApiException) throw error;
       const current = await this.assignments.find(assignment.id);
-      if (current.status !== 'ACTIVE') throw CONVERSATION_CLOSED();
+      if (!isOpen(current)) throw CONVERSATION_CLOSED();
       throw error;
     }
   }
