@@ -387,6 +387,23 @@
   animation: ticket-title-on 500ms ease-out var(--at) both;
 }
 
+/* R03, recherche d'un technicien : ondes cuivre qui partent du lieu de la demande (seul mouvement de la page). */
+@keyframes radar-wave {
+  from {
+    transform: scale(0.25);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.radar-wave {
+  opacity: 0;
+  animation: radar-wave 3s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -394,5 +411,10 @@
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* Ondes du radar masquées : les repères fixes restent */
+  .radar-wave {
+    display: none;
   }
 }
