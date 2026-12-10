@@ -69,7 +69,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Notifications (e2e)', () => {
       .post('/v1/auth/register')
       .send({
         email,
-        password: 'mot de passe très solide',
+        password: 'Mot de passe très solide 1!',
         first_name: 'Jeanne',
         last_name: 'Martin',
         accepted_legal_document_ids: legalIds,
@@ -207,14 +207,14 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Notifications (e2e)', () => {
       const token = tokenFrom(mail?.text ?? '', '/reset-password');
       await http()
         .post('/v1/auth/password-reset/confirm')
-        .send({ token, new_password: 'nouveau mot de passe très solide' })
+        .send({ token, new_password: 'Nouveau mot de passe très solide 2!' })
         .expect(204);
       // Sessions fermées par la réinitialisation : nouvelle connexion
       const login = await http()
         .post('/v1/auth/login')
         .send({
           email: alice.email,
-          password: 'nouveau mot de passe très solide',
+          password: 'Nouveau mot de passe très solide 2!',
         })
         .expect(200);
       alice.auth = {

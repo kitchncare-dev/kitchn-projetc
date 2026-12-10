@@ -16,7 +16,7 @@ import { CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { PasswordToggle } from "@/components/ui/password-toggle";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
+import { PASSWORD_HINT, PASSWORD_MESSAGE, isPasswordValid } from "@/lib/auth/password";
 
 import { confirmPasswordReset, type ResetState } from "./actions";
 
@@ -117,14 +117,11 @@ export function ResetPasswordForm() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (
-      password.length < PASSWORD_MIN_LENGTH ||
-      password.length > PASSWORD_MAX_LENGTH
-    ) {
+    if (!isPasswordValid(password)) {
       setError(
         password === ""
           ? "Choisissez votre nouveau mot de passe."
-          : `Choisissez un mot de passe de ${PASSWORD_MIN_LENGTH} à ${PASSWORD_MAX_LENGTH} caractères.`,
+          : PASSWORD_MESSAGE,
       );
       event.currentTarget
         .querySelector<HTMLInputElement>('input[name="new_password"]')
@@ -147,10 +144,10 @@ export function ResetPasswordForm() {
         value={password}
         onChange={(value) => {
           setPassword(value);
-          if (error && value.length >= PASSWORD_MIN_LENGTH) setError("");
+          if (error && isPasswordValid(value)) setError("");
         }}
         errorMessage={error}
-        description={`${PASSWORD_MIN_LENGTH} caractères au moins.`}
+        description={PASSWORD_HINT}
         addon={
           <PasswordToggle
             visible={visible}

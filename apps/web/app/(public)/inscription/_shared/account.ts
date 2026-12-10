@@ -1,7 +1,7 @@
 // Règles de forme du compte (étape « Vous »), communes aux inscriptions restaurateur et technicien.
 // Elles guident la saisie ; l'API reste seule juge (RegisterDto).
 
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MESSAGE, PASSWORD_MIN_LENGTH, isPasswordValid } from "@/lib/auth/password";
 
 export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH };
 
@@ -10,7 +10,7 @@ export const ACCOUNT_MESSAGES = {
   last_name: "Indiquez votre nom.",
   email: "Indiquez une adresse e-mail valide, par exemple nom@entreprise.fr.",
   phone: "Indiquez un numéro de téléphone valide, par exemple 06 12 34 56 78.",
-  password: `Choisissez un mot de passe de ${PASSWORD_MIN_LENGTH} caractères au moins.`,
+  password: PASSWORD_MESSAGE,
   email_taken: "Un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez une autre adresse.",
   legal_consent:
     "Cochez la case pour accepter les conditions d'utilisation et la politique de confidentialité.",
@@ -38,8 +38,7 @@ export const accountValidators = {
   last_name: required(ACCOUNT_MESSAGES.last_name, 100),
   email: (v: string) => (EMAIL.test(v.trim()) && v.trim().length <= 254 ? null : ACCOUNT_MESSAGES.email),
   phone: (v: string) => (v.trim() === "" || PHONE.test(v.trim()) ? null : ACCOUNT_MESSAGES.phone),
-  password: (v: string) =>
-    v.length >= PASSWORD_MIN_LENGTH && v.length <= PASSWORD_MAX_LENGTH ? null : ACCOUNT_MESSAGES.password,
+  password: (v: string) => (isPasswordValid(v) ? null : ACCOUNT_MESSAGES.password),
 };
 
 /** Compte déjà connecté (premiers pas, /bienvenue) : le formulaire commence à l'étape de l'entreprise. */

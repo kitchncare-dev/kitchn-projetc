@@ -9,10 +9,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DeviceDto } from './device.dto.js';
-import { PASSWORD_MAX_LENGTH } from './register.dto.js';
+import { NormalizeEmail, PASSWORD_MAX_LENGTH } from './credentials.js';
 
 export class LoginDto {
   @ApiProperty({ example: 'marie@example.com' })
+  @NormalizeEmail()
   @IsEmail()
   @MaxLength(254)
   email!: string;

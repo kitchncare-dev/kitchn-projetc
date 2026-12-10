@@ -15,7 +15,7 @@ type Account = {
   auth: { Authorization: string };
 };
 
-const PASSWORD = 'mot de passe très solide';
+const PASSWORD = 'Mot de passe très solide 1!';
 
 /** Back-office des comptes (F06) : recherche, détail, suspension, réactivation. Ignoré sans base. */
 describe.skipIf(!process.env.E2E_HAS_DATABASE)(

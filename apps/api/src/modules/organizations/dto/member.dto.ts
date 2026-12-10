@@ -7,6 +7,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+import { NormalizeEmail } from '../../auth/dto/credentials.js';
 
 export class MemberDto {
   @ApiProperty({ format: 'uuid' }) user_id!: string;
@@ -37,6 +38,7 @@ export class ChangeMemberRoleDto {
 
 export class InviteMemberDto {
   @ApiProperty({ example: 'paul@example.com' })
+  @NormalizeEmail()
   @IsEmail()
   @MaxLength(254)
   email!: string;

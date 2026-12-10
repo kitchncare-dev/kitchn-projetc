@@ -88,7 +88,7 @@ Sans `establishment.access_all`, un membre ne voit que les établissements qui l
 | Sujet | Règle |
 |---|---|
 | Transport | HTTPS partout (Cloud Run) ; HSTS en production |
-| Mots de passe | Argon2id ; longueur minimale 12 caractères ; jamais dans un log |
+| Mots de passe | Argon2id ; 8 caractères au moins, dont un chiffre, une majuscule et un caractère spécial (2026-12-10) ; jamais dans un log |
 | Validation | Un DTO d'entrée par opération, `ValidationPipe` global avec `whitelist` et `forbidNonWhitelisted` ; longueurs maximales sur tous les textes |
 | SQL | Client Prisma ou `$queryRaw` en gabarit ; `$queryRawUnsafe` / `$executeRawUnsafe` interdits ; aucune concaténation de SQL |
 | Base | L'API se connecte avec un utilisateur IAM sans droit de structure (`decisions/0006-acces-base-moindre-privilege.md`), sur réseau privé (`decisions/0005-reseau-prive-cloud-sql.md`) |

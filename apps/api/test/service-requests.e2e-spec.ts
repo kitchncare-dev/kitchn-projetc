@@ -73,7 +73,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .post('/v1/auth/register')
         .send({
           email,
-          password: 'mot de passe très solide',
+          password: 'Mot de passe très solide 1!',
           first_name: 'Camille',
           last_name: 'Martin',
           accepted_legal_document_ids: legalIds,
