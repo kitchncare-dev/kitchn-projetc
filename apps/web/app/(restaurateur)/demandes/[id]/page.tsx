@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, ClipboardList, FileText, MessageSquare, Pape
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
+import { SearchRadar } from "@/components/customer/search-radar";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
@@ -36,7 +37,7 @@ import { Countdown } from "./countdown";
 import { QuoteDecision } from "./quote-decision";
 import { CancelRequest, DraftActions, PriceIncreaseDecision } from "./request-decisions";
 import { RequestTimeline } from "./request-timeline";
-import { SearchRadar, SearchWatch } from "./search-radar";
+import { SearchWatch } from "./search-radar";
 import { slotText } from "./slot-text";
 import { StartCode } from "./start-code";
 
@@ -351,6 +352,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           establishment={request.establishment.name}
           roundEndsAt={request.dispatch?.round_ends_at ?? null}
           priceIncreased={request.dispatch?.price_increased ?? false}
+          countdown={request.dispatch ? <Countdown deadline={request.dispatch.round_ends_at} /> : undefined}
         />
       ) : null}
 

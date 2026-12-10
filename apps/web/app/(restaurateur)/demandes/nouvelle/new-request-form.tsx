@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -31,6 +33,7 @@ import { DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES } from "@/lib/technician/documents"
 import { buttonVariants } from "@/components/ui/button-variants";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { cn } from "@/lib/utils";
+import { SearchRadar } from "@/components/customer/search-radar";
 
 export type EquipmentOption = {
   id: string;
@@ -137,6 +140,26 @@ type FormProps = {
 export function NewRequestForm(props: FormProps) {
   const router = useRouter();
   const [sentCount, setSentCount] = useState(0);
+  // Demande envoyée ou page quittée pendant le délai : le formulaire repart de zéro au prochain affichage (Next.js
+  // garde la page en mémoire : sans cela, un retour réafficherait l'écran de recherche). Pas de mise à jour d'état
+  // pendant que la page est masquée : on la note, et la remise à zéro a lieu quand elle redevient visible.
+  const resetOnShow = useRef(false);
+  useLayoutEffect(() => {
+    if (!resetOnShow.current) return;
+    resetOnShow.current = false;
+    setSentCount((count) => count + 1);
+  }, []);
+  // Le suivi (R03) prend le relais de l'écran de recherche.
+  const onSent = useCallback(
+    (requestId: string) => {
+      resetOnShow.current = true;
+      router.replace(`/demandes/${encodeURIComponent(requestId)}`);
+    },
+    [router],
+  );
+  const onLeft = useCallback(() => {
+    resetOnShow.current = true;
+  }, []);
   const dataKey = [
     props.draft?.id,
     props.initialEstablishmentId,
@@ -147,10 +170,8 @@ export function NewRequestForm(props: FormProps) {
     <RequestForm
       key={`${dataKey}:${sentCount}`}
       {...props}
-      onSent={() => {
-        setSentCount((count) => count + 1);
-        router.push("/demandes?envoyee=1");
-      }}
+      onSent={onSent}
+      onLeft={onLeft}
       onQueued={() => setSentCount((count) => count + 1)}
     />
   );
@@ -166,8 +187,15 @@ function RequestForm({
   ownerId,
   canAddEquipment,
   onSent,
+  onLeft,
   onQueued,
-}: FormProps & { onSent: () => void; onQueued: () => void }) {
+}: FormProps & {
+  /** Demande partie aux techniciens : ouvrir son suivi */
+  onSent: (requestId: string) => void;
+  /** Page quittée pendant le délai : la demande est partie, le formulaire repart de zéro */
+  onLeft: () => void;
+  onQueued: () => void;
+}) {
   const offline = useIsOffline();
   const maxPhotos = MAX_PHOTOS - (draft?.attachmentCount ?? 0);
   const [establishmentId, setEstablishmentId] = useState(initialEstablishmentId);
@@ -191,6 +219,10 @@ function RequestForm({
   // Délai d'annulation : secondes restantes avant l'envoi aux techniciens, null hors délai.
   const [graceLeft, setGraceLeft] = useState<number | null>(null);
   const graceTimers = useRef<{ tick: number; send: number } | null>(null);
+  // Demande en délai d'annulation (null hors délai), lue par les gestionnaires de sortie de page.
+  const graceRequest = useRef<string | null>(null);
+  // Envoi après le délai, puis ouverture du suivi : l'écran de recherche reste affiché.
+  const [handingOff, setHandingOff] = useState(false);
   const submitRef = useRef<HTMLButtonElement>(null);
   const [cancelled, setCancelled] = useState(false);
   // Ce qui existe déjà côté API après un essai : rien n'est créé deux fois si l'on réessaie.
@@ -258,8 +290,54 @@ function RequestForm({
     window.clearTimeout(graceTimers.current.send);
     graceTimers.current = null;
   };
-  // Quitter la page pendant le délai n'envoie rien : la demande reste dans les brouillons.
-  useEffect(() => clearGraceTimers, []);
+  /**
+   * L'écran de recherche dit au restaurateur que sa demande est partie : s'il quitte la page pendant le délai
+   * (onglet fermé, application en arrière-plan, autre page), elle part tout de suite. `keepalive` laisse la requête
+   * aboutir après la fermeture ; même clé que l'envoi normal, donc jamais d'envoi double.
+   */
+  const sendOnLeave = (requestId: string) => {
+    clearGraceTimers();
+    graceRequest.current = null;
+    void fetch(`/bff/demandes/${encodeURIComponent(requestId)}/envoi`, {
+      method: "POST",
+      keepalive: true,
+      headers: { "idempotency-key": `${keysFor().base}:submit` },
+    }).catch(() => undefined);
+  };
+  const leaveRef = useRef({ sendOnLeave, onLeft });
+  useEffect(() => {
+    leaveRef.current = { sendOnLeave, onLeft };
+  });
+  // Autre page de l'application pendant le délai : envoi, puis formulaire vierge au retour.
+  useEffect(
+    () => () => {
+      const requestId = graceRequest.current;
+      if (!requestId) return;
+      leaveRef.current.sendOnLeave(requestId);
+      leaveRef.current.onLeft();
+    },
+    [],
+  );
+  // Onglet fermé ou application en arrière-plan pendant le délai : envoi, et le suivi s'ouvre au retour.
+  const inGrace = graceLeft !== null;
+  useEffect(() => {
+    if (!inGrace) return;
+    const leave = (event: Event) => {
+      const requestId = graceRequest.current;
+      // `pagehide` (onglet fermé, retour vers une autre page du navigateur) peut arriver page encore « visible ».
+      if (!requestId || (event.type === "visibilitychange" && document.visibilityState === "visible")) return;
+      leaveRef.current.sendOnLeave(requestId);
+      setGraceLeft(null);
+      setHandingOff(true);
+      onSent(requestId);
+    };
+    document.addEventListener("visibilitychange", leave);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", leave);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, [inGrace, onSent]);
 
   const thermal =
     (addingNew ? newThermal : here.find((item) => item.id === choice)?.thermalClass) ?? null;
@@ -373,11 +451,13 @@ function RequestForm({
   };
 
   /**
-   * Le brouillon est enregistré, photos comprises : l'envoi aux techniciens part après un court délai,
-   * pendant lequel « Annuler l'envoi » rend la demande modifiable (elle reste en brouillon côté API).
+   * Le brouillon est enregistré, photos comprises : l'écran de recherche s'ouvre tout de suite (le restaurateur
+   * voit sa demande partir), mais l'envoi aux techniciens n'a lieu qu'après le délai, pendant lequel
+   * « Annuler la demande » rend la demande modifiable (elle reste en brouillon côté API).
    */
   const startGrace = (requestId: string) => {
     clearGraceTimers();
+    graceRequest.current = requestId;
     setCancelled(false);
     setGraceLeft(GRACE_SECONDS);
     graceTimers.current = {
@@ -388,6 +468,7 @@ function RequestForm({
 
   const confirmSend = (requestId: string) => {
     clearGraceTimers();
+    graceRequest.current = null;
     setGraceLeft(null);
     // Prévenir les techniciens se confirme en ligne, jamais en file (ADR 0013).
     if (!navigator.onLine) {
@@ -396,17 +477,21 @@ function RequestForm({
       );
       return;
     }
+    setHandingOff(true);
     startSending(async () => {
-      setProgress("Recherche d'un technicien");
       const sent = await sendRequest(requestId, `${keysFor().base}:submit`);
-      setProgress("");
-      if (sent.ok) onSent();
-      else setMessage(sent.message);
+      if (sent.ok) {
+        onSent(requestId);
+        return;
+      }
+      setHandingOff(false);
+      setMessage(sent.message);
     });
   };
 
   const cancelSend = () => {
     clearGraceTimers();
+    graceRequest.current = null;
     setGraceLeft(null);
     // Confirmation affichée sous le bouton, pas en toast : sur mobile, un toast couvrirait le bouton à toucher ensuite.
     setCancelled(true);
@@ -756,37 +841,31 @@ function RequestForm({
       </Section>
       </fieldset>
 
-      {graceLeft !== null ? (
-        <div className="flex flex-col gap-3 border-t border-border pt-6">
-          <p className="text-base font-medium" role="status">
-            Demande enregistrée. Envoi aux techniciens dans{" "}
-            <span aria-hidden="true" className="tabular-nums">
-              {graceLeft} s
-            </span>
-            <span className="sr-only">{GRACE_SECONDS} secondes</span>.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Annulez pour la modifier : elle reste dans vos brouillons. Si vous quittez la page, elle n&apos;est
-            pas envoyée.
-          </p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" size="touch" autoFocus onPress={cancelSend}>
-              <Undo2 aria-hidden="true" data-icon="inline-start" />
-              Annuler l&apos;envoi
-            </Button>
-            <Button
-              type="button"
-              size="touch"
-              onPress={() => {
-                if (created.current.requestId) confirmSend(created.current.requestId);
-              }}
+      {graceLeft !== null || handingOff ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="search-title"
+          className="fixed inset-0 z-50 overflow-y-auto bg-background"
+        >
+          <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-4 py-12 sm:px-8">
+            <SearchRadar
+              establishment={establishments.find((item) => item.id === establishmentId)?.name ?? "votre établissement"}
+              roundEndsAt={null}
+              priceIncreased={false}
             >
-              <Send aria-hidden="true" data-icon="inline-start" />
-              Envoyer maintenant
-            </Button>
+              {/* Délai d'annulation : le bouton disparaît quand la demande part réellement. */}
+              {graceLeft !== null ? (
+                <Button type="button" variant="outline" size="touch" autoFocus onPress={cancelSend}>
+                  <Undo2 aria-hidden="true" data-icon="inline-start" />
+                  Annuler la demande
+                </Button>
+              ) : null}
+            </SearchRadar>
           </div>
         </div>
-      ) : (
+      ) : null}
+      {(
       <div className="flex flex-col gap-3 border-t border-border pt-6">
         <Button
           ref={submitRef}
