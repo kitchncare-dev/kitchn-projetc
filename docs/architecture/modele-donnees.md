@@ -242,7 +242,7 @@ Clé primaire `technician_profile_id` (clé composite), `organization_id`, `week
 #### `technician_calendar_blocks`
 `id`, `organization_id`, `technician_profile_id` (clé composite), `kind` (enum `technician_calendar_block_kind` : `TIME_OFF` ; les réservations de F18 / F21 s'ajouteront), `starts_at`, `ends_at` (`CHECK` : fin après début), `reason`, `created_by` → `users`, `cancelled_at` (annulation logique), `created_at`, `updated_at`.
 
-Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les 4 tables, jamais de `DELETE`. **RLS** : membres de l'organisation ; lecture par l'administration (`admin:technician.read` ou `.verify`). Fonction `app.find_technician_candidates(location, department_code, equipment_type_id, category_id, at)` (`SECURITY DEFINER`, exécutable par `app_runtime`) : recherche des techniciens compatibles pour F14, ne renvoie que des identifiants et une distance.
+Droits `app_runtime` : `SELECT, INSERT, UPDATE` sur les 4 tables, jamais de `DELETE`. **RLS** : membres de l'organisation ; lecture par l'administration (`admin:technician.read` ou `.verify`). Fonction `app.find_technician_candidates(location, department_code, equipment_type_id, category_id, at, check_hours)` (`SECURITY DEFINER`, exécutable par `app_runtime`) : recherche des techniciens compatibles pour F14, ne renvoie que des identifiants et une distance ; les absences sont toujours vérifiées à `at`, les horaires seulement si `check_hours` (demande planifiée, depuis la migration `dispatch_rework`).
 
 ### F12 (migration `f12_notifications`)
 Notifications et e-mails : ADR `decisions/0010-notifications-sendgrid-redis.md`.
@@ -292,6 +292,17 @@ Départ et arrivée du technicien sur place (R05), fiche `../fonctionnalites/F14
 - `assignment_positions` (ajout seul) : `id`, `organization_id` (client), `assignment_id`, `technician_organization_id` (clé composite → `assignments`), `latitude`, `longitude` (`double precision`, bornées), `accuracy_m` (précision annoncée, nullable), `distance_m` (à l'établissement), `within_radius`, `created_at` (heure du serveur), `updated_at`. Positions reçues jusqu'à l'arrivée seulement : preuve du déplacement en cas de contestation (F24). Durée de conservation à définir (donnée personnelle de localisation).
 
 Droits `app_runtime` : `SELECT, INSERT` sur `assignment_positions`. **RLS** : `assignment_positions` réservée au contexte `dispatch`. Fonctions `app.assigned_service_request_ids()` et `app.assigned_service_request_file_ids()` (`SECURITY DEFINER`) : demandes dont une organisation de l'utilisateur a l'affectation **active**, et leurs fichiers joints non retirés ; politiques `FOR SELECT` pour le technicien affecté (et sa société) sur `service_requests`, `service_request_status_history`, `service_request_attachments` et `files` (jamais d'écriture).
+
+### Refonte de la diffusion (migration `dispatch_rework`, 2026-12-10)
+Fiches `../fonctionnalites/F14-diffusion-matching.md` et `F13-demandes-intervention.md`. Ajouts seulement (aucune colonne supprimée ; `is_online` n'est plus lue, sa suppression attend une validation).
+- `technician_profiles` : + `online_until` (fin de la fenêtre ouverte par le bouton hors horaires), `offline_until` (pause pendant un créneau, jusqu'à sa fin).
+- `dispatch_settings` : + `travel_fee_commission_percent` (défaut 0, 0 à 100).
+- `dispatch_rounds` : + `generation` (≥ 1, défaut 1), `technician_fee_cents` (≥ 0).
+- `technician_offers` : + `zone`, `notified_at` (implique `notified`), `technician_fee_cents` (≥ 0, montant perçu figé).
+- `assignments` : + `technician_fee_cents` (≥ 0, copié de la proposition).
+- `service_requests` : + `search_generation` (≥ 1, défaut 1 ; incrémentée par une relance ou une hausse acceptée), `deleted_at`, `deleted_by` (sans clé étrangère) ; `CHECK` : supprimée ⇒ `CANCELLED` et `deleted_by` renseigné.
+- Reprise des données : montants perçus = frais de déplacement ; génération 2 pour les demandes dont la hausse a été acceptée ; `notified_at` = `created_at` des propositions notifiées.
+- Fonction `app.technician_presence(ids uuid[], at timestamptz)` (`SECURITY DEFINER`, exécutable par `app_runtime`) : par technicien, `online`, `source` (`HOURS` ou `BUTTON`), `until`, `slot_end` ; en ligne par horaires (créneau du jour en heure de Paris, sans absence ni pause) ou par le bouton (`online_until > at`).
 
 ### F15 (migration `f15_quotes`)
 Diagnostic et devis, fiche `../fonctionnalites/F15-diagnostic-devis.md` ; contexte système `quotes` : ADR 0012. Types énumérés `quote_status` (`SUBMITTED`, `ACCEPTED`, `TO_SCHEDULE`, `SCHEDULED`, `REFUSED`, `EXPIRED`, `REOPENED`), `quote_line_kind` (`PART`, `LABOR`, `OTHER`). Toutes les tables portent `organization_id` (client) et `technician_organization_id`, reprises par clé étrangère composite de l'affectation, du devis ou de la version.
