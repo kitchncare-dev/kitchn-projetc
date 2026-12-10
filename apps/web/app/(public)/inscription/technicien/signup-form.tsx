@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 
 import { ConsentErrorContext } from "../_shared/consent-context";
-import { type SignedInAccount } from "../_shared/account";
+import { siretInput, type SignedInAccount } from "../_shared/account";
 import { NewPasswordField } from "@/components/ui/new-password-field";
 import { SignupSteps } from "../_shared/signup-steps";
 
@@ -271,7 +271,7 @@ export function TechnicianSignupForm({
             inputMode="numeric"
             isRequired
             value={values.siret}
-            onChange={set("siret")}
+            onChange={(value) => set("siret")(siretInput(value))}
             errorMessage={errors.siret}
             description="14 chiffres, sur votre avis de situation INSEE ou votre extrait Kbis."
           />

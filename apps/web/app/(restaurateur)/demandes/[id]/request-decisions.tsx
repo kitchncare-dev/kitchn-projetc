@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -18,6 +19,7 @@ import { useIsOffline } from "@/lib/offline/connection";
 import { formatCents } from "@/lib/quote";
 
 import { useOnlineAction } from "@/lib/customer/use-online-action";
+import { REQUESTS_KEY, withoutRequest, type RequestsPage } from "@/lib/customer/requests";
 
 // Décisions sur la demande elle-même (R03) : envoi d'un brouillon, photo, hausse des frais, annulation.
 // Toutes confirmées en ligne (ADR 0013) ; les boutons restent visibles mais inactifs hors ligne.
@@ -216,6 +218,7 @@ export function RelaunchRequest({
  */
 export function DeleteRequest({ requestId, draft }: { requestId: string; draft: boolean }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const offline = useIsOffline();
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
@@ -228,6 +231,7 @@ export function DeleteRequest({ requestId, draft }: { requestId: string; draft: 
       const result = await deleteRequest(requestId);
       if (result.ok) {
         toast({ title: draft ? "Brouillon supprimé" : "Demande supprimée" });
+        queryClient.setQueriesData<RequestsPage>({ queryKey: [REQUESTS_KEY] }, (page) => withoutRequest(page, requestId));
         router.replace("/demandes");
         return;
       }

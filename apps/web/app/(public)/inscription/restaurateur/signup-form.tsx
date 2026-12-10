@@ -17,7 +17,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
-import type { SignedInAccount } from "../_shared/account";
+import { siretInput, type SignedInAccount } from "../_shared/account";
 import { ConsentErrorContext } from "../_shared/consent-context";
 import { NewPasswordField } from "@/components/ui/new-password-field";
 import { isPasswordValid } from "@/lib/auth/password";
@@ -385,7 +385,7 @@ export function CustomerSignupForm({
             optional
             isReadOnly={state.organizationId !== null}
             value={values.siret}
-            onChange={set("siret")}
+            onChange={(value) => set("siret")(siretInput(value))}
             errorMessage={errors.siret}
             description="14 chiffres, sur un extrait Kbis ou une facture."
           />

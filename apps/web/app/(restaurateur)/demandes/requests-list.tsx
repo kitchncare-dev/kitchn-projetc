@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState, useTransition } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CloudUpload, FilePen, Trash2 } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
@@ -15,6 +15,7 @@ import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components
 import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { DRAFT_KIND } from "@/lib/customer/draft-outbox";
 import {
+  REQUESTS_KEY,
   REQUESTS_PAGE_SIZE,
   REQUEST_STATUS_LABEL,
   URGENCY_LABEL,
@@ -22,6 +23,7 @@ import {
   requestsKey,
   type RequestsPage,
   type ServiceRequestSummary,
+  withoutRequest,
 } from "@/lib/customer/requests";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -37,6 +39,9 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", {
   year: "numeric",
   timeZone: "Europe/Paris",
 });
+/** Relecture de la liste tant qu'une demande est en recherche (page visible seulement, comportement de React Query). */
+const LIVE_EVERY_MS = 10_000;
+
 const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
@@ -66,13 +71,23 @@ export function RequestsList({
   initial: RequestsPage;
 }) {
   const offline = useIsOffline();
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: requestsKey(organizationId, status, page),
     queryFn: ({ signal }) => bffGet<RequestsPage>(requestsBffPath(status, page), signal),
-    // La copie la plus récente l'emporte : celle du serveur, ou celle du cache restauré.
     initialData: initial,
     initialDataUpdatedAt: initial.fetchedAt,
+    // Une demande en recherche change de statut d'elle-même : la liste est relue tant qu'il y en a une.
+    refetchInterval: (current) =>
+      current.state.data?.items.some((item) => item.status === "SUBMITTED") ? LIVE_EVERY_MS : false,
   });
+  // La copie la plus récente l'emporte : `initialData` ne sert que sans cache ; une copie du serveur plus récente
+  // que le cache de l'appareil (demande supprimée, statut changé depuis) le remplace aussitôt.
+  const { dataUpdatedAt } = query;
+  useEffect(() => {
+    if (initial.fetchedAt > dataUpdatedAt)
+      queryClient.setQueryData(requestsKey(organizationId, status, page), initial, { updatedAt: initial.fetchedAt });
+  }, [initial, dataUpdatedAt, queryClient, organizationId, status, page]);
   const queued = useOutbox().filter(
     (item) => item.kind === DRAFT_KIND && item.status !== "failed",
   );
@@ -145,7 +160,12 @@ export function RequestsList({
                   key={item.id}
                   request={item}
                   offline={offline}
-                  onDeleted={() => void query.refetch()}
+                  onDeleted={() => {
+                    queryClient.setQueriesData<RequestsPage>({ queryKey: [REQUESTS_KEY] }, (current) =>
+                      withoutRequest(current, item.id),
+                    );
+                    void query.refetch();
+                  }}
                 />
               ) : (
                 <RequestRow key={item.id} request={item} />
