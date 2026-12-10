@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -16,6 +17,7 @@ import {
   dateTimeFormat,
   equipmentName,
   urgencyText,
+  type Assignment,
   type AssignmentsPage,
 } from "@/lib/technician/offers";
 import { cn } from "@/lib/utils";
@@ -31,6 +33,13 @@ export function MissionsList({ ownerId, initial }: { ownerId: string; initial: A
     initialData: initial,
     initialDataUpdatedAt: initial.fetchedAt,
   });
+  // La copie du serveur, plus récente que celle de l'appareil (mission acceptée à l'instant), la remplace aussitôt.
+  const queryClient = useQueryClient();
+  const { dataUpdatedAt } = query;
+  useEffect(() => {
+    if (initial.fetchedAt > dataUpdatedAt)
+      queryClient.setQueryData(assignmentsKey(ownerId), initial, { updatedAt: initial.fetchedAt });
+  }, [initial, dataUpdatedAt, queryClient, ownerId]);
   const { items } = query.data;
 
   return (
@@ -53,28 +62,33 @@ export function MissionsList({ ownerId, initial }: { ownerId: string; initial: A
         </div>
       ) : (
         <CardList>
-          {items.map((assignment) => {
-            const request = assignment.service_request;
-            const step = missionStep(assignment);
-            const where = [request.place.name, request.place.address_line1, request.place.city].filter(Boolean).join(", ");
-            return (
-              <li key={assignment.id}>
-                <CardLink href={`/technicien/affectations/${encodeURIComponent(assignment.id)}`}>
-                  <StatusPill tone={step.action ? "action" : "neutral"}>{step.label}</StatusPill>
-                  <div className="flex flex-col gap-1">
-                    <CardTitle>{equipmentName(request.equipment)}</CardTitle>
-                    <CardMeta className="flex items-start gap-2">
-                      <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                      {where}
-                    </CardMeta>
-                  </div>
-                  <CardMeta>{urgencyText(request.urgency, request.scheduled_for)}</CardMeta>
-                </CardLink>
-              </li>
-            );
-          })}
+          {items.map((assignment) => (
+            <MissionCard key={assignment.id} assignment={assignment} />
+          ))}
         </CardList>
       )}
     </>
+  );
+}
+
+/** Ligne d'une mission (étape, équipement, adresse, échéance), partagée avec l'accueil. */
+export function MissionCard({ assignment }: { assignment: Assignment }) {
+  const request = assignment.service_request;
+  const step = missionStep(assignment);
+  const where = [request.place.name, request.place.address_line1, request.place.city].filter(Boolean).join(", ");
+  return (
+    <li>
+      <CardLink href={`/technicien/affectations/${encodeURIComponent(assignment.id)}`}>
+        <StatusPill tone={step.action ? "action" : "neutral"}>{step.label}</StatusPill>
+        <div className="flex flex-col gap-1">
+          <CardTitle>{equipmentName(request.equipment)}</CardTitle>
+          <CardMeta className="flex items-start gap-2">
+            <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {where}
+          </CardMeta>
+        </div>
+        <CardMeta>{urgencyText(request.urgency, request.scheduled_for)}</CardMeta>
+      </CardLink>
+    </li>
   );
 }

@@ -30,6 +30,7 @@ const SPACES: Record<"customer" | "technician", { label: string; items: Item[] }
   technician: {
     label: "Espace technicien",
     items: [
+      { href: "/technicien", label: "Accueil", icon: House },
       { href: "/technicien/propositions", label: "Propositions", icon: Inbox },
       { href: "/technicien/affectations", label: "Missions", icon: Wrench },
       { href: "/technicien/profil", label: "Profil", icon: UserRound },
@@ -57,9 +58,12 @@ export function SpaceNav({
   const { label, items: ITEMS } = SPACES[space];
   const pathname = usePathname();
   const isCurrent = (href: string) =>
-    [href, ...(ALSO[href] ?? [])].some(
-      (base) => pathname === base || pathname.startsWith(`${base}/`),
-    );
+    // L'accueil technicien est le parent de toutes les rubriques : il n'est courant que sur sa propre adresse.
+    href === "/technicien"
+      ? pathname === href
+      : [href, ...(ALSO[href] ?? [])].some(
+          (base) => pathname === base || pathname.startsWith(`${base}/`),
+        );
 
   if (placement === "top") {
     return (
@@ -90,7 +94,7 @@ export function SpaceNav({
       aria-label={label}
       className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background md:hidden"
     >
-      <ul className="grid grid-cols-3">
+      <ul className={cn("grid", ITEMS.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
         {ITEMS.map((item) => {
           const current = isCurrent(item.href);
           return (

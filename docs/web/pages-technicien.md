@@ -4,8 +4,8 @@ Organisation active de type `TECHNICIAN` (`espaces.md`). Adresses sous `/technic
 Pages **faites** : T02 à T05, T10 à T13, le profil (`/technicien/profil`) et les notifications (`/technicien/notifications`, P13) (2026-12-07). Seule T01 reste sous la forme de l'inscription commune (P03).
 
 **Cadre de l'espace** (`apps/web/app/technicien/layout.tsx`, composants partagés avec le restaurateur dans `components/space/` et `components/notifications/`) :
-- barre du haut : organisation, navigation (Propositions, Missions, Profil ; en bas de l'écran sur téléphone), interrupteur « En ligne », cloche des notifications ;
-- `/technicien` redirige vers `/technicien/propositions` si le technicien peut opérer (`readiness.can_operate`), sinon vers `/technicien/profil` ;
+- barre du haut : organisation, navigation (Accueil, Propositions, Missions, Profil ; en bas de l'écran sur téléphone, quatre colonnes), interrupteur « En ligne », cloche des notifications ;
+- `/technicien` est l'accueil (T00) si le technicien peut opérer (`readiness.can_operate`), sinon redirige vers `/technicien/profil` ;
 - les pages de missions affichent une explication et un lien vers le profil tant que le dossier ne permet pas d'opérer.
 
 **Hors ligne** (ADR 0013) : compétences et horaires sont gardés sur l'appareil sans réseau (une nouvelle version en attente remplace la précédente) ; propositions et missions restent lisibles depuis le cache. Sont confirmés en ligne : zone (adresse à localiser), absences (période jugée par rapport à l'instant présent), interrupteur « En ligne », accepter / décliner, départ, positions, rapport et devis.
@@ -83,7 +83,14 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 |---|---|---|---|
 | Passer en ligne / Passer hors ligne | dossier accepté | `PUT /v1/me/technician-profile/online-status` | état mis à jour |
 
-### T10 `/technicien/propositions` : propositions reçues (F14) — accueil de l'espace
+### T00 `/technicien` : accueil (F14)
+- **Statut** : faite (2026-12-10, `apps/web/app/technicien/page.tsx`, `home-board.tsx`), à la demande du propriétaire : une mission acceptée se retrouve sans passer par l'onglet Missions.
+- **Données** : `GET /v1/me/assignments` et `GET /v1/me/offers?status=PENDING`, lus par le serveur puis gardés dans les mêmes caches que T12 et T10 (clés `technician-assignments` et `technician-offers`, routes `/bff/technicien/missions` et `/bff/technicien/propositions`). La copie du serveur, plus récente, remplace aussitôt celle de l'appareil : une mission acceptée à l'instant apparaît sans attendre la relecture (même correctif sur T12).
+- **Contenu**, dans l'ordre : date et salutation ; **Missions en cours** (mêmes lignes que T12) ; **Interventions planifiées**, seulement s'il y en a : missions planifiées pour un jour à venir (heure de Paris) pas encore commencées, de la plus proche à la plus lointaine, avec l'étape « À venir » (le jour même, elles repassent dans « Missions en cours », « À démarrer ») ; **Propositions** : nombre de propositions en attente et « Voir les propositions » (bouton cuivre s'il y en a, en contour sinon).
+- **États** : squelette ; sans mission, phrase « Aucune mission en cours » ; hors ligne ou relecture impossible, date de la copie affichée ; nombre de propositions indisponible signalé sans bloquer les missions ; erreur de la page : `app/technicien/error.tsx`.
+- **À prévoir** : les réparations planifiées après un devis (F15, créneau choisi) pourront y figurer quand l'API les renverra avec la mission.
+
+### T10 `/technicien/propositions` : propositions reçues (F14)
 - **Données** : `GET /v1/me/offers?status=` (onglets par statut : en attente par défaut, acceptées, puis les autres).
 - **Statut** : faite (`apps/web/app/technicien/propositions/`). Onglets En attente, Acceptées, Déclinées, Prises par un autre, Expirées. Liste en cache (`GET /bff/technicien/propositions`, clé `technician-offers` ; lisible hors ligne, avec la date de la copie), relue toutes les 30 secondes sur l'onglet « En attente ». Rappel vers le profil quand le technicien ne reçoit pas de nouvelle proposition.
 - **Affiche** : note « Vous êtes hors ligne… » quand le technicien est hors ligne (onglet « En attente ») ; urgence, équipement, **ville et code postal**, distance, **montant perçu** pour le déplacement (`technician_fee_cents`, commission déduite), date de la proposition, mention « tarif relevé » (`price_increased`). Jamais l'adresse exacte ni le nom de l'établissement avant acceptation.

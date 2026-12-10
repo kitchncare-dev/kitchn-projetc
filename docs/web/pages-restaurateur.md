@@ -204,7 +204,7 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 ### R30 `/organisation` : informations et membres (F04, F08)
 - **Données** : `GET /v1/organizations/{org}`, `GET /v1/organizations/{org}/members`, `GET /v1/organizations/{org}/invitations`, `GET /v1/organizations/{org}/members/{userId}/permissions`.
 - **Statut** : faite (`apps/web/app/(restaurateur)/organisation/`, actions `lib/customer/organization-actions.ts`), ouverte depuis le menu du profil ; permission `organization.read` (sinon une phrase).
-  - **Informations** : raison sociale, nom commercial, SIRET, adresse. En lecture seule sans `organization.update`. Erreurs de l'API sous le champ concerné.
+  - **Informations** : raison sociale, nom commercial, SIRET (le champ ne garde que les chiffres, 14 au plus, espaces d'un copier-coller retirés ; `lib/siret.ts`, comme aux inscriptions), adresse. En lecture seule sans `organization.update`. Erreurs de l'API sous le champ concerné.
   - **Membres** : lignes nom, rôle, adresse e-mail, « (vous) » pour soi. « Gérer » (pas sur soi, avec `organization.manage_members`) ouvre le rôle (« Changer »), les droits en plus (cases des permissions délégables, lues membre par membre ; absentes si le rôle n'en a pas) et « Retirer de l'organisation » avec confirmation.
   - **Invitations en attente** (avec `organization.manage_members`) : adresse, rôle, date d'expiration. « Inviter un membre » ouvre l'adresse e-mail et le rôle.
   - Tout est confirmé en ligne (droits d'une autre personne, e-mail à l'invité) : boutons désactivés hors ligne avec « Connexion nécessaire pour … ». Écarts : pas d'annulation d'une invitation ni de transfert de propriété (pas de route dans l'API) ; au-delà de 100 membres, seuls les 100 premiers sont listés.

@@ -8,6 +8,7 @@ import { TextField } from "@/components/ui/field";
 import { updateOrganization } from "@/lib/customer/organization-actions";
 import type { OrganizationInput } from "@/lib/customer/organization";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
+import { siretInput } from "@/lib/siret";
 
 // Informations de l'organisation (R30) : modifiables avec `organization.update`, sinon en lecture seule.
 
@@ -30,7 +31,14 @@ export function OrganizationForm({ initial, readOnly }: { initial: OrganizationI
     >
       <TextField label="Raison sociale" isRequired maxLength={200} {...field("legal_name")} />
       <TextField label="Nom commercial" optional maxLength={200} {...field("trade_name")} />
-      <TextField label="SIRET" optional inputMode="numeric" maxLength={17} {...field("siret")} />
+      <TextField
+        label="SIRET"
+        optional
+        description="14 chiffres"
+        inputMode="numeric"
+        {...field("siret")}
+        onChange={(value) => setValues((current) => ({ ...current, siret: siretInput(value) }))}
+      />
       <TextField label="Numéro et rue" optional autoComplete="address-line1" maxLength={200} {...field("address_line1")} />
       <TextField label="Complément" optional autoComplete="address-line2" maxLength={200} {...field("address_line2")} />
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-end gap-3">
