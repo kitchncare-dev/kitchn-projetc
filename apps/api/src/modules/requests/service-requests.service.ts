@@ -117,6 +117,11 @@ const CANCELLABLE: ServiceRequestStatus[] = [
 /** Fonction appelée après un événement d'une demande (diffusion, F14). */
 export type RequestListener = (serviceRequestId: string) => Promise<void>;
 
+/** Délai minimal d'une demande planifiée (R04). */
+export const SCHEDULE_MIN_HOURS = 24;
+/** Horizon maximal d'une demande planifiée (R04 ; les demandes récurrentes viendront à part). */
+export const SCHEDULE_MAX_DAYS = 30;
+
 /** Urgence et date planifiée cohérentes (R04) : date et heure futures pour une demande planifiée, aucune sinon. */
 export function checkSchedule(
   urgency: ServiceRequestUrgency,
@@ -140,6 +145,17 @@ export function checkSchedule(
     throw invalid(
       'La date et l’heure de la demande planifiée doivent être dans le futur',
       'scheduled_for_in_past',
+    );
+  // R04 (2026-12-10) : au moins 24 h à l'avance, au plus 30 jours
+  if (scheduledFor.getTime() < now.getTime() + SCHEDULE_MIN_HOURS * 3_600_000)
+    throw invalid(
+      `Une demande planifiée se prévoit au moins ${SCHEDULE_MIN_HOURS} h à l’avance`,
+      'scheduled_for_too_soon',
+    );
+  if (scheduledFor.getTime() > now.getTime() + SCHEDULE_MAX_DAYS * 86_400_000)
+    throw invalid(
+      `Une demande planifiée se prévoit au plus ${SCHEDULE_MAX_DAYS} jours à l’avance`,
+      'scheduled_for_too_far',
     );
 }
 

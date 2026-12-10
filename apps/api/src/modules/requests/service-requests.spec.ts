@@ -40,8 +40,20 @@ describe('checkSchedule (R04)', () => {
       'scheduled_for_in_past',
     );
     expect(() =>
-      checkSchedule('SCHEDULED', new Date('2026-12-04T10:01:00Z'), now),
+      checkSchedule('SCHEDULED', new Date(now.getTime() + 25 * 3_600_000), now),
     ).not.toThrow();
+  });
+
+  it('planifiée : au moins 24 h à l’avance, au plus 30 jours (R04)', () => {
+    const at = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
+    expect(errorCode(() => checkSchedule('SCHEDULED', at(23), now))).toBe(
+      'scheduled_for_too_soon',
+    );
+    expect(() => checkSchedule('SCHEDULED', at(24), now)).not.toThrow();
+    expect(() => checkSchedule('SCHEDULED', at(30 * 24), now)).not.toThrow();
+    expect(
+      errorCode(() => checkSchedule('SCHEDULED', at(30 * 24 + 1), now)),
+    ).toBe('scheduled_for_too_far');
   });
 });
 

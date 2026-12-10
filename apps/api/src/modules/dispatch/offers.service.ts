@@ -13,6 +13,7 @@ import { ServiceRequestsService } from '../requests/service-requests.service.js'
 import { TechnicianCoverageService } from '../technicians/technician-coverage.service.js';
 import { equipmentOf } from './dispatch.service.js';
 import type { OfferDto, OfferQueryDto } from './dto/offer.dto.js';
+import { scheduleConflict } from './dispatch-plan.js';
 
 type OfferRow = Prisma.TechnicianOfferGetPayload<object>;
 type RoundRow = { id: string; zone: string; priceIncreased: boolean };
@@ -171,6 +172,37 @@ export class OffersService {
   }
 
   /** Acceptation : affectation atomique (verrou de la demande + index unique), autres propositions « prises ». */
+  /**
+   * Débuts des interventions planifiées encore ouvertes du technicien : demande planifiée dès l'envoi, ou devis
+   * planifié (créneau choisi). Une affectation terminée ne compte plus.
+   */
+  private async plannedStarts(technicianProfileId: string): Promise<Date[]> {
+    const active = await this.prisma.client.assignment.findMany({
+      where: { technicianProfileId, status: 'ACTIVE' },
+      select: {
+        serviceRequest: { select: { urgency: true, scheduledFor: true } },
+        quote: {
+          select: {
+            status: true,
+            chosenSlot: { select: { startsAt: true } },
+          },
+        },
+      },
+    });
+    const starts: Date[] = [];
+    for (const assignment of active) {
+      const request = assignment.serviceRequest;
+      if (request.urgency === 'SCHEDULED' && request.scheduledFor)
+        starts.push(request.scheduledFor);
+      if (
+        assignment.quote?.status === 'SCHEDULED' &&
+        assignment.quote.chosenSlot
+      )
+        starts.push(assignment.quote.chosenSlot.startsAt);
+    }
+    return starts;
+  }
+
   async accept(offerId: string, userId: string): Promise<OfferDto> {
     const offer = await this.ownOffer(offerId, userId);
     const profile =
@@ -183,6 +215,27 @@ export class OffersService {
         HttpStatus.FORBIDDEN,
         'Votre dossier technicien doit être validé pour accepter une demande',
         'technician_not_verified',
+      );
+
+    // Planning (R08, R09) : interventions planifiées encore ouvertes du technicien, lues avec ses droits
+    const [target, planned] = await Promise.all([
+      // Demande pas encore affectée : invisible du technicien, lue par la diffusion
+      asDispatchSystem(
+        async () =>
+          await this.prisma.client.serviceRequest.findUnique({
+            where: { id: offer.serviceRequestId },
+            select: { urgency: true, scheduledFor: true },
+          }),
+      ),
+      this.plannedStarts(offer.technicianProfileId),
+    ]);
+    if (target && scheduleConflict(target, planned, new Date()))
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        target.urgency === 'SCHEDULED'
+          ? 'Vous avez déjà une intervention planifiée sur cette demi-journée'
+          : 'Vous avez une intervention planifiée à venir : vous ne pouvez pas prendre d’autre demande avant de l’avoir clôturée',
+        'technician_schedule_conflict',
       );
 
     const request = await asDispatchSystem(
