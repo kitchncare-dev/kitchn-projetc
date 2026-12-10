@@ -851,7 +851,6 @@ function RequestForm({
           <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-4 py-12 sm:px-8">
             <SearchRadar
               establishment={establishments.find((item) => item.id === establishmentId)?.name ?? "votre établissement"}
-              roundEndsAt={null}
               priceIncreased={false}
             >
               {/* Délai d'annulation : le bouton disparaît quand la demande part réellement. */}

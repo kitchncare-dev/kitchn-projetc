@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, ClipboardList, FileText, MessageSquare, Pape
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
+import { SearchProgress } from "@/components/customer/search-progress";
 import { SearchRadar } from "@/components/customer/search-radar";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -73,8 +74,6 @@ function Section({
 function progress(request: ServiceRequestDetail): string | null {
   // Recherche en cours : l'échéance de la vague est dans le bloc de recherche (SearchRadar)
   if (request.status === "SUBMITTED" && request.dispatch && searchShown(request)) return null;
-  if (request.status === "SUBMITTED" && request.dispatch)
-    return `Réponses attendues jusqu'à ${timeFormat.format(new Date(request.dispatch.round_ends_at))}`;
   if (request.status === "CANCELLED" && request.cancelled_at) return `Le ${at(request.cancelled_at)}`;
   return null;
 }
@@ -355,9 +354,16 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       {searchShown(request) ? (
         <SearchRadar
           establishment={request.establishment.name}
-          roundEndsAt={request.dispatch?.round_ends_at ?? null}
           priceIncreased={request.dispatch?.price_increased ?? false}
-          countdown={request.dispatch ? <Countdown deadline={request.dispatch.round_ends_at} /> : undefined}
+          progress={
+            request.dispatch ? (
+              <SearchProgress
+                key={request.dispatch.round_started_at}
+                startedAt={request.dispatch.round_started_at}
+                endsAt={request.dispatch.round_ends_at}
+              />
+            ) : undefined
+          }
         />
       ) : null}
 

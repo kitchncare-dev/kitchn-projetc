@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { DispatchModule } from '../dispatch/dispatch.module.js';
+import { EquipmentModule } from '../equipment/equipment.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { AdminQuoteSettingsController } from './admin-quote-settings.controller.js';
@@ -19,6 +20,7 @@ import { TechnicianQuotesController } from './technician-quotes.controller.js';
   imports: [
     AuditModule,
     DispatchModule,
+    EquipmentModule,
     NotificationsModule,
     OrganizationsModule,
   ],

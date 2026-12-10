@@ -27,8 +27,6 @@ const QUOTE_STEP: Record<Quote["status"], string> = {
   REOPENED: "Devis rouvert, nouvelle version attendue",
 };
 
-const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
-
 export function requestTimeline({
   request,
   history,
@@ -164,7 +162,7 @@ export function requestTimeline({
       title: "Recherche d'un technicien",
       at: null,
       status: "running",
-      details: request.dispatch ? [`Réponses attendues jusqu'à ${timeFormat.format(new Date(request.dispatch.round_ends_at))}`] : [],
+      details: [],
     });
   }
   if (request.price_increase?.status === "PROPOSED") {

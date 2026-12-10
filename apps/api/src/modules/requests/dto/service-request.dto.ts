@@ -258,6 +258,11 @@ export class DispatchProgressDto {
   @ApiProperty({ description: 'Numéro de la vague en cours' }) round!: number;
   @ApiProperty({ enum: ['A', 'B', 'C'] }) zone!: string;
   @ApiProperty() price_increased!: boolean;
+  @ApiProperty({
+    format: 'date-time',
+    description: 'Début de la vague en cours (barre de progression)',
+  })
+  round_started_at!: string;
   @ApiProperty({ format: 'date-time' }) round_ends_at!: string;
 }
 

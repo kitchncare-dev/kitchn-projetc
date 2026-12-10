@@ -954,20 +954,19 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .send({ reason: 'Trop cher' })
         .expect(200);
-      const closed = (
-        await http()
-          .post(`/v1/assignments/${refused.assignmentId}/close`)
-          .set(tech.auth)
-          .expect(200)
-      ).body as { status: string };
-      expect(closed.status).toBe('COMPLETED');
+      // Devis refusé : demande clôturée d'office, le technicien n'est plus affecté
       const closedDetail = (
         await http()
           .get(`/v1/service-requests/${refused.requestId}`)
           .set(client.auth)
           .expect(200)
-      ).body as { assignment: { id: string } | null };
+      ).body as { status: string; assignment: { id: string } | null };
+      expect(closedDetail.status).toBe('COMPLETED');
       expect(closedDetail.assignment?.id).toBe(refused.assignmentId);
+      await http()
+        .post(`/v1/assignments/${refused.assignmentId}/close`)
+        .set(tech.auth)
+        .expect((res) => expect([403, 404, 409]).toContain(res.status));
       const history = (
         await http()
           .get(`/v1/equipment/${refused.equipmentId}/history`)
@@ -983,9 +982,6 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           description: 'Résistance de sole hors service (circuit ouvert).',
         }),
       );
-      expect(
-        await notifications(client, 'service_request.closed'),
-      ).toHaveLength(1);
       // Plus aucune décision sur le devis d'une demande clôturée
       expect(
         code(

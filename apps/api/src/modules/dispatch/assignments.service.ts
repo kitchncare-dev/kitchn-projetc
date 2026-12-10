@@ -140,6 +140,32 @@ export class AssignmentsService {
     return count === 1;
   }
 
+  /**
+   * Devis refusé : la demande est clôturée (`COMPLETED`, auteur = restaurateur) et l'affectation terminée ; le
+   * technicien n'est plus affecté. Renvoie faux si la demande n'était plus en cours.
+   */
+  async closeAfterRefusal(
+    tx: Tx,
+    assignment: {
+      id: string;
+      serviceRequestId: string;
+      organizationId: string;
+    },
+    userId: string,
+    now: Date,
+  ): Promise<boolean> {
+    return (
+      (await this.requests.markCompleted(
+        tx,
+        {
+          id: assignment.serviceRequestId,
+          organizationId: assignment.organizationId,
+        },
+        userId,
+      )) && (await this.markCompleted(tx, assignment.id, now))
+    );
+  }
+
   /** Lien temporaire vers une pièce jointe de la demande affectée. */
   async attachmentLink(
     id: string,
