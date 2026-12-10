@@ -18,6 +18,10 @@ export const ACCOUNT_MESSAGES = {
     "Les conditions d'utilisation ont été mises à jour. Rechargez la page pour lire et accepter la nouvelle version.",
 } as const;
 
+/** SIRET saisi : chiffres seulement (espaces d'un copier-coller retirés), 14 au plus. */
+export const SIRET_LENGTH = 14;
+export const siretInput = (value: string) => value.replace(/\D/g, "").slice(0, SIRET_LENGTH);
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^\+?[0-9 .-]{6,30}$/;
 

@@ -57,6 +57,12 @@ export function parsePage(value: string | null | undefined): number {
 
 /** Clé du cache client d'une page de la liste. Toutes les listes commencent par REQUESTS_KEY. */
 export const REQUESTS_KEY = "service-requests";
+
+/** Retire une demande supprimée de toutes les pages de liste gardées sur l'appareil (affichage immédiat). */
+export function withoutRequest(page: RequestsPage | undefined, requestId: string): RequestsPage | undefined {
+  if (!page || !page.items.some((item) => item.id === requestId)) return page;
+  return { ...page, items: page.items.filter((item) => item.id !== requestId), total: Math.max(0, page.total - 1) };
+}
 export const requestsKey = (organizationId: string, status: string | undefined, page: number) =>
   [REQUESTS_KEY, organizationId, status ?? "all", page] as const;
 

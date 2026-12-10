@@ -350,7 +350,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         ) : null}
       </section>
 
-      <SearchWatch status={request.status} technician={technician} />
+      <SearchWatch requestId={request.id} status={request.status} technician={technician} />
       {searchShown(request) ? (
         <SearchRadar
           establishment={request.establishment.name}
