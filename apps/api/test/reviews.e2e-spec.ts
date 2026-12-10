@@ -1,0 +1,506 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { randomInt, randomUUID } from 'node:crypto';
+import pg from 'pg';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { requestContext } from '../src/core/database/request-context.js';
+import { PrismaService } from '../src/core/database/prisma.service.js';
+import { AssignmentsService } from '../src/modules/dispatch/assignments.service.js';
+import { Geocoder } from '../src/modules/geocoding/geocoder.js';
+import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
+import { enrollMfa } from './mfa-helper.js';
+
+type Auth = { Authorization: string };
+type Account = { id: string; auth: Auth };
+type Technician = Account & { profileId: string };
+type Assignment = {
+  id: string;
+  status: string;
+  travel_started_at: string | null;
+  arrival: {
+    status: string;
+    radius_m: number;
+    required_minutes: number;
+    on_site_since: string | null;
+    confirms_at: string | null;
+    arrived_at: string | null;
+    confirmed_at: string | null;
+    last_distance_m: number | null;
+  };
+  service_request: {
+    id: string;
+    status: string;
+    place: Record<string, string | null>;
+    attachments: { id: string }[];
+  };
+  allowed_actions: string[];
+};
+const PDF = Buffer.from('%PDF-1.7\n% justificatif\n');
+const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.from('photo de la panne'),
+]);
+
+function randomSiret(): string {
+  const digits = [
+    1 + randomInt(9),
+    ...Array.from({ length: 12 }, () => randomInt(10)),
+  ];
+  const sum = digits.reduce((total, digit, index) => {
+    if (index % 2 === 0) {
+      const doubled = digit * 2;
+      return total + (doubled > 9 ? doubled - 9 : doubled);
+    }
+    return total + digit;
+  }, 0);
+  return [...digits, (10 - (sum % 10)) % 10].join('');
+}
+
+const randomPostalCode = (department: string) =>
+  `${department}${String(100 + randomInt(800)).padStart(3, '0')}`;
+const minutesFrom = (start: number, minutes: number) =>
+  new Date(start + minutes * 60_000);
+
+/**
+ * Avis du restaurateur (F23) : refusé avant la clôture, une seule note par demande (deux notes de 1 à 5 et un
+ * commentaire facultatif), invisible pour une autre organisation et pour le technicien, jamais modifié.
+ * Ignoré sans base. Même décor que messages.e2e-spec.ts.
+ */
+describe.skipIf(!process.env.E2E_HAS_DATABASE)(
+  'Avis sur une intervention (e2e)',
+  () => {
+    let app: INestApplication<App>;
+    let assignmentsService: AssignmentsService;
+    let runtime: pg.Client;
+    let legalIds: string[];
+    let admin: Account;
+    let client: Account;
+    let tech: Technician;
+    let rival: Technician;
+    let establishmentId: string;
+    let libraryId: string;
+    let typeId: string;
+
+    const vincennes = { latitude: 48.8473, longitude: 2.4393 };
+    const saintMande = { latitude: 48.8421, longitude: 2.4186 };
+    const postal = {
+      vincennes: randomPostalCode('94'),
+      saintMande: randomPostalCode('94'),
+    };
+    /** Position à ~110 m de l'établissement (dans le rayon d'arrivée) */
+    const near = { latitude: 48.8483, longitude: 2.4393, accuracy_m: 12 };
+
+    const http = () => request(app.getHttpServer());
+    const nextYear = `${new Date().getUTCFullYear() + 1}-12-31`;
+    const code = (res: request.Response) => (res.body as { code: string }).code;
+
+    async function register(prefix: string): Promise<Account> {
+      const res = await http()
+        .post('/v1/auth/register')
+        .send({
+          email: `${prefix}.${randomUUID()}@example.com`,
+          password: 'Mot de passe très solide 1!',
+          first_name: 'Alex',
+          last_name: 'Durand',
+          accepted_legal_document_ids: legalIds,
+        })
+        .expect(201);
+      const body = res.body as { access_token: string; user: { id: string } };
+      return {
+        id: body.user.id,
+        auth: { Authorization: `Bearer ${body.access_token}` },
+      };
+    }
+
+    async function technician(prefix: string): Promise<Technician> {
+      const account = await register(prefix);
+      const profile = await http()
+        .post('/v1/me/technician-profile')
+        .set(account.auth)
+        .send({
+          legal_name: `Froid ${prefix}`,
+          siret: randomSiret(),
+          address_line1: '4 rue des Artisans',
+          postal_code: postal.saintMande,
+          city: 'Saint-Mandé',
+        })
+        .expect(201);
+      const profileId = (profile.body as { id: string }).id;
+      for (const [type, expiresOn] of [
+        ['REGISTRATION', undefined],
+        ['IDENTITY', nextYear],
+        ['INSURANCE', nextYear],
+      ] as const) {
+        const req = http()
+          .post('/v1/me/technician-profile/documents')
+          .set(account.auth)
+          .field('document_type', type);
+        if (expiresOn) req.field('expires_on', expiresOn);
+        await req
+          .attach('file', PDF, {
+            filename: `${type.toLowerCase()}.pdf`,
+            contentType: 'application/pdf',
+          })
+          .expect(201);
+      }
+      await http()
+        .post('/v1/me/technician-profile/submit')
+        .set(account.auth)
+        .expect(200);
+      for (const action of ['start-review', 'accept'])
+        await http()
+          .post(`/v1/admin/technician-profiles/${profileId}/${action}`)
+          .set(admin.auth)
+          .send({})
+          .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/skills')
+        .set(account.auth)
+        .send({ category_ids: [], equipment_type_ids: [typeId] })
+        .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/service-area')
+        .set(account.auth)
+        .send({
+          address_line1: '4 rue des Artisans',
+          postal_code: postal.saintMande,
+          city: 'Saint-Mandé',
+          radius_km: 4,
+        })
+        .expect(200);
+      await http()
+        .put('/v1/me/technician-profile/availability')
+        .set(account.auth)
+        .send({ is_available: true, weekly_hours: [] })
+        .expect(200);
+      return { ...account, profileId };
+    }
+
+    /** Demande urgente envoyée (avec une photo), acceptée par `tech` : renvoie demande et affectation. */
+    async function assignedRequest(name: string): Promise<{
+      requestId: string;
+      assignmentId: string;
+      equipmentId: string;
+    }> {
+      const equipment = await http()
+        .post(`/v1/libraries/${libraryId}/equipment`)
+        .set(client.auth)
+        .send({ equipment_type_id: typeId, name, thermal_class: 'HOT' })
+        .expect(201);
+      const draft = await http()
+        .post(`/v1/establishments/${establishmentId}/service-requests`)
+        .set(client.auth)
+        .send({
+          equipment_id: (equipment.body as { id: string }).id,
+          urgency: 'URGENT',
+          description: 'Le four ne chauffe plus',
+        })
+        .expect(201);
+      const requestId = (draft.body as { id: string }).id;
+      await http()
+        .post(`/v1/service-requests/${requestId}/attachments`)
+        .set(client.auth)
+        .attach('file', PNG, { filename: 'panne.png' })
+        .expect(201);
+      await http()
+        .post(`/v1/service-requests/${requestId}/submit`)
+        .set(client.auth)
+        .expect(200);
+      const offers = (
+        await http()
+          .get('/v1/me/offers')
+          .query({ limit: 100 })
+          .set(tech.auth)
+          .expect(200)
+      ).body as { items: { id: string; service_request_id: string }[] };
+      const offer = offers.items.find(
+        (o) => o.service_request_id === requestId,
+      );
+      expect(offer).toBeDefined();
+      // Accepter suppose d'être en ligne (2026-12-10)
+      await http()
+        .put('/v1/me/technician-profile/online-status')
+        .set(tech.auth)
+        .send({ online: true })
+        .expect(200);
+      await http()
+        .post(`/v1/offers/${offer!.id}/accept`)
+        .set(tech.auth)
+        .expect(200);
+      const mine = (
+        await http().get('/v1/me/assignments').set(tech.auth).expect(200)
+      ).body as { items: Assignment[] };
+      const assignment = mine.items.find(
+        (a) => a.service_request.id === requestId,
+      );
+      expect(assignment).toBeDefined();
+      return {
+        requestId,
+        assignmentId: assignment!.id,
+        equipmentId: (equipment.body as { id: string }).id,
+      };
+    }
+
+    /** Position envoyée à une heure donnée (le délai de présence ne s'attend pas dans un test). */
+    const positionAt = (assignmentId: string, at: Date) =>
+      requestContext.run({ userId: tech.id }, () =>
+        assignmentsService.recordPosition(assignmentId, tech.id, near, at),
+      );
+
+    const arrive = async (assignmentId: string) => {
+      const start = Date.now();
+      await positionAt(assignmentId, minutesFrom(start, 0));
+      const arrived = await positionAt(assignmentId, minutesFrom(start, 11));
+      expect(arrived.arrival.status).toBe('CONFIRMED');
+    };
+
+    const diagnose = (assignmentId: string) =>
+      http()
+        .post(`/v1/assignments/${assignmentId}/diagnosis`)
+        .set(tech.auth)
+        .send({
+          cause_identified: true,
+          findings: 'Résistance de sole hors service (circuit ouvert).',
+        });
+
+    beforeAll(async () => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [AppModule],
+      }).compile();
+      app = moduleRef.createNestApplication();
+      configureApp(app);
+      await app.init();
+      assignmentsService = app.get(AssignmentsService);
+      const geocoder = app.get(Geocoder) as MemoryGeocoder;
+      geocoder.register(postal.vincennes, vincennes);
+      geocoder.register(postal.saintMande, saintMande);
+      const url = new URL(process.env.DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      runtime = new pg.Client({ connectionString: url.toString() });
+      await runtime.connect();
+
+      const legal = await http().get('/v1/legal-documents/current').expect(200);
+      legalIds = (legal.body as { id: string }[]).map((doc) => doc.id);
+      admin = await register('f22.admin');
+      await enrollMfa(http, admin.auth);
+      const prisma = app.get(PrismaService);
+      const superAdmin = await prisma.client.role.findUniqueOrThrow({
+        where: { code: 'SUPER_ADMIN' },
+      });
+      await prisma.client.userRole.create({
+        data: { userId: admin.id, roleId: superAdmin.id },
+      });
+
+      const tree = (
+        await http().get('/v1/catalog/categories').set(admin.auth).expect(200)
+      ).body as { name: string; children: { id: string; name: string }[] }[];
+      const cooking = tree
+        .find((root) => root.name === 'Chaud')!
+        .children.find((child) => child.name === 'Cuisson')!;
+      typeId = (
+        (
+          await http()
+            .post('/v1/admin/catalog/equipment-types')
+            .set(admin.auth)
+            .send({
+              category_id: cooking.id,
+              name: `Four messagerie ${randomUUID().slice(0, 8)}`,
+            })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+
+      client = await register('f22.client');
+      const organization = await http()
+        .post('/v1/organizations')
+        .set(client.auth)
+        .send({ type: 'CUSTOMER', legal_name: 'Brasserie de Vincennes' })
+        .expect(201);
+      const establishment = await http()
+        .post(
+          `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,
+        )
+        .set(client.auth)
+        .send({
+          name: 'Bistrot du Château',
+          address_line1: '2 avenue de Paris',
+          postal_code: postal.vincennes,
+          city: 'Vincennes',
+          contact_name: 'Inès Leroy',
+          contact_phone: '0102030405',
+          access_instructions: 'Entrée côté cour',
+        })
+        .expect(201);
+      establishmentId = (establishment.body as { id: string }).id;
+      libraryId = (
+        (
+          await http()
+            .post(`/v1/establishments/${establishmentId}/libraries`)
+            .set(client.auth)
+            .send({ name: 'Cuisine' })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+      tech = await technician('f22.tech');
+      rival = await technician('f22.rival');
+    });
+
+    afterAll(async () => {
+      for (const account of [tech, rival].filter(Boolean))
+        await http()
+          .put('/v1/me/technician-profile/availability')
+          .set(account.auth)
+          .send({ is_available: false, weekly_hours: [] });
+      await runtime?.end();
+      await app.close();
+    });
+
+    /** Lecture directe en base sous l'identité d'un utilisateur (rôle soumis à la RLS). */
+    async function asUser<T>(
+      userId: string,
+      run: () => Promise<T>,
+    ): Promise<T> {
+      await runtime.query('BEGIN');
+      try {
+        await runtime.query("SELECT set_config('app.user_id', $1, true)", [
+          userId,
+        ]);
+        return await run();
+      } finally {
+        await runtime.query('ROLLBACK');
+      }
+    }
+
+    let ids: { requestId: string; assignmentId: string };
+
+    const reviewPath = (requestId: string) =>
+      `/v1/service-requests/${requestId}/review`;
+    const valid = {
+      punctuality_rating: 5,
+      competence_rating: 4,
+      comment: '  Rapide et soigneux  ',
+    };
+
+    it('refusé avant la clôture', async () => {
+      ids = await assignedRequest('Four avis');
+      expect(
+        (
+          await http()
+            .get(reviewPath(ids.requestId))
+            .set(client.auth)
+            .expect(200)
+        ).body,
+      ).toEqual({ review: null, allowed_actions: [] });
+      expect(
+        code(
+          await http()
+            .post(reviewPath(ids.requestId))
+            .set(client.auth)
+            .send(valid)
+            .expect(409),
+        ),
+      ).toBe('request_not_completed');
+    });
+
+    it('une note par demande, après la clôture', async () => {
+      await arrive(ids.assignmentId);
+      await diagnose(ids.assignmentId).expect(201);
+      await http()
+        .post(`/v1/assignments/${ids.assignmentId}/close`)
+        .set(tech.auth)
+        .expect(200);
+      expect(
+        (
+          await http()
+            .get(reviewPath(ids.requestId))
+            .set(client.auth)
+            .expect(200)
+        ).body,
+      ).toEqual({ review: null, allowed_actions: ['review'] });
+
+      for (const invalid of [
+        { ...valid, punctuality_rating: 0 },
+        { ...valid, competence_rating: 6 },
+        { ...valid, competence_rating: 3.5 },
+        { punctuality_rating: 4 },
+        { ...valid, comment: 'x'.repeat(1001) },
+      ])
+        await http()
+          .post(reviewPath(ids.requestId))
+          .set(client.auth)
+          .send(invalid)
+          .expect(422);
+
+      const created = await http()
+        .post(reviewPath(ids.requestId))
+        .set(client.auth)
+        .send(valid)
+        .expect(201);
+      expect(created.body).toMatchObject({
+        punctuality_rating: 5,
+        competence_rating: 4,
+        comment: 'Rapide et soigneux',
+        author_first_name: 'Alex',
+      });
+      expect(
+        (
+          await http()
+            .get(reviewPath(ids.requestId))
+            .set(client.auth)
+            .expect(200)
+        ).body,
+      ).toMatchObject({
+        review: { punctuality_rating: 5, comment: 'Rapide et soigneux' },
+        allowed_actions: [],
+      });
+      expect(
+        code(
+          await http()
+            .post(reviewPath(ids.requestId))
+            .set(client.auth)
+            .send({ punctuality_rating: 1, competence_rating: 1 })
+            .expect(409),
+        ),
+      ).toBe('review_already_given');
+    });
+
+    it('cloisonnement : ni une autre organisation, ni le technicien', async () => {
+      const intruder = await register('f23.intruder');
+      await http()
+        .get(reviewPath(ids.requestId))
+        .set(intruder.auth)
+        .expect(404);
+      await http()
+        .post(reviewPath(ids.requestId))
+        .set(intruder.auth)
+        .send(valid)
+        .expect(404);
+      await http().get(reviewPath(ids.requestId)).set(tech.auth).expect(404);
+      for (const outsider of [intruder.id, tech.id, rival.id])
+        await asUser(outsider, async () => {
+          const { rows } = await runtime.query<{ count: string }>(
+            'SELECT count(*) FROM app.service_request_reviews',
+          );
+          expect(rows[0]!.count).toBe('0');
+        });
+    });
+
+    it('jamais modifié ni supprimé', async () => {
+      await asUser(client.id, async () => {
+        await expect(
+          runtime.query(
+            'UPDATE app.service_request_reviews SET punctuality_rating = 1',
+          ),
+        ).rejects.toThrow(/permission denied/);
+      });
+      await asUser(client.id, async () => {
+        await expect(
+          runtime.query('DELETE FROM app.service_request_reviews'),
+        ).rejects.toThrow(/permission denied/);
+      });
+    });
+  },
+);

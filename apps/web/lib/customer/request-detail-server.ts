@@ -69,3 +69,25 @@ export async function fetchRequestStartCode(accessToken: string, id: string): Pr
     return undefined;
   }
 }
+
+/** Avis sur l'intervention (F23) : null tant qu'il n'est pas donné ; « review » s'il peut l'être. */
+export type ReviewState = {
+  review: {
+    id: string;
+    punctuality_rating: number;
+    competence_rating: number;
+    comment: string | null;
+    author_first_name: string;
+    created_at: string;
+  } | null;
+  allowed_actions: string[];
+};
+
+/** Lu seulement pour une demande clôturée ; `undefined` si la lecture échoue (le bloc ne s'affiche pas). */
+export async function fetchReview(accessToken: string, id: string): Promise<ReviewState | null | undefined> {
+  try {
+    return await read<ReviewState>(accessToken, `${base(id)}/review`);
+  } catch {
+    return undefined;
+  }
+}

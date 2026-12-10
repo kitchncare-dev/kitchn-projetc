@@ -140,7 +140,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
       return;
     }
     setPending((list) => list.map((p) => (p.key === item.key ? { ...item, status: "failed", error: result.message } : p)));
-    // Conversation fermée entre-temps (clôture) : relire pour passer en lecture seule
+    // Conversation fermée entre-temps (désistement) : relire pour passer en lecture seule
     if (result.kind === "conflict") void refresh();
   }
 
@@ -148,7 +148,8 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {data.open ? (
         <p className="shrink-0 text-sm text-muted-foreground">
-          Échangez avec {counterpart} jusqu&apos;à la fin de l&apos;intervention.
+          Échangez avec {counterpart}, même après l&apos;intervention. Liens, e-mails et numéros de téléphone ne
+          sont pas acceptés : les échanges restent ici.
         </p>
       ) : data.items.length ? (
         <p className="shrink-0 text-sm text-muted-foreground">Conversation terminée : les messages restent consultables.</p>

@@ -6,7 +6,7 @@ import { TrendingUp } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
-import { StatusPill } from "@/components/ui/status-pill";
+import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
@@ -41,7 +41,6 @@ const EMPTY: Record<string, { title: string; text: string }> = {
   },
   ACCEPTED: { title: "Aucune proposition acceptée", text: "Les demandes que vous acceptez deviennent des missions." },
   DECLINED: { title: "Aucune proposition déclinée", text: "Les propositions que vous refusez restent visibles ici." },
-  TAKEN: { title: "Aucune proposition prise par un autre", text: "Quand un autre technicien accepte avant vous, la proposition apparaît ici." },
   EXPIRED: { title: "Aucune proposition expirée", text: "Les propositions restées sans réponse à temps apparaissent ici." },
 };
 
@@ -126,8 +125,10 @@ export function OffersList({
   );
 }
 
+/** Couleur de l'urgence (choix du propriétaire, dans la palette) : urgente en rouge, planifiée en cuivre, normale à l'encre. */
+const URGENCY_TONE: Record<Offer["urgency"], StatusTone> = { URGENT: "danger", SCHEDULED: "action", NORMAL: "ink" };
+
 function OfferRow({ offer }: { offer: Offer }) {
-  const urgent = offer.urgency === "URGENT" && offer.status === "PENDING";
   return (
     <li>
       {/* Proposition acceptée : la carte mène à la fiche de mission (en cours ou terminée) */}
@@ -138,7 +139,7 @@ function OfferRow({ offer }: { offer: Offer }) {
             : `/technicien/propositions/${encodeURIComponent(offer.id)}`
         }
       >
-        <StatusPill tone={urgent ? "action" : "neutral"}>{urgencyText(offer.urgency, offer.scheduled_for)}</StatusPill>
+        <StatusPill tone={URGENCY_TONE[offer.urgency]}>{urgencyText(offer.urgency, offer.scheduled_for)}</StatusPill>
         <div className="flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
             <CardTitle>{equipmentName(offer.equipment)}</CardTitle>
@@ -159,9 +160,7 @@ function OfferRow({ offer }: { offer: Offer }) {
         ) : null}
         <CardMeta className="tabular-nums">
           {offer.status !== "PENDING"
-            ? offer.assignment_id
-              ? `${OFFER_STATUS_LABEL[offer.status]} · voir la fiche de mission`
-              : OFFER_STATUS_LABEL[offer.status]
+            ? OFFER_STATUS_LABEL[offer.status]
             : `Reçue le ${dateTimeFormat.format(new Date(offer.offered_at))}`}
         </CardMeta>
       </CardLink>

@@ -101,6 +101,8 @@ model User {
   interventionsAsTechnician Intervention[]                 @relation("InterventionTechnicianUser")
   interventionPhotosCreated InterventionPhoto[]            @relation("InterventionPhotoCreatedBy")
   messagesWritten           ServiceRequestMessage[]        @relation("ServiceRequestMessageAuthor")
+  reviewsWritten            ServiceRequestReview[]         @relation("ServiceRequestReviewAuthor")
+  reviewsReceived           ServiceRequestReview[]         @relation("ServiceRequestReviewTechnician")
   messageReads              MessageRead[]
   quotesRequested           Quote[]                        @relation("QuoteRequestedBy")
   quoteVersionsCreated      QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
@@ -1298,6 +1300,7 @@ model ServiceRequest {
   interventions     Intervention[]
   messages          ServiceRequestMessage[]
   messageReads      MessageRead[]
+  reviews           ServiceRequestReview[]
 
   @@unique([id, organizationId])
   @@index([organizationId, createdAt(sort: Desc)])
@@ -1593,6 +1596,7 @@ model Assignment {
   intervention      Intervention?
   messages          ServiceRequestMessage[]
   startCode         AssignmentStartCode?
+  reviews           ServiceRequestReview[]
 
   @@unique([id, organizationId, technicianOrganizationId])
   @@unique([id, serviceRequestId, organizationId, technicianOrganizationId])
@@ -2064,7 +2068,8 @@ enum MessageAuthorSide {
 
 /**
  * Message de la conversation d'une demande (F22), entre l'organisation cliente et celle du technicien affecté.
- * Ouverte à l'affectation, en lecture seule quand l'affectation se termine (clôture, désistement). Un message
+ * Ouverte à l'affectation et toujours ouverte après la clôture (questions du client) ; en lecture seule après un
+ * désistement. Les coordonnées (liens, e-mails, téléphones) sont refusées (modération automatique). Un message
  * n'est jamais modifié ni supprimé (trace pour les litiges, F24) : texte, photo (fichier de l'organisation de
  * l'auteur), ou les deux. Le prénom de l'auteur est figé à l'envoi : il s'affiche des deux côtés.
  */
@@ -2113,6 +2118,39 @@ model MessageRead {
   @@index([userId])
   @@index([organizationId])
   @@map("message_reads")
+}
+
+/**
+ * Avis du restaurateur sur une intervention clôturée (F23) : deux notes de 1 à 5 (ponctualité, efficacité et
+ * compétence) et un commentaire facultatif. Un avis par demande, donné par un membre de l'organisation cliente,
+ * jamais modifié ni supprimé. Le technicien noté est figé (affectation clôturée) pour le suivi de qualité (F26).
+ */
+model ServiceRequestReview {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String   @map("organization_id") @db.Uuid
+  serviceRequestId         String   @unique @map("service_request_id") @db.Uuid
+  assignmentId             String   @unique @map("assignment_id") @db.Uuid
+  technicianOrganizationId String   @map("technician_organization_id") @db.Uuid
+  technicianUserId         String   @map("technician_user_id") @db.Uuid
+  authorUserId             String   @map("author_user_id") @db.Uuid
+  /// Ponctualité, de 1 à 5 étoiles
+  punctualityRating        Int      @map("punctuality_rating") @db.SmallInt
+  /// Efficacité et compétence, de 1 à 5 étoiles
+  competenceRating         Int      @map("competence_rating") @db.SmallInt
+  /// Commentaire facultatif (1 000 caractères au plus)
+  comment                  String?  @db.VarChar(1000)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignment     Assignment     @relation(fields: [assignmentId, serviceRequestId, organizationId, technicianOrganizationId], references: [id, serviceRequestId, organizationId, technicianOrganizationId], onDelete: Restrict)
+  author         User           @relation("ServiceRequestReviewAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+  technician     User           @relation("ServiceRequestReviewTechnician", fields: [technicianUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([technicianOrganizationId])
+  @@index([technicianUserId, createdAt])
+  @@index([authorUserId])
+  @@map("service_request_reviews")
 }
 
 /// Apparence du site (palette de couleurs), commune à tous les visiteurs. Versionnée comme les autres

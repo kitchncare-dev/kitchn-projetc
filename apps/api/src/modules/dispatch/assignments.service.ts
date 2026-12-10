@@ -66,6 +66,7 @@ const HISTORY_SELECT = {
   serviceRequestId: true,
   assignedAt: true,
   endedAt: true,
+  technicianFeeCents: true,
   intervention: { select: { id: true } },
 } satisfies Prisma.AssignmentSelect;
 
@@ -153,6 +154,7 @@ export class AssignmentsService {
           service_request_id: row.serviceRequestId,
           assigned_at: row.assignedAt.toISOString(),
           completed_at: (row.endedAt ?? row.assignedAt).toISOString(),
+          technician_fee_cents: row.technicianFeeCents,
           outcome: row.intervention ? 'INTERVENTION' : 'REPORT_ONLY',
           equipment_name: equipmentOf(summary.equipment_snapshot).displayName,
           description: summary.description,
@@ -181,6 +183,39 @@ export class AssignmentsService {
     });
     if (!assignment) throw OUT_OF_SCOPE('assignment');
     return assignment;
+  }
+
+  /**
+   * Affectation dont la conversation est ouverte (F22) : active, ou clôturée (la messagerie reste ouverte après
+   * la clôture) ; null après un désistement ou sans technicien. Sous RLS.
+   */
+  async openConversationForRequest(
+    serviceRequestId: string,
+  ): Promise<Assignment | null> {
+    return this.prisma.client.assignment.findFirst({
+      where: { serviceRequestId, status: { in: ['ACTIVE', 'COMPLETED'] } },
+      orderBy: { assignedAt: 'desc' },
+    });
+  }
+
+  /** Affectation clôturée d'une demande (sous RLS), ou null. */
+  async completedForRequest(
+    serviceRequestId: string,
+  ): Promise<Assignment | null> {
+    return this.prisma.client.assignment.findFirst({
+      where: { serviceRequestId, status: 'COMPLETED' },
+    });
+  }
+
+  /**
+   * Créateur de la demande d'une affectation clôturée de l'organisation du technicien connecté (la demande ne
+   * lui est plus lisible sous RLS) : destinataire des notifications de message après la clôture.
+   */
+  async completedRequestCreator(assignmentId: string): Promise<string | null> {
+    const [row] = await this.prisma.client.$queryRaw<
+      { creator: string | null }[]
+    >`SELECT app.completed_assignment_request_creator(${assignmentId}::uuid) AS creator`;
+    return row?.creator ?? null;
   }
 
   /** Affectation active d'une demande (organisation cliente ou du technicien, sous RLS), ou null. */

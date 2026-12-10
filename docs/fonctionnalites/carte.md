@@ -31,7 +31,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F20 | Gestion avancée des équipements (garanties, alertes, QR code, export) | P2 | prévue | F09 | F27 | à rédiger |
 | F21 | Planning technicien | P2 | en cours (calendrier du mois en lecture, 2026-12-10 ; disponibilités et créneaux bloqués à faire) | F11, F18 | — | à rédiger |
 | F22 | Messagerie liée à une demande | P2 | en cours (API et écrans R03, T13 : texte et photos, de l'acceptation à la clôture, puis lecture seule ; relecture toutes les 5 s en attendant Socket.IO ; antivirus des photos et accès administratif (F24) à faire) | F14 | F24 | `F22-messagerie.md` |
-| F23 | Avis et qualité de service | P2 | prévue | F16 | F26 | à rédiger |
+| F23 | Avis et qualité de service | P2 | en cours (avis du restaurateur : ponctualité et compétence sur 5, commentaire, sur R03 ; visibilité par le technicien et suivi de qualité à décider) | F16 | F26 | `F23-avis.md` |
 | F24 | Administration opérationnelle et litiges | P2 | prévue | F06, F16, F17 | — | à rédiger |
 | F25 | Gestion financière avancée (commissions, reversements, exports) | P2 | prévue | F17 | — | à rédiger |
 | F26 | Matching avancé | P3 | prévue | F14, F23 | — | à rédiger |

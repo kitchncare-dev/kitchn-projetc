@@ -10,7 +10,7 @@ import { TechnicianMessagesController } from './technician-messages.controller.j
 
 /**
  * Messagerie liée à une demande (F22) : conversation entre l'organisation cliente et celle du technicien affecté,
- * texte et photos, ouverte de l'acceptation à la clôture, jamais modifiée.
+ * texte et photos, ouverte dès l'acceptation et après la clôture, coordonnées refusées, jamais modifiée.
  */
 @Module({
   imports: [

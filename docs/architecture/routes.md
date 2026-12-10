@@ -289,13 +289,15 @@ Règles de mise à jour :
 | F21 | PUT | `/v1/me/working-hours` | Définir ses horaires habituels | connecté | TODO | TODO |
 | **F22 Messagerie** | | | | | | |
 | F22 | GET | `/v1/service-requests/{id}/messages` | Conversation de la demande (restaurateur) : ouverte ou en lecture seule, `allowed_actions`, 300 derniers messages | request.read | OK | Yes |
-| F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté : texte (2 000 caractères), photo, ou les deux ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté, aussi après la clôture : texte (2 000 caractères), photo, ou les deux ; coordonnées refusées (`422 message_contact_details`) ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/service-requests/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | request.read | OK | Yes |
-| F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), lisible après la clôture | assignment.read | OK | Yes |
-| F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), toujours ouverte après la clôture | assignment.read | OK | Yes |
+| F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur, aussi après la clôture ; coordonnées refusées (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | assignment.read | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages/read` | Conversation lue (messagerie ouverte à l'écran) : remet `unread_count` à zéro | request.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages/read` | Conversation lue par le technicien (messagerie ouverte à l'écran) | assignment.read | OK | Yes |
+| F23 | GET | `/v1/service-requests/{id}/review` | Avis sur l'intervention (null s'il n'est pas donné) et `allowed_actions` (`review`) | request.read | OK | Yes |
+| F23 | POST | `/v1/service-requests/{id}/review` | Noter l'intervention clôturée : ponctualité et compétence (1 à 5), commentaire facultatif ; une seule fois (409) | request.review | OK | Yes |
 | F22 | GET | `/v1/admin/service-requests/{id}/messages` | Accès administratif encadré (litige, motif, audité) | admin:dispute.manage | OK | TODO |
 | **F23 Avis et qualité de service** | | | | | | |
 | F23 | POST | `/v1/interventions/{id}/review` | Noter le technicien après intervention | review.create | TODO | TODO |

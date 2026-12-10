@@ -113,6 +113,8 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
 
 ## Équipements
 
+- **Avis** (F23, 2026-12-10) : demande clôturée avec un technicien → bloc « Notez l'intervention » sous l'en-tête : ponctualité et efficacité/compétence en étoiles (boutons radio, flèches au clavier), commentaire facultatif, « Envoyer mon avis » (confirmé en ligne, `POST /v1/service-requests/{id}/review`). Note manquante : message sous les étoiles. Une fois donné : « Votre avis » (étoiles, commentaire, prénom de l'auteur et date), sans modification possible. La messagerie reste ouverte après la clôture (F22).
+
 ### R10 `/equipements` : parc d'équipements (F08)
 - **Statut** : faite (`apps/web/app/(restaurateur)/equipements/`, actions `lib/customer/equipment-actions.ts`), permission `equipment.read` (sinon une phrase explique qu'il faut demander ce droit).
   - **Filtres** : bibliothèque (`?bibliotheque=`, boutons affichés s'il y en a plusieurs, préfixés de l'établissement s'il y en a plusieurs), « Afficher les archivés » (`?archives=1`, API `include_archived`), recherche à la saisie (300 ms, API `q`). 50 équipements par page, du plus récent au plus ancien.
