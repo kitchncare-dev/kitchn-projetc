@@ -3,6 +3,9 @@ name: ci
 on:
   pull_request:
     branches: [dev, main]
+  # Filet de sécurité : sur une PR, seuls les tests touchés tournent ; à chaque fusion dans dev, toute la suite.
+  push:
+    branches: [dev]
 
 permissions:
   contents: read
@@ -44,6 +47,8 @@ jobs:
 
           api=false
           web=false
+          # Fusion dans dev : tout est vérifié, quelles que soient les parties modifiées
+          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; fi
           if echo "$CHANGED" | grep -q '^apps/api/'; then api=true; fi
           if echo "$CHANGED" | grep -q '^apps/web/'; then web=true; fi
           if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; fi
@@ -90,7 +95,10 @@ jobs:
       DATABASE_URL: postgresql://app@localhost:5432/app?schema=app
 
     steps:
+      # Profondeur 2 : HEAD^1 (branche cible de la PR) sert de base à la sélection des tests touchés.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@v4
         with:
@@ -99,15 +107,33 @@ jobs:
           cache-dependency-path: apps/api/package-lock.json
 
       - run: npm ci
+      # Le lint reste complet : quelques secondes, et il voit les erreurs entre fichiers.
       - run: npm run lint
-      - run: npm run test
+
+      # Tests unitaires : sur une PR, seulement ceux qui importent (directement ou non) un fichier modifié ;
+      # Vitest relance tout si package.json ou sa configuration change. À la fusion dans dev : tous.
+      - name: Tests unitaires (touchés sur une PR, tous sur dev)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            npm run test:changed -- HEAD^1 --passWithNoTests
+          else
+            npm run test
+          fi
 
       # L'image postgis/postgis préinstalle PostGIS dans le schéma « public » : on l'en retire pour que la
       # migration F11 le crée dans le schéma « app », comme sur Cloud SQL (où rien n'est préinstallé).
       - name: Retirer le PostGIS préinstallé par l'image
         run: psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS postgis_tiger_geocoder, postgis_topology, fuzzystrmatch, postgis CASCADE;"
 
-      - run: npm run test:e2e
+      # Tests e2e : sur une PR, seulement les fichiers touchés (scripts/e2e-affected.mjs : modules modifiés et ceux
+      # qui en dépendent ; tout si le schéma, les migrations, src/core ou la CI changent). À la fusion dans dev : tous.
+      - name: Tests e2e (touchés sur une PR, tous sur dev)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            npm run test:e2e:affected -- --base HEAD^1
+          else
+            npm run test:e2e
+          fi
       - run: npm run build
 
       - name: Construire et tester l'image API

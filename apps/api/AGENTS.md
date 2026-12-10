@@ -29,3 +29,8 @@ npm --prefix apps/api run test:e2e
 npm --prefix apps/api run build
 ```
 `test:e2e` applique les migrations sur la base désignée par `DATABASE_URL` (base de test uniquement, par exemple `postgresql://app:test@localhost:5432/app?schema=app`). Sans `DATABASE_URL`, les tests de la base sont ignorés.
+
+Tests ciblés (gain de temps en local et en CI) :
+- `npm run test:changed -- <ref>` : tests unitaires qui importent un fichier modifié depuis `<ref>` (Vitest `--changed`).
+- `npm run test:e2e:affected -- --base <ref> [--dry-run]` : fichiers e2e des modules modifiés et de ceux qui en dépendent (`scripts/e2e-affected.mjs`) ; suite complète si `prisma/`, `src/core/`, la configuration ou la CI changent.
+- En CI, une PR ne lance que ces tests ciblés ; chaque fusion dans `dev` relance toute la suite. Un nouveau fichier `test/*.e2e-spec.ts` s'ajoute à la table `E2E_MODULES` du script (sinon il tourne à chaque PR).
