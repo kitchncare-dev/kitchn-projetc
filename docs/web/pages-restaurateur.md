@@ -89,7 +89,9 @@ Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix d
 | Modifier | `update` (brouillon) | formulaire de R02 ; `PATCH /v1/service-requests/{id}` | page rechargée |
 | Ajouter une photo | `add_attachment` | `POST /v1/service-requests/{id}/attachments` | vignette ajoutée |
 | Envoyer la demande | `submit` | `POST /v1/service-requests/{id}/submit` | bloc « recherche » |
-| Annuler la demande | `cancel` | confirmation avec motif facultatif ; `POST /v1/service-requests/{id}/cancel` | statut « annulée » |
+| Annuler la demande | `cancel` (et pas `delete`) | confirmation avec motif facultatif ; `POST /v1/service-requests/{id}/cancel` | statut « annulée » |
+| Relancer la recherche ({nouveaux frais}) | `relaunch` (`NO_TECHNICIAN`) | bloc « Aucun technicien disponible » ; frais du moment lus par `GET /v1/establishments/{id}/travel-fee-estimate` ; `POST /v1/service-requests/{id}/relaunch` (clé `Idempotency-Key`), en ligne seulement ; bouton en contour quand une hausse est aussi proposée | « Recherche relancée », écran de recherche |
+| Supprimer le brouillon / la demande | `delete` (`DRAFT`, `NO_TECHNICIAN`), remplace « Annuler » | confirmation en deux temps ; `DELETE /v1/service-requests/{id}` | « Demande supprimée », retour à `/demandes` |
 | Accepter la hausse | `accept_price_increase` | `POST /v1/service-requests/{id}/price-increase/accept` | nouveaux frais, recherche relancée |
 | Garder le prix actuel | `decline_price_increase` | `POST /v1/service-requests/{id}/price-increase/decline` | la recherche continue |
 | Réparer maintenant | devis : `accept` | confirmation montrant le total avec déplacement ; `POST /v1/quotes/{id}/accept` | devis accepté, le technicien poursuit |

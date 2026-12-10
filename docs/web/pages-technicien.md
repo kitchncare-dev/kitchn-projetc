@@ -75,8 +75,9 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 
 ### Interrupteur « En ligne / Hors ligne » (F14) — dans l'en-tête de toutes les pages de l'espace
 - **Données** : `GET /v1/me/technician-profile/online-status`.
-- Hors ligne, le technicien reçoit encore les propositions dans sa liste, sans notification (sauf urgences restées sans technicien).
-- **Statut** : fait (`components/technician/online-toggle.tsx`), affiché seulement si le technicien peut opérer. L'état affiché est celui renvoyé par l'API.
+- En ligne automatiquement pendant ses horaires ; le bouton met en pause jusqu'à la fin du créneau. Hors horaires, le bouton met en ligne pour 30 minutes, prolongées par l'activité dans l'application (2026-12-10).
+- Hors ligne, le technicien voit encore les propositions dans sa liste, sans notification, et doit passer en ligne pour en accepter une.
+- **Statut** : fait (`components/technician/online-toggle.tsx`), affiché seulement si le technicien peut opérer. L'état affiché est celui renvoyé par l'API, partagé avec T11 (`lib/technician/online-store.ts`) ; échéance affichée (« jusqu'à HH:MM », « pause jusqu'à HH:MM », à partir de `sm`, et dans le libellé accessible). Signal d'activité (`POST /v1/me/technician-profile/presence`) toutes les 5 minutes tant que la page est visible, au retour sur la page et à l'échéance.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
@@ -85,18 +86,19 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 ### T10 `/technicien/propositions` : propositions reçues (F14) — accueil de l'espace
 - **Données** : `GET /v1/me/offers?status=` (onglets par statut : en attente par défaut, acceptées, puis les autres).
 - **Statut** : faite (`apps/web/app/technicien/propositions/`). Onglets En attente, Acceptées, Déclinées, Prises par un autre, Expirées. Liste en cache (`GET /bff/technicien/propositions`, clé `technician-offers` ; lisible hors ligne, avec la date de la copie), relue toutes les 30 secondes sur l'onglet « En attente ». Rappel vers le profil quand le technicien ne reçoit pas de nouvelle proposition.
-- **Affiche** : urgence, équipement, **ville et code postal**, distance, frais de déplacement, date de la proposition, mention « tarif relevé » (`price_increased`). Jamais l'adresse exacte ni le nom de l'établissement avant acceptation.
+- **Affiche** : note « Vous êtes hors ligne… » quand le technicien est hors ligne (onglet « En attente ») ; urgence, équipement, **ville et code postal**, distance, **montant perçu** pour le déplacement (`technician_fee_cents`, commission déduite), date de la proposition, mention « tarif relevé » (`price_increased`). Jamais l'adresse exacte ni le nom de l'établissement avant acceptation.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
 | (clic sur une proposition) | toujours | lien | `/technicien/propositions/{id}` |
 
 ### T11 `/technicien/propositions/{id}` : détail d'une proposition (F14) — lien des notifications
-- **Données** : `GET /v1/offers/{id}` (avec `allowed_actions`) : description, équipement (type, marque, modèle, caractéristiques, problèmes connus), ville, distance, frais, date planifiée.
+- **Données** : `GET /v1/offers/{id}` (avec `allowed_actions`) : description, équipement (type, marque, modèle, caractéristiques, problèmes connus), ville, distance, montant perçu (« Vous percevez pour le déplacement »), date planifiée ; `GET /v1/me/technician-profile/online-status`.
 
 | Bouton | Affiché si (`allowed_actions`) | Action | Ensuite |
 |---|---|---|---|
-| Accepter la mission | `accept` | `POST /v1/offers/{id}/accept` | `/technicien/affectations/{id}` (voir la remarque) |
+| Accepter la mission | `accept`, technicien en ligne | `POST /v1/offers/{id}/accept` | `/technicien/affectations/{id}` (voir la remarque) |
+| Passer en ligne et accepter | `accept`, technicien hors ligne (note « il faut être en ligne pour l'accepter ») | `PUT …/online-status` puis `POST /v1/offers/{id}/accept` | idem |
 | Décliner | `decline` | `POST /v1/offers/{id}/decline` | retour à la liste |
 
 - **Statut** : faite (`apps/web/app/technicien/propositions/[id]/`). Accepter porte une clé `Idempotency-Key` (la même à chaque nouvel essai) ; décliner se confirme en deux temps.

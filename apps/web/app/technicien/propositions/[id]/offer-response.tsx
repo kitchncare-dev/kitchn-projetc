@@ -5,14 +5,31 @@ import { useRef, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
+import { withoutOk } from "@/components/technician/online-toggle";
 import { useIsOffline } from "@/lib/offline/connection";
+import type { OnlineStatus } from "@/lib/technician/coverage";
 import { acceptOffer, declineOffer } from "@/lib/technician/offer-actions";
+import { setOnlineStatus } from "@/lib/technician/online-actions";
+import { setOnlineSnapshot, useOnlineStatus } from "@/lib/technician/online-store";
 
 // T11 : réponse à une proposition. Confirmée en ligne (ADR 0013) : accepter engage les frais de déplacement et
 // prévient le client ; le premier technicien qui accepte obtient la demande. Décliner se confirme en deux temps.
+// Accepter suppose d'être en ligne (2026-12-10) : hors ligne, le bouton passe d'abord en ligne, puis accepte.
 
-export function OfferResponse({ offerId, canAccept, canDecline }: { offerId: string; canAccept: boolean; canDecline: boolean }) {
+export function OfferResponse({
+  offerId,
+  canAccept,
+  canDecline,
+  initialOnline,
+}: {
+  offerId: string;
+  canAccept: boolean;
+  canDecline: boolean;
+  initialOnline: OnlineStatus | null;
+}) {
   const router = useRouter();
+  const status = useOnlineStatus(initialOnline);
+  const available = status?.online ?? true;
   const offline = useIsOffline();
   const [pending, startTransition] = useTransition();
   const [confirmDecline, setConfirmDecline] = useState(false);
@@ -25,6 +42,14 @@ export function OfferResponse({ offerId, canAccept, canDecline }: { offerId: str
     key.current ??= crypto.randomUUID();
     const idempotencyKey = key.current;
     startTransition(async () => {
+      if (!available) {
+        const went = await setOnlineStatus(true);
+        if (!went.ok) {
+          setMessage(went.message);
+          return;
+        }
+        setOnlineSnapshot(withoutOk(went));
+      }
       const result = await acceptOffer(offerId, idempotencyKey);
       if (result.ok) {
         toast({ title: "Demande acceptée", description: "Le client est prévenu. Vous trouvez l'adresse dans la mission." });
@@ -66,6 +91,11 @@ export function OfferResponse({ offerId, canAccept, canDecline }: { offerId: str
           Hors ligne : la réponse à une proposition se fait avec du réseau.
         </p>
       ) : null}
+      {!available && canAccept ? (
+        <p className="text-sm text-muted-foreground">
+          Vous êtes hors ligne : vous voyez cette demande, mais il faut être en ligne pour l&apos;accepter.
+        </p>
+      ) : null}
       {message ? (
         <p role="alert" className="text-sm font-medium text-destructive">
           {message}
@@ -88,7 +118,7 @@ export function OfferResponse({ offerId, canAccept, canDecline }: { offerId: str
         <div className="flex flex-col gap-2 sm:flex-row">
           {canAccept ? (
             <Button size="touch" className="sm:min-w-48" isDisabled={pending || offline} onPress={accept} isPending={pending}>
-              {pending ? "Acceptation…" : "Accepter la demande"}
+              {pending ? "Acceptation…" : available ? "Accepter la demande" : "Passer en ligne et accepter"}
             </Button>
           ) : null}
           {canDecline ? (

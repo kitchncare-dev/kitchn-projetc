@@ -176,6 +176,7 @@ export class ServiceRequestsService {
     );
     const where: Prisma.ServiceRequestWhereInput = {
       organizationId: access.organization.id,
+      deletedAt: null,
       status: query.status,
       urgency: query.urgency,
       equipmentId: query.equipment_id,
@@ -509,6 +510,92 @@ export class ServiceRequestsService {
     return this.get(access, id);
   }
 
+  /**
+   * Relancer une demande sans technicien (2026-12-10) : nouvelle recherche depuis la zone A, frais recalculés au
+   * barème du moment, relance plus chère de nouveau possible. Le créateur est prévenu comme à l'envoi.
+   */
+  async relaunch(
+    access: OrganizationAccess,
+    id: string,
+    userId: string,
+  ): Promise<ServiceRequestDto> {
+    const current = await this.find(id);
+    const notRelaunchable = () =>
+      conflict(
+        'Seule une demande sans technicien peut être relancée',
+        'request_not_relaunchable',
+      );
+    if (current.status !== 'NO_TECHNICIAN') throw notRelaunchable();
+    const establishment = await this.activeEstablishment(
+      current.establishmentId,
+    );
+    checkSchedule(current.urgency, current.scheduledFor, new Date());
+    const fee = await this.pricing.quote(establishment, current.urgency);
+    const previous = current.travelFeeCents;
+    await this.prisma.client.$transaction(async (tx) => {
+      const { count } = await tx.serviceRequest.updateMany({
+        where: { id, status: 'NO_TECHNICIAN' },
+        data: {
+          status: 'SUBMITTED',
+          travelFeeCents: fee.travel_fee_cents,
+          currency: fee.currency,
+          pricingSnapshot: {
+            ...fee,
+            relaunch: { previous_fee_cents: previous, at: new Date() },
+          } as Prisma.InputJsonValue,
+          priceIncreaseStatus: null,
+          priceIncreasePercent: null,
+          priceIncreaseProposedAt: null,
+          priceIncreaseRespondedAt: null,
+          searchGeneration: { increment: 1 },
+        },
+      });
+      if (count !== 1) throw notRelaunchable();
+      await this.addHistory(tx, current, 'NO_TECHNICIAN', 'SUBMITTED', userId);
+    });
+    await this.emit(this.dispatchListeners, id);
+    return this.get(access, id);
+  }
+
+  /**
+   * Supprimer une demande (2026-12-10) : brouillon ou sans technicien. Elle est annulée et masquée des listes ;
+   * rien n'est effacé en base (historique conservé). L'équipement est libéré pour une nouvelle demande.
+   */
+  async remove(id: string, userId: string): Promise<void> {
+    const current = await this.find(id);
+    const notDeletable = () =>
+      conflict(
+        'Seul un brouillon ou une demande sans technicien peut être supprimé',
+        'request_not_deletable',
+      );
+    const deletable: ServiceRequestStatus[] = ['DRAFT', 'NO_TECHNICIAN'];
+    if (!deletable.includes(current.status)) throw notDeletable();
+    const now = new Date();
+    await this.prisma.client.$transaction(async (tx) => {
+      const { count } = await tx.serviceRequest.updateMany({
+        where: { id, status: { in: deletable } },
+        data: {
+          status: 'CANCELLED',
+          cancelledAt: now,
+          cancelledById: userId,
+          cancelReason: 'Demande supprimée',
+          deletedAt: now,
+          deletedById: userId,
+        },
+      });
+      if (count !== 1) throw notDeletable();
+      await this.addHistory(
+        tx,
+        current,
+        current.status,
+        'CANCELLED',
+        userId,
+        'Demande supprimée',
+      );
+    });
+    await this.emit(this.cancelListeners, id);
+  }
+
   // ------------------------------------------------------------------ hausse de prix (F14)
 
   /** Le restaurateur accepte la relance plus chère : nouveaux frais, recherche relancée en zone A. */
@@ -549,6 +636,8 @@ export class ServiceRequestsService {
           priceIncreaseRespondedAt: new Date(),
           travelFeeCents: fee,
           pricingSnapshot: snapshot as Prisma.InputJsonValue,
+          // Nouvelle recherche au nouveau prix, depuis la zone A
+          searchGeneration: { increment: 1 },
         },
       });
       if (count !== 1) throw NO_PRICE_INCREASE();
@@ -739,7 +828,8 @@ export class ServiceRequestsService {
       where: { id },
       include: DETAIL_INCLUDE,
     });
-    if (!request) throw OUT_OF_SCOPE('service_request');
+    // Demande supprimée : introuvable pour le restaurateur (anciennes notifications comprises)
+    if (!request || request.deletedAt) throw OUT_OF_SCOPE('service_request');
     return request;
   }
 

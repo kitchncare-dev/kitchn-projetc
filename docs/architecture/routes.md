@@ -191,6 +191,8 @@ Règles de mise à jour :
 | F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`, pièces jointes, copies figées ; `assignment` : affectation en cours ou terminée) | request.read | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (brouillon, envoyée ou sans technicien ; après affectation : R01, R05) | request.cancel | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/relaunch` | Relancer une demande sans technicien (frais recalculés, nouvelle recherche) | request.create | OK | Yes |
+| F13 | DELETE | `/v1/service-requests/{id}` | Supprimer un brouillon ou une demande sans technicien (suppression logique) | request.cancel | OK | Yes |
 | **F14 Matching, diffusion et choix du technicien** | | | | | | |
 | F14 | — | file `dispatch` (worker, chaque minute) | Avancer les vagues de diffusion, expirer les propositions (pas de route : tâche BullMQ, ADR 0011) | worker | OK | Yes |
 | F14 | GET | `/v1/me/offers?status=` | Ses propositions (en attente par défaut), en ligne ou hors ligne | connecté | OK | Yes |
@@ -199,9 +201,10 @@ Règles de mise à jour :
 | F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/accept` | Accepter la relance plus chère (urgence sans technicien) : recherche relancée en zone A | request.create | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/decline` | Refuser la relance plus chère | request.create | OK | Yes |
-| F14 | GET | `/v1/me/technician-profile/online-status` | Statut en ligne / hors ligne du technicien | connecté | OK | Yes |
-| F14 | PUT | `/v1/me/technician-profile/online-status` | Passer en ligne / hors ligne (hors ligne : propositions sans notification, sauf urgence sans technicien) | connecté | OK | Yes |
-| F14 | GET | `/v1/admin/dispatch-settings` | Paramètres de diffusion en vigueur (zones, durées des vagues, hausse de relance) | admin:dispatch.manage | OK | Yes |
+| F14 | GET | `/v1/me/technician-profile/online-status` | Statut en ligne / hors ligne du technicien (source horaires ou bouton, échéance, pause) | connecté | OK | Yes |
+| F14 | PUT | `/v1/me/technician-profile/online-status` | Passer en ligne (hors horaires : 30 min) / hors ligne (pendant un créneau : pause jusqu'à sa fin) ; hors ligne : propositions visibles sans notification, acceptation impossible | connecté | OK | Yes |
+| F14 | POST | `/v1/me/technician-profile/presence` | Signal d'activité : prolonge de 30 min une fenêtre en ligne encore ouverte | connecté | OK | Yes |
+| F14 | GET | `/v1/admin/dispatch-settings` | Paramètres de diffusion en vigueur (zones, durées des vagues, hausse de relance, commission sur le déplacement) | admin:dispatch.manage | OK | Yes |
 | F14 | PUT | `/v1/admin/dispatch-settings` | Nouveaux paramètres (nouvelle version, audité) | admin:dispatch.manage | OK | Yes |
 | F14 | GET | `/v1/me/assignments` | Ses affectations en cours (demande complète, départ, arrivée) | connecté | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}` | Détail d'une affectation : adresse, contact, équipement, pièces jointes, arrivée | assignment.read | OK | Yes |

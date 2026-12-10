@@ -684,6 +684,8 @@ function toAssignmentDto(
         access_instructions: field('access_instructions'),
       },
       travel_fee_cents: request.travelFeeCents,
+      technician_fee_cents:
+        assignment.technicianFeeCents ?? request.travelFeeCents,
       currency: request.currency ?? 'EUR',
       attachments: request.attachments.map(toAttachmentDto),
     },

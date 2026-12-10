@@ -48,9 +48,28 @@ export interface CandidateCriteria {
   departmentCode: string | null;
   equipmentTypeId?: string | null;
   categoryId?: string | null;
-  /** Moment de l'intervention : horaires habituels et absences pris en compte ; null = sans contrainte d'horaire */
+  /** Moment de l'intervention : absences prises en compte ; null = sans contrainte de date */
   at?: Date | null;
+  /** Vérifier aussi les horaires habituels à `at` (demande planifiée) ; sinon, hors horaires = candidat quand même */
+  checkHours?: boolean;
 }
+
+/** Présence d'un technicien à un instant (F14, 2026-12-10). */
+export interface TechnicianPresence {
+  online: boolean;
+  source: 'HOURS' | 'BUTTON' | null;
+  until: Date | null;
+  /** Fin de la plage horaire en cours (dans ses horaires), sinon null */
+  slotEnd: Date | null;
+}
+
+/** Hors horaires, un passage en ligne dure 30 min, prolongées par l'activité dans l'application. */
+export const ONLINE_EXTENSION_MINUTES = 30;
+
+const addMinutes = (date: Date, minutes: number) =>
+  new Date(date.getTime() + minutes * 60_000);
+
+type OnlineListener = (technicianProfileId: string) => Promise<void> | void;
 
 type ServiceAreaRow = {
   address_line1: string;
@@ -98,6 +117,7 @@ function weeklyHoursOf(value: unknown): WeeklySlot[] {
 @Injectable()
 export class TechnicianCoverageService {
   private readonly logger = new Logger(TechnicianCoverageService.name);
+  private readonly onlineListeners: OnlineListener[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -382,7 +402,8 @@ export class TechnicianCoverageService {
         ${criteria.departmentCode ?? null}::text,
         ${criteria.equipmentTypeId ?? null}::uuid,
         ${criteria.categoryId ?? null}::uuid,
-        ${criteria.at ?? null}::timestamptz
+        ${criteria.at ?? null}::timestamptz,
+        ${criteria.checkHours ?? false}::boolean
       )`;
     return rows.map((row) => ({
       technicianProfileId: row.technician_profile_id,
@@ -402,26 +423,139 @@ export class TechnicianCoverageService {
     );
   }
 
-  /** En ligne / hors ligne (F14) : seulement pour qui a un dossier ; modifiable même avant validation. */
-  async setOnline(userId: string, online: boolean): Promise<OnlineStatusDto> {
+  /** Abonnement au passage en ligne d'un technicien (la diffusion le notifie aussitôt des demandes en cours). */
+  onWentOnline(listener: OnlineListener): void {
+    this.onlineListeners.push(listener);
+  }
+
+  /**
+   * Présence de techniciens à un instant (fonction SQL app.technician_presence, SECURITY DEFINER) : en ligne
+   * pendant leurs horaires déclarés (sauf pause), ou hors horaires jusqu'à `online_until`.
+   */
+  async presence(
+    technicianProfileIds: string[],
+    at: Date = new Date(),
+  ): Promise<Map<string, TechnicianPresence>> {
+    if (!technicianProfileIds.length) return new Map();
+    const rows = await this.prisma.client.$queryRaw<
+      {
+        technician_profile_id: string;
+        online: boolean;
+        source: 'HOURS' | 'BUTTON' | null;
+        until: Date | null;
+        slot_end: Date | null;
+      }[]
+    >`SELECT technician_profile_id, online, source, until, slot_end
+      FROM app.technician_presence(${technicianProfileIds}::uuid[], ${at}::timestamptz)`;
+    return new Map(
+      rows.map((row) => [
+        row.technician_profile_id,
+        {
+          online: row.online,
+          source: row.source,
+          until: row.until,
+          slotEnd: row.slot_end,
+        },
+      ]),
+    );
+  }
+
+  /**
+   * Bouton en ligne / hors ligne (F14, 2026-12-10) : seulement pour qui a un dossier.
+   * - En ligne : pendant ses horaires, lève la pause ; en dehors, en ligne pour 30 min.
+   * - Hors ligne : pendant ses horaires, pause jusqu'à la fin de la plage en cours ; en dehors, fin immédiate.
+   */
+  async setOnline(
+    userId: string,
+    online: boolean,
+    now: Date = new Date(),
+  ): Promise<OnlineStatusDto> {
     const profile = await this.requireOwn(userId);
-    const updated = await this.prisma.client.technicianProfile.update({
-      where: { id: profile.id },
-      data: { isOnline: online, onlineChangedAt: new Date() },
-      select: { isOnline: true, onlineChangedAt: true },
+    const before = await this.presenceOf(profile.id, now);
+    if (online) {
+      // Pendant ses horaires : la pause est levée ; sinon (hors horaires, absence) : en ligne pour 30 min
+      await this.prisma.client.technicianProfile.update({
+        where: { id: profile.id },
+        data: { isOnline: true, onlineChangedAt: now, offlineUntil: null },
+      });
+      if (!(await this.presenceOf(profile.id, now)).online)
+        await this.prisma.client.technicianProfile.update({
+          where: { id: profile.id },
+          data: { onlineUntil: addMinutes(now, ONLINE_EXTENSION_MINUTES) },
+        });
+    } else {
+      await this.prisma.client.technicianProfile.update({
+        where: { id: profile.id },
+        data: {
+          isOnline: false,
+          onlineChangedAt: now,
+          onlineUntil: null,
+          offlineUntil: before.slotEnd,
+        },
+      });
+    }
+    const after = await this.getOnline(userId, now);
+    if (after.online && !before.online) await this.wentOnline(profile.id);
+    return after;
+  }
+
+  /**
+   * Activité dans l'application (toutes les quelques minutes, page visible) : un passage en ligne hors horaires
+   * encore valable repart pour 30 min. Un délai déjà écoulé n'est jamais rétabli (évite les oublis la nuit).
+   */
+  async heartbeat(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<OnlineStatusDto> {
+    const profile = await this.requireOwn(userId);
+    await this.prisma.client.technicianProfile.updateMany({
+      where: { id: profile.id, onlineUntil: { gt: now } },
+      data: { onlineUntil: addMinutes(now, ONLINE_EXTENSION_MINUTES) },
     });
+    return this.getOnline(userId, now);
+  }
+
+  async getOnline(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<OnlineStatusDto> {
+    const profile = await this.requireOwn(userId);
+    const presence = await this.presenceOf(profile.id, now);
+    const paused =
+      !presence.online &&
+      presence.slotEnd !== null &&
+      profile.offlineUntil !== null &&
+      profile.offlineUntil > now;
     return {
-      online: updated.isOnline,
-      changed_at: updated.onlineChangedAt?.toISOString() ?? null,
+      online: presence.online,
+      source: presence.source,
+      until: presence.until?.toISOString() ?? null,
+      paused_until: paused ? profile.offlineUntil!.toISOString() : null,
+      changed_at: profile.onlineChangedAt?.toISOString() ?? null,
     };
   }
 
-  async getOnline(userId: string): Promise<OnlineStatusDto> {
-    const profile = await this.requireOwn(userId);
-    return {
-      online: profile.isOnline,
-      changed_at: profile.onlineChangedAt?.toISOString() ?? null,
-    };
+  private async presenceOf(
+    technicianProfileId: string,
+    now: Date,
+  ): Promise<TechnicianPresence> {
+    return (
+      (await this.presence([technicianProfileId], now)).get(
+        technicianProfileId,
+      ) ?? { online: false, source: null, until: null, slotEnd: null }
+    );
+  }
+
+  private async wentOnline(technicianProfileId: string): Promise<void> {
+    for (const listener of this.onlineListeners) {
+      try {
+        await listener(technicianProfileId);
+      } catch (error) {
+        this.logger.error(
+          `Passage en ligne de ${technicianProfileId} : ${(error as Error).message}`,
+        );
+      }
+    }
   }
 
   private async requireOwn(userId: string): Promise<ProfileRow> {

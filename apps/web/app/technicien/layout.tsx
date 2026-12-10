@@ -61,7 +61,7 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
         ownerId={session.me.id}
         unreadCount={unread}
         nav={<SpaceNav space="technician" placement="top" />}
-        actions={canOperate && online ? <OnlineToggle initial={online.online} /> : null}
+        actions={canOperate && online ? <OnlineToggle initial={online} /> : null}
         canSwitchSpace={session.organizations.length > 1}
         accountHref="/technicien/profil"
         notificationsHref="/technicien/notifications"

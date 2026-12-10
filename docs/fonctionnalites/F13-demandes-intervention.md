@@ -28,8 +28,10 @@ Un membre d'une organisation cliente signale une panne ou demande une interventi
 - **Envoi** (`submit`) : l'établissement, l'équipement et la date sont vérifiés à nouveau ; la demande passe à `SUBMITTED` et est **figée** :
   - `equipment_snapshot` : fiche de l'équipement à cet instant (type, marque, modèle, numéro de série, classe thermique, emplacement, caractéristiques…) ;
   - `establishment_snapshot` : nom, adresse, contact, consignes d'accès.
-  Ensuite, plus de modification, de pièce jointe ni de nouvel envoi : `request_not_editable` (409). L'envoi lance la diffusion aux techniciens (F14, `F14-diffusion-matching.md`) ; sans aucun technicien compatible, la demande passe aussitôt à `NO_TECHNICIAN`. Le créateur reçoit la notification `service_request.submitted` (avec e-mail).
+  Ensuite, plus de modification, de pièce jointe ni de nouvel envoi : `request_not_editable` (409). L'envoi lance la diffusion aux techniciens (F14, `F14-diffusion-matching.md`) ; sans aucun technicien compatible, la recherche suit quand même ses vagues (au moins 10 minutes chacune, d'autres techniciens pouvant passer en ligne) avant de passer à `NO_TECHNICIAN` (2026-12-10). Le créateur reçoit la notification `service_request.submitted` (avec e-mail).
 - **Annulation** (`request.cancel`) : d'un brouillon, d'une demande envoyée ou restée sans technicien (`NO_TECHNICIAN`, F14) ; pas après l'affectation d'un technicien (`ASSIGNED`, puis `IN_PROGRESS` une fois son arrivée confirmée, F14 ; règles à définir avec R01 et R05), motif facultatif (1 000 caractères). Sinon `request_not_cancellable` (409). Si un autre membre annule, le créateur reçoit `service_request.cancelled` (avec e-mail).
+- **Relance** (`POST /v1/service-requests/{id}/relaunch`, `request.create`, 2026-12-10) : d'une demande `NO_TECHNICIAN` seulement (sinon `request_not_relaunchable`, 409). Les frais sont **recalculés au barème du moment** (`travel_fee_cents`, `pricing_snapshot`), la hausse proposée est remise à zéro, la demande repasse à `SUBMITTED` (historique) et une nouvelle recherche démarre depuis la zone A (nouvelle génération, F14). Idempotente (`Idempotency-Key`).
+- **Suppression** (`DELETE /v1/service-requests/{id}`, `request.cancel`, 204, 2026-12-10) : d'un brouillon ou d'une demande `NO_TECHNICIAN` (sinon `request_not_deletable`, 409). Suppression **logique** : `deleted_at`, `deleted_by`, statut `CANCELLED` (motif « Demande supprimée », historique). La demande disparaît de la liste, son détail répond 404 et l'équipement est libéré pour une nouvelle demande. Personne n'est prévenu.
 - **Frais de déplacement (B)** :
   - Zone tirée du code postal de l'établissement ; hors de ces départements (ou hors de France) : `zone_not_served` (422), dès la création du brouillon, à l'estimation et à l'envoi.
   - Estimation avant création : `GET /v1/establishments/{id}/travel-fee-estimate?urgency=…` (même calcul).
@@ -37,7 +39,7 @@ Un membre d'une organisation cliente signale une panne ou demande une interventi
   - Barème (`GET` / `PUT /v1/admin/travel-fees`, `admin:pricing.manage`) : base, minimum, maximum en centimes (1 à 100 000, minimum ≤ maximum, sinon `invalid_fee_bounds`), coefficients en % (50 à 300). Chaque modification crée une **nouvelle version** (les anciennes sont conservées) et est auditée (`travel_fee_settings.updated`). Les départements des zones sont fixés dans le code (`pricing/travel-fee.ts`).
   - Qui paie et quand (déplacement dû si le devis est refusé, R01 ; aucun technicien, R02 ; paiement, R05) : F14, F15, F17.
 - **Historique des statuts** : chaque transition (création, envoi, annulation) est notée avec son auteur et son motif ; ajout seul.
-- **Lecture** : liste (`request.read`) limitée aux établissements accessibles (`establishment.access_all` ou établissements attribués), filtres `status`, `urgency`, `establishment_id`, `equipment_id`, `created_from` (inclus), `created_to` (exclu), plus récentes d'abord ; détail avec `allowed_actions` (`update`, `add_attachment`, `submit`, `cancel`), vide dans une organisation suspendue.
+- **Lecture** : liste (`request.read`) limitée aux établissements accessibles (`establishment.access_all` ou établissements attribués), filtres `status`, `urgency`, `establishment_id`, `equipment_id`, `created_from` (inclus), `created_to` (exclu), plus récentes d'abord ; demandes supprimées exclues ; détail avec `allowed_actions` (`update`, `add_attachment`, `submit`, `cancel`, `relaunch` pour `NO_TECHNICIAN` avec `request.create`, `delete` pour `DRAFT` et `NO_TECHNICIAN` avec `request.cancel`), vide dans une organisation suspendue.
 - **Isolation** : une demande d'une autre organisation ou d'un établissement non accessible est introuvable (`service_request_not_found`, 404), dans l'API et en base (RLS).
 
 ## Données concernées
@@ -55,20 +57,22 @@ Tables `service_requests`, `service_request_attachments`, `service_request_statu
 | POST | `/v1/service-requests/{id}/attachments/{attachmentId}/remove` | `request.create` | faite |
 | POST | `/v1/service-requests/{id}/submit` | `request.create` | faite |
 | POST | `/v1/service-requests/{id}/cancel` | `request.cancel` | faite |
+| POST | `/v1/service-requests/{id}/relaunch` | `request.create` | faite (2026-12-10) |
+| DELETE | `/v1/service-requests/{id}` | `request.cancel` | faite (2026-12-10) |
 | GET | `/v1/service-requests/{id}/status-history` | `request.read` | faite |
 | GET | `/v1/establishments/{id}/travel-fee-estimate` | `request.create` | faite |
 | GET | `/v1/admin/travel-fees` | `admin:pricing.manage` | faite |
 | PUT | `/v1/admin/travel-fees` | `admin:pricing.manage` | faite |
 
-Idempotence : en-tête facultatif `Idempotency-Key` sur la création du brouillon, ajout d'une pièce jointe (l'empreinte couvre le fichier) et envoi de la demande ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
+Idempotence : en-tête facultatif `Idempotency-Key` sur la création du brouillon, ajout d'une pièce jointe (l'empreinte couvre le fichier) envoi et relance de la demande ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
 
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
 | Nouvelle demande (établissement, équipement, urgence, date, description, photos) | `/demandes/nouvelle` (R02, `../web/pages-restaurateur.md`) | faite |
 | Barème des frais de déplacement (back-office) | `/admin/tarifs` (A40, `../web/pages-admin.md`) | faite (2026-12-08) |
-| Liste des demandes (filtres) | `/demandes` (R01) | faite |
-| Détail d'une demande (historique, annulation) | `/demandes/{id}` (R03 ; lien des notifications) | faite (2026-12-07) |
+| Liste des demandes (filtres ; brouillons en lignes compactes, supprimables sur place) | `/demandes` (R01) | faite ; suppression des brouillons le 2026-12-10 |
+| Détail d'une demande (historique, annulation, relance et suppression) | `/demandes/{id}` (R03 ; lien des notifications) | faite (2026-12-07) ; relance et suppression le 2026-12-10 |
 
 ## Critères d'acceptation
 - [x] Brouillon sur un équipement de l'établissement ; équipement d'un autre établissement, archivé ou d'une autre organisation refusé.
@@ -78,7 +82,8 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la création du brouillo
 - [x] Annulation d'un brouillon ou d'une demande envoyée, historique des statuts, notifications.
 - [x] Membre limité à un établissement ; isolation des organisations vérifiée par l'API et en base avec le rôle de l'API.
 - [x] F13 B : frais estimés, figés à l'envoi, barème versionné et audité, zone non desservie refusée.
-- [ ] Écrans.
+- [x] Relance d'une demande sans technicien (frais recalculés) ; suppression d'un brouillon ou d'une demande sans technicien (e2e `dispatch.e2e-spec.ts`).
+- [x] Écrans.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **F14 à F17** (R01, R05 tranchées le 2026-12-04) : les frais figés (`travel_fee_cents`) deviennent dus quand le technicien valide son arrivée géolocalisée, quel que soit le devis ; intégrés au total si le devis est accepté, payés seuls s'il est refusé. Aucun frais avant l'arrivée (proposition R02).

@@ -106,8 +106,16 @@ export class AssignedRequestDto {
     description: 'Adresse, contact et consignes d’accès',
   })
   place!: AssignedPlaceDto;
-  @ApiProperty({ nullable: true, type: Number, example: 4200 })
+  @ApiProperty({ nullable: true, type: Number, example: 4200, description: 'Frais de déplacement payés par le client' })
   travel_fee_cents!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    example: 4200,
+    description:
+      'Ce que perçoit le technicien pour le déplacement (frais moins la commission de la plateforme)',
+  })
+  technician_fee_cents!: number | null;
   @ApiProperty({ example: 'EUR' }) currency!: string;
   @ApiProperty({ type: [ServiceRequestAttachmentDto] })
   attachments!: ServiceRequestAttachmentDto[];

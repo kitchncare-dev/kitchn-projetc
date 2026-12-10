@@ -136,7 +136,7 @@ function OfferRow({ offer }: { offer: Offer }) {
           <div className="flex items-baseline justify-between gap-3">
             <CardTitle>{equipmentName(offer.equipment)}</CardTitle>
             <span className="shrink-0 font-heading text-lg font-semibold tabular-nums">
-              {formatCents(offer.travel_fee_cents, offer.currency)}
+              {formatCents(offer.technician_fee_cents ?? offer.travel_fee_cents, offer.currency)}
             </span>
           </div>
           <CardMeta>

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -230,6 +231,38 @@ export class ServiceRequestsController {
     @Body() body: CancelServiceRequestDto,
   ): Promise<ServiceRequestDto> {
     return this.requests.cancel(access, id, body, auth.userId);
+  }
+
+  @Post('service-requests/:id/relaunch')
+  @Idempotent()
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(REQUEST_CREATE, 'service_request')
+  @ApiOperation({
+    summary:
+      'Relancer une demande sans technicien : nouvelle recherche depuis la zone A, frais recalculés au barème du moment',
+  })
+  @ApiOkResponse({ type: ServiceRequestDto })
+  relaunch(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<ServiceRequestDto> {
+    return this.requests.relaunch(access, id, auth.userId);
+  }
+
+  @Delete('service-requests/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireOrganizationPermission(REQUEST_CANCEL, 'service_request')
+  @ApiOperation({
+    summary:
+      'Supprimer un brouillon ou une demande sans technicien : annulée et retirée des listes (historique conservé)',
+  })
+  @ApiNoContentResponse()
+  remove(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<void> {
+    return this.requests.remove(id, auth.userId);
   }
 
   @Post('service-requests/:id/price-increase/accept')

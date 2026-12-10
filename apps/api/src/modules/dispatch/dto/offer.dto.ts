@@ -60,9 +60,23 @@ export class OfferDto {
   })
   place!: OfferPlaceDto;
   @ApiProperty({ nullable: true, type: Number }) distance_km!: number | null;
-  @ApiProperty({ example: 4200 }) travel_fee_cents!: number;
+  @ApiProperty({
+    example: 4200,
+    description: 'Frais de déplacement payés par le client',
+  })
+  travel_fee_cents!: number;
+  @ApiProperty({
+    example: 4200,
+    description:
+      'Ce que perçoit le technicien pour le déplacement (frais moins la commission de la plateforme)',
+  })
+  technician_fee_cents!: number;
   @ApiProperty({ example: 'EUR' }) currency!: string;
-  @ApiProperty({ enum: ['A', 'B', 'C'] }) zone!: string;
+  @ApiProperty({
+    enum: ['A', 'B', 'C'],
+    description: 'Zone du technicien : il est notifié quand la vague l’atteint',
+  })
+  zone!: string;
   @ApiProperty() price_increased!: boolean;
   @ApiProperty({ format: 'date-time' }) offered_at!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })

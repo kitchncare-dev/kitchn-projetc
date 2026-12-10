@@ -44,6 +44,16 @@ export type Coverage = {
   allowed_actions: string[];
 };
 
-export type OnlineStatus = { online: boolean; changed_at: string | null };
+/**
+ * Statut en ligne (F14, 2026-12-10) : en ligne pendant ses horaires déclarés (`HOURS`, sauf pause), ou hors
+ * horaires pendant 30 min après le bouton (`BUTTON`), prolongées par l'activité dans l'application.
+ */
+export type OnlineStatus = {
+  online: boolean;
+  source: "HOURS" | "BUTTON" | null;
+  until: string | null;
+  paused_until: string | null;
+  changed_at: string | null;
+};
 
 export const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] as const;

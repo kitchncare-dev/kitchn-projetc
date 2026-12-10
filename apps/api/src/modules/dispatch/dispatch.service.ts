@@ -3,6 +3,7 @@ import { asDispatchSystem } from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import type { Tx } from '../../core/database/transaction.js';
 import type {
+  DispatchRound,
   DispatchRoundOutcome,
   DispatchSetting,
   DispatchZone,
@@ -21,6 +22,7 @@ import {
   nextZone,
   shouldNotify,
   shouldProposeIncrease,
+  technicianFee,
   waveEnd,
   zoneForDistance,
 } from './dispatch-plan.js';
@@ -36,6 +38,7 @@ const REQUEST_SELECT = {
   travelFeeCents: true,
   currency: true,
   priceIncreaseStatus: true,
+  searchGeneration: true,
   equipmentSnapshot: true,
   establishmentSnapshot: true,
   createdBy: { select: { id: true, email: true, firstName: true } },
@@ -50,6 +53,7 @@ type DispatchRequest = {
   travelFeeCents: number | null;
   currency: string | null;
   priceIncreaseStatus: string | null;
+  searchGeneration: number;
   equipmentSnapshot: unknown;
   establishmentSnapshot: unknown;
   createdBy: NotificationRecipient;
@@ -98,11 +102,15 @@ export function placeOf(snapshot: unknown) {
 }
 
 /**
- * Diffusion des demandes envoyées (F14) : vagues successives par zone de distance (A, B, C), propositions aux
- * techniciens compatibles, relance plus chère proposée pour une urgence sans technicien, fin de recherche.
- * Fonctionne dans le contexte système « dispatch » (ADR 0011). Idempotent : appelé à l'envoi, après une relance
- * acceptée, et chaque minute par le worker (sweep) ; une demande est verrouillée pendant son avancement.
- * Seul module qui écrit dans dispatch_rounds, technician_offers et assignments.
+ * Diffusion des demandes envoyées (F14, refondue le 2026-12-10).
+ * - Tous les techniciens compatibles (compétence, zone couverte, hors absence) reçoivent la proposition dès l'envoi,
+ *   et ceux qui le deviennent ensuite à chaque passage : ils la voient dans leur liste et peuvent l'accepter.
+ * - Les vagues (A, puis B, puis C, au moins 10 min chacune, même vides) décident qui est notifié : les techniciens
+ *   en ligne de la zone atteinte. Un technicien qui passe en ligne est notifié aussitôt des demandes de sa zone.
+ * - Après la vague C sans preneur : « aucun technicien » ; le restaurateur peut relancer (nouvelle recherche).
+ * Fonctionne dans le contexte système « dispatch » (ADR 0011). Idempotent : appelé à l'envoi, après une relance,
+ * au passage en ligne d'un technicien et chaque minute par le worker (sweep) ; une demande est verrouillée
+ * pendant son avancement. Seul module qui écrit dans dispatch_rounds, technician_offers et assignments.
  */
 @Injectable()
 export class DispatchService implements OnModuleInit {
@@ -119,55 +127,68 @@ export class DispatchService implements OnModuleInit {
   onModuleInit(): void {
     this.requests.onDispatchNeeded((id) => this.advance(id));
     this.requests.onCancelled((id) => this.stop(id));
+    this.coverage.onWentOnline((profileId) => this.technicianOnline(profileId));
   }
 
-  /** Tâche périodique : demandes sans vague ouverte, ou dont la vague est terminée. */
+  /** Tâche périodique : toutes les demandes en recherche (nouveaux candidats, notifications, fin de vague). */
   async sweep(now: Date = new Date()): Promise<number> {
-    const due = await asDispatchSystem(
-      async () =>
-        await this.prisma.client.serviceRequest.findMany({
-          where: {
-            status: 'SUBMITTED',
-            OR: [
-              { dispatchRounds: { none: { closedAt: null } } },
-              {
-                dispatchRounds: {
-                  some: { closedAt: null, endsAt: { lte: now } },
-                },
-              },
-            ],
-          },
-          select: { id: true },
-          orderBy: { submittedAt: 'asc' },
-          take: 200,
-        }),
-    );
-    for (const { id } of due) {
-      try {
-        await this.advance(id, now);
-      } catch (error) {
-        this.logger.error(
-          `Diffusion de ${id} en échec : ${(error as Error).message}`,
-        );
+    let cursor: string | undefined;
+    let count = 0;
+    for (;;) {
+      const batch = await asDispatchSystem(
+        async () =>
+          await this.prisma.client.serviceRequest.findMany({
+            where: { status: 'SUBMITTED' },
+            select: { id: true },
+            orderBy: { id: 'asc' },
+            take: 200,
+            ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          }),
+      );
+      for (const { id } of batch) {
+        try {
+          await this.advance(id, now);
+        } catch (error) {
+          this.logger.error(
+            `Diffusion de ${id} en échec : ${(error as Error).message}`,
+          );
+        }
       }
+      count += batch.length;
+      if (batch.length < 200) return count;
+      cursor = batch.at(-1)!.id;
     }
-    return due.length;
   }
 
-  /** Fait avancer la recherche d'une demande jusqu'à une vague qui attend des réponses (ou la fin). */
+  /** Fait avancer la recherche d'une demande : vague en cours, nouveaux candidats, notifications, fin. */
   async advance(id: string, now: Date = new Date()): Promise<void> {
     const notices: Notice[] = [];
     await asDispatchSystem(async () => {
       const settings = await this.settings.current();
-      // Une vague sans technicien se termine aussitôt : au plus 6 vagues (A, B, C, puis A, B, C plus chères)
-      for (let step = 0; step < 8; step++) {
-        const waiting = await this.prisma.client.$transaction(
-          async (tx) => await this.step(tx, id, settings, now, notices),
-        );
-        if (waiting) break;
-      }
+      await this.prisma.client.$transaction(
+        async (tx) => await this.step(tx, id, settings, now, notices),
+      );
     });
     await this.send(notices);
+  }
+
+  /** Un technicien passe en ligne : il est notifié tout de suite des demandes en cours qui ont atteint sa zone. */
+  async technicianOnline(technicianProfileId: string): Promise<void> {
+    const requests = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.technicianOffer.findMany({
+          where: {
+            technicianProfileId,
+            status: 'PENDING',
+            notified: false,
+            serviceRequest: { status: 'SUBMITTED' },
+          },
+          select: { serviceRequestId: true },
+          distinct: ['serviceRequestId'],
+        }),
+    );
+    for (const { serviceRequestId } of requests)
+      await this.advance(serviceRequestId);
   }
 
   /** Annulation de la demande : vague fermée, propositions retirées. */
@@ -187,96 +208,71 @@ export class DispatchService implements OnModuleInit {
 
   // ------------------------------------------------------------------ interne
 
-  /** Une étape ; true : on attend (vague ouverte avec des propositions, ou recherche terminée). */
   private async step(
     tx: Tx,
     id: string,
     settings: DispatchSetting,
     now: Date,
     notices: Notice[],
-  ): Promise<boolean> {
-    // Verrou de la demande : un seul avancement à la fois (worker, envoi, relance)
+  ): Promise<void> {
+    // Verrou de la demande : un seul avancement à la fois (worker, envoi, relance, passage en ligne)
     await tx.$queryRaw`SELECT id FROM app.service_requests WHERE id = ${id}::uuid FOR UPDATE`;
     const request = (await tx.serviceRequest.findUnique({
       where: { id },
       select: REQUEST_SELECT,
     })) as DispatchRequest | null;
-    if (!request || request.status !== 'SUBMITTED') return true;
+    if (!request || request.status !== 'SUBMITTED') return;
 
     const rounds = await tx.dispatchRound.findMany({
       where: { serviceRequestId: id },
       orderBy: { number: 'asc' },
     });
+    const generation = request.searchGeneration;
     const open = rounds.find((round) => round.closedAt === null);
     const last = rounds.at(-1);
-    const increased = request.priceIncreaseStatus === 'ACCEPTED';
+    const number = (last?.number ?? 0) + 1;
 
-    let zone: DispatchZone | null;
-    if (increased && !rounds.some((round) => round.priceIncreased)) {
-      // Relance plus chère acceptée : on repart de la zone A, les anciennes propositions sont retirées
+    if (last && last.generation !== generation) {
+      // Nouvelle recherche (relance, ou hausse acceptée) : on repart de la zone A, anciennes propositions retirées
       await this.closeOpenRound(tx, id, 'SUPERSEDED', now);
       await tx.technicianOffer.updateMany({
         where: { serviceRequestId: id, status: 'PENDING' },
         data: { status: 'WITHDRAWN' },
       });
-      zone = 'A';
-    } else if (open) {
-      if (open.endsAt > now) return true;
+      const round = await this.openRound(tx, request, settings, 'A', number, now, notices);
+      await this.refresh(tx, request, round, settings, now, notices);
+      return;
+    }
+
+    if (open && open.endsAt > now) {
+      await this.refresh(tx, request, open, settings, now, notices);
+      return;
+    }
+    let zone: DispatchZone | null = 'A';
+    if (open) {
       await this.closeOpenRound(tx, id, 'EXPIRED', now);
       zone = nextZone(open.zone);
-    } else {
-      zone = last ? nextZone(last.zone) : 'A';
-    }
+    } else if (last) zone = nextZone(last.zone);
 
     if (!zone) {
       await this.finish(tx, request, notices);
-      return true;
+      return;
     }
-    return this.openRound(
-      tx,
-      request,
-      settings,
-      zone,
-      increased,
-      (last?.number ?? 0) + 1,
-      now,
-      notices,
-    );
+    const round = await this.openRound(tx, request, settings, zone, number, now, notices);
+    await this.refresh(tx, request, round, settings, now, notices);
   }
 
+  /** Nouvelle vague : au moins 10 min, même sans technicien ; relance plus chère proposée en vague C (urgence). */
   private async openRound(
     tx: Tx,
     request: DispatchRequest,
     settings: DispatchSetting,
     zone: DispatchZone,
-    increased: boolean,
     number: number,
     now: Date,
     notices: Notice[],
-  ): Promise<boolean> {
-    const equipment = equipmentOf(request.equipmentSnapshot);
-    const place = placeOf(request.establishmentSnapshot);
-    const candidates = await this.coverage.findCandidates({
-      location: place.location,
-      departmentCode: departmentFromPostalCode(place.postalCode),
-      equipmentTypeId: equipment.equipmentTypeId,
-      categoryId: equipment.equipmentTypeId ? null : equipment.categoryId,
-      at: request.urgency === 'SCHEDULED' ? request.scheduledFor : now,
-    });
-    // Vagues cumulatives : un technicien qui a déjà une proposition en attente n'en reçoit pas une seconde
-    const holding = new Set(
-      (
-        await tx.technicianOffer.findMany({
-          where: { serviceRequestId: request.id, status: 'PENDING' },
-          select: { technicianProfileId: true },
-        })
-      ).map((offer) => offer.technicianProfileId),
-    );
-    const targets = candidates.filter(
-      (candidate) =>
-        zoneForDistance(candidate.distanceKm, settings) === zone &&
-        !holding.has(candidate.technicianProfileId),
-    );
+  ): Promise<DispatchRound> {
+    const increased = request.priceIncreaseStatus === 'ACCEPTED';
     const fee = request.travelFeeCents ?? 0;
     const round = await tx.dispatchRound.create({
       data: {
@@ -285,13 +281,14 @@ export class DispatchService implements OnModuleInit {
         number,
         zone,
         priceIncreased: increased,
+        generation: request.searchGeneration,
         travelFeeCents: fee,
-        offerCount: targets.length,
+        technicianFeeCents: technicianFee(
+          fee,
+          settings.travelFeeCommissionPercent,
+        ),
         startedAt: now,
-        // Sans technicien dans la zone, la vague se termine aussitôt
-        endsAt: targets.length
-          ? waveEnd(now, request.urgency, request.scheduledFor, settings)
-          : now,
+        endsAt: waveEnd(now, request.urgency, request.scheduledFor, settings),
       },
     });
 
@@ -308,6 +305,7 @@ export class DispatchService implements OnModuleInit {
         settings.priceIncreasePercent,
       ))
     ) {
+      const equipment = equipmentOf(request.equipmentSnapshot);
       const newFee = increasedFee(fee, settings.priceIncreasePercent);
       notices.push({
         recipient: request.createdBy,
@@ -326,62 +324,125 @@ export class DispatchService implements OnModuleInit {
         },
       });
     }
+    return round;
+  }
 
-    if (!targets.length) return false;
-    const profiles = await tx.technicianProfile.findMany({
-      where: {
-        id: { in: targets.map((target) => target.technicianProfileId) },
-      },
-      select: {
-        id: true,
-        isOnline: true,
-        user: { select: { id: true, email: true, firstName: true } },
-      },
+  /**
+   * Propositions et notifications de la vague en cours :
+   * - tout nouveau technicien compatible reçoit la proposition (visible dans sa liste, sans notification) ;
+   * - les propositions en attente de la zone atteinte sont notifiées aux techniciens en ligne, une seule fois.
+   */
+  private async refresh(
+    tx: Tx,
+    request: DispatchRequest,
+    round: DispatchRound,
+    settings: DispatchSetting,
+    now: Date,
+    notices: Notice[],
+  ): Promise<void> {
+    const equipment = equipmentOf(request.equipmentSnapshot);
+    const place = placeOf(request.establishmentSnapshot);
+    const scheduled = request.urgency === 'SCHEDULED';
+    const candidates = await this.coverage.findCandidates({
+      location: place.location,
+      departmentCode: departmentFromPostalCode(place.postalCode),
+      equipmentTypeId: equipment.equipmentTypeId,
+      categoryId: equipment.equipmentTypeId ? null : equipment.categoryId,
+      // Planifiée : horaires et absences au créneau ; sinon absences maintenant (horaires : notification seulement)
+      at: scheduled ? request.scheduledFor : now,
+      checkHours: scheduled,
     });
-    const byId = new Map(profiles.map((profile) => [profile.id, profile]));
-    for (const target of targets) {
-      const profile = byId.get(target.technicianProfileId);
-      if (!profile) continue;
-      const notify = shouldNotify(
-        profile.isOnline,
-        request.urgency,
-        zone,
-        increased,
-      );
-      const offer = await tx.technicianOffer.create({
-        data: {
+    // Une proposition par technicien et par recherche (déclinée : pas de nouvelle proposition)
+    const known = new Set(
+      (
+        await tx.technicianOffer.findMany({
+          where: {
+            serviceRequestId: request.id,
+            dispatchRound: { generation: request.searchGeneration },
+          },
+          select: { technicianProfileId: true },
+        })
+      ).map((offer) => offer.technicianProfileId),
+    );
+    const fresh = candidates.filter(
+      (candidate) => !known.has(candidate.technicianProfileId),
+    );
+    const fee = round.travelFeeCents;
+    const payout = round.technicianFeeCents ?? fee;
+    if (fresh.length) {
+      await tx.technicianOffer.createMany({
+        data: fresh.map((candidate) => ({
           organizationId: request.organizationId,
           serviceRequestId: request.id,
           dispatchRoundId: round.id,
-          technicianProfileId: target.technicianProfileId,
-          technicianOrganizationId: target.organizationId,
+          technicianProfileId: candidate.technicianProfileId,
+          technicianOrganizationId: candidate.organizationId,
           distanceM:
-            target.distanceKm === null
+            candidate.distanceKm === null
               ? null
-              : Math.round(target.distanceKm * 1000),
+              : Math.round(candidate.distanceKm * 1000),
+          zone: zoneForDistance(candidate.distanceKm, settings),
           travelFeeCents: fee,
-          notified: notify,
-        },
-        select: { id: true },
+          technicianFeeCents: payout,
+        })),
       });
-      if (notify)
-        notices.push({
-          recipient: profile.user,
-          input: {
-            type: 'offer.received',
-            title:
-              request.urgency === 'URGENT'
-                ? 'Demande urgente près de chez vous'
-                : 'Nouvelle demande d’intervention',
-            body: `${equipment.displayName} à ${place.city} (${place.postalCode}), demande ${URGENCY_LABEL[request.urgency]}. Déplacement : ${formatEuros(fee)}.`,
-            link: `/technicien/propositions/${offer.id}`,
-            data: { offer_id: offer.id, urgency: request.urgency },
-            dedupeKey: `offer.received:${offer.id}`,
-            email: request.urgency === 'URGENT',
-          },
-        });
+      await tx.dispatchRound.update({
+        where: { id: round.id },
+        data: { offerCount: { increment: fresh.length } },
+      });
     }
-    return true;
+
+    const waiting = await tx.technicianOffer.findMany({
+      where: {
+        serviceRequestId: request.id,
+        status: 'PENDING',
+        notified: false,
+        dispatchRound: { generation: request.searchGeneration },
+      },
+      select: {
+        id: true,
+        zone: true,
+        technicianFeeCents: true,
+        travelFeeCents: true,
+        technicianProfile: {
+          select: {
+            id: true,
+            user: { select: { id: true, email: true, firstName: true } },
+          },
+        },
+      },
+    });
+    const reached = waiting.filter((offer) =>
+      shouldNotify(true, offer.zone, round.zone),
+    );
+    if (!reached.length) return;
+    const presence = await this.coverage.presence(
+      reached.map((offer) => offer.technicianProfile.id),
+      now,
+    );
+    for (const offer of reached) {
+      const online = presence.get(offer.technicianProfile.id)?.online ?? false;
+      if (!shouldNotify(online, offer.zone, round.zone)) continue;
+      await tx.technicianOffer.update({
+        where: { id: offer.id },
+        data: { notified: true, notifiedAt: now },
+      });
+      notices.push({
+        recipient: offer.technicianProfile.user,
+        input: {
+          type: 'offer.received',
+          title:
+            request.urgency === 'URGENT'
+              ? 'Demande urgente près de chez vous'
+              : 'Nouvelle demande d’intervention',
+          body: `${equipment.displayName} à ${place.city} (${place.postalCode}), demande ${URGENCY_LABEL[request.urgency]}. Vous percevez ${formatEuros(offer.technicianFeeCents ?? offer.travelFeeCents)} pour le déplacement.`,
+          link: `/technicien/propositions/${offer.id}`,
+          data: { offer_id: offer.id, urgency: request.urgency },
+          dedupeKey: `offer.received:${offer.id}`,
+          email: request.urgency === 'URGENT',
+        },
+      });
+    }
   }
 
   /** Fin de la recherche sans technicien : statut, propositions expirées, restaurateur prévenu. */
@@ -398,8 +459,8 @@ export class DispatchService implements OnModuleInit {
     const equipment = equipmentOf(request.equipmentSnapshot);
     const relaunch =
       request.priceIncreaseStatus === 'PROPOSED'
-        ? ' Vous pouvez encore la relancer plus chère, ou l’annuler sans frais.'
-        : ' Vous pouvez l’annuler sans frais.';
+        ? ' Vous pouvez la relancer, au même tarif ou plus cher, ou la supprimer.'
+        : ' Vous pouvez la relancer ou la supprimer.';
     notices.push({
       recipient: request.createdBy,
       input: {

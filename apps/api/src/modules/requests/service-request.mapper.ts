@@ -88,6 +88,15 @@ export function allowedActions(
     permissions.has(REQUEST_CANCEL)
   )
     actions.push('cancel');
+  // Sans technicien : nouvelle recherche, frais recalculés (2026-12-10)
+  if (status === 'NO_TECHNICIAN' && permissions.has(REQUEST_CREATE))
+    actions.push('relaunch');
+  // Supprimer : brouillon ou sans technicien, la demande disparaît des listes (annulée)
+  if (
+    ['DRAFT', 'NO_TECHNICIAN'].includes(status) &&
+    permissions.has(REQUEST_CANCEL)
+  )
+    actions.push('delete');
   return actions;
 }
 

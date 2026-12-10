@@ -7,7 +7,7 @@ import type { SettingGroup } from "@/lib/admin/settings";
 import { updateDispatchSettings } from "@/lib/admin/settings-actions";
 import { fetchDispatchSettings } from "@/lib/admin/settings-server";
 
-// A41 : diffusion des demandes (docs/web/pages-admin.md, F14) : zones, vagues, relance plus chère, arrivée sur place.
+// A41 : diffusion des demandes (docs/web/pages-admin.md, F14) : zones, vagues, relance plus chère, commission, arrivée sur place.
 
 export const metadata: Metadata = { title: "Diffusion" };
 
@@ -22,6 +22,7 @@ const GROUPS: SettingGroup[] = [
   },
   {
     title: "Durée d'une vague",
+    help: "Chaque vague dure au moins 10 minutes, même sans technicien disponible : d'autres peuvent passer en ligne entre-temps.",
     fields: [
       { key: "urgent_wave_minutes", label: "Urgente", unit: "min" },
       { key: "normal_wave_minutes", label: "Normale", unit: "min" },
@@ -37,6 +38,11 @@ const GROUPS: SettingGroup[] = [
     title: "Relance plus chère",
     help: "Hausse proposée au restaurateur quand une urgence ne trouve personne en zones A et B.",
     fields: [{ key: "price_increase_percent", label: "Hausse", unit: "%" }],
+  },
+  {
+    title: "Commission sur le déplacement",
+    help: "Part retenue par la plateforme sur les frais de déplacement. Le technicien voit le montant qu'il perçoit, commission déduite.",
+    fields: [{ key: "travel_fee_commission_percent", label: "Commission", unit: "%" }],
   },
   {
     title: "Arrivée sur place",

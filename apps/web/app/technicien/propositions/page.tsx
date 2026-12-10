@@ -6,11 +6,12 @@ import { DismissibleNotice } from "@/components/site/dismissible-notice";
 import { NotOperating } from "@/components/technician/not-operating";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { isNoticeHidden } from "@/lib/notices/server";
-import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
+import { getCoverage, getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
 import { OFFER_TABS, parseOfferStatus, parsePage } from "@/lib/technician/offers";
 import { fetchOffersPage } from "@/lib/technician/offers-server";
 
 import { OffersList } from "./offers-list";
+import { OnlineNote } from "./online-note";
 
 // T10 : propositions reçues (F14), accueil de l'espace technicien quand il peut opérer.
 
@@ -28,7 +29,10 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
   const params = await searchParams;
   const status = parseOfferStatus(first(params.statut));
   const page = parsePage(first(params.page));
-  const initial = await fetchOffersPage(session.accessToken, status, page);
+  const [initial, online] = await Promise.all([
+    fetchOffersPage(session.accessToken, status, page),
+    getOnlineStatus(session.accessToken),
+  ]);
   if (!initial) return null;
 
   return (
@@ -41,6 +45,7 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
           </Link>
         </DismissibleNotice>
       ) : null}
+      {status === "PENDING" ? <OnlineNote initial={online} /> : null}
       <FilterChips
         label="Filtrer par statut"
         items={OFFER_TABS.map((tab) => ({

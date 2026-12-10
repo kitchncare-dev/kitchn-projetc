@@ -283,7 +283,31 @@ export class SetOnlineStatusDto {
 }
 
 export class OnlineStatusDto {
-  @ApiProperty() online!: boolean;
+  @ApiProperty({
+    description:
+      'En ligne maintenant : pendant ses horaires déclarés (sauf pause), ou hors horaires après le bouton (30 min, prolongées par son activité)',
+  })
+  online!: boolean;
+  @ApiProperty({
+    enum: ['HOURS', 'BUTTON'],
+    nullable: true,
+    description: 'Origine : horaires déclarés, ou bouton (hors horaires)',
+  })
+  source!: 'HOURS' | 'BUTTON' | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'Fin prévue de l’état en ligne (fin de la plage horaire, ou fin des 30 min)',
+  })
+  until!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'En pause pendant ses horaires jusqu’à cette heure (fin de la plage en cours)',
+  })
+  paused_until!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   changed_at!: string | null;
 }

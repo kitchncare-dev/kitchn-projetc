@@ -254,6 +254,12 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         (o) => o.service_request_id === requestId,
       );
       expect(offer).toBeDefined();
+      // Accepter suppose d'être en ligne (2026-12-10)
+      await http()
+        .put('/v1/me/technician-profile/online-status')
+        .set(tech.auth)
+        .send({ online: true })
+        .expect(200);
       await http()
         .post(`/v1/offers/${offer!.id}/accept`)
         .set(tech.auth)

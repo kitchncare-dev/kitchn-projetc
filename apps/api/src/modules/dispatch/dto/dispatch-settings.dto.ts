@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
 
 /** Nouveaux paramètres de la diffusion : toutes les valeurs. Crée une nouvelle version. */
 export class UpdateDispatchSettingsDto {
@@ -78,6 +78,18 @@ export class UpdateDispatchSettingsDto {
   @Min(1)
   @Max(120)
   arrival_minutes!: number;
+
+  @ApiProperty({
+    example: 0,
+    required: false,
+    description:
+      'Commission de la plateforme sur les frais de déplacement, en % (0 à 100) : le technicien voit les frais moins cette commission. Absente : valeur actuelle conservée',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  travel_fee_commission_percent?: number;
 }
 
 export class DispatchSettingsDto extends UpdateDispatchSettingsDto {
