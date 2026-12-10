@@ -76,12 +76,24 @@ const SYMPTOMS: Record<"HOT" | "COLD", string[]> = {
 
 const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 
-/** Demain 9 h, heure locale, au format d'un champ « datetime-local ». */
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Date au format d'un champ « datetime-local » (heure locale). */
+function localInput(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Après-demain 9 h : toujours au moins 24 h à l'avance (R04). */
 function tomorrowNine(): string {
   const date = new Date();
-  date.setDate(date.getDate() + 1);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T09:00`;
+  date.setDate(date.getDate() + 2);
+  date.setHours(9, 0, 0, 0);
+  return localInput(date);
+}
+
+/** Bornes d'une demande planifiée (R04, vérifiées par l'API) : de 24 h à 30 jours à l'avance. */
+function scheduleBounds(): { min: string; max: string } {
+  const now = Date.now();
+  return { min: localInput(new Date(now + 24 * 3_600_000)), max: localInput(new Date(now + 30 * 86_400_000)) };
 }
 
 /** « Annuler » après « Garder le brouillon », puis « Rétablir » (ADR 0013, section 8). */
@@ -210,6 +222,7 @@ function RequestForm({
   const [description, setDescription] = useState(draft?.description ?? "");
   const [urgency, setUrgency] = useState<Urgency>(draft?.urgency ?? "NORMAL");
   const [scheduledFor, setScheduledFor] = useState(() => draft?.scheduledFor ?? tomorrowNine());
+  const [bounds] = useState(scheduleBounds);
   const [photos, setPhotos] = useState<File[]>([]);
   const [fee, setFee] = useState<{ key: string; cents: number | null } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -748,15 +761,21 @@ function RequestForm({
             <input
               id={`${ids}-date`}
               type="datetime-local"
+              suppressHydrationWarning
+              min={bounds.min}
+              max={bounds.max}
               value={scheduledFor}
               onChange={(event) => {
                 clear("scheduled_for");
                 setScheduledFor(event.target.value);
               }}
               aria-invalid={Boolean(errors.scheduled_for) || undefined}
-              aria-describedby={errors.scheduled_for ? `${ids}-date-erreur` : undefined}
+              aria-describedby={errors.scheduled_for ? `${ids}-date-aide ${ids}-date-erreur` : `${ids}-date-aide`}
               className="block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
             />
+            <p id={`${ids}-date-aide`} className="text-sm text-muted-foreground">
+              Au moins 24 h à l&apos;avance, au plus 30 jours.
+            </p>
             {errors.scheduled_for ? (
               <p id={`${ids}-date-erreur`} className="text-sm text-destructive">
                 {errors.scheduled_for}

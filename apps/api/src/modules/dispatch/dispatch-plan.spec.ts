@@ -7,6 +7,8 @@ import {
   shouldProposeIncrease,
   waveEnd,
   zoneForDistance,
+  parisHalfDay,
+  scheduleConflict,
 } from './dispatch-plan.js';
 
 const settings = {
@@ -82,5 +84,51 @@ describe('durée minimale et part du technicien', () => {
     expect(technicianFee(4900, 15)).toBe(4165);
     expect(technicianFee(4999, 12)).toBe(4399);
     expect(technicianFee(4900, 100)).toBe(0);
+  });
+});
+
+describe('planning du technicien (R08, R09)', () => {
+  // 2026-12-15 en hiver : Paris = UTC + 1
+  const paris = (iso: string) => new Date(`${iso}+01:00`);
+
+  it('demi-journées en heure de Paris : matin avant 13 h', () => {
+    expect(parisHalfDay(paris('2026-12-15T12:59:00'))).toBe('2026-12-15:AM');
+    expect(parisHalfDay(paris('2026-12-15T13:00:00'))).toBe('2026-12-15:PM');
+    expect(parisHalfDay(paris('2026-12-15T00:30:00'))).toBe('2026-12-15:AM');
+  });
+
+  it('planifiée : une seule par demi-journée', () => {
+    const planned = [paris('2026-12-15T09:00:00')];
+    const now = paris('2026-12-10T10:00:00');
+    const at = (iso: string) => ({
+      urgency: 'SCHEDULED',
+      scheduledFor: paris(iso),
+    });
+    expect(scheduleConflict(at('2026-12-15T11:30:00'), planned, now)).toBe(
+      true,
+    );
+    expect(scheduleConflict(at('2026-12-15T14:00:00'), planned, now)).toBe(
+      false,
+    );
+    expect(scheduleConflict(at('2026-12-16T09:00:00'), planned, now)).toBe(
+      false,
+    );
+  });
+
+  it('immédiate : pas dans les 90 min avant une planifiée, ni avant sa clôture', () => {
+    const planned = [paris('2026-12-15T14:00:00')];
+    const urgent = { urgency: 'URGENT', scheduledFor: null };
+    expect(
+      scheduleConflict(urgent, planned, paris('2026-12-15T12:29:00')),
+    ).toBe(false);
+    expect(
+      scheduleConflict(urgent, planned, paris('2026-12-15T12:30:00')),
+    ).toBe(true);
+    expect(
+      scheduleConflict(urgent, planned, paris('2026-12-15T16:00:00')),
+    ).toBe(true);
+    expect(scheduleConflict(urgent, [], paris('2026-12-15T16:00:00'))).toBe(
+      false,
+    );
   });
 });

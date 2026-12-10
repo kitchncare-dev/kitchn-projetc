@@ -26,8 +26,8 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F15 | Diagnostic et devis (versions, acceptation, refus) | P1 | en cours (API : rapport, devis versionné, choix immédiat / à planifier / refus, délais, réouverture, écrans du technicien, du restaurateur et délais de l'administration ; paiement à faire) | F14 | F16, F17, F18 | `F15-diagnostic-devis.md` |
 | F16 | Intervention, compte rendu et clôture | P1 | en cours (API : démarrage immédiat ou par code, compte rendu, photos, fin sans validation, clôture avec le seul rapport, historique vérifié ; écrans du technicien et du restaurateur faits ; antivirus des photos à faire) | F15, F09 | F17, F23, F24 | `F16-intervention-cloture.md` |
 | F17 | Paiement initial et suivi financier | P1 | prévue | F15, F16 | F24, F25 | à rédiger |
-| F18 | Interventions planifiées | P2 | prévue | F15, F11 | F21 | à rédiger |
-| F19 | Partage des bibliothèques | P2 | prévue | F08 | — | à rédiger |
+| F18 | Interventions planifiées | P2 | en cours (demande planifiée de 24 h à 30 jours, une intervention planifiée par demi-journée et 1 h 30 de marge, 2026-12-10 ; planning et récurrence à faire) | F15, F11 | F21 | à rédiger |
+| F19 | Vente d'une machine (transfert par code, historique conservé ; remplace le partage des bibliothèques, R10, R11) | P2 | prévue | F08 | — | à rédiger |
 | F20 | Gestion avancée des équipements (garanties, alertes, QR code, export) | P2 | prévue | F09 | F27 | à rédiger |
 | F21 | Planning technicien | P2 | prévue | F11, F18 | — | à rédiger |
 | F22 | Messagerie liée à une demande | P2 | en cours (API et écrans R03, T13 : texte et photos, de l'acceptation à la clôture, puis lecture seule ; relecture toutes les 5 s en attendant Socket.IO ; antivirus des photos et accès administratif (F24) à faire) | F14 | F24 | `F22-messagerie.md` |
@@ -35,7 +35,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F24 | Administration opérationnelle et litiges | P2 | prévue | F06, F16, F17 | — | à rédiger |
 | F25 | Gestion financière avancée (commissions, reversements, exports) | P2 | prévue | F17 | — | à rédiger |
 | F26 | Matching avancé | P3 | prévue | F14, F23 | — | à rédiger |
-| F27 | Maintenance préventive | P3 | prévue | F20, F13 | — | à rédiger |
+| F27 | Maintenance préventive et demandes récurrentes (hebdomadaires, mensuelles, semestrielles ; hors horizon de 30 jours, R04) | P3 | prévue | F20, F13 | — | à rédiger |
 | F28 | Automatisation documentaire (lecture de factures) | P3 | prévue | F09 | — | à rédiger |
 | F29 | Analytics et pilotage | P3 | prévue | F17 | — | à rédiger |
 | F30 | Applications iOS et Android | P3 | prévue | parcours P1 stabilisés | — | à rédiger |

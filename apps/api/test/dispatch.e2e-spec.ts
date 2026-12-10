@@ -360,9 +360,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(201);
       organizationId = (organization.body as { id: string }).id;
       const establishment = await http()
-        .post(
-          `/v1/organizations/${organizationId}/establishments`,
-        )
+        .post(`/v1/organizations/${organizationId}/establishments`)
         .set(client.auth)
         .send({
           name: 'Brasserie du Lac',
@@ -961,6 +959,12 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         status: 'NO_TECHNICIAN',
         dispatch: null,
       });
+      // R02 : l'administration est prévenue
+      expect(
+        (
+          await notifications(admin, 'admin.service_request_no_technician')
+        ).filter((item) => item.data?.service_request_id === submitted.id),
+      ).toHaveLength(1);
       await http()
         .delete(`/v1/service-requests/${submitted.id}`)
         .set(client.auth)
@@ -986,6 +990,56 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .send({})
         .expect(200);
       expect(await offersOf(middle, again.id, 'WITHDRAWN')).toHaveLength(1);
+    });
+
+    it('planning : une seule intervention planifiée par demi-journée (R08, R09)', async () => {
+      await online(near, true);
+      // Dans 3 jours, heure de Paris (décembre : UTC + 1)
+      const day = new Date(Date.now() + 3 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const scheduled = async (name: string, hour: string) => {
+        const equipmentId = await equipment(libraryId, name);
+        const draft = await http()
+          .post(`/v1/establishments/${establishmentId}/service-requests`)
+          .set(client.auth)
+          .send({
+            equipment_id: equipmentId,
+            urgency: 'SCHEDULED',
+            scheduled_for: `${day}T${hour}:00+01:00`,
+            description: 'Entretien',
+          })
+          .expect(201);
+        return (
+          await http()
+            .post(
+              `/v1/service-requests/${(draft.body as { id: string }).id}/submit`,
+            )
+            .set(client.auth)
+            .expect(200)
+        ).body as ServiceRequest;
+      };
+      const accept = async (requestId: string, status: number) => {
+        const [offer] = await offersOf(near, requestId);
+        return http()
+          .post(`/v1/offers/${offer.id}/accept`)
+          .set(near.auth)
+          .expect(status);
+      };
+      const morning = await scheduled('Four planifié 1', '09:00');
+      await accept(morning.id, 200);
+      const sameMorning = await scheduled('Four planifié 2', '11:30');
+      expect(code(await accept(sameMorning.id, 409))).toBe(
+        'technician_schedule_conflict',
+      );
+      const afternoon = await scheduled('Four planifié 3', '14:00');
+      await accept(afternoon.id, 200);
+      for (const id of [sameMorning.id])
+        await http()
+          .post(`/v1/service-requests/${id}/cancel`)
+          .set(client.auth)
+          .send({})
+          .expect(200);
     });
   },
 );

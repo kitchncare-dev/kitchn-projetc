@@ -473,6 +473,44 @@ export class DispatchService implements OnModuleInit {
         email: true,
       },
     });
+    // R02 (2026-12-10) : l'administration est prévenue (droit admin:dispatch.manage), sans e-mail
+    const admins = await tx.user.findMany({
+      where: {
+        roles: {
+          some: {
+            revokedAt: null,
+            // SUPER_ADMIN possède implicitement toutes les permissions
+            role: {
+              OR: [
+                { code: 'SUPER_ADMIN' },
+                {
+                  permissions: {
+                    some: {
+                      revokedAt: null,
+                      permission: { code: 'admin:dispatch.manage' },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+      select: { id: true, email: true, firstName: true },
+    });
+    for (const admin of admins)
+      notices.push({
+        recipient: admin,
+        input: {
+          type: 'admin.service_request_no_technician',
+          title: 'Demande sans technicien',
+          body: `Aucun technicien n’a accepté la demande « ${equipment.displayName} » (${URGENCY_LABEL[request.urgency]}).`,
+          link: null,
+          data: { service_request_id: request.id },
+          dedupeKey: `admin.no_technician:${request.id}:${admin.id}:${Date.now()}`,
+          email: false,
+        },
+      });
   }
 
   private async closeOpenRound(

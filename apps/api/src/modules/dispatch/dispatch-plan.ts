@@ -33,7 +33,10 @@ export function zoneReached(
 }
 
 /** Part du technicien : frais de déplacement moins la commission de la plateforme, à l'euro près en centimes. */
-export function technicianFee(feeCents: number, commissionPercent: number): number {
+export function technicianFee(
+  feeCents: number,
+  commissionPercent: number,
+): number {
   return Math.round((feeCents * (100 - commissionPercent)) / 100);
 }
 
@@ -97,5 +100,48 @@ export function shouldProposeIncrease(
 ): boolean {
   return (
     urgency === 'URGENT' && zone === 'C' && !priceIncreased && !alreadyProposed
+  );
+}
+
+// --------------------------------------------------------------------------- planning (R08, R09, 2026-12-10)
+
+/** Aucune intervention immédiate dans les 90 minutes qui précèdent une intervention planifiée (R09). */
+export const SCHEDULED_BUFFER_MINUTES = 90;
+
+const parisParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Paris',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Demi-journée (heure de Paris) : matin avant 13 h, après-midi ensuite. */
+export function parisHalfDay(at: Date): string {
+  const parts = Object.fromEntries(
+    parisParts.formatToParts(at).map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}:${Number(parts.hour) < 13 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * Le technicien peut-il prendre cette demande, vu ses interventions planifiées encore ouvertes (`planned` : leurs
+ * débuts) ? Une demande planifiée : pas d'autre intervention planifiée sur la même demi-journée (R08, R09). Une
+ * demande immédiate : pas dans les 90 minutes qui précèdent une intervention planifiée, ni tant qu'elle n'est pas
+ * clôturée (R09).
+ */
+export function scheduleConflict(
+  target: { urgency: string; scheduledFor: Date | null },
+  planned: Date[],
+  now: Date,
+): boolean {
+  if (target.urgency === 'SCHEDULED' && target.scheduledFor) {
+    const slot = parisHalfDay(target.scheduledFor);
+    return planned.some((start) => parisHalfDay(start) === slot);
+  }
+  return planned.some(
+    (start) =>
+      start.getTime() - SCHEDULED_BUFFER_MINUTES * 60_000 <= now.getTime(),
   );
 }
