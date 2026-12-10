@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { ChevronLeft, Paperclip, Phone } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
-import { Conversation, ConversationUnavailable } from "@/components/messages/conversation";
+import { ConversationUnavailable } from "@/components/messages/conversation";
+import { ConversationSheet } from "@/components/messages/conversation-sheet";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
@@ -29,7 +30,7 @@ import { fetchAssignment, fetchDiagnosis, fetchIntervention, fetchQuote } from "
 
 import { DiagnosisForm } from "./diagnosis-form";
 import { CloseWithReport, InterventionWork, StartIntervention } from "./intervention-work";
-import { QuoteForm } from "./quote-form";
+import { ProposeSlotsForm, QuoteForm } from "./quote-form";
 import { TravelTracker } from "./travel-tracker";
 
 // T13 : mission en cours (F14, F15, F16) : lieu et contact, panne, trajet et arrivée, rapport rapide, devis,
@@ -51,7 +52,9 @@ function QuoteSummary({ quote }: { quote: Quote }) {
     quote.status === "SUBMITTED"
       ? `Choix du client attendu avant ${timeFormat.format(new Date(quote.decision_deadline))}`
       : quote.status === "TO_SCHEDULE" && quote.scheduling_deadline
-        ? `Créneau à choisir avant le ${dateTimeFormat.format(new Date(quote.scheduling_deadline))}`
+        ? quote.version.slots.length
+          ? `Créneau à choisir avant le ${dateTimeFormat.format(new Date(quote.scheduling_deadline))}`
+          : `Le client planifie la réparation : proposez vos créneaux avant le ${dateTimeFormat.format(new Date(quote.scheduling_deadline))}`
         : null;
   return (
     <div className="flex flex-col gap-4">
@@ -172,6 +175,12 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         <StatusPill tone={started || step.action ? "action" : "neutral"}>{started ? "Intervention en cours" : step.label}</StatusPill>
       </div>
 
+      {conversation ? (
+        <MissionConversation assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
+      ) : conversation === undefined ? (
+        <ConversationUnavailable />
+      ) : null}
+
       {interventionSection}
 
       <Panel id="place-title" title="Lieu et contact">
@@ -265,6 +274,10 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           {quote ? <QuoteSummary quote={quote} /> : null}
           {!quote ? (
             <QuoteForm assignmentId={assignment.id} revise={false} />
+          ) : quote.allowed_actions.includes("propose_slots") ? (
+            <div className="mt-4 border-t border-border pt-6">
+              <ProposeSlotsForm assignmentId={assignment.id} />
+            </div>
           ) : quote.allowed_actions.includes("revise") ? (
             <div className="mt-4 flex flex-col gap-3 border-t border-border pt-6">
               <h3 className="font-semibold">Nouvelle version</h3>
@@ -312,12 +325,6 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           <CloseWithReport assignmentId={assignment.id} />
         </Panel>
       ) : null}
-
-      {conversation ? (
-        <MissionConversation assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
-      ) : conversation === undefined ? (
-        <ConversationUnavailable />
-      ) : null}
     </div>
   );
 }
@@ -335,13 +342,19 @@ function MissionConversation({
   counterpart: string;
 }) {
   return (
-    <Conversation
-      initial={conversation}
-      viewerSide="TECHNICIAN"
-      counterpart={counterpart}
-      href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
-      send={sendMissionMessage.bind(null, assignmentId)}
-    />
+    <ul className="divide-y divide-border border-y border-border">
+      <li id="conversation" className="scroll-mt-6">
+        <ConversationSheet
+          title={`Messages avec ${counterpart}`}
+          detail={counterpart}
+          initial={conversation}
+          viewerSide="TECHNICIAN"
+          counterpart={counterpart}
+          href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
+          send={sendMissionMessage.bind(null, assignmentId)}
+        />
+      </li>
+    </ul>
   );
 }
 

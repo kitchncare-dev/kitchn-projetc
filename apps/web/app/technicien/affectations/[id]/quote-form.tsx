@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
-import { submitQuote, type QuoteInput } from "@/lib/technician/mission-actions";
+import { proposeQuoteSlots, submitQuote, type QuoteInput } from "@/lib/technician/mission-actions";
 import { LINE_KIND_LABEL, type QuoteLineKind } from "@/lib/technician/offers";
 import { parisDateTime, parisDay } from "@/lib/technician/paris-time";
 
@@ -47,6 +47,15 @@ function toQuantity(value: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
   const quantity = Number(normalized);
   return quantity >= 0.01 && quantity <= 9999 ? quantity : null;
+}
+
+/** Créneaux saisis → format de l'API (heure de Paris) ; les erreurs vont dans `found`. */
+function slotsOut(slots: Slot[], found: Record<string, string>) {
+  return slots.map((slot) => {
+    if (!slot.date || !slot.start || !slot.end) found[`slot-${slot.key}`] = "Indiquez le jour et les heures.";
+    else if (slot.end <= slot.start) found[`slot-${slot.key}`] = "La fin suit le début.";
+    return { starts_at: parisDateTime(slot.date, slot.start), ends_at: parisDateTime(slot.date, slot.end) };
+  });
 }
 
 const storageKey = (assignmentId: string) => `kitchn:devis:${assignmentId}`;
@@ -117,9 +126,6 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
 
   const updateLine = (key: string, change: Partial<Line>) =>
     setLines((all) => all.map((line) => (line.key === key ? { ...line, ...change } : line)));
-  const updateSlot = (key: string, change: Partial<Slot>) =>
-    setSlots((all) => all.map((slot) => (slot.key === key ? { ...slot, ...change } : slot)));
-
   function build(): QuoteInput | null {
     const found: Record<string, string> = {};
     const outLines: QuoteInput["lines"] = [];
@@ -132,16 +138,19 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
       if (line.label.trim() && quantity !== null && cents !== null)
         outLines[index] = { kind: line.kind, label: line.label.trim(), quantity, unit_price_cents: cents, vat_rate_bp: line.vat };
     });
-    const outSlots = slots.map((slot) => {
-      if (!slot.date || !slot.start || !slot.end) found[`slot-${slot.key}`] = "Indiquez le jour et les heures.";
-      else if (slot.end <= slot.start) found[`slot-${slot.key}`] = "La fin suit le début.";
-      return { starts_at: parisDateTime(slot.date, slot.start), ends_at: parisDateTime(slot.date, slot.end) };
-    });
+    // « Tout de suite » coché : pas de créneau maintenant (proposés plus tard si le client planifie)
+    const withSlots = revise || !immediate;
+    const outSlots = slotsOut(withSlots ? slots : [], found);
     if (lines.length === 0) found.lines = "Ajoutez au moins une ligne.";
-    if (slots.length === 0) found.slots = "Proposez au moins un créneau.";
+    if (withSlots && slots.length === 0) found.slots = "Proposez au moins un créneau.";
     setErrors(found);
     if (Object.keys(found).length > 0) return null;
-    return { lines: outLines, slots: outSlots, immediate_available: immediate, ...(note.trim() ? { note: note.trim() } : {}) };
+    return {
+      lines: outLines,
+      slots: outSlots,
+      immediate_available: !revise && immediate,
+      ...(note.trim() ? { note: note.trim() } : {}),
+    };
   }
 
   function submit(event: FormEvent) {
@@ -266,83 +275,19 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-semibold">Quand pouvez-vous intervenir ?</legend>
-        <Checkbox isSelected={immediate} onChange={setImmediate}>
-          <span className="font-medium">Tout de suite, pendant cette visite</span>
-          <span className="block text-sm text-muted-foreground">Le client peut accepter et vous réparez sur place.</span>
-        </Checkbox>
-        <p className="text-sm text-muted-foreground">Créneaux proposés au client, heure de Paris (12 h au plus chacun, dans les 90 jours).</p>
-        <ul className="flex flex-col gap-3">
-          {slots.map((slot, index) => (
-            <li key={slot.key} className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="flex flex-col gap-2">
-                  <label htmlFor={`${slot.key}-date`} className="text-sm font-medium">
-                    Créneau {index + 1}
-                  </label>
-                  <input
-                    id={`${slot.key}-date`}
-                    type="date"
-                    min={parisDay()}
-                    value={slot.date}
-                    onChange={(event) => updateSlot(slot.key, { date: event.target.value })}
-                    className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
-                  />
-                </div>
-                <label className="sr-only" htmlFor={`${slot.key}-start`}>
-                  Début du créneau {index + 1}
-                </label>
-                <input
-                  id={`${slot.key}-start`}
-                  type="time"
-                  step={900}
-                  value={slot.start}
-                  onChange={(event) => updateSlot(slot.key, { start: event.target.value })}
-                  className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
-                />
-                <span aria-hidden="true" className="pb-3">
-                  à
-                </span>
-                <label className="sr-only" htmlFor={`${slot.key}-end`}>
-                  Fin du créneau {index + 1}
-                </label>
-                <input
-                  id={`${slot.key}-end`}
-                  type="time"
-                  step={900}
-                  value={slot.end}
-                  onChange={(event) => updateSlot(slot.key, { end: event.target.value })}
-                  className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
-                />
-                {slots.length > 1 ? (
-                  <button
-                    type="button"
-                    aria-label={`Retirer le créneau ${index + 1}`}
-                    onClick={() => setSlots((all) => all.filter((other) => other.key !== slot.key))}
-                    className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <X aria-hidden="true" className="size-4" />
-                  </button>
-                ) : null}
-              </div>
-              {errors[`slot-${slot.key}`] ? (
-                <p className="text-sm text-destructive">{errors[`slot-${slot.key}`]}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        {slots.length < MAX_SLOTS ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="touch"
-            className="self-start"
-            onPress={() => setSlots((all) => [...all, { ...emptySlot(), date: all.at(-1)?.date ?? parisDay(1), start: "14:00", end: "18:00" }])}
-          >
-            <Plus aria-hidden="true" data-icon="inline-start" />
-            Proposer un autre créneau
-          </Button>
-        ) : null}
-        {errors.slots ? <p className="text-sm text-destructive">{errors.slots}</p> : null}
+        {revise ? null : (
+          <Checkbox isSelected={immediate} onChange={setImmediate}>
+            <span className="font-medium">Tout de suite, pendant cette visite</span>
+            <span className="block text-sm text-muted-foreground">Le client peut accepter et vous réparez sur place.</span>
+          </Checkbox>
+        )}
+        {immediate && !revise ? (
+          <p className="text-sm text-muted-foreground">
+            S&apos;il préfère planifier la réparation, vous lui proposerez vos créneaux ensuite, depuis cette mission.
+          </p>
+        ) : (
+          <SlotsEditor slots={slots} setSlots={setSlots} errors={errors} />
+        )}
       </fieldset>
 
       <TextField
@@ -369,6 +314,162 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
           {pending ? "Envoi…" : revise ? "Envoyer la nouvelle version" : "Envoyer le devis"}
         </Button>
       </div>
+    </form>
+  );
+}
+
+const fieldClass =
+  "min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20";
+
+/** Créneaux proposés au client (heure de Paris), communs au devis et aux créneaux proposés après coup. */
+function SlotsEditor({
+  slots,
+  setSlots,
+  errors,
+}: {
+  slots: Slot[];
+  setSlots: Dispatch<SetStateAction<Slot[]>>;
+  errors: Record<string, string>;
+}) {
+  const updateSlot = (key: string, change: Partial<Slot>) =>
+    setSlots((all) => all.map((slot) => (slot.key === key ? { ...slot, ...change } : slot)));
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">Créneaux proposés au client, heure de Paris (12 h au plus chacun, dans les 90 jours).</p>
+      <ul className="flex flex-col gap-3">
+        {slots.map((slot, index) => (
+          <li key={slot.key} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex flex-col gap-2">
+                <label htmlFor={`${slot.key}-date`} className="text-sm font-medium">
+                  Créneau {index + 1}
+                </label>
+                <input
+                  id={`${slot.key}-date`}
+                  type="date"
+                  min={parisDay()}
+                  value={slot.date}
+                  onChange={(event) => updateSlot(slot.key, { date: event.target.value })}
+                  className={fieldClass}
+                />
+              </div>
+              <label className="sr-only" htmlFor={`${slot.key}-start`}>
+                Début du créneau {index + 1}
+              </label>
+              <input
+                id={`${slot.key}-start`}
+                type="time"
+                step={900}
+                value={slot.start}
+                onChange={(event) => updateSlot(slot.key, { start: event.target.value })}
+                className={fieldClass}
+              />
+              <span aria-hidden="true" className="pb-3">
+                à
+              </span>
+              <label className="sr-only" htmlFor={`${slot.key}-end`}>
+                Fin du créneau {index + 1}
+              </label>
+              <input
+                id={`${slot.key}-end`}
+                type="time"
+                step={900}
+                value={slot.end}
+                onChange={(event) => updateSlot(slot.key, { end: event.target.value })}
+                className={fieldClass}
+              />
+              {slots.length > 1 ? (
+                <button
+                  type="button"
+                  aria-label={`Retirer le créneau ${index + 1}`}
+                  onClick={() => setSlots((all) => all.filter((other) => other.key !== slot.key))}
+                  className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              ) : null}
+            </div>
+            {errors[`slot-${slot.key}`] ? <p className="text-sm text-destructive">{errors[`slot-${slot.key}`]}</p> : null}
+          </li>
+        ))}
+      </ul>
+      {slots.length < MAX_SLOTS ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="touch"
+          className="self-start"
+          onPress={() => setSlots((all) => [...all, { ...emptySlot(), date: all.at(-1)?.date ?? parisDay(1), start: "14:00", end: "18:00" }])}
+        >
+          <Plus aria-hidden="true" data-icon="inline-start" />
+          Proposer un autre créneau
+        </Button>
+      ) : null}
+      {errors.slots ? <p className="text-sm text-destructive">{errors.slots}</p> : null}
+    </>
+  );
+}
+
+/**
+ * Devis envoyé avec « tout de suite » et sans créneau : le client a choisi de planifier, le technicien propose
+ * ses créneaux (prix inchangé). Confirmé en ligne : le client est prévenu.
+ */
+export function ProposeSlotsForm({ assignmentId }: { assignmentId: string }) {
+  const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
+  if (!mounted) return <div aria-hidden="true" className="h-40 animate-pulse rounded-md bg-muted" />;
+  return <ProposeSlotsBody assignmentId={assignmentId} />;
+}
+
+function ProposeSlotsBody({ assignmentId }: { assignmentId: string }) {
+  const router = useRouter();
+  const offline = useIsOffline();
+  const [pending, startTransition] = useTransition();
+  const [slots, setSlots] = useState<Slot[]>(() => [emptySlot()]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    setMessage(null);
+    const found: Record<string, string> = {};
+    const out = slotsOut(slots, found);
+    if (slots.length === 0) found.slots = "Proposez au moins un créneau.";
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      setMessage("Vérifiez les créneaux signalés.");
+      return;
+    }
+    startTransition(async () => {
+      const result = await proposeQuoteSlots(assignmentId, out);
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      toast({ title: "Créneaux envoyés", description: "Le client est prévenu et choisit l'un d'eux." });
+      router.refresh();
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 font-semibold">Vos créneaux pour la réparation</legend>
+        <SlotsEditor slots={slots} setSlots={setSlots} errors={errors} />
+      </fieldset>
+      {message ? (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {message}
+        </p>
+      ) : null}
+      {offline ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Connexion nécessaire pour envoyer les créneaux.
+        </p>
+      ) : null}
+      <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending}>
+        {pending ? "Envoi…" : "Envoyer les créneaux"}
+      </Button>
     </form>
   );
 }

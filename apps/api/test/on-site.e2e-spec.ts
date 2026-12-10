@@ -337,7 +337,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             .set(account.auth)
             .expect(200)
         ).body as {
-          items: { type: string; data: Record<string, unknown> | null }[];
+          items: {
+            type: string;
+            body: string;
+            data: Record<string, unknown> | null;
+          }[];
         }
       ).items.filter((item) => item.type === type);
 
@@ -1067,6 +1071,102 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       });
       expect(refused.history.at(-1)).toMatchObject({ to_status: 'REFUSED' });
       expect(await audited('quote.refused')).toContain(noStock.id);
+    });
+
+    it('tout de suite sans créneau : à planifier, puis le technicien propose ses créneaux', async () => {
+      const visit = await assignedRequest('Friteuse');
+      await arrive(visit.assignmentId);
+      await diagnose(visit.assignmentId).expect(201);
+      // Sans créneau : refusé si la réparation n'est pas possible tout de suite
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${visit.assignmentId}/quote`)
+            .set(tech.auth)
+            .send({ ...quoteBody(false), slots: [] })
+            .expect(422),
+        ),
+      ).toBe('invalid_quote_slots');
+      const created = (
+        await http()
+          .post(`/v1/assignments/${visit.assignmentId}/quote`)
+          .set(tech.auth)
+          .send({ ...quoteBody(true), slots: [] })
+          .expect(201)
+      ).body as Quote;
+      expect(created.version.slots).toEqual([]);
+      expect(created.allowed_actions).toEqual([]);
+      // Trop tôt pour proposer des créneaux : le restaurateur n'a pas choisi de planifier
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${visit.assignmentId}/quote/slots`)
+            .set(tech.auth)
+            .send({
+              slots: [{ starts_at: hoursAhead(24), ends_at: hoursAhead(26) }],
+            })
+            .expect(409),
+        ),
+      ).toBe('quote_action_not_allowed');
+
+      const scheduled = (
+        await http()
+          .post(`/v1/quotes/${created.id}/schedule`)
+          .set(client.auth)
+          .expect(200)
+      ).body as Quote;
+      expect(scheduled).toMatchObject({
+        status: 'TO_SCHEDULE',
+        allowed_actions: ['refuse'],
+      });
+      const toTech = await notifications(tech, 'quote.to_schedule');
+      expect(
+        toTech.some((n) => n.body.includes('proposez-lui vos créneaux')),
+      ).toBe(true);
+
+      await http()
+        .post(`/v1/assignments/${visit.assignmentId}/quote/slots`)
+        .set(tech.auth)
+        .send({ slots: [] })
+        .expect(422);
+      const proposed = (
+        await http()
+          .post(`/v1/assignments/${visit.assignmentId}/quote/slots`)
+          .set(tech.auth)
+          .send({
+            slots: [
+              { starts_at: hoursAhead(24), ends_at: hoursAhead(26) },
+              { starts_at: hoursAhead(30), ends_at: hoursAhead(32) },
+            ],
+          })
+          .expect(200)
+      ).body as Quote;
+      expect(proposed).toMatchObject({
+        status: 'TO_SCHEDULE',
+        allowed_actions: [],
+      });
+      expect(proposed.version.slots).toHaveLength(2);
+      expect(proposed.version.number).toBe(created.version.number);
+      expect(proposed.version.total_cents).toBe(created.version.total_cents);
+      // Une seule fois : les créneaux sont posés
+      await http()
+        .post(`/v1/assignments/${visit.assignmentId}/quote/slots`)
+        .set(tech.auth)
+        .send({
+          slots: [{ starts_at: hoursAhead(40), ends_at: hoursAhead(42) }],
+        })
+        .expect(409);
+
+      const forClient = await clientQuote(visit.requestId);
+      expect(forClient.allowed_actions).toEqual(['choose_slot', 'refuse']);
+      const chosen = (
+        await http()
+          .post(`/v1/quotes/${created.id}/choose-slot`)
+          .set(client.auth)
+          .send({ slot_id: forClient.version.slots[0].id })
+          .expect(200)
+      ).body as Quote;
+      expect(chosen.status).toBe('SCHEDULED');
     });
 
     it('cloisonnement en base : ni un tiers ni un autre technicien ne lisent rapports, devis et positions', async () => {

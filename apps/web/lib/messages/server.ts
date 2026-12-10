@@ -100,3 +100,24 @@ export async function messagePhotoResponse(path: (id: string) => string, id: str
     throw cause;
   }
 }
+
+/**
+ * Gestionnaire POST /bff/…/messages/read : la messagerie est ouverte à l'écran, les messages reçus jusqu'ici sont
+ * lus (pastille remise à zéro). Pas de file hors ligne : sans réseau, la pastille revient à la prochaine lecture.
+ */
+export async function conversationReadResponse(path: (id: string) => string, id: string): Promise<Response> {
+  const safe = safeId(id);
+  if (!safe) return bffError(404, "Conversation introuvable", "not_found");
+  try {
+    const accessToken = await getFreshAccessToken();
+    if (!accessToken) return sessionLost();
+    const response = await apiFetch(`${path(safe)}/read`, { method: "POST", accessToken });
+    if (response.status === 401) return sessionLost();
+    if (!response.ok) return bffError(404, "Conversation introuvable", "not_found");
+    return new Response(null, { status: 204, headers: NO_STORE });
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError)
+      return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");
+    throw cause;
+  }
+}

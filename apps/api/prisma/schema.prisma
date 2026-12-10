@@ -101,6 +101,7 @@ model User {
   interventionsAsTechnician Intervention[]                 @relation("InterventionTechnicianUser")
   interventionPhotosCreated InterventionPhoto[]            @relation("InterventionPhotoCreatedBy")
   messagesWritten           ServiceRequestMessage[]        @relation("ServiceRequestMessageAuthor")
+  messageReads              MessageRead[]
   quotesRequested           Quote[]                        @relation("QuoteRequestedBy")
   quoteVersionsCreated      QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
   requestAttachmentsAdded   ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
@@ -332,6 +333,7 @@ model Organization {
   establishments     Establishment[]
   files              File[]
   technicianProfiles TechnicianProfile[]
+  messageReads       MessageRead[]
 
   @@index([createdById])
   @@map("organizations")
@@ -1295,6 +1297,7 @@ model ServiceRequest {
   quotes            Quote[]
   interventions     Intervention[]
   messages          ServiceRequestMessage[]
+  messageReads      MessageRead[]
 
   @@unique([id, organizationId])
   @@index([organizationId, createdAt(sort: Desc)])
@@ -2091,6 +2094,25 @@ model ServiceRequestMessage {
   @@index([technicianOrganizationId])
   @@index([authorUserId])
   @@map("service_request_messages")
+}
+
+/// Dernière lecture de la conversation d'une demande par une personne (F22) : les messages de l'autre côté reçus
+/// après sont « non lus ». Une lecture se pose quand la messagerie est ouverte à l'écran, pas sur la page de la
+/// demande. `organization_id` : organisation de la personne pour cette conversation (cliente ou du technicien).
+model MessageRead {
+  serviceRequestId String   @map("service_request_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  lastReadAt       DateTime @map("last_read_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@id([serviceRequestId, userId])
+  @@index([userId])
+  @@index([organizationId])
+  @@map("message_reads")
 }
 
 /// Apparence du site (palette de couleurs), commune à tous les visiteurs. Versionnée comme les autres

@@ -117,6 +117,7 @@ export function deadlineSteps(
 export function customerActions(
   status: QuoteStatusValue,
   immediateAvailable: boolean,
+  hasSlots = true,
 ): string[] {
   switch (status) {
     case 'SUBMITTED':
@@ -124,7 +125,8 @@ export function customerActions(
         ? ['accept', 'schedule', 'refuse']
         : ['schedule', 'refuse'];
     case 'TO_SCHEDULE':
-      return ['choose_slot', 'refuse'];
+      // Devis envoyé sans créneau : le restaurateur attend ceux du technicien, il peut encore refuser
+      return hasSlots ? ['choose_slot', 'refuse'] : ['refuse'];
     case 'EXPIRED':
       return ['reopen'];
     default:
@@ -133,6 +135,12 @@ export function customerActions(
 }
 
 /** Actions du technicien affecté sur son devis. */
-export function technicianActions(status: QuoteStatusValue): string[] {
-  return status === 'REOPENED' ? ['revise'] : [];
+export function technicianActions(
+  status: QuoteStatusValue,
+  hasSlots = true,
+): string[] {
+  if (status === 'REOPENED') return ['revise'];
+  // À planifier sans créneau (réparation proposée tout de suite) : le technicien propose ses créneaux
+  if (status === 'TO_SCHEDULE' && !hasSlots) return ['propose_slots'];
+  return [];
 }

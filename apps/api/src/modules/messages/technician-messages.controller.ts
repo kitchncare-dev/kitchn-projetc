@@ -6,6 +6,8 @@ import {
   Post,
   UploadedFile,
   UseInterceptors,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -16,6 +18,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiNoContentResponse,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
 import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
@@ -101,6 +104,22 @@ export class TechnicianMessagesController {
     @UploadedFile() file: UploadedFileData | undefined,
   ): Promise<MessageDto> {
     return this.messages.sendAsTechnician(id, auth.userId, body.body, file);
+  }
+
+  @Post('read')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireOrganizationPermission(ASSIGNMENT_READ, 'assignment')
+  @ApiOperation({
+    summary:
+      'Conversation lue (messagerie ouverte à l’écran) : les messages reçus jusqu’ici ne comptent plus comme non lus',
+  })
+  @ApiNoContentResponse()
+  async markRead(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<void> {
+    await this.messages.markReadForAssignment(access, id, auth.userId);
   }
 
   @Get(':messageId/photo')

@@ -19,6 +19,8 @@ export type Conversation = {
   allowed_actions: string[];
   items: Message[];
   total: number;
+  /** Messages de l'autre côté reçus depuis la dernière ouverture de la messagerie par la personne connectée. */
+  unread_count: number;
 };
 
 /** Longueur maximale d'un message, contrôlée aussi par l'API. */

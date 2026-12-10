@@ -82,4 +82,9 @@ export class ConversationDto {
   items!: MessageDto[];
   @ApiProperty({ description: 'Nombre total de messages de la conversation' })
   total!: number;
+  @ApiProperty({
+    description:
+      'Messages de l’autre côté reçus après la dernière lecture de la personne connectée (POST …/messages/read)',
+  })
+  unread_count!: number;
 }

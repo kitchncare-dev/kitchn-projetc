@@ -226,6 +226,7 @@ Règles de mise à jour :
 | F15 | POST | `/v1/assignments/{id}/quote` | Envoyer le devis (lignes, créneaux, réparation immédiate possible ou non) : 15 min pour choisir | quote.write | OK | Yes |
 | F15 | GET | `/v1/assignments/{id}/quote` | Devis (technicien) | assignment.read | OK | Yes |
 | F15 | POST | `/v1/assignments/{id}/quote/revise` | Nouvelle version d'un devis rouvert (nouveaux créneaux) : à planifier, nouveau délai | quote.write | OK | Yes |
+| F15 | POST | `/v1/assignments/{id}/quote/slots` | Créneaux d'un devis à planifier envoyé sans créneau (« tout de suite ») : prix inchangé, nouveau délai | quote.write | OK | Yes |
 | F15 | GET | `/v1/service-requests/{id}/diagnosis` | Rapport de diagnostic (restaurateur) | request.read | OK | Yes |
 | F15 | GET | `/v1/service-requests/{id}/quote` | Devis de la demande (restaurateur) | request.read | OK | Yes |
 | F15 | GET | `/v1/quotes/{id}` | Détail d'un devis (version en vigueur, historique, actions permises) | request.read | OK | Yes |
@@ -289,7 +290,8 @@ Règles de mise à jour :
 | F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), lisible après la clôture | assignment.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | assignment.read | OK | Yes |
-| F22 | POST | `/v1/service-requests/{id}/messages/read` | Marquer la conversation comme lue (compteur de non lus) | request.read | TODO | TODO |
+| F22 | POST | `/v1/service-requests/{id}/messages/read` | Conversation lue (messagerie ouverte à l'écran) : remet `unread_count` à zéro | request.read | OK | Yes |
+| F22 | POST | `/v1/assignments/{id}/messages/read` | Conversation lue par le technicien (messagerie ouverte à l'écran) | assignment.read | OK | Yes |
 | F22 | GET | `/v1/admin/service-requests/{id}/messages` | Accès administratif encadré (litige, motif, audité) | admin:dispute.manage | OK | TODO |
 | **F23 Avis et qualité de service** | | | | | | |
 | F23 | POST | `/v1/interventions/{id}/review` | Noter le technicien après intervention | review.create | TODO | TODO |

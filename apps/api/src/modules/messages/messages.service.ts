@@ -78,6 +78,7 @@ export class MessagesService {
       Boolean(active),
       access,
       userId,
+      { serviceRequestId, side: 'CUSTOMER' },
     );
   }
 
@@ -112,6 +113,7 @@ export class MessagesService {
       assignment.status === 'ACTIVE',
       access,
       userId,
+      { serviceRequestId: assignment.serviceRequestId, side: 'TECHNICIAN' },
     );
   }
 
@@ -143,6 +145,42 @@ export class MessagesService {
 
   // ------------------------------------------------------------------ commun
 
+  /** Conversation lue par le restaurateur (messagerie ouverte à l'écran) : les messages reçus jusqu'ici sont lus. */
+  async markReadForRequest(
+    access: OrganizationAccess,
+    serviceRequestId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.markRead(serviceRequestId, userId, access.organization.id);
+  }
+
+  /** Conversation lue par le technicien (messagerie ouverte à l'écran). */
+  async markReadForAssignment(
+    access: OrganizationAccess,
+    assignmentId: string,
+    userId: string,
+  ): Promise<void> {
+    const assignment = await this.assignments.find(assignmentId);
+    await this.markRead(
+      assignment.serviceRequestId,
+      userId,
+      access.organization.id,
+    );
+  }
+
+  private async markRead(
+    serviceRequestId: string,
+    userId: string,
+    organizationId: string,
+  ): Promise<void> {
+    const now = new Date();
+    await this.prisma.client.messageRead.upsert({
+      where: { serviceRequestId_userId: { serviceRequestId, userId } },
+      create: { serviceRequestId, userId, organizationId, lastReadAt: now },
+      update: { organizationId, lastReadAt: now },
+    });
+  }
+
   /** Lien temporaire vers la photo d'un message (les deux organisations, sous RLS). */
   async photoLink(
     where: Where,
@@ -164,8 +202,18 @@ export class MessagesService {
     open: boolean,
     access: OrganizationAccess,
     userId: string,
+    reader: { serviceRequestId: string; side: MessageSide },
   ): Promise<ConversationDto> {
-    const [rows, total] = await Promise.all([
+    const read = await this.prisma.client.messageRead.findUnique({
+      where: {
+        serviceRequestId_userId: {
+          serviceRequestId: reader.serviceRequestId,
+          userId,
+        },
+      },
+      select: { lastReadAt: true },
+    });
+    const [rows, total, unread] = await Promise.all([
       this.prisma.client.serviceRequestMessage.findMany({
         where,
         include: MESSAGE_INCLUDE,
@@ -173,6 +221,14 @@ export class MessagesService {
         take: MAX_LISTED_MESSAGES,
       }),
       this.prisma.client.serviceRequestMessage.count({ where }),
+      // Non lus : messages de l'autre côté reçus après la dernière lecture (tous, si jamais lue)
+      this.prisma.client.serviceRequestMessage.count({
+        where: {
+          ...where,
+          authorSide: { not: reader.side },
+          ...(read ? { createdAt: { gt: read.lastReadAt } } : {}),
+        },
+      }),
     ]);
     return {
       open,
@@ -182,6 +238,7 @@ export class MessagesService {
       ),
       items: rows.reverse().map((row) => toDto(row, userId)),
       total,
+      unread_count: unread,
     };
   }
 

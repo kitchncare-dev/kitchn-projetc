@@ -23,6 +23,7 @@ import {
 import {
   CreateDiagnosisDto,
   CreateQuoteDto,
+  ProposeQuoteSlotsDto,
   DiagnosisDto,
   QuoteDto,
 } from './dto/quote.dto.js';
@@ -98,5 +99,21 @@ export class TechnicianQuotesController {
     @Body() body: CreateQuoteDto,
   ): Promise<QuoteDto> {
     return this.quotes.reviseQuote(id, auth.userId, body);
+  }
+
+  @Post('quote/slots')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(QUOTE_WRITE, 'assignment')
+  @ApiOperation({
+    summary:
+      'Créneaux d’un devis à planifier envoyé sans créneau (réparation proposée tout de suite) : prix inchangé, nouveau délai',
+  })
+  @ApiOkResponse({ type: QuoteDto })
+  proposeSlots(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Body() body: ProposeQuoteSlotsDto,
+  ): Promise<QuoteDto> {
+    return this.quotes.proposeSlots(id, auth.userId, body);
   }
 }
