@@ -1,11 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { sendRequest, uploadRequestPhoto } from "@/lib/customer/new-request-actions";
-import { acceptPriceIncrease, cancelRequest, declinePriceIncrease } from "@/lib/customer/request-actions";
+import {
+  acceptPriceIncrease,
+  cancelRequest,
+  declinePriceIncrease,
+  deleteRequest,
+  relaunchRequest,
+} from "@/lib/customer/request-actions";
+import { toast } from "@/components/ui/toaster";
+import { useIsOffline } from "@/lib/offline/connection";
 import { formatCents } from "@/lib/quote";
 
 import { useOnlineAction } from "@/lib/customer/use-online-action";
@@ -154,6 +163,99 @@ export function CancelRequest({ requestId }: { requestId: string }) {
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
           Retour
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Aucun technicien : relancer la recherche (nouvelle recherche depuis les plus proches, frais recalculés au
+ * barème du moment, affichés sur le bouton). Confirmée en ligne : elle prévient des techniciens (ADR 0013).
+ */
+export function RelaunchRequest({
+  requestId,
+  newFee,
+  currency,
+  secondary,
+}: {
+  requestId: string;
+  newFee: number | null;
+  currency: string;
+  /** Une relance plus chère est aussi proposée : ce bouton passe au second plan. */
+  secondary: boolean;
+}) {
+  const { run, pending, offline, message, busy } = useOnlineAction();
+  // Même clé à chaque nouvel essai : jamais deux relances après une réponse perdue.
+  const key = useRef<string | null>(null);
+  return (
+    <div className="flex flex-col gap-3">
+      <OfflineNote offline={offline} what="relancer la demande" />
+      <Failure message={message} />
+      <Button
+        variant={secondary ? "outline" : "default"}
+        size="touch"
+        className="sm:self-start"
+        isDisabled={busy}
+        isPending={pending}
+        onPress={() => {
+          key.current ??= crypto.randomUUID();
+          const idempotencyKey = key.current;
+          run(() => relaunchRequest(requestId, idempotencyKey), "Recherche relancée");
+        }}
+      >
+        {pending ? "Relance…" : newFee !== null ? `Relancer la recherche (${formatCents(newFee, currency)})` : "Relancer la recherche"}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Suppression d'un brouillon ou d'une demande sans technicien, confirmée en deux temps : la demande disparaît de
+ * la liste (l'équipement est libéré pour une nouvelle demande). Retour à la liste ensuite.
+ */
+export function DeleteRequest({ requestId, draft }: { requestId: string; draft: boolean }) {
+  const router = useRouter();
+  const offline = useIsOffline();
+  const [pending, startTransition] = useTransition();
+  const [confirming, setConfirming] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const what = draft ? "le brouillon" : "la demande";
+
+  function remove() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await deleteRequest(requestId);
+      if (result.ok) {
+        toast({ title: draft ? "Brouillon supprimé" : "Demande supprimée" });
+        router.replace("/demandes");
+        return;
+      }
+      setMessage(result.message);
+      if (result.kind === "conflict") router.refresh();
+    });
+  }
+
+  if (!confirming)
+    return (
+      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
+        Supprimer {what}
+      </Button>
+    );
+  return (
+    <div className="flex flex-col gap-3 border-t border-border pt-4">
+      <p className="font-medium">Supprimer {what} ?</p>
+      <p className="text-sm text-muted-foreground">
+        Elle disparaît de vos demandes. Vous pourrez en créer une nouvelle pour cet équipement.
+      </p>
+      <OfflineNote offline={offline} what="supprimer" />
+      <Failure message={message} />
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button variant="destructive" size="touch" isDisabled={pending || offline} isPending={pending} onPress={remove}>
+          {pending ? "Suppression…" : `Supprimer ${what}`}
+        </Button>
+        <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
+          Garder
         </Button>
       </div>
     </div>

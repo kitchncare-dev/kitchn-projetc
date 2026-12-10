@@ -54,6 +54,8 @@ export type Offer = {
   place: Place;
   distance_km: number | null;
   travel_fee_cents: number;
+  /** Ce que perçoit le technicien (frais moins la commission de la plateforme) */
+  technician_fee_cents: number;
   currency: string;
   zone: string;
   price_increased: boolean;
@@ -162,6 +164,8 @@ export type Assignment = {
     equipment: EquipmentSnapshot;
     place: Place;
     travel_fee_cents: number;
+    /** Ce que perçoit le technicien pour le déplacement */
+    technician_fee_cents: number | null;
     currency: string;
     attachments: { id: string; original_name: string; mime_type: string; size_bytes: number }[];
   };

@@ -84,7 +84,7 @@ function QuoteSummary({ quote }: { quote: Quote }) {
           ["Total HT", version.subtotal_cents],
           ["TVA", version.vat_cents],
           ["Total TTC", version.total_cents],
-          ["Frais de déplacement", version.travel_fee_cents],
+          ["Frais de déplacement facturés au client", version.travel_fee_cents],
         ].map(([label, cents]) => (
           <div key={label} className="flex justify-between gap-4">
             <dt className="text-muted-foreground">{label}</dt>
@@ -166,7 +166,8 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex flex-col gap-2 pb-2">
         <p className="font-heading text-2xl font-bold tracking-tight text-balance">{equipmentName(request.equipment)}</p>
         <p className="text-sm text-muted-foreground">
-          {urgencyText(request.urgency, request.scheduled_for)} · déplacement {formatCents(request.travel_fee_cents, request.currency)}
+          {urgencyText(request.urgency, request.scheduled_for)} · vous percevez{" "}
+          {formatCents(request.technician_fee_cents ?? request.travel_fee_cents, request.currency)} pour le déplacement
         </p>
         <StatusPill tone={started || step.action ? "action" : "neutral"}>{started ? "Intervention en cours" : step.label}</StatusPill>
       </div>

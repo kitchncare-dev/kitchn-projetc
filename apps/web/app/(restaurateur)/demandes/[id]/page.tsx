@@ -35,7 +35,8 @@ import { customerOrganization } from "@/lib/session/organizations";
 
 import { Countdown } from "./countdown";
 import { QuoteDecision } from "./quote-decision";
-import { CancelRequest, DraftActions, PriceIncreaseDecision } from "./request-decisions";
+import { estimateTravelFee } from "@/lib/customer/new-request-actions";
+import { CancelRequest, DeleteRequest, DraftActions, PriceIncreaseDecision, RelaunchRequest } from "./request-decisions";
 import { RequestTimeline } from "./request-timeline";
 import { SearchWatch } from "./search-radar";
 import { slotText } from "./slot-text";
@@ -254,6 +255,10 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       : URGENCY_LABEL[request.urgency];
   const line = progress(request);
   const increase = request.price_increase;
+  // Frais d'une relance, au barème du moment (l'API les recalcule ; on les affiche sur le bouton).
+  const relaunchFee = request.allowed_actions.includes("relaunch")
+    ? await estimateTravelFee(request.establishment.id, request.urgency)
+    : null;
   const assignment = request.assignment;
   const phase = phaseOf(request);
   const quoteToDecide = quote ? quote.allowed_actions.some((action) => action !== "renew_start_code") : false;
@@ -357,6 +362,20 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       ) : null}
 
       {/* Décisions et code : les seules cartes de la page, parce qu'elles attendent la personne. */}
+      {can("relaunch") ? (
+        <Section id="relaunch-title" title="Aucun technicien disponible" highlight>
+          <p className="max-w-prose text-sm text-muted-foreground">
+            Aucun technicien n&apos;a accepté pour le moment. Relancez la recherche : elle repart des plus proches, avec
+            les frais de déplacement du moment. Vous pouvez aussi supprimer la demande.
+          </p>
+          <RelaunchRequest
+            requestId={request.id}
+            newFee={relaunchFee ?? null}
+            currency={currency}
+            secondary={increase?.status === "PROPOSED" && can("accept_price_increase")}
+          />
+        </Section>
+      ) : null}
       {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
         <Section id="increase-title" title="Aucun technicien n'a répondu" highlight>
           <PriceIncreaseDecision
@@ -467,7 +486,12 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         </div>
       ) : null}
 
-      {can("cancel") ? <CancelRequest requestId={request.id} /> : null}
+      {/* Brouillon ou sans technicien : « Supprimer » remplace « Annuler » (la demande quitte la liste). */}
+      {can("delete") ? (
+        <DeleteRequest requestId={request.id} draft={request.status === "DRAFT"} />
+      ) : can("cancel") ? (
+        <CancelRequest requestId={request.id} />
+      ) : null}
     </div>
   );
 }

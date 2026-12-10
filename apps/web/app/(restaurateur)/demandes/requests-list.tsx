@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert, CloudUpload } from "lucide-react";
+import { CircleAlert, CloudUpload, FilePen, Trash2 } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
+import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { toast } from "@/components/ui/toaster";
+import { deleteRequest } from "@/lib/customer/request-actions";
 import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
 import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { DRAFT_KIND } from "@/lib/customer/draft-outbox";
@@ -32,6 +37,7 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", {
   year: "numeric",
   timeZone: "Europe/Paris",
 });
+const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
   month: "long",
@@ -133,9 +139,18 @@ export function RequestsList({
             {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
           </p>
           <CardList>
-            {items.map((item) => (
-              <RequestRow key={item.id} request={item} />
-            ))}
+            {items.map((item) =>
+              item.status === "DRAFT" && item.allowed_actions.includes("submit") ? (
+                <DraftRow
+                  key={item.id}
+                  request={item}
+                  offline={offline}
+                  onDeleted={() => void query.refetch()}
+                />
+              ) : (
+                <RequestRow key={item.id} request={item} />
+              ),
+            )}
           </CardList>
         </>
       ) : null}
@@ -179,11 +194,8 @@ function RequestRow({ request }: { request: ServiceRequestSummary }) {
       ? `Planifiée le ${dateTimeFormat.format(new Date(request.scheduled_for))}`
       : URGENCY_LABEL[request.urgency];
   const decisionNeeded = request.allowed_actions.includes("accept_price_increase");
-  const resumable = request.status === "DRAFT" && request.allowed_actions.includes("submit");
-  // Un brouillon s'ouvre dans le formulaire de R02 ; les autres demandes, dans leur suivi (R03).
-  const href = resumable
-    ? `/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`
-    : `/demandes/${encodeURIComponent(request.id)}`;
+  const relaunchable = request.allowed_actions.includes("relaunch");
+  const href = `/demandes/${encodeURIComponent(request.id)}`;
   const date = request.submitted_at
     ? `Envoyée le ${dateFormat.format(new Date(request.submitted_at))}`
     : `Créée le ${dateFormat.format(new Date(request.created_at))}`;
@@ -191,7 +203,7 @@ function RequestRow({ request }: { request: ServiceRequestSummary }) {
     <li>
       <CardLink href={href}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <StatusPill tone={statusTone(request, decisionNeeded || resumable)}>
+          <StatusPill tone={statusTone(request, decisionNeeded)}>
             {REQUEST_STATUS_LABEL[request.status] ?? request.status}
           </StatusPill>
           {request.urgency === "URGENT" ? (
@@ -212,8 +224,100 @@ function RequestRow({ request }: { request: ServiceRequestSummary }) {
             Décision attendue : hausse des frais proposée
           </p>
         ) : null}
-        {resumable ? <p className="text-sm font-medium text-primary">Reprendre le brouillon</p> : null}
+        {relaunchable && !decisionNeeded ? (
+          <p className="text-sm font-medium text-primary">Relancer la recherche ou supprimer la demande</p>
+        ) : null}
       </CardLink>
+    </li>
+  );
+}
+
+/**
+ * Brouillon : ligne compacte (une ligne, pas de carte haute). Le lien rouvre le formulaire de R02 ; l'icône
+ * corbeille supprime le brouillon après une confirmation sur place (en ligne seulement, ADR 0013).
+ */
+function DraftRow({
+  request,
+  offline,
+  onDeleted,
+}: {
+  request: ServiceRequestSummary;
+  offline: boolean;
+  onDeleted: () => void;
+}) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const name = request.equipment.display_name;
+
+  function remove() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await deleteRequest(request.id);
+      if (result.ok) {
+        setGone(true);
+        toast({ title: "Brouillon supprimé" });
+        onDeleted();
+        router.refresh();
+        return;
+      }
+      setMessage(result.message);
+    });
+  }
+
+  if (gone) return null;
+  return (
+    <li className={cn(cardClass, "flex flex-col gap-2 py-3")}>
+      <div className="flex items-center gap-3">
+        <FilePen aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+        <Link
+          href={`/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`}
+          className="min-w-0 flex-1 rounded-md outline-offset-4"
+        >
+          <span className="block truncate font-medium">{name}</span>
+          <span className="block truncate text-sm text-muted-foreground tabular-nums">
+            Brouillon du {shortDate.format(new Date(request.created_at))} · {request.establishment.name}
+          </span>
+        </Link>
+        {confirming ? null : (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11 shrink-0 rounded-full"
+            aria-label={`Supprimer le brouillon ${name}`}
+            isDisabled={offline}
+            onPress={() => setConfirming(true)}
+          >
+            <Trash2 aria-hidden="true" className="size-5" />
+          </Button>
+        )}
+      </div>
+      {confirming ? (
+        <div className="flex flex-col gap-2 pl-8 sm:flex-row sm:items-center sm:gap-3">
+          <p className="text-sm font-medium">Supprimer ce brouillon ?</p>
+          <div className="flex gap-3">
+            <Button
+              variant="destructive"
+              className="h-11 px-4"
+              isDisabled={pending || offline}
+              isPending={pending}
+              onPress={remove}
+            >
+              {pending ? "Suppression…" : "Supprimer"}
+            </Button>
+            <Button variant="ghost" className="h-11 px-4" isDisabled={pending} onPress={() => setConfirming(false)}>
+              Garder
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {message ? (
+        <p role="alert" className="pl-8 text-sm font-medium text-destructive">
+          {message}
+        </p>
+      ) : null}
     </li>
   );
 }

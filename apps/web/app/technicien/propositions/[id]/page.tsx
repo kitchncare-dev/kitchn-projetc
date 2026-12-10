@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
-import { getTechnicianContext } from "@/lib/technician/context";
+import { getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
 import {
   OFFER_STATUS_LABEL,
   dateTimeFormat,
@@ -26,14 +26,17 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
   const context = await getTechnicianContext();
   if (!context) return null;
   const { id } = await params;
-  const offer = await fetchOffer(context.session.accessToken, id);
+  const [offer, online] = await Promise.all([
+    fetchOffer(context.session.accessToken, id),
+    getOnlineStatus(context.session.accessToken),
+  ]);
   if (offer === null) return null;
   if (offer === undefined) notFound();
   const pending = offer.status === "PENDING";
   const facts: [string, string][] = [
     ["Lieu", `${offer.place.city} (${offer.place.postal_code})${offer.distance_km !== null ? ` · à ${Math.round(offer.distance_km)} km` : ""}`],
     ["Délai", urgencyText(offer.urgency, offer.scheduled_for)],
-    ["Frais de déplacement", formatCents(offer.travel_fee_cents, offer.currency)],
+    ["Vous percevez pour le déplacement", formatCents(offer.technician_fee_cents ?? offer.travel_fee_cents, offer.currency)],
     ["Reçue le", dateTimeFormat.format(new Date(offer.offered_at))],
   ];
 
@@ -55,7 +58,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         {facts.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-6">
             <dt className="text-sm text-muted-foreground sm:w-48 sm:shrink-0">{label}</dt>
-            <dd className={label === "Frais de déplacement" ? "font-semibold" : undefined}>{value}</dd>
+            <dd className={label === "Vous percevez pour le déplacement" ? "font-semibold tabular-nums" : undefined}>{value}</dd>
           </div>
         ))}
       </dl>
@@ -81,6 +84,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         offerId={offer.id}
         canAccept={offer.allowed_actions.includes("accept")}
         canDecline={offer.allowed_actions.includes("decline")}
+        initialOnline={online}
       />
     </div>
   );

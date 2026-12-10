@@ -10,6 +10,7 @@ export type DispatchSettings = Version & {
   scheduled_wave_minutes: number;
   scheduled_cutoff_hours: number;
   price_increase_percent: number;
+  travel_fee_commission_percent: number;
   arrival_radius_m: number;
   arrival_minutes: number;
 };

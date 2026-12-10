@@ -37,6 +37,24 @@ export async function cancelRequest(requestId: string, reason: string) {
   return post(`${request(requestId)}/cancel`, reasonOf(reason));
 }
 
+/** Relance d'une demande sans technicien : nouvelle recherche, frais recalculés (même clé à chaque nouvel essai). */
+export async function relaunchRequest(requestId: string, key: string) {
+  return post(`${request(requestId)}/relaunch`, undefined, key);
+}
+
+/** Suppression d'un brouillon ou d'une demande sans technicien : retirée des listes (rien n'est prévenu). */
+export async function deleteRequest(requestId: string): Promise<Result> {
+  try {
+    const accessToken = await getFreshAccessToken();
+    if (!accessToken) return SESSION_LOST;
+    const response = await apiFetch(request(requestId), { method: "DELETE", accessToken });
+    return response.ok ? { ok: true } : failureOf(response);
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError) return UNAVAILABLE;
+    throw cause;
+  }
+}
+
 export async function acceptPriceIncrease(requestId: string) {
   return post(`${request(requestId)}/price-increase/accept`);
 }
