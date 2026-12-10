@@ -1,7 +1,7 @@
 "use server";
 
 import { ApiUnavailableError, apiFetch, readApiError } from "@/lib/api/server";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
+import { PASSWORD_MESSAGE, isPasswordValid } from "@/lib/auth/password";
 
 export type ResetState = {
   status: "idle" | "error" | "invalid_link" | "done";
@@ -10,7 +10,7 @@ export type ResetState = {
 };
 
 const MESSAGES = {
-  password: `Choisissez un mot de passe de ${PASSWORD_MIN_LENGTH} à ${PASSWORD_MAX_LENGTH} caractères.`,
+  password: PASSWORD_MESSAGE,
   throttled: "Trop de tentatives. Patientez quelques minutes, puis réessayez.",
   unavailable:
     "Le service ne répond pas pour le moment. Réessayez dans quelques instants.",
@@ -28,10 +28,7 @@ export async function confirmPasswordReset(
   const password = String(formData.get("new_password") ?? "");
   if (token.length < 20 || token.length > 200)
     return { status: "invalid_link", message: "" };
-  if (
-    password.length < PASSWORD_MIN_LENGTH ||
-    password.length > PASSWORD_MAX_LENGTH
-  ) {
+  if (!isPasswordValid(password)) {
     return { status: "error", message: MESSAGES.password };
   }
   try {

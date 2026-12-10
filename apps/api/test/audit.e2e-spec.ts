@@ -29,7 +29,7 @@ type AuditLogBody = {
   created_at: string;
 };
 
-const PASSWORD = 'mot de passe très solide';
+const PASSWORD = 'Mot de passe très solide 1!';
 
 /** Journal d'audit (F05) : écritures par les modules, consultation par l'administration, RLS. Ignoré sans base. */
 describe.skipIf(!process.env.E2E_HAS_DATABASE)('Journal d’audit (e2e)', () => {

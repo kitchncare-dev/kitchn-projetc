@@ -9,7 +9,7 @@ import {
 } from "react-aria-components";
 
 import { FieldDescription, FieldError, Label } from "@/components/ui/field";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
+import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, isPasswordValid } from "@/lib/auth/password";
 import { cn } from "@/lib/utils";
 
 // Champ « mot de passe » d'une création de compte (inscriptions restaurateur et technicien).
@@ -18,16 +18,16 @@ import { cn } from "@/lib/utils";
 // libellé, saisie, gestionnaires de mots de passe et lecteurs d'écran fonctionnent comme d'habitude ;
 // seul son rendu est redessiné au-dessus. Police à chasse fixe dans ce seul champ, pour que chaque
 // caractère occupe exactement 1ch (exception écrite dans docs/web/direction-artistique.md).
-// La jauge ne fait que guider : l'API reste seule juge (12 à 128 caractères, F02). Elle ne compte que
-// la longueur, comme la règle ; sous le minimum, elle affiche toujours « Trop court ».
+// La jauge ne fait que guider : l'API reste seule juge (8 à 128 caractères, dont un chiffre, une majuscule et un
+// caractère spécial, F02). Tant que la règle n'est pas respectée, elle affiche « Trop faible » ; ensuite, la longueur.
 
-const LEVELS = ["Trop court", "Correct", "Bon", "Solide"] as const;
+const LEVELS = ["Trop faible", "Correct", "Bon", "Solide"] as const;
 
-/** Niveau de 1 à 4 (0 : champ vide). Longueur seule, comme la règle de l'API. */
+/** Niveau de 1 à 4 (0 : champ vide) : 1 tant que la règle de l'API n'est pas respectée, puis selon la longueur. */
 export function passwordStrength(value: string): number {
   const length = Array.from(value).length;
   if (length === 0) return 0;
-  if (length < PASSWORD_MIN_LENGTH || length > PASSWORD_MAX_LENGTH) return 1;
+  if (!isPasswordValid(value)) return 1;
   if (length < PASSWORD_MIN_LENGTH + 4) return 2;
   if (length < PASSWORD_MIN_LENGTH + 8) return 3;
   return 4;
@@ -266,9 +266,7 @@ export function NewPasswordField({
           ))}
         </div>
         <div className="flex items-baseline justify-between gap-4">
-          <FieldDescription>
-            {PASSWORD_MIN_LENGTH} caractères au moins.
-          </FieldDescription>
+          <FieldDescription>{PASSWORD_HINT}</FieldDescription>
           <span aria-live="polite" className="relative flex h-5 shrink-0 justify-end overflow-hidden text-sm font-medium">
             <AnimatePresence initial={false} mode="popLayout">
               {level > 0 ? (

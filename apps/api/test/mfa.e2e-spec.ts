@@ -8,7 +8,7 @@ import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/core/database/prisma.service.js';
 import { currentCode, enrollMfa } from './mfa-helper.js';
 
-const PASSWORD = 'mot de passe très solide';
+const PASSWORD = 'Mot de passe très solide 1!';
 
 type Session = {
   auth: { Authorization: string };

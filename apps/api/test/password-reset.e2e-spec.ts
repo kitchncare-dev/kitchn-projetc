@@ -28,8 +28,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     let prisma: PrismaService;
     let legalIds: string[];
     const notifier = new CapturingNotifier();
-    const password = 'mot de passe très solide';
-    const newPassword = 'nouveau mot de passe très solide';
+    const password = 'Mot de passe très solide 1!';
+    const newPassword = 'Nouveau mot de passe très solide 2!';
 
     const http = () => request(app.getHttpServer());
 
@@ -117,7 +117,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(200);
       await http()
         .post('/v1/auth/password-reset/confirm')
-        .send({ token, new_password: 'encore un autre mot de passe' })
+        .send({ token, new_password: 'Encore un autre mot de passe 3!' })
         .expect(400)
         .expect((res) => expect(res.body.code).toBe('invalid_reset_token'));
     });

@@ -6,11 +6,10 @@ import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { changePassword } from "@/lib/account/account-actions";
+import { PASSWORD_HINT, PASSWORD_MESSAGE, PASSWORD_MIN_LENGTH, isPasswordValid } from "@/lib/auth/password";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 
 // Mot de passe (P12) : l'ancien est exigé ; les autres appareils sont déconnectés par l'API. Confirmé en ligne.
-
-const MIN_LENGTH = 12;
 
 export function PasswordForm() {
   const { run, pending, offline, message, fields, busy } = useOnlineAction();
@@ -18,11 +17,16 @@ export function PasswordForm() {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [mismatch, setMismatch] = useState(false);
+  const [weak, setWeak] = useState(false);
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (!isPasswordValid(next)) {
+          setWeak(true);
+          return;
+        }
         if (next !== confirm) {
           setMismatch(true);
           return;
@@ -49,11 +53,14 @@ export function PasswordForm() {
         isRequired
         type="password"
         autoComplete="new-password"
-        minLength={MIN_LENGTH}
-        description={`${MIN_LENGTH} caractères au moins`}
+        minLength={PASSWORD_MIN_LENGTH}
+        description={PASSWORD_HINT}
         value={next}
-        onChange={setNext}
-        errorMessage={fields.new_password}
+        onChange={(value) => {
+          setNext(value);
+          if (isPasswordValid(value)) setWeak(false);
+        }}
+        errorMessage={weak ? PASSWORD_MESSAGE : fields.new_password}
       />
       <TextField
         label="Confirmer le nouveau mot de passe"

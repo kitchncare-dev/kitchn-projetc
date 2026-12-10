@@ -14,7 +14,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     let app: INestApplication<App>;
     let legalIds: string[];
     let prisma: PrismaService;
-    const password = 'mot de passe très solide';
+    const password = 'Mot de passe très solide 1!';
 
     const http = () => request(app.getHttpServer());
     const uniqueEmail = () => `marie.${randomUUID()}@example.com`;
@@ -102,6 +102,47 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         })
         .expect(409)
         .expect((res) => expect(res.body.code).toBe('email_taken'));
+    });
+
+    it('enregistre l’adresse en minuscules et connecte quelle que soit la casse saisie', async () => {
+      const email = uniqueEmail();
+      const typed = `  ${email.charAt(0).toUpperCase()}${email.slice(1).toUpperCase()} `;
+      const body = await register(typed);
+      expect(body.user.email).toBe(email.toLowerCase());
+      await http()
+        .post('/v1/auth/login')
+        .send({ email: email.toLowerCase(), password })
+        .expect(200);
+      await http()
+        .post('/v1/auth/login')
+        .send({ email: email.toUpperCase(), password })
+        .expect(200);
+    });
+
+    it('exige 8 caractères dont un chiffre, une majuscule et un caractère spécial', async () => {
+      const attempt = (candidate: string) =>
+        http().post('/v1/auth/register').send({
+          email: uniqueEmail(),
+          password: candidate,
+          first_name: 'A',
+          last_name: 'B',
+          accepted_legal_document_ids: legalIds,
+        });
+      const refused = await attempt('motdepasse').expect(422);
+      expect(refused.body.errors).toEqual([
+        {
+          field: 'password',
+          messages: [
+            'Le mot de passe doit contenir au moins un chiffre, une majuscule et un caractère spécial.',
+          ],
+        },
+      ]);
+      const almost = await attempt('Motdepasse1').expect(422);
+      expect(almost.body.errors[0].messages).toEqual([
+        'Le mot de passe doit contenir au moins un caractère spécial.',
+      ]);
+      await attempt('Ab1!').expect(422);
+      await attempt('Abcde1!x').expect(201);
     });
 
     it('refuse un mot de passe trop court et un champ inconnu', async () => {
@@ -299,7 +340,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(auth)
         .send({
           current_password: 'mauvais',
-          new_password: 'nouveau mot de passe solide',
+          new_password: 'Nouveau mot de passe solide 2!',
         })
         .expect(422);
       await http()
@@ -307,7 +348,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(auth)
         .send({
           current_password: password,
-          new_password: 'nouveau mot de passe solide',
+          new_password: 'Nouveau mot de passe solide 2!',
         })
         .expect(204);
 
@@ -324,7 +365,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .post('/v1/auth/login')
         .send({
           email: first.user.email,
-          password: 'nouveau mot de passe solide',
+          password: 'Nouveau mot de passe solide 2!',
         })
         .expect(200);
     });

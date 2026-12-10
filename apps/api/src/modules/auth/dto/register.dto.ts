@@ -14,13 +14,19 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PHONE_PATTERN } from '../../users/dto/update-me.dto.js';
+import {
+  IsStrongPassword,
+  NormalizeEmail,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from './credentials.js';
 import { DeviceDto } from './device.dto.js';
 
-export const PASSWORD_MIN_LENGTH = 12;
-export const PASSWORD_MAX_LENGTH = 128;
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './credentials.js';
 
 export class RegisterDto {
   @ApiProperty({ example: 'marie@example.com' })
+  @NormalizeEmail()
   @IsEmail()
   @MaxLength(254)
   email!: string;
@@ -28,9 +34,9 @@ export class RegisterDto {
   @ApiProperty({
     minLength: PASSWORD_MIN_LENGTH,
     maxLength: PASSWORD_MAX_LENGTH,
+    description: 'Au moins un chiffre, une majuscule et un caractère spécial',
   })
-  @IsString()
-  @Length(PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH)
+  @IsStrongPassword()
   password!: string;
 
   @ApiProperty({ maxLength: 100 })

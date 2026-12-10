@@ -1,7 +1,7 @@
 // Champs du formulaire d'inscription restaurateur, leur étape et le message affiché
 // quand l'API les refuse (422). Les noms sont ceux de l'API, sauf `establishment_name`.
 
-import { PASSWORD_MIN_LENGTH } from "../_shared/account";
+import { PASSWORD_MESSAGE } from "@/lib/auth/password";
 
 export type SignupStep = 1 | 2 | 3;
 
@@ -31,7 +31,7 @@ export const FIELD_MESSAGES: Record<SignupField, string> = {
   last_name: "Indiquez votre nom.",
   email: "Indiquez une adresse e-mail valide, par exemple nom@restaurant.fr.",
   phone: "Indiquez un numéro de téléphone valide, par exemple 06 12 34 56 78.",
-  password: `Choisissez un mot de passe de ${PASSWORD_MIN_LENGTH} caractères au moins.`,
+  password: PASSWORD_MESSAGE,
   legal_name: "Indiquez la raison sociale de votre entreprise.",
   trade_name: "Le nom commercial ne peut pas dépasser 200 caractères.",
   siret: "Le SIRET compte 14 chiffres.",

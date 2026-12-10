@@ -20,13 +20,12 @@ import { cn } from "@/lib/utils";
 import type { SignedInAccount } from "../_shared/account";
 import { ConsentErrorContext } from "../_shared/consent-context";
 import { NewPasswordField } from "@/components/ui/new-password-field";
+import { isPasswordValid } from "@/lib/auth/password";
 
 import { signupCustomer, type SignupState } from "./actions";
 import {
   FIELD_MESSAGES,
-  PASSWORD_MAX_LENGTH,
   STEP_OF_FIELD,
-  PASSWORD_MIN_LENGTH,
   type SignupField,
   type SignupStep,
 } from "./fields";
@@ -78,8 +77,7 @@ const validators: Record<keyof Values, (value: string) => string | null> = {
   last_name: required(FIELD_MESSAGES.last_name, 100),
   email: (v) => (EMAIL.test(v.trim()) && v.trim().length <= 254 ? null : FIELD_MESSAGES.email),
   phone: (v) => (v.trim() === "" || PHONE.test(v.trim()) ? null : FIELD_MESSAGES.phone),
-  password: (v) =>
-    v.length >= PASSWORD_MIN_LENGTH && v.length <= PASSWORD_MAX_LENGTH ? null : FIELD_MESSAGES.password,
+  password: (v) => (isPasswordValid(v) ? null : FIELD_MESSAGES.password),
   legal_name: required(FIELD_MESSAGES.legal_name),
   trade_name: (v) => (v.trim().length <= 200 ? null : FIELD_MESSAGES.trade_name),
   siret: (v) => {

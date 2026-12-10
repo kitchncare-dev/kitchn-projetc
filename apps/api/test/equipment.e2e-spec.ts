@@ -25,7 +25,7 @@ type Equipment = {
   [key: string]: unknown;
 };
 
-const PASSWORD = 'mot de passe très solide';
+const PASSWORD = 'Mot de passe très solide 1!';
 
 /** Bibliothèques et équipements (F08), droits délégués, historique, isolation. Ignoré sans base. */
 describe.skipIf(!process.env.E2E_HAS_DATABASE)('Équipements (e2e)', () => {
