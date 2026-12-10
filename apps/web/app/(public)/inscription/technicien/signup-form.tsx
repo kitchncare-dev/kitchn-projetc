@@ -16,7 +16,9 @@ import { Button } from "@/components/ui/button";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 
 import { ConsentErrorContext } from "../_shared/consent-context";
-import { siretInput, type SignedInAccount } from "../_shared/account";
+import { siretInput } from "@/lib/siret";
+
+import { type SignedInAccount } from "../_shared/account";
 import { NewPasswordField } from "@/components/ui/new-password-field";
 import { SignupSteps } from "../_shared/signup-steps";
 

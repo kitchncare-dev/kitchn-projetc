@@ -17,7 +17,9 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
-import { siretInput, type SignedInAccount } from "../_shared/account";
+import { siretInput } from "@/lib/siret";
+
+import { type SignedInAccount } from "../_shared/account";
 import { ConsentErrorContext } from "../_shared/consent-context";
 import { NewPasswordField } from "@/components/ui/new-password-field";
 import { isPasswordValid } from "@/lib/auth/password";

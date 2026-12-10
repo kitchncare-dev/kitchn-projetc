@@ -13,7 +13,7 @@ import { fetchOffersPage } from "@/lib/technician/offers-server";
 import { OffersList } from "./offers-list";
 import { OnlineNote } from "./online-note";
 
-// T10 : propositions reçues (F14), accueil de l'espace technicien quand il peut opérer.
+// T10 : propositions reçues (F14). L'accueil (T00, /technicien) en montre le nombre.
 
 export const metadata: Metadata = { title: "Propositions" };
 
