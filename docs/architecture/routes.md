@@ -259,7 +259,9 @@ Règles de mise à jour :
 | F17 | POST | `/v1/admin/payments/{id}/refunds` | Rembourser (total ou partiel, motif, audité) | admin:payment.refund | TODO | TODO |
 | **F18 Interventions planifiées** | | | | | | |
 | F18 | POST | `/v1/service-requests/{id}/schedule` | Demander une intervention ultérieure (date ou plage horaire) | request.create | TODO | TODO |
-| F18 | GET | `/v1/me/appointments` | Rendez-vous planifiés (restaurateur ou technicien) | connecté | TODO | TODO |
+| F18 | GET | `/v1/organizations/{id}/schedule` | Rendez-vous à venir des établissements accessibles : demandes planifiées (date souhaitée) et réparations au créneau choisi, du plus proche au plus lointain | request.read | OK | Yes |
+| F18 | GET | `/v1/me/schedule` | Rendez-vous à venir du technicien : interventions planifiées acceptées et réparations au créneau choisi | connecté | OK | Yes |
+| F18 | GET | `/v1/me/appointments` | (remplacée par les deux routes `schedule` ci-dessus, 2026-12-10) | connecté | TODO | TODO |
 | F18 | GET | `/v1/appointments/{id}` | Détail d'un rendez-vous | appointment.read | TODO | TODO |
 | F18 | POST | `/v1/appointments/{id}/confirm` | Confirmer le créneau (contrôle des conflits de calendrier) | appointment.update | TODO | TODO |
 | F18 | POST | `/v1/appointments/{id}/reschedule` | Proposer un autre créneau | appointment.update | TODO | TODO |

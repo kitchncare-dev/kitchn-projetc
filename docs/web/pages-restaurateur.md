@@ -14,7 +14,13 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 ### R00 `/accueil` : accueil de l'espace
 - **Statut** : faite (`apps/web/app/(restaurateur)/accueil/`). `/` et la connexion y mènent un restaurateur.
 - **Affiche** : date du jour, « Bonjour, {prénom} », « Un équipement en panne ? » et le bouton « Demander une intervention » (permission `request.create` ; sinon une phrase explique qu'il faut demander ce droit).
+- **À venir** (2026-12-10, demande du propriétaire) : avec la permission `request.read`, les **3 rendez-vous les plus proches** (demandes planifiées à leur date, réparations au créneau choisi sur le devis) en cartes (équipement ; jour et heure, nature ; établissement et ville), lien vers le suivi R03 ; puis « Voir le calendrier » (avec le nombre de rendez-vous en plus). Données : `GET /v1/organizations/{org}/schedule` lu par le serveur, puis cache client (`GET /bff/planning`, clé `schedule`, par organisation et utilisateur) : lisible hors ligne avec la date de la copie. Vide : phrase explicative ; planning indisponible : message et « Réessayer », sans bloquer l'accueil.
 - **Non fait** : carte « devis à valider » : aucune route de l'API ne liste les devis en attente d'une organisation (à prévoir côté API, par exemple `GET /v1/organizations/{org}/quotes?awaiting_decision=true`).
+
+### R05 `/planning` : calendrier (F18, F21)
+- **Statut** : faite (2026-12-10, `apps/web/app/(restaurateur)/planning/`, composant commun avec T14 `components/schedule/schedule-calendar.tsx`). Rubrique « Accueil » de la navigation.
+- **Affiche** : grille du mois (lundi en premier, mois précédent et suivant en boutons ronds), jour du jour cerclé, point cuivre sous les jours qui ont un rendez-vous ; toucher un jour n'affiche que ses rendez-vous (toucher de nouveau : tout le mois), sinon les rendez-vous du mois groupés par jour (« Aujourd'hui », « Demain », puis la date). Même carte qu'à l'accueil. Vide : « Rien de planifié… » (ce jour-là, ce mois-ci, ou pour le moment).
+- **Données** : `GET /v1/organizations/{org}/schedule`, même cache que R00.
 
 ## Demandes d'intervention
 

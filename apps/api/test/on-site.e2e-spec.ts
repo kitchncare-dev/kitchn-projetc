@@ -112,6 +112,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     let legalIds: string[];
     let admin: Account;
     let client: Account;
+    let clientOrgId: string;
     let tech: Technician;
     let rival: Technician;
     let establishmentId: string;
@@ -410,6 +411,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .send({ type: 'CUSTOMER', legal_name: 'Bistrot de Vincennes' })
         .expect(201);
+      clientOrgId = (organization.body as { id: string }).id;
       const establishment = await http()
         .post(
           `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,
@@ -1167,6 +1169,115 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .expect(200)
       ).body as Quote;
       expect(chosen.status).toBe('SCHEDULED');
+
+      // Planning : la réparation au créneau choisi, côté technicien et côté restaurateur, pas chez un autre
+      type Schedule = {
+        items: {
+          kind: string;
+          starts_at: string;
+          ends_at: string | null;
+          service_request_id: string;
+          assignment_id: string | null;
+          establishment_name: string;
+          city: string;
+        }[];
+      };
+      const slot = forClient.version.slots[0];
+      const repair = {
+        kind: 'REPAIR',
+        starts_at: slot.starts_at,
+        ends_at: slot.ends_at,
+        service_request_id: visit.requestId,
+        assignment_id: visit.assignmentId,
+        establishment_name: 'Bistrot du Château',
+        city: 'Vincennes',
+      };
+      const techSchedule = (
+        await http().get('/v1/me/schedule').set(tech.auth).expect(200)
+      ).body as Schedule;
+      expect(techSchedule.items).toContainEqual(
+        expect.objectContaining(repair),
+      );
+      const clientSchedule = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/schedule`)
+          .set(client.auth)
+          .expect(200)
+      ).body as Schedule;
+      expect(clientSchedule.items).toContainEqual(
+        expect.objectContaining(repair),
+      );
+      const rivalSchedule = (
+        await http().get('/v1/me/schedule').set(rival.auth).expect(200)
+      ).body as Schedule;
+      expect(
+        rivalSchedule.items.some(
+          (i) => i.service_request_id === visit.requestId,
+        ),
+      ).toBe(false);
+      // Le planning d'une organisation n'est pas lisible par un tiers
+      await http()
+        .get(`/v1/organizations/${clientOrgId}/schedule`)
+        .set(rival.auth)
+        .expect((res) => expect([403, 404]).toContain(res.status));
+
+      // Demande planifiée envoyée, sans technicien : visible du restaurateur seulement, à sa date
+      const equipment = await http()
+        .post(`/v1/libraries/${libraryId}/equipment`)
+        .set(client.auth)
+        .send({
+          equipment_type_id: typeId,
+          name: 'Lave-vaisselle',
+          thermal_class: 'HOT',
+        })
+        .expect(201);
+      const scheduledFor = hoursAhead(72);
+      const draft = await http()
+        .post(`/v1/establishments/${establishmentId}/service-requests`)
+        .set(client.auth)
+        .send({
+          equipment_id: (equipment.body as { id: string }).id,
+          urgency: 'SCHEDULED',
+          scheduled_for: scheduledFor,
+          description: 'Entretien annuel',
+        })
+        .expect(201);
+      const plannedId = (draft.body as { id: string }).id;
+      await http()
+        .post(`/v1/service-requests/${plannedId}/attachments`)
+        .set(client.auth)
+        .attach('file', PNG, { filename: 'plaque.png' })
+        .expect(201);
+      await http()
+        .post(`/v1/service-requests/${plannedId}/submit`)
+        .set(client.auth)
+        .expect(200);
+      const withPlanned = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/schedule`)
+          .set(client.auth)
+          .expect(200)
+      ).body as Schedule;
+      const planned = withPlanned.items.find(
+        (i) => i.service_request_id === plannedId,
+      );
+      expect(planned).toMatchObject({
+        kind: 'INTERVENTION',
+        ends_at: null,
+        assignment_id: null,
+      });
+      expect(new Date(planned!.starts_at).getTime()).toBe(
+        new Date(scheduledFor).getTime(),
+      );
+      // Du plus proche au plus lointain
+      const starts = withPlanned.items.map((i) => i.starts_at);
+      expect([...starts].sort()).toEqual(starts);
+      const techAfter = (
+        await http().get('/v1/me/schedule').set(tech.auth).expect(200)
+      ).body as Schedule;
+      expect(
+        techAfter.items.some((i) => i.service_request_id === plannedId),
+      ).toBe(false);
     });
 
     it('cloisonnement en base : ni un tiers ni un autre technicien ne lisent rapports, devis et positions', async () => {

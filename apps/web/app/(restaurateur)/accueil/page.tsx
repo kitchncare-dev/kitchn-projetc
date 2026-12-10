@@ -4,11 +4,14 @@ import { Suspense } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { UpcomingSchedule } from "@/components/schedule/upcoming";
+import { fetchCustomerSchedule } from "@/lib/schedule/server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 import { cn } from "@/lib/utils";
 
-// Accueil de l'espace restaurateur (docs/web/pages-restaurateur.md, R00) : salutation et action principale.
+// Accueil de l'espace restaurateur (docs/web/pages-restaurateur.md, R00) : salutation, action principale, puis les
+// rendez-vous les plus proches (interventions planifiées, réparations) et le lien vers le calendrier.
 
 export const metadata: Metadata = { title: "Accueil" };
 
@@ -24,6 +27,11 @@ async function Home() {
   const organization = session ? customerOrganization(session) : undefined;
   if (!session || !organization) return null; // le layout a déjà redirigé
   const canCreate = organization.permissions.includes("request.create");
+  const canRead = organization.permissions.includes("request.read");
+  // Le planning est un complément : son absence n'empêche pas d'afficher l'accueil
+  const planned = canRead
+    ? await fetchCustomerSchedule(session.accessToken, organization.id).catch(() => null)
+    : null;
 
   return (
     <>
@@ -65,6 +73,16 @@ async function Home() {
           </p>
         )}
       </section>
+
+      {canRead ? (
+        <div className="mt-12">
+          <UpcomingSchedule
+            side="customer"
+            ownerId={`${organization.id}/${session.me.id}`}
+            initial={planned}
+          />
+        </div>
+      ) : null}
     </>
   );
 }

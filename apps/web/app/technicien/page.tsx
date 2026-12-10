@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { fetchTechnicianSchedule } from "@/lib/schedule/server";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 import { fetchAssignments, fetchOffersPage } from "@/lib/technician/offers-server";
 
@@ -19,6 +20,15 @@ const dayFormat = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
+/** Le planning est un complément : son absence ne doit pas empêcher d'afficher les missions. */
+async function schedule(accessToken: string) {
+  try {
+    return await fetchTechnicianSchedule(accessToken);
+  } catch {
+    return null;
+  }
+}
+
 /** Le nombre de propositions est un complément : son absence ne doit pas empêcher d'afficher les missions. */
 async function pendingOffers(accessToken: string) {
   try {
@@ -35,9 +45,10 @@ async function Home() {
   const coverage = await getCoverage(session.accessToken);
   if (!coverage?.readiness.can_operate) redirect("/technicien/profil");
 
-  const [missions, offers] = await Promise.all([
+  const [missions, offers, planned] = await Promise.all([
     fetchAssignments(session.accessToken),
     pendingOffers(session.accessToken),
+    schedule(session.accessToken),
   ]);
   if (!missions) return null;
 
@@ -48,7 +59,7 @@ async function Home() {
         <h1 className="mt-1 text-3xl font-bold tracking-tight">Bonjour, {session.me.first_name}</h1>
       </header>
       <div className="mt-10">
-        <HomeBoard ownerId={session.me.id} missions={missions} offers={offers} />
+        <HomeBoard ownerId={session.me.id} missions={missions} offers={offers} schedule={planned} />
       </div>
     </>
   );

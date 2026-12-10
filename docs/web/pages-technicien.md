@@ -86,9 +86,12 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 ### T00 `/technicien` : accueil (F14)
 - **Statut** : faite (2026-12-10, `apps/web/app/technicien/page.tsx`, `home-board.tsx`), à la demande du propriétaire : une mission acceptée se retrouve sans passer par l'onglet Missions.
 - **Données** : `GET /v1/me/assignments` et `GET /v1/me/offers?status=PENDING`, lus par le serveur puis gardés dans les mêmes caches que T12 et T10 (clés `technician-assignments` et `technician-offers`, routes `/bff/technicien/missions` et `/bff/technicien/propositions`). La copie du serveur, plus récente, remplace aussitôt celle de l'appareil : une mission acceptée à l'instant apparaît sans attendre la relecture (même correctif sur T12).
-- **Contenu**, dans l'ordre : date et salutation ; **Missions en cours** (mêmes lignes que T12) ; **Interventions planifiées**, seulement s'il y en a : missions planifiées pour un jour à venir (heure de Paris) pas encore commencées, de la plus proche à la plus lointaine, avec l'étape « À venir » (le jour même, elles repassent dans « Missions en cours », « À démarrer ») ; **Propositions** : nombre de propositions en attente et « Voir les propositions » (bouton cuivre s'il y en a, en contour sinon).
+- **Contenu**, dans l'ordre : date et salutation ; **Missions en cours** (mêmes lignes que T12 ; les interventions planifiées des jours suivants n'y sont pas) ; **À venir** (2026-12-10) : les 3 rendez-vous les plus proches, interventions planifiées et **réparations au créneau choisi** après un devis (`GET /v1/me/schedule`, cache `schedule`, route `/bff/technicien/planning`), lien vers la mission, puis « Voir le calendrier » (T14) ; enfin **Propositions** (nombre en attente, bouton vers T10).
 - **États** : squelette ; sans mission, phrase « Aucune mission en cours » ; hors ligne ou relecture impossible, date de la copie affichée ; nombre de propositions indisponible signalé sans bloquer les missions ; erreur de la page : `app/technicien/error.tsx`.
-- **À prévoir** : les réparations planifiées après un devis (F15, créneau choisi) pourront y figurer quand l'API les renverra avec la mission.
+
+### T14 `/technicien/planning` : calendrier (F21)
+- **Statut** : faite (2026-12-10, `apps/web/app/technicien/planning/`), même composant que R05 : grille du mois avec un point sous les jours chargés, liste du mois ou du jour choisi ; chaque rendez-vous mène à la mission (T13). Lisible hors ligne (cache `schedule`).
+- **Données** : `GET /v1/me/schedule`.
 
 ### T10 `/technicien/propositions` : propositions reçues (F14)
 - **Données** : `GET /v1/me/offers?status=` (onglets par statut : en attente par défaut, acceptées, puis les autres).
