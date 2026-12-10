@@ -13,7 +13,7 @@ Chaque utilisateur dispose d'un centre de notifications dans l'application et re
 - **Périmètre** : centre de notifications interne, e-mails de compte (F02), alertes des justificatifs (F10). Préférences par canal, SMS, push et invitations : plus tard.
 
 ## Règles métier
-- **Centre de notifications** (`/v1/me/notifications`) : chacun ne voit que les siennes (RLS). Liste paginée (`limit`, `offset`), plus récentes d'abord, filtre `unread_only` ; `unread_count` dans la page et par `GET /v1/me/notifications/unread-count`. Marquer une notification comme lue (`notification_not_found`, 404, si elle n'existe pas ou appartient à un autre) ou tout marquer comme lu. Une notification n'est jamais supprimée.
+- **Centre de notifications** (`/v1/me/notifications`) : chacun ne voit que les siennes (RLS). Liste paginée (`limit`, `offset`), plus récentes d'abord, filtre `unread_only` ; `unread_count` dans la page et par `GET /v1/me/notifications/unread-count`. Marquer une notification comme lue (`notification_not_found`, 404, si elle n'existe pas ou appartient à un autre) ou tout marquer comme lu. **Suppression (2026-12-10)** : la personne supprime une notification, ses notifications lues ou toutes ; elle disparaît aussitôt pour elle (`deleted_at`), puis la base l'**efface définitivement 2 jours après** (tâche planifiée `notifications-purge`, chaque nuit à 3 h 20, fonction `app.purge_deleted_notifications()`), pour ne pas accumuler les notifications sur le long terme. `app_runtime` n'a toujours pas le droit `DELETE`.
 - **Contenu** : `type` (`domaine.événement`, par exemple `technician_document.expiring_soon`), `title`, `body`, `link` (chemin du front où agir, commence par `/`), `data` (codes et dates utiles à l'affichage).
 - **Une seule fois** : une notification porteuse d'une `dedupe_key` n'est créée (et son e-mail envoyé) qu'une fois par destinataire.
 - **Vérification de l'adresse e-mail** : un lien est envoyé automatiquement à l'inscription (un échec d'envoi ne fait pas échouer l'inscription). `POST /v1/auth/email-verification/request` (connecté) renvoie un nouveau lien et rend caducs les précédents ; `email_already_verified` (409) si l'adresse est déjà vérifiée. Jeton aléatoire, **48 heures**, usage unique, stocké sous forme d'empreinte avec l'adresse visée. `POST /v1/auth/email-verification/confirm` (public) : `invalid_verification_token` (400) si le jeton est inconnu, utilisé, expiré, si le compte n'est pas actif ou si l'adresse du compte a changé. Page du front : `/verify-email?token=…`.
@@ -35,6 +35,8 @@ Tables `notifications` et `email_verification_tokens`, fonction `app.technician_
 | GET | `/v1/me/notifications/unread-count` | connecté | faite |
 | POST | `/v1/me/notifications/{id}/read` | connecté | faite |
 | POST | `/v1/me/notifications/read-all` | connecté | faite |
+| DELETE | `/v1/me/notifications/{id}` (204) | connecté | faite |
+| DELETE | `/v1/me/notifications?read_only=true` (toutes, ou seulement les lues ; renvoie `unread_count`) | connecté | faite |
 | POST | `/v1/auth/email-verification/request` | connecté | faite |
 | POST | `/v1/auth/email-verification/confirm` | public | faite |
 | GET / PUT | `/v1/me/notification-preferences` | connecté | prévue |
@@ -42,12 +44,13 @@ Tables `notifications` et `email_verification_tokens`, fonction `app.technician_
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Centre de notifications (cloche + liste) | `/notifications` et cloche de l'en-tête (P13, `../web/pages-communes.md`) | faite côté restaurateur (quatre états, lecture hors ligne en file) ; technicien à faire |
+| Centre de notifications (cloche + liste) | `/notifications` et cloche de l'en-tête (P13, `../web/pages-communes.md`) | faite (restaurateur et technicien : quatre états, lecture et suppression hors ligne en file ; bouton corbeille par notification, « Supprimer les lues » ou « Tout supprimer ») |
 | Vérification de l'adresse | `/verify-email` (P06) et bandeau « Adresse e-mail non vérifiée » | faite (voir F02) |
 | Nouveau mot de passe | `/reset-password` (P05) | à faire |
 
 ## Critères d'acceptation
 - [x] Centre de notifications : liste, non lues, marquer comme lu, tout lire ; isolation vérifiée en base avec le rôle de l'API.
+- [x] Suppression d'une notification, des lues, de toutes ; effacement définitif après 2 jours (`notifications.e2e-spec.ts`).
 - [x] Lien de vérification envoyé à l'inscription et sur demande ; confirmation à usage unique.
 - [x] Lien de réinitialisation envoyé par e-mail.
 - [x] Alertes J-21, expiration et blocage, une seule fois par étape, avec e-mail.

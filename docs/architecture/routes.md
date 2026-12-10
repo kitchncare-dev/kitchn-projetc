@@ -174,6 +174,8 @@ Règles de mise à jour :
 | F12 | GET | `/v1/me/notifications/unread-count` | Nombre de notifications non lues | connecté | OK | Yes |
 | F12 | POST | `/v1/me/notifications/{id}/read` | Marquer une notification comme lue | connecté | OK | Yes |
 | F12 | POST | `/v1/me/notifications/read-all` | Tout marquer comme lu | connecté | OK | Yes |
+| F12 | DELETE | `/v1/me/notifications/{id}` | Supprimer une notification (204 ; effacée en base 2 jours après) | connecté | OK | Yes |
+| F12 | DELETE | `/v1/me/notifications` | Supprimer toutes ses notifications, ou les lues (`read_only=true`) ; renvoie `unread_count` | connecté | OK | Yes |
 | F12 | GET | `/v1/me/notification-preferences` | Préférences par canal (e-mail, SMS, push) | connecté | TODO | TODO |
 | F12 | PUT | `/v1/me/notification-preferences` | Modifier ses préférences | connecté | TODO | TODO |
 | F12 | — | ~~`/v1/internal/notifications/deliver`~~ | Remplacée par la file `mail` du worker (BullMQ, ADR 0010) : pas de route | — | OK | Yes |
@@ -296,16 +298,18 @@ Règles de mise à jour :
 | F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | assignment.read | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages/read` | Conversation lue (messagerie ouverte à l'écran) : remet `unread_count` à zéro | request.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages/read` | Conversation lue par le technicien (messagerie ouverte à l'écran) | assignment.read | OK | Yes |
-| F23 | GET | `/v1/service-requests/{id}/review` | Avis sur l'intervention (null s'il n'est pas donné) et `allowed_actions` (`review`) | request.read | OK | Yes |
-| F23 | POST | `/v1/service-requests/{id}/review` | Noter l'intervention clôturée : ponctualité et compétence (1 à 5), commentaire facultatif ; une seule fois (409) | request.review | OK | Yes |
+| F23 | GET | `/v1/service-requests/{id}/review` | Avis sur l'intervention (null s'il n'est pas donné), échéance `deadline` et `allowed_actions` (`review`) | request.read | OK | Yes |
+| F23 | POST | `/v1/service-requests/{id}/review` | Noter l'intervention clôturée (créateur seul, dans les 7 jours) : ponctualité et compétence (1 à 5), commentaire facultatif ; une seule fois (409) ; notifie le technicien | request.review | OK | Yes |
 | F22 | GET | `/v1/admin/service-requests/{id}/messages` | Accès administratif encadré (litige, motif, audité) | admin:dispute.manage | OK | TODO |
 | **F23 Avis et qualité de service** | | | | | | |
-| F23 | POST | `/v1/interventions/{id}/review` | Noter le technicien après intervention | review.create | TODO | TODO |
+| F23 | GET | `/v1/assignments/{id}/review` | Avis de la mission vu par le technicien (sans le prénom du client), signalement et `allowed_actions` (`report`) | assignment.read | OK | Yes |
+| F23 | POST | `/v1/assignments/{id}/review/report` | Signaler un avis injurieux (motif facultatif ; une fois, 409) | assignment.read | OK | Yes |
+| F23 | GET | `/v1/me/reviews` | Avis reçus en détail, paginés, avec moyennes | connecté | OK | Yes |
+| F23 | GET | `/v1/admin/review-reports` | Signalements d'avis (`status` OPEN ou RESOLVED) | admin:review.moderate | OK | Yes |
+| F23 | POST | `/v1/admin/review-reports/{id}/resolve` | Conserver l'avis (`KEPT`) ou masquer le commentaire (`COMMENT_HIDDEN`) ; audité, une fois (409) | admin:review.moderate | OK | Yes |
 | F23 | GET | `/v1/technician-profiles/{id}` | Profil public d'un technicien (compétences, fiabilité) | connecté | TODO | TODO |
 | F23 | GET | `/v1/technician-profiles/{id}/reviews` | Avis sur un technicien | connecté | TODO | TODO |
 | F23 | POST | `/v1/reviews/{id}/reply` | Réponse du technicien à un avis | review.reply | TODO | TODO |
-| F23 | GET | `/v1/admin/reviews` | Avis à modérer | admin:review.moderate | TODO | TODO |
-| F23 | POST | `/v1/admin/reviews/{id}/moderate` | Publier ou masquer un avis (motif, audité) | admin:review.moderate | TODO | TODO |
 | **F24 Administration opérationnelle et litiges** | | | | | | |
 | F24 | GET | `/v1/admin/service-requests` | Tableau de bord des demandes (recherche multicritère) | admin:request.read | TODO | TODO |
 | F24 | GET | `/v1/admin/service-requests/{id}` | Dossier complet d'une demande (devis, rapports, paiements) | admin:request.read | TODO | TODO |

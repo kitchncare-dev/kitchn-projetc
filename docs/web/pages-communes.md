@@ -50,7 +50,7 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 - **Parcours en trois étapes** sur la même page (mobile d'abord : formulaires courts), avec indicateur « Étape n sur 3 » :
   1. **Vous** : prénom, nom, adresse e-mail, téléphone (facultatif), mot de passe (8 caractères au moins, dont un chiffre, une majuscule et un caractère spécial) dans le champ animé `components/ui/new-password-field.tsx` (2026-12-08) : points qui se changent en caractères quand on affiche le mot de passe, œil qui s'ouvre et se ferme, jauge de robustesse sous le champ (« Trop faible » tant que la règle de l'API n'est pas respectée, puis « Correct », « Bon », « Solide » selon la longueur). Même champ pour l'inscription technicien ; la connexion, la réinitialisation et « Mon compte » gardent le champ simple.
   2. **Votre entreprise** : raison sociale (obligatoire), nom commercial (facultatif), SIRET (facultatif, 14 chiffres ; le champ ne garde que les chiffres, 14 au plus, espaces d'un copier-coller retirés).
-  3. **Votre établissement** : nom (pré-rempli avec le nom commercial ou la raison sociale), adresse, complément (facultatif), code postal (5 chiffres), ville ; case d'acceptation des CGU et de la politique de confidentialité.
+  3. **Votre établissement** : nom (pré-rempli avec le nom commercial ou la raison sociale), **type de lieu** (liste obligatoire : restaurant, bar ou café, hôtel, cantine scolaire, cantine d'entreprise, restauration en établissement de santé, dark kitchen, traiteur, boulangerie, autre ; 2026-12-10), adresse, complément (facultatif), code postal (5 chiffres), ville, **consignes pour trouver le lieu** (facultatif, exemples : « se présenter à l'accueil », « monter au 3e étage », « dark kitchen : porte de service ») ; case d'acceptation des CGU et de la politique de confidentialité.
 - **Données** : `GET /v1/legal-documents/current`, lu à chaque visite (bloc en `Suspense`, squelette pendant le chargement ; message si l'API ne répond pas : l'inscription est alors impossible). Les identifiants des versions affichées sont envoyés seulement si la case est cochée.
 - **Contrôles dans le navigateur** : seulement la forme des champs (obligatoire, longueur, format), à « Continuer » ; une erreur affichée s'efface dès que la saisie est correcte. L'API reste seule juge : ses refus (422 par champ, `email_taken`, `siret_taken`, documents légaux changés) s'affichent sous le champ concerné et ramènent à son étape.
 
@@ -170,7 +170,7 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 | Se déconnecter | toujours (aussi dans le menu du compte) | `POST /v1/auth/logout`, cookies effacés | `/connexion` |
 
 ### P13 `/notifications` : centre de notifications (F12)
-- **Statut** : faite pour l'espace restaurateur (`apps/web/app/(restaurateur)/notifications/`, 2026-12-07) ; à reprendre dans l'espace technicien.
+- **Statut** : faite (restaurateur `apps/web/app/(restaurateur)/notifications/`, 2026-12-07 ; technicien `apps/web/app/technicien/notifications/`). **Suppression** (2026-12-10) : bouton corbeille rond à droite de chaque notification (« Supprimer la notification : … »), et « Supprimer les lues » (ou « Tout supprimer » quand tout est lu) hors du filtre « Non lues ». La notification disparaît aussitôt ; l'API l'efface définitivement 2 jours après (F12).
 - **Données** : `GET /v1/me/notifications` (paginé, 20 par page ; filtre « Non lues » `?non-lues=1`, API `unread_only`), compteur `GET /v1/me/notifications/unread-count` dans la cloche de l'en-tête (toutes les pages connectées).
 - Chaque notification porte un `link` : le clic ouvre la page (`/demandes/{id}`, `/technicien/propositions/{id}`, `/technicien/affectations/{id}`) et la marque lue. Seul un lien interne (commençant par `/`) est suivi ; une notification sans lien se marque lue au clic, sans changer de page.
 - **Hors ligne** (ADR 0013) : liste dans le cache client (`GET /bff/notifications`, compteur `GET /bff/notifications/non-lues`) ; marquer comme lu est une action **en file**, discrète (sans toast) : la notification et la cloche changent tout de suite et l'envoi part au retour du réseau, sans retenir la navigation.
@@ -179,5 +179,7 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 |---|---|---|---|
 | (clic sur une notification) | toujours | en file : `POST /v1/me/notifications/{id}/read` | page du lien |
 | Tout marquer comme lu | notifications non lues | en file : `POST /v1/me/notifications/read-all` | compteur à zéro, toast de confirmation |
+| Supprimer (corbeille) | toujours | en file : `DELETE /v1/me/notifications/{id}` | ligne retirée, toast « Notification supprimée. » |
+| Supprimer les lues / Tout supprimer | filtre « Toutes », au moins une lue | en file : `DELETE /v1/me/notifications?read_only=true` (ou sans paramètre si tout est lu) | lignes retirées, toast |
 
 Prévu : préférences par canal (`/compte/notifications`, routes `GET` / `PUT /v1/me/notification-preferences`, API à faire).

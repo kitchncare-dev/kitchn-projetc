@@ -113,7 +113,7 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
 
 ## Équipements
 
-- **Avis** (F23, 2026-12-10) : demande clôturée avec un technicien → bloc « Notez l'intervention » sous l'en-tête : ponctualité et efficacité/compétence en étoiles (boutons radio, flèches au clavier), commentaire facultatif, « Envoyer mon avis » (confirmé en ligne, `POST /v1/service-requests/{id}/review`). Note manquante : message sous les étoiles. Une fois donné : « Votre avis » (étoiles, commentaire, prénom de l'auteur et date), sans modification possible. La messagerie reste ouverte après la clôture (F22).
+- **Avis** (F23, 2026-12-10) : demande clôturée avec un technicien → bloc « Notez l'intervention » sous l'en-tête : ponctualité et efficacité/compétence en étoiles (boutons radio, flèches au clavier), commentaire facultatif, « Envoyer mon avis » (confirmé en ligne, `POST /v1/service-requests/{id}/review`). Note manquante : message sous les étoiles. Une fois donné : « Votre avis » (étoiles, commentaire, prénom de l'auteur et date), sans modification possible. **2026-12-10 (R26)** : le bloc n'apparaît qu'au créateur de la demande (`allowed_actions`), avec l'échéance « Vous pouvez noter jusqu'au … » (une semaine après la clôture) ; un commentaire masqué par l'administration devient « Commentaire masqué par l'administration. » La messagerie reste ouverte après la clôture (F22).
 
 ### R10 `/equipements` : parc d'équipements (F08)
 - **Statut** : faite (`apps/web/app/(restaurateur)/equipements/`, actions `lib/customer/equipment-actions.ts`), permission `equipment.read` (sinon une phrase explique qu'il faut demander ce droit).
@@ -191,7 +191,7 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 
 ### R21 `/etablissements/nouveau` et `/etablissements/{id}` : création et fiche (F04, F08)
 - **Statut** : faite (`apps/web/app/(restaurateur)/etablissements/`, actions `lib/customer/establishment-actions.ts`).
-  - **Formulaire commun** (création et fiche) : nom ; adresse (numéro et rue, complément, code postal, ville) ; sur place (contact, téléphone, consignes d'accès : « Visibles par le technicien une fois la demande acceptée. »). Refus de l'API sous les champs (adresse introuvable…). Création : `/etablissements/{id}` ensuite. Sans `establishment.update`, ou établissement archivé : champs en lecture seule, sans bouton.
+  - **Formulaire commun** (création et fiche) : nom ; **type de lieu** (liste, obligatoire à la création, 2026-12-10) ; adresse (numéro et rue, complément, code postal, ville) ; sur place (contact, téléphone, consignes d'accès, avec des exemples dans l'aide : accueil, étage, dark kitchen ; « Visibles par le technicien une fois la demande acceptée. »). Refus de l'API sous les champs (adresse introuvable…). Création : `/etablissements/{id}` ensuite. Sans `establishment.update`, ou établissement archivé : champs en lecture seule, sans bouton.
   - **Bibliothèques** : liste (lien vers les équipements de la bibliothèque, R10 filtrée), « Renommer » en ligne, « Ajouter une bibliothèque » (clé `Idempotency-Key`) ; permission `library.manage`.
   - **Archiver l'établissement** : confirmation, puis retour à la liste ; message de l'API s'il refuse.
   - **Hors ligne** : **écart** à l'ADR 0013, tout se fait en ligne (l'adresse est localisée par l'API à chaque enregistrement) ; boutons inactifs et « Connexion nécessaire pour … ».
