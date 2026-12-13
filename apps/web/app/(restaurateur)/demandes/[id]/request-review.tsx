@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Star } from "lucide-react";
 
+import { ReviewComment, ReviewRatings } from "@/components/reviews/stars";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { reviewRequest } from "@/lib/customer/request-actions";
@@ -11,23 +12,10 @@ import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { cn } from "@/lib/utils";
 
 // Avis sur l'intervention clôturée (F23) : ponctualité et efficacité/compétence (1 à 5 étoiles), commentaire
-// facultatif. Une seule fois, jamais modifié ; confirmé en ligne (ADR 0013).
+// facultatif. Par le créateur de la demande seulement, dans la semaine qui suit la clôture ; une seule fois, jamais
+// modifié ; confirmé en ligne (ADR 0013). L'API décide (`allowed_actions`), l'écran affiche.
 
 const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
-
-function Stars({ value, label }: { value: number; label: string }) {
-  return (
-    <span role="img" aria-label={`${label} : ${value} sur 5`} className="inline-flex gap-0.5">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Star
-          key={n}
-          aria-hidden="true"
-          className={cn("size-5", n <= value ? "fill-foreground text-foreground" : "text-muted-foreground")}
-        />
-      ))}
-    </span>
-  );
-}
 
 /** Choix de 1 à 5 étoiles : boutons radio natifs (clavier : flèches), étoiles pleines jusqu'à la note choisie. */
 function StarPicker({ legend, value, onChange }: { legend: string; value: number; onChange: (value: number) => void }) {
@@ -75,17 +63,11 @@ export function RequestReview({ requestId, state, technician }: { requestId: str
     const { review } = state;
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <Stars value={review.punctuality_rating} label="Ponctualité" />
-          <span className="text-sm text-muted-foreground">Ponctualité</span>
-        </div>
-        <div className="flex flex-col gap-1">
-          <Stars value={review.competence_rating} label="Efficacité et compétence" />
-          <span className="text-sm text-muted-foreground">Efficacité et compétence</span>
-        </div>
-        {review.comment ? <p className="border-l-2 border-border pl-3 whitespace-pre-line">{review.comment}</p> : null}
+        <ReviewRatings punctuality={review.punctuality_rating} competence={review.competence_rating} />
+        <ReviewComment comment={review.comment} hidden={review.comment_hidden} />
         <p className="text-sm text-muted-foreground">
-          Avis de {review.author_first_name}, le {dayFormat.format(new Date(review.created_at))}
+          Avis {review.author_first_name ? `de ${review.author_first_name}, ` : ""}le{" "}
+          {dayFormat.format(new Date(review.created_at))}
         </p>
       </div>
     );
@@ -107,7 +89,9 @@ export function RequestReview({ requestId, state, technician }: { requestId: str
   return (
     <div className="flex flex-col gap-5">
       <p className="max-w-prose text-muted-foreground">
-        Comment s&apos;est passée l&apos;intervention de {technician} ? Votre avis ne pourra plus être modifié.
+        Comment s&apos;est passée l&apos;intervention de {technician} ?
+        {state.deadline ? ` Vous pouvez noter jusqu'au ${dayFormat.format(new Date(state.deadline))}.` : ""} Votre avis ne
+        pourra plus être modifié.
       </p>
       <StarPicker legend="Ponctualité" value={punctuality} onChange={setPunctuality} />
       <StarPicker legend="Efficacité et compétence" value={competence} onChange={setCompetence} />

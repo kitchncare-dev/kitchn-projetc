@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCheck, ChevronRight } from "lucide-react";
+import { CheckCheck, ChevronRight, Trash2 } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
 import { Button } from "@/components/ui/button";
@@ -17,11 +17,17 @@ import {
   type NotificationsPage,
 } from "@/lib/customer/notifications";
 import {
+  NOTIFICATIONS_DELETE_ALL_KIND,
   NOTIFICATIONS_READ_ALL_KIND,
+  NOTIFICATION_DELETE_KIND,
   NOTIFICATION_READ_KIND,
+  isDeleted,
   isRead,
+  pendingDeletions,
   pendingReads,
   unreadShown,
+  type DeleteAllVariables,
+  type DeleteVariables,
   type ReadAllVariables,
   type ReadVariables,
 } from "@/lib/customer/notifications-outbox";
@@ -32,7 +38,8 @@ import { cn } from "@/lib/utils";
 
 // Liste P13 (espaces restaurateur et technicien) branchée sur le cache client (ADR 0013) : premier affichage rendu par le serveur, puis cache
 // persistant, relu en arrière-plan. Une lecture (une notification, ou toutes) est appliquée tout de suite et
-// mise en file : elle part dès que le réseau le permet, sans bloquer l'ouverture du lien.
+// mise en file : elle part dès que le réseau le permet, sans bloquer l'ouverture du lien. Une suppression aussi :
+// la notification disparaît tout de suite ; la base l'efface pour de bon deux jours plus tard (F12).
 
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
@@ -80,7 +87,12 @@ export function NotificationsList({
   const outbox = useOutbox();
   const { items, total, unread_count: serverUnread, fetchedAt } = query.data;
   const pending = pendingReads(outbox, fetchedAt);
+  const deletions = pendingDeletions(outbox, fetchedAt);
   const unread = unreadShown(serverUnread, pending, fetchedAt);
+  const shown = items
+    .map((item) => ({ item, read: isRead(item, pending, fetchedAt) }))
+    .filter(({ item, read }) => !isDeleted(item, read, deletions, fetchedAt));
+  const readShown = shown.some(({ read }) => read);
   const pages = Math.max(1, Math.ceil(total / NOTIFICATIONS_PAGE_SIZE));
   const stale = offline || query.isError;
 
@@ -106,6 +118,30 @@ export function NotificationsList({
     toast({ title: "Toutes les notifications sont marquées comme lues." });
   }
 
+  function remove(notification: Notification) {
+    void enqueue<DeleteVariables>({
+      kind: NOTIFICATION_DELETE_KIND,
+      ownerId,
+      variables: { notificationId: notification.id },
+      fileIds: [],
+      label: `Suppression : ${notification.title}`,
+    });
+    toast({ title: "Notification supprimée." });
+  }
+
+  function removeAll(readOnly: boolean) {
+    void enqueue<DeleteAllVariables>({
+      kind: NOTIFICATIONS_DELETE_ALL_KIND,
+      ownerId,
+      variables: { at: Date.now(), readOnly },
+      fileIds: [],
+      label: readOnly ? "Notifications lues supprimées" : "Notifications supprimées",
+    });
+    toast({
+      title: readOnly ? "Les notifications lues sont supprimées." : "Toutes les notifications sont supprimées.",
+    });
+  }
+
   return (
     <>
       {stale ? (
@@ -115,7 +151,7 @@ export function NotificationsList({
         </p>
       ) : null}
 
-      {items.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="border-y border-border py-8">
           <h2 className="text-xl font-semibold">
             {unreadOnly ? "Tout est lu" : "Aucune notification pour l'instant"}
@@ -148,20 +184,30 @@ export function NotificationsList({
               {unread > 0 ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est lu"}
               {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
             </p>
-            {unread > 0 ? (
-              <Button variant="outline" size="touch" onPress={markAllRead}>
-                <CheckCheck aria-hidden="true" data-icon="inline-start" />
-                Tout marquer comme lu
-              </Button>
-            ) : null}
+            <div className="flex flex-wrap gap-3">
+              {unread > 0 ? (
+                <Button variant="outline" size="touch" onPress={markAllRead}>
+                  <CheckCheck aria-hidden="true" data-icon="inline-start" />
+                  Tout marquer comme lu
+                </Button>
+              ) : null}
+              {/* Hors du filtre « Non lues » : on vide les lues, ou tout si tout est lu. */}
+              {!unreadOnly && readShown ? (
+                <Button variant="ghost" size="touch" onPress={() => removeAll(unread > 0)}>
+                  <Trash2 aria-hidden="true" data-icon="inline-start" />
+                  {unread > 0 ? "Supprimer les lues" : "Tout supprimer"}
+                </Button>
+              ) : null}
+            </div>
           </div>
           <ul className="flex flex-col gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-            {items.map((item) => (
+            {shown.map(({ item, read }) => (
               <NotificationRow
                 key={item.id}
                 notification={item}
-                read={isRead(item, pending, fetchedAt)}
+                read={read}
                 onOpen={() => markRead(item)}
+                onDelete={() => remove(item)}
               />
             ))}
           </ul>
@@ -198,10 +244,12 @@ function NotificationRow({
   notification,
   read,
   onOpen,
+  onDelete,
 }: {
   notification: Notification;
   read: boolean;
   onOpen: () => void;
+  onDelete: () => void;
 }) {
   const link = safeInternalLink(notification.link);
   const content = (
@@ -224,12 +272,12 @@ function NotificationRow({
     </>
   );
   const layout = cn(
-    "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-[background-color,border-color,transform] duration-200 ease-out hover:border-input hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-safe:active:scale-99",
+    "flex min-w-0 flex-1 items-start gap-3 rounded-xl border p-4 text-left transition-[background-color,border-color,transform] duration-200 ease-out hover:border-input hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-safe:active:scale-99",
     read ? "border-border bg-transparent" : "border-border bg-card",
   );
 
   return (
-    <li>
+    <li className="flex items-start gap-2">
       {link ? (
         // La lecture part en file : la navigation n'attend jamais le réseau.
         <Link href={link} onClick={onOpen} className={layout}>
@@ -242,6 +290,14 @@ function NotificationRow({
           {read ? null : <span className="sr-only">Marquer comme lue</span>}
         </button>
       )}
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label={`Supprimer la notification : ${notification.title}`}
+        className="mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <Trash2 aria-hidden="true" className="size-4" />
+      </button>
     </li>
   );
 }

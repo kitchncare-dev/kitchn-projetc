@@ -14,7 +14,13 @@ import { ArrowLeft, ArrowRight, LoaderCircle, MailCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { SelectField } from "@/components/customer/select-field";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
+import {
+  ACCESS_INSTRUCTIONS_HELP,
+  ESTABLISHMENT_KIND_OPTIONS,
+  isEstablishmentKind,
+} from "@/lib/customer/establishment-kinds";
 import { cn } from "@/lib/utils";
 
 import { siretInput, type SignedInAccount } from "../_shared/account";
@@ -58,10 +64,12 @@ const emptyValues: Values = {
   trade_name: "",
   siret: "",
   establishment_name: "",
+  establishment_kind: "",
   address_line1: "",
   address_line2: "",
   postal_code: "",
   city: "",
+  access_instructions: "",
 };
 
 // Contrôles de forme, pour guider la saisie ; l'API reste seule juge et ses refus sont affichés champ par champ.
@@ -85,10 +93,12 @@ const validators: Record<keyof Values, (value: string) => string | null> = {
     return digits === "" || /^[0-9]{14}$/.test(digits) ? null : FIELD_MESSAGES.siret;
   },
   establishment_name: required(FIELD_MESSAGES.establishment_name),
+  establishment_kind: (v) => (isEstablishmentKind(v) ? null : FIELD_MESSAGES.establishment_kind),
   address_line1: required(FIELD_MESSAGES.address_line1),
   address_line2: (v) => (v.trim().length <= 200 ? null : FIELD_MESSAGES.address_line2),
   postal_code: (v) => (/^[0-9]{5}$/.test(v.replace(/\s+/g, "")) ? null : FIELD_MESSAGES.postal_code),
   city: required(FIELD_MESSAGES.city, 100),
+  access_instructions: (v) => (v.trim().length <= 1000 ? null : FIELD_MESSAGES.access_instructions),
 };
 
 type Errors = SignupState["fieldErrors"];
@@ -402,6 +412,15 @@ export function CustomerSignupForm({
             onChange={set("establishment_name")}
             errorMessage={errors.establishment_name}
           />
+          <SelectField
+            label="Type de lieu"
+            name="establishment_kind"
+            value={values.establishment_kind}
+            onChange={set("establishment_kind")}
+            placeholder="Choisir…"
+            options={ESTABLISHMENT_KIND_OPTIONS}
+            error={errors.establishment_kind}
+          />
           <TextField
             label="Adresse"
             name="address_line1"
@@ -441,6 +460,18 @@ export function CustomerSignupForm({
               errorMessage={errors.city}
             />
           </div>
+          <TextField
+            label="Consignes pour trouver le lieu"
+            name="access_instructions"
+            optional
+            multiline
+            maxLength={1000}
+            inputClassName="min-h-24"
+            description={ACCESS_INSTRUCTIONS_HELP}
+            value={values.access_instructions}
+            onChange={set("access_instructions")}
+            errorMessage={errors.access_instructions}
+          />
           {locked ? null : legalConsent}
         </FieldSet>
 

@@ -66,7 +66,8 @@ const minutesFrom = (start: number, minutes: number) =>
 
 /**
  * Avis du restaurateur (F23) : refusé avant la clôture, une seule note par demande (deux notes de 1 à 5 et un
- * commentaire facultatif), invisible pour une autre organisation et pour le technicien, jamais modifié.
+ * commentaire facultatif) par le créateur, dans la semaine ; technicien prévenu, lit l'avis et le signale ;
+ * l'administration masque le commentaire. Invisible pour les autres organisations, jamais modifié.
  * Ignoré sans base. Même décor que messages.e2e-spec.ts.
  */
 describe.skipIf(!process.env.E2E_HAS_DATABASE)(
@@ -378,11 +379,37 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
 
     const reviewPath = (requestId: string) =>
       `/v1/service-requests/${requestId}/review`;
+    const techReviewPath = (assignmentId: string) =>
+      `/v1/assignments/${assignmentId}/review`;
     const valid = {
       punctuality_rating: 5,
       competence_rating: 4,
       comment: '  Rapide et soigneux  ',
     };
+
+    /** Requête sous le rôle propriétaire (hors RLS) : recule une date pour simuler le temps qui passe. */
+    async function asOwner(sql: string, params: unknown[]) {
+      const url = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      const owner = new pg.Client({ connectionString: url.toString() });
+      await owner.connect();
+      try {
+        await owner.query(sql, params);
+      } finally {
+        await owner.end();
+      }
+    }
+
+    async function closed(name: string) {
+      const created = await assignedRequest(name);
+      await arrive(created.assignmentId);
+      await diagnose(created.assignmentId).expect(201);
+      await http()
+        .post(`/v1/assignments/${created.assignmentId}/close`)
+        .set(tech.auth)
+        .expect(200);
+      return created;
+    }
 
     it('refusé avant la clôture', async () => {
       ids = await assignedRequest('Four avis');
@@ -393,7 +420,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             .set(client.auth)
             .expect(200)
         ).body,
-      ).toEqual({ review: null, allowed_actions: [] });
+      ).toEqual({ review: null, deadline: null, allowed_actions: [] });
       expect(
         code(
           await http()
@@ -405,21 +432,21 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).toBe('request_not_completed');
     });
 
-    it('une note par demande, après la clôture', async () => {
+    it('le créateur note une fois après la clôture ; le technicien est prévenu', async () => {
       await arrive(ids.assignmentId);
       await diagnose(ids.assignmentId).expect(201);
       await http()
         .post(`/v1/assignments/${ids.assignmentId}/close`)
         .set(tech.auth)
         .expect(200);
-      expect(
-        (
-          await http()
-            .get(reviewPath(ids.requestId))
-            .set(client.auth)
-            .expect(200)
-        ).body,
-      ).toEqual({ review: null, allowed_actions: ['review'] });
+      const state = (
+        await http().get(reviewPath(ids.requestId)).set(client.auth).expect(200)
+      ).body as { deadline: string; allowed_actions: string[] };
+      expect(state.allowed_actions).toEqual(['review']);
+      // Délai : une semaine après la clôture
+      const days = (Date.parse(state.deadline) - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(6.9);
+      expect(days).toBeLessThanOrEqual(7);
 
       for (const invalid of [
         { ...valid, punctuality_rating: 0 },
@@ -443,6 +470,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         punctuality_rating: 5,
         competence_rating: 4,
         comment: 'Rapide et soigneux',
+        comment_hidden: false,
         author_first_name: 'Alex',
       });
       expect(
@@ -465,9 +493,177 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             .expect(409),
         ),
       ).toBe('review_already_given');
+
+      const notes = (
+        await http()
+          .get('/v1/me/notifications')
+          .query({ limit: 100 })
+          .set(tech.auth)
+          .expect(200)
+      ).body as { items: { type: string; link: string | null }[] };
+      expect(
+        notes.items.filter((n) => n.type === 'review.created'),
+      ).toMatchObject([
+        { link: `/technicien/affectations/${ids.assignmentId}#avis` },
+      ]);
     });
 
-    it('cloisonnement : ni une autre organisation, ni le technicien', async () => {
+    it('le technicien lit ses avis en détail, sans le nom du client', async () => {
+      const mission = (
+        await http()
+          .get(techReviewPath(ids.assignmentId))
+          .set(tech.auth)
+          .expect(200)
+      ).body as { review: Record<string, unknown> };
+      expect(mission.review).toMatchObject({
+        assignment_id: ids.assignmentId,
+        punctuality_rating: 5,
+        competence_rating: 4,
+        comment: 'Rapide et soigneux',
+        author_first_name: null,
+        report: null,
+        allowed_actions: ['report'],
+      });
+      const mine = (
+        await http().get('/v1/me/reviews').set(tech.auth).expect(200)
+      ).body as {
+        total: number;
+        punctuality_average: number;
+        competence_average: number;
+      };
+      expect(mine).toMatchObject({
+        total: 1,
+        punctuality_average: 5,
+        competence_average: 4,
+      });
+      // Un autre technicien ne lit pas cet avis
+      await http()
+        .get(techReviewPath(ids.assignmentId))
+        .set(rival.auth)
+        .expect(404);
+      expect(
+        (await http().get('/v1/me/reviews').set(rival.auth).expect(200)).body,
+      ).toMatchObject({ total: 0, punctuality_average: null });
+    });
+
+    it('signalement (injure) traité par l’administration : commentaire masqué', async () => {
+      await http()
+        .post(`${techReviewPath(ids.assignmentId)}/report`)
+        .set(rival.auth)
+        .send({ reason: 'Intrusion' })
+        .expect(404);
+      const reported = await http()
+        .post(`${techReviewPath(ids.assignmentId)}/report`)
+        .set(tech.auth)
+        .send({ reason: '  Propos injurieux  ' })
+        .expect(200);
+      expect(reported.body).toMatchObject({
+        report: { resolution: null },
+        allowed_actions: [],
+      });
+      expect(
+        code(
+          await http()
+            .post(`${techReviewPath(ids.assignmentId)}/report`)
+            .set(tech.auth)
+            .send({})
+            .expect(409),
+        ),
+      ).toBe('review_already_reported');
+
+      // Réservé à l'administration
+      await http().get('/v1/admin/review-reports').set(tech.auth).expect(403);
+      const open = (
+        await http()
+          .get('/v1/admin/review-reports')
+          .query({ limit: 100 })
+          .set(admin.auth)
+          .expect(200)
+      ).body as { items: { id: string; review_id: string; reason: string }[] };
+      const report = open.items.find(
+        (item) => item.reason === 'Propos injurieux',
+      )!;
+      expect(report).toBeDefined();
+      const resolved = await http()
+        .post(`/v1/admin/review-reports/${report.id}/resolve`)
+        .set(admin.auth)
+        .send({ resolution: 'COMMENT_HIDDEN' })
+        .expect(200);
+      expect(resolved.body).toMatchObject({
+        resolution: 'COMMENT_HIDDEN',
+        comment_hidden: true,
+        comment: 'Rapide et soigneux',
+      });
+      expect(
+        code(
+          await http()
+            .post(`/v1/admin/review-reports/${report.id}/resolve`)
+            .set(admin.auth)
+            .send({ resolution: 'KEPT' })
+            .expect(409),
+        ),
+      ).toBe('review_report_already_resolved');
+      // Les notes restent, le commentaire n'est plus montré
+      expect(
+        (
+          await http()
+            .get(reviewPath(ids.requestId))
+            .set(client.auth)
+            .expect(200)
+        ).body,
+      ).toMatchObject({
+        review: { punctuality_rating: 5, comment: null, comment_hidden: true },
+      });
+      expect(
+        (
+          await http()
+            .get(techReviewPath(ids.assignmentId))
+            .set(tech.auth)
+            .expect(200)
+        ).body,
+      ).toMatchObject({
+        review: {
+          comment: null,
+          comment_hidden: true,
+          report: { resolution: 'COMMENT_HIDDEN' },
+        },
+      });
+      const done = (
+        await http()
+          .get('/v1/admin/review-reports')
+          .query({ status: 'RESOLVED', limit: 100 })
+          .set(admin.auth)
+          .expect(200)
+      ).body as { items: { id: string }[] };
+      expect(done.items.some((item) => item.id === report.id)).toBe(true);
+    });
+
+    it('délai d’une semaine après la clôture', async () => {
+      const late = await closed('Four avis tardif');
+      await asOwner(
+        "UPDATE app.assignments SET ended_at = now() - interval '8 days' WHERE id = $1",
+        [late.assignmentId],
+      );
+      expect(
+        (
+          await http()
+            .get(reviewPath(late.requestId))
+            .set(client.auth)
+            .expect(200)
+        ).body,
+      ).toMatchObject({ review: null, allowed_actions: [] });
+      expect(
+        code(
+          await http()
+            .post(reviewPath(late.requestId))
+            .set(client.auth)
+            .send(valid)
+            .expect(409),
+        ),
+      ).toBe('review_period_over');
+    });
+
+    it('cloisonnement : ni une autre organisation ni un autre technicien', async () => {
       const intruder = await register('f23.intruder');
       await http()
         .get(reviewPath(ids.requestId))
@@ -478,8 +674,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(intruder.auth)
         .send(valid)
         .expect(404);
-      await http().get(reviewPath(ids.requestId)).set(tech.auth).expect(404);
-      for (const outsider of [intruder.id, tech.id, rival.id])
+      for (const outsider of [intruder.id, rival.id])
         await asUser(outsider, async () => {
           const { rows } = await runtime.query<{ count: string }>(
             'SELECT count(*) FROM app.service_request_reviews',
@@ -488,13 +683,21 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         });
     });
 
-    it('jamais modifié ni supprimé', async () => {
+    it('jamais modifié ni supprimé (hors masquage du commentaire par l’administration)', async () => {
+      for (const user of [client.id, tech.id])
+        await asUser(user, async () => {
+          await expect(
+            runtime.query(
+              'UPDATE app.service_request_reviews SET punctuality_rating = 1',
+            ),
+          ).rejects.toThrow(/permission denied/);
+        });
       await asUser(client.id, async () => {
         await expect(
           runtime.query(
-            'UPDATE app.service_request_reviews SET punctuality_rating = 1',
+            'UPDATE app.service_request_reviews SET comment_hidden_at = now() RETURNING id',
           ),
-        ).rejects.toThrow(/permission denied/);
+        ).resolves.toMatchObject({ rowCount: 0 });
       });
       await asUser(client.id, async () => {
         await expect(

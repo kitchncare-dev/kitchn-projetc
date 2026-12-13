@@ -829,6 +829,7 @@ function toAssignmentDto(
         contact_name: field('contact_name'),
         contact_phone: field('contact_phone'),
         access_instructions: field('access_instructions'),
+        kind: field('kind'),
       },
       travel_fee_cents: request.travelFeeCents,
       technician_fee_cents:

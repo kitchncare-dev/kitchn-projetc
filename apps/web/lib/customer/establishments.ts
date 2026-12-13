@@ -1,8 +1,11 @@
 // Établissements du restaurateur (R20, R21, F04) : types de l'API et champs du formulaire.
 
+import type { EstablishmentKind } from "@/lib/customer/establishment-kinds";
+
 export type Establishment = {
   id: string;
   name: string;
+  kind: EstablishmentKind | null;
   address_line1: string;
   address_line2: string | null;
   postal_code: string;
@@ -20,6 +23,8 @@ export type EstablishmentLibrary = { id: string; name: string; equipment_count?:
 /** Champs du formulaire (création et fiche) ; une valeur facultative vide est envoyée à `null`. */
 export type EstablishmentInput = {
   name: string;
+  /** Vide : pas encore choisi (établissements créés avant le 2026-12-10). */
+  kind: EstablishmentKind | "";
   address_line1: string;
   address_line2: string;
   postal_code: string;
@@ -31,6 +36,7 @@ export type EstablishmentInput = {
 
 export const EMPTY_ESTABLISHMENT: EstablishmentInput = {
   name: "",
+  kind: "",
   address_line1: "",
   address_line2: "",
   postal_code: "",
@@ -43,6 +49,7 @@ export const EMPTY_ESTABLISHMENT: EstablishmentInput = {
 export function toInput(establishment: Establishment): EstablishmentInput {
   return {
     name: establishment.name,
+    kind: establishment.kind ?? "",
     address_line1: establishment.address_line1,
     address_line2: establishment.address_line2 ?? "",
     postal_code: establishment.postal_code,

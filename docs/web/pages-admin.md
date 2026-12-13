@@ -101,4 +101,16 @@ Chaque enregistrement crée une version (auditée) qui s'applique aux opération
 - **A43** (2026-12-10) : version en vigueur, puis les trois palettes (Cuivre, Encre, Inox) avec leur échantillon et la mention « en vigueur ». Sélectionner une palette l'essaie aussitôt sur cette page seulement ; « Enregistrer pour tout le site » crée une version (auditée) qui s'applique à tous les visiteurs (restaurateurs, techniciens, administration, pages publiques) ; « Annuler » revient à la palette en vigueur, et quitter la page sans enregistrer aussi. Plus d'aperçu de boutons ni de lien d'exemple, plus de choix propre au navigateur (cookie supprimé). En ligne seulement. La mise en page racine (`app/layout.tsx`) lit `GET /v1/appearance` (public) en cache (`use cache`, étiquette `appearance`, relue en arrière-plan après 60 s, expirée après 5 min sans visite) et pose `data-palette` sur `<html>`. L'enregistrement invalide l'étiquette sur l'instance qui le reçoit (`updateTag`) : la console change aussitôt. Sur une autre instance, la première visite après la minute peut encore montrer l'ancienne palette, les suivantes la nouvelle ; une instance qui démarre (ou une page restée 5 min sans visite) attend la palette à jour. Un onglet déjà ouvert garde sa palette jusqu'au rechargement. API injoignable : palette Cuivre.
 - **A41, A42** : même gabarit que A40 (`components/admin/settings-form.tsx`, `settings-page.tsx`) : version en vigueur, champs entiers groupés (A41 : zones, durée des vagues (au moins 10 minutes, rappelé dans l'aide), demande planifiée, relance plus chère, commission sur le déplacement (2026-12-10), arrivée sur place ; A42 : délai de choix, délai de planification), rappel de ce à quoi s'applique la nouvelle version (A41 : vagues lancées ensuite, y compris les demandes en cours de diffusion ; A42 : délais qui commencent ensuite). Saisie non entière signalée sur le champ ; bornes et « zone A < zone B » vérifiées par l'API. Les messages de validation arrivent en français de l'API (`docs/architecture/api.md`).
 
+## Modération
+
+### A50 `/admin/avis` : avis signalés (F23, 2026-12-10)
+- **Statut** : faite (`apps/web/app/admin/(console)/avis/`), permission `admin:review.moderate`, entrée « Avis signalés » de l'accueil A03.
+- **Affiche** : puces « À traiter » / « Traités » (`?statut=traites`) ; chaque signalement : étoiles, commentaire, motif du technicien, date de l'avis et du signalement, lien vers le compte du technicien ; décision prise et sa date pour les traités. Vide expliqué ; liste indisponible : message.
+- **Données** : `GET /v1/admin/review-reports?status=OPEN|RESOLVED`.
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Masquer le commentaire | signalement à traiter | en ligne : `POST /v1/admin/review-reports/{id}/resolve` (`COMMENT_HIDDEN`) | toast « Commentaire masqué », la ligne passe dans « Traités » ; les notes restent |
+| Conserver l'avis | signalement à traiter | en ligne : idem (`KEPT`) | toast « Avis conservé » |
+
 Prévu : paiements et remboursements (F17), litiges et conversations (F24), indicateurs (F29).

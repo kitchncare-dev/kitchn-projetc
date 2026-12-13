@@ -44,6 +44,13 @@ function randomSiret(): string {
 }
 
 /** Jeton présent dans un lien d'e-mail (texte brut). */
+/** Base sous le rôle propriétaire (hors RLS) : recule une date pour simuler le temps qui passe. */
+function ownerUrl(): string {
+  const url = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+  url.searchParams.delete('schema');
+  return url.toString();
+}
+
 function tokenFrom(text: string, path: string): string {
   const match = new RegExp(`${path}\\?token=([A-Za-z0-9_-]+)`).exec(text);
   if (!match) throw new Error(`Aucun lien ${path} dans l'e-mail`);
@@ -337,6 +344,80 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Notifications (e2e)', () => {
         ).rejects.toThrow(/row-level security/);
       } finally {
         await runtime.query('ROLLBACK');
+      }
+    });
+  });
+
+  describe('suppression (2026-12-10)', () => {
+    it('supprime une notification ou toutes les lues ; effacées de la base 2 jours après', async () => {
+      const recipient = { id: bob.id, email: bob.email, firstName: 'Paul' };
+      for (const n of [1, 2, 3])
+        await notifications.notify(recipient, {
+          type: 'test.cleanup',
+          title: `Notification ${n}`,
+          body: 'Contenu',
+          dedupeKey: `cleanup:${randomUUID()}`,
+        });
+      const [first, second, third] = (await list(bob)).items;
+      await http()
+        .delete(`/v1/me/notifications/${first.id}`)
+        .set(bob.auth)
+        .expect(204);
+      expect(
+        code(
+          await http()
+            .delete(`/v1/me/notifications/${first.id}`)
+            .set(bob.auth)
+            .expect(404),
+        ),
+      ).toBe('notification_not_found');
+      // Un autre compte ne supprime pas les notifications d'autrui
+      await http()
+        .delete(`/v1/me/notifications/${second.id}`)
+        .set(alice.auth)
+        .expect(404);
+      expect(await list(bob)).toMatchObject({ total: 2, unread_count: 2 });
+
+      // « Supprimer les lues » ne touche pas aux non lues
+      await http()
+        .post(`/v1/me/notifications/${second.id}/read`)
+        .set(bob.auth)
+        .expect(200);
+      expect(
+        (
+          await http()
+            .delete('/v1/me/notifications')
+            .query({ read_only: 'true' })
+            .set(bob.auth)
+            .expect(200)
+        ).body,
+      ).toEqual({ unread_count: 1 });
+      expect((await list(bob)).items.map((item) => item.id)).toEqual([
+        third.id,
+      ]);
+      await http().delete('/v1/me/notifications').set(bob.auth).expect(200);
+      expect(await list(bob)).toMatchObject({ total: 0, unread_count: 0 });
+
+      // Purge : seules les notifications supprimées depuis plus de 2 jours sont effacées de la base
+      const owner = new pg.Client({
+        connectionString: ownerUrl(),
+      });
+      await owner.connect();
+      try {
+        await owner.query(
+          "UPDATE app.notifications SET deleted_at = now() - interval '3 days' WHERE id = $1",
+          [first.id],
+        );
+        await notifications.purgeDeleted();
+        const { rows } = await owner.query<{ id: string }>(
+          'SELECT id FROM app.notifications WHERE id = ANY($1::uuid[])',
+          [[first.id, second.id, third.id]],
+        );
+        expect(rows.map((row) => row.id).sort()).toEqual(
+          [second.id, third.id].sort(),
+        );
+      } finally {
+        await owner.end();
       }
     });
   });

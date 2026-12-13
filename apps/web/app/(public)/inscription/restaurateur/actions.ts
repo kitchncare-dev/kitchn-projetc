@@ -47,10 +47,12 @@ function readValues(formData: FormData): Values {
     trade_name: text("trade_name"),
     siret: text("siret").replace(/\s+/g, ""),
     establishment_name: text("establishment_name"),
+    establishment_kind: text("establishment_kind"),
     address_line1: text("address_line1"),
     address_line2: text("address_line2"),
     postal_code: text("postal_code").replace(/\s+/g, ""),
     city: text("city"),
+    access_instructions: text("access_instructions"),
     accepted_legal_document_ids: "",
   };
 }
@@ -187,10 +189,12 @@ export async function signupCustomer(previous: SignupState, formData: FormData):
       `/v1/organizations/${encodeURIComponent(progress.organizationId)}/establishments`,
       {
         name: values.establishment_name,
+        kind: optional(values.establishment_kind),
         address_line1: values.address_line1,
         address_line2: optional(values.address_line2),
         postal_code: values.postal_code,
         city: values.city,
+        access_instructions: optional(values.access_instructions),
       },
       accessToken,
     );
@@ -200,7 +204,7 @@ export async function signupCustomer(previous: SignupState, formData: FormData):
         "Votre compte et votre entreprise sont créés. Corrigez l'adresse de l'établissement pour terminer.";
       if (response.status === 401) return failure(progress, GENERIC.sessionLost, {}, 3);
       if (response.status === 422) {
-        return failure(progress, created, mapValidationErrors(error, { name: "establishment_name" }), 3);
+        return failure(progress, created, mapValidationErrors(error, { name: "establishment_name", kind: "establishment_kind" }), 3);
       }
       return failure(progress, `Votre compte et votre entreprise sont créés. ${GENERIC.unavailable}`, {}, 3);
     }

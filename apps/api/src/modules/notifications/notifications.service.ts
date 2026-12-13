@@ -110,6 +110,7 @@ export class NotificationsService {
   ): Promise<PaginatedNotificationsDto> {
     const where: Prisma.NotificationWhereInput = {
       userId,
+      deletedAt: null,
       ...(unreadOnly ? { readAt: null } : {}),
     };
     const [items, total, unread] = await Promise.all([
@@ -126,17 +127,17 @@ export class NotificationsService {
 
   unreadCount(userId: string): Promise<number> {
     return this.prisma.client.notification.count({
-      where: { userId, readAt: null },
+      where: { userId, readAt: null, deletedAt: null },
     });
   }
 
   async markRead(userId: string, id: string): Promise<NotificationDto> {
     await this.prisma.client.notification.updateMany({
-      where: { id, userId, readAt: null },
+      where: { id, userId, readAt: null, deletedAt: null },
       data: { readAt: new Date() },
     });
     const notification = await this.prisma.client.notification.findFirst({
-      where: { id, userId },
+      where: { id, userId, deletedAt: null },
     });
     if (!notification)
       throw new ApiException(
@@ -149,9 +150,49 @@ export class NotificationsService {
 
   async markAllRead(userId: string): Promise<number> {
     const { count } = await this.prisma.client.notification.updateMany({
-      where: { userId, readAt: null },
+      where: { userId, readAt: null, deletedAt: null },
       data: { readAt: new Date() },
     });
     return count;
+  }
+
+  /**
+   * Supprime une notification : masquée aussitôt, effacée de la base 2 jours après (purge quotidienne). 404 si
+   * elle n'existe pas ou est déjà supprimée.
+   */
+  async remove(userId: string, id: string): Promise<void> {
+    const { count } = await this.prisma.client.notification.updateMany({
+      where: { id, userId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    if (!count)
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Notification introuvable',
+        'notification_not_found',
+      );
+  }
+
+  /** Supprime toutes ses notifications (ou seulement les lues) ; renvoie le nombre supprimé. */
+  async removeAll(userId: string, readOnly: boolean): Promise<number> {
+    const { count } = await this.prisma.client.notification.updateMany({
+      where: {
+        userId,
+        deletedAt: null,
+        ...(readOnly ? { readAt: { not: null } } : {}),
+      },
+      data: { deletedAt: new Date() },
+    });
+    return count;
+  }
+
+  /**
+   * Efface de la base les notifications supprimées depuis plus de 2 jours (tâche quotidienne, toutes personnes
+   * confondues) : fonction de la base, app_runtime n'a pas le droit DELETE.
+   */
+  async purgeDeleted(): Promise<number> {
+    const [row] = await this.prisma.client.$queryRaw<{ purged: number }[]>`
+      SELECT app.purge_deleted_notifications() AS purged`;
+    return row?.purged ?? 0;
   }
 }

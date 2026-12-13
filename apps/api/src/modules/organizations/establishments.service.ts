@@ -28,6 +28,7 @@ function toData(
     contactName: input.contact_name,
     contactPhone: input.contact_phone,
     accessInstructions: input.access_instructions,
+    kind: input.kind,
   };
 }
 
@@ -71,6 +72,7 @@ export class EstablishmentsService {
           contactName: input.contact_name ?? null,
           contactPhone: input.contact_phone ?? null,
           accessInstructions: input.access_instructions ?? null,
+          kind: input.kind ?? null,
         },
       });
       // Le créateur sans accès à tous les établissements garde l'accès à celui qu'il crée

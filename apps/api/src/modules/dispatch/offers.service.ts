@@ -96,6 +96,8 @@ function toOfferDto(
       contact_name: reveal('contact_name'),
       contact_phone: reveal('contact_phone'),
       access_instructions: reveal('access_instructions'),
+      // Type de lieu : utile pour décider, montré avant l'acceptation (n'identifie pas le client)
+      kind: (place.kind as string | null | undefined) ?? null,
     },
     distance_km:
       offer.distanceM === null ? null : Math.round(offer.distanceM / 100) / 10,
