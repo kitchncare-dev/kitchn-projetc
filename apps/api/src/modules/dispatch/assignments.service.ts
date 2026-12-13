@@ -87,6 +87,18 @@ export class AssignmentsService {
     private readonly startCodes: StartCodesService,
   ) {}
 
+  /**
+   * Efface les positions des affectations terminées depuis plus de 48 h (R05 g : donnée personnelle, gardée le
+   * temps d'ouvrir un litige). Fonction SECURITY DEFINER : app_runtime n'a pas DELETE. Renvoie le nombre effacé.
+   */
+  async purgeEndedPositions(): Promise<number> {
+    const [row] = await this.prisma.client.$queryRaw<{ purged: number }[]>`
+      SELECT app.purge_assignment_positions() AS purged`;
+    const purged = row?.purged ?? 0;
+    if (purged > 0) this.logger.log(`${purged} position(s) effacée(s) (R05 g, 48 h).`);
+    return purged;
+  }
+
   /** Affectations actives du technicien connecté, les plus récentes d'abord. */
   async listMine(userId: string): Promise<AssignmentListDto> {
     const assignments = await this.prisma.client.assignment.findMany({
@@ -160,6 +172,7 @@ export class AssignmentsService {
           description: summary.description,
           place: {
             name: place.name ?? null,
+            kind: place.kind ?? null,
             address_line1: place.address_line1 ?? null,
             address_line2: place.address_line2 ?? null,
             postal_code: place.postal_code ?? '',

@@ -2,6 +2,13 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class MissionHistoryPlaceDto {
   @ApiProperty({ nullable: true, type: String }) name!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Type de lieu (RESTAURANT, COMPANY_CANTEEN, DARK_KITCHEN…), null s’il n’était pas renseigné',
+  })
+  kind!: string | null;
   @ApiProperty({ nullable: true, type: String }) address_line1!: string | null;
   @ApiProperty({ nullable: true, type: String }) address_line2!: string | null;
   @ApiProperty() postal_code!: string;

@@ -417,6 +417,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .send({
           name: 'Bistrot du Château',
+          kind: 'RESTAURANT',
           address_line1: '2 avenue de Paris',
           postal_code: postal.vincennes,
           city: 'Vincennes',
@@ -766,6 +767,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         'address_line1',
         'address_line2',
         'city',
+        'kind',
         'name',
         'postal_code',
       ]);
@@ -1067,8 +1069,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .get(`/v1/me/interventions/${refused.assignmentId}`)
           .set(tech.auth)
           .expect(200)
-      ).body as { outcome: string };
+      ).body as { outcome: string; place: { kind: string | null } };
       expect(item.outcome).toBe('REPORT_ONLY');
+      // Type de lieu encore lisible sur la mission terminée
+      expect(item.place.kind).toBe('RESTAURANT');
       await http()
         .post(`/v1/assignments/${refused.assignmentId}/close`)
         .set(tech.auth)
@@ -1097,6 +1101,56 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             .expect(409),
         ),
       ).toBe('request_closed');
+    });
+
+    it('positions effacées 48 h après la fin de l’intervention, jamais en cours (R05 g)', async () => {
+      const ancienne = await quoted('Four positions anciennes');
+      const recente = await quoted('Four positions récentes');
+      const enCours = await quoted('Four positions en cours');
+      for (const ids of [ancienne, recente]) {
+        await http()
+          .post(`/v1/quotes/${ids.quote.id}/refuse`)
+          .set(client.auth)
+          .send({ reason: 'Trop cher' })
+          .expect(200);
+      }
+      const url = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      const owner = new pg.Client({ connectionString: url.toString() });
+      await owner.connect();
+      try {
+        // Clôturée il y a 3 jours (au-delà de 48 h) ; les deux autres restent dans le délai ou en cours
+        await owner.query(
+          "UPDATE app.assignments SET ended_at = now() - interval '3 days' WHERE id = $1",
+          [ancienne.assignmentId],
+        );
+        const ids = [ancienne, recente, enCours].map((x) => x.assignmentId);
+        const count = async () => {
+          const { rows } = await owner.query<{ id: string; n: number }>(
+            'SELECT assignment_id AS id, count(*)::int AS n FROM app.assignment_positions WHERE assignment_id = ANY($1::uuid[]) GROUP BY assignment_id',
+            [ids],
+          );
+          return new Map(rows.map((row) => [row.id, row.n]));
+        };
+        const before = await count();
+        for (const id of ids) expect(before.get(id)).toBeGreaterThan(0);
+
+        expect(await assignmentsService.purgeEndedPositions()).toBeGreaterThanOrEqual(
+          before.get(ancienne.assignmentId) ?? 0,
+        );
+        const after = await count();
+        expect(after.get(ancienne.assignmentId)).toBeUndefined();
+        expect(after.get(recente.assignmentId)).toBe(before.get(recente.assignmentId));
+        expect(after.get(enCours.assignmentId)).toBe(before.get(enCours.assignmentId));
+
+        // L'API n'efface rien directement : pas de droit DELETE pour app_runtime
+        const { rows } = await owner.query<{ allowed: boolean }>(
+          "SELECT has_table_privilege('app_runtime', 'app.assignment_positions', 'DELETE') AS allowed",
+        );
+        expect(rows[0].allowed).toBe(false);
+      } finally {
+        await owner.end();
+      }
     });
   },
 );

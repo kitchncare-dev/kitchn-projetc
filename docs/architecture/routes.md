@@ -251,7 +251,7 @@ Règles de mise à jour :
 | F16 | GET | `/v1/service-requests/{id}/intervention` | Intervention de la demande (restaurateur) | intervention.read | OK | Yes |
 | F16 | GET | `/v1/service-requests/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo (restaurateur) | intervention.read | OK | Yes |
 | F16 | POST | `/v1/quotes/{id}/renew-start-code` | Nouveau code de démarrage d'une intervention planifiée (compatibilité ; voir `…/start-code/renew`) | quote.approve | OK | Yes |
-| F16 | GET | `/v1/me/interventions` | Historique : ses missions terminées (résumé de la demande sans contact ni consignes, issue, date de clôture), paginé | connecté | OK | Yes |
+| F16 | GET | `/v1/me/interventions` | Historique : ses missions terminées (résumé de la demande sans contact ni consignes, type de lieu, issue, date de clôture), paginé | connecté | OK | Yes |
 | F16 | GET | `/v1/me/interventions/{id}` | Une de ses missions terminées (id de l'affectation) | connecté | OK | Yes |
 | F16 | GET | `/v1/service-requests/{id}/final-price` | Prix final de la demande clôturée : déplacement + devis réalisé (409 `request_not_completed` avant) | request.read | OK | Yes |
 | **F17 Paiement initial** | | | | | | |

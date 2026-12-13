@@ -119,7 +119,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une pro
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **F15** (faite en partie) : rapport et devis après l'arrivée confirmée (`AssignmentsService.requireArrived`).
 - **F16** : l'intervention part d'une demande `IN_PROGRESS`.
-- **F24** : les positions (`assignment_positions`) prouvent le déplacement en cas de contestation ; leur durée de conservation reste à fixer (RGPD).
+- **F24** : les positions (`assignment_positions`) prouvent le déplacement en cas de contestation. **Conservation (R05 g, mise en place le 2026-12-13)** : effacées **48 h après la fin** de l'affectation (`ended_at`, clôture ou désistement), jamais pendant qu'elle est en cours ; tâche horaire `positions-purge` du worker (file « dispatch », minute 40, heure de Paris), fonction `app.purge_assignment_positions()` (`SECURITY DEFINER`, `app_runtime` n'a pas `DELETE`). Un litige ouvert (R16, F24) devra suspendre l'effacement.
 - **R05** : adaptation du rayon à la précision GPS (proposée, non validée) ; écart maximal entre deux positions ; établissement non géocodé.
 - **F17** : frais de déplacement à facturer = `service_requests.travel_fee_cents` (relance comprise) ; montant reversé au technicien = `assignments.technician_fee_cents`.
 - **F26** : durées de vague selon l'heure et le nombre de techniciens en ligne (`is_online`), classement des candidats ; suppression de la colonne `is_online`, plus lue (validation humaine requise).
