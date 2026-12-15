@@ -236,7 +236,7 @@ Règles de mise à jour :
 | F15 | POST | `/v1/quotes/{id}/schedule` | À planifier : déplacement prélevé seul, 48 h pour choisir un créneau ou refuser | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/choose-slot` | Choisir un créneau proposé (devis accepté pour une intervention planifiée, audité) | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/refuse` | Refuser (motif facultatif ; déplacement prélevé seul, audité) | quote.approve | OK | Yes |
-| F15 | POST | `/v1/quotes/{id}/reopen` | Rouvrir un devis expiré (technicien prévenu) | quote.approve | OK | Yes |
+| F15 | POST | `/v1/quotes/{id}/reopen` | Dépréciée (R22, 2026-12-15) : répond toujours 409, la demande est clôturée à l'expiration | quote.approve | OK | Yes |
 | F15 | GET | `/v1/admin/quote-settings` | Délais en vigueur (choix, planification) | admin:quote.manage | OK | Yes |
 | F15 | PUT | `/v1/admin/quote-settings` | Nouveaux délais (nouvelle version, auditée) | admin:quote.manage | OK | Yes |
 | **F16 Intervention et clôture** | | | | | | |

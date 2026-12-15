@@ -66,6 +66,18 @@ const QUOTE_INCLUDE = {
   intervention: { select: { status: true } },
 } satisfies Prisma.QuoteInclude;
 type QuoteRow = Prisma.QuoteGetPayload<{ include: typeof QUOTE_INCLUDE }>;
+
+/** Champs d'un devis nécessaires à la clôture de sa demande (refus ou expiration). */
+const CLOSED_QUOTE_SELECT = {
+  id: true,
+  assignmentId: true,
+  serviceRequestId: true,
+  organizationId: true,
+  technicianUserId: true,
+} as const;
+type ClosedQuote = Prisma.QuoteGetPayload<{
+  select: typeof CLOSED_QUOTE_SELECT;
+}>;
 type QuoteKey = {
   id: string;
   organizationId: string;
@@ -640,7 +652,10 @@ export class QuotesService {
     );
   }
 
-  /** Réouverture d'un devis expiré : le technicien est prévenu et propose une nouvelle version. */
+  /**
+   * Réouverture d'un devis expiré. Depuis R22 (2026-12-15) la demande est clôturée à l'expiration : la décision
+   * n'est plus proposée et la route répond 409 (`request_closed` une fois la clôture faite).
+   */
   reopen(quoteId: string, access: OrganizationAccess, userId: string) {
     return this.decide(quoteId, access, userId, 'reopen', async (tx, quote) => {
       await tx.quote.update({
@@ -713,7 +728,10 @@ export class QuotesService {
 
   // ------------------------------------------------------------------ délais (worker)
 
-  /** Applique les délais écoulés (choix, planification) ; renvoie le nombre de devis traités. */
+  /**
+   * Applique les délais écoulés (choix, planification), puis clôt pour de bon les demandes dont le devis a expiré
+   * (R22) ; renvoie le nombre de devis traités.
+   */
   async sweep(now = new Date()): Promise<number> {
     const due = await asQuotesSystem(
       async () =>
@@ -729,43 +747,92 @@ export class QuotesService {
           take: 200,
         }),
     );
-    if (!due.length) return 0;
-    const settings = await this.settings.current();
     let count = 0;
-    for (const { id } of due) {
+    if (due.length) {
+      const settings = await this.settings.current();
+      for (const { id } of due) {
+        try {
+          const notices = await asQuotesSystem(
+            async () =>
+              await this.prisma.client.$transaction(
+                async (tx) =>
+                  (
+                    await this.applyDeadlines(
+                      tx,
+                      await this.lock(tx, id),
+                      settings,
+                      now,
+                    )
+                  ).notices,
+              ),
+          );
+          await this.send(notices);
+          count += 1;
+        } catch (error) {
+          this.logger.error(
+            `Délais du devis ${id} non appliqués : ${(error as Error).message}`,
+          );
+        }
+      }
+    }
+    await this.closeExpired(now);
+    return count;
+  }
+
+  /**
+   * R22 (2026-12-15) : un devis expiré clôt la demande pour de bon (pas de réouverture). Contexte système
+   * « interventions » (statut de la demande, fin de l'affectation, historique de l'équipement), séparé de la
+   * transaction du délai : une clôture manquée est reprise au passage suivant.
+   */
+  private async closeExpired(now: Date): Promise<number> {
+    const expired = await asInterventionsSystem(
+      async () =>
+        await this.prisma.client.quote.findMany({
+          where: { status: 'EXPIRED', assignment: { status: 'ACTIVE' } },
+          select: CLOSED_QUOTE_SELECT,
+          take: 200,
+        }),
+    );
+    let closed = 0;
+    for (const quote of expired) {
       try {
-        const notices = await asQuotesSystem(
+        const done = await asInterventionsSystem(
           async () =>
-            await this.prisma.client.$transaction(
-              async (tx) =>
-                (
-                  await this.applyDeadlines(
-                    tx,
-                    await this.lock(tx, id),
-                    settings,
-                    now,
-                  )
-                ).notices,
-            ),
+            await this.prisma.client.$transaction(async (tx) => {
+              const ok = await this.assignments.closeAfterRefusal(
+                tx,
+                {
+                  id: quote.assignmentId,
+                  serviceRequestId: quote.serviceRequestId,
+                  organizationId: quote.organizationId,
+                },
+                null,
+                now,
+              );
+              if (ok) await this.recordClosure(tx, quote, null, now);
+              return ok;
+            }),
         );
-        await this.send(notices);
-        count += 1;
+        if (done) closed += 1;
       } catch (error) {
         this.logger.error(
-          `Délais du devis ${id} non appliqués : ${(error as Error).message}`,
+          `Clôture de la demande du devis expiré ${quote.id} non faite : ${(error as Error).message}`,
         );
       }
     }
-    return count;
+    return closed;
   }
 
   // ------------------------------------------------------------------ interne
 
-  /** Clôture après refus : constat du diagnostic dans l'historique de l'équipement, audit de la clôture. */
+  /**
+   * Clôture après refus ou expiration (R22) : constat du diagnostic dans l'historique de l'équipement (rédigé par le
+   * technicien), audit de la clôture (auteur : le restaurateur qui refuse, vide pour une expiration).
+   */
   private async recordClosure(
     tx: Tx,
-    quote: QuoteRow,
-    userId: string,
+    quote: ClosedQuote,
+    actorUserId: string | null,
     now: Date,
   ): Promise<void> {
     const [request, diagnosis] = await Promise.all([
@@ -787,7 +854,7 @@ export class QuotesService {
         description: diagnosis.findings,
         replacedParts: null,
         interventionId: null,
-        createdById: userId,
+        createdById: actorUserId ?? quote.technicianUserId,
       });
     await this.audit.record(
       {
@@ -795,10 +862,10 @@ export class QuotesService {
         resourceType: AuditResource.Assignment,
         resourceId: quote.assignmentId,
         organizationId: quote.organizationId,
-        actorUserId: userId,
+        actorUserId,
         after: {
           service_request_id: quote.serviceRequestId,
-          quote_status: 'REFUSED',
+          quote_status: actorUserId ? 'REFUSED' : 'EXPIRED',
         },
       },
       tx,
@@ -1174,7 +1241,7 @@ function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
       input: {
         type: 'quote.expired',
         title: 'Devis expiré',
-        body: 'Aucun créneau n’a été choisi : le devis a expiré, sans autre frais que le déplacement. Vous pouvez le rouvrir.',
+        body: 'Aucun créneau n’a été choisi : le devis a expiré et la demande est clôturée, sans autre frais que le déplacement. Créez une nouvelle demande si la panne persiste.',
         link: `/demandes/${quote.serviceRequestId}`,
         data,
         dedupeKey: `quote.expired:${dedupe}`,
@@ -1186,7 +1253,7 @@ function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
       input: {
         type: 'quote.expired',
         title: 'Devis expiré',
-        body: 'Le restaurateur n’a choisi aucun créneau : le devis a expiré.',
+        body: 'Le restaurateur n’a choisi aucun créneau : le devis a expiré et la mission est terminée.',
         link: `/technicien/affectations/${quote.assignmentId}`,
         data,
         dedupeKey: `quote.expired.technician:${dedupe}`,

@@ -106,7 +106,7 @@ Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix d
 | Planifier la réparation | devis : `schedule` | confirmation (déplacement facturé à part) ; `POST /v1/quotes/{id}/schedule` | choix d'un créneau dans les 48 h |
 | Choisir ce créneau (par créneau) | devis : `choose_slot` | `POST /v1/quotes/{id}/choose-slot` (`slot_id`) | devis planifié, créneau affiché |
 | Refuser le devis | devis : `refuse` | confirmation avec motif facultatif ; `POST /v1/quotes/{id}/refuse` | devis refusé ; déplacement dû |
-| Rouvrir le devis | devis : `reopen` | `POST /v1/quotes/{id}/reopen` | attente d'une nouvelle version du technicien |
+| ~~Rouvrir le devis~~ | retiré le 2026-12-15 (R22) | — | un devis expiré clôt la demande pour de bon |
 
 Le compte à rebours arrivé à zéro recharge la page : l'API applique le délai à la lecture (« à planifier », puis « expiré »).
 Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validation (F16), paiement (F17), avis (F23).

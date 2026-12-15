@@ -135,7 +135,8 @@ describe('actions permises', () => {
       'choose_slot',
       'refuse',
     ]);
-    expect(customerActions('EXPIRED', true)).toEqual(['reopen']);
+    // R22 : un devis expiré clôt la demande pour de bon, plus de réouverture
+    expect(customerActions('EXPIRED', true)).toEqual([]);
     expect(customerActions('ACCEPTED', true)).toEqual([]);
   });
 

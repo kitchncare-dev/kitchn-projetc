@@ -904,7 +904,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(404);
     });
 
-    it('sans réponse en 15 minutes : à planifier ; sans créneau en 48 h : expiré ; réouverture et nouvelle version', async () => {
+    it('sans réponse en 15 minutes : à planifier ; sans créneau en 48 h : expiré, demande clôturée pour de bon (R22)', async () => {
       // Les échéances de CE devis sont reculées, puis les délais passent à l'heure réelle : une horloge avancée
       // traiterait aussi les devis des autres fichiers e2e lancés en parallèle (devis expirés à tort).
       const decided = Date.now() - 60_000;
@@ -937,65 +937,48 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       );
       await quotesService.sweep();
       const expired = await clientQuote(requestA);
-      expect(expired).toMatchObject({
-        status: 'EXPIRED',
-        allowed_actions: ['reopen'],
-      });
+      // R22 (2026-12-15) : le devis expiré clôt la demande pour de bon, plus de réouverture
+      expect(expired).toMatchObject({ status: 'EXPIRED', allowed_actions: [] });
       expect(await notifications(client, 'quote.expired')).toHaveLength(1);
-
+      const detail = (
+        await http()
+          .get(`/v1/service-requests/${requestA}`)
+          .set(client.auth)
+          .expect(200)
+      ).body as { status: string };
+      expect(detail.status).toBe('COMPLETED');
+      const statuses = (
+        await http()
+          .get(`/v1/service-requests/${requestA}/status-history`)
+          .set(client.auth)
+          .expect(200)
+      ).body as { to_status: string; actor_user_id: string | null }[];
+      expect(statuses.at(-1)).toMatchObject({
+        to_status: 'COMPLETED',
+        actor_user_id: null,
+      });
+      expect(await audited('service_request.closed')).toContain(assignmentA);
+      expect(
+        code(
+          await http()
+            .post(`/v1/quotes/${quoteA.id}/reopen`)
+            .set(client.auth)
+            .expect(409),
+        ),
+      ).toBe('request_closed');
+      // Le technicien n'est plus affecté : plus de nouvelle version
       await http()
         .post(`/v1/assignments/${assignmentA}/quote/revise`)
         .set(tech.auth)
         .send(quoteBody(false))
-        .expect(409);
-      const reopened = await http()
-        .post(`/v1/quotes/${quoteA.id}/reopen`)
-        .set(client.auth)
-        .expect(200);
-      expect(reopened.body).toMatchObject({
-        status: 'REOPENED',
-        allowed_actions: [],
-      });
-      expect(await notifications(tech, 'quote.reopened')).toHaveLength(1);
-
-      const revised = (
-        await http()
-          .post(`/v1/assignments/${assignmentA}/quote/revise`)
-          .set(tech.auth)
-          .send(quoteBody(false))
-          .expect(200)
-      ).body as Quote;
-      expect(revised).toMatchObject({
-        status: 'TO_SCHEDULE',
-        version: { number: 2, immediate_available: false },
-      });
-      expect(await notifications(client, 'quote.revised')).toHaveLength(1);
-
-      // Un créneau de l'ancienne version n'est plus proposé
+        .expect((res) => expect([403, 404, 409]).toContain(res.status));
+      // Passage suivant : rien à refaire (clôture idempotente)
+      await quotesService.sweep();
       expect(
-        code(
-          await http()
-            .post(`/v1/quotes/${quoteA.id}/choose-slot`)
-            .set(client.auth)
-            .send({ slot_id: quoteA.version.slots[0].id })
-            .expect(422),
+        (await audited('service_request.closed')).filter(
+          (id) => id === assignmentA,
         ),
-      ).toBe('invalid_quote_slot');
-      const chosen = (
-        await http()
-          .post(`/v1/quotes/${quoteA.id}/choose-slot`)
-          .set(client.auth)
-          .send({ slot_id: revised.version.slots[1].id })
-          .expect(200)
-      ).body as Quote;
-      expect(chosen).toMatchObject({
-        status: 'SCHEDULED',
-        chosen_slot: { id: revised.version.slots[1].id },
-        travel_fee_included: false,
-        // Seule action restante : un nouveau code de démarrage (F16)
-        allowed_actions: ['renew_start_code'],
-      });
-      expect(await audited('quote.slot_chosen')).toContain(quoteA.id);
+      ).toHaveLength(1);
     });
 
     it('intervention immédiate : déplacement compris ; à planifier puis refus', async () => {

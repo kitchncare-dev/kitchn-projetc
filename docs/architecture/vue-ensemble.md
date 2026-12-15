@@ -107,7 +107,7 @@ Faits (`apps/api/src/modules/`) :
 
 | `pricing` | barème versionné des frais de déplacement, calcul des frais | F13 |
 | `dispatch` | diffusion par vagues (zones A, B, C), propositions aux techniciens, affectation au premier qui accepte, relance plus chère, paramètres de diffusion ; affectations du technicien : départ, positions, arrivée sur place (R05) ; contexte système `dispatch` (ADR 0011) | F14 |
-| `quotes` | rapport de diagnostic, devis versionné (lignes, TVA, créneaux), choix du restaurateur, délais (« à planifier », expiration), réouverture, paramètres ; contexte système `quotes` (ADR 0012) | F15 |
+| `quotes` | rapport de diagnostic, devis versionné (lignes, TVA, créneaux), choix du restaurateur, délais (« à planifier », expiration, puis clôture de la demande, R22), paramètres ; contexte système `quotes` (ADR 0012) | F15 |
 
 `interventions` (F16 : démarrage, compte rendu, photos, clôture ; contexte système `interventions`, ADR 0014), `messages` (F22 : conversation d'une demande affectée, texte et photos, lecture seule après la clôture), `schedule` (F18, F21 : rendez-vous à venir, lecture seule sous RLS depuis les instantanés de la demande, devis et affectations ; aucune écriture). Prévus : `payments` (F17), `reviews` (F23), `disputes` (F24).
 

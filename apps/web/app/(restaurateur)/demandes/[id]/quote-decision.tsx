@@ -8,7 +8,6 @@ import {
   acceptQuote,
   chooseQuoteSlot,
   refuseQuote,
-  reopenQuote,
   scheduleQuote,
 } from "@/lib/customer/request-actions";
 import { formatCents, type Quote } from "@/lib/quote";
@@ -16,8 +15,8 @@ import { formatCents, type Quote } from "@/lib/quote";
 import { slotText } from "./slot-text";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 
-// Choix du restaurateur sur le devis (R03, F15) : réparer maintenant, planifier, choisir un créneau, refuser,
-// rouvrir. Confirmé en ligne (ADR 0013) : chaque choix engage un prix et prévient le technicien. Les boutons
+// Choix du restaurateur sur le devis (R03, F15) : réparer maintenant, planifier, choisir un créneau, refuser. Un
+// devis expiré clôt la demande pour de bon (R22) : plus de réouverture. Confirmé en ligne (ADR 0013) : chaque choix engage un prix et prévient le technicien. Les boutons
 // affichés sont ceux de `allowed_actions` ; les montants viennent de l'API.
 
 type Step = "accept" | "schedule" | "refuse" | null;
@@ -148,11 +147,6 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
         {can("schedule") ? (
           <Button variant={can("accept") ? "outline" : "default"} size="touch" isDisabled={busy} onPress={() => setStep("schedule")}>
             Planifier
-          </Button>
-        ) : null}
-        {can("reopen") ? (
-          <Button size="touch" isDisabled={busy} onPress={() => run(() => reopenQuote(quote.id), "Devis rouvert")} isPending={pending}>
-            {pending ? "Envoi…" : "Rouvrir le devis"}
           </Button>
         ) : null}
       </div>

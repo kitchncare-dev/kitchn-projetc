@@ -745,13 +745,13 @@ export class ServiceRequestsService {
   }
 
   /**
-   * Clôture par le technicien (F16) : intervention terminée ou rapport seul. Dans la transaction de l'appelant,
-   * contexte système « interventions ».
+   * Clôture de la demande (F16) : intervention terminée, rapport seul, devis refusé ou expiré (R22, auteur vide :
+   * passage périodique). Dans la transaction de l'appelant, contexte système « interventions ».
    */
   async markCompleted(
     tx: Tx,
     request: { id: string; organizationId: string },
-    technicianUserId: string,
+    actorUserId: string | null,
   ): Promise<boolean> {
     const { count } = await tx.serviceRequest.updateMany({
       where: { id: request.id, status: 'IN_PROGRESS' },
@@ -763,7 +763,7 @@ export class ServiceRequestsService {
       request,
       'IN_PROGRESS',
       'COMPLETED',
-      technicianUserId,
+      actorUserId,
     );
     return true;
   }

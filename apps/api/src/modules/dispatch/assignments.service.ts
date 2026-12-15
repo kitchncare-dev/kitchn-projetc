@@ -275,8 +275,9 @@ export class AssignmentsService {
   }
 
   /**
-   * Devis refusé : la demande est clôturée (`COMPLETED`, auteur = restaurateur) et l'affectation terminée ; le
-   * technicien n'est plus affecté. Renvoie faux si la demande n'était plus en cours.
+   * Devis refusé ou expiré (R22) : la demande est clôturée pour de bon (`COMPLETED`, auteur = restaurateur, vide
+   * pour une expiration) et l'affectation terminée ; le technicien n'est plus affecté. Renvoie faux si la demande
+   * n'était plus en cours.
    */
   async closeAfterRefusal(
     tx: Tx,
@@ -285,7 +286,7 @@ export class AssignmentsService {
       serviceRequestId: string;
       organizationId: string;
     },
-    userId: string,
+    userId: string | null,
     now: Date,
   ): Promise<boolean> {
     return (

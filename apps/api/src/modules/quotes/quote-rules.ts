@@ -127,8 +127,6 @@ export function customerActions(
     case 'TO_SCHEDULE':
       // Devis envoyé sans créneau : le restaurateur attend ceux du technicien, il peut encore refuser
       return hasSlots ? ['choose_slot', 'refuse'] : ['refuse'];
-    case 'EXPIRED':
-      return ['reopen'];
     default:
       return [];
   }
