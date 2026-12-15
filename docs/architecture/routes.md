@@ -206,7 +206,7 @@ Règles de mise à jour :
 | F14 | GET | `/v1/me/technician-profile/online-status` | Statut en ligne / hors ligne du technicien (source horaires ou bouton, échéance, pause) | connecté | OK | Yes |
 | F14 | PUT | `/v1/me/technician-profile/online-status` | Passer en ligne (hors horaires : 30 min) / hors ligne (pendant un créneau : pause jusqu'à sa fin) ; hors ligne : propositions visibles sans notification, acceptation impossible | connecté | OK | Yes |
 | F14 | POST | `/v1/me/technician-profile/presence` | Signal d'activité : prolonge de 30 min une fenêtre en ligne encore ouverte | connecté | OK | Yes |
-| F14 | GET | `/v1/admin/dispatch-settings` | Paramètres de diffusion en vigueur (zones, durées des vagues, hausse de relance, commission sur le déplacement) | admin:dispatch.manage | OK | Yes |
+| F14 | GET | `/v1/admin/dispatch-settings` | Paramètres de diffusion en vigueur (zones, durées des vagues, hausse de relance, commission sur le déplacement, estimation du trajet et marge d'arrivée R24) | admin:dispatch.manage | OK | Yes |
 | F14 | PUT | `/v1/admin/dispatch-settings` | Nouveaux paramètres (nouvelle version, audité) | admin:dispatch.manage | OK | Yes |
 | F06 | GET | `/v1/appearance` | Palette de couleurs en vigueur pour tout le site (`{ palette }` seulement) | public | OK | Yes |
 | F06 | GET | `/v1/admin/appearance` | Apparence en vigueur, avec sa version | admin:appearance.manage | OK | Yes |
@@ -214,12 +214,14 @@ Règles de mise à jour :
 | F14 | GET | `/v1/me/assignments` | Ses affectations en cours (demande complète, départ, arrivée) | connecté | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}` | Détail d'une affectation : adresse, contact, équipement, pièces jointes, arrivée | assignment.read | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe de la demande affectée | assignment.read | OK | Yes |
-| F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part vers l'établissement (restaurateur prévenu) | assignment.update | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part vers l'établissement, position facultative ; heure d'arrivée prévue calculée (R24), restaurateur prévenu | assignment.update | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/confirm-on-the-way` | Réponse à « Êtes-vous toujours en route ? » (position facultative) : nouvelle heure prévue, restaurateur prévenu du retard (R24) | assignment.update | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/positions` | Position du technicien : arrivée acquise après 10 min à 200 m au plus (R05), demande « en cours » ; après l'arrivée, présence avant un démarrage planifié (F16) | assignment.update | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/arrival-code` | Arrivée confirmée tout de suite par le code à 4 chiffres du restaurateur (usage unique, 5 erreurs bloquent, audité) | assignment.update | OK | Yes |
 | F14 | GET | `/v1/service-requests/{id}/start-code` | Code de démarrage à donner au technicien (restaurateur seul ; `null` quand il ne sert plus) | request.read | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/start-code/renew` | Nouveau code (erreurs remises à zéro, blocage levé) | request.read | OK | Yes |
-| F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste (conséquences à définir) | assignment.update | TODO | TODO |
+| F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste avant son arrivée (204) : demande relancée sur toutes les zones, sans frais de déplacement pour lui (R24) | assignment.update | OK | Yes |
+| F14 | — | file `dispatch` (worker, chaque minute) | `arrival-watch` : contrôle des retards, question « toujours en route ? », désistement constaté (R24) | worker | OK | Yes |
 | F14 | GET | `/v1/me/events` | Flux temps réel (SSE puis Socket.IO) des changements de statut | connecté | TODO | TODO |
 | **F15 Diagnostic et devis** | | | | | | |
 | F15 | — | file `quotes` (worker, chaque minute) | Délais des devis : à planifier après 15 min sans choix, expiré après 48 h (pas de route : tâche BullMQ, ADR 0012) | worker | OK | Yes |

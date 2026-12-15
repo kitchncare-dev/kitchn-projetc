@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition, type FormEvent } from "react";
-import { KeyRound, MapPin, Navigation } from "lucide-react";
+import { Clock, KeyRound, MapPin, Navigation } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { useIsOffline } from "@/lib/offline/connection";
-import { arriveWithCode, startTravel } from "@/lib/technician/mission-actions";
+import { arriveWithCode, confirmOnTheWay, startTravel, withdrawMission } from "@/lib/technician/mission-actions";
 import type { Arrival, Assignment } from "@/lib/technician/offers";
 import { usePositionTracking } from "./position-tracking";
 import { START_CODE_HINT, START_CODE_PATTERN, StartCodeField, cleanStartCode } from "./start-code-field";
@@ -17,6 +17,8 @@ import { START_CODE_HINT, START_CODE_PATTERN, StartCodeField, cleanStartCode } f
 // T13, trajet et arrivée (F14) : « Je pars » prévient le client ; la position est ensuite envoyée chaque minute tant
 // que la page est ouverte. L'arrivée est confirmée par l'API après 10 minutes sur place, ou tout de suite avec le
 // code à 4 chiffres que le client donne au technicien. Confirmé en ligne (ADR 0013) : jamais mis en file.
+// R24 : au départ, l'API prévoit une heure d'arrivée (trajet estimé + marge) ; une fois dépassée sans progression,
+// elle demande « Êtes-vous toujours en route ? » ; sans réponse dans le délai, la mission est proposée à d'autres.
 
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
@@ -35,6 +37,110 @@ function arrivalText(arrival: Arrival): string {
         ? `À ${arrival.last_distance_m >= 1000 ? `${(arrival.last_distance_m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(arrival.last_distance_m)} m`} de l'adresse.`
         : "Position pas encore reçue.";
   }
+}
+
+type Lateness = NonNullable<Assignment["lateness"]>;
+type Fix = { latitude: number; longitude: number; accuracy_m?: number };
+
+/** Position actuelle, si le téléphone la partage vite (5 s au plus) ; sinon l'API se sert de l'adresse de départ. */
+function currentFix(): Promise<Fix | undefined> {
+  if (typeof navigator === "undefined" || !("geolocation" in navigator)) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) =>
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy_m: Math.min(100_000, Math.round(position.coords.accuracy)),
+        }),
+      () => resolve(undefined),
+      { timeout: 5_000, maximumAge: 120_000 },
+    );
+  });
+}
+
+/** Se désister avant d'arriver (R24) : confirmation, puis retour à la liste des missions. */
+function WithdrawMission({ assignmentId }: { assignmentId: string }) {
+  const router = useRouter();
+  const { run, pending, offline, message, busy } = useOnlineAction();
+  const [confirming, setConfirming] = useState(false);
+
+  if (!confirming)
+    return (
+      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
+        Me désister
+      </Button>
+    );
+  return (
+    <div className="flex flex-col gap-3 border-t border-border pt-4">
+      <p className="font-medium">Vous désister de cette mission ?</p>
+      <p className="text-sm text-muted-foreground">
+        La demande est proposée aussitôt aux autres techniciens. Aucun frais de déplacement ne vous est dû.
+      </p>
+      <ActionNotes offline={offline} what="vous désister" message={message} />
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button
+          variant="destructive"
+          size="touch"
+          isDisabled={busy}
+          isPending={pending}
+          onPress={() => run(() => withdrawMission(assignmentId), "Mission abandonnée", () => router.push("/technicien/affectations"))}
+        >
+          {pending ? "Envoi…" : "Me désister"}
+        </Button>
+        <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
+          Retour
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** « Êtes-vous toujours en route ? » (R24) : à confirmer avant l'heure indiquée. */
+function LateCheck({
+  assignmentId,
+  replyBefore,
+  onConfirmed,
+}: {
+  assignmentId: string;
+  replyBefore: string;
+  onConfirmed: (lateness: Lateness | undefined) => void;
+}) {
+  const offline = useIsOffline();
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+
+  function confirm() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await confirmOnTheWay(assignmentId, await currentFix());
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      onConfirmed(result.data.lateness);
+      const expected = result.data.lateness?.expected_arrival_at;
+      toast({
+        title: "Merci, le client est prévenu",
+        description: expected ? `Nouvelle arrivée prévue vers ${timeFormat.format(new Date(expected))}.` : undefined,
+      });
+    });
+  }
+
+  return (
+    <div role="alert" className="flex flex-col gap-3 border-l-2 border-primary pl-4">
+      <p className="font-medium">Êtes-vous toujours en route ?</p>
+      <p className="text-sm">
+        Votre heure d&apos;arrivée prévue est dépassée. Confirmez avant {timeFormat.format(new Date(replyBefore))}, sinon la demande sera
+        proposée à d&apos;autres techniciens.
+      </p>
+      <ActionNotes offline={offline} what="confirmer" message={message} />
+      <Button size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending} onPress={confirm}>
+        <Navigation aria-hidden="true" data-icon="inline-start" />
+        {pending ? "Envoi…" : "Je suis toujours en route"}
+      </Button>
+    </div>
+  );
 }
 
 /** Arrivée validée tout de suite par le code du client, sans attendre les minutes sur place. */
@@ -77,28 +183,34 @@ export function TravelTracker({
   assignmentId,
   initialArrival,
   initialTravelStartedAt,
+  initialLateness,
   canStart,
   canSend,
   canEnterCode,
+  canWithdraw,
 }: {
   assignmentId: string;
   initialArrival: Arrival;
   initialTravelStartedAt: string | null;
+  initialLateness?: Lateness;
   canStart: boolean;
   canSend: boolean;
   canEnterCode: boolean;
+  canWithdraw: boolean;
 }) {
   const router = useRouter();
   const offline = useIsOffline();
   const [pending, startTransition] = useTransition();
   const [arrival, setArrival] = useState(initialArrival);
   const [travelStartedAt, setTravelStartedAt] = useState(initialTravelStartedAt);
+  const [lateness, setLateness] = useState(initialLateness);
   const { geolocation, geoError, lastSentAt } = usePositionTracking(
     assignmentId,
     canSend && Boolean(travelStartedAt) && arrival.status !== "CONFIRMED",
     useCallback(
       (assignment: Assignment) => {
         setArrival(assignment.arrival);
+        setLateness(assignment.lateness);
         if (assignment.arrival.status === "CONFIRMED") {
           toast({ title: "Arrivée confirmée", description: "Le client est prévenu. Vous pouvez faire le diagnostic." });
           router.refresh();
@@ -108,6 +220,7 @@ export function TravelTracker({
     ),
   );
   const codeForm = canEnterCode && arrival.status !== "CONFIRMED" ? <ArrivalCodeForm assignmentId={assignmentId} /> : null;
+  const withdrawal = canWithdraw && arrival.status !== "CONFIRMED" ? <WithdrawMission assignmentId={assignmentId} /> : null;
 
   function start() {
     if (offline) {
@@ -115,14 +228,21 @@ export function TravelTracker({
       return;
     }
     startTransition(async () => {
-      const result = await startTravel(assignmentId);
+      const result = await startTravel(assignmentId, await currentFix());
       if (!result.ok) {
         toast({ tone: "error", title: "Départ non enregistré", description: result.message });
         return;
       }
       setTravelStartedAt(result.data.travel_started_at);
       setArrival(result.data.arrival);
-      toast({ title: "Bonne route", description: "Le client est prévenu de votre départ." });
+      setLateness(result.data.lateness);
+      const expected = result.data.lateness?.expected_arrival_at;
+      toast({
+        title: "Bonne route",
+        description: expected
+          ? `Le client est prévenu. Arrivée prévue vers ${timeFormat.format(new Date(expected))}.`
+          : "Le client est prévenu de votre départ.",
+      });
     });
   }
 
@@ -152,11 +272,13 @@ export function TravelTracker({
           {pending ? "Envoi…" : "Je pars"}
         </Button>
         {codeForm}
+        {withdrawal}
       </div>
     ) : (
       <div className="flex flex-col gap-3">
         <p className="text-muted-foreground">Le départ n&apos;est plus possible pour cette mission.</p>
         {codeForm}
+        {withdrawal}
       </div>
     );
   }
@@ -168,6 +290,13 @@ export function TravelTracker({
           <Navigation aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
           En route depuis {timeFormat.format(new Date(travelStartedAt))}
         </p>
+        {lateness?.expected_arrival_at ? (
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            Arrivée prévue vers {timeFormat.format(new Date(lateness.expected_arrival_at))}
+            {lateness.late_since ? " (retard signalé au client)" : ""}
+          </p>
+        ) : null}
         <p>{arrivalText(arrival)}</p>
         <p className="text-sm text-muted-foreground">
           Gardez cette page ouverte : votre position part toutes les minutes
@@ -189,7 +318,11 @@ export function TravelTracker({
           </p>
         ) : null}
       </div>
+      {lateness?.reply_before ? (
+        <LateCheck assignmentId={assignmentId} replyBefore={lateness.reply_before} onConfirmed={setLateness} />
+      ) : null}
       {codeForm}
+      {withdrawal}
     </div>
   );
 }

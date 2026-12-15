@@ -23,6 +23,9 @@ export type ServiceRequestDetail = ServiceRequestSummary & {
     technician: { id: string; first_name: string; last_name: string };
     travel_started_at: string | null;
     arrived_at: string | null;
+    /** R24 : arrivée prévue (trajet estimé + marge) et retard ; l'annulation est alors sans frais */
+    expected_arrival_at?: string | null;
+    late_since?: string | null;
   } | null;
   dispatch: { round: number; zone: string; price_increased: boolean; round_started_at: string; round_ends_at: string } | null;
 };

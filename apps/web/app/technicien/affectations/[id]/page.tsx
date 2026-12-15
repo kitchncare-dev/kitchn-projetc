@@ -250,13 +250,15 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
 
       <Panel id="travel-title" title="Trajet et arrivée">
         <TravelTracker
-          key={assignment.arrival.confirmed_at ?? "en-route"}
+          key={`${assignment.arrival.confirmed_at ?? "en-route"}:${assignment.lateness?.reply_before ?? ""}`}
           assignmentId={assignment.id}
           initialArrival={assignment.arrival}
           initialTravelStartedAt={assignment.travel_started_at}
           canStart={assignment.allowed_actions.includes("start_travel")}
           canSend={assignment.allowed_actions.includes("send_position") && assignment.arrival.status !== "CONFIRMED"}
           canEnterCode={assignment.allowed_actions.includes("enter_start_code")}
+          initialLateness={assignment.lateness}
+          canWithdraw={assignment.allowed_actions.includes("withdraw")}
         />
       </Panel>
 

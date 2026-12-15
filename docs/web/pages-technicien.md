@@ -147,7 +147,9 @@ Page de travail sur le terrain, pensée **pour le téléphone** (mobile d'abord,
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
-| Je pars | `start_travel` | `POST /v1/assignments/{id}/start-travel` | « en route » ; le restaurateur est prévenu |
+| Je pars | `start_travel` | `POST /v1/assignments/{id}/start-travel` (position du moment si disponible) | « en route », heure d'arrivée prévue ; le restaurateur est prévenu |
+| Je suis toujours en route | `confirm_on_the_way` | `POST /v1/assignments/{id}/confirm-on-the-way` | question masquée, nouvelle heure prévue |
+| Me désister | `withdraw` | confirmation, puis `POST /v1/assignments/{id}/withdraw` | retour à `/technicien/affectations` |
 | Partager ma position | `send_position` | autorisation de géolocalisation du navigateur, puis envoi automatique **toutes les minutes** tant que la page est ouverte : `POST /v1/assignments/{id}/positions` (latitude, longitude, précision) par une action serveur | distance et temps restant mis à jour ; arrivée confirmée après 10 minutes à 200 m au plus |
 | Envoyer le diagnostic | arrivée confirmée, pas encore de diagnostic | `POST /v1/assignments/{id}/diagnosis` | bloc devis ouvert ; le restaurateur est prévenu |
 | Ajouter une ligne / un créneau | formulaire de devis | local | — |
@@ -166,4 +168,6 @@ Géolocalisation refusée ou indisponible : message invitant à l'autoriser ou �
 - **Clôturer avec le rapport** : bloc « Clôture » quand le diagnostic est envoyé, sans devis ou avec un devis refusé ou expiré ; confirmation, `POST /v1/assignments/{id}/close` avec `Idempotency-Key`, retour à la liste des missions.
 - Tout se confirme en ligne (ADR 0013) : boutons inactifs hors ligne, texte saisi gardé dans les champs.
 
-Prévu : se désister (`POST /v1/assignments/{id}/withdraw`, règles R01 et R02 ouvertes), messagerie (F22), agenda (F21), liste des interventions terminées (faite le 2026-12-10, onglet « Historique » de T12).
+**Retard et désistement (R24, 2026-12-15)** (`travel-tracker.tsx`) : « Je pars » envoie la position du moment si le navigateur la donne en 5 s (`{ position }`, sinon `{}`) ; ligne « Arrivée prévue vers HH:MM » (« retard signalé au client » une fois l'heure dépassée). Question de l'API (`confirm_on_the_way`) : bloc `role="alert"` à filet cuivre à gauche, « Êtes-vous toujours en route ? », heure limite (`lateness.reply_before`) et bouton principal « Je suis toujours en route » (`POST /v1/assignments/{id}/confirm-on-the-way`, avec la position si possible), confirmé en ligne. « Me désister » (`withdraw`, bouton discret en rouge sous le trajet) : confirmation (« La demande est proposée aussitôt aux autres techniciens. Aucun frais de déplacement ne vous est dû. »), `POST /v1/assignments/{id}/withdraw`, retour à la liste des missions.
+
+Prévu : messagerie (F22), agenda (F21), liste des interventions terminées (faite le 2026-12-10, onglet « Historique » de T12).

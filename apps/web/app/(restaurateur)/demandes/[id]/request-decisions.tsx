@@ -137,7 +137,7 @@ export function PriceIncreaseDecision({
 }
 
 /** Annulation, confirmée en deux temps avec un motif facultatif. */
-export function CancelRequest({ requestId }: { requestId: string }) {
+export function CancelRequest({ requestId, free = false }: { requestId: string; free?: boolean }) {
   const { run, pending, offline, message, busy } = useOnlineAction();
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
@@ -151,6 +151,11 @@ export function CancelRequest({ requestId }: { requestId: string }) {
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-4">
       <p className="font-medium">Annuler cette demande ?</p>
+      {free ? (
+        <p className="text-sm text-muted-foreground">
+          Le technicien n&apos;est pas arrivé à l&apos;heure prévue : l&apos;annulation est sans frais. Il est prévenu.
+        </p>
+      ) : null}
       <TextField label="Motif" optional multiline value={reason} onChange={setReason} maxLength={1000} inputClassName="min-h-20" />
       <OfflineNote offline={offline} what="annuler" />
       <Failure message={message} />
