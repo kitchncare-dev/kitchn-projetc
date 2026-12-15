@@ -1,6 +1,6 @@
 # F15 : Diagnostic et devis
 
-- **Statut** : faite en partie (API : rapport de diagnostic, devis versionné, choix du restaurateur, délais, réouverture ; écrans du technicien et du restaurateur faits le 2026-12-07, écran de l'administration à faire). Restent : paiement (F17, ADR du prestataire), commission (R15), cas « pièce non disponible ».
+- **Statut** : faite en partie (API : rapport de diagnostic, devis versionné, choix du restaurateur, délais, clôture de la demande à l’expiration (R22) ; écrans du technicien et du restaurateur faits le 2026-12-07, écran de l'administration à faire). Restent : paiement (F17, ADR du prestataire), commission (R15), cas « pièce non disponible ».
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-04)
 - **Dépend de** : F14 (affectation, arrivée confirmée sur place), F13 (frais de déplacement figés), F12 (notifications)
 - **Utilisée par / prévue pour** : F16 (intervention et clôture), F17 (facturation du déplacement et de la réparation), F18 (créneau choisi), F24 (litiges)
@@ -14,7 +14,7 @@ Une fois son arrivée confirmée, le technicien envoie un **rapport rapide** (ca
 - **Choix dans les 15 minutes** (délai modifiable) : **immédiat** (déplacement compris dans le total), **planifier** (déplacement prélevé tout de suite, deux factures ; 48 h pour choisir un créneau ou refuser), **refus** (déplacement prélevé).
 - **Refus = demande clôturée (2026-12-10)** : dans la même transaction, la demande passe à `COMPLETED` (« Clôturée », historique : auteur = restaurateur), l'affectation est terminée (`COMPLETED`) : le technicien n'est plus affecté et perd l'accès à la demande. Le constat du rapport de diagnostic entre dans l'historique de l'équipement (`VERIFIED`, `BREAKDOWN`), audit `service_request.closed`. La notification `quote.refused` au technicien l'indique.
 - **Pièce manquante (R05, 2026-12-10, à développer)** : le devis indique un délai de livraison (3 j, 5 j…) et des créneaux d'installation ; la demande redevient visible des autres techniciens pendant **2 h** ; un technicien qui a la pièce peut reprendre le devis sans le renégocier, en proposant seulement un autre prix de pièce (accepté ou refusé par le restaurateur) ; sans reprise, l'auteur du devis le garde.
-- **Sans réponse** dans le délai : le devis passe « à planifier ». **Sans créneau ni refus en 48 h** : il expire sans autre prélèvement ; le restaurateur peut le rouvrir, le technicien est prévenu.
+- **Sans réponse** dans le délai : le devis passe « à planifier ». **Sans créneau ni refus en 48 h** : il expire sans autre prélèvement et **la demande est clôturée pour de bon** (R22, 2026-12-15) : plus de réouverture ; les deux parties sont prévenues.
 
 ## Règles métier
 - **Rapport de diagnostic** (`quote.write`) : un seul par affectation, figé ; seulement après l'arrivée confirmée (`arrival_not_confirmed` 409), par le technicien affecté (`not_assigned_technician` 403), sur une demande `IN_PROGRESS` (`request_not_in_progress` 409) ; second envoi : `diagnosis_already_submitted` (409). Le créateur de la demande est prévenu (`service_request.diagnosis_submitted`).
@@ -78,7 +78,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'un devi
 - [x] Devis refusé sans rapport ; totaux HT, TVA, TTC calculés par l'API ; créneaux invalides refusés.
 - [x] Immédiat : `ACCEPTED`, déplacement compris ; refusé si `immediate_available` est faux.
 - [x] « Tout de suite » sans créneau : à planifier, puis créneaux proposés par le technicien (prix et version inchangés, une seule fois), choix d'un créneau ; sans créneau et sans « tout de suite » : refusé (`on-site.e2e-spec.ts`).
-- [x] Planifier puis refuser ; sans réponse : à planifier puis expiré (worker) ; réouverture, nouvelle version, choix d'un créneau.
+- [x] Planifier puis refuser ; sans réponse : à planifier puis expiré (worker), demande clôturée, réouverture refusée (409).
 - [x] Isolation : une autre organisation ne voit ni le rapport ni le devis (API et RLS).
 - [x] Paramètres versionnés et audités.
 - [x] Écran du technicien (rapport, devis, nouvelle version).

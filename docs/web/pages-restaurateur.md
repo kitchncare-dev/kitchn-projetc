@@ -87,7 +87,7 @@ Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix d
   1. **Résumé** : équipement, établissement, urgence, description, photos (téléchargement par `GET /v1/service-requests/{id}/attachments/{attachmentId}/download`), frais de déplacement.
   2. **Recherche d'un technicien** (`SUBMITTED`) : vague en cours et heure de fin ; jamais la liste des techniciens sollicités.
   3. **Relance plus chère** (urgence sans réponse, `price_increase.status = PROPOSED`) : nouveaux frais proposés.
-  4. **Technicien** (`ASSIGNED`, `IN_PROGRESS`) : prénom et initiale, « en route », « arrivé » (`assignment.travel_started_at`, `assignment.arrived_at`).
+  4. **Technicien** (`ASSIGNED`, `IN_PROGRESS`) : prénom et initiale, « en route », « arrivé » (`assignment.travel_started_at`, `assignment.arrived_at`). En route (R24, 2026-12-15) : « Arrivée prévue vers HH:MM » (`assignment.expected_arrival_at`) ; heure dépassée (`cancel` permis sur `ASSIGNED`) : « Le technicien est en retard… vous pouvez annuler sans frais » en cuivre, et la confirmation d'annulation le rappelle. Après un désistement, la demande revient d'elle-même à l'écran de recherche (suivi automatique).
   5. **Diagnostic** : cause identifiée ou non, constat.
   6. **Devis** : lignes, totaux HT, TVA, TTC, frais de déplacement, total si réparation immédiate, créneaux proposés, **compte à rebours** jusqu'à `decision_deadline` (puis `scheduling_deadline`) ; l'historique du devis est dans le suivi.
   7. **Suivi** (en tête de page) : étapes de la demande, voir plus haut.
@@ -97,7 +97,7 @@ Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix d
 | Modifier | `update` (brouillon) | formulaire de R02 ; `PATCH /v1/service-requests/{id}` | page rechargée |
 | Ajouter une photo | `add_attachment` | `POST /v1/service-requests/{id}/attachments` | vignette ajoutée |
 | Envoyer la demande | `submit` | `POST /v1/service-requests/{id}/submit` | bloc « recherche » |
-| Annuler la demande | `cancel` (et pas `delete`) | confirmation avec motif facultatif ; `POST /v1/service-requests/{id}/cancel` | statut « annulée » |
+| Annuler la demande | `cancel` (et pas `delete`) ; sur `ASSIGNED`, seulement technicien en retard (R24), « sans frais » | confirmation avec motif facultatif ; `POST /v1/service-requests/{id}/cancel` | statut « annulée » |
 | Relancer la recherche ({nouveaux frais}) | `relaunch` (`NO_TECHNICIAN`) | bloc « Aucun technicien disponible » ; frais du moment lus par `GET /v1/establishments/{id}/travel-fee-estimate` ; `POST /v1/service-requests/{id}/relaunch` (clé `Idempotency-Key`), en ligne seulement ; bouton en contour quand une hausse est aussi proposée | « Recherche relancée », écran de recherche |
 | Supprimer le brouillon / la demande | `delete` (`DRAFT`, `NO_TECHNICIAN`), remplace « Annuler » | confirmation en deux temps ; `DELETE /v1/service-requests/{id}` | « Demande supprimée », retour à `/demandes` |
 | Accepter la hausse | `accept_price_increase` | `POST /v1/service-requests/{id}/price-increase/accept` | nouveaux frais, recherche relancée |
@@ -106,7 +106,7 @@ Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix d
 | Planifier la réparation | devis : `schedule` | confirmation (déplacement facturé à part) ; `POST /v1/quotes/{id}/schedule` | choix d'un créneau dans les 48 h |
 | Choisir ce créneau (par créneau) | devis : `choose_slot` | `POST /v1/quotes/{id}/choose-slot` (`slot_id`) | devis planifié, créneau affiché |
 | Refuser le devis | devis : `refuse` | confirmation avec motif facultatif ; `POST /v1/quotes/{id}/refuse` | devis refusé ; déplacement dû |
-| Rouvrir le devis | devis : `reopen` | `POST /v1/quotes/{id}/reopen` | attente d'une nouvelle version du technicien |
+| ~~Rouvrir le devis~~ | retiré le 2026-12-15 (R22) | — | un devis expiré clôt la demande pour de bon |
 
 Le compte à rebours arrivé à zéro recharge la page : l'API applique le délai à la lecture (« à planifier », puis « expiré »).
 Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validation (F16), paiement (F17), avis (F23).

@@ -91,7 +91,7 @@ Suspendre demande une confirmation avec motif ; le dernier `SUPER_ADMIN` ne peut
 | Page | Permission | Données | Boutons → action |
 |---|---|---|---|
 | A40 `/admin/tarifs` : frais de déplacement (F13 B), faite | `admin:pricing.manage` | `GET /v1/admin/travel-fees` (version en vigueur) | Enregistrer une nouvelle version → `PUT /v1/admin/travel-fees` |
-| A41 `/admin/diffusion` : zones, vagues, relance, commission, arrivée (F14), faite | `admin:dispatch.manage` | `GET /v1/admin/dispatch-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/dispatch-settings` |
+| A41 `/admin/diffusion` : zones, vagues, relance, commission, arrivée (F14), faite ; les cinq réglages du retard (R24 : marge en minutes et en %, délai de réponse, détour, vitesse) sont lus et écrits par l'API mais pas encore dans le formulaire | `admin:dispatch.manage` | `GET /v1/admin/dispatch-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/dispatch-settings` |
 | A42 `/admin/devis` : délais des devis (F15), faite | `admin:quote.manage` | `GET /v1/admin/quote-settings` | Enregistrer une nouvelle version → `PUT /v1/admin/quote-settings` |
 | A43 `/admin/apparence` : palette de couleurs de tout le site (F06), faite | `admin:appearance.manage` | `GET /v1/admin/appearance` | Enregistrer pour tout le site → `PUT /v1/admin/appearance` |
 

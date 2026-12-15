@@ -53,6 +53,8 @@ export const AuditAction = {
   AssignmentCreated: 'assignment.created',
   /** Arrivée sur place acquise : le déplacement est dû (F14, R01, R05) */
   AssignmentArrived: 'assignment.arrived',
+  /** Fin anticipée d'une affectation (R24) : désistement, absence constatée, annulation du restaurateur */
+  AssignmentEnded: 'assignment.ended',
   /** Devis (F15) : intervention immédiate acceptée, créneau choisi, refus */
   QuoteAccepted: 'quote.accepted',
   QuoteSlotChosen: 'quote.slot_chosen',

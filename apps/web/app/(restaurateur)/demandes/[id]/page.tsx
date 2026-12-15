@@ -368,6 +368,18 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         ) : line ? (
           <p className="text-sm text-muted-foreground">{line}</p>
         ) : null}
+        {request.status === "ASSIGNED" && assignment?.expected_arrival_at && !assignment.arrived_at ? (
+          request.allowed_actions.includes("cancel") ? (
+            <p className="text-sm text-primary">
+              Le technicien est en retard (arrivée prévue vers {timeFormat.format(new Date(assignment.expected_arrival_at))}) : vous pouvez
+              annuler sans frais.
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Arrivée prévue vers {timeFormat.format(new Date(assignment.expected_arrival_at))}
+            </p>
+          )
+        ) : null}
         {request.status === "CANCELLED" && request.cancel_reason ? (
           <p className="border-l-2 border-border pl-3 text-sm">{request.cancel_reason}</p>
         ) : null}
@@ -521,7 +533,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       {can("delete") ? (
         <DeleteRequest requestId={request.id} draft={request.status === "DRAFT"} />
       ) : can("cancel") ? (
-        <CancelRequest requestId={request.id} />
+        <CancelRequest requestId={request.id} free={request.status === "ASSIGNED"} />
       ) : null}
     </div>
   );

@@ -1302,6 +1302,9 @@ model ServiceRequest {
   priceIncreaseRespondedAt DateTime?             @map("price_increase_responded_at") @db.Timestamptz(6)
   /// Recherche en cours (F14) : augmentée par une relance ou une hausse acceptée
   searchGeneration         Int                   @default(1) @map("search_generation")
+  /// Zone de la première vague de la recherche en cours (null : A). C après un désistement (R24) : toutes les
+  /// zones tout de suite, sans hausse proposée
+  searchStartZone          DispatchZone?         @map("search_start_zone")
   /// Demande supprimée par le restaurateur (brouillon ou sans technicien) : annulée et masquée des listes
   deletedAt                DateTime?             @map("deleted_at") @db.Timestamptz(6)
   deletedById              String?               @map("deleted_by") @db.Uuid
@@ -1465,6 +1468,18 @@ enum AssignmentStatus {
   @@map("assignment_status")
 }
 
+/// Raison de la fin anticipée d'une affectation (R24)
+enum AssignmentEndReason {
+  /// Le technicien s'est désisté
+  WITHDRAWN
+  /// Arrivée prévue dépassée, sans réponse ni progression : désistement constaté par la plateforme
+  NO_SHOW
+  /// Le restaurateur a annulé la demande
+  CUSTOMER_CANCELLED
+
+  @@map("assignment_end_reason")
+}
+
 /// Façon dont l'arrivée sur place, ou le démarrage d'une intervention planifiée, a été validé
 enum StartCheckMethod {
   /// Présence de `arrival_minutes` dans le rayon d'arrivée (géolocalisation, R05)
@@ -1498,6 +1513,14 @@ model DispatchSetting {
   arrivalMinutes             Int      @default(10) @map("arrival_minutes")
   /// Commission de la plateforme sur les frais de déplacement (en %, R15 provisoire : 0 %)
   travelFeeCommissionPercent Int      @default(0) @map("travel_fee_commission_percent")
+  /// R24 : temps de parcours estimé sans service externe = distance à vol d'oiseau × détour (%) ÷ vitesse
+  travelSpeedKmh             Int      @default(40) @map("travel_speed_kmh")
+  travelDetourPercent        Int      @default(130) @map("travel_detour_percent")
+  /// R24 : marge ajoutée au temps de parcours = le plus grand des deux (minutes, ou % du trajet)
+  arrivalMarginMinutes       Int      @default(15) @map("arrival_margin_minutes")
+  arrivalMarginPercent       Int      @default(50) @map("arrival_margin_percent")
+  /// R24 : délai laissé au technicien pour répondre « toujours en route » avant le désistement
+  lateReplyMinutes           Int      @default(10) @map("late_reply_minutes")
   createdById                String?  @map("created_by") @db.Uuid
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1577,38 +1600,48 @@ model TechnicianOffer {
 
 /// Affectation d'une demande à un technicien : le premier qui accepte (R07). Une seule active par demande.
 model Assignment {
-  id                       String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId           String            @map("organization_id") @db.Uuid
-  serviceRequestId         String            @map("service_request_id") @db.Uuid
-  offerId                  String            @unique @map("offer_id") @db.Uuid
-  technicianProfileId      String            @map("technician_profile_id") @db.Uuid
-  technicianOrganizationId String            @map("technician_organization_id") @db.Uuid
+  id                       String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String               @map("organization_id") @db.Uuid
+  serviceRequestId         String               @map("service_request_id") @db.Uuid
+  offerId                  String               @unique @map("offer_id") @db.Uuid
+  technicianProfileId      String               @map("technician_profile_id") @db.Uuid
+  technicianOrganizationId String               @map("technician_organization_id") @db.Uuid
   /// Compte du technicien (nom affiché au restaurateur sans ouvrir son dossier)
-  technicianUserId         String            @map("technician_user_id") @db.Uuid
+  technicianUserId         String               @map("technician_user_id") @db.Uuid
   /// Frais de déplacement perçus par le technicien (copiés de la proposition acceptée)
-  technicianFeeCents       Int?              @map("technician_fee_cents")
-  status                   AssignmentStatus  @default(ACTIVE)
-  assignedAt               DateTime          @default(now()) @map("assigned_at") @db.Timestamptz(6)
-  endedAt                  DateTime?         @map("ended_at") @db.Timestamptz(6)
+  technicianFeeCents       Int?                 @map("technician_fee_cents")
+  status                   AssignmentStatus     @default(ACTIVE)
+  assignedAt               DateTime             @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  endedAt                  DateTime?            @map("ended_at") @db.Timestamptz(6)
   /// Le technicien a indiqué partir vers l'établissement (le restaurateur est prévenu)
-  travelStartedAt          DateTime?         @map("travel_started_at") @db.Timestamptz(6)
+  travelStartedAt          DateTime?            @map("travel_started_at") @db.Timestamptz(6)
   /// Début de la présence en cours dans le rayon d'arrivée (remis à null par une position hors du rayon)
-  onSiteSince              DateTime?         @map("on_site_since") @db.Timestamptz(6)
+  onSiteSince              DateTime?            @map("on_site_since") @db.Timestamptz(6)
   /// Arrivée acquise (R05) : arrived_at = début de la présence, arrival_confirmed_at = fin du délai de présence.
   /// Le déplacement est dû à partir de là (R01).
-  arrivedAt                DateTime?         @map("arrived_at") @db.Timestamptz(6)
-  arrivalConfirmedAt       DateTime?         @map("arrival_confirmed_at") @db.Timestamptz(6)
+  arrivedAt                DateTime?            @map("arrived_at") @db.Timestamptz(6)
+  arrivalConfirmedAt       DateTime?            @map("arrival_confirmed_at") @db.Timestamptz(6)
   /// Position qui a validé l'arrivée : distance à l'établissement et précision annoncée par l'appareil
-  arrivalDistanceM         Int?              @map("arrival_distance_m")
-  arrivalAccuracyM         Int?              @map("arrival_accuracy_m")
+  arrivalDistanceM         Int?                 @map("arrival_distance_m")
+  arrivalAccuracyM         Int?                 @map("arrival_accuracy_m")
   /// Arrivée validée par la présence (géolocalisation) ou par le code du restaurateur (null avant l'arrivée)
-  arrivalMethod            StartCheckMethod? @map("arrival_method")
+  arrivalMethod            StartCheckMethod?    @map("arrival_method")
   /// Intervention planifiée (F16) : présence en cours dans le rayon, comptée après le choix du créneau
-  startOnSiteSince         DateTime?         @map("start_on_site_since") @db.Timestamptz(6)
+  startOnSiteSince         DateTime?            @map("start_on_site_since") @db.Timestamptz(6)
   /// Présence suffisante pour démarrer l'intervention planifiée sans code
-  startPresenceConfirmedAt DateTime?         @map("start_presence_confirmed_at") @db.Timestamptz(6)
-  createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  startPresenceConfirmedAt DateTime?            @map("start_presence_confirmed_at") @db.Timestamptz(6)
+  /// R24 : arrivée prévue (départ + temps de parcours estimé + marge), recalculée quand le technicien progresse
+  expectedArrivalAt        DateTime?            @map("expected_arrival_at") @db.Timestamptz(6)
+  /// R24 : première arrivée prévue dépassée ; le restaurateur peut alors annuler sans frais
+  lateSince                DateTime?            @map("late_since") @db.Timestamptz(6)
+  /// R24 : « Êtes-vous toujours en route ? » envoyé à cette heure ; sans réponse ni progression, désistement
+  lateCheckAt              DateTime?            @map("late_check_at") @db.Timestamptz(6)
+  /// Distance à l'établissement lors de ce contrôle (null : position inconnue), pour mesurer la progression
+  lateCheckDistanceM       Int?                 @map("late_check_distance_m")
+  /// Raison de la fin d'une affectation ENDED (null pour une affectation active ou terminée normalement)
+  endReason                AssignmentEndReason? @map("end_reason")
+  createdAt                DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   serviceRequest    ServiceRequest          @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
   offer             TechnicianOffer         @relation(fields: [offerId], references: [id], onDelete: Restrict)

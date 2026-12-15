@@ -23,7 +23,7 @@ Contraintes : lancement en **France métropolitaine uniquement** (R13, décision
 - Recherche des techniciens (F14) : fonction `app.find_technician_candidates` (`ST_DWithin`, `ST_Distance`), `SECURITY DEFINER`, qui ne renvoie que des identifiants et une distance.
 
 ### Reporté
-- Fond de carte et autocomplétion d'adresse dans le front (Maps JavaScript / Places) : à décider avec les écrans.
+- Fond de carte et autocomplétion d'adresse dans le front (Maps JavaScript / Places) : à décider avec les écrans. En attendant (2026-12-15, choix du propriétaire), la mini-carte du technicien (T00, T10) est un radar dessiné sans fond de carte ni fournisseur.
 - Temps de trajet réel (F14, « arrivée estimée ») : Distance Matrix ou Routes API, à décider avec F14.
 - Géocodage des établissements déjà créés avant F11 : à reprendre par une tâche quand F14 en aura besoin.
 

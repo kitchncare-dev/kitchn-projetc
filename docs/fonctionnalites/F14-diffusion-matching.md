@@ -1,6 +1,6 @@
 # F14 : Matching, diffusion et choix du technicien
 
-- **Statut** : faite en partie (API : diffusion, propositions, affectation, relance plus chère, bouton en ligne, départ et arrivée sur place, lecture de la demande et des pièces jointes par le technicien affecté ; écrans du technicien et du restaurateur faits le 2026-12-07, écrans de l'administration faits le 2026-12-08 ; **refonte de la diffusion le 2026-12-10** : vagues d'au moins 10 min, demandes visibles par tous les compatibles, présence en ligne par horaires ou bouton, commission). Restent : désistement du technicien et annulation après affectation (R01, R02).
+- **Statut** : faite en partie (API : diffusion, propositions, affectation, relance plus chère, bouton en ligne, départ et arrivée sur place, lecture de la demande et des pièces jointes par le technicien affecté ; écrans du technicien et du restaurateur faits le 2026-12-07, écrans de l'administration faits le 2026-12-08 ; **refonte de la diffusion le 2026-12-10** : vagues d'au moins 10 min, demandes visibles par tous les compatibles, présence en ligne par horaires ou bouton, commission). **Retard et désistement (R24, 2026-12-15)** : heure d'arrivée prévue au départ, contrôle du retard, « Êtes-vous toujours en route ? », désistement déclaré ou constaté avec relance sur toutes les zones, annulation sans frais par le restaurateur quand le technicien est en retard. Restent : frais d'annulation après affectation hors retard (R24, montants à préciser), technicien qui n'appuie jamais sur « Je pars ».
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-04)
 - **Dépend de** : F11 (compétences, zones, disponibilités), F13 (demande envoyée, frais figés), F12 (notifications)
 - **Utilisée par / prévue pour** : F15 (devis du technicien affecté), F16 (intervention), F17 (paiement du déplacement), F22 (messagerie), F26 (matching avancé)
@@ -68,6 +68,7 @@ Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_o
 | Méthode | Route | Accès | Statut |
 |---|---|---|---|
 | GET | `/v1/me/offers?status=` | connecté (ses propositions) | faite |
+| GET | `/v1/me/mission-map` | connecté (ses propositions en attente et missions en cours, positions exactes) | faite (2026-12-15) |
 | GET | `/v1/offers/{id}` | `offer.read` | faite |
 | POST | `/v1/offers/{id}/accept` | `offer.respond` | faite |
 | POST | `/v1/offers/{id}/decline` | `offer.respond` | faite |
@@ -84,7 +85,8 @@ Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_o
 | POST | `/v1/assignments/{id}/arrival-code` (arrivée par le code du restaurateur) | `assignment.update` | faite |
 | GET | `/v1/service-requests/{id}/start-code` | `request.read` | faite |
 | POST | `/v1/service-requests/{id}/start-code/renew` | `request.read` | faite |
-| POST | `/v1/assignments/{id}/withdraw` (désistement) | `assignment.update` | prévue (R01, R02) |
+| POST | `/v1/assignments/{id}/withdraw` (désistement, 204 ; 409 `already_arrived` ou `assignment_ended`) | `assignment.update` | faite (R24) |
+| POST | `/v1/assignments/{id}/confirm-on-the-way` (réponse à « toujours en route ? », position facultative ; 409 `no_late_check`) | `assignment.update` | faite (R24) |
 
 Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une proposition ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).
 
@@ -112,15 +114,19 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'une pro
 - [x] Technicien affecté : lit la demande, ses pièces jointes ; un confrère et une autre organisation non (e2e `on-site.e2e-spec.ts`).
 - [x] Départ signalé une fois ; arrivée acquise après 10 min dans le rayon, présence interrompue par une position hors du rayon ; demande `IN_PROGRESS`, audit et notification.
 - [x] Arrivée acquise tout de suite avec le code à 4 chiffres du restaurateur ; code lu par le seul restaurateur, à usage unique, bloqué après 5 erreurs, renouvelable.
-- [ ] Désistement, annulation après affectation.
+- [x] Désistement (déclaré ou constaté après retard), relance sur toutes les zones sans frais en plus, aucun frais de déplacement pour le technicien qui se désiste (R24, 2026-12-15).
+- [x] Annulation sans frais par le restaurateur quand le technicien a dépassé son heure d'arrivée prévue (R24).
+- [ ] Frais d'annulation après affectation dans les autres cas (R24 : montants à préciser).
 - [x] Écrans du technicien (interrupteur en ligne, T10 à T13).
 - [x] Écrans du restaurateur (R03) et de l'administration (A41).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **F15** (faite en partie) : rapport et devis après l'arrivée confirmée (`AssignmentsService.requireArrived`).
 - **F16** : l'intervention part d'une demande `IN_PROGRESS`.
-- **F24** : les positions (`assignment_positions`) prouvent le déplacement en cas de contestation ; leur durée de conservation reste à fixer (RGPD).
+- **F24** : les positions (`assignment_positions`) prouvent le déplacement en cas de contestation. **Conservation (R05 g, mise en place le 2026-12-13)** : effacées **48 h après la fin** de l'affectation (`ended_at`, clôture ou désistement), jamais pendant qu'elle est en cours ; tâche horaire `positions-purge` du worker (file « dispatch », minute 40, heure de Paris), fonction `app.purge_assignment_positions()` (`SECURITY DEFINER`, `app_runtime` n'a pas `DELETE`). Un litige ouvert (R16, F24) devra suspendre l'effacement.
 - **R05** : adaptation du rayon à la précision GPS (proposée, non validée) ; écart maximal entre deux positions ; établissement non géocodé.
 - **F17** : frais de déplacement à facturer = `service_requests.travel_fee_cents` (relance comprise) ; montant reversé au technicien = `assignments.technician_fee_cents`.
 - **F26** : durées de vague selon l'heure et le nombre de techniciens en ligne (`is_online`), classement des candidats ; suppression de la colonne `is_online`, plus lue (validation humaine requise).
-- **Annulation après affectation, désistement du technicien** : règles à trancher (R01, R02).
+- **Mini-carte (2026-12-15)** : `MissionMapService` (`mission-map.service.ts`) lit les propositions `PENDING` du technicien (demande encore `SUBMITTED`) et ses affectations `ACTIVE`, la position figée dans `establishment_snapshot` (contexte `dispatch`), et le centre : position envoyée ou point de départ de `technician_service_areas` ; au plus 100 de chaque, triées par distance. Positions **exactes**, même avant acceptation (décision du propriétaire) ; ni nom ni adresse. Écrans : T00, T10 (`../web/pages-technicien.md`).
+- **Retard et désistement (R24, 2026-12-15)** : `POST /v1/assignments/{id}/start-travel` accepte une position facultative (`{ "position": { latitude, longitude, accuracy_m } }`) ; l'API fixe `expected_arrival_at` (trajet estimé à vol d'oiseau × détour, à vitesse moyenne, + marge ; paramètres `travel_detour_percent` 130, `travel_speed_kmh` 40, `arrival_margin_minutes` 15, `arrival_margin_percent` 50, `late_reply_minutes` 10 dans les paramètres de diffusion). La tâche `arrival-watch` (file « dispatch », chaque minute, `assignments.watchArrivals`) examine les affectations en route dont l'heure est dépassée : rapprochement d'au moins 300 m (position de moins de 2 min) : nouvelle heure, `late_since` posé, restaurateur prévenu (`service_request.technician_late`) ; sinon question « Êtes-vous toujours en route ? » (`late_check_at`, notification `assignment.late_check` au technicien, e-mail) ; sans réponse ni progrès après le délai : fin `NO_SHOW`. Fin d'une affectation (`end_reason` : `WITHDRAWN`, `NO_SHOW`, `CUSTOMER_CANCELLED`) : la demande repasse `SUBMITTED`, génération + 1, `search_start_zone = 'C'` (toutes les zones d'emblée, aucune hausse proposée ; remis à null par une relance ou une hausse acceptée), le technicien parti est exclu des nouvelles propositions, audit `assignment.ended`, notifications `service_request.technician_withdrawn` (client) et `assignment.no_show` (technicien). Restaurateur : `cancel` permis sur une demande `ASSIGNED` dès que l'heure prévue est dépassée (sans frais) ; l'annulation met fin à l'affectation (`CUSTOMER_CANCELLED`, technicien prévenu par `assignment.cancelled`). Le détail de l'affectation porte `lateness { expected_arrival_at, late_since, reply_before }` et les actions `confirm_on_the_way`, `withdraw` ; celui de la demande, `assignment.expected_arrival_at` et `late_since`.
+- **Annulation après affectation hors retard** : frais à préciser (R24).

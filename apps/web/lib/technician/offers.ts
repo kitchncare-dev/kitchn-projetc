@@ -157,6 +157,8 @@ export type Assignment = {
   assigned_at: string;
   travel_started_at: string | null;
   arrival: Arrival;
+  /** R24 : arrivée prévue, retard, réponse attendue à « toujours en route ? » */
+  lateness?: { expected_arrival_at: string | null; late_since: string | null; reply_before: string | null };
   scheduled_start: ScheduledStart | null;
   service_request: {
     id: string;
@@ -200,6 +202,8 @@ export type MissionHistoryItem = {
   description: string;
   place: {
     name: string | null;
+    /** Type de lieu (restaurant, cantine…), absent des réponses plus anciennes. */
+    kind?: string | null;
     address_line1: string | null;
     address_line2: string | null;
     postal_code: string;

@@ -156,7 +156,11 @@ export class QuotesController {
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(QUOTE_APPROVE, 'quote')
   @ApiOperation({
-    summary: 'Rouvrir un devis expiré (le technicien est prévenu)',
+    summary: 'Rouvrir un devis expiré : toujours refusé depuis R22',
+    description:
+      'Un devis expiré clôt la demande pour de bon (R22, 2026-12-15) : la route répond 409 `request_closed`. ' +
+      'Conservée pour les anciens clients ; à retirer dans une version ultérieure.',
+    deprecated: true,
   })
   @ApiOkResponse({ type: QuoteDto })
   reopen(

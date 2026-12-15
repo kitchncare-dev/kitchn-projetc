@@ -250,13 +250,15 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
 
       <Panel id="travel-title" title="Trajet et arrivée">
         <TravelTracker
-          key={assignment.arrival.confirmed_at ?? "en-route"}
+          key={`${assignment.arrival.confirmed_at ?? "en-route"}:${assignment.lateness?.reply_before ?? ""}`}
           assignmentId={assignment.id}
           initialArrival={assignment.arrival}
           initialTravelStartedAt={assignment.travel_started_at}
           canStart={assignment.allowed_actions.includes("start_travel")}
           canSend={assignment.allowed_actions.includes("send_position") && assignment.arrival.status !== "CONFIRMED"}
           canEnterCode={assignment.allowed_actions.includes("enter_start_code")}
+          initialLateness={assignment.lateness}
+          canWithdraw={assignment.allowed_actions.includes("withdraw")}
         />
       </Panel>
 
@@ -525,6 +527,9 @@ function CompletedMission({
       <Panel id="place-title" title="Lieu">
         <address className="not-italic">
           {place.name ? <span className="block font-medium">{place.name}</span> : null}
+          {establishmentKindLabel(place.kind) ? (
+            <span className="block text-sm text-muted-foreground">{establishmentKindLabel(place.kind)}</span>
+          ) : null}
           {place.address_line1 ? <span className="block">{place.address_line1}</span> : null}
           {place.address_line2 ? <span className="block">{place.address_line2}</span> : null}
           <span className="block">

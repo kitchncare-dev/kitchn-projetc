@@ -38,6 +38,9 @@ export const DETAIL_INCLUDE = {
       assignedAt: true,
       travelStartedAt: true,
       arrivedAt: true,
+      expectedArrivalAt: true,
+      lateSince: true,
+      status: true,
       technicianUser: { select: { id: true, firstName: true, lastName: true } },
     },
   },
@@ -78,6 +81,7 @@ export function allowedActions(
   priceIncreaseStatus: string | null,
   permissions: ReadonlySet<string>,
   organizationSuspended: boolean,
+  technicianLate = false,
 ): string[] {
   if (organizationSuspended) return [];
   const actions: string[] = [];
@@ -94,6 +98,9 @@ export function allowedActions(
     permissions.has(REQUEST_CANCEL)
   )
     actions.push('cancel');
+  // R24 : technicien affecté en retard sur l'arrivée prévue : annulation sans frais
+  if (status === 'ASSIGNED' && technicianLate && permissions.has(REQUEST_CANCEL))
+    actions.push('cancel');
   // Sans technicien : nouvelle recherche, frais recalculés (2026-12-10)
   if (status === 'NO_TECHNICIAN' && permissions.has(REQUEST_CREATE))
     actions.push('relaunch');
@@ -104,6 +111,29 @@ export function allowedActions(
   )
     actions.push('delete');
   return actions;
+}
+
+/**
+ * R24 : le technicien affecté n'est pas arrivé et l'heure d'arrivée prévue est (ou a été) dépassée. Le
+ * restaurateur peut alors annuler sans frais.
+ */
+export function technicianLate(
+  assignment:
+    | {
+        status: string;
+        arrivedAt: Date | null;
+        expectedArrivalAt: Date | null;
+        lateSince: Date | null;
+      }
+    | undefined,
+  now: Date,
+): boolean {
+  if (!assignment || assignment.status !== 'ACTIVE' || assignment.arrivedAt)
+    return false;
+  return (
+    assignment.lateSince !== null ||
+    (assignment.expectedArrivalAt !== null && assignment.expectedArrivalAt <= now)
+  );
 }
 
 /** Hausse d'un montant, arrondie à l'euro le plus proche (relance plus chère, F14). */
@@ -217,6 +247,9 @@ export function toDetailDto(
           travel_started_at:
             request.assignments[0].travelStartedAt?.toISOString() ?? null,
           arrived_at: request.assignments[0].arrivedAt?.toISOString() ?? null,
+          expected_arrival_at:
+            request.assignments[0].expectedArrivalAt?.toISOString() ?? null,
+          late_since: request.assignments[0].lateSince?.toISOString() ?? null,
         }
       : null,
     dispatch: request.dispatchRounds[0]

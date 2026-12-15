@@ -298,7 +298,7 @@ export class QuoteDto {
     type: [String],
     example: ['accept', 'schedule', 'refuse'],
     description:
-      'Restaurateur : accept, schedule, refuse, choose_slot, reopen, renew_start_code ; technicien : revise',
+      'Restaurateur : accept, schedule, refuse, choose_slot, renew_start_code ; technicien : revise',
   })
   allowed_actions!: string[];
   @ApiProperty({ format: 'date-time' }) created_at!: string;

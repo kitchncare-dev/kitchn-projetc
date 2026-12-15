@@ -71,4 +71,4 @@ La fin et la clôture préviennent le restaurateur : confirmées en ligne, jamai
 - **F24** : contestation ouverte à partir de `completed_at` ; preuves : compte rendu, photos, positions de l'arrivée, historique du devis.
 - **F23** : avis possible sur une demande `COMPLETED`.
 - **F18** : le créneau choisi n'est pas vérifié contre l'agenda du technicien ; le code ne limite pas l'heure de démarrage.
-- **Question ouverte** (R22, suite) : demande bloquée avant tout démarrage (devis à planifier sans réponse, expiré non clôturé).
+- **Devis expiré** (R22, 2026-12-15) : la demande est clôturée pour de bon par le passage périodique des devis (`QuotesService.sweep`, contexte `interventions`) : demande `COMPLETED` (auteur vide), affectation terminée, constat du diagnostic dans l'historique de l'équipement (auteur : le technicien), audit `service_request.closed` ; idempotent, repris au passage suivant en cas d'échec.

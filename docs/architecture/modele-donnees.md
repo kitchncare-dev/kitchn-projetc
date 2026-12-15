@@ -341,6 +341,17 @@ Fiches F14 (arrivée) et F16 (démarrage planifié). Type `start_check_method` (
 - `establishments.kind` (`establishment_kind`, nullable) : `RESTAURANT`, `BAR_CAFE`, `HOTEL`, `SCHOOL_CANTEEN`, `COMPANY_CANTEEN`, `HEALTHCARE_CANTEEN`, `DARK_KITCHEN`, `CATERER`, `BAKERY`, `OTHER` (F04). Nullable pour les établissements existants ; le formulaire l'exige à la création.
 - `notifications.deleted_at` (`timestamptz`, nullable, index) : notification supprimée par son destinataire, masquée aussitôt. Fonction `app.purge_deleted_notifications()` (`SECURITY DEFINER`, exécutable par `app_runtime`, renvoie le nombre effacé) : efface les notifications supprimées depuis plus de 2 jours ; appelée chaque nuit par la tâche `notifications-purge` du worker. `app_runtime` n'a toujours pas `DELETE` sur la table.
 
+### Conservation des positions (migration `purge_assignment_positions`, 2026-12-13)
+- Fonction `app.purge_assignment_positions()` (`SECURITY DEFINER`, exécutable par `app_runtime`, renvoie le nombre effacé) : efface les `assignment_positions` des affectations terminées (`status <> 'ACTIVE'`) depuis plus de 48 h (`ended_at`), R05 g. Appelée chaque heure par la tâche `positions-purge` du worker. `app_runtime` n'a toujours pas `DELETE` sur la table.
+- `app.technician_completed_requests()` renvoie aussi le type de lieu (`place.kind`, pris dans `establishment_snapshot`) pour l'historique du technicien.
+
+### Retard et désistement du technicien (migration `r24_technician_no_show`, 2026-12-15)
+R24, fiche F14. Ajouts seulement.
+- Type énuméré `assignment_end_reason` (`WITHDRAWN`, `NO_SHOW`, `CUSTOMER_CANCELLED`).
+- `assignments` : + `end_reason` (`CHECK` : renseigné seulement si `ENDED`), `expected_arrival_at`, `late_since`, `late_check_at`, `late_check_distance_m` (≥ 0) ; `CHECK` : question posée ⇒ `late_since` renseigné ; retard ⇒ heure prévue renseignée. Index partiel `assignments_expected_arrival_watch` (affectations actives non arrivées, par heure prévue) pour la tâche `arrival-watch`.
+- `dispatch_settings` : + `arrival_margin_minutes` (15), `arrival_margin_percent` (50), `late_reply_minutes` (10), `travel_detour_percent` (130), `travel_speed_kmh` (40), bornés par `CHECK`.
+- `service_requests` : + `search_start_zone` (`dispatch_zone`, null par défaut) : zone d'ouverture de la prochaine génération (`C` après un désistement).
+
 ### F22 (migration `f22_messages`)
 Messagerie liée à une demande, fiche `../fonctionnalites/F22-messagerie.md`. Type `message_author_side` (`CUSTOMER`, `TECHNICIAN`).
 - `service_request_messages` : `organization_id` (client), `service_request_id`, `assignment_id`, `technician_organization_id`, `author_user_id` → `users`, `author_side`, `author_first_name` (`varchar(100)`, figé à l'envoi), `body` (`varchar(2000)`, nullable), `file_id` (unique, nullable → `files`, fichier de l'organisation de l'auteur), `created_at` ; pas de `updated_at` : un message n'est jamais modifié. Clés étrangères composées vers `service_requests` (`service_request_id`, `organization_id`) et `assignments` (`assignment_id`, `service_request_id`, `organization_id`, `technician_organization_id`, contrainte unique ajoutée sur `assignments`). `CHECK` : texte ou photo ; texte jamais vide ; prénom jamais vide. Index par demande et par affectation (avec `created_at`).

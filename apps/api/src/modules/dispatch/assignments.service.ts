@@ -1,4 +1,9 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { asDispatchSystem } from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import type { Tx } from '../../core/database/transaction.js';
@@ -23,8 +28,17 @@ import {
   type AssignedRequestRow,
 } from '../requests/service-requests.service.js';
 import { arrivalState, distanceMeters, nextArrivalStep } from './arrival.js';
+import {
+  expectedArrival,
+  FRESH_POSITION_MS,
+  nextLateStep,
+} from './late-arrival.js';
 import { DispatchSettingsService } from './dispatch-settings.service.js';
-import { equipmentOf, placeOf } from './dispatch.service.js';
+import {
+  DispatchService,
+  equipmentOf,
+  placeOf,
+} from './dispatch.service.js';
 import type { MissionHistoryItemDto } from './dto/mission-history.dto.js';
 import type { Page, Paginated } from '../../core/pagination/pagination.js';
 import type {
@@ -75,7 +89,7 @@ type HistoryRow = Prisma.AssignmentGetPayload<{
 }>;
 
 @Injectable()
-export class AssignmentsService {
+export class AssignmentsService implements OnModuleInit {
   private readonly logger = new Logger(AssignmentsService.name);
 
   constructor(
@@ -85,7 +99,27 @@ export class AssignmentsService {
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     private readonly startCodes: StartCodesService,
+    private readonly dispatch: DispatchService,
   ) {}
+
+  onModuleInit(): void {
+    // Annulation par le restaurateur (R24 : sans frais si le technicien est en retard) : fin de l'affectation
+    this.requests.onCancelled(async (id) => {
+      await this.endForCancelledRequest(id);
+    });
+  }
+
+  /**
+   * Efface les positions des affectations terminées depuis plus de 48 h (R05 g : donnée personnelle, gardée le
+   * temps d'ouvrir un litige). Fonction SECURITY DEFINER : app_runtime n'a pas DELETE. Renvoie le nombre effacé.
+   */
+  async purgeEndedPositions(): Promise<number> {
+    const [row] = await this.prisma.client.$queryRaw<{ purged: number }[]>`
+      SELECT app.purge_assignment_positions() AS purged`;
+    const purged = row?.purged ?? 0;
+    if (purged > 0) this.logger.log(`${purged} position(s) effacée(s) (R05 g, 48 h).`);
+    return purged;
+  }
 
   /** Affectations actives du technicien connecté, les plus récentes d'abord. */
   async listMine(userId: string): Promise<AssignmentListDto> {
@@ -160,6 +194,7 @@ export class AssignmentsService {
           description: summary.description,
           place: {
             name: place.name ?? null,
+            kind: place.kind ?? null,
             address_line1: place.address_line1 ?? null,
             address_line2: place.address_line2 ?? null,
             postal_code: place.postal_code ?? '',
@@ -262,8 +297,9 @@ export class AssignmentsService {
   }
 
   /**
-   * Devis refusé : la demande est clôturée (`COMPLETED`, auteur = restaurateur) et l'affectation terminée ; le
-   * technicien n'est plus affecté. Renvoie faux si la demande n'était plus en cours.
+   * Devis refusé ou expiré (R22) : la demande est clôturée pour de bon (`COMPLETED`, auteur = restaurateur, vide
+   * pour une expiration) et l'affectation terminée ; le technicien n'est plus affecté. Renvoie faux si la demande
+   * n'était plus en cours.
    */
   async closeAfterRefusal(
     tx: Tx,
@@ -272,7 +308,7 @@ export class AssignmentsService {
       serviceRequestId: string;
       organizationId: string;
     },
-    userId: string,
+    userId: string | null,
     now: Date,
   ): Promise<boolean> {
     return (
@@ -301,7 +337,16 @@ export class AssignmentsService {
   }
 
   /** Le technicien part vers l'établissement : le restaurateur est prévenu. */
-  async startTravel(id: string, userId: string): Promise<AssignmentDto> {
+  /**
+   * Départ vers l'établissement. R24 : l'arrivée est prévue à départ + trajet estimé (depuis la position actuelle
+   * si elle est partagée, sinon la dernière position récente, sinon l'adresse de départ du profil) + marge.
+   */
+  async startTravel(
+    id: string,
+    userId: string,
+    position?: PositionDto,
+    now = new Date(),
+  ): Promise<AssignmentDto> {
     const assignment = await this.ownActive(id, userId);
     const request = await this.requestFor(assignment);
     if (!ON_THE_WAY_STATUSES.includes(request.status))
@@ -309,11 +354,20 @@ export class AssignmentsService {
         'Le technicien est déjà arrivé sur place',
         'already_arrived',
       );
+    const rule = await this.settings.current();
+    const distanceM = await this.originDistance(
+      assignment,
+      request,
+      position,
+      now,
+      true,
+    );
+    const expected = expectedArrival(now, distanceM, rule);
     const { count } = await asDispatchSystem(
       async () =>
         await this.prisma.client.assignment.updateMany({
           where: { id, status: 'ACTIVE', travelStartedAt: null },
-          data: { travelStartedAt: new Date() },
+          data: { travelStartedAt: now, expectedArrivalAt: expected },
         }),
     );
     if (count !== 1)
@@ -322,7 +376,7 @@ export class AssignmentsService {
     await this.notifyClient(request, {
       type: 'service_request.technician_on_the_way',
       title: 'Le technicien est en route',
-      body: `${technician} est en route vers votre établissement pour « ${equipmentOf(request.equipmentSnapshot).displayName} ».`,
+      body: `${technician} est en route vers votre établissement pour « ${equipmentOf(request.equipmentSnapshot).displayName} ». Arrivée prévue vers ${clock(expected)}.`,
       link: `/demandes/${request.id}`,
       data: { service_request_id: request.id, assignment_id: id },
       dedupeKey: `service_request.technician_on_the_way:${id}`,
@@ -653,6 +707,421 @@ export class AssignmentsService {
     return this.get(id, userId);
   }
 
+  // ------------------------------------------------------------------ retard et désistement (R24)
+
+  /**
+   * Réponse à « Êtes-vous toujours en route ? » : nouvelle arrivée prévue depuis la position actuelle (ou la
+   * dernière connue), contrôle remis à zéro ; le restaurateur est prévenu.
+   */
+  async confirmOnTheWay(
+    id: string,
+    userId: string,
+    position?: PositionDto,
+    now = new Date(),
+  ): Promise<AssignmentDto> {
+    const assignment = await this.ownActive(id, userId);
+    const request = await this.requestFor(assignment);
+    if (!assignment.lateCheckAt || assignment.arrivalConfirmedAt)
+      throw conflict(
+        'Aucune confirmation n’est attendue pour cette mission',
+        'no_late_check',
+      );
+    const rule = await this.settings.current();
+    const distanceM =
+      (await this.originDistance(assignment, request, position, now, false)) ??
+      assignment.lateCheckDistanceM;
+    const expected = expectedArrival(now, distanceM, rule);
+    const { count } = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.assignment.updateMany({
+          where: {
+            id,
+            status: 'ACTIVE',
+            arrivalConfirmedAt: null,
+            lateCheckAt: { not: null },
+          },
+          data: {
+            expectedArrivalAt: expected,
+            lateCheckAt: null,
+            lateCheckDistanceM: null,
+          },
+        }),
+    );
+    if (count !== 1)
+      throw conflict('Cette affectation est terminée', 'assignment_ended');
+    await this.notifyClient(request, {
+      type: 'service_request.technician_late',
+      title: 'Le technicien est toujours en route',
+      body: `${await this.technicianName(userId)} confirme être en route. Nouvelle arrivée prévue vers ${clock(expected)}. Vous pouvez toujours annuler sans frais.`,
+      link: `/demandes/${request.id}`,
+      data: { service_request_id: request.id, assignment_id: id },
+      dedupeKey: `service_request.technician_late:${id}:${expected.toISOString()}`,
+    });
+    return this.get(id, userId);
+  }
+
+  /** Le technicien se désiste avant d'arriver (R24) : la demande est relancée aussitôt sur toutes les zones. */
+  async withdraw(id: string, userId: string): Promise<void> {
+    const assignment = await this.ownActive(id, userId);
+    if (assignment.arrivalConfirmedAt)
+      throw conflict(
+        'L’arrivée sur place est déjà validée : la mission ne peut plus être abandonnée',
+        'already_arrived',
+      );
+    if (!(await this.endAndRelaunch(assignment, 'WITHDRAWN', userId)))
+      throw conflict('Cette affectation est terminée', 'assignment_ended');
+  }
+
+  /**
+   * Passage périodique (chaque minute, R24) : affectations en route dont l'arrivée prévue est dépassée. Le
+   * technicien qui se rapproche voit son arrivée recalculée ; sinon on lui demande s'il est toujours en route, et
+   * sans réponse ni progression dans le délai, il est considéré comme désisté. Répare aussi une affectation
+   * restée active après l'annulation de sa demande. Renvoie le nombre d'affectations traitées.
+   */
+  async watchArrivals(now = new Date()): Promise<number> {
+    const rule = await this.settings.current();
+    const [due, orphans] = await asDispatchSystem(
+      async () =>
+        await Promise.all([
+          this.prisma.client.assignment.findMany({
+            where: {
+              status: 'ACTIVE',
+              arrivalConfirmedAt: null,
+              onSiteSince: null,
+              expectedArrivalAt: { lte: now },
+              serviceRequest: { status: 'ASSIGNED' },
+            },
+            orderBy: { expectedArrivalAt: 'asc' },
+            take: 200,
+          }),
+          this.prisma.client.assignment.findMany({
+            where: { status: 'ACTIVE', serviceRequest: { status: 'CANCELLED' } },
+            select: { serviceRequestId: true },
+            take: 200,
+          }),
+        ]),
+    );
+    let count = 0;
+    for (const { serviceRequestId } of orphans)
+      count += await this.endForCancelledRequest(serviceRequestId);
+    for (const assignment of due) {
+      try {
+        if (await this.checkLate(assignment, rule, now)) count += 1;
+      } catch (error) {
+        this.logger.error(
+          `Contrôle du retard de ${assignment.id} en échec : ${(error as Error).message}`,
+        );
+      }
+    }
+    return count;
+  }
+
+  /** Demande annulée par le restaurateur (R24) : l'affectation active prend fin, le technicien est prévenu. */
+  async endForCancelledRequest(serviceRequestId: string): Promise<number> {
+    const now = new Date();
+    const ended = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.$transaction(async (tx) => {
+          const active = await tx.assignment.findFirst({
+            where: {
+              serviceRequestId,
+              status: 'ACTIVE',
+              serviceRequest: { status: 'CANCELLED' },
+            },
+          });
+          if (!active) return null;
+          const { count } = await tx.assignment.updateMany({
+            where: { id: active.id, status: 'ACTIVE' },
+            data: {
+              status: 'ENDED',
+              endedAt: now,
+              endReason: 'CUSTOMER_CANCELLED',
+            },
+          });
+          if (count !== 1) return null;
+          await this.recordEnd(tx, active, 'CUSTOMER_CANCELLED', null);
+          return active;
+        }),
+    );
+    if (!ended) return 0;
+    await this.notifyTechnician(ended.technicianUserId, {
+      type: 'assignment.cancelled',
+      title: 'Mission annulée',
+      body: 'Le restaurateur a annulé la demande : la mission est retirée de votre liste.',
+      link: '/technicien/affectations',
+      data: { assignment_id: ended.id },
+      dedupeKey: `assignment.cancelled:${ended.id}`,
+      email: true,
+    });
+    return 1;
+  }
+
+  private async checkLate(
+    assignment: Assignment,
+    rule: DispatchSetting,
+    now: Date,
+  ): Promise<boolean> {
+    const positions = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.assignmentPosition.findMany({
+          where: { assignmentId: assignment.id },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          select: { distanceM: true, createdAt: true },
+          take: 20,
+        }),
+    );
+    const last = positions[0] ?? null;
+    const earlier = last
+      ? (positions.find(
+          (p) => last.createdAt.getTime() - p.createdAt.getTime() >= 5 * 60_000,
+        ) ?? null)
+      : null;
+    const toPosition = (p: { distanceM: number; createdAt: Date } | null) =>
+      p ? { distanceM: p.distanceM, at: p.createdAt } : null;
+    const decision = nextLateStep(
+      {
+        expectedArrivalAt: assignment.expectedArrivalAt,
+        lateCheckAt: assignment.lateCheckAt,
+        lateCheckDistanceM: assignment.lateCheckDistanceM,
+        last: toPosition(last),
+        earlier: toPosition(earlier),
+      },
+      rule.lateReplyMinutes,
+      now,
+    );
+    if (decision.kind === 'none') return false;
+    if (decision.kind === 'withdraw')
+      return this.endAndRelaunch(assignment, 'NO_SHOW', null);
+
+    const [request] = await asDispatchSystem(
+      async () =>
+        await this.requests.findAssigned([
+          assignment.serviceRequestId,
+        ]),
+    );
+    const guard = {
+      id: assignment.id,
+      status: 'ACTIVE' as const,
+      arrivalConfirmedAt: null,
+      onSiteSince: null,
+      lateCheckAt: assignment.lateCheckAt,
+    };
+    const lateSince = assignment.lateSince ?? now;
+    if (decision.kind === 'progress') {
+      const expected = expectedArrival(now, decision.distanceM, rule);
+      const { count } = await asDispatchSystem(
+        async () =>
+          await this.prisma.client.assignment.updateMany({
+            where: guard,
+            data: {
+              expectedArrivalAt: expected,
+              lateSince,
+              lateCheckAt: null,
+              lateCheckDistanceM: null,
+            },
+          }),
+      );
+      if (count !== 1) return false;
+      if (request)
+        await this.notifyClient(request, {
+          type: 'service_request.technician_late',
+          title: 'Le technicien est en retard',
+          body: `Le technicien est en route mais en retard. Nouvelle arrivée prévue vers ${clock(expected)}. Vous pouvez annuler sans frais.`,
+          link: `/demandes/${request.id}`,
+          data: { service_request_id: request.id, assignment_id: assignment.id },
+          dedupeKey: `service_request.technician_late:${assignment.id}:${expected.toISOString()}`,
+        });
+      return true;
+    }
+    // Pas de progression visible : on demande au technicien s'il est toujours en route
+    const { count } = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.assignment.updateMany({
+          where: guard,
+          data: {
+            lateSince,
+            lateCheckAt: now,
+            lateCheckDistanceM: decision.distanceM,
+          },
+        }),
+    );
+    if (count !== 1) return false;
+    const replyBefore = new Date(now.getTime() + rule.lateReplyMinutes * 60_000);
+    await this.notifyTechnician(assignment.technicianUserId, {
+      type: 'assignment.late_check',
+      title: 'Êtes-vous toujours en route ?',
+      body: `Votre arrivée était prévue vers ${clock(assignment.expectedArrivalAt ?? now)}. Confirmez que vous êtes en route avant ${clock(replyBefore)}, ou la demande sera proposée à d’autres techniciens.`,
+      link: `/technicien/affectations/${assignment.id}`,
+      data: { assignment_id: assignment.id },
+      dedupeKey: `assignment.late_check:${assignment.id}:${now.toISOString()}`,
+      email: true,
+    });
+    if (request)
+      await this.notifyClient(request, {
+        type: 'service_request.technician_late',
+        title: 'Le technicien est en retard',
+        body: 'Le technicien n’est pas arrivé à l’heure prévue. Nous lui demandons s’il est toujours en route ; sans réponse, la recherche sera relancée sans frais. Vous pouvez aussi annuler sans frais.',
+        link: `/demandes/${request.id}`,
+        data: { service_request_id: request.id, assignment_id: assignment.id },
+        dedupeKey: `service_request.technician_late:${assignment.id}:${now.toISOString()}`,
+      });
+    return true;
+  }
+
+  /**
+   * Fin de l'affectation par un désistement (R24) et relance de la demande sur toutes les zones, aux mêmes
+   * frais. Renvoie faux si l'affectation n'était plus active ou si l'arrivée est déjà acquise.
+   */
+  private async endAndRelaunch(
+    assignment: Assignment,
+    reason: 'WITHDRAWN' | 'NO_SHOW',
+    actorUserId: string | null,
+  ): Promise<boolean> {
+    const now = new Date();
+    const ended = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM app.service_requests WHERE id = ${assignment.serviceRequestId}::uuid FOR UPDATE`;
+          const { count } = await tx.assignment.updateMany({
+            where: {
+              id: assignment.id,
+              status: 'ACTIVE',
+              arrivalConfirmedAt: null,
+            },
+            data: { status: 'ENDED', endedAt: now, endReason: reason },
+          });
+          if (count !== 1) return false;
+          const relaunched = await this.requests.markRelaunchedAfterWithdrawal(
+            tx,
+            {
+              id: assignment.serviceRequestId,
+              organizationId: assignment.organizationId,
+            },
+            actorUserId,
+            reason === 'NO_SHOW'
+              ? 'Technicien absent à l’heure prévue, sans réponse'
+              : 'Désistement du technicien',
+          );
+          if (!relaunched)
+            throw conflict(
+              'La demande n’est plus en attente du technicien',
+              'request_not_assigned',
+            );
+          await this.recordEnd(tx, assignment, reason, actorUserId);
+          return true;
+        }),
+    );
+    if (!ended) return false;
+    await this.dispatch.advance(assignment.serviceRequestId);
+    const [request] = await asDispatchSystem(
+      async () =>
+        await this.requests.findAssigned([
+          assignment.serviceRequestId,
+        ]),
+    );
+    if (request)
+      await this.notifyClient(request, {
+        type: 'service_request.technician_withdrawn',
+        title: 'Recherche relancée',
+        body:
+          reason === 'NO_SHOW'
+            ? `Le technicien ne s’est pas présenté et n’a pas répondu. Nous relançons la recherche auprès de tous les techniciens pour « ${equipmentOf(request.equipmentSnapshot).displayName} », sans frais supplémentaires.`
+            : `Le technicien s’est désisté. Nous relançons la recherche auprès de tous les techniciens pour « ${equipmentOf(request.equipmentSnapshot).displayName} », sans frais supplémentaires.`,
+        link: `/demandes/${request.id}`,
+        data: { service_request_id: request.id, assignment_id: assignment.id },
+        dedupeKey: `service_request.technician_withdrawn:${assignment.id}`,
+        email: true,
+      });
+    if (reason === 'NO_SHOW')
+      await this.notifyTechnician(assignment.technicianUserId, {
+        type: 'assignment.no_show',
+        title: 'Mission retirée',
+        body: 'Vous n’êtes pas arrivé à l’heure prévue et n’avez pas confirmé être en route : la mission a été proposée à d’autres techniciens. Aucun frais de déplacement ne vous est dû.',
+        link: '/technicien/affectations',
+        data: { assignment_id: assignment.id },
+        dedupeKey: `assignment.no_show:${assignment.id}`,
+        email: true,
+      });
+    return true;
+  }
+
+  private async recordEnd(
+    tx: Tx,
+    assignment: Assignment,
+    reason: 'WITHDRAWN' | 'NO_SHOW' | 'CUSTOMER_CANCELLED',
+    actorUserId: string | null,
+  ): Promise<void> {
+    await this.audit.record(
+      {
+        action: AuditAction.AssignmentEnded,
+        resourceType: AuditResource.Assignment,
+        resourceId: assignment.id,
+        organizationId: assignment.organizationId,
+        actorUserId,
+        after: {
+          service_request_id: assignment.serviceRequestId,
+          reason,
+          expected_arrival_at: assignment.expectedArrivalAt?.toISOString() ?? null,
+          late_since: assignment.lateSince?.toISOString() ?? null,
+        },
+      },
+      tx,
+    );
+  }
+
+  /**
+   * Distance de départ pour estimer le trajet : position envoyée, sinon dernière position récente, sinon (au
+   * départ seulement) l'adresse de départ du profil, lue sous l'identité du technicien. Null : inconnue (adresse
+   * de l'établissement non localisée).
+   */
+  private async originDistance(
+    assignment: Assignment,
+    request: AssignedRequestRow,
+    position: PositionDto | undefined,
+    now: Date,
+    useServiceArea: boolean,
+  ): Promise<number | null> {
+    const target = placeOf(request.establishmentSnapshot).location;
+    if (!target) return null;
+    if (position) return distanceMeters(position, target);
+    const last = await asDispatchSystem(
+      async () =>
+        await this.prisma.client.assignmentPosition.findFirst({
+          where: {
+            assignmentId: assignment.id,
+            createdAt: { gte: new Date(now.getTime() - FRESH_POSITION_MS) },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          select: { distanceM: true },
+        }),
+    );
+    if (last) return last.distanceM;
+    if (!useServiceArea) return null;
+    const [area] = await this.prisma.client.$queryRaw<
+      { latitude: number; longitude: number }[]
+    >`
+      SELECT app.ST_Y(location::app.geometry) AS latitude, app.ST_X(location::app.geometry) AS longitude
+      FROM app.technician_service_areas WHERE technician_profile_id = ${assignment.technicianProfileId}::uuid`;
+    return area ? distanceMeters(area, target) : null;
+  }
+
+  private async notifyTechnician(
+    userId: string,
+    input: NotificationInput,
+  ): Promise<void> {
+    try {
+      const user = await this.prisma.client.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { id: true, email: true, firstName: true },
+      });
+      await this.notifications.notify(user, input);
+    } catch (error) {
+      this.logger.error(
+        `Notification ${input.type} non créée : ${(error as Error).message}`,
+      );
+    }
+  }
+
   private async ownActive(id: string, userId: string): Promise<Assignment> {
     const assignment = await this.find(id);
     if (assignment.technicianUserId !== userId) throw NOT_ASSIGNED_TECHNICIAN();
@@ -747,6 +1216,14 @@ export class AssignmentsService {
   }
 }
 
+const CLOCK = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Europe/Paris',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+/** Heure lisible : « 14:35 ». */
+const clock = (date: Date) => CLOCK.format(date);
+
 function toAssignmentDto(
   assignment: Assignment,
   request: AssignedRequestRow,
@@ -771,6 +1248,11 @@ function toAssignmentDto(
   const startPending = mine && awaitingScheduledStart;
   // La position continue de partir après la présence acquise : le démarrage sans code exige d'être encore sur place
   if (startPending) actions.push('send_position');
+  // R24 : réponse à « toujours en route ? », et désistement tant que l'arrivée n'est pas acquise
+  if (mine && onTheWay && !assignment.arrivalConfirmedAt) {
+    if (assignment.lateCheckAt) actions.push('confirm_on_the_way');
+    actions.push('withdraw');
+  }
   const confirmsAt = (since: Date | null, confirmed: Date | null) =>
     since && !confirmed
       ? new Date(since.getTime() + rule.arrivalMinutes * 60_000).toISOString()
@@ -797,6 +1279,15 @@ function toAssignmentDto(
       confirmed_at: assignment.arrivalConfirmedAt?.toISOString() ?? null,
       method: assignment.arrivalMethod,
       last_distance_m: lastDistanceM,
+    },
+    lateness: {
+      expected_arrival_at: assignment.expectedArrivalAt?.toISOString() ?? null,
+      late_since: assignment.lateSince?.toISOString() ?? null,
+      reply_before: assignment.lateCheckAt
+        ? new Date(
+            assignment.lateCheckAt.getTime() + rule.lateReplyMinutes * 60_000,
+          ).toISOString()
+        : null,
     },
     scheduled_start: awaitingScheduledStart
       ? {

@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -29,6 +30,7 @@ import {
   AssignmentDto,
   AssignmentListDto,
   PositionDto,
+  TravelUpdateDto,
 } from './dto/assignment.dto.js';
 import { StartCodeInputDto } from './dto/start-code.dto.js';
 import {
@@ -115,14 +117,47 @@ export class AssignmentsController {
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')
   @ApiOperation({
-    summary: 'Indiquer son départ vers l’établissement (restaurateur prévenu)',
+    summary:
+      'Indiquer son départ vers l’établissement (restaurateur prévenu) ; R24 : arrivée prévue = trajet estimé + marge',
   })
   @ApiOkResponse({ type: AssignmentDto })
   startTravel(
     @CurrentAuth() auth: AuthContext,
     @Param('id', UUID_PARAM) id: string,
+    @Body() body: TravelUpdateDto,
   ): Promise<AssignmentDto> {
-    return this.assignments.startTravel(id, auth.userId);
+    return this.assignments.startTravel(id, auth.userId, body?.position);
+  }
+
+  @Post('assignments/:id/confirm-on-the-way')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')
+  @ApiOperation({
+    summary:
+      'Répondre « toujours en route » après l’heure d’arrivée prévue (R24) : nouvelle arrivée prévue, restaurateur prévenu',
+  })
+  @ApiOkResponse({ type: AssignmentDto })
+  confirmOnTheWay(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Body() body: TravelUpdateDto,
+  ): Promise<AssignmentDto> {
+    return this.assignments.confirmOnTheWay(id, auth.userId, body?.position);
+  }
+
+  @Post('assignments/:id/withdraw')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')
+  @ApiOperation({
+    summary:
+      'Se désister avant d’arriver (R24) : la demande est relancée aussitôt auprès de tous les techniciens, sans frais pour le restaurateur',
+  })
+  @ApiNoContentResponse()
+  async withdraw(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<void> {
+    await this.assignments.withdraw(id, auth.userId);
   }
 
   @Post('assignments/:id/positions')

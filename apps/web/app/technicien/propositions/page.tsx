@@ -3,12 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DismissibleNotice } from "@/components/site/dismissible-notice";
+import { MissionMap } from "@/components/technician/mission-map";
 import { NotOperating } from "@/components/technician/not-operating";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { isNoticeHidden } from "@/lib/notices/server";
 import { getCoverage, getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
 import { OFFER_TABS, parseOfferStatus, parsePage } from "@/lib/technician/offers";
-import { fetchOffersPage } from "@/lib/technician/offers-server";
+import { fetchMissionMap, fetchOffersPage } from "@/lib/technician/offers-server";
 
 import { OffersList } from "./offers-list";
 import { OnlineNote } from "./online-note";
@@ -29,9 +30,11 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
   const params = await searchParams;
   const status = parseOfferStatus(first(params.statut));
   const page = parsePage(first(params.page));
-  const [initial, online] = await Promise.all([
+  const [initial, online, map] = await Promise.all([
     fetchOffersPage(session.accessToken, status, page),
     getOnlineStatus(session.accessToken),
+    // Carte en complément : en cas d'erreur, le navigateur la relit
+    status === "PENDING" ? fetchMissionMap(session.accessToken, null).catch(() => null) : null,
   ]);
   if (!initial) return null;
 
@@ -55,6 +58,7 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
           current: tab.value === status,
         }))}
       />
+      {status === "PENDING" && map !== undefined ? <MissionMap ownerId={session.me.id} initial={map} size="large" /> : null}
       <OffersList key={`${status}:${page}`} ownerId={session.me.id} status={status} page={page} initial={initial} />
     </div>
   );

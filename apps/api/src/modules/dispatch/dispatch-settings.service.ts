@@ -25,6 +25,11 @@ function toDto(settings: DispatchSetting): DispatchSettingsDto {
     arrival_radius_m: settings.arrivalRadiusM,
     arrival_minutes: settings.arrivalMinutes,
     travel_fee_commission_percent: settings.travelFeeCommissionPercent,
+    travel_speed_kmh: settings.travelSpeedKmh,
+    travel_detour_percent: settings.travelDetourPercent,
+    arrival_margin_minutes: settings.arrivalMarginMinutes,
+    arrival_margin_percent: settings.arrivalMarginPercent,
+    late_reply_minutes: settings.lateReplyMinutes,
     created_by: settings.createdById,
     created_at: settings.createdAt.toISOString(),
   };
@@ -77,6 +82,15 @@ export class DispatchSettingsService {
           travelFeeCommissionPercent:
             input.travel_fee_commission_percent ??
             current.travelFeeCommissionPercent,
+          travelSpeedKmh: input.travel_speed_kmh ?? current.travelSpeedKmh,
+          travelDetourPercent:
+            input.travel_detour_percent ?? current.travelDetourPercent,
+          arrivalMarginMinutes:
+            input.arrival_margin_minutes ?? current.arrivalMarginMinutes,
+          arrivalMarginPercent:
+            input.arrival_margin_percent ?? current.arrivalMarginPercent,
+          lateReplyMinutes:
+            input.late_reply_minutes ?? current.lateReplyMinutes,
           createdById: actorId,
         },
       });

@@ -503,7 +503,12 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             access_instructions: 'Entrée côté cour',
           },
         },
-        allowed_actions: ['start_travel', 'send_position', 'enter_start_code'],
+        allowed_actions: [
+          'start_travel',
+          'send_position',
+          'enter_start_code',
+          'withdraw',
+        ],
       });
       const [attachment] = detail.service_request.attachments;
       const link = await http()
@@ -551,7 +556,14 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect((started.body as Assignment).allowed_actions).toEqual([
         'send_position',
         'enter_start_code',
+        'withdraw',
       ]);
+      // R24 : arrivée prévue dès le départ (trajet estimé + marge d'au moins 15 min)
+      const expected = (started.body as { lateness: { expected_arrival_at: string } })
+        .lateness.expected_arrival_at;
+      expect(new Date(expected).getTime()).toBeGreaterThanOrEqual(
+        Date.now() + 14 * 60_000,
+      );
       expect(
         code(
           await http()
@@ -904,7 +916,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(404);
     });
 
-    it('sans réponse en 15 minutes : à planifier ; sans créneau en 48 h : expiré ; réouverture et nouvelle version', async () => {
+    it('sans réponse en 15 minutes : à planifier ; sans créneau en 48 h : expiré, demande clôturée pour de bon (R22)', async () => {
       // Les échéances de CE devis sont reculées, puis les délais passent à l'heure réelle : une horloge avancée
       // traiterait aussi les devis des autres fichiers e2e lancés en parallèle (devis expirés à tort).
       const decided = Date.now() - 60_000;
@@ -937,65 +949,48 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       );
       await quotesService.sweep();
       const expired = await clientQuote(requestA);
-      expect(expired).toMatchObject({
-        status: 'EXPIRED',
-        allowed_actions: ['reopen'],
-      });
+      // R22 (2026-12-15) : le devis expiré clôt la demande pour de bon, plus de réouverture
+      expect(expired).toMatchObject({ status: 'EXPIRED', allowed_actions: [] });
       expect(await notifications(client, 'quote.expired')).toHaveLength(1);
-
+      const detail = (
+        await http()
+          .get(`/v1/service-requests/${requestA}`)
+          .set(client.auth)
+          .expect(200)
+      ).body as { status: string };
+      expect(detail.status).toBe('COMPLETED');
+      const statuses = (
+        await http()
+          .get(`/v1/service-requests/${requestA}/status-history`)
+          .set(client.auth)
+          .expect(200)
+      ).body as { to_status: string; actor_user_id: string | null }[];
+      expect(statuses.at(-1)).toMatchObject({
+        to_status: 'COMPLETED',
+        actor_user_id: null,
+      });
+      expect(await audited('service_request.closed')).toContain(assignmentA);
+      expect(
+        code(
+          await http()
+            .post(`/v1/quotes/${quoteA.id}/reopen`)
+            .set(client.auth)
+            .expect(409),
+        ),
+      ).toBe('request_closed');
+      // Le technicien n'est plus affecté : plus de nouvelle version
       await http()
         .post(`/v1/assignments/${assignmentA}/quote/revise`)
         .set(tech.auth)
         .send(quoteBody(false))
-        .expect(409);
-      const reopened = await http()
-        .post(`/v1/quotes/${quoteA.id}/reopen`)
-        .set(client.auth)
-        .expect(200);
-      expect(reopened.body).toMatchObject({
-        status: 'REOPENED',
-        allowed_actions: [],
-      });
-      expect(await notifications(tech, 'quote.reopened')).toHaveLength(1);
-
-      const revised = (
-        await http()
-          .post(`/v1/assignments/${assignmentA}/quote/revise`)
-          .set(tech.auth)
-          .send(quoteBody(false))
-          .expect(200)
-      ).body as Quote;
-      expect(revised).toMatchObject({
-        status: 'TO_SCHEDULE',
-        version: { number: 2, immediate_available: false },
-      });
-      expect(await notifications(client, 'quote.revised')).toHaveLength(1);
-
-      // Un créneau de l'ancienne version n'est plus proposé
+        .expect((res) => expect([403, 404, 409]).toContain(res.status));
+      // Passage suivant : rien à refaire (clôture idempotente)
+      await quotesService.sweep();
       expect(
-        code(
-          await http()
-            .post(`/v1/quotes/${quoteA.id}/choose-slot`)
-            .set(client.auth)
-            .send({ slot_id: quoteA.version.slots[0].id })
-            .expect(422),
+        (await audited('service_request.closed')).filter(
+          (id) => id === assignmentA,
         ),
-      ).toBe('invalid_quote_slot');
-      const chosen = (
-        await http()
-          .post(`/v1/quotes/${quoteA.id}/choose-slot`)
-          .set(client.auth)
-          .send({ slot_id: revised.version.slots[1].id })
-          .expect(200)
-      ).body as Quote;
-      expect(chosen).toMatchObject({
-        status: 'SCHEDULED',
-        chosen_slot: { id: revised.version.slots[1].id },
-        travel_fee_included: false,
-        // Seule action restante : un nouveau code de démarrage (F16)
-        allowed_actions: ['renew_start_code'],
-      });
-      expect(await audited('quote.slot_chosen')).toContain(quoteA.id);
+      ).toHaveLength(1);
     });
 
     it('intervention immédiate : déplacement compris ; à planifier puis refus', async () => {
@@ -1226,6 +1221,245 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).body as { id: string; version: number };
       expect(saved.version).toBeGreaterThan(current.version);
       expect(await audited('quote_settings.updated')).toContain(saved.id);
+    });
+
+    /** Colonnes R24 d'UNE affectation reculées (connexion du propriétaire) : jamais l'horloge du serveur. */
+    async function backdateAssignment(
+      assignmentId: string,
+      column: 'expected_arrival_at' | 'late_check_at',
+      at: Date,
+    ) {
+      const url = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      const owner = new pg.Client({ connectionString: url.toString() });
+      await owner.connect();
+      try {
+        // Nom de colonne choisi parmi deux valeurs fixes ; valeurs paramétrées
+        await owner.query(
+          column === 'expected_arrival_at'
+            ? 'UPDATE app.assignments SET expected_arrival_at = $1 WHERE id = $2'
+            : 'UPDATE app.assignments SET late_check_at = $1 WHERE id = $2',
+          [at, assignmentId],
+        );
+      } finally {
+        await owner.end();
+      }
+    }
+
+    type Lateness = {
+      expected_arrival_at: string | null;
+      late_since: string | null;
+      reply_before: string | null;
+    };
+    const techAssignment = async (assignmentId: string) =>
+      (
+        await http()
+          .get(`/v1/assignments/${assignmentId}`)
+          .set(tech.auth)
+          .expect(200)
+      ).body as Assignment & { lateness: Lateness };
+    const clientRequest = async (requestId: string) =>
+      (
+        await http()
+          .get(`/v1/service-requests/${requestId}`)
+          .set(client.auth)
+          .expect(200)
+      ).body as {
+        status: string;
+        allowed_actions: string[];
+        assignment: {
+          id: string;
+          expected_arrival_at: string | null;
+          late_since: string | null;
+        } | null;
+        dispatch: { zone: string } | null;
+      };
+    const offersFor = async (account: Account, requestId: string) =>
+      (
+        (
+          await http()
+            .get('/v1/me/offers')
+            .query({ limit: 100 })
+            .set(account.auth)
+            .expect(200)
+        ).body as {
+          items: { service_request_id: string; status: string }[];
+        }
+      ).items.filter(
+        (o) => o.service_request_id === requestId && o.status === 'PENDING',
+      );
+
+    it('R24 : en retard, « toujours en route ? », puis désistement constaté et relance sur toutes les zones', async () => {
+      const { requestId, assignmentId } = await assignedRequest(
+        'Lave-vaisselle retard',
+      );
+      // Départ à environ 20 km (position partagée) : 20 × 1,3 km à 40 km/h = 39 min, + marge 20 min
+      const departed = (
+        await http()
+          .post(`/v1/assignments/${assignmentId}/start-travel`)
+          .set(tech.auth)
+          .send({ position: { latitude: 49.0283, longitude: 2.4393 } })
+          .expect(200)
+      ).body as Assignment & { lateness: Lateness };
+      const eta = new Date(departed.lateness.expected_arrival_at!).getTime();
+      expect(eta).toBeGreaterThan(Date.now() + 50 * 60_000);
+      expect(eta).toBeLessThan(Date.now() + 70 * 60_000);
+      expect(departed.lateness.late_since).toBeNull();
+      let seen = await clientRequest(requestId);
+      expect(seen.assignment?.expected_arrival_at).toBe(
+        departed.lateness.expected_arrival_at,
+      );
+      // Pas encore en retard : pas d'annulation (barème à préciser)
+      expect(seen.allowed_actions).not.toContain('cancel');
+      expect(
+        code(
+          await http()
+            .post(`/v1/service-requests/${requestId}/cancel`)
+            .set(client.auth)
+            .send({})
+            .expect(409),
+        ),
+      ).toBe('request_not_cancellable');
+      await http()
+        .post(`/v1/assignments/${assignmentId}/confirm-on-the-way`)
+        .set(tech.auth)
+        .send({})
+        .expect(409);
+
+      // Heure prévue dépassée, aucune position : on demande au technicien
+      await backdateAssignment(
+        assignmentId,
+        'expected_arrival_at',
+        new Date(Date.now() - 60_000),
+      );
+      await assignmentsService.watchArrivals();
+      let mission = await techAssignment(assignmentId);
+      expect(mission.lateness.late_since).not.toBeNull();
+      expect(mission.lateness.reply_before).not.toBeNull();
+      expect(mission.allowed_actions).toContain('confirm_on_the_way');
+      expect(await notifications(tech, 'assignment.late_check')).toHaveLength(1);
+      seen = await clientRequest(requestId);
+      expect(seen.allowed_actions).toContain('cancel');
+      expect(seen.assignment?.late_since).not.toBeNull();
+      // Passage suivant dans le délai de réponse : rien de plus
+      await assignmentsService.watchArrivals();
+      expect(await notifications(tech, 'assignment.late_check')).toHaveLength(1);
+
+      // Le technicien répond : nouvelle arrivée prévue, l'annulation sans frais reste possible
+      const confirmed = (
+        await http()
+          .post(`/v1/assignments/${assignmentId}/confirm-on-the-way`)
+          .set(tech.auth)
+          .send({ position: away })
+          .expect(200)
+      ).body as Assignment & { lateness: Lateness };
+      expect(confirmed.lateness.reply_before).toBeNull();
+      expect(
+        new Date(confirmed.lateness.expected_arrival_at!).getTime(),
+      ).toBeGreaterThan(Date.now());
+      expect((await clientRequest(requestId)).allowed_actions).toContain(
+        'cancel',
+      );
+
+      // De nouveau en retard, puis sans réponse ni progression dans le délai : désistement constaté
+      await backdateAssignment(
+        assignmentId,
+        'expected_arrival_at',
+        new Date(Date.now() - 60_000),
+      );
+      await assignmentsService.watchArrivals();
+      await backdateAssignment(
+        assignmentId,
+        'late_check_at',
+        new Date(Date.now() - 11 * 60_000),
+      );
+      await assignmentsService.watchArrivals();
+      seen = await clientRequest(requestId);
+      expect(seen.status).toBe('SUBMITTED');
+      expect(seen.assignment).toBeNull();
+      // Toutes les zones tout de suite, aux mêmes frais, sans le technicien absent
+      expect(seen.dispatch?.zone).toBe('C');
+      expect(
+        await notifications(client, 'service_request.technician_withdrawn'),
+      ).toHaveLength(1);
+      expect(await notifications(tech, 'assignment.no_show')).toHaveLength(1);
+      expect(await offersFor(tech, requestId)).toHaveLength(0);
+      expect(await offersFor(rival, requestId)).toHaveLength(1);
+      await http()
+        .get(`/v1/assignments/${assignmentId}`)
+        .set(tech.auth)
+        .expect((res) => expect([404, 409]).toContain(res.status));
+      expect(await audited('assignment.ended')).toContain(assignmentId);
+      // Passage suivant : rien à refaire
+      await assignmentsService.watchArrivals();
+      expect(
+        (await audited('assignment.ended')).filter((id) => id === assignmentId),
+      ).toHaveLength(1);
+      await http()
+        .post(`/v1/service-requests/${requestId}/cancel`)
+        .set(client.auth)
+        .send({})
+        .expect(200);
+    });
+
+    it('R24 : le technicien se désiste ; le restaurateur annule sans frais un technicien en retard', async () => {
+      const first = await assignedRequest('Friteuse désistement');
+      await http()
+        .post(`/v1/assignments/${first.assignmentId}/withdraw`)
+        .set(rival.auth)
+        .expect(404);
+      await http()
+        .post(`/v1/assignments/${first.assignmentId}/withdraw`)
+        .set(tech.auth)
+        .expect(204);
+      const relaunched = await clientRequest(first.requestId);
+      expect(relaunched.status).toBe('SUBMITTED');
+      expect(relaunched.dispatch?.zone).toBe('C');
+      expect(await offersFor(tech, first.requestId)).toHaveLength(0);
+      await http()
+        .post(`/v1/service-requests/${first.requestId}/cancel`)
+        .set(client.auth)
+        .send({})
+        .expect(200);
+
+      const second = await assignedRequest('Salamandre retard');
+      await http()
+        .post(`/v1/assignments/${second.assignmentId}/start-travel`)
+        .set(tech.auth)
+        .send({})
+        .expect(200);
+      await backdateAssignment(
+        second.assignmentId,
+        'expected_arrival_at',
+        new Date(Date.now() - 60_000),
+      );
+      expect((await clientRequest(second.requestId)).allowed_actions).toEqual([
+        'cancel',
+      ]);
+      const cancelled = (
+        await http()
+          .post(`/v1/service-requests/${second.requestId}/cancel`)
+          .set(client.auth)
+          .send({ reason: 'Le technicien n’arrive pas' })
+          .expect(200)
+      ).body as { status: string };
+      expect(cancelled.status).toBe('CANCELLED');
+      expect(await notifications(tech, 'assignment.cancelled')).toHaveLength(1);
+      const mine = (
+        await http().get('/v1/me/assignments').set(tech.auth).expect(200)
+      ).body as { items: { id: string }[] };
+      expect(mine.items.map((a) => a.id)).not.toContain(second.assignmentId);
+      // Une fois l'arrivée acquise, plus de désistement
+      const third = await assignedRequest('Grill arrivé');
+      await arrive(third.assignmentId);
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${third.assignmentId}/withdraw`)
+            .set(tech.auth)
+            .expect(409),
+        ),
+      ).toBe('already_arrived');
     });
   },
 );

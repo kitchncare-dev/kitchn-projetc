@@ -36,8 +36,30 @@ async function post<T>(path: string, body?: unknown): Promise<({ ok: true; data:
 
 const base = (id: string) => `/v1/assignments/${encodeURIComponent(id)}`;
 
-export async function startTravel(assignmentId: string) {
-  return post<Assignment>(`${base(assignmentId)}/start-travel`);
+type Fix = { latitude: number; longitude: number; accuracy_m?: number };
+
+/** Départ : la position actuelle, si elle est partagée, sert à estimer l'heure d'arrivée (R24). */
+export async function startTravel(assignmentId: string, position?: Fix) {
+  return post<Assignment>(`${base(assignmentId)}/start-travel`, position ? { position } : {});
+}
+
+/** Réponse à « Êtes-vous toujours en route ? » (R24) : nouvelle heure d'arrivée prévue. */
+export async function confirmOnTheWay(assignmentId: string, position?: Fix) {
+  return post<Assignment>(`${base(assignmentId)}/confirm-on-the-way`, position ? { position } : {});
+}
+
+/** Désistement avant l'arrivée (R24) : la demande est relancée auprès des autres techniciens. */
+export async function withdrawMission(assignmentId: string): Promise<{ ok: true; data: null } | ActionFailure> {
+  try {
+    const accessToken = await getFreshAccessToken();
+    if (!accessToken) return SESSION_LOST;
+    const response = await apiFetch(`${base(assignmentId)}/withdraw`, { method: "POST", accessToken });
+    if (!response.ok) return failureOf(response);
+    return { ok: true, data: null };
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError) return UNAVAILABLE;
+    throw cause;
+  }
 }
 
 export async function sendPosition(
