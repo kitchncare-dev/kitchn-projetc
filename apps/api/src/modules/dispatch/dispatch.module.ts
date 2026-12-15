@@ -15,6 +15,8 @@ import { OffersController } from './offers.controller.js';
 import { OffersService } from './offers.service.js';
 import { StartCodesController } from './start-codes.controller.js';
 import { StartCodesService } from './start-codes.service.js';
+import { MissionMapController } from './mission-map.controller.js';
+import { MissionMapService } from './mission-map.service.js';
 
 /**
  * Diffusion des demandes (F14) : vagues par zone, propositions aux techniciens, affectation au premier qui
@@ -33,6 +35,7 @@ import { StartCodesService } from './start-codes.service.js';
     AssignmentsController,
     AdminDispatchController,
     StartCodesController,
+    MissionMapController,
   ],
   providers: [
     AssignmentsService,
@@ -42,6 +45,7 @@ import { StartCodesService } from './start-codes.service.js';
     OffersService,
     OfferScopeResolver,
     StartCodesService,
+    MissionMapService,
   ],
   exports: [DispatchService, AssignmentsService, StartCodesService],
 })

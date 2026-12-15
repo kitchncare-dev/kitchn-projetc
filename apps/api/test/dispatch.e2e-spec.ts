@@ -698,6 +698,84 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).toBe(0);
     });
 
+    type MapPoint = {
+      kind: string;
+      id: string;
+      service_request_id: string;
+      latitude: number;
+      longitude: number;
+      distance_km: number | null;
+      city: string;
+      equipment: string;
+      request_status: string | null;
+    };
+    const missionMap = async (account: Account, query = {}) =>
+      (
+        await http()
+          .get('/v1/me/mission-map')
+          .query(query)
+          .set(account.auth)
+          .expect(200)
+      ).body as {
+        center: { latitude: number; longitude: number; source: string } | null;
+        radius_km: number | null;
+        points: MapPoint[];
+        unlocated_count: number;
+      };
+
+    it('mini-carte : propositions en attente à leur position exacte, autour de la zone ou de la position actuelle', async () => {
+      const [nearOffer] = await offersOf(near, urgentId);
+      const map = await missionMap(near);
+      expect(map.center).toMatchObject({ source: 'SERVICE_AREA', ...sucy });
+      expect(map.radius_km).toBe(6);
+      const point = map.points.find((p) => p.service_request_id === urgentId);
+      expect(point).toMatchObject({
+        kind: 'OFFER',
+        id: nearOffer.id,
+        ...creteil,
+        city: 'Créteil',
+        equipment: 'Four à sole',
+        request_status: null,
+      });
+      // Créteil est à environ 5,3 km de Sucy
+      expect(point!.distance_km).toBeGreaterThan(4.5);
+      expect(point!.distance_km).toBeLessThan(6);
+
+      // Centrée sur la position actuelle (à Créteil) : distance quasi nulle
+      const here = await missionMap(near, creteil);
+      expect(here.center).toMatchObject({ source: 'POSITION', ...creteil });
+      expect(
+        here.points.find((p) => p.service_request_id === urgentId)!.distance_km,
+      ).toBe(0);
+
+      // Position incomplète ou invalide refusée
+      expect(
+        code(
+          await http()
+            .get('/v1/me/mission-map')
+            .query({ latitude: 48.79 })
+            .set(near.auth)
+            .expect(400),
+        ),
+      ).toBe('position_incomplete');
+      await http()
+        .get('/v1/me/mission-map')
+        .query({ latitude: 120, longitude: 2 })
+        .set(near.auth)
+        .expect(422);
+
+      // Le restaurateur et un autre utilisateur n'ont pas de carte ; un technicien d'une autre zone ne voit pas ce point s'il n'a pas la proposition
+      await http().get('/v1/me/mission-map').set(client.auth).expect(404);
+      await http().get('/v1/me/mission-map').set(outsider.auth).expect(404);
+      const otherIds = new Set(
+        (await offersOf(middle, urgentId)).map((offer) => offer.id),
+      );
+      for (const p of (await missionMap(middle)).points.filter(
+        (p) => p.service_request_id === urgentId,
+      ))
+        expect(otherIds.has(p.id)).toBe(true);
+    });
+
     it('relance plus chère acceptée : nouveaux frais, nouvelle recherche depuis la zone A', async () => {
       const before = await detail(urgentId);
       const accepted = (
@@ -780,6 +858,20 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       // Plus de vague : le passage périodique ne fait rien
       await dispatch.advance(urgentId, minutesFrom(Date.now(), 120));
       expect((await detail(urgentId)).status).toBe('ASSIGNED');
+      // Mini-carte : la mission acceptée y figure ; la proposition prise disparaît de celle des autres
+      const mission = (await missionMap(near)).points.find(
+        (p) => p.service_request_id === urgentId,
+      );
+      expect(mission).toMatchObject({
+        kind: 'ASSIGNMENT',
+        request_status: 'ASSIGNED',
+        ...creteil,
+      });
+      expect(
+        (await missionMap(nearOffline)).points.some(
+          (p) => p.service_request_id === urgentId,
+        ),
+      ).toBe(false);
     });
 
     it('demande normale sans preneur : vagues complètes, aucun technicien, relance aux frais du moment, suppression', async () => {

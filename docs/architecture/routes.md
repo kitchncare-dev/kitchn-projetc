@@ -197,6 +197,7 @@ Règles de mise à jour :
 | F13 | DELETE | `/v1/service-requests/{id}` | Supprimer un brouillon ou une demande sans technicien (suppression logique) | request.cancel | OK | Yes |
 | **F14 Matching, diffusion et choix du technicien** | | | | | | |
 | F14 | — | file `dispatch` (worker, chaque minute) | Avancer les vagues de diffusion, expirer les propositions (pas de route : tâche BullMQ, ADR 0011) | worker | OK | Yes |
+| F14 | GET | `/v1/me/mission-map?latitude=&longitude=` | Mini-carte : propositions en attente et missions en cours à leur position exacte, distance depuis la position donnée (les deux ou aucune, sinon 400 `position_incomplete`) ou le point de départ de la zone ; rayon de la zone ; 404 sans dossier technicien | connecté | OK | Yes |
 | F14 | GET | `/v1/me/offers?status=` | Ses propositions (en attente par défaut), en ligne ou hors ligne ; acceptée : `assignment_id` (fiche de mission) | connecté | OK | Yes |
 | F14 | GET | `/v1/offers/{id}` | Détail d'une proposition (ville seulement ; adresse et contact après acceptation) | offer.read | OK | Yes |
 | F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) (`Idempotency-Key`) | offer.respond | OK | Yes |

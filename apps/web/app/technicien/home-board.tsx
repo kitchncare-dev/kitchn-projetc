@@ -22,6 +22,8 @@ import {
 import { cn } from "@/lib/utils";
 
 import { UpcomingSchedule } from "@/components/schedule/upcoming";
+import { MissionMap } from "@/components/technician/mission-map";
+import type { MissionMap as MissionMapData } from "@/lib/technician/mission-map";
 import type { SchedulePage } from "@/lib/schedule/types";
 
 import { MissionCard } from "./affectations/missions-list";
@@ -34,11 +36,13 @@ export function HomeBoard({
   missions,
   offers,
   schedule,
+  map,
 }: {
   ownerId: string;
   missions: AssignmentsPage;
   offers: OffersPage | null;
   schedule: SchedulePage | null;
+  map: MissionMapData | null;
 }) {
   const offline = useIsOffline();
   const queryClient = useQueryClient();
@@ -103,6 +107,8 @@ export function HomeBoard({
       </section>
 
       <UpcomingSchedule side="technician" ownerId={ownerId} initial={schedule} />
+
+      <MissionMap ownerId={ownerId} initial={map} />
 
       <section aria-labelledby="propositions" className={cn(cardClass, "flex flex-col gap-2")}>
         <h2 id="propositions" className="text-xl font-semibold">
