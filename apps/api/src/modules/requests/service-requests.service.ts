@@ -39,6 +39,7 @@ import {
   equipmentDisplayName,
   increasedFee,
   SUMMARY_INCLUDE,
+  technicianLate,
   toAttachmentDto,
   toDetailDto,
   toHistoryDto,
@@ -234,7 +235,12 @@ export class ServiceRequestsService {
     const request = await this.find(id);
     return toDetailDto(
       request,
-      this.actionsFor(access, request.status, request.priceIncreaseStatus),
+      this.actionsFor(
+        access,
+        request.status,
+        request.priceIncreaseStatus,
+        technicianLate(request.assignments[0], new Date()),
+      ),
     );
   }
 
@@ -475,7 +481,11 @@ export class ServiceRequestsService {
     return this.get(access, id);
   }
 
-  /** Annulation, gratuite tant qu'aucun technicien n'est engagé (brouillon ou envoyée, F13 A). */
+  /**
+   * Annulation, gratuite tant qu'aucun technicien n'est engagé (brouillon ou envoyée, F13 A), ou quand le
+   * technicien affecté a dépassé son arrivée prévue (R24). Les autres annulations après l'affectation attendent
+   * leur barème (R24, à préciser). L'affectation est terminée par le module dispatch (écouteur d'annulation).
+   */
   async cancel(
     access: OrganizationAccess,
     id: string,
@@ -488,12 +498,16 @@ export class ServiceRequestsService {
         'Cette demande ne peut plus être annulée',
         'request_not_cancellable',
       );
-    if (!CANCELLABLE.includes(current.status)) throw notCancellable();
+    const late =
+      current.status === 'ASSIGNED' &&
+      technicianLate(current.assignments[0], new Date());
+    if (!CANCELLABLE.includes(current.status) && !late) throw notCancellable();
+    const from: ServiceRequestStatus[] = late ? ['ASSIGNED'] : CANCELLABLE;
     const reason = input.reason ?? null;
 
     await this.prisma.client.$transaction(async (tx) => {
       const { count } = await tx.serviceRequest.updateMany({
-        where: { id, status: { in: CANCELLABLE } },
+        where: { id, status: { in: from } },
         data: {
           status: 'CANCELLED',
           cancelledAt: new Date(),
@@ -565,6 +579,7 @@ export class ServiceRequestsService {
           priceIncreaseProposedAt: null,
           priceIncreaseRespondedAt: null,
           searchGeneration: { increment: 1 },
+          searchStartZone: null,
         },
       });
       if (count !== 1) throw notRelaunchable();
@@ -655,6 +670,7 @@ export class ServiceRequestsService {
           pricingSnapshot: snapshot as Prisma.InputJsonValue,
           // Nouvelle recherche au nouveau prix, depuis la zone A
           searchGeneration: { increment: 1 },
+          searchStartZone: null,
         },
       });
       if (count !== 1) throw NO_PRICE_INCREASE();
@@ -719,6 +735,36 @@ export class ServiceRequestsService {
       'SUBMITTED',
       'ASSIGNED',
       technicianUserId,
+    );
+    return true;
+  }
+
+  /**
+   * Désistement du technicien (R24) : la demande redevient « envoyée » et une nouvelle recherche part aussitôt sur
+   * toutes les zones (zone C), aux mêmes frais. Contexte « dispatch », dans la transaction de l'appelant.
+   */
+  async markRelaunchedAfterWithdrawal(
+    tx: Tx,
+    request: { id: string; organizationId: string },
+    actorUserId: string | null,
+    reason: string,
+  ): Promise<boolean> {
+    const { count } = await tx.serviceRequest.updateMany({
+      where: { id: request.id, status: 'ASSIGNED' },
+      data: {
+        status: 'SUBMITTED',
+        searchGeneration: { increment: 1 },
+        searchStartZone: 'C',
+      },
+    });
+    if (count !== 1) return false;
+    await this.addHistory(
+      tx,
+      request,
+      'ASSIGNED',
+      'SUBMITTED',
+      actorUserId,
+      reason,
     );
     return true;
   }
@@ -854,12 +900,14 @@ export class ServiceRequestsService {
     access: OrganizationAccess,
     status: string,
     priceIncreaseStatus: string | null = null,
+    late = false,
   ): string[] {
     return allowedActions(
       status,
       priceIncreaseStatus,
       access.permissions,
       access.organization.status === 'SUSPENDED',
+      late,
     );
   }
 

@@ -90,6 +90,66 @@ export class UpdateDispatchSettingsDto {
   @Min(0)
   @Max(100)
   travel_fee_commission_percent?: number;
+
+  @ApiProperty({
+    example: 40,
+    required: false,
+    description:
+      'R24 : vitesse moyenne pour estimer le trajet du technicien (km/h). Absente : valeur actuelle conservée',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(130)
+  travel_speed_kmh?: number;
+
+  @ApiProperty({
+    example: 130,
+    required: false,
+    description:
+      'R24 : détour appliqué à la distance à vol d’oiseau (%, 100 à 300). Absente : valeur actuelle conservée',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(100)
+  @Max(300)
+  travel_detour_percent?: number;
+
+  @ApiProperty({
+    example: 15,
+    required: false,
+    description:
+      'R24 : marge minimale ajoutée au trajet estimé (min). Absente : valeur actuelle conservée',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(240)
+  arrival_margin_minutes?: number;
+
+  @ApiProperty({
+    example: 50,
+    required: false,
+    description:
+      'R24 : marge en % du trajet estimé (la plus grande des deux marges s’applique). Absente : valeur actuelle conservée',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(300)
+  arrival_margin_percent?: number;
+
+  @ApiProperty({
+    example: 10,
+    required: false,
+    description:
+      'R24 : délai pour répondre « toujours en route » avant le désistement (min). Absente : valeur actuelle conservée',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  late_reply_minutes?: number;
 }
 
 export class DispatchSettingsDto extends UpdateDispatchSettingsDto {

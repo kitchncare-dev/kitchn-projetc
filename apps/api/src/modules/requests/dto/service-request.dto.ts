@@ -252,6 +252,22 @@ export class AssignmentSummaryDto {
       'Arrivée sur place acquise (R05 : présence de 10 min à 200 m au plus) ; le déplacement est dû (R01)',
   })
   arrived_at!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description:
+      'R24 : arrivée prévue (départ + trajet estimé + marge), recalculée si le technicien progresse',
+  })
+  expected_arrival_at!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description:
+      'R24 : technicien en retard depuis (arrivée prévue dépassée) ; annulation sans frais possible',
+  })
+  late_since!: string | null;
 }
 
 export class DispatchProgressDto {

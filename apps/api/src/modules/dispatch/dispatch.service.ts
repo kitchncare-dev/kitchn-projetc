@@ -39,6 +39,7 @@ const REQUEST_SELECT = {
   currency: true,
   priceIncreaseStatus: true,
   searchGeneration: true,
+  searchStartZone: true,
   equipmentSnapshot: true,
   establishmentSnapshot: true,
   createdBy: { select: { id: true, email: true, firstName: true } },
@@ -54,6 +55,8 @@ type DispatchRequest = {
   currency: string | null;
   priceIncreaseStatus: string | null;
   searchGeneration: number;
+  /** Première zone de la recherche en cours (null : A) ; C après un désistement (R24) */
+  searchStartZone: DispatchZone | null;
   equipmentSnapshot: unknown;
   establishmentSnapshot: unknown;
   createdBy: NotificationRecipient;
@@ -233,7 +236,8 @@ export class DispatchService implements OnModuleInit {
     const number = (last?.number ?? 0) + 1;
 
     if (last && last.generation !== generation) {
-      // Nouvelle recherche (relance, ou hausse acceptée) : on repart de la zone A, anciennes propositions retirées
+      // Nouvelle recherche (relance, ou hausse acceptée) : on repart de la zone A, anciennes propositions retirées.
+      // Après un désistement (R24) : toutes les zones tout de suite (zone C).
       await this.closeOpenRound(tx, id, 'SUPERSEDED', now);
       await tx.technicianOffer.updateMany({
         where: { serviceRequestId: id, status: 'PENDING' },
@@ -243,7 +247,7 @@ export class DispatchService implements OnModuleInit {
         tx,
         request,
         settings,
-        'A',
+        request.searchStartZone ?? 'A',
         number,
         now,
         notices,
@@ -308,7 +312,9 @@ export class DispatchService implements OnModuleInit {
       },
     });
 
+    // Recherche relancée après un désistement (R24) : sans coût supplémentaire, aucune hausse proposée
     if (
+      request.searchStartZone === null &&
       shouldProposeIncrease(
         request.urgency,
         zone,
@@ -380,6 +386,16 @@ export class DispatchService implements OnModuleInit {
         })
       ).map((offer) => offer.technicianProfileId),
     );
+    // R24 : un technicien qui s'est désisté de cette demande ne la reçoit plus
+    for (const ended of await tx.assignment.findMany({
+      where: {
+        serviceRequestId: request.id,
+        status: 'ENDED',
+        endReason: { in: ['WITHDRAWN', 'NO_SHOW'] },
+      },
+      select: { technicianProfileId: true },
+    }))
+      known.add(ended.technicianProfileId);
     const fresh = candidates.filter(
       (candidate) => !known.has(candidate.technicianProfileId),
     );

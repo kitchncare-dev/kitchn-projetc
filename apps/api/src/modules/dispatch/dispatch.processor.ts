@@ -16,6 +16,8 @@ export const DISPATCH_SWEEP_JOB = 'dispatch-sweep';
 /** Avancement des vagues : chaque minute (une seule exécution même avec plusieurs instances). */
 export const DISPATCH_SWEEP_EVERY_MS = 60_000;
 /** Effacement des positions des affectations terminées depuis plus de 48 h (R05 g) : chaque heure, à la 40e minute. */
+/** Contrôle du retard des techniciens en route (R24) : chaque minute. */
+export const ARRIVAL_WATCH_JOB = 'arrival-watch';
 export const POSITIONS_PURGE_JOB = 'positions-purge';
 export const POSITIONS_PURGE_CRON = '40 * * * *';
 
@@ -47,6 +49,14 @@ export class DispatchProcessor implements OnModuleInit, OnApplicationShutdown {
       },
     );
     await this.queue.upsertJobScheduler(
+      ARRIVAL_WATCH_JOB,
+      { every: DISPATCH_SWEEP_EVERY_MS },
+      {
+        name: ARRIVAL_WATCH_JOB,
+        opts: { removeOnComplete: true, removeOnFail: 100 },
+      },
+    );
+    await this.queue.upsertJobScheduler(
       POSITIONS_PURGE_JOB,
       { pattern: POSITIONS_PURGE_CRON, tz: 'Europe/Paris' },
       {
@@ -63,6 +73,8 @@ export class DispatchProcessor implements OnModuleInit, OnApplicationShutdown {
       DISPATCH_QUEUE,
       async (job) => {
         if (job.name === DISPATCH_SWEEP_JOB) return this.dispatch.sweep();
+        if (job.name === ARRIVAL_WATCH_JOB)
+          return this.assignments.watchArrivals();
         if (job.name === POSITIONS_PURGE_JOB)
           return this.assignments.purgeEndedPositions();
         this.logger.warn(`Tâche inconnue ignorée : ${job.name}`);

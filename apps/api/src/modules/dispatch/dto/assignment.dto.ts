@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsInt,
+  IsNumber,
+  IsOptional,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { ServiceRequestAttachmentDto } from '../../requests/dto/service-request.dto.js';
 import { OfferPlaceDto } from './offer.dto.js';
 
@@ -26,6 +34,45 @@ export class PositionDto {
   @Min(0)
   @Max(100_000)
   accuracy_m?: number;
+}
+
+/** Départ ou confirmation « toujours en route » (R24) : position actuelle, si elle est partagée. */
+export class TravelUpdateDto {
+  @ApiPropertyOptional({
+    type: PositionDto,
+    description:
+      'Position actuelle (géolocalisation partagée) ; absente : dernière position reçue, sinon adresse de départ',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PositionDto)
+  position?: PositionDto;
+}
+
+/** Retard du technicien sur l'arrivée prévue (R24). */
+export class LatenessDto {
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'Arrivée prévue : départ + trajet estimé + marge',
+  })
+  expected_arrival_at!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'En retard depuis (arrivée prévue dépassée)',
+  })
+  late_since!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description:
+      '« Êtes-vous toujours en route ? » : répondre (ou progresser) avant cette heure, sinon désistement',
+  })
+  reply_before!: string | null;
 }
 
 export class ArrivalDto {
@@ -134,6 +181,7 @@ export class AssignmentDto {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   travel_started_at!: string | null;
   @ApiProperty({ type: ArrivalDto }) arrival!: ArrivalDto;
+  @ApiProperty({ type: LatenessDto }) lateness!: LatenessDto;
   @ApiProperty({
     type: ScheduledStartDto,
     nullable: true,
@@ -145,7 +193,13 @@ export class AssignmentDto {
   service_request!: AssignedRequestDto;
   @ApiProperty({
     type: [String],
-    example: ['start_travel', 'send_position', 'enter_start_code'],
+    example: [
+      'start_travel',
+      'send_position',
+      'enter_start_code',
+      'confirm_on_the_way',
+      'withdraw',
+    ],
     description: 'Actions du technicien affecté (vides pour ses collègues)',
   })
   allowed_actions!: string[];

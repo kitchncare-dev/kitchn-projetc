@@ -3,6 +3,7 @@ import {
   REQUEST_CANCEL,
   REQUEST_CREATE,
   REQUEST_READ,
+  technicianLate,
 } from './service-request.mapper.js';
 import { checkSchedule } from './service-requests.service.js';
 
@@ -87,6 +88,32 @@ describe('allowedActions', () => {
   it('envoyée : annuler seulement ; annulée : rien', () => {
     expect(allowedActions('SUBMITTED', null, all, false)).toEqual(['cancel']);
     expect(allowedActions('CANCELLED', null, all, false)).toEqual([]);
+  });
+
+  it('technicien en retard (R24) : annulation sans frais, sinon rien', () => {
+    expect(allowedActions('ASSIGNED', null, all, false)).toEqual([]);
+    expect(allowedActions('ASSIGNED', null, all, false, true)).toEqual([
+      'cancel',
+    ]);
+    expect(
+      allowedActions('ASSIGNED', null, new Set([REQUEST_READ]), false, true),
+    ).toEqual([]);
+    const active = {
+      status: 'ACTIVE',
+      arrivedAt: null,
+      expectedArrivalAt: new Date(now.getTime() + 60_000),
+      lateSince: null,
+    };
+    expect(technicianLate(active, now)).toBe(false);
+    expect(technicianLate({ ...active, expectedArrivalAt: now }, now)).toBe(
+      true,
+    );
+    // Arrivée recalculée après un retard : l'annulation sans frais reste acquise
+    expect(technicianLate({ ...active, lateSince: now }, now)).toBe(true);
+    expect(
+      technicianLate({ ...active, lateSince: now, arrivedAt: now }, now),
+    ).toBe(false);
+    expect(technicianLate(undefined, now)).toBe(false);
   });
 
   it('suit les permissions et l’organisation suspendue', () => {
