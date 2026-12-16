@@ -51,6 +51,23 @@ module "telegram_bridge" {
   app_service_account_emails = [module.app.runtime_sa_email, module.app.web_runtime_sa_email]
 }
 
+# Observabilité (ADR 0016) : tests de disponibilité, tableau de bord, alertes vers Telegram et e-mail.
+# Appliquée d'abord en dev pour régler les seuils, puis en prod.
+module "observability" {
+  source              = "../../modules/observability"
+  project_id          = "kitchn-dev-515310"
+  env_name            = "dev"
+  api_url             = module.app.api_url
+  web_url             = module.app.web_url
+  db_instance_name    = module.app.db_instance_name
+  redis_instance_name = module.app.redis_instance_name
+  alert_email         = "contact.kitchncare@gmail.com"
+
+  enable_telegram           = true
+  telegram_webhook_url      = module.telegram_bridge.alert_webhook_url
+  telegram_webhook_password = module.telegram_bridge.alert_webhook_password
+}
+
 output "wif_provider" {
   value = module.github_deploy.workload_identity_provider
 }
@@ -65,6 +82,9 @@ output "web_url" {
 }
 output "files_bucket" {
   value = module.app.files_bucket
+}
+output "monitoring_dashboard" {
+  value = module.observability.dashboard_id
 }
 output "telegram_bridge_url" {
   value = module.telegram_bridge.bridge_url
