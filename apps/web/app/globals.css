@@ -418,3 +418,14 @@
     display: none;
   }
 }
+
+/* Mini-carte du technicien (MapLibre, ADR 0015) : boutons de zoom en pilule, zone tactile de 44 px (kitchn-design) */
+.maplibregl-ctrl-group:not(:empty) {
+  border-radius: 9999px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}

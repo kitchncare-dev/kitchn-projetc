@@ -5,17 +5,16 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { LocateFixed, MapPin } from "lucide-react";
 
+import { MissionMapCanvas } from "@/components/technician/mission-map-canvas";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { URGENCY_LABEL } from "@/lib/customer/requests";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
-  mapScaleKm,
   missionMapBffPath,
   missionMapKey,
   pointHref,
-  projectPoint,
   type MapPosition,
   type MissionMap as MissionMapData,
   type MissionMapPoint,
@@ -23,14 +22,11 @@ import {
 import { dateTimeFormat } from "@/lib/technician/offers";
 import { cn } from "@/lib/utils";
 
-// Mini-carte « Autour de vous » (T00, T10) : un radar dessiné, sans fond de carte (aucun fournisseur choisi,
-// ADR 0009). Le technicien au centre (sa position s'il la partage, sinon son point de départ), le cercle de sa zone,
-// ses propositions en attente (points cuivre) et ses missions acceptées (carrés encre), à leur position exacte.
-// Toucher un point affiche la mission sous la carte, avec le lien pour l'ouvrir.
+// Mini-carte « Autour de vous » (T00, T10) : fond OpenFreeMap sombre en 2D (ADR 0015), le technicien (sa position
+// s'il la partage, sinon son point de départ), le cercle de sa zone, ses propositions en attente (points cuivre) et
+// ses missions acceptées (carrés clairs), à leur position exacte. Choisir un point affiche la mission sous la carte.
 
 const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-/** Les points restent à l'intérieur du disque, même posés au bord. */
-const INSET = 0.9;
 
 function positionKey(position: MapPosition | null) {
   return position ? `${position.latitude.toFixed(2)},${position.longitude.toFixed(2)}` : "zone";
@@ -150,9 +146,10 @@ export function MissionMap({
           ou utilisez votre position.
         </p>
       ) : (
-        <Radar
+        <MapBody
           data={data}
           size={size}
+          offline={offline}
           selectedId={selectedId}
           onSelect={(id) => setSelectedId((current) => (current === id ? null : id))}
         />
@@ -168,99 +165,28 @@ export function MissionMap({
   );
 }
 
-function Radar({
+function MapBody({
   data,
   size,
+  offline,
   selectedId,
   onSelect,
 }: {
   data: MissionMapData;
   size: "compact" | "large";
+  offline: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
   const center = data.center!;
-  const scale = mapScaleKm(data);
-  const rings = [0.5, 1];
-  const zone = data.radius_km ? Math.min(1, data.radius_km / scale) * INSET * 100 : null;
   const selected = data.points.find((point) => point.id === selectedId) ?? null;
-  const offers = data.points.filter((point) => point.kind === "OFFER").length;
-  const missions = data.points.length - offers;
-
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         Centrée sur {center.source === "POSITION" ? "votre position" : "votre point de départ"}
-        {data.radius_km ? ` · votre zone : ${data.radius_km} km` : ""} · distances à vol d&apos;oiseau.
+        {data.radius_km ? ` · votre zone : ${data.radius_km}\u00a0km` : ""} · distances à vol d&apos;oiseau.
       </p>
-      <div className={cn("relative mx-auto aspect-square w-full", size === "large" ? "max-w-md" : "max-w-xs")}>
-        <svg viewBox="-100 -100 200 200" className="absolute inset-0 size-full" aria-hidden="true">
-          <circle r={INSET * 100} className="fill-muted" />
-          <line x1={-INSET * 100} x2={INSET * 100} y1={0} y2={0} className="stroke-border" strokeWidth={0.6} />
-          <line y1={-INSET * 100} y2={INSET * 100} x1={0} x2={0} className="stroke-border" strokeWidth={0.6} />
-          {rings.map((ring) => (
-            <circle key={ring} r={ring * INSET * 100} className="fill-none stroke-border" strokeWidth={0.8} />
-          ))}
-          {zone ? (
-            <circle r={zone} className="fill-none stroke-muted-foreground" strokeWidth={0.8} strokeDasharray="3 3" />
-          ) : null}
-          {rings.map((ring) => (
-            <text
-              key={`label-${ring}`}
-              x={2}
-              y={-ring * INSET * 100 + 7}
-              className="fill-muted-foreground stroke-muted tabular-nums"
-              strokeWidth={2.5}
-              paintOrder="stroke"
-              fontSize={6.5}
-            >
-              {kmFormat.format(ring * scale)} km
-            </text>
-          ))}
-          <text x={0} y={-INSET * 100 - 3} textAnchor="middle" className="fill-muted-foreground" fontSize={6.5}>
-            N
-          </text>
-        </svg>
-        <span
-          className="absolute top-1/2 left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-4 ring-foreground/15"
-          aria-hidden="true"
-        />
-        <span className="sr-only">Vous êtes au centre de la carte.</span>
-        <ul aria-label="Missions sur la carte">
-          {data.points.map((point) => {
-            const { x, y, outside } = projectPoint(center, point, scale);
-            const isSelected = point.id === selectedId;
-            return (
-              <li key={`${point.kind}-${point.id}`}>
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  aria-label={`${point.kind === "OFFER" ? "Proposition" : "Mission acceptée"} : ${point.equipment}, ${point.city}${
-                    point.distance_km !== null ? `, ${kmFormat.format(point.distance_km)} km` : ""
-                  }${outside ? ", hors de l'échelle" : ""}`}
-                  onClick={() => onSelect(point.id)}
-                  className="absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  style={{ left: `${50 + x * INSET * 50}%`, top: `${50 + y * INSET * 50}%` }}
-                >
-                  <Marker point={point} outside={outside} selected={isSelected} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-
-      <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground" aria-label="Légende">
-        <li className="flex items-center gap-2">
-          <span className="size-3 rounded-full bg-primary" aria-hidden="true" />
-          {offers > 1 ? `${offers} propositions` : offers === 1 ? "1 proposition" : "Propositions"}
-        </li>
-        <li className="flex items-center gap-2">
-          <span className="size-3 rounded-xs bg-foreground" aria-hidden="true" />
-          {missions > 1 ? `${missions} missions acceptées` : missions === 1 ? "1 mission acceptée" : "Missions acceptées"}
-        </li>
-      </ul>
-
+      <MissionMapCanvas data={data} size={size} offline={offline} selectedId={selectedId} onSelect={onSelect} />
       <div className="border-t pt-4" aria-live="polite">
         {selected ? (
           <SelectedPoint point={selected} />
@@ -283,27 +209,10 @@ function Radar({
   );
 }
 
-function Marker({ point, outside, selected }: { point: MissionMapPoint; outside: boolean; selected: boolean }) {
-  const shape = point.kind === "OFFER" ? "rounded-full" : "rounded-sm";
-  const filled = point.kind === "OFFER" ? "bg-primary" : "bg-foreground";
-  const hollow = point.kind === "OFFER" ? "border-2 border-primary bg-background" : "border-2 border-foreground bg-background";
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "block transition-transform motion-reduce:transition-none",
-        shape,
-        outside ? hollow : filled,
-        selected ? "size-5 ring-2 ring-foreground ring-offset-2 ring-offset-muted" : "size-4 ring-2 ring-background",
-      )}
-    />
-  );
-}
-
 function SelectedPoint({ point }: { point: MissionMapPoint }) {
   const facts = [
     point.city,
-    point.distance_km !== null ? `${kmFormat.format(point.distance_km)} km` : null,
+    point.distance_km !== null ? `${kmFormat.format(point.distance_km)}\u00a0km` : null,
     URGENCY_LABEL[point.urgency],
     point.scheduled_for ? dateTimeFormat.format(new Date(point.scheduled_for)) : null,
   ].filter(Boolean);
@@ -327,12 +236,7 @@ function MapSkeleton({ size }: { size: "compact" | "large" }) {
   return (
     <div aria-hidden="true" className="flex flex-col gap-4">
       <div className="h-4 w-2/3 animate-pulse rounded-md bg-muted" />
-      <svg
-        viewBox="-100 -100 200 200"
-        className={cn("mx-auto aspect-square w-full animate-pulse", size === "large" ? "max-w-md" : "max-w-xs")}
-      >
-        <circle r={INSET * 100} className="fill-muted" />
-      </svg>
+      <div className={cn("w-full animate-pulse rounded-xl bg-muted", size === "large" ? "h-96" : "h-80")} />
     </div>
   );
 }
