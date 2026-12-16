@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { fetchTechnicianSchedule } from "@/lib/schedule/server";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
-import { fetchAssignments, fetchMissionMap, fetchOffersPage } from "@/lib/technician/offers-server";
+import { fetchAssignments, fetchOffersPage } from "@/lib/technician/offers-server";
 
 import { HomeBoard } from "./home-board";
 
@@ -38,15 +38,6 @@ async function pendingOffers(accessToken: string) {
   }
 }
 
-/** La carte est un complément : son absence ne doit pas empêcher d'afficher les missions (le navigateur la relit). */
-async function missionMap(accessToken: string) {
-  try {
-    return (await fetchMissionMap(accessToken, null)) ?? null;
-  } catch {
-    return null;
-  }
-}
-
 async function Home() {
   const context = await getTechnicianContext();
   if (!context) return null; // le layout a déjà redirigé
@@ -54,11 +45,10 @@ async function Home() {
   const coverage = await getCoverage(session.accessToken);
   if (!coverage?.readiness.can_operate) redirect("/technicien/profil");
 
-  const [missions, offers, planned, map] = await Promise.all([
+  const [missions, offers, planned] = await Promise.all([
     fetchAssignments(session.accessToken),
     pendingOffers(session.accessToken),
     schedule(session.accessToken),
-    missionMap(session.accessToken),
   ]);
   if (!missions) return null;
 
@@ -69,7 +59,7 @@ async function Home() {
         <h1 className="mt-1 text-3xl font-bold tracking-tight">Bonjour, {session.me.first_name}</h1>
       </header>
       <div className="mt-10">
-        <HomeBoard ownerId={session.me.id} missions={missions} offers={offers} schedule={planned} map={map} />
+        <HomeBoard ownerId={session.me.id} missions={missions} offers={offers} schedule={planned} />
       </div>
     </>
   );

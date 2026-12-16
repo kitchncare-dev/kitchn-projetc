@@ -2,17 +2,20 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { useEffect, useRef, useState } from "react";
-import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 
-import type { MapPosition, MissionMap, MissionMapPoint } from "@/lib/technician/mission-map";
+import type { MapCenter, MissionMap, MissionMapPoint } from "@/lib/technician/mission-map";
 import { cn } from "@/lib/utils";
 
 // Fond de carte de la mini-carte du technicien (ADR 0015) : OpenFreeMap, style sombre, en 2D (ni rotation ni
-// inclinaison), affiché par MapLibre GL, chargé seulement dans le navigateur. Les points sont des boutons HTML
-// (44 px, accessibles au clavier) ; le reste de l'écran (détail du point choisi) est géré par le parent.
-// Zone en légère surbrillance cuivre, sans contour (demande du propriétaire, 2026-12-16), autour de zone_center ; la
-// couleur des points dit s'ils y sont (calcul de l'API) : cuivre dans la zone, gris neutre en dehors.
+// inclinaison), affiché par MapLibre GL, chargé seulement dans le navigateur.
+// Sans légende ni surbrillance (demande du propriétaire, 2026-12-17) : les formes parlent d'elles-mêmes.
+//   - maison : point de départ du technicien ; flèche : sa position actuelle (si partagée) ;
+//   - rond : proposition en attente ; carré : mission acceptée ; cuivre dans sa zone, gris en dehors.
+// Les points sont des boutons HTML (44 px, accessibles au clavier) ; en choisir un ouvre une bulle attachée au
+// point, dont le contenu est fourni par le parent.
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 
@@ -28,24 +31,40 @@ const LOCALE: Record<string, string> = {
   "NavigationControl.ZoomIn": "Zoomer",
   "NavigationControl.ZoomOut": "Dézoomer",
   "LogoControl.Title": "Logo MapLibre",
+  "Popup.Close": "Fermer",
 };
 
 const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-const ZONE_SOURCE = "zone";
-/** Opacité de la surbrillance : le fond de carte reste lisible dessous. */
-const ZONE_OPACITY = 0.14;
+// Tracés des icônes lucide « House » et « Navigation » (même famille que le reste de l'interface)
+const HOUSE = [
+  "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8",
+  "M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+];
+const ARROW = ["M3 11 22 2 13 21 11 13 3 11z"];
 
-/** Cercle de la zone (rayon en km), en polygone de 64 côtés : surbrillance et cadrage. */
-function circle(center: MapPosition, radiusKm: number): GeoJSON.Feature<GeoJSON.Polygon> {
-  const latKm = 110.574;
-  const lngKm = 111.32 * Math.cos((center.latitude * Math.PI) / 180);
-  const ring: [number, number][] = [];
-  for (let i = 0; i <= 64; i++) {
-    const angle = (i / 64) * 2 * Math.PI;
-    ring.push([center.longitude + (radiusKm * Math.cos(angle)) / lngKm, center.latitude + (radiusKm * Math.sin(angle)) / latKm]);
+/** Repère du technicien : pastille claire portant une icône (maison ou flèche). */
+function badge(paths: string[], name: string) {
+  const element = document.createElement("span");
+  element.className = "flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-md";
+  element.setAttribute("role", "img");
+  element.setAttribute("aria-label", name);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "size-5");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of paths) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    svg.append(path);
   }
-  return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } };
+  element.append(svg);
+  return element;
 }
 
 function label(point: MissionMapPoint) {
@@ -64,35 +83,43 @@ function markerClass(point: MissionMapPoint, selected: boolean) {
   );
 }
 
+const samePlace = (a: MapCenter | null, b: MapCenter | null) =>
+  !!a && !!b && a.latitude === b.latitude && a.longitude === b.longitude;
+
 export function MissionMapCanvas({
   data,
   size,
   offline,
   selectedId,
   onSelect,
+  popup,
 }: {
   data: MissionMap;
-  size: "compact" | "large";
+  size: "large" | "full";
   offline: boolean;
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
+  /** Contenu de la bulle du point choisi */
+  popup: (point: MissionMapPoint) => ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const library = useRef<typeof import("maplibre-gl") | null>(null);
   const markers = useRef<{ marker: Marker; point: MissionMapPoint; dot: HTMLSpanElement }[]>([]);
-  const self = useRef<Marker | null>(null);
+  const people = useRef<Marker[]>([]);
+  const bubble = useRef<Popup | null>(null);
   const framed = useRef<string | null>(null);
   // Dernier cadrage voulu, repris quand le bloc change de taille tant que le technicien n'a pas bougé la carte
   const frameBounds = useRef<import("maplibre-gl").LngLatBounds | null>(null);
   const moved = useRef(false);
   const select = useRef(onSelect);
-  // Centre de départ : la carte est créée une seule fois, le recadrage suit ensuite les données
+  // Réglages de création : la carte est créée une seule fois (le plein écran crée sa propre carte)
   const start = useRef(data.center);
-  // Carte créée : les points peuvent être posés ; style chargé : la zone peut être dessinée
+  const fullscreen = useRef(size === "full");
   const [created, setCreated] = useState(false);
-  const [styled, setStyled] = useState(false);
   const [failure, setFailure] = useState<"webgl" | "tiles" | null>(null);
+  // Nœud de la bulle, rempli par un portail React (créé seulement dans le navigateur)
+  const [bubbleNode] = useState(() => (typeof document === "undefined" ? null : document.createElement("div")));
 
   useEffect(() => {
     select.current = onSelect;
@@ -113,7 +140,8 @@ export function MissionMapCanvas({
           zoom: 10,
           locale: LOCALE,
           attributionControl: { compact: true },
-          cooperativeGestures: true,
+          // En plein écran, la carte prend tous les gestes (pas de page à faire défiler derrière)
+          cooperativeGestures: !fullscreen.current,
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,
@@ -122,13 +150,9 @@ export function MissionMapCanvas({
         instance.touchZoomRotate.disableRotation();
         instance.keyboard.disableRotation();
         instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
-        instance.once("load", () => {
-          if (!disposed) setStyled(true);
-        });
         instance.on("error", () => {
           if (!disposed) setFailure((current) => current ?? "tiles");
         });
-        // La carte suit la taille de son bloc (mise en page, rotation du téléphone), pas seulement celle de la fenêtre
         const observer = new ResizeObserver(() => {
           instance.resize();
           if (!moved.current && frameBounds.current)
@@ -157,21 +181,29 @@ export function MissionMapCanvas({
     };
   }, []);
 
-  // Points, position du technicien, zone et cadrage, à chaque nouvelle lecture
+  // Repères du technicien, points et cadrage, à chaque nouvelle lecture
   useEffect(() => {
     const instance = map.current;
     const maplibre = library.current;
     const center = data.center;
     if (!instance || !maplibre || !center) return;
-    const zone = data.zone_center ?? center;
-    const area = data.radius_km ? circle(zone, data.radius_km) : null;
 
     // Le technicien d'abord : ses missions au même endroit restent visibles et cliquables au-dessus
-    self.current?.remove();
-    const me = document.createElement("span");
-    me.className = "block size-3 rounded-full bg-foreground ring-8 ring-foreground/20";
-    me.setAttribute("aria-hidden", "true");
-    self.current = new maplibre.Marker({ element: me }).setLngLat([center.longitude, center.latitude]).addTo(instance);
+    for (const marker of people.current) marker.remove();
+    people.current = [];
+    const home = data.start;
+    if (home)
+      people.current.push(
+        new maplibre.Marker({ element: badge(HOUSE, "Votre point de départ") })
+          .setLngLat([home.longitude, home.latitude])
+          .addTo(instance),
+      );
+    if (center.source === "POSITION" && !samePlace(center, home))
+      people.current.push(
+        new maplibre.Marker({ element: badge(ARROW, "Votre position") })
+          .setLngLat([center.longitude, center.latitude])
+          .addTo(instance),
+      );
 
     for (const { marker } of markers.current) marker.remove();
     markers.current = data.points.map((point) => {
@@ -193,59 +225,59 @@ export function MissionMapCanvas({
       return { marker, point, dot };
     });
 
-    // Cadrage au premier affichage et quand la zone change de repère (position ou point de départ) ; quand la
+    // Cadrage au premier affichage et quand on passe du point de départ à la position (ou l'inverse) ; quand la
     // position bouge, seulement si le technicien n'a pas déplacé la carte lui-même
-    const kind = `${center.source}/${zone.source}`;
-    const frame = `${kind}:${center.latitude},${center.longitude}`;
-    const sourceChanged = !framed.current?.startsWith(`${kind}:`);
+    const frame = `${center.source}:${center.latitude},${center.longitude}`;
+    const sourceChanged = !framed.current?.startsWith(`${center.source}:`);
     if (framed.current !== frame && (sourceChanged || !moved.current)) {
       framed.current = frame;
       const bounds = new maplibre.LngLatBounds([center.longitude, center.latitude], [center.longitude, center.latitude]);
+      if (home) bounds.extend([home.longitude, home.latitude]);
       for (const point of data.points) bounds.extend([point.longitude, point.latitude]);
-      if (area) for (const [lng, lat] of area.geometry.coordinates[0]) bounds.extend([lng, lat]);
       frameBounds.current = bounds;
       moved.current = false;
       instance.fitBounds(bounds, { padding: 56, maxZoom: 13, duration: 0 });
     }
   }, [data, created]);
 
-  // Surbrillance de la zone, couleur lue dans le thème (sombre) du bloc : aucune couleur écrite en dur
-  useEffect(() => {
-    const instance = map.current;
-    if (!instance || !styled || !container.current) return;
-    const zone = data.zone_center ?? data.center;
-    const shape: GeoJSON.FeatureCollection = {
-      type: "FeatureCollection",
-      features: zone && data.radius_km ? [circle(zone, data.radius_km)] : [],
-    };
-    const source = instance.getSource<GeoJSONSource>(ZONE_SOURCE);
-    if (source) {
-      source.setData(shape);
-      return;
-    }
-    const primary = getComputedStyle(container.current).getPropertyValue("--primary").trim();
-    instance.addSource(ZONE_SOURCE, { type: "geojson", data: shape });
-    instance.addLayer({
-      id: "zone-fill",
-      type: "fill",
-      source: ZONE_SOURCE,
-      paint: { "fill-color": primary, "fill-opacity": ZONE_OPACITY, "fill-antialias": true },
-    });
-  }, [data, styled]);
-
-  // Point choisi : mis en avant
+  // Point choisi : mis en avant, et bulle attachée au point
   useEffect(() => {
     for (const { marker, point, dot } of markers.current) {
-      const selected = point.id === selectedId;
-      dot.setAttribute("class", markerClass(point, selected));
+      const isSelected = point.id === selectedId;
+      dot.setAttribute("class", markerClass(point, isSelected));
       const element = marker.getElement();
-      element.setAttribute("aria-pressed", String(selected));
-      element.classList.toggle("z-10", selected);
+      element.setAttribute("aria-pressed", String(isSelected));
+      element.classList.toggle("z-10", isSelected);
     }
-  }, [selectedId, data, created]);
 
-  const offers = data.points.filter((point) => point.kind === "OFFER").length;
-  const missions = data.points.length - offers;
+    const instance = map.current;
+    const maplibre = library.current;
+    // Bulle précédente retirée sans prévenir le parent (sinon il désélectionnerait le nouveau point)
+    const previous = bubble.current;
+    bubble.current = null;
+    previous?.remove();
+    const point = data.points.find((item) => item.id === selectedId);
+    if (!instance || !maplibre || !point || !bubbleNode) return;
+    const next = new maplibre.Popup({
+      closeButton: false,
+      closeOnClick: true,
+      offset: 18,
+      maxWidth: "18rem",
+      className: "kitchn-popup",
+    })
+      .setLngLat([point.longitude, point.latitude])
+      .setDOMContent(bubbleNode)
+      .addTo(instance);
+    next.on("close", () => {
+      if (bubble.current === next) {
+        bubble.current = null;
+        select.current(null);
+      }
+    });
+    bubble.current = next;
+  }, [selectedId, data, created, bubbleNode]);
+
+  const selected = data.points.find((point) => point.id === selectedId) ?? null;
 
   if (failure === "webgl")
     return (
@@ -255,44 +287,22 @@ export function MissionMapCanvas({
     );
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Carte sombre (demande du propriétaire) : la classe dark donne aux points et à la légende les couleurs du thème sombre */}
-      <div className="dark flex w-full flex-col overflow-hidden rounded-xl bg-background text-foreground">
-        <div ref={container} className={cn("w-full", size === "large" ? "h-96" : "h-80")} />
-        <ul className="flex flex-wrap gap-x-5 gap-y-1 border-t px-4 py-3 text-sm" aria-label="Légende">
-          <li className="flex items-center gap-2">
-            <span className="size-3 rounded-full bg-foreground ring-4 ring-foreground/20" aria-hidden="true" />
-            Vous
-          </li>
-          {data.radius_km ? (
-            <li className="flex items-center gap-2">
-              <span className="size-3 rounded-full bg-primary/25" aria-hidden="true" />
-              Votre zone · {kmFormat.format(data.radius_km)}&nbsp;km
-            </li>
-          ) : null}
-          <li className="flex items-center gap-2">
-            <span className="size-3 rounded-full bg-primary" aria-hidden="true" />
-            Dans la zone
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="size-3 rounded-full bg-muted-foreground" aria-hidden="true" />
-            Hors zone
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="size-3 rounded-full border-2 border-foreground" aria-hidden="true" />
-            {offers > 1 ? `${offers} propositions` : offers === 1 ? "1 proposition" : "Propositions"}
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="size-3 rounded-xs border-2 border-foreground" aria-hidden="true" />
-            {missions > 1 ? `${missions} missions acceptées` : missions === 1 ? "1 mission acceptée" : "Missions acceptées"}
-          </li>
-        </ul>
+    <div className={cn("flex flex-col gap-2", size === "full" && "min-h-0 flex-1")}>
+      {/* Carte sombre (demande du propriétaire) : la classe dark donne aux repères et à la bulle les couleurs du thème sombre */}
+      <div
+        className={cn(
+          "dark w-full overflow-hidden bg-background text-foreground",
+          size === "full" ? "min-h-0 flex-1" : "rounded-xl",
+        )}
+      >
+        <div ref={container} className={cn("w-full", size === "full" ? "h-full" : "h-96")} />
       </div>
       {offline || failure === "tiles" ? (
-        <p className="text-sm text-muted-foreground" role="status">
+        <p className={cn("text-sm text-muted-foreground", size === "full" && "px-4 pb-4")} role="status">
           Fond de carte indisponible {offline ? "hors ligne" : "pour le moment"} : les points restent placés.
         </p>
       ) : null}
+      {selected && bubbleNode ? createPortal(popup(selected), bubbleNode) : null}
     </div>
   );
 }

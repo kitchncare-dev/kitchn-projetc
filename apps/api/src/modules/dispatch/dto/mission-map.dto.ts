@@ -83,6 +83,14 @@ export class MissionMapPointDto {
   })
   in_zone!: boolean | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'Montant perçu par le technicien pour le déplacement, en centimes (commission déduite)',
+  })
+  technician_fee_cents!: number | null;
+
   @ApiProperty() city!: string;
   @ApiProperty({ description: 'Nom de l’équipement' }) equipment!: string;
   @ApiProperty({ enum: ['URGENT', 'NORMAL', 'SCHEDULED'] }) urgency!: string;
@@ -113,6 +121,14 @@ export class MissionMapDto {
       'Centre de la zone : position envoyée (zone=POSITION) ou point de départ (zone=START, ou sans position)',
   })
   zone_center!: MissionMapCenterDto | null;
+
+  @ApiProperty({
+    type: MissionMapCenterDto,
+    nullable: true,
+    description:
+      'Point de départ de la zone du technicien (domicile ou atelier), s’il est localisé',
+  })
+  start!: MissionMapCenterDto | null;
 
   @ApiProperty({
     nullable: true,

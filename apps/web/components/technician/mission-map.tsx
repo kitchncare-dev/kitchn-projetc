@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Maximize2, Navigation, X } from "lucide-react";
 
 import { MissionMapCanvas } from "@/components/technician/mission-map-canvas";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { URGENCY_LABEL } from "@/lib/customer/requests";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
@@ -20,12 +21,14 @@ import {
   type MissionMap as MissionMapData,
   type MissionMapPoint,
 } from "@/lib/technician/mission-map";
+import { formatCents } from "@/lib/quote";
 import { dateTimeFormat } from "@/lib/technician/offers";
 import { cn } from "@/lib/utils";
 
-// Mini-carte « Autour de vous » (T00, T10) : fond OpenFreeMap sombre en 2D (ADR 0015), le technicien (sa position
-// s'il la partage, sinon son point de départ), sa zone en surbrillance, ses propositions en attente (ronds) et ses
-// missions acceptées (carrés), à leur position exacte. Choisir un point affiche la mission sous la carte.
+// Carte « Autour de vous » (T10, onglet « En attente ») : fond OpenFreeMap sombre en 2D (ADR 0015), le technicien
+// (maison : point de départ ; flèche : position actuelle), ses propositions en attente (ronds) et ses missions
+// acceptées (carrés), à leur position exacte. « Agrandir » l'ouvre en plein écran. Choisir un point ouvre une bulle :
+// montant perçu, distance, « Voir » et « Y aller » (application de plan du téléphone). Sans légende (2026-12-17).
 // La zone suit la position, ou reste fixée sur le point de départ (choix gardé sur l'appareil) : le technicien qui
 // s'est déjà éloigné ne se voit pas proposer des missions encore plus loin de chez lui.
 
@@ -78,20 +81,13 @@ function locate(): Promise<MapPosition> {
   });
 }
 
-export function MissionMap({
-  ownerId,
-  initial,
-  size = "compact",
-}: {
-  ownerId: string;
-  initial: MissionMapData | null;
-  size?: "compact" | "large";
-}) {
+export function MissionMap({ ownerId, initial }: { ownerId: string; initial: MissionMapData | null }) {
   const offline = useIsOffline();
   const [position, setPosition] = useState<MapPosition | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   // Lu au premier rendu : sans position (rendu serveur compris), l'affichage est le même quel que soit ce choix
   const [zone, setZone] = useState<MapZone>(() => (typeof window === "undefined" ? "POSITION" : storedZone()));
   // Sans position, la zone est forcément sur le point de départ
@@ -155,7 +151,26 @@ export function MissionMap({
   }
 
   const data = query.data;
-  const titleId = `carte-${size}`;
+  const titleId = "carte-autour";
+  const zoneSwitch = (
+    <ZoneSwitch
+      value={locating ? "POSITION" : effectiveZone}
+      disabled={locating || (offline && !position)}
+      onChange={(next) => void chooseZone(next)}
+    />
+  );
+  const ready = data && data.center ? data : null;
+  const canvas = (full: boolean) =>
+    ready ? (
+      <MissionMapCanvas
+        data={ready}
+        size={full ? "full" : "large"}
+        offline={offline}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        popup={(point) => <PointBubble key={point.id} point={point} />}
+      />
+    ) : null;
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-4">
@@ -163,11 +178,15 @@ export function MissionMap({
         <h2 id={titleId} className="text-xl font-semibold">
           Autour de vous
         </h2>
-        <ZoneSwitch
-          value={locating ? "POSITION" : effectiveZone}
-          disabled={locating || (offline && !position)}
-          onChange={(next) => void chooseZone(next)}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          {zoneSwitch}
+          {ready ? (
+            <Button variant="secondary" className="h-11 px-4" onPress={() => setExpanded(true)}>
+              <Maximize2 aria-hidden="true" />
+              Agrandir
+            </Button>
+          ) : null}
+        </div>
       </div>
       {geoError ? (
         <p className="text-sm text-destructive" role="alert">
@@ -184,7 +203,7 @@ export function MissionMap({
             </Button>
           </div>
         ) : (
-          <MapSkeleton size={size} />
+          <MapSkeleton />
         )
       ) : !data.center ? (
         <p className="max-w-prose text-muted-foreground">
@@ -194,13 +213,18 @@ export function MissionMap({
           </Link>
         </p>
       ) : (
-        <MapBody
-          data={data}
-          size={size}
-          offline={offline}
-          selectedId={selectedId}
-          onSelect={(id) => setSelectedId((current) => (current === id ? null : id))}
-        />
+        <div className="flex flex-col gap-3">
+          {/* Une seule carte à la fois : la carte en ligne laisse sa place pendant le plein écran */}
+          {expanded ? <MapSkeleton /> : canvas(false)}
+          {data.points.length === 0 ? <p className="text-muted-foreground">Aucune proposition ni mission pour le moment.</p> : null}
+          {data.unlocated_count > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {data.unlocated_count === 1
+                ? "1 mission hors carte (adresse non localisée)"
+                : `${data.unlocated_count} missions hors carte (adresse non localisée)`}
+            </p>
+          ) : null}
+        </div>
       )}
 
       {data && (offline || (query.isError && !query.isFetching)) ? (
@@ -209,67 +233,101 @@ export function MissionMap({
           {dateTimeFormat.format(new Date(query.dataUpdatedAt))}.
         </p>
       ) : null}
+
+      {expanded && ready ? (
+        <FullscreenMap onClose={() => setExpanded(false)} controls={zoneSwitch}>
+          {canvas(true)}
+        </FullscreenMap>
+      ) : null}
     </section>
   );
 }
 
-function MapBody({
-  data,
-  size,
-  offline,
-  selectedId,
-  onSelect,
-}: {
-  data: MissionMapData;
-  size: "compact" | "large";
-  offline: boolean;
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-}) {
-  const selected = data.points.find((point) => point.id === selectedId) ?? null;
+/** Carte en plein écran, au-dessus de la page ; Échap ou « Fermer » la referme. */
+function FullscreenMap({ onClose, controls, children }: { onClose: () => void; controls: ReactNode; children: ReactNode }) {
+  useEffect(() => {
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Carte autour de vous" className="fixed inset-0 z-50 flex flex-col bg-background">
+      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+        {controls}
+        <Button variant="secondary" aria-label="Fermer la carte" className="size-11 shrink-0 p-0" onPress={onClose} autoFocus>
+          <X aria-hidden="true" />
+        </Button>
+      </div>
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+/** Bulle d'un point : montant perçu et distance, puis « Voir » et « Y aller ». */
+function PointBubble({ point }: { point: MissionMapPoint }) {
+  const [routes, setRoutes] = useState(false);
+  const facts = [
+    point.technician_fee_cents !== null ? formatCents(point.technician_fee_cents) : null,
+    point.distance_km !== null ? `${kmFormat.format(point.distance_km)}\u00a0km` : null,
+  ].filter(Boolean);
   return (
-    <div className="flex flex-col gap-4">
-      <MissionMapCanvas data={data} size={size} offline={offline} selectedId={selectedId} onSelect={onSelect} />
-      {selected || data.points.length === 0 || data.unlocated_count > 0 ? (
-        <div className="border-t pt-4" aria-live="polite">
-          {selected ? (
-            <SelectedPoint point={selected} />
-          ) : data.points.length === 0 ? (
-            <p className="text-muted-foreground">Aucune proposition ni mission pour le moment.</p>
-          ) : null}
-          {data.unlocated_count > 0 ? (
-            <p className={cn("text-sm text-muted-foreground", selected || data.points.length === 0 ? "mt-2" : null)}>
-              {data.unlocated_count === 1 ? "1 mission hors carte (adresse non localisée)" : `${data.unlocated_count} missions hors carte (adresse non localisée)`}
-            </p>
-          ) : null}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">{point.equipment}</p>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {point.city}
+          {facts.length ? ` · ${facts.join(" · ")}` : ""}
+        </p>
+      </div>
+      {routes ? (
+        <ul className="flex flex-col gap-1" aria-label="Ouvrir l'itinéraire avec">
+          {directionLinks(point).map((link) => (
+            <li key={link.label}>
+              <a
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(buttonVariants({ variant: "secondary" }), "h-11 w-full px-4")}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="flex gap-2">
+          <Link href={pointHref(point)} className={cn(buttonVariants({ variant: "outline" }), "h-11 flex-1 px-4")}>
+            Voir
+          </Link>
+          <Button variant="default" className="h-11 flex-1 px-4" onPress={() => setRoutes(true)}>
+            <Navigation aria-hidden="true" />Y aller
+          </Button>
         </div>
-      ) : null}
+      )}
     </div>
   );
 }
 
-function SelectedPoint({ point }: { point: MissionMapPoint }) {
-  const facts = [
-    point.city,
-    point.distance_km !== null ? `${kmFormat.format(point.distance_km)}\u00a0km` : null,
-    point.in_zone === null ? null : point.in_zone ? "Dans votre zone" : "Hors de votre zone",
-    URGENCY_LABEL[point.urgency],
-    point.scheduled_for ? dateTimeFormat.format(new Date(point.scheduled_for)) : null,
-  ].filter(Boolean);
-  return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-muted-foreground">
-          {point.kind === "OFFER" ? "Proposition en attente" : "Mission acceptée"}
-        </p>
-        <p className="font-medium">{point.equipment}</p>
-        <p className="text-sm text-muted-foreground tabular-nums">{facts.join(" · ")}</p>
-      </div>
-      <Link href={pointHref(point)} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-fit px-4")}>
-        {point.kind === "OFFER" ? "Voir la proposition" : "Ouvrir la mission"}
-      </Link>
-    </div>
-  );
+/** Applications de plan proposées : Google Maps et Waze partout, Plans sur iPhone et iPad, le choix du téléphone sur Android. */
+function directionLinks(point: MissionMapPoint) {
+  const at = `${point.latitude},${point.longitude}`;
+  const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  const links = [
+    { label: "Google Maps", href: `https://www.google.com/maps/dir/?api=1&destination=${at}` },
+    { label: "Waze", href: `https://waze.com/ul?ll=${at}&navigate=yes` },
+  ];
+  if (/iPhone|iPad|iPod|Macintosh/.test(agent)) links.push({ label: "Plans", href: `https://maps.apple.com/?daddr=${at}` });
+  if (/Android/.test(agent)) links.push({ label: "Autre application", href: `geo:${at}?q=${at}` });
+  return links;
 }
 
 const ZONE_CHOICES: { value: MapZone; label: string }[] = [
@@ -310,6 +368,7 @@ function ZoneSwitch({ value, disabled, onChange }: { value: MapZone; disabled: b
   );
 }
 
-function MapSkeleton({ size }: { size: "compact" | "large" }) {
-  return <div aria-hidden="true" className={cn("w-full animate-pulse rounded-xl bg-muted", size === "large" ? "h-96" : "h-80")} />;
+
+function MapSkeleton() {
+  return <div aria-hidden="true" className="h-96 w-full animate-pulse rounded-xl bg-muted" />;
 }

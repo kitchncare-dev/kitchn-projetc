@@ -13,6 +13,8 @@ export type MissionMapPoint = {
   distance_km: number | null;
   /** Dans le rayon de la zone autour de zone_center (calculé par l'API) ; null sans rayon */
   in_zone: boolean | null;
+  /** Montant perçu pour le déplacement (commission déduite), en centimes */
+  technician_fee_cents: number | null;
   city: string;
   equipment: string;
   urgency: Urgency;
@@ -27,6 +29,8 @@ export type MissionMap = {
   center: MapCenter | null;
   /** Centre de la zone : sa position, ou son point de départ s'il y fixe la zone */
   zone_center: MapCenter | null;
+  /** Point de départ de la zone (maison sur la carte) */
+  start: MapCenter | null;
   radius_km: number | null;
   points: MissionMapPoint[];
   unlocated_count: number;

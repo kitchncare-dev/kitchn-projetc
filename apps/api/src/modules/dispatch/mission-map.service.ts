@@ -18,6 +18,8 @@ type Candidate = {
   kind: MissionMapPointDto['kind'];
   id: string;
   serviceRequestId: string;
+  /** Montant perçu par le technicien (commission déduite), s'il est figé sur la proposition ou l'affectation */
+  feeCents: number | null;
 };
 
 /**
@@ -82,13 +84,18 @@ export class MissionMapService {
         where: { technicianProfileId: profile.id, status: 'PENDING' },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: MAX_POINTS,
-        select: { id: true, serviceRequestId: true },
+        select: {
+          id: true,
+          serviceRequestId: true,
+          technicianFeeCents: true,
+          travelFeeCents: true,
+        },
       }),
       this.prisma.client.assignment.findMany({
         where: { technicianUserId: userId, status: 'ACTIVE' },
         orderBy: [{ assignedAt: 'desc' }, { id: 'desc' }],
         take: MAX_POINTS,
-        select: { id: true, serviceRequestId: true },
+        select: { id: true, serviceRequestId: true, technicianFeeCents: true },
       }),
     ]);
     const candidates: Candidate[] = [
@@ -96,11 +103,13 @@ export class MissionMapService {
         kind: 'ASSIGNMENT' as const,
         id: row.id,
         serviceRequestId: row.serviceRequestId,
+        feeCents: row.technicianFeeCents,
       })),
       ...offers.map((row) => ({
         kind: 'OFFER' as const,
         id: row.id,
         serviceRequestId: row.serviceRequestId,
+        feeCents: row.technicianFeeCents ?? row.travelFeeCents,
       })),
     ];
     const requests = candidates.length
@@ -117,6 +126,7 @@ export class MissionMapService {
                 status: true,
                 urgency: true,
                 scheduledFor: true,
+                travelFeeCents: true,
                 equipmentSnapshot: true,
                 establishmentSnapshot: true,
               },
@@ -155,6 +165,7 @@ export class MissionMapService {
         city: place.city,
         equipment: equipmentOf(request.equipmentSnapshot).displayName,
         urgency: request.urgency,
+        technician_fee_cents: candidate.feeCents ?? request.travelFeeCents,
         scheduled_for: request.scheduledFor?.toISOString() ?? null,
         request_status: candidate.kind === 'ASSIGNMENT' ? request.status : null,
       });
@@ -166,6 +177,7 @@ export class MissionMapService {
     );
     return {
       center,
+      start,
       zone_center: zoneCenter,
       radius_km: radiusKm,
       points,

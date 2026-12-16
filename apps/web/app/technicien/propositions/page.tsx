@@ -58,7 +58,7 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
           current: tab.value === status,
         }))}
       />
-      {status === "PENDING" && map !== undefined ? <MissionMap ownerId={session.me.id} initial={map} size="large" /> : null}
+      {status === "PENDING" && map !== undefined ? <MissionMap ownerId={session.me.id} initial={map} /> : null}
       <OffersList key={`${status}:${page}`} ownerId={session.me.id} status={status} page={page} initial={initial} />
     </div>
   );
