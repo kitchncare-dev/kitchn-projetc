@@ -1,0 +1,77 @@
+# ADR 0016 : observabilité avec Google Cloud Monitoring
+
+- **Statut** : proposé le 2026-12-16, **à valider par le propriétaire** (rien n'est appliqué).
+- **Portée** : `infra/` (Terraform), un script bash d'appoint, pont Telegram (`ops/telegram-bridge`) pour les notifications.
+
+## Contexte
+Aucune surveillance n'est configurée : une panne de `my-api`, de la base ou du worker n'est vue que par un utilisateur.
+Le propriétaire veut une chaîne complète, en trois temps :
+1. **collecte** des métriques de santé ;
+2. **centralisation** dans un tableau de bord Google Cloud Monitoring ;
+3. **règles** sur ces métriques qui déclenchent des **alertes** ;
+puis, plus tard, une alerte qui lance un **agent administrateur** chargé de la résoudre.
+
+Ce qui existe déjà et compte ici :
+- services Cloud Run `my-api`, `my-web-app`, `my-api-worker` (1 instance), Job `my-api-migrate` ;
+- Cloud SQL PostgreSQL 16 (`db-f1-micro`, réseau privé), Memorystore Redis, bucket de fichiers ;
+- routes `GET /health` (API, sans base), `GET /dbup` (API, avec base), `GET /api/health` (front) ;
+- le pont Telegram (dev) qui notifie déjà le propriétaire et peut **éteindre l'environnement dev** (`/shutdown`).
+
+## Décision proposée
+
+### Stack : tout dans Google Cloud, sans nouveau fournisseur
+Cloud Monitoring + Cloud Logging, déjà inclus dans les projets `kitchn-dev-515310` et `kitchn-prod-515310`.
+Pas de Prometheus, Grafana, Datadog ni OpenTelemetry pour ce premier temps : les métriques natives couvrent la santé des services sans toucher au code.
+
+| Maillon | Outil | Ressource Terraform |
+|---|---|---|
+| Collecte, services | métriques natives Cloud Run, Cloud SQL, Memorystore (automatiques) | aucune |
+| Collecte, disponibilité vue de l'extérieur | **uptime checks** sur `/health`, `/dbup`, `/api/health` | `google_monitoring_uptime_check_config` |
+| Collecte, erreurs applicatives | **métriques basées sur les journaux** (lignes `ERROR`, échec du Job de migration, échec de tâche du worker) | `google_logging_metric` |
+| Centralisation | un **tableau de bord** par environnement, décrit en JSON | `google_monitoring_dashboard` |
+| Règles et alertes | **politiques d'alerte** | `google_monitoring_alert_policy` |
+| Notification | e-mail + **webhook vers le pont Telegram** (nouvelle route `/alert`) | `google_monitoring_notification_channel` |
+| Temps 3 (préparé, pas branché) | canal **Pub/Sub** `ops-alerts` | `google_pubsub_topic` + canal `pubsub` |
+
+Organisation : nouveau module `infra/modules/observability/` (`uptime.tf`, `log-metrics.tf`, `dashboard.tf` + `dashboard.json`, `alerts.tf`, `channels.tf`), appelé par `envs/dev` et `envs/prod` avec des seuils par environnement.
+Script bash `infra/scripts/observability.sh` : saisie des valeurs secrètes du webhook (comme pour le pont), envoi d'une alerte de test, mise en sourdine pendant un `/shutdown`.
+
+### Tableau de bord (une page par environnement)
+1. Disponibilité : état des uptime checks (API, base via `/dbup`, front).
+2. API et front : requêtes par seconde, taux de 5xx, latence p50/p95/p99, instances actives, CPU et mémoire.
+3. Worker : instance en vie, redémarrages, erreurs des tâches.
+4. Base : CPU, mémoire, disque, connexions, état (`up`).
+5. Redis : mémoire utilisée, clients connectés.
+6. Journaux : erreurs par service, échecs du Job de migration.
+
+### Règles d'alerte proposées (seuils de départ, à ajuster après une ou deux semaines)
+| Alerte | Condition | Gravité |
+|---|---|---|
+| API injoignable | uptime `/health` en échec dans 2 régions, 2 min | critique |
+| Base injoignable | uptime `/dbup` en échec, 3 min | critique |
+| Front injoignable | uptime `/api/health` en échec, 2 min | critique |
+| Erreurs serveur | taux de 5xx de `my-api` > 5 % sur 5 min (et au moins 20 requêtes) | haute |
+| Lenteur | latence p95 de `my-api` > 2 s sur 10 min | moyenne |
+| Worker arrêté | aucune instance de `my-api-worker` pendant 10 min | haute |
+| Base saturée | CPU > 80 % ou mémoire > 90 % pendant 15 min ; disque > 80 % | haute |
+| Redis saturé | mémoire > 80 % pendant 15 min | moyenne |
+| Migration échouée | une exécution en échec du Job `my-api-migrate` | haute |
+| Pic d'erreurs | plus de 20 lignes `ERROR` en 5 min sur un service | moyenne |
+
+Chaque alerte porte une **documentation** (texte Markdown dans la politique) : cause probable et premières vérifications. Ce texte servira de consigne à l'agent du temps 3.
+
+### Environnement dev éteint
+`/shutdown` arrête volontairement la base et le worker : sans précaution, il déclencherait toutes les alertes. Le pont Telegram posera une **mise en sourdine** (*snooze* Cloud Monitoring) au `/shutdown` et la lèvera au `/start_all` ; il lui faut le rôle `roles/monitoring.snoozeEditor`.
+
+### Temps 3 : agent administrateur (orientation, pas décidé)
+Alerte → canal Pub/Sub → abonnement push vers le pont → `repository_dispatch` GitHub → workflow `agent-admin` qui reçoit l'alerte et sa documentation.
+Points à trancher par le propriétaire avant ce temps, car ils touchent aux règles de `CLAUDE.md` :
+- un agent n'a aujourd'hui **aucun** droit sur Google Cloud (pas de `gcloud`) : il faudrait une identité dédiée en **lecture** (journaux, métriques), et une liste fermée d'actions de réparation (redémarrer une révision, relancer le worker, rallumer la base) ;
+- toute action qui modifie la production reste soumise à une **confirmation humaine** (bouton Telegram) ;
+- le workflow vit dans `.github/`, réservé à l'humain : autorisation explicite nécessaire.
+
+## Conséquences
+- Aucune modification du code applicatif au premier temps ; aucune nouvelle dépendance npm.
+- Coût : métriques natives gratuites ; uptime checks, métriques de journaux et conditions d'alerte dans les quotas gratuits ou pour quelques euros par mois à ce volume (à vérifier sur la page de tarification de Cloud Monitoring avant application).
+- Limite connue : l'API écrit des journaux texte (logger NestJS par défaut), la gravité est déduite du flux (`stderr` = erreur). Des journaux JSON structurés (gravité, identifiant de requête) amélioreraient les alertes : chantier séparé.
+- Plus tard, si des métriques métier sont utiles (file BullMQ, délais de diffusion, devis expirés) : métriques personnalisées via OpenTelemetry ou Managed Service for Prometheus, dans un nouvel ADR.
