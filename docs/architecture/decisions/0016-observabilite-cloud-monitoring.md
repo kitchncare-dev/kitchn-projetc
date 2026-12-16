@@ -1,6 +1,6 @@
 # ADR 0016 : observabilité avec Google Cloud Monitoring
 
-- **Statut** : proposé le 2026-12-16, **à valider par le propriétaire** (rien n'est appliqué).
+- **Statut** : proposé le 2026-12-16 ; choix du propriétaire le 2026-12-16 (section « Choix du propriétaire ») ; **à valider avant application** (rien n'est appliqué).
 - **Portée** : `infra/` (Terraform), un script bash d'appoint, pont Telegram (`ops/telegram-bridge`) pour les notifications.
 
 ## Contexte
@@ -16,6 +16,12 @@ Ce qui existe déjà et compte ici :
 - Cloud SQL PostgreSQL 16 (`db-f1-micro`, réseau privé), Memorystore Redis, bucket de fichiers ;
 - routes `GET /health` (API, sans base), `GET /dbup` (API, avec base), `GET /api/health` (front) ;
 - le pont Telegram (dev) qui notifie déjà le propriétaire et peut **éteindre l'environnement dev** (`/shutdown`).
+
+## Choix du propriétaire (2026-12-16)
+- **Environnements** : un seul module pour dev et prod, appliqué **d'abord en dev** pour régler les seuils, puis en prod.
+- **Notifications** : **Telegram** (pont existant, nouvelle route `/alert` protégée par un jeton) **et e-mail** en secours.
+- **Dev éteint** (`/shutdown`) : **aucune précaution** ; les alertes partent aussi pendant l'arrêt (bruit accepté).
+- **Collecte** : **métriques natives seulement** dans ce premier temps. Les **métriques métier** viendront ensuite (taille de la file des tâches, délais de traitement…), car un service « en vie » peut être en échec pour d'autres raisons ; elles feront l'objet d'un ADR séparé.
 
 ## Décision proposée
 
@@ -34,7 +40,7 @@ Pas de Prometheus, Grafana, Datadog ni OpenTelemetry pour ce premier temps : les
 | Temps 3 (préparé, pas branché) | canal **Pub/Sub** `ops-alerts` | `google_pubsub_topic` + canal `pubsub` |
 
 Organisation : nouveau module `infra/modules/observability/` (`uptime.tf`, `log-metrics.tf`, `dashboard.tf` + `dashboard.json`, `alerts.tf`, `channels.tf`), appelé par `envs/dev` et `envs/prod` avec des seuils par environnement.
-Script bash `infra/scripts/observability.sh` : saisie des valeurs secrètes du webhook (comme pour le pont), envoi d'une alerte de test, mise en sourdine pendant un `/shutdown`.
+Script bash `infra/scripts/observability.sh` : saisie de la valeur secrète du jeton du webhook (comme pour le pont, jamais dans l'état Terraform) et envoi d'une alerte de test.
 
 ### Tableau de bord (une page par environnement)
 1. Disponibilité : état des uptime checks (API, base via `/dbup`, front).
@@ -61,7 +67,7 @@ Script bash `infra/scripts/observability.sh` : saisie des valeurs secrètes du w
 Chaque alerte porte une **documentation** (texte Markdown dans la politique) : cause probable et premières vérifications. Ce texte servira de consigne à l'agent du temps 3.
 
 ### Environnement dev éteint
-`/shutdown` arrête volontairement la base et le worker : sans précaution, il déclencherait toutes les alertes. Le pont Telegram posera une **mise en sourdine** (*snooze* Cloud Monitoring) au `/shutdown` et la lèvera au `/start_all` ; il lui faut le rôle `roles/monitoring.snoozeEditor`.
+`/shutdown` arrête volontairement la base et le worker : les alertes « base injoignable », « worker arrêté » et les uptime checks partiront pendant l'arrêt. Choix du propriétaire : rien de spécial (une sourdine automatique par le pont reste possible plus tard, rôle `roles/monitoring.snoozeEditor`).
 
 ### Temps 3 : agent administrateur (orientation, pas décidé)
 Alerte → canal Pub/Sub → abonnement push vers le pont → `repository_dispatch` GitHub → workflow `agent-admin` qui reçoit l'alerte et sa documentation.
@@ -74,4 +80,4 @@ Points à trancher par le propriétaire avant ce temps, car ils touchent aux rè
 - Aucune modification du code applicatif au premier temps ; aucune nouvelle dépendance npm.
 - Coût : métriques natives gratuites ; uptime checks, métriques de journaux et conditions d'alerte dans les quotas gratuits ou pour quelques euros par mois à ce volume (à vérifier sur la page de tarification de Cloud Monitoring avant application).
 - Limite connue : l'API écrit des journaux texte (logger NestJS par défaut), la gravité est déduite du flux (`stderr` = erreur). Des journaux JSON structurés (gravité, identifiant de requête) amélioreraient les alertes : chantier séparé.
-- Plus tard, si des métriques métier sont utiles (file BullMQ, délais de diffusion, devis expirés) : métriques personnalisées via OpenTelemetry ou Managed Service for Prometheus, dans un nouvel ADR.
+- Deuxième temps prévu : **métriques métier** (taille et âge de la file BullMQ, délais de traitement des tâches, délais de diffusion, devis expirés) en métriques personnalisées (OpenTelemetry ou Managed Service for Prometheus), dans un nouvel ADR.
