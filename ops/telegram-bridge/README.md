@@ -20,6 +20,7 @@ Toi (Telegram) ──► bot ──► telegram-bridge (Cloud Run) ──► iss
 | `/start_all` | Rallume l'environnement dev (la base met 2 à 5 minutes). |
 | `/etat` | Indique ce qui est allumé ou éteint. |
 | `/aide` | Rappel des commandes. |
+| *(automatique)* | Les **alertes Cloud Monitoring** du dev arrivent ici (route `/alert`, ADR 0016) : « 🚨 Alerte » avec la consigne de la règle et le lien vers l'incident, puis « ✅ Résolue ». |
 
 Tu reçois une notification au démarrage et à la fin de l'orchestrateur (PR, questions, échec, consommation), au verdict de la relecture IA, lors d'une republication (`agent-publish`) et à chaque déploiement en dev.
 
@@ -54,7 +55,8 @@ aide - Rappel des commandes
 - Telegram signe chaque appel avec un jeton secret (`telegram-webhook-secret`) : un appel sans ce jeton est refusé (403).
 - Le jeton GitHub du bridge n'a que les droits **Issues** sur ce dépôt : il ne peut ni pousser du code ni fusionner.
 - Pour l'interrupteur, le bridge peut modifier `my-api`, `my-web-app` et `my-api-worker` (dont leur image) et arrêter la base : la protection du webhook (jeton secret + identifiant du propriétaire) protège donc aussi l'environnement dev.
-- Les secrets sont dans **Secret Manager** (projet dev), jamais dans le dépôt ni dans l'état Terraform.
+- Les secrets sont dans **Secret Manager** (projet dev), jamais dans le dépôt ni dans l'état Terraform. Exception : le mot de passe de la route `/alert` (`monitoring-alert-webhook-password`) est généré par Terraform, qui doit aussi le donner au canal de notification Cloud Monitoring.
+- `/alert` n'accepte que l'authentification Basic `monitoring` + ce mot de passe (401 sinon, et toujours 401 si le secret manque) ; elle ne fait qu'envoyer un message au propriétaire.
 - Ce dossier est réservé aux humains : les agents n'ont pas le droit de le modifier.
 - Un message devient une consigne pour les agents : le résultat peut arriver en dev, **jamais en prod sans ton approbation**.
 
@@ -126,6 +128,7 @@ Sans ces deux secrets, les workflows fonctionnent normalement, sans notification
 ## Vérifier et dépanner
 
 - Envoie `/aide` au bot : il doit répondre.
+- Alertes : `infra/scripts/observability.sh test-telegram` envoie une fausse alerte de bout en bout (ADR 0016).
 - Journaux : console Google Cloud → **Cloud Run → telegram-bridge → Journaux**.
 - État du webhook (dernière erreur éventuelle de Telegram) :
 ```bash

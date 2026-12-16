@@ -41,3 +41,7 @@ output "redis_host" {
 output "web_app_url_for_emails" {
   value = local.web_app_url
 }
+
+output "redis_instance_name" {
+  value = google_redis_instance.queues.name
+}

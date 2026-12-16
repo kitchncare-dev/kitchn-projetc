@@ -45,6 +45,34 @@ resource "google_secret_manager_secret_version" "placeholder" {
   }
 }
 
+# Mot de passe de la route /alert (alertes Cloud Monitoring, ADR 0016) : généré ici, car Terraform doit aussi le
+# donner au canal de notification (même pratique que les autres secrets générés du module app).
+resource "random_password" "alert_webhook" {
+  length  = 40
+  special = false
+}
+
+resource "google_secret_manager_secret" "alert_webhook" {
+  project   = var.project_id
+  secret_id = "monitoring-alert-webhook-password"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "alert_webhook" {
+  secret      = google_secret_manager_secret.alert_webhook.id
+  secret_data = random_password.alert_webhook.result
+}
+
+resource "google_secret_manager_secret_iam_member" "bridge_reads_alert_webhook" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.alert_webhook.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.bridge.email}"
+}
+
 resource "google_secret_manager_secret_iam_member" "bridge_reads" {
   for_each  = google_secret_manager_secret.bridge
   project   = var.project_id
@@ -90,6 +118,17 @@ resource "google_cloud_run_v2_service" "bridge" {
         value = var.sql_instance_name
       }
 
+      # Alertes Cloud Monitoring (route /alert, ADR 0016)
+      env {
+        name = "ALERT_WEBHOOK_PASSWORD"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.alert_webhook.secret_id
+            version = "latest"
+          }
+        }
+      }
+
       dynamic "env" {
         for_each = local.secrets
         content {
@@ -117,6 +156,8 @@ resource "google_cloud_run_v2_service" "bridge" {
 
   depends_on = [
     google_secret_manager_secret_iam_member.bridge_reads,
+    google_secret_manager_secret_iam_member.bridge_reads_alert_webhook,
+    google_secret_manager_secret_version.alert_webhook,
     google_secret_manager_secret_version.placeholder,
   ]
 }

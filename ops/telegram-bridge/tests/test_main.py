@@ -248,3 +248,75 @@ def test_power_not_configured(cloud, calls, monkeypatch):
 def test_start_still_shows_help(calls):
     post(message("/start"))
     assert "Envoie-moi une tâche" in sent_texts(calls)[0]
+
+
+# ---------------------------------------------------------------------------
+# Alertes Cloud Monitoring (/alert)
+# ---------------------------------------------------------------------------
+import base64
+
+ALERT_PASSWORD = "mot-de-passe-alertes"
+
+
+def basic(user, password):
+    return "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
+
+
+def incident(state="open"):
+    return {
+        "version": "1.2",
+        "incident": {
+            "incident_id": "0.abc",
+            "state": state,
+            "policy_name": "[DEV] API (/health) injoignable",
+            "condition_name": "Échec dans plus d'une région",
+            "summary": "Le test de disponibilité échoue.",
+            "url": "https://console.cloud.google.com/monitoring/alerting/incidents/0.abc",
+            "documentation": {"content": "Vérifier : état du service my-api.", "mime_type": "text/markdown"},
+        },
+    }
+
+
+@pytest.fixture
+def alerting(calls, monkeypatch):
+    monkeypatch.setenv("ALERT_WEBHOOK_PASSWORD", ALERT_PASSWORD)
+    return calls
+
+
+def test_alerte_relayee_au_proprietaire(alerting):
+    response = client.post("/alert", json=incident(), headers={"Authorization": basic("monitoring", ALERT_PASSWORD)})
+    assert response.status_code == 200
+    method, payload = alerting["telegram"][-1]
+    assert method == "sendMessage"
+    assert payload["chat_id"] == OWNER
+    assert "🚨 Alerte : [DEV] API (/health) injoignable" in payload["text"]
+    assert "Vérifier : état du service my-api." in payload["text"]
+    assert "incidents/0.abc" in payload["text"]
+
+
+def test_alerte_resolue_sans_consigne(alerting):
+    client.post("/alert", json=incident("closed"), headers={"Authorization": basic("monitoring", ALERT_PASSWORD)})
+    text = alerting["telegram"][-1][1]["text"]
+    assert text.startswith("✅ Résolue")
+    assert "Vérifier" not in text
+
+
+@pytest.mark.parametrize(
+    "authorization",
+    ["", basic("monitoring", "faux"), basic("autre", ALERT_PASSWORD), "Basic !!!", "Bearer x"],
+)
+def test_alerte_refusee_sans_bon_mot_de_passe(alerting, authorization):
+    response = client.post("/alert", json=incident(), headers={"Authorization": authorization})
+    assert response.status_code == 401
+    assert alerting["telegram"] == []
+
+
+def test_alerte_refusee_si_mot_de_passe_non_configure(calls, monkeypatch):
+    monkeypatch.delenv("ALERT_WEBHOOK_PASSWORD", raising=False)
+    response = client.post("/alert", json=incident(), headers={"Authorization": basic("monitoring", "")})
+    assert response.status_code == 401
+
+
+def test_alerte_mal_formee(alerting):
+    response = client.post("/alert", json={"x": 1}, headers={"Authorization": basic("monitoring", ALERT_PASSWORD)})
+    assert response.status_code == 422

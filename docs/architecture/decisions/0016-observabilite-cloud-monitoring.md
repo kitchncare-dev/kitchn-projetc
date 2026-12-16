@@ -1,6 +1,7 @@
 # ADR 0016 : observabilité avec Google Cloud Monitoring
 
-- **Statut** : proposé le 2026-12-16 ; choix du propriétaire le 2026-12-16 (section « Choix du propriétaire ») ; **à valider avant application** (rien n'est appliqué).
+- **Statut** : **accepté par le propriétaire le 2026-12-16** (choix ci-dessous). Code Terraform écrit pour **dev** ; à appliquer par un humain (`terraform plan` puis `apply` dans `infra/envs/dev`), puis à étendre à la prod une fois les seuils réglés.
+- **Adresse des alertes** : `contact.kitchncare@gmail.com` (compte Google Cloud du projet).
 - **Portée** : `infra/` (Terraform), un script bash d'appoint, pont Telegram (`ops/telegram-bridge`) pour les notifications.
 
 ## Contexte
@@ -33,14 +34,17 @@ Pas de Prometheus, Grafana, Datadog ni OpenTelemetry pour ce premier temps : les
 |---|---|---|
 | Collecte, services | métriques natives Cloud Run, Cloud SQL, Memorystore (automatiques) | aucune |
 | Collecte, disponibilité vue de l'extérieur | **uptime checks** sur `/health`, `/dbup`, `/api/health` | `google_monitoring_uptime_check_config` |
-| Collecte, erreurs applicatives | **métriques basées sur les journaux** (lignes `ERROR`, échec du Job de migration, échec de tâche du worker) | `google_logging_metric` |
+| Collecte, erreurs applicatives | **métrique basée sur les journaux** `app_error_logs` (lignes `ERROR` par service : API, front, worker) ; échecs du Job de migration par la métrique native du Job | `google_logging_metric` |
 | Centralisation | un **tableau de bord** par environnement, décrit en JSON | `google_monitoring_dashboard` |
 | Règles et alertes | **politiques d'alerte** | `google_monitoring_alert_policy` |
 | Notification | e-mail + **webhook vers le pont Telegram** (nouvelle route `/alert`) | `google_monitoring_notification_channel` |
-| Temps 3 (préparé, pas branché) | canal **Pub/Sub** `ops-alerts` | `google_pubsub_topic` + canal `pubsub` |
+| Temps 3 (pas encore créé) | canal **Pub/Sub** `ops-alerts` | `google_pubsub_topic` + canal `pubsub` |
 
-Organisation : nouveau module `infra/modules/observability/` (`uptime.tf`, `log-metrics.tf`, `dashboard.tf` + `dashboard.json`, `alerts.tf`, `channels.tf`), appelé par `envs/dev` et `envs/prod` avec des seuils par environnement.
-Script bash `infra/scripts/observability.sh` : saisie de la valeur secrète du jeton du webhook (comme pour le pont, jamais dans l'état Terraform) et envoi d'une alerte de test.
+Organisation (réalisée le 2026-12-16) :
+- module `infra/modules/observability/` : `main.tf` (API Monitoring, canaux e-mail et Telegram), `uptime.tf`, `log-metrics.tf`, `dashboard.tf` (requêtes PromQL), `alerts.tf`, `variables.tf` (seuils réglables par environnement) ;
+- appelé par `infra/envs/dev` seulement pour l'instant ; la prod l'appellera avec `enable_telegram = false` (le pont n'existe qu'en dev) tant qu'un webhook prod n'est pas décidé ;
+- pont Telegram : route `POST /alert` (authentification Basic, utilisateur `monitoring`) ; mot de passe généré par Terraform (`random_password`, module `telegram-bridge`), rangé dans le secret `monitoring-alert-webhook-password` et donné au canal. Il est donc dans l'état Terraform, comme les mots de passe déjà générés par le module `app` (état chiffré dans le bucket GCS) ;
+- script `infra/scripts/observability.sh`, lancé par un humain après l'application : `test-telegram` (fausse alerte de bout en bout) et `status` (règles, tests, canaux).
 
 ### Tableau de bord (une page par environnement)
 1. Disponibilité : état des uptime checks (API, base via `/dbup`, front).

@@ -4,7 +4,8 @@ Reçoit les messages du bot Telegram (webhook) et les transforme en actions sur 
 - un message texte crée une issue (sans label) et propose un bouton « Lancer l'agent » ;
 - le bouton pose le label « ai-dev », ce qui lance le workflow agent-dev ;
 - /r <n°> <texte>, ou une réponse à une notification qui contient « #<n°> », ajoute un commentaire ;
-- /shutdown, /start_all, /etat : éteint, rallume ou décrit l'environnement dev (voir « Interrupteur »).
+- /shutdown, /start_all, /etat : éteint, rallume ou décrit l'environnement dev (voir « Interrupteur ») ;
+- POST /alert : relaie au propriétaire les alertes de Google Cloud Monitoring (ADR 0016).
 
 Sécurité :
 - Telegram signe chaque appel avec un jeton secret (en-tête X-Telegram-Bot-Api-Secret-Token) ;
@@ -12,9 +13,12 @@ Sécurité :
 - le jeton GitHub n'a que les droits « Issues » sur ce dépôt ;
 - l'interrupteur utilise l'identité Cloud Run du bridge (serveur de métadonnées), avec des droits limités aux
   services my-api, my-web-app, my-api-worker et à l'arrêt / démarrage de la base (infra/modules/telegram-bridge) ;
+- /alert exige une authentification Basic (utilisateur « monitoring », mot de passe ALERT_WEBHOOK_PASSWORD
+  généré par Terraform) ; sans mot de passe configuré, la route refuse tout ;
 - les secrets viennent de Secret Manager (variables d'environnement Cloud Run), jamais du code.
 """
 
+import base64
 import hmac
 import logging
 import os
@@ -401,6 +405,58 @@ def sender_id(update: dict) -> int | None:
 @app.get("/health")
 def health() -> dict:
     return {"status": "OK"}
+
+
+# ---------------------------------------------------------------------------
+# Alertes Cloud Monitoring (canal « webhook_basicauth », charge utile version 1.2)
+# ---------------------------------------------------------------------------
+ALERT_USER = "monitoring"
+MAX_DOC_LENGTH = 1500
+
+
+def alert_authorized(authorization: str) -> bool:
+    expected = setting("ALERT_WEBHOOK_PASSWORD")
+    if not expected or not authorization.startswith("Basic "):
+        return False
+    try:
+        user, _, password = base64.b64decode(authorization[6:]).decode().partition(":")
+    except ValueError:
+        return False
+    return hmac.compare_digest(user, ALERT_USER) and hmac.compare_digest(password, expected)
+
+
+def format_alert(incident: dict) -> str:
+    """Texte Telegram d'un incident : état, règle, résumé, consigne (documentation de la règle), lien."""
+    resolved = incident.get("state") == "closed"
+    lines = [
+        f"{'✅ Résolue' if resolved else '🚨 Alerte'} : {incident.get('policy_name') or 'règle inconnue'}",
+    ]
+    if incident.get("summary"):
+        lines.append(str(incident["summary"]))
+    if incident.get("condition_name"):
+        lines.append(f"Condition : {incident['condition_name']}")
+    documentation = (incident.get("documentation") or {}).get("content") or ""
+    if documentation and not resolved:
+        lines += ["", documentation.strip()[:MAX_DOC_LENGTH]]
+    if incident.get("url"):
+        lines += ["", f"Détail : {incident['url']}"]
+    return "\n".join(lines)
+
+
+@app.post("/alert")
+async def alert(request: Request, authorization: str = Header(default="")) -> dict:
+    if not alert_authorized(authorization):
+        raise HTTPException(status_code=401, headers={"WWW-Authenticate": "Basic"})
+    body = await request.json()
+    incident = body.get("incident") if isinstance(body, dict) else None
+    if not isinstance(incident, dict):
+        raise HTTPException(status_code=422)
+    owner = owner_id()
+    if owner is None:
+        log.warning("Alerte reçue mais propriétaire non configuré : %s", incident.get("policy_name"))
+        return {"ok": True}
+    send(owner, format_alert(incident))
+    return {"ok": True}
 
 
 @app.post("/webhook")
