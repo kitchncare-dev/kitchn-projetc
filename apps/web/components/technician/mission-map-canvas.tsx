@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { useEffect, useRef, useState } from "react";
-import type { Map as MapLibreMap, Marker } from "maplibre-gl";
+import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl";
 
 import type { MapPosition, MissionMap, MissionMapPoint } from "@/lib/technician/mission-map";
 import { cn } from "@/lib/utils";
@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 // Fond de carte de la mini-carte du technicien (ADR 0015) : OpenFreeMap, style sombre, en 2D (ni rotation ni
 // inclinaison), affiché par MapLibre GL, chargé seulement dans le navigateur. Les points sont des boutons HTML
 // (44 px, accessibles au clavier) ; le reste de l'écran (détail du point choisi) est géré par le parent.
-// Pas de cercle tracé (demande du propriétaire, 2026-12-16) : la couleur dit si le point est dans la zone, calculée par
-// l'API autour du centre (position actuelle si elle est partagée) : cuivre dans la zone, gris neutre en dehors.
+// Zone en légère surbrillance cuivre, sans contour (demande du propriétaire, 2026-12-16), autour de zone_center ; la
+// couleur des points dit s'ils y sont (calcul de l'API) : cuivre dans la zone, gris neutre en dehors.
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 
@@ -32,7 +32,11 @@ const LOCALE: Record<string, string> = {
 
 const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-/** Cercle de la zone (rayon en km), en polygone de 64 côtés : sert seulement au cadrage quand il n'y a aucun point. */
+const ZONE_SOURCE = "zone";
+/** Opacité de la surbrillance : le fond de carte reste lisible dessous. */
+const ZONE_OPACITY = 0.14;
+
+/** Cercle de la zone (rayon en km), en polygone de 64 côtés : surbrillance et cadrage. */
 function circle(center: MapPosition, radiusKm: number): GeoJSON.Feature<GeoJSON.Polygon> {
   const latKm = 110.574;
   const lngKm = 111.32 * Math.cos((center.latitude * Math.PI) / 180);
@@ -85,8 +89,9 @@ export function MissionMapCanvas({
   const select = useRef(onSelect);
   // Centre de départ : la carte est créée une seule fois, le recadrage suit ensuite les données
   const start = useRef(data.center);
-  // Carte créée : les points peuvent être posés
+  // Carte créée : les points peuvent être posés ; style chargé : la zone peut être dessinée
   const [created, setCreated] = useState(false);
+  const [styled, setStyled] = useState(false);
   const [failure, setFailure] = useState<"webgl" | "tiles" | null>(null);
 
   useEffect(() => {
@@ -117,6 +122,9 @@ export function MissionMapCanvas({
         instance.touchZoomRotate.disableRotation();
         instance.keyboard.disableRotation();
         instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+        instance.once("load", () => {
+          if (!disposed) setStyled(true);
+        });
         instance.on("error", () => {
           if (!disposed) setFailure((current) => current ?? "tiles");
         });
@@ -155,6 +163,8 @@ export function MissionMapCanvas({
     const maplibre = library.current;
     const center = data.center;
     if (!instance || !maplibre || !center) return;
+    const zone = data.zone_center ?? center;
+    const area = data.radius_km ? circle(zone, data.radius_km) : null;
 
     // Le technicien d'abord : ses missions au même endroit restent visibles et cliquables au-dessus
     self.current?.remove();
@@ -183,23 +193,45 @@ export function MissionMapCanvas({
       return { marker, point, dot };
     });
 
-
-
-    // Cadrage au premier affichage et quand on passe du point de départ à la position (ou l'inverse) ; quand la
+    // Cadrage au premier affichage et quand la zone change de repère (position ou point de départ) ; quand la
     // position bouge, seulement si le technicien n'a pas déplacé la carte lui-même
-    const frame = `${center.source}:${center.latitude},${center.longitude}`;
-    const sourceChanged = !framed.current?.startsWith(`${center.source}:`);
+    const kind = `${center.source}/${zone.source}`;
+    const frame = `${kind}:${center.latitude},${center.longitude}`;
+    const sourceChanged = !framed.current?.startsWith(`${kind}:`);
     if (framed.current !== frame && (sourceChanged || !moved.current)) {
       framed.current = frame;
       const bounds = new maplibre.LngLatBounds([center.longitude, center.latitude], [center.longitude, center.latitude]);
       for (const point of data.points) bounds.extend([point.longitude, point.latitude]);
-      if (data.points.length === 0 && data.radius_km)
-        for (const [lng, lat] of circle(center, data.radius_km).geometry.coordinates[0]) bounds.extend([lng, lat]);
+      if (area) for (const [lng, lat] of area.geometry.coordinates[0]) bounds.extend([lng, lat]);
       frameBounds.current = bounds;
       moved.current = false;
       instance.fitBounds(bounds, { padding: 56, maxZoom: 13, duration: 0 });
     }
   }, [data, created]);
+
+  // Surbrillance de la zone, couleur lue dans le thème (sombre) du bloc : aucune couleur écrite en dur
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !styled || !container.current) return;
+    const zone = data.zone_center ?? data.center;
+    const shape: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: zone && data.radius_km ? [circle(zone, data.radius_km)] : [],
+    };
+    const source = instance.getSource<GeoJSONSource>(ZONE_SOURCE);
+    if (source) {
+      source.setData(shape);
+      return;
+    }
+    const primary = getComputedStyle(container.current).getPropertyValue("--primary").trim();
+    instance.addSource(ZONE_SOURCE, { type: "geojson", data: shape });
+    instance.addLayer({
+      id: "zone-fill",
+      type: "fill",
+      source: ZONE_SOURCE,
+      paint: { "fill-color": primary, "fill-opacity": ZONE_OPACITY, "fill-antialias": true },
+    });
+  }, [data, styled]);
 
   // Point choisi : mis en avant
   useEffect(() => {
@@ -232,9 +264,15 @@ export function MissionMapCanvas({
             <span className="size-3 rounded-full bg-foreground ring-4 ring-foreground/20" aria-hidden="true" />
             Vous
           </li>
+          {data.radius_km ? (
+            <li className="flex items-center gap-2">
+              <span className="size-3 rounded-full bg-primary/25" aria-hidden="true" />
+              Votre zone · {kmFormat.format(data.radius_km)}&nbsp;km
+            </li>
+          ) : null}
           <li className="flex items-center gap-2">
             <span className="size-3 rounded-full bg-primary" aria-hidden="true" />
-            Dans votre zone
+            Dans la zone
           </li>
           <li className="flex items-center gap-2">
             <span className="size-3 rounded-full bg-muted-foreground" aria-hidden="true" />

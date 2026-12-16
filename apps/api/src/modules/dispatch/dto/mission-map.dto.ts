@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, Max, Min } from 'class-validator';
 
 /** Position actuelle du technicien, si l'appareil la partage (les deux ou aucune). */
 export class MissionMapQueryDto {
@@ -23,6 +23,16 @@ export class MissionMapQueryDto {
   @Min(-180)
   @Max(180)
   longitude?: number;
+
+  @ApiPropertyOptional({
+    enum: ['POSITION', 'START'],
+    default: 'POSITION',
+    description:
+      'Où placer la zone : POSITION, autour de la position envoyée (sinon du point de départ) ; START, toujours sur le point de départ',
+  })
+  @IsOptional()
+  @IsIn(['POSITION', 'START'])
+  zone?: 'POSITION' | 'START';
 }
 
 export const MAP_CENTER_SOURCES = ['POSITION', 'SERVICE_AREA'] as const;
@@ -60,7 +70,8 @@ export class MissionMapPointDto {
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'Distance à vol d’oiseau depuis le centre, en km (0,1 près)',
+    description:
+      'Distance à vol d’oiseau depuis le centre (le technicien), en km (0,1 près)',
   })
   distance_km!: number | null;
 
@@ -68,7 +79,7 @@ export class MissionMapPointDto {
     nullable: true,
     type: Boolean,
     description:
-      'Dans le rayon de la zone autour du centre (position actuelle, sinon point de départ) ; null sans centre ou sans rayon',
+      'Dans le rayon de la zone autour de zone_center ; null sans zone_center ou sans rayon',
   })
   in_zone!: boolean | null;
 
@@ -90,15 +101,24 @@ export class MissionMapDto {
   @ApiProperty({
     type: MissionMapCenterDto,
     nullable: true,
-    description: 'Null : ni position envoyée, ni zone localisée',
+    description:
+      'Le technicien : position envoyée, sinon point de départ. Null : ni l’une ni l’autre',
   })
   center!: MissionMapCenterDto | null;
+
+  @ApiProperty({
+    type: MissionMapCenterDto,
+    nullable: true,
+    description:
+      'Centre de la zone : position envoyée (zone=POSITION) ou point de départ (zone=START, ou sans position)',
+  })
+  zone_center!: MissionMapCenterDto | null;
 
   @ApiProperty({
     nullable: true,
     type: Number,
     description:
-      'Rayon de la zone d’intervention, en km, appliqué autour du centre (qui suit la position actuelle si elle est envoyée)',
+      'Rayon de la zone d’intervention, en km, appliqué autour de zone_center',
   })
   radius_km!: number | null;
 

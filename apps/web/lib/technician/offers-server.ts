@@ -14,7 +14,7 @@ import {
   type Offer,
   type OffersPage,
 } from "@/lib/technician/offers";
-import type { MapPosition, MissionMap } from "@/lib/technician/mission-map";
+import { missionMapQuery, type MapPosition, type MapZone, type MissionMap } from "@/lib/technician/mission-map";
 
 // Lectures de l'espace technicien (routes `/v1/me/…` et `/v1/offers/…`) ; `null` si l'API répond 401.
 
@@ -100,9 +100,12 @@ export async function fetchMissionHistoryItem(
 }
 
 /** Mini-carte (T00, T10) ; `undefined` sans dossier technicien (404). */
-export async function fetchMissionMap(accessToken: string, position: MapPosition | null): Promise<MissionMap | null | undefined> {
-  const query = position ? `?${new URLSearchParams({ latitude: String(position.latitude), longitude: String(position.longitude) })}` : "";
-  const response = await apiFetch(`/v1/me/mission-map${query}`, { accessToken });
+export async function fetchMissionMap(
+  accessToken: string,
+  position: MapPosition | null,
+  zone: MapZone = "POSITION",
+): Promise<MissionMap | null | undefined> {
+  const response = await apiFetch(`/v1/me/mission-map${missionMapQuery(position, zone)}`, { accessToken });
   if (response.status === 401) return null;
   if (response.status === 404) return undefined;
   if (!response.ok) throw new Error("Carte indisponible");

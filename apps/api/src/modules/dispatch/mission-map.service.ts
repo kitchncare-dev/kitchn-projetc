@@ -59,19 +59,23 @@ export class MissionMapService {
              radius_km
       FROM app.technician_service_areas WHERE technician_profile_id = ${profile.id}::uuid`;
 
-    const center: MissionMapCenterDto | null = hasLatitude
-      ? {
-          latitude: query.latitude!,
-          longitude: query.longitude!,
-          source: 'POSITION',
-        }
-      : area && area.latitude !== null && area.longitude !== null
+    const start: MissionMapCenterDto | null =
+      area && area.latitude !== null && area.longitude !== null
         ? {
             latitude: area.latitude,
             longitude: area.longitude,
             source: 'SERVICE_AREA',
           }
         : null;
+    const center: MissionMapCenterDto | null = hasLatitude
+      ? {
+          latitude: query.latitude!,
+          longitude: query.longitude!,
+          source: 'POSITION',
+        }
+      : start;
+    // La zone suit la position actuelle, sauf si le technicien la fixe sur son point de départ
+    const zoneCenter = query.zone === 'START' ? start : center;
 
     const [offers, assignments] = await Promise.all([
       this.prisma.client.technicianOffer.findMany({
@@ -121,7 +125,6 @@ export class MissionMapService {
       : [];
     const byId = new Map(requests.map((row) => [row.id, row]));
 
-    // La zone (rayon du technicien) suit le centre : autour de sa position actuelle si elle est envoyée
     const radiusKm = area?.radius_km ?? null;
     const points: MissionMapPointDto[] = [];
     let unlocated = 0;
@@ -137,6 +140,9 @@ export class MissionMapService {
         continue;
       }
       const distance = center ? kilometres(center, place.location) : null;
+      const fromZone = zoneCenter
+        ? kilometres(zoneCenter, place.location)
+        : null;
       points.push({
         kind: candidate.kind,
         id: candidate.id,
@@ -145,7 +151,7 @@ export class MissionMapService {
         longitude: place.location.longitude,
         distance_km: distance,
         in_zone:
-          distance === null || radiusKm === null ? null : distance <= radiusKm,
+          fromZone === null || radiusKm === null ? null : fromZone <= radiusKm,
         city: place.city,
         equipment: equipmentOf(request.equipmentSnapshot).displayName,
         urgency: request.urgency,
@@ -160,6 +166,7 @@ export class MissionMapService {
     );
     return {
       center,
+      zone_center: zoneCenter,
       radius_km: radiusKm,
       points,
       unlocated_count: unlocated,
