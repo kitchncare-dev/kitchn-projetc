@@ -29,7 +29,17 @@ import { cn } from "@/lib/utils";
 const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 function positionKey(position: MapPosition | null) {
-  return position ? `${position.latitude.toFixed(2)},${position.longitude.toFixed(2)}` : "zone";
+  return position ? `${position.latitude.toFixed(3)},${position.longitude.toFixed(3)}` : "zone";
+}
+
+/** Déplacement minimal avant de recalculer la zone autour du technicien. */
+const FOLLOW_MIN_M = 500;
+
+/** Distance approchée en mètres (projection plane locale, suffisante à cette échelle). */
+function metres(a: MapPosition, b: MapPosition) {
+  const dLat = (b.latitude - a.latitude) * 110_574;
+  const dLng = (b.longitude - a.longitude) * 111_320 * Math.cos((a.latitude * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
 }
 
 function locate(): Promise<MapPosition> {
@@ -86,6 +96,22 @@ export function MissionMap({
       cancelled = true;
     };
   }, []);
+
+  // Position active : la zone suit le technicien. Nouvelle lecture (zone recalculée par l'API autour de lui) dès
+  // qu'il s'est déplacé d'au moins 500 m ; arrêt du suivi en revenant au point de départ.
+  const following = position !== null;
+  useEffect(() => {
+    if (!following || !("geolocation" in navigator)) return;
+    const watch = navigator.geolocation.watchPosition(
+      (fix) => {
+        const next = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+        setPosition((current) => (current === null || metres(current, next) < FOLLOW_MIN_M ? current : next));
+      },
+      () => undefined,
+      { enableHighAccuracy: false, maximumAge: 60_000 },
+    );
+    return () => navigator.geolocation.clearWatch(watch);
+  }, [following]);
 
   async function centerOnMe() {
     setLocating(true);
@@ -183,7 +209,7 @@ function MapBody({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Centrée sur {center.source === "POSITION" ? "votre position" : "votre point de départ"}
+        Centrée sur {center.source === "POSITION" ? "votre position (la zone vous suit)" : "votre point de départ"}
         {data.radius_km ? ` · votre zone : ${data.radius_km}\u00a0km` : ""} · distances à vol d&apos;oiseau.
       </p>
       <MissionMapCanvas data={data} size={size} offline={offline} selectedId={selectedId} onSelect={onSelect} />
@@ -213,6 +239,7 @@ function SelectedPoint({ point }: { point: MissionMapPoint }) {
   const facts = [
     point.city,
     point.distance_km !== null ? `${kmFormat.format(point.distance_km)}\u00a0km` : null,
+    point.in_zone === null ? null : point.in_zone ? "Dans votre zone" : "Hors de votre zone",
     URGENCY_LABEL[point.urgency],
     point.scheduled_for ? dateTimeFormat.format(new Date(point.scheduled_for)) : null,
   ].filter(Boolean);

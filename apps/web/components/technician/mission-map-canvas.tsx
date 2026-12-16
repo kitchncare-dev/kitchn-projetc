@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { useEffect, useRef, useState } from "react";
-import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl";
+import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
 import type { MapPosition, MissionMap, MissionMapPoint } from "@/lib/technician/mission-map";
 import { cn } from "@/lib/utils";
@@ -11,9 +11,10 @@ import { cn } from "@/lib/utils";
 // Fond de carte de la mini-carte du technicien (ADR 0015) : OpenFreeMap, style sombre, en 2D (ni rotation ni
 // inclinaison), affiché par MapLibre GL, chargé seulement dans le navigateur. Les points sont des boutons HTML
 // (44 px, accessibles au clavier) ; le reste de l'écran (détail du point choisi) est géré par le parent.
+// Pas de cercle tracé (demande du propriétaire, 2026-12-16) : la couleur dit si le point est dans la zone, calculée par
+// l'API autour du centre (position actuelle si elle est partagée) : cuivre dans la zone, gris neutre en dehors.
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
-const ZONE_SOURCE = "technician-zone";
 
 /** Textes des contrôles en français (vouvoiement). */
 const LOCALE: Record<string, string> = {
@@ -31,7 +32,7 @@ const LOCALE: Record<string, string> = {
 
 const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-/** Cercle de la zone (rayon en km), en polygone de 64 côtés. */
+/** Cercle de la zone (rayon en km), en polygone de 64 côtés : sert seulement au cadrage quand il n'y a aucun point. */
 function circle(center: MapPosition, radiusKm: number): GeoJSON.Feature<GeoJSON.Polygon> {
   const latKm = 110.574;
   const lngKm = 111.32 * Math.cos((center.latitude * Math.PI) / 180);
@@ -45,13 +46,16 @@ function circle(center: MapPosition, radiusKm: number): GeoJSON.Feature<GeoJSON.
 
 function label(point: MissionMapPoint) {
   const distance = point.distance_km !== null ? `, ${kmFormat.format(point.distance_km)} km` : "";
-  return `${point.kind === "OFFER" ? "Proposition" : "Mission acceptée"} : ${point.equipment}, ${point.city}${distance}`;
+  const zone = point.in_zone === null ? "" : point.in_zone ? ", dans votre zone" : ", hors de votre zone";
+  return `${point.kind === "OFFER" ? "Proposition" : "Mission acceptée"} : ${point.equipment}, ${point.city}${distance}${zone}`;
 }
 
-function markerClass(kind: MissionMapPoint["kind"], selected: boolean) {
+/** Forme : rond pour une proposition, carré pour une mission acceptée ; couleur : dans la zone ou non. */
+function markerClass(point: MissionMapPoint, selected: boolean) {
   return cn(
     "block",
-    kind === "OFFER" ? "rounded-full bg-primary" : "rounded-xs bg-foreground",
+    point.kind === "OFFER" ? "rounded-full" : "rounded-xs",
+    point.in_zone === false ? "bg-muted-foreground" : "bg-primary",
     selected ? "size-5 ring-2 ring-foreground ring-offset-2 ring-offset-background" : "size-4 ring-2 ring-background",
   );
 }
@@ -81,9 +85,8 @@ export function MissionMapCanvas({
   const select = useRef(onSelect);
   // Centre de départ : la carte est créée une seule fois, le recadrage suit ensuite les données
   const start = useRef(data.center);
-  // Carte créée (les points peuvent être posés), puis style chargé (la zone peut être tracée)
+  // Carte créée : les points peuvent être posés
   const [created, setCreated] = useState(false);
-  const [ready, setReady] = useState(false);
   const [failure, setFailure] = useState<"webgl" | "tiles" | null>(null);
 
   useEffect(() => {
@@ -116,9 +119,6 @@ export function MissionMapCanvas({
         instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
         instance.on("error", () => {
           if (!disposed) setFailure((current) => current ?? "tiles");
-        });
-        instance.on("load", () => {
-          if (!disposed) setReady(true);
         });
         // La carte suit la taille de son bloc (mise en page, rotation du téléphone), pas seulement celle de la fenêtre
         const observer = new ResizeObserver(() => {
@@ -156,6 +156,13 @@ export function MissionMapCanvas({
     const center = data.center;
     if (!instance || !maplibre || !center) return;
 
+    // Le technicien d'abord : ses missions au même endroit restent visibles et cliquables au-dessus
+    self.current?.remove();
+    const me = document.createElement("span");
+    me.className = "block size-3 rounded-full bg-foreground ring-8 ring-foreground/20";
+    me.setAttribute("aria-hidden", "true");
+    self.current = new maplibre.Marker({ element: me }).setLngLat([center.longitude, center.latitude]).addTo(instance);
+
     for (const { marker } of markers.current) marker.remove();
     markers.current = data.points.map((point) => {
       const button = document.createElement("button");
@@ -166,7 +173,7 @@ export function MissionMapCanvas({
       button.setAttribute("aria-pressed", "false");
       const dot = document.createElement("span");
       dot.setAttribute("aria-hidden", "true");
-      dot.className = markerClass(point.kind, false);
+      dot.className = markerClass(point, false);
       button.append(dot);
       button.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -176,39 +183,13 @@ export function MissionMapCanvas({
       return { marker, point, dot };
     });
 
-    self.current?.remove();
-    const me = document.createElement("span");
-    me.className = "block size-3 rounded-full bg-foreground ring-8 ring-foreground/20";
-    me.setAttribute("aria-hidden", "true");
-    self.current = new maplibre.Marker({ element: me }).setLngLat([center.longitude, center.latitude]).addTo(instance);
 
-    const applyZone = () => {
-      const zone: GeoJSON.FeatureCollection = {
-        type: "FeatureCollection",
-        features: data.radius_km ? [circle(center, data.radius_km)] : [],
-      };
-      const source = instance.getSource<GeoJSONSource>(ZONE_SOURCE);
-      if (source) source.setData(zone);
-      else {
-        instance.addSource(ZONE_SOURCE, { type: "geojson", data: zone });
-        instance.addLayer({
-          id: `${ZONE_SOURCE}-line`,
-          type: "line",
-          source: ZONE_SOURCE,
-          // Couleur du thème (variable CSS lue dans la carte, qui porte la classe dark), jamais écrite en dur
-          paint: {
-            "line-color": getComputedStyle(instance.getContainer()).getPropertyValue("--muted-foreground").trim(),
-            "line-width": 1.5,
-            "line-dasharray": [2, 2],
-          },
-        });
-      }
-    };
-    if (ready) applyZone();
 
-    // Cadrage au premier affichage et quand le centre change, pas à chaque relecture (le technicien a pu déplacer la carte)
-    const frame = `${center.latitude},${center.longitude}`;
-    if (framed.current !== frame) {
+    // Cadrage au premier affichage et quand on passe du point de départ à la position (ou l'inverse) ; quand la
+    // position bouge, seulement si le technicien n'a pas déplacé la carte lui-même
+    const frame = `${center.source}:${center.latitude},${center.longitude}`;
+    const sourceChanged = !framed.current?.startsWith(`${center.source}:`);
+    if (framed.current !== frame && (sourceChanged || !moved.current)) {
       framed.current = frame;
       const bounds = new maplibre.LngLatBounds([center.longitude, center.latitude], [center.longitude, center.latitude]);
       for (const point of data.points) bounds.extend([point.longitude, point.latitude]);
@@ -218,13 +199,13 @@ export function MissionMapCanvas({
       moved.current = false;
       instance.fitBounds(bounds, { padding: 56, maxZoom: 13, duration: 0 });
     }
-  }, [data, created, ready]);
+  }, [data, created]);
 
   // Point choisi : mis en avant
   useEffect(() => {
     for (const { marker, point, dot } of markers.current) {
       const selected = point.id === selectedId;
-      dot.setAttribute("class", markerClass(point.kind, selected));
+      dot.setAttribute("class", markerClass(point, selected));
       const element = marker.getElement();
       element.setAttribute("aria-pressed", String(selected));
       element.classList.toggle("z-10", selected);
@@ -253,10 +234,18 @@ export function MissionMapCanvas({
           </li>
           <li className="flex items-center gap-2">
             <span className="size-3 rounded-full bg-primary" aria-hidden="true" />
+            Dans votre zone
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="size-3 rounded-full bg-muted-foreground" aria-hidden="true" />
+            Hors zone
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="size-3 rounded-full border-2 border-foreground" aria-hidden="true" />
             {offers > 1 ? `${offers} propositions` : offers === 1 ? "1 proposition" : "Propositions"}
           </li>
           <li className="flex items-center gap-2">
-            <span className="size-3 rounded-xs bg-foreground" aria-hidden="true" />
+            <span className="size-3 rounded-xs border-2 border-foreground" aria-hidden="true" />
             {missions > 1 ? `${missions} missions acceptées` : missions === 1 ? "1 mission acceptée" : "Missions acceptées"}
           </li>
         </ul>

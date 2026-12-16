@@ -64,6 +64,14 @@ export class MissionMapPointDto {
   })
   distance_km!: number | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: Boolean,
+    description:
+      'Dans le rayon de la zone autour du centre (position actuelle, sinon point de départ) ; null sans centre ou sans rayon',
+  })
+  in_zone!: boolean | null;
+
   @ApiProperty() city!: string;
   @ApiProperty({ description: 'Nom de l’équipement' }) equipment!: string;
   @ApiProperty({ enum: ['URGENT', 'NORMAL', 'SCHEDULED'] }) urgency!: string;
@@ -89,7 +97,8 @@ export class MissionMapDto {
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'Rayon de la zone d’intervention, en km',
+    description:
+      'Rayon de la zone d’intervention, en km, appliqué autour du centre (qui suit la position actuelle si elle est envoyée)',
   })
   radius_km!: number | null;
 

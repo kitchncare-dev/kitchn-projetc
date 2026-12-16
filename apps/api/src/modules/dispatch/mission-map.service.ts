@@ -121,6 +121,8 @@ export class MissionMapService {
       : [];
     const byId = new Map(requests.map((row) => [row.id, row]));
 
+    // La zone (rayon du technicien) suit le centre : autour de sa position actuelle si elle est envoyée
+    const radiusKm = area?.radius_km ?? null;
     const points: MissionMapPointDto[] = [];
     let unlocated = 0;
     for (const candidate of candidates) {
@@ -134,13 +136,16 @@ export class MissionMapService {
         unlocated += 1;
         continue;
       }
+      const distance = center ? kilometres(center, place.location) : null;
       points.push({
         kind: candidate.kind,
         id: candidate.id,
         service_request_id: request.id,
         latitude: place.location.latitude,
         longitude: place.location.longitude,
-        distance_km: center ? kilometres(center, place.location) : null,
+        distance_km: distance,
+        in_zone:
+          distance === null || radiusKm === null ? null : distance <= radiusKm,
         city: place.city,
         equipment: equipmentOf(request.equipmentSnapshot).displayName,
         urgency: request.urgency,
@@ -155,7 +160,7 @@ export class MissionMapService {
     );
     return {
       center,
-      radius_km: area?.radius_km ?? null,
+      radius_km: radiusKm,
       points,
       unlocated_count: unlocated,
     };

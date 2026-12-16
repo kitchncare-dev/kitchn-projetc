@@ -11,6 +11,8 @@ export type MissionMapPoint = {
   latitude: number;
   longitude: number;
   distance_km: number | null;
+  /** Dans le rayon de la zone autour du centre (calculé par l'API) ; null sans rayon */
+  in_zone: boolean | null;
   city: string;
   equipment: string;
   urgency: Urgency;

@@ -20,7 +20,7 @@ Le technicien veut voir les missions autour de lui (mini-carte « Autour de vous
 - Son worker est servi comme fichier statique (`public/vendor/maplibre-gl-worker-<version>.mjs`), copié avant chaque build par `apps/web/scripts/copy-maplibre-worker.mjs` (`predev`, `prebuild`) ; fichier généré, ignoré par git et par ESLint.
 - 2D seulement : ni rotation ni inclinaison. Gestes coopératifs (deux doigts sur téléphone, Ctrl ou ⌘ + molette sur ordinateur) pour ne pas bloquer le défilement de la page. Textes des contrôles en français.
 - Points = boutons HTML de 44 px (clavier, lecteur d'écran) ; couleurs du thème sombre de l'application (classe `dark`), aucune couleur écrite en dur.
-- Positions : `GET /v1/me/mission-map` (API), inchangé.
+- Positions : `GET /v1/me/mission-map` (API). Pas de cercle de zone tracé (2026-12-16) : couleur des points selon `in_zone` (cuivre dedans, gris neutre dehors).
 
 ### Pannes
 - Tuiles ou style injoignables (panne d'OpenFreeMap, hors ligne) : les points restent placés sur un fond uni sombre et la page dit « Fond de carte indisponible ». WebGL absent : message, la liste des propositions reste utilisable.
