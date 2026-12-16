@@ -705,6 +705,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       latitude: number;
       longitude: number;
       distance_km: number | null;
+      in_zone: boolean | null;
       city: string;
       equipment: string;
       request_status: string | null;
@@ -718,6 +719,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .expect(200)
       ).body as {
         center: { latitude: number; longitude: number; source: string } | null;
+        zone_center: {
+          latitude: number;
+          longitude: number;
+          source: string;
+        } | null;
         radius_km: number | null;
         points: MapPoint[];
         unlocated_count: number;
@@ -736,6 +742,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         city: 'Créteil',
         equipment: 'Four à sole',
         request_status: null,
+        in_zone: true,
       });
       // Créteil est à environ 5,3 km de Sucy
       expect(point!.distance_km).toBeGreaterThan(4.5);
@@ -747,6 +754,33 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(
         here.points.find((p) => p.service_request_id === urgentId)!.distance_km,
       ).toBe(0);
+
+      // La zone suit la position : depuis Melun (environ 30 km), la même demande est hors zone
+      const away = await missionMap(near, melun);
+      const farPoint = away.points.find(
+        (p) => p.service_request_id === urgentId,
+      )!;
+      expect(farPoint.distance_km).toBeGreaterThan(6);
+      expect(farPoint.in_zone).toBe(false);
+      expect(away.zone_center).toMatchObject({ source: 'POSITION', ...melun });
+
+      // Zone fixée sur le point de départ : le technicien reste à Melun, la zone reste à Sucy
+      const anchored = await missionMap(near, { ...melun, zone: 'START' });
+      expect(anchored.center).toMatchObject({ source: 'POSITION', ...melun });
+      expect(anchored.zone_center).toMatchObject({
+        source: 'SERVICE_AREA',
+        ...sucy,
+      });
+      const anchoredPoint = anchored.points.find(
+        (p) => p.service_request_id === urgentId,
+      )!;
+      expect(anchoredPoint.distance_km).toBe(farPoint.distance_km);
+      expect(anchoredPoint.in_zone).toBe(true);
+      await http()
+        .get('/v1/me/mission-map')
+        .query({ zone: 'AILLEURS' })
+        .set(near.auth)
+        .expect(422);
 
       // Position incomplète ou invalide refusée
       expect(

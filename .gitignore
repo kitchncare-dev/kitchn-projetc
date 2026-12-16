@@ -59,6 +59,9 @@ test-results/
 # Redis lancé en local (sauvegarde de la base de test)
 dump.rdb
 
+# Worker de MapLibre copié avant chaque build du front (scripts/copy-maplibre-worker.mjs)
+apps/web/public/vendor/
+
 # Python
 __pycache__/
 *.py[cod]
