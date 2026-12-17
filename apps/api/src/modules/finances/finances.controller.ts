@@ -12,7 +12,12 @@ import {
   CurrentOrganizationAccess,
   RequireOrganizationPermission,
 } from '../organizations/require-organization-permission.decorator.js';
-import { FinanceQueryDto, FinanceSummaryDto } from './dto/finances.dto.js';
+import {
+  FinanceHistoryDto,
+  FinanceHistoryQueryDto,
+  FinanceQueryDto,
+  FinanceSummaryDto,
+} from './dto/finances.dto.js';
 import { FinancesService } from './finances.service.js';
 
 const REQUEST_READ = 'request.read';
@@ -51,5 +56,30 @@ export class FinancesController {
     @Query() query: FinanceQueryDto,
   ): Promise<FinanceSummaryDto> {
     return this.finances.forTechnician(auth.userId, query.month);
+  }
+
+  @Get('organizations/:id/finances/history')
+  @RequireOrganizationPermission(REQUEST_READ)
+  @ApiOperation({
+    summary: 'Dépenses par mois, page par page (du plus récent au plus ancien)',
+  })
+  @ApiOkResponse({ type: FinanceHistoryDto })
+  customerHistory(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Query() query: FinanceHistoryQueryDto,
+  ): Promise<FinanceHistoryDto> {
+    return this.finances.historyForCustomer(access, auth.userId, query);
+  }
+
+  @Get('me/finances/history')
+  @AuthenticatedOnly()
+  @ApiOperation({ summary: 'Recettes du technicien par mois, page par page' })
+  @ApiOkResponse({ type: FinanceHistoryDto })
+  technicianHistory(
+    @CurrentAuth() auth: AuthContext,
+    @Query() query: FinanceHistoryQueryDto,
+  ): Promise<FinanceHistoryDto> {
+    return this.finances.historyForTechnician(auth.userId, query);
   }
 }

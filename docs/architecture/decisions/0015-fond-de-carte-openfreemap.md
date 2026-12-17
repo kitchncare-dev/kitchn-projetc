@@ -20,7 +20,7 @@ Le technicien veut voir les missions autour de lui (mini-carte « Autour de vous
 - Son worker est servi comme fichier statique (`public/vendor/maplibre-gl-worker-<version>.mjs`), copié avant chaque build par `apps/web/scripts/copy-maplibre-worker.mjs` (`predev`, `prebuild`) ; fichier généré, ignoré par git et par ESLint.
 - 2D seulement : ni rotation ni inclinaison. Gestes coopératifs (deux doigts sur téléphone, Ctrl ou ⌘ + molette sur ordinateur) pour ne pas bloquer le défilement de la page. Textes des contrôles en français.
 - Points = boutons HTML de 44 px (clavier, lecteur d'écran) ; couleurs du thème sombre de l'application (classe `dark`), aucune couleur écrite en dur.
-- Itinéraire (2026-12-17) : « Y aller » ouvre un lien vers l'application de plan choisie par le technicien (Google Maps, Waze, Plans, `geo:` sur Android). Aucun appel de notre part : les coordonnées de la mission ne partent vers ce service que si le technicien touche le lien.
+- Itinéraire (2026-12-17) : « Y aller » ouvre un lien unique géré par l'appareil (2026-12-18 : `geo:` ; `maps:` sur les appareils Apple), sans service de plan imposé. Aucun appel de notre part : les coordonnées ne quittent l'appareil que vers l'application choisie par le technicien.
 - Positions : `GET /v1/me/mission-map` (API). Zone en légère surbrillance cuivre, sans contour (couche GeoJSON dessinée par MapLibre, aucune donnée envoyée à OpenFreeMap), autour de `zone_center` (position ou point de départ, au choix du technicien) ; couleur des points selon `in_zone` (cuivre dedans, gris neutre dehors).
 
 ### Pannes

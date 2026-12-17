@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 // Carte « Autour de vous » (T10, onglet « En attente ») : fond OpenFreeMap sombre en 2D (ADR 0015), le technicien
 // (maison : point de départ ; flèche : position actuelle), ses propositions en attente (ronds) et ses missions
 // acceptées (carrés), à leur position exacte. « Agrandir » l'ouvre en plein écran. Choisir un point ouvre une bulle :
-// montant perçu, distance, « Voir » et « Y aller » (application de plan du téléphone). Sans légende (2026-12-17).
+// montant perçu, distance, « Voir » et « Y aller » (lien unique : l'appareil choisit l'application de navigation). Sans légende (2026-12-17).
 // La zone suit la position, ou reste fixée sur le point de départ (choix gardé sur l'appareil) : le technicien qui
 // s'est déjà éloigné ne se voit pas proposer des missions encore plus loin de chez lui.
 
@@ -274,7 +274,6 @@ function FullscreenMap({ onClose, controls, children }: { onClose: () => void; c
 
 /** Bulle d'un point : montant perçu et distance, puis « Voir » et « Y aller ». */
 function PointBubble({ point }: { point: MissionMapPoint }) {
-  const [routes, setRoutes] = useState(false);
   const facts = [
     point.technician_fee_cents !== null ? formatCents(point.technician_fee_cents) : null,
     point.distance_km !== null ? `${kmFormat.format(point.distance_km)}\u00a0km` : null,
@@ -288,46 +287,28 @@ function PointBubble({ point }: { point: MissionMapPoint }) {
           {facts.length ? ` · ${facts.join(" · ")}` : ""}
         </p>
       </div>
-      {routes ? (
-        <ul className="flex flex-col gap-1" aria-label="Ouvrir l'itinéraire avec">
-          {directionLinks(point).map((link) => (
-            <li key={link.label}>
-              <a
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(buttonVariants({ variant: "secondary" }), "h-11 w-full px-4")}
-              >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="flex gap-2">
-          <Link href={pointHref(point)} className={cn(buttonVariants({ variant: "outline" }), "h-11 flex-1 px-4")}>
-            Voir
-          </Link>
-          <Button variant="default" className="h-11 flex-1 px-4" onPress={() => setRoutes(true)}>
-            <Navigation aria-hidden="true" />Y aller
-          </Button>
-        </div>
-      )}
+      <div className="flex gap-2">
+        <Link href={pointHref(point)} className={cn(buttonVariants({ variant: "outline" }), "h-11 flex-1 px-4")}>
+          Voir
+        </Link>
+        <a href={directionHref(point)} className={cn(buttonVariants({ variant: "default" }), "h-11 flex-1 gap-2 px-4")}>
+          <Navigation aria-hidden="true" className="size-4" />Y aller
+        </a>
+      </div>
     </div>
   );
 }
 
-/** Applications de plan proposées : Google Maps et Waze partout, Plans sur iPhone et iPad, le choix du téléphone sur Android. */
-function directionLinks(point: MissionMapPoint) {
+/**
+ * Lien d'itinéraire unique, ouvert par l'application de navigation de l'appareil (aucune marque imposée) :
+ * lien `geo:` (Android : le téléphone propose les applications installées, ou ouvre celle choisie par défaut) ;
+ * iPhone, iPad et Mac n'ont pas ce choix : `maps:` ouvre l'application de plan du système.
+ */
+function directionHref(point: MissionMapPoint) {
   const at = `${point.latitude},${point.longitude}`;
   const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
-  const links = [
-    { label: "Google Maps", href: `https://www.google.com/maps/dir/?api=1&destination=${at}` },
-    { label: "Waze", href: `https://waze.com/ul?ll=${at}&navigate=yes` },
-  ];
-  if (/iPhone|iPad|iPod|Macintosh/.test(agent)) links.push({ label: "Plans", href: `https://maps.apple.com/?daddr=${at}` });
-  if (/Android/.test(agent)) links.push({ label: "Autre application", href: `geo:${at}?q=${at}` });
-  return links;
+  if (/iPhone|iPad|iPod|Macintosh/.test(agent)) return `maps://?daddr=${at}`;
+  return `geo:0,0?q=${at}(${encodeURIComponent(point.equipment)})`;
 }
 
 const ZONE_CHOICES: { value: MapZone; label: string }[] = [

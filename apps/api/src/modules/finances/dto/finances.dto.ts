@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, Matches } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 
 export class FinanceQueryDto {
   @ApiPropertyOptional({
@@ -119,7 +120,28 @@ export class FinanceBreakdownDto {
   @ApiProperty() other_cents!: number;
 }
 
-/** Une ligne du tableau temporel. */
+export class FinanceHistoryQueryDto {
+  @ApiPropertyOptional({
+    example: '2026-07',
+    description:
+      'Mois exclu : la page commence au mois précédent (curseur `next_before` de la page précédente) ; par défaut, mois en cours inclus',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, {
+    message: 'before doit être au format AAAA-MM',
+  })
+  before?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 24, default: 6 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  limit?: number;
+}
+
+/** Une ligne de l'historique par mois. */
 export class FinanceMonthDto {
   @ApiProperty({ example: '2026-12' }) month!: string;
   @ApiProperty({ description: 'Total TTC' }) total_cents!: number;
@@ -161,12 +183,6 @@ export class FinanceSummaryDto {
   previous_net_total_cents!: number | null;
   @ApiProperty({ type: FinanceBreakdownDto }) breakdown!: FinanceBreakdownDto;
   @ApiProperty({
-    type: [FinanceMonthDto],
-    description:
-      'Le mois choisi et les 11 précédents, du plus ancien au plus récent',
-  })
-  history!: FinanceMonthDto[];
-  @ApiProperty({
     type: [FinanceGroupDto],
     description: 'Restaurateur : par établissement, du plus cher au moins cher',
   })
@@ -181,4 +197,20 @@ export class FinanceSummaryDto {
     description: 'Opérations du mois, de la plus récente à la plus ancienne',
   })
   operations!: FinanceOperationDto[];
+}
+
+export class FinanceHistoryDto {
+  @ApiProperty({
+    type: [FinanceMonthDto],
+    description:
+      'Mois, du plus récent au plus ancien (jamais avant le premier mois d’activité)',
+  })
+  items!: FinanceMonthDto[];
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Curseur de la page suivante (paramètre `before`) ; null : premier mois d’activité atteint',
+  })
+  next_before!: string | null;
 }

@@ -7,6 +7,7 @@ import {
   type OrganizationAccess,
 } from '../organizations/organization-access.service.js';
 import type {
+  FinanceHistoryDto,
   FinanceGroupDto,
   FinanceOperationDto,
   FinanceSummaryDto,
@@ -19,8 +20,8 @@ import {
 
 /** Garde-fou : un mois d'activité tient largement dans cette limite. */
 const MAX_ROWS = 10_000;
-/** Tableau temporel : le mois choisi et les 11 précédents. */
-const HISTORY_MONTHS = 12;
+/** Historique : mois par page, par défaut. */
+const HISTORY_PAGE = 6;
 
 const REQUEST_SELECT = {
   id: true,
@@ -58,15 +59,7 @@ export class FinancesService {
     month: string | undefined,
     now = new Date(),
   ): Promise<FinanceSummaryDto> {
-    const establishments = await this.access.accessibleEstablishmentIds(
-      access,
-      userId,
-    );
-    const scope: Prisma.ServiceRequestWhereInput = {
-      organizationId: access.organization.id,
-      deletedAt: null,
-      ...(establishments ? { establishmentId: { in: establishments } } : {}),
-    };
+    const scope = await this.customerScope(access, userId);
     return this.summary('customer', month ?? currentParisMonth(now), scope, {});
   }
 
@@ -85,33 +78,63 @@ export class FinancesService {
     );
   }
 
+  async historyForCustomer(
+    access: OrganizationAccess,
+    userId: string,
+    query: { before?: string; limit?: number },
+    now = new Date(),
+  ): Promise<FinanceHistoryDto> {
+    const scope = await this.customerScope(access, userId);
+    return this.history('customer', query, now, scope, {});
+  }
+
+  async historyForTechnician(
+    userId: string,
+    query: { before?: string; limit?: number },
+    now = new Date(),
+  ): Promise<FinanceHistoryDto> {
+    return this.history(
+      'technician',
+      query,
+      now,
+      {},
+      {
+        technicianUserId: userId,
+      },
+    );
+  }
+
+  private async customerScope(
+    access: OrganizationAccess,
+    userId: string,
+  ): Promise<Prisma.ServiceRequestWhereInput> {
+    const establishments = await this.access.accessibleEstablishmentIds(
+      access,
+      userId,
+    );
+    return {
+      organizationId: access.organization.id,
+      deletedAt: null,
+      ...(establishments ? { establishmentId: { in: establishments } } : {}),
+    };
+  }
+
   private async summary(
     side: Side,
     month: string,
     scope: Prisma.ServiceRequestWhereInput,
     technician: { technicianUserId?: string },
   ): Promise<FinanceSummaryDto> {
-    const months = [month];
-    while (months.length < HISTORY_MONTHS)
-      months.unshift(previousMonth(months[0]));
+    const before = previousMonth(month);
     const all = await this.operations(
       side,
-      monthRange(months[0]).from,
+      monthRange(before).from,
       monthRange(month).to,
       scope,
       technician,
     );
-    const byMonth = new Map<string, FinanceOperationDto[]>(
-      months.map((m) => [m, []]),
-    );
-    for (const o of all)
-      byMonth.get(currentParisMonth(new Date(o.occurred_at)))?.push(o);
-    const operations = byMonth.get(month) ?? [];
-    const previous = byMonth.get(months[months.length - 2]) ?? [];
-    const sum = (
-      rows: FinanceOperationDto[],
-      pick: (o: FinanceOperationDto) => number | null,
-    ) => rows.reduce((total, o) => total + (pick(o) ?? 0), 0);
+    const operations = all.filter((o) => inMonth(o, month));
+    const previous = all.filter((o) => inMonth(o, before));
     const repairs = operations.filter((o) => o.kind === 'REPAIR');
     const net = side === 'technician';
     return {
@@ -137,23 +160,6 @@ export class FinancesService {
         labor_cents: sum(repairs, (o) => o.labor_cents),
         other_cents: sum(repairs, (o) => o.other_cents),
       },
-      history: months.map((m) => {
-        const rows = byMonth.get(m) ?? [];
-        return {
-          month: m,
-          total_cents: sum(rows, (o) => o.amount_cents),
-          net_total_cents: net ? sum(rows, (o) => o.net_cents) : null,
-          travel_cents: sum(
-            rows.filter((o) => o.kind === 'TRAVEL'),
-            (o) => o.amount_cents,
-          ),
-          repair_cents: sum(
-            rows.filter((o) => o.kind === 'REPAIR'),
-            (o) => o.amount_cents,
-          ),
-          count: rows.length,
-        };
-      }),
       by_establishment: net
         ? []
         : group(
@@ -170,6 +176,91 @@ export class FinancesService {
           ),
       operations,
     };
+  }
+
+  /**
+   * Historique par mois, du plus récent au plus ancien, page par page (`before` exclu, `limit` mois).
+   * Ne descend jamais avant le premier mois d'activité : pas de pages de mois vides avant le début.
+   */
+  private async history(
+    side: Side,
+    query: { before?: string; limit?: number },
+    now: Date,
+    scope: Prisma.ServiceRequestWhereInput,
+    technician: { technicianUserId?: string },
+  ): Promise<FinanceHistoryDto> {
+    const first = await this.firstMonth(side, scope, technician);
+    const start = query.before
+      ? previousMonth(query.before)
+      : currentParisMonth(now);
+    if (!first || start < first) return { items: [], next_before: null };
+    const months = pageMonths(start, first, query.limit ?? HISTORY_PAGE);
+    const oldest = months[months.length - 1];
+    const all = await this.operations(
+      side,
+      monthRange(oldest).from,
+      monthRange(start).to,
+      scope,
+      technician,
+    );
+    const net = side === 'technician';
+    const items = months.map((m) => {
+      const rows = all.filter((o) => inMonth(o, m));
+      return {
+        month: m,
+        total_cents: sum(rows, (o) => o.amount_cents),
+        net_total_cents: net ? sum(rows, (o) => o.net_cents) : null,
+        travel_cents: sum(
+          rows.filter((o) => o.kind === 'TRAVEL'),
+          (o) => o.amount_cents,
+        ),
+        repair_cents: sum(
+          rows.filter((o) => o.kind === 'REPAIR'),
+          (o) => o.amount_cents,
+        ),
+        count: rows.length,
+      };
+    });
+    return { items, next_before: oldest > first ? oldest : null };
+  }
+
+  /** Premier mois d'activité (arrivée validée ou devis accepté), heure de Paris ; null sans aucune activité. */
+  private async firstMonth(
+    side: Side,
+    scope: Prisma.ServiceRequestWhereInput,
+    technician: { technicianUserId?: string },
+  ): Promise<string | null> {
+    const customer = side === 'customer';
+    const [travel, repair] = await Promise.all([
+      this.prisma.client.assignment.findFirst({
+        where: {
+          ...technician,
+          arrivalConfirmedAt: { not: null },
+          ...(customer ? { serviceRequest: scope } : {}),
+        },
+        orderBy: { arrivalConfirmedAt: 'asc' },
+        select: { arrivalConfirmedAt: true },
+      }),
+      this.prisma.client.quoteStatusHistory.findFirst({
+        where: {
+          toStatus: { in: ['ACCEPTED', 'SCHEDULED'] },
+          quote: {
+            ...technician,
+            status: { in: ['ACCEPTED', 'SCHEDULED'] },
+            ...(customer ? { serviceRequest: scope } : {}),
+          },
+        },
+        orderBy: { occurredAt: 'asc' },
+        select: { occurredAt: true },
+      }),
+    ]);
+    const dates = [travel?.arrivalConfirmedAt, repair?.occurredAt].filter(
+      (d): d is Date => d instanceof Date,
+    );
+    if (!dates.length) return null;
+    return currentParisMonth(
+      new Date(Math.min(...dates.map((d) => d.getTime()))),
+    );
   }
 
   private async operations(
@@ -306,6 +397,30 @@ export class FinancesService {
     return new Map(rows.map((row) => [row.id, row]));
   }
 }
+
+/** Mois d'une page d'historique : de `start` en remontant, `limit` au plus, jamais avant `first`. */
+export function pageMonths(
+  start: string,
+  first: string,
+  limit: number,
+): string[] {
+  if (start < first) return [];
+  const months = [start];
+  while (months.length < limit) {
+    const previous = previousMonth(months[months.length - 1]);
+    if (previous < first) break;
+    months.push(previous);
+  }
+  return months;
+}
+
+const sum = (
+  rows: FinanceOperationDto[],
+  pick: (o: FinanceOperationDto) => number | null,
+) => rows.reduce((total, o) => total + (pick(o) ?? 0), 0);
+
+const inMonth = (o: FinanceOperationDto, month: string) =>
+  currentParisMonth(new Date(o.occurred_at)) === month;
 
 function line(
   request: RequestRow,

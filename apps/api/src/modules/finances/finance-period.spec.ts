@@ -5,6 +5,7 @@ import {
   monthRange,
   previousMonth,
 } from './finance-period.js';
+import { pageMonths } from './finances.service.js';
 
 describe('mois comptable (heure de Paris)', () => {
   it('bornes en hiver et en été', () => {
@@ -27,5 +28,21 @@ describe('mois comptable (heure de Paris)', () => {
     expect(isFinanceMonth('2026-12')).toBe(true);
     expect(isFinanceMonth('2026-13')).toBe(false);
     expect(() => monthRange('2026-1')).toThrow();
+  });
+});
+
+describe('page d’historique', () => {
+  it('remonte de `limit` mois sans dépasser le premier mois d’activité', () => {
+    expect(pageMonths('2026-12', '2026-01', 3)).toEqual([
+      '2026-12',
+      '2026-11',
+      '2026-10',
+    ]);
+    expect(pageMonths('2026-02', '2025-12', 6)).toEqual([
+      '2026-02',
+      '2026-01',
+      '2025-12',
+    ]);
+    expect(pageMonths('2025-11', '2025-12', 6)).toEqual([]);
   });
 });
