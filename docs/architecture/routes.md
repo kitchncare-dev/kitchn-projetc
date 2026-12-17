@@ -261,6 +261,8 @@ Règles de mise à jour :
 | F17 | POST | `/v1/service-requests/{id}/payments` | Créer un paiement (déplacement ou devis, `Idempotency-Key`) | payment.create | TODO | TODO |
 | F17 | GET | `/v1/payments` | Lister les paiements (filtres) | payment.read | TODO | TODO |
 | F17 | GET | `/v1/payments/{id}` | Détail et statut d'un paiement | payment.read | TODO | TODO |
+| F17 | GET | `/v1/organizations/{id}/finances` | Dépenses du mois (`?month=AAAA-MM`, heure de Paris) : déplacements dus et devis acceptés, par établissement, par équipement et par nature (camembert), 12 derniers mois, « à prélever » | request.read | fait | `test/interventions.e2e-spec.ts` |
+| F17 | GET | `/v1/me/finances` | Recettes du mois du technicien : payé par le client et perçu (déplacement moins la commission) | authentifié | fait | `test/interventions.e2e-spec.ts` |
 | F17 | GET | `/v1/service-requests/{id}/financial-history` | Historique financier de la commande | payment.read | TODO | TODO |
 | F17 | POST | `/v1/webhooks/payments` | Événements du prestataire de paiement (signature vérifiée, idempotent) | webhook | TODO | TODO |
 | F17 | POST | `/v1/admin/payments/{id}/refunds` | Rembourser (total ou partiel, motif, audité) | admin:payment.refund | TODO | TODO |

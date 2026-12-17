@@ -114,6 +114,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     let tech: Technician;
     let rival: Technician;
     let establishmentId: string;
+    let clientOrgId: string;
     let libraryId: string;
     let typeId: string;
 
@@ -410,10 +411,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .send({ type: 'CUSTOMER', legal_name: 'Brasserie de Vincennes' })
         .expect(201);
+      clientOrgId = (organization.body as { id: string }).id;
       const establishment = await http()
-        .post(
-          `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,
-        )
+        .post(`/v1/organizations/${clientOrgId}/establishments`)
         .set(client.auth)
         .send({
           name: 'Bistrot du Château',
@@ -836,6 +836,144 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(201);
     });
 
+    it('finances : déplacement dû et devis accepté, côté restaurateur et côté technicien', async () => {
+      type Op = {
+        kind: string;
+        status: string;
+        assignment_id: string;
+        amount_cents: number;
+        subtotal_cents: number | null;
+        vat_cents: number | null;
+        net_cents: number | null;
+        establishment_id: string | null;
+        equipment_id: string | null;
+      };
+      type Summary = {
+        month: string;
+        total_cents: number;
+        travel_cents: number;
+        repair_cents: number;
+        repair_subtotal_cents: number;
+        repair_vat_cents: number;
+        net_total_cents: number | null;
+        previous_total_cents: number;
+        breakdown: Record<string, number>;
+        history: { month: string; total_cents: number; count: number }[];
+        by_establishment: { id: string; total_cents: number }[];
+        by_equipment: { id: string; total_cents: number }[];
+        operations: Op[];
+      };
+      const quote = (
+        await http()
+          .get(`/v1/assignments/${immediate.assignmentId}/quote`)
+          .set(tech.auth)
+          .expect(200)
+      ).body as Quote;
+      const mine = (ops: Op[]) =>
+        ops.filter((o) => o.assignment_id === immediate.assignmentId);
+      const sum = (ops: Op[], key: 'amount_cents' | 'net_cents') =>
+        ops.reduce((t, o) => t + (o[key] ?? 0), 0);
+
+      const customer = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/finances`)
+          .set(client.auth)
+          .expect(200)
+      ).body as Summary;
+      const ops = mine(customer.operations);
+      expect(ops.map((o) => o.kind).sort()).toEqual(['REPAIR', 'TRAVEL']);
+      const repair = ops.find((o) => o.kind === 'REPAIR')!;
+      const travel = ops.find((o) => o.kind === 'TRAVEL')!;
+      expect(repair).toMatchObject({
+        status: 'TO_COLLECT',
+        amount_cents: quote.version.total_cents,
+        subtotal_cents: quote.version.subtotal_cents,
+        vat_cents: quote.version.vat_cents,
+        net_cents: null,
+        establishment_id: establishmentId,
+        equipment_id: immediate.equipmentId,
+      });
+      expect(travel.amount_cents).toBe(quote.version.travel_fee_cents);
+      // Totaux et regroupements cohérents avec les lignes
+      expect(customer.total_cents).toBe(
+        sum(customer.operations, 'amount_cents'),
+      );
+      expect(customer.travel_cents + customer.repair_cents).toBe(
+        customer.total_cents,
+      );
+      expect(customer.repair_subtotal_cents + customer.repair_vat_cents).toBe(
+        customer.repair_cents,
+      );
+      expect(customer.net_total_cents).toBeNull();
+      // Camembert : la répartition retombe sur le total ; tableau temporel : 12 mois, le dernier est le mois choisi
+      expect(Object.values(customer.breakdown).reduce((t, v) => t + v, 0)).toBe(
+        customer.total_cents,
+      );
+      expect(customer.history).toHaveLength(12);
+      expect(customer.history[11]).toMatchObject({
+        month: customer.month,
+        total_cents: customer.total_cents,
+        count: customer.operations.length,
+      });
+      expect(customer.history[10].total_cents).toBe(
+        customer.previous_total_cents,
+      );
+      expect(
+        customer.by_equipment.find((g) => g.id === immediate.equipmentId)
+          ?.total_cents,
+      ).toBe(quote.version.total_cents + quote.version.travel_fee_cents);
+      expect(
+        customer.by_establishment.reduce((t, g) => t + g.total_cents, 0),
+      ).toBe(customer.total_cents);
+
+      // Technicien : payé par le client et perçu (commission sur le déplacement seulement)
+      const technician = (
+        await http().get('/v1/me/finances').set(tech.auth).expect(200)
+      ).body as Summary;
+      const techOps = mine(technician.operations);
+      expect(techOps).toHaveLength(2);
+      expect(techOps.find((o) => o.kind === 'REPAIR')?.net_cents).toBe(
+        quote.version.total_cents,
+      );
+      expect(
+        techOps.every(
+          (o) => o.establishment_id === null && o.equipment_id === null,
+        ),
+      ).toBe(true);
+      expect(technician.net_total_cents).toBe(
+        sum(technician.operations, 'net_cents'),
+      );
+      expect(technician.by_equipment).toEqual([]);
+
+      // Cloisonnement : rien pour un autre technicien, ni l'organisation d'un autre
+      const other = (
+        await http().get('/v1/me/finances').set(rival.auth).expect(200)
+      ).body as Summary;
+      expect(mine(other.operations)).toEqual([]);
+      await http()
+        .get(`/v1/organizations/${clientOrgId}/finances`)
+        .set(rival.auth)
+        .expect((res) => expect([403, 404]).toContain(res.status));
+      // Mois passé : vide ; format refusé (422, convention de validation)
+      const past = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/finances`)
+          .query({ month: '2020-01' })
+          .set(client.auth)
+          .expect(200)
+      ).body as Summary;
+      expect(past).toMatchObject({
+        month: '2020-01',
+        total_cents: 0,
+        operations: [],
+      });
+      await http()
+        .get('/v1/me/finances')
+        .query({ month: '2026-13' })
+        .set(tech.auth)
+        .expect(422);
+    });
+
     it('intervention planifiée : code du restaurateur, erreurs comptées, blocage, nouveau code', async () => {
       const ids = await quoted('Four planifié');
       await http()
@@ -1135,13 +1273,17 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         const before = await count();
         for (const id of ids) expect(before.get(id)).toBeGreaterThan(0);
 
-        expect(await assignmentsService.purgeEndedPositions()).toBeGreaterThanOrEqual(
-          before.get(ancienne.assignmentId) ?? 0,
-        );
+        expect(
+          await assignmentsService.purgeEndedPositions(),
+        ).toBeGreaterThanOrEqual(before.get(ancienne.assignmentId) ?? 0);
         const after = await count();
         expect(after.get(ancienne.assignmentId)).toBeUndefined();
-        expect(after.get(recente.assignmentId)).toBe(before.get(recente.assignmentId));
-        expect(after.get(enCours.assignmentId)).toBe(before.get(enCours.assignmentId));
+        expect(after.get(recente.assignmentId)).toBe(
+          before.get(recente.assignmentId),
+        );
+        expect(after.get(enCours.assignmentId)).toBe(
+          before.get(enCours.assignmentId),
+        );
 
         // L'API n'efface rien directement : pas de droit DELETE pour app_runtime
         const { rows } = await owner.query<{ allowed: boolean }>(
