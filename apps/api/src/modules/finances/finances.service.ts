@@ -18,7 +18,9 @@ import {
 } from './finance-period.js';
 
 /** Garde-fou : un mois d'activité tient largement dans cette limite. */
-const MAX_ROWS = 2_000;
+const MAX_ROWS = 10_000;
+/** Tableau temporel : le mois choisi et les 11 précédents. */
+const HISTORY_MONTHS = 12;
 
 const REQUEST_SELECT = {
   id: true,
@@ -89,10 +91,23 @@ export class FinancesService {
     scope: Prisma.ServiceRequestWhereInput,
     technician: { technicianUserId?: string },
   ): Promise<FinanceSummaryDto> {
-    const [operations, previous] = await Promise.all([
-      this.operations(side, month, scope, technician),
-      this.operations(side, previousMonth(month), scope, technician),
-    ]);
+    const months = [month];
+    while (months.length < HISTORY_MONTHS)
+      months.unshift(previousMonth(months[0]));
+    const all = await this.operations(
+      side,
+      monthRange(months[0]).from,
+      monthRange(month).to,
+      scope,
+      technician,
+    );
+    const byMonth = new Map<string, FinanceOperationDto[]>(
+      months.map((m) => [m, []]),
+    );
+    for (const o of all)
+      byMonth.get(currentParisMonth(new Date(o.occurred_at)))?.push(o);
+    const operations = byMonth.get(month) ?? [];
+    const previous = byMonth.get(months[months.length - 2]) ?? [];
     const sum = (
       rows: FinanceOperationDto[],
       pick: (o: FinanceOperationDto) => number | null,
@@ -113,6 +128,32 @@ export class FinancesService {
       net_total_cents: net ? sum(operations, (o) => o.net_cents) : null,
       previous_total_cents: sum(previous, (o) => o.amount_cents),
       previous_net_total_cents: net ? sum(previous, (o) => o.net_cents) : null,
+      breakdown: {
+        travel_cents: sum(
+          operations.filter((o) => o.kind === 'TRAVEL'),
+          (o) => (net ? o.net_cents : o.amount_cents),
+        ),
+        parts_cents: sum(repairs, (o) => o.parts_cents),
+        labor_cents: sum(repairs, (o) => o.labor_cents),
+        other_cents: sum(repairs, (o) => o.other_cents),
+      },
+      history: months.map((m) => {
+        const rows = byMonth.get(m) ?? [];
+        return {
+          month: m,
+          total_cents: sum(rows, (o) => o.amount_cents),
+          net_total_cents: net ? sum(rows, (o) => o.net_cents) : null,
+          travel_cents: sum(
+            rows.filter((o) => o.kind === 'TRAVEL'),
+            (o) => o.amount_cents,
+          ),
+          repair_cents: sum(
+            rows.filter((o) => o.kind === 'REPAIR'),
+            (o) => o.amount_cents,
+          ),
+          count: rows.length,
+        };
+      }),
       by_establishment: net
         ? []
         : group(
@@ -133,11 +174,11 @@ export class FinancesService {
 
   private async operations(
     side: Side,
-    month: string,
+    from: Date,
+    to: Date,
     scope: Prisma.ServiceRequestWhereInput,
     technician: { technicianUserId?: string },
   ): Promise<FinanceOperationDto[]> {
-    const { from, to } = monthRange(month);
     const [travels, accepted] = await Promise.all([
       this.prisma.client.assignment.findMany({
         where: {
@@ -176,6 +217,7 @@ export class FinancesService {
               versions: {
                 select: {
                   number: true,
+                  lines: { select: { kind: true, totalCents: true } },
                   subtotalCents: true,
                   vatCents: true,
                   totalCents: true,
@@ -206,6 +248,7 @@ export class FinancesService {
           assignmentId: a.id,
           amount: request.travelFeeCents ?? 0,
           subtotal: null,
+          natures: null,
           vat: null,
           net: a.technicianFeeCents ?? request.travelFeeCents ?? 0,
         }),
@@ -229,6 +272,7 @@ export class FinancesService {
           assignmentId: h.quote.assignmentId,
           amount: version.totalCents,
           subtotal: version.subtotalCents,
+          natures: natures(version.lines, version.totalCents),
           vat: version.vatCents,
           net: version.totalCents,
         }),
@@ -273,6 +317,7 @@ function line(
     assignmentId: string;
     amount: number;
     subtotal: number | null;
+    natures: Natures | null;
     vat: number | null;
     net: number;
   },
@@ -298,6 +343,9 @@ function line(
     equipment_name: equipment.display_name ?? 'Équipement',
     amount_cents: op.amount,
     subtotal_cents: op.subtotal,
+    parts_cents: op.natures?.PART ?? null,
+    labor_cents: op.natures?.LABOR ?? null,
+    other_cents: op.natures?.OTHER ?? null,
     vat_cents: op.vat,
     net_cents: customer ? null : op.net,
   };
@@ -330,4 +378,32 @@ function group(
   return [...groups.values()].sort(
     (a, b) => b.total_cents - a.total_cents || a.name.localeCompare(b.name),
   );
+}
+
+type Natures = Record<'PART' | 'LABOR' | 'OTHER', number>;
+
+/**
+ * Répartition TTC d'un devis par nature de ligne : le total TTC est réparti au prorata des montants HT des lignes,
+ * la dernière ligne recevant le reste, pour que la somme retombe exactement sur le total du devis.
+ */
+export function natures(
+  lines: { kind: 'PART' | 'LABOR' | 'OTHER'; totalCents: number }[],
+  totalCents: number,
+): Natures {
+  const result: Natures = { PART: 0, LABOR: 0, OTHER: 0 };
+  const subtotal = lines.reduce((t, l) => t + l.totalCents, 0);
+  if (!lines.length || subtotal <= 0) {
+    result.OTHER = totalCents;
+    return result;
+  }
+  let given = 0;
+  lines.forEach((line, index) => {
+    const share =
+      index === lines.length - 1
+        ? totalCents - given
+        : Math.round((totalCents * line.totalCents) / subtotal);
+    given += share;
+    result[line.kind] += share;
+  });
+  return result;
 }

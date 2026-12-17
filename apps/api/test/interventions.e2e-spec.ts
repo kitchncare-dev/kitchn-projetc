@@ -856,6 +856,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         repair_subtotal_cents: number;
         repair_vat_cents: number;
         net_total_cents: number | null;
+        previous_total_cents: number;
+        breakdown: Record<string, number>;
+        history: { month: string; total_cents: number; count: number }[];
         by_establishment: { id: string; total_cents: number }[];
         by_equipment: { id: string; total_cents: number }[];
         operations: Op[];
@@ -902,6 +905,19 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         customer.repair_cents,
       );
       expect(customer.net_total_cents).toBeNull();
+      // Camembert : la répartition retombe sur le total ; tableau temporel : 12 mois, le dernier est le mois choisi
+      expect(Object.values(customer.breakdown).reduce((t, v) => t + v, 0)).toBe(
+        customer.total_cents,
+      );
+      expect(customer.history).toHaveLength(12);
+      expect(customer.history[11]).toMatchObject({
+        month: customer.month,
+        total_cents: customer.total_cents,
+        count: customer.operations.length,
+      });
+      expect(customer.history[10].total_cents).toBe(
+        customer.previous_total_cents,
+      );
       expect(
         customer.by_equipment.find((g) => g.id === immediate.equipmentId)
           ?.total_cents,

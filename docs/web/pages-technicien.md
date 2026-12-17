@@ -175,4 +175,4 @@ Géolocalisation refusée ou indisponible : message invitant à l'autoriser ou �
 Prévu : messagerie (F22), agenda (F21), liste des interventions terminées (faite le 2026-12-10, onglet « Historique » de T12).
 
 ### T20 `/technicien/finances` : finances (F17)
-- **Statut** : faite (2026-12-17), avant le paiement. Recettes du mois : bascule « Perçu » (déplacement moins la commission, devis en entier) / « Payé par le client » ; détail HT et TVA des réparations ; écart avec le mois précédent ; opérations (vers T13) ; export CSV avec la colonne « Perçu ». Accès depuis le profil. Lisible hors ligne pour les mois déjà ouverts.
+- **Statut** : faite (2026-12-17), avant le paiement. Recettes du mois : bascule « Perçu » (déplacement moins la commission, devis en entier) / « Payé par le client » ; détail HT et TVA des réparations ; écart avec le mois précédent ; camembert de la répartition par nature ; tableau des 12 derniers mois ; opérations (vers T13) ; export CSV avec la colonne « Perçu ». Accès depuis le profil. Lisible hors ligne pour les mois déjà ouverts.

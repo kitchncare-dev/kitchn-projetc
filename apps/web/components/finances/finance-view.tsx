@@ -8,6 +8,8 @@ import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
+
+import { BreakdownPie, HistoryTable } from "./finance-charts";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
@@ -104,6 +106,10 @@ export function FinanceView({
         <>
           <Totals data={data} net={net} technician={technician} />
 
+          <Panel id="evolution" title="12 derniers mois">
+            <HistoryTable history={data.history} net={net} selected={data.month} onSelect={setMonth} />
+          </Panel>
+
           {data.operations.length === 0 ? (
             <div className="flex flex-col items-start gap-3">
               <p className="text-muted-foreground">
@@ -119,6 +125,9 @@ export function FinanceView({
             </div>
           ) : (
             <>
+              <Panel id="repartition" title="Répartition">
+                <BreakdownPie breakdown={data.breakdown} />
+              </Panel>
               {technician ? null : (
                 <>
                   <Groups id="par-etablissement" title="Par établissement" groups={data.by_establishment} />

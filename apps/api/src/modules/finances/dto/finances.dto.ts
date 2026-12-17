@@ -76,6 +76,24 @@ export class FinanceOperationDto {
   @ApiProperty({
     nullable: true,
     type: Number,
+    description: 'Devis : part TTC des pièces (au prorata du HT)',
+  })
+  parts_cents!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Devis : part TTC de la main-d’œuvre',
+  })
+  labor_cents!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Devis : part TTC des autres lignes',
+  })
+  other_cents!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
     description:
       'Technicien : ce qu’il perçoit (déplacement moins la commission) ; null pour le restaurateur',
   })
@@ -90,6 +108,29 @@ export class FinanceGroupDto {
   })
   detail!: string;
   @ApiProperty() total_cents!: number;
+  @ApiProperty() count!: number;
+}
+
+/** Répartition du mois par nature (camembert). Technicien : le déplacement est sa part perçue. */
+export class FinanceBreakdownDto {
+  @ApiProperty() travel_cents!: number;
+  @ApiProperty() parts_cents!: number;
+  @ApiProperty() labor_cents!: number;
+  @ApiProperty() other_cents!: number;
+}
+
+/** Une ligne du tableau temporel. */
+export class FinanceMonthDto {
+  @ApiProperty({ example: '2026-12' }) month!: string;
+  @ApiProperty({ description: 'Total TTC' }) total_cents!: number;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Technicien : total perçu',
+  })
+  net_total_cents!: number | null;
+  @ApiProperty() travel_cents!: number;
+  @ApiProperty() repair_cents!: number;
   @ApiProperty() count!: number;
 }
 
@@ -118,6 +159,13 @@ export class FinanceSummaryDto {
     description: 'Technicien : total perçu le mois précédent',
   })
   previous_net_total_cents!: number | null;
+  @ApiProperty({ type: FinanceBreakdownDto }) breakdown!: FinanceBreakdownDto;
+  @ApiProperty({
+    type: [FinanceMonthDto],
+    description:
+      'Le mois choisi et les 11 précédents, du plus ancien au plus récent',
+  })
+  history!: FinanceMonthDto[];
   @ApiProperty({
     type: [FinanceGroupDto],
     description: 'Restaurateur : par établissement, du plus cher au moins cher',

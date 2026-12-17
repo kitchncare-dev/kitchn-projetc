@@ -18,10 +18,24 @@ export type FinanceOperation = {
   amount_cents: number;
   subtotal_cents: number | null;
   vat_cents: number | null;
+  parts_cents: number | null;
+  labor_cents: number | null;
+  other_cents: number | null;
   net_cents: number | null;
 };
 
 export type FinanceGroup = { id: string; name: string; detail: string; total_cents: number; count: number };
+
+export type FinanceBreakdown = { travel_cents: number; parts_cents: number; labor_cents: number; other_cents: number };
+
+export type FinanceMonth = {
+  month: string;
+  total_cents: number;
+  net_total_cents: number | null;
+  travel_cents: number;
+  repair_cents: number;
+  count: number;
+};
 
 export type FinanceSummary = {
   month: string;
@@ -34,6 +48,8 @@ export type FinanceSummary = {
   net_total_cents: number | null;
   previous_total_cents: number;
   previous_net_total_cents: number | null;
+  breakdown: FinanceBreakdown;
+  history: FinanceMonth[];
   by_establishment: FinanceGroup[];
   by_equipment: FinanceGroup[];
   operations: FinanceOperation[];
@@ -91,6 +107,9 @@ export function financeCsv(side: FinanceSide, data: FinanceSummary): string {
     "Montant TTC",
     "Montant HT",
     "TVA",
+    "Pièces TTC",
+    "Main-d'œuvre TTC",
+    "Autres TTC",
     ...(side === "technician" ? ["Perçu"] : []),
     "Statut",
   ];
@@ -103,6 +122,9 @@ export function financeCsv(side: FinanceSide, data: FinanceSummary): string {
     csvAmount(o.amount_cents),
     csvAmount(o.subtotal_cents),
     csvAmount(o.vat_cents),
+    csvAmount(o.parts_cents),
+    csvAmount(o.labor_cents),
+    csvAmount(o.other_cents),
     ...(side === "technician" ? [csvAmount(o.net_cents)] : []),
     "À prélever",
   ]);
