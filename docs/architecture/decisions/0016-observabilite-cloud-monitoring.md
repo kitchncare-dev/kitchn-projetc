@@ -85,3 +85,9 @@ Points à trancher par le propriétaire avant ce temps, car ils touchent aux rè
 - Coût : métriques natives gratuites ; uptime checks, métriques de journaux et conditions d'alerte dans les quotas gratuits ou pour quelques euros par mois à ce volume (à vérifier sur la page de tarification de Cloud Monitoring avant application).
 - Limite connue : l'API écrit des journaux texte (logger NestJS par défaut), la gravité est déduite du flux (`stderr` = erreur). Des journaux JSON structurés (gravité, identifiant de requête) amélioreraient les alertes : chantier séparé.
 - Deuxième temps prévu : **métriques métier** (taille et âge de la file BullMQ, délais de traitement des tâches, délais de diffusion, devis expirés) en métriques personnalisées (OpenTelemetry ou Managed Service for Prometheus), dans un nouvel ADR.
+
+## Mise à jour du 2026-12-17 : fréquence des tests et production
+
+- Les tests de disponibilité sont de vraies requêtes : en dev, ils empêchaient Cloud Run de redescendre à 0 instance. Fréquence, régions et tests retenus sont désormais des variables du module (`uptime_period`, `uptime_regions`, `uptime_checks`).
+- Dev : `/dbup` et `/api/health` seulement, depuis 3 régions, toutes les 5 minutes (environ 1 700 requêtes par jour au lieu de 26 000). Une panne est vue en 5 à 10 minutes.
+- Prod : module branché dans `infra/envs/prod/main.tf`. Tant qu'elle sert seulement à éprouver les mesures et les scénarios, réglage au plus économique : `/dbup` et `/api/health`, 3 régions, toutes les 15 minutes. Alertes par e-mail. Telegram attend une décision sur le pont (le pont actuel vit dans le projet dev).

@@ -25,6 +25,25 @@ module "app" {
   max_instances = 3
 }
 
+# Observabilité (ADR 0016). Pour l'instant, la prod sert à éprouver les mesures et les scénarios
+# d'alerte : réglage au plus économique (2 tests x 3 régions toutes les 15 min, environ 600 requêtes/jour).
+# Repasser à uptime_period = "60s" et uptime_regions = [] (toutes) quand la prod aura du trafic réel.
+# Alertes par e-mail seulement : le pont Telegram vit dans le projet dev.
+module "observability" {
+  source              = "../../modules/observability"
+  project_id          = "kitchn-prod-515310"
+  env_name            = "prod"
+  api_url             = module.app.api_url
+  web_url             = module.app.web_url
+  db_instance_name    = module.app.db_instance_name
+  redis_instance_name = module.app.redis_instance_name
+  alert_email         = "contact.kitchncare@gmail.com"
+
+  uptime_period  = "900s"
+  uptime_regions = ["EUROPE", "USA_VIRGINIA", "USA_OREGON"]
+  uptime_checks  = ["db", "web"]
+}
+
 module "github_deploy" {
   source           = "../../modules/github-deploy"
   project_id       = "kitchn-prod-515310"
@@ -51,4 +70,7 @@ output "web_url" {
 }
 output "files_bucket" {
   value = module.app.files_bucket
+}
+output "monitoring_dashboard" {
+  value = module.observability.dashboard_id
 }
