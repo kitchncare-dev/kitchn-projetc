@@ -6,7 +6,10 @@ import {
   OrganizationAccessService,
   type OrganizationAccess,
 } from '../organizations/organization-access.service.js';
+import { financeCsv } from './finance-csv.js';
 import type {
+  FinanceGroupsDto,
+  FinanceOperationsPageDto,
   FinanceHistoryDto,
   FinanceGroupDto,
   FinanceOperationDto,
@@ -22,6 +25,10 @@ import {
 const MAX_ROWS = 10_000;
 /** Historique : mois par page, par défaut. */
 const HISTORY_PAGE = 6;
+/** Opérations par page, par défaut. */
+const OPERATIONS_PAGE = 20;
+/** Regroupements : les plus gros, le reste additionné dans « autres ». */
+const TOP_GROUPS = 5;
 
 const REQUEST_SELECT = {
   id: true,
@@ -38,6 +45,12 @@ type RequestRow = Prisma.ServiceRequestGetPayload<{
 }>;
 
 type Side = 'customer' | 'technician';
+
+export type FinanceWho = {
+  side: Side;
+  scope: Prisma.ServiceRequestWhereInput;
+  technician: { technicianUserId?: string };
+};
 
 /**
  * Finances (F17, avant paiement) : montants engagés, calculés depuis l'existant, lecture seule sous RLS.
@@ -76,6 +89,57 @@ export class FinancesService {
         technicianUserId: userId,
       },
     );
+  }
+
+  /** Opérations d'un mois, page par page (la liste complète ne part jamais avec le résumé). */
+  async operationsPage(
+    who: FinanceWho,
+    query: { month?: string; limit?: number; offset?: number },
+    now = new Date(),
+  ): Promise<FinanceOperationsPageDto> {
+    const rows = await this.monthOperations(
+      who,
+      query.month ?? currentParisMonth(now),
+    );
+    const offset = query.offset ?? 0;
+    const limit = query.limit ?? OPERATIONS_PAGE;
+    return { items: rows.slice(offset, offset + limit), total: rows.length };
+  }
+
+  /** Export CSV d'un mois, produit seulement quand la personne le demande. */
+  async exportCsv(
+    who: FinanceWho,
+    month: string | undefined,
+    now = new Date(),
+  ): Promise<{ month: string; csv: string }> {
+    const target = month ?? currentParisMonth(now);
+    const rows = await this.monthOperations(who, target);
+    return { month: target, csv: financeCsv(who.side, rows) };
+  }
+
+  /** Qui lit : restaurateur (périmètre de ses établissements) ou technicien (ses affectations). */
+  async customer(
+    access: OrganizationAccess,
+    userId: string,
+  ): Promise<FinanceWho> {
+    return {
+      side: 'customer',
+      scope: await this.customerScope(access, userId),
+      technician: {},
+    };
+  }
+
+  technicianOf(userId: string): FinanceWho {
+    return {
+      side: 'technician',
+      scope: {},
+      technician: { technicianUserId: userId },
+    };
+  }
+
+  private async monthOperations(who: FinanceWho, month: string) {
+    const { from, to } = monthRange(month);
+    return this.operations(who.side, from, to, who.scope, who.technician);
   }
 
   async historyForCustomer(
@@ -149,6 +213,12 @@ export class FinancesService {
       repair_subtotal_cents: sum(repairs, (o) => o.subtotal_cents),
       repair_vat_cents: sum(repairs, (o) => o.vat_cents),
       net_total_cents: net ? sum(operations, (o) => o.net_cents) : null,
+      net_travel_cents: net
+        ? sum(
+            operations.filter((o) => o.kind === 'TRAVEL'),
+            (o) => o.net_cents,
+          )
+        : null,
       previous_total_cents: sum(previous, (o) => o.amount_cents),
       previous_net_total_cents: net ? sum(previous, (o) => o.net_cents) : null,
       breakdown: {
@@ -160,21 +230,25 @@ export class FinancesService {
         labor_cents: sum(repairs, (o) => o.labor_cents),
         other_cents: sum(repairs, (o) => o.other_cents),
       },
+      operations_count: operations.length,
       by_establishment: net
-        ? []
-        : group(
-            operations,
-            (o) => o.establishment_id,
-            (o) => [o.establishment_name, o.city],
+        ? null
+        : top(
+            group(
+              operations,
+              (o) => o.establishment_id,
+              (o) => [o.establishment_name, o.city],
+            ),
           ),
       by_equipment: net
-        ? []
-        : group(
-            operations,
-            (o) => o.equipment_id,
-            (o) => [o.equipment_name, o.establishment_name],
+        ? null
+        : top(
+            group(
+              operations,
+              (o) => o.equipment_id,
+              (o) => [o.equipment_name, o.establishment_name],
+            ),
           ),
-      operations,
     };
   }
 
@@ -493,6 +567,19 @@ function group(
   return [...groups.values()].sort(
     (a, b) => b.total_cents - a.total_cents || a.name.localeCompare(b.name),
   );
+}
+
+export function top(groups: FinanceGroupDto[]): FinanceGroupsDto {
+  const rest = groups.slice(TOP_GROUPS);
+  return {
+    items: groups.slice(0, TOP_GROUPS),
+    others: rest.length
+      ? {
+          count: rest.length,
+          total_cents: rest.reduce((t, g) => t + g.total_cents, 0),
+        }
+      : null,
+  };
 }
 
 type Natures = Record<'PART' | 'LABOR' | 'OTHER', number>;

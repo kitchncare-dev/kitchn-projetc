@@ -156,6 +156,25 @@ export class FinanceMonthDto {
   @ApiProperty() count!: number;
 }
 
+export class FinanceOthersDto {
+  @ApiProperty() count!: number;
+  @ApiProperty() total_cents!: number;
+}
+
+export class FinanceGroupsDto {
+  @ApiProperty({
+    type: [FinanceGroupDto],
+    description: 'Du plus cher au moins cher',
+  })
+  items!: FinanceGroupDto[];
+  @ApiProperty({
+    type: FinanceOthersDto,
+    nullable: true,
+    description: 'Au-delà des 5 premiers, additionnés',
+  })
+  others!: FinanceOthersDto | null;
+}
+
 export class FinanceSummaryDto {
   @ApiProperty({ example: '2026-12' }) month!: string;
   @ApiProperty({ example: 'EUR' }) currency!: string;
@@ -173,6 +192,12 @@ export class FinanceSummaryDto {
     description: 'Technicien : total perçu ; null pour le restaurateur',
   })
   net_total_cents!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Technicien : déplacements perçus ; null pour le restaurateur',
+  })
+  net_travel_cents!: number | null;
   @ApiProperty({ description: 'Total TTC du mois précédent' })
   previous_total_cents!: number;
   @ApiProperty({
@@ -183,20 +208,50 @@ export class FinanceSummaryDto {
   previous_net_total_cents!: number | null;
   @ApiProperty({ type: FinanceBreakdownDto }) breakdown!: FinanceBreakdownDto;
   @ApiProperty({
-    type: [FinanceGroupDto],
-    description: 'Restaurateur : par établissement, du plus cher au moins cher',
+    description:
+      'Nombre d’opérations du mois (la liste : route /finances/operations)',
   })
-  by_establishment!: FinanceGroupDto[];
+  operations_count!: number;
   @ApiProperty({
-    type: [FinanceGroupDto],
-    description: 'Restaurateur : par équipement, du plus cher au moins cher',
+    type: FinanceGroupsDto,
+    nullable: true,
+    description:
+      'Restaurateur : 5 établissements les plus chers, le reste additionné ; null pour le technicien',
   })
-  by_equipment!: FinanceGroupDto[];
+  by_establishment!: FinanceGroupsDto | null;
+  @ApiProperty({
+    type: FinanceGroupsDto,
+    nullable: true,
+    description:
+      'Restaurateur : 5 équipements les plus chers, le reste additionné ; null pour le technicien',
+  })
+  by_equipment!: FinanceGroupsDto | null;
+}
+
+export class FinanceOperationsQueryDto extends FinanceQueryDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({ minimum: 0, default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+}
+
+export class FinanceOperationsPageDto {
   @ApiProperty({
     type: [FinanceOperationDto],
-    description: 'Opérations du mois, de la plus récente à la plus ancienne',
+    description: 'De la plus récente à la plus ancienne',
   })
-  operations!: FinanceOperationDto[];
+  items!: FinanceOperationDto[];
+  @ApiProperty() total!: number;
 }
 
 export class FinanceHistoryDto {

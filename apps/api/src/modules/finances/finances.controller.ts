@@ -1,8 +1,9 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, StreamableFile } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
@@ -15,6 +16,8 @@ import {
 import {
   FinanceHistoryDto,
   FinanceHistoryQueryDto,
+  FinanceOperationsPageDto,
+  FinanceOperationsQueryDto,
   FinanceQueryDto,
   FinanceSummaryDto,
 } from './dto/finances.dto.js';
@@ -82,4 +85,76 @@ export class FinancesController {
   ): Promise<FinanceHistoryDto> {
     return this.finances.historyForTechnician(auth.userId, query);
   }
+
+  @Get('organizations/:id/finances/operations')
+  @RequireOrganizationPermission(REQUEST_READ)
+  @ApiOperation({
+    summary:
+      'Opérations du mois du restaurateur, page par page (limit, offset)',
+  })
+  @ApiOkResponse({ type: FinanceOperationsPageDto })
+  async customerOperations(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Query() query: FinanceOperationsQueryDto,
+  ): Promise<FinanceOperationsPageDto> {
+    return this.finances.operationsPage(
+      await this.finances.customer(access, auth.userId),
+      query,
+    );
+  }
+
+  @Get('me/finances/operations')
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary: 'Opérations du mois du technicien, page par page (limit, offset)',
+  })
+  @ApiOkResponse({ type: FinanceOperationsPageDto })
+  technicianOperations(
+    @CurrentAuth() auth: AuthContext,
+    @Query() query: FinanceOperationsQueryDto,
+  ): Promise<FinanceOperationsPageDto> {
+    return this.finances.operationsPage(
+      this.finances.technicianOf(auth.userId),
+      query,
+    );
+  }
+
+  @Get('organizations/:id/finances/export')
+  @RequireOrganizationPermission(REQUEST_READ)
+  @ApiOperation({ summary: 'Export CSV des dépenses du mois' })
+  @ApiProduces('text/csv')
+  async customerExport(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Query() query: FinanceQueryDto,
+  ): Promise<StreamableFile> {
+    const result = await this.finances.exportCsv(
+      await this.finances.customer(access, auth.userId),
+      query.month,
+    );
+    return csvFile(`depenses-${result.month}.csv`, result.csv);
+  }
+
+  @Get('me/finances/export')
+  @AuthenticatedOnly()
+  @ApiOperation({ summary: 'Export CSV des recettes du mois du technicien' })
+  @ApiProduces('text/csv')
+  async technicianExport(
+    @CurrentAuth() auth: AuthContext,
+    @Query() query: FinanceQueryDto,
+  ): Promise<StreamableFile> {
+    const result = await this.finances.exportCsv(
+      this.finances.technicianOf(auth.userId),
+      query.month,
+    );
+    return csvFile(`recettes-${result.month}.csv`, result.csv);
+  }
+}
+
+function csvFile(name: string, csv: string): StreamableFile {
+  return new StreamableFile(Buffer.from(csv, 'utf8'), {
+    type: 'text/csv; charset=utf-8',
+    disposition: `attachment; filename="${name}"`,
+  });
 }

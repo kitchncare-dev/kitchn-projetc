@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -11,18 +11,17 @@ import { Panel } from "@/components/ui/panel";
 
 import { BreakdownPie } from "./finance-charts";
 import { FinanceHistory } from "./finance-history";
+import { FinanceOperations } from "./finance-operations";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
   FINANCE_BFF_PATH,
-  KIND_LABEL,
   currentMonth,
-  financeCsv,
   financeKey,
+  financeStaleTime,
   monthLabel,
   shiftMonth,
-  type FinanceGroup,
-  type FinanceOperation,
+  type FinanceGroups,
   type FinancePage,
   type FinanceSide,
 } from "@/lib/finances/types";
@@ -32,6 +31,9 @@ import { cn } from "@/lib/utils";
 // Finances (F17, avant paiement) : dépenses du restaurateur ou recettes du technicien, mois par mois.
 // Montants engagés (déplacement dû, devis accepté), tous « à prélever » tant que le paiement n'existe pas.
 // En cache (ADR 0013) : chaque mois déjà ouvert reste lisible hors ligne.
+// Allègement des requêtes : le résumé ne porte que des agrégats (totaux, répartition, 5 premiers groupes) ;
+// les opérations et l'historique ne sont lus qu'à l'ouverture de leur onglet, page par page ; l'export est
+// produit par l'API au clic ; un mois terminé n'est pas relu avant une heure.
 
 type View = "paid" | "net";
 type Tab = "summary" | "operations" | "history";
@@ -41,11 +43,6 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "operations", label: "Opérations" },
   { value: "history", label: "Historique" },
 ];
-
-/** Opérations affichées d'abord ; la suite à la demande. */
-const FIRST_OPERATIONS = 10;
-
-const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 
 export function FinanceView({
   side,
@@ -62,7 +59,6 @@ export function FinanceView({
   const [month, setMonth] = useState(thisMonth);
   const [view, setView] = useState<View>("net");
   const [tab, setTab] = useState<Tab>("summary");
-  const [shown, setShown] = useState(FIRST_OPERATIONS);
   const isInitial = initial !== null && month === initial.month;
 
   const query = useQuery({
@@ -70,6 +66,7 @@ export function FinanceView({
     queryFn: ({ signal }) => bffGet<FinancePage>(`${FINANCE_BFF_PATH[side]}?month=${month}`, signal),
     initialData: isInitial ? initial : undefined,
     initialDataUpdatedAt: isInitial ? initial.fetchedAt : undefined,
+    staleTime: financeStaleTime(month),
   });
   const updatedAt = query.dataUpdatedAt;
   useEffect(() => {
@@ -80,22 +77,9 @@ export function FinanceView({
   const data = query.data;
   const technician = side === "technician";
   const net = technician && view === "net";
-  const amount = (o: FinanceOperation) => (net ? (o.net_cents ?? o.amount_cents) : o.amount_cents);
-
-  function exportCsv() {
-    if (!data) return;
-    const blob = new Blob([financeCsv(side, data)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${technician ? "recettes" : "depenses"}-${data.month}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
 
   function openMonth(next: string) {
     setMonth(next);
-    setShown(FIRST_OPERATIONS);
     setTab("summary");
   }
 
@@ -116,27 +100,28 @@ export function FinanceView({
     )
   ) : null;
 
-  const empty = data && data.operations.length === 0 ? (
-    <div className="flex flex-col items-start gap-3">
-      <p className="text-muted-foreground">
-        {technician ? "Aucune recette en " : "Aucune dépense en "}
-        {monthLabel(data.month)}.
-      </p>
-      <Link
-        href={technician ? "/technicien/propositions" : "/demandes/nouvelle"}
-        className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}
-      >
-        {technician ? "Voir les propositions" : "Nouvelle demande"}
-      </Link>
-    </div>
-  ) : null;
+  const empty =
+    data && data.operations_count === 0 ? (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-muted-foreground">
+          {technician ? "Aucune recette en " : "Aucune dépense en "}
+          {monthLabel(data.month)}.
+        </p>
+        <Link
+          href={technician ? "/technicien/propositions" : "/demandes/nouvelle"}
+          className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}
+        >
+          {technician ? "Voir les propositions" : "Nouvelle demande"}
+        </Link>
+      </div>
+    ) : null;
 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
         <Tabs value={tab} onChange={setTab} />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {tab === "history" ? null : <MonthSwitch month={month} max={thisMonth} onChange={openMonthKeepTab} />}
+          {tab === "history" ? null : <MonthSwitch month={month} max={thisMonth} onChange={setMonth} />}
           {technician ? <ViewSwitch value={view} onChange={setView} /> : null}
         </div>
       </div>
@@ -154,78 +139,35 @@ export function FinanceView({
                 <Panel id="repartition" title="Répartition">
                   <BreakdownPie breakdown={data.breakdown} />
                 </Panel>
-                {technician ? null : (
-                  <>
-                    <Groups id="par-etablissement" title="Par établissement" groups={data.by_establishment} />
-                    <Groups id="par-equipement" title="Par équipement" groups={data.by_equipment} />
-                  </>
-                )}
+                {data.by_establishment ? (
+                  <Groups id="par-etablissement" title="Par établissement" groups={data.by_establishment} />
+                ) : null}
+                {data.by_equipment ? (
+                  <Groups id="par-equipement" title="Par équipement" groups={data.by_equipment} />
+                ) : null}
               </>
             )}
           </>
         ) : (
-          empty ?? (
-            <Panel
-              id="operations"
-              title={`${data.operations.length} opération${data.operations.length > 1 ? "s" : ""}`}
-              action={
-                <Button variant="outline" className="h-11 gap-2 px-4" onPress={exportCsv}>
-                  <Download aria-hidden="true" className="size-4" />
-                  Exporter
-                </Button>
-              }
-            >
-              <ul className="divide-y divide-border">
-                {data.operations.slice(0, shown).map((o) => (
-                  <li key={o.id}>
-                    <Link
-                      href={technician ? `/technicien/affectations/${o.assignment_id}` : `/demandes/${o.service_request_id}`}
-                      className="flex min-h-16 items-center justify-between gap-3 rounded-md px-2 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">{o.equipment_name}</span>
-                        <span className="block truncate text-sm text-muted-foreground">
-                          {[dayFormat.format(new Date(o.occurred_at)), KIND_LABEL[o.kind], o.establishment_name]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block font-medium tabular-nums">{formatCents(amount(o))}</span>
-                        <span className="block text-sm text-muted-foreground">À prélever</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {data.operations.length > shown ? (
-                <Button
-                  variant="outline"
-                  className="h-11 w-full px-4 sm:w-fit"
-                  onPress={() => setShown((n) => n + FIRST_OPERATIONS)}
-                >
-                  Afficher plus ({data.operations.length - shown})
-                </Button>
-              ) : null}
-            </Panel>
-          )
+          (empty ?? (
+            <FinanceOperations
+              side={side}
+              ownerId={ownerId}
+              month={data.month}
+              count={data.operations_count}
+              net={net}
+            />
+          ))
         )}
       </div>
     </div>
   );
-
-  function openMonthKeepTab(next: string) {
-    setMonth(next);
-    setShown(FIRST_OPERATIONS);
-  }
 }
 
 function Totals({ data, net, technician }: { data: FinancePage; net: boolean; technician: boolean }) {
   const total = net ? (data.net_total_cents ?? data.total_cents) : data.total_cents;
   const previous = net ? (data.previous_net_total_cents ?? data.previous_total_cents) : data.previous_total_cents;
-  const travel = net
-    ? data.operations.filter((o) => o.kind === "TRAVEL").reduce((t, o) => t + (o.net_cents ?? 0), 0)
-    : data.travel_cents;
+  const travel = net ? (data.net_travel_cents ?? data.travel_cents) : data.travel_cents;
   const change = previous > 0 ? Math.round(((total - previous) / previous) * 100) : null;
   const previousLabel = monthLabel(shiftMonth(data.month, -1)).split(" ")[0];
   return (
@@ -260,11 +202,12 @@ function Amount({ label, cents }: { label: string; cents: number }) {
   );
 }
 
-function Groups({ id, title, groups }: { id: string; title: string; groups: FinanceGroup[] }) {
+function Groups({ id, title, groups }: { id: string; title: string; groups: FinanceGroups }) {
+  const others = groups.others;
   return (
     <Panel id={id} title={title}>
       <ul className="divide-y divide-border">
-        {groups.map((g) => (
+        {groups.items.map((g) => (
           <li key={g.id} className="flex min-h-14 items-center justify-between gap-3 px-2 py-3">
             <span className="min-w-0">
               <span className="block truncate font-medium">{g.name}</span>
@@ -275,6 +218,12 @@ function Groups({ id, title, groups }: { id: string; title: string; groups: Fina
             <span className="shrink-0 font-medium tabular-nums">{formatCents(g.total_cents)}</span>
           </li>
         ))}
+        {others ? (
+          <li className="flex min-h-14 items-center justify-between gap-3 px-2 py-3 text-muted-foreground">
+            <span>Autres ({others.count})</span>
+            <span className="shrink-0 font-medium tabular-nums">{formatCents(others.total_cents)}</span>
+          </li>
+        ) : null}
       </ul>
     </Panel>
   );
@@ -286,7 +235,12 @@ function MonthSwitch({ month, max, onChange }: { month: string; max: string; onC
     "inline-flex size-11 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
   return (
     <div className="flex items-center gap-2">
-      <button type="button" className={iconButton} aria-label="Mois précédent" onClick={() => onChange(shiftMonth(month, -1))}>
+      <button
+        type="button"
+        className={iconButton}
+        aria-label="Mois précédent"
+        onClick={() => onChange(shiftMonth(month, -1))}
+      >
         <ChevronLeft aria-hidden="true" className="size-5" />
       </button>
       <p aria-live="polite" className="min-w-36 text-center font-heading text-lg font-semibold first-letter:uppercase">

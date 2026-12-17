@@ -455,3 +455,17 @@
 .kitchn-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
   border-left-color: var(--popover);
 }
+
+/* Carte du technicien : halo de la position (« vous êtes ici »), qui respire lentement ; immobile si le mouvement
+   est réduit. */
+@keyframes map-puck-breathe {
+  0%, 100% { transform: scale(0.55); opacity: 0.9; }
+  50% { transform: scale(1); opacity: 0.35; }
+}
+.map-puck-halo {
+  animation: map-puck-breathe 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-puck-halo { animation: none; transform: scale(0.8); opacity: 0.5; }
+}
+

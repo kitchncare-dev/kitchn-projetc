@@ -36,34 +36,48 @@ const LOCALE: Record<string, string> = {
 
 const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-// Tracés des icônes lucide « House » et « Navigation » (même famille que le reste de l'interface)
-const HOUSE = [
-  "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8",
-  "M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
-];
-const ARROW = ["M3 11 22 2 13 21 11 13 3 11z"];
+// Repères du technicien, sur le modèle des applications de carte (2026-12-18) :
+// - position : point clair cerclé de sombre, halo qui respire (« vous êtes ici »), sans flèche faute de cap connu ;
+// - point de départ : petite épingle carrée claire, maison pleine, tige qui touche le lieu exact.
+// Couleurs du thème sombre de la carte (classe dark du conteneur) ; aucune couleur écrite en dur.
+const HOUSE_FILLED =
+  "M11.3 3.2a1 1 0 0 1 1.4 0l7 6.6c.2.2.3.5.3.7V20a1 1 0 0 1-1 1h-4.5v-5.5a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1V21H5a1 1 0 0 1-1-1v-9.5c0-.3.1-.5.3-.7z";
 
-/** Repère du technicien : pastille claire portant une icône (maison ou flèche). */
-function badge(paths: string[], name: string) {
+function positionPuck() {
   const element = document.createElement("span");
-  element.className = "flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-md";
+  element.className = "relative flex size-11 items-center justify-center";
   element.setAttribute("role", "img");
-  element.setAttribute("aria-label", name);
+  element.setAttribute("aria-label", "Votre position");
+  const halo = document.createElement("span");
+  halo.setAttribute("aria-hidden", "true");
+  halo.className = "map-puck-halo absolute inset-0 rounded-full bg-foreground/20";
+  const dot = document.createElement("span");
+  dot.setAttribute("aria-hidden", "true");
+  dot.className = "relative block size-4 rounded-full bg-foreground shadow-md ring-[3px] ring-background";
+  element.append(halo, dot);
+  return element;
+}
+
+function homePin() {
+  const element = document.createElement("span");
+  element.className = "flex flex-col items-center drop-shadow-md";
+  element.setAttribute("role", "img");
+  element.setAttribute("aria-label", "Votre point de départ");
+  const head = document.createElement("span");
+  head.setAttribute("aria-hidden", "true");
+  head.className = "flex size-7 items-center justify-center rounded-md bg-foreground text-background";
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("class", "size-5");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  svg.setAttribute("aria-hidden", "true");
-  for (const d of paths) {
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-  }
-  element.append(svg);
+  svg.setAttribute("class", "size-4");
+  svg.setAttribute("fill", "currentColor");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", HOUSE_FILLED);
+  svg.append(path);
+  head.append(svg);
+  const stem = document.createElement("span");
+  stem.setAttribute("aria-hidden", "true");
+  stem.className = "block h-2 w-0.5 bg-foreground";
+  element.append(head, stem);
   return element;
 }
 
@@ -79,6 +93,7 @@ function markerClass(point: MissionMapPoint, selected: boolean) {
     "block",
     point.kind === "OFFER" ? "rounded-full" : "rounded-xs",
     point.in_zone === false ? "bg-muted-foreground" : "bg-primary",
+    "shadow-md transition-[width,height] duration-150",
     selected ? "size-5 ring-2 ring-foreground ring-offset-2 ring-offset-background" : "size-4 ring-2 ring-background",
   );
 }
@@ -194,13 +209,13 @@ export function MissionMapCanvas({
     const home = data.start;
     if (home)
       people.current.push(
-        new maplibre.Marker({ element: badge(HOUSE, "Votre point de départ") })
+        new maplibre.Marker({ element: homePin(), anchor: "bottom" })
           .setLngLat([home.longitude, home.latitude])
           .addTo(instance),
       );
     if (center.source === "POSITION" && !samePlace(center, home))
       people.current.push(
-        new maplibre.Marker({ element: badge(ARROW, "Votre position") })
+        new maplibre.Marker({ element: positionPuck() })
           .setLngLat([center.longitude, center.latitude])
           .addTo(instance),
       );

@@ -16,6 +16,17 @@ export function bffError(status: number, detail: string, code: string) {
 
 export const sessionLost = () => bffError(401, "Session expirée", "session_lost");
 
+/** Données en JSON ; un fichier déjà produit par l'API (export CSV) est relayé tel quel, sans être lu en mémoire. */
+function relay(data: unknown): Response {
+  if (!(data instanceof Response)) return Response.json(data, { headers: NO_STORE });
+  const headers = new Headers(NO_STORE);
+  for (const name of ["content-type", "content-disposition"]) {
+    const value = data.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(data.body, { status: 200, headers });
+}
+
 export type CustomerOrganization = NonNullable<ReturnType<typeof customerOrganization>>;
 
 /**
@@ -38,7 +49,7 @@ export async function bffRead<T>(
       return bffError(403, "Votre rôle ne donne pas accès à ces données.", "forbidden");
     const data = await read(session, organization);
     if (data === null) return sessionLost();
-    return Response.json(data, { headers: NO_STORE });
+    return relay(data);
   } catch (cause) {
     if (cause instanceof ApiUnavailableError)
       return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");
@@ -58,7 +69,7 @@ export async function bffSessionRead<T>(read: (session: SessionContext) => Promi
     if (!session) return sessionLost();
     const data = await read(session);
     if (data === null) return sessionLost();
-    return Response.json(data, { headers: NO_STORE });
+    return relay(data);
   } catch (cause) {
     if (cause instanceof ApiUnavailableError)
       return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");

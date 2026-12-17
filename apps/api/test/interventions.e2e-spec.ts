@@ -856,12 +856,18 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         repair_subtotal_cents: number;
         repair_vat_cents: number;
         net_total_cents: number | null;
+        net_travel_cents: number | null;
         previous_total_cents: number;
         breakdown: Record<string, number>;
-        by_establishment: { id: string; total_cents: number }[];
-        by_equipment: { id: string; total_cents: number }[];
-        operations: Op[];
+        operations_count: number;
+        by_establishment: Groups | null;
+        by_equipment: Groups | null;
       };
+      type Groups = {
+        items: { id: string; total_cents: number }[];
+        others: { count: number; total_cents: number } | null;
+      };
+      type Page = { items: Op[]; total: number };
       const quote = (
         await http()
           .get(`/v1/assignments/${immediate.assignmentId}/quote`)
@@ -879,7 +885,16 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .set(client.auth)
           .expect(200)
       ).body as Summary;
-      const ops = mine(customer.operations);
+      const customerPage = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/finances/operations`)
+          .query({ limit: 100 })
+          .set(client.auth)
+          .expect(200)
+      ).body as Page;
+      expect(customerPage.total).toBe(customer.operations_count);
+      expect(customerPage.items).toHaveLength(customer.operations_count);
+      const ops = mine(customerPage.items);
       expect(ops.map((o) => o.kind).sort()).toEqual(['REPAIR', 'TRAVEL']);
       const repair = ops.find((o) => o.kind === 'REPAIR')!;
       const travel = ops.find((o) => o.kind === 'TRAVEL')!;
@@ -895,7 +910,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(travel.amount_cents).toBe(quote.version.travel_fee_cents);
       // Totaux et regroupements cohérents avec les lignes
       expect(customer.total_cents).toBe(
-        sum(customer.operations, 'amount_cents'),
+        sum(customerPage.items, 'amount_cents'),
       );
       expect(customer.travel_cents + customer.repair_cents).toBe(
         customer.total_cents,
@@ -921,7 +936,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(history.items[0]).toMatchObject({
         month: customer.month,
         total_cents: customer.total_cents,
-        count: customer.operations.length,
+        count: customer.operations_count,
       });
       expect(history.items).toHaveLength(1);
       expect(history.next_before).toBeNull();
@@ -938,19 +953,54 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .query({ limit: 0 })
         .set(tech.auth)
         .expect(422);
-      expect(
-        customer.by_equipment.find((g) => g.id === immediate.equipmentId)
-          ?.total_cents,
-      ).toBe(quote.version.total_cents + quote.version.travel_fee_cents);
-      expect(
-        customer.by_establishment.reduce((t, g) => t + g.total_cents, 0),
-      ).toBe(customer.total_cents);
+      // Pagination : une page d'une ligne, puis la suivante
+      const first = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/finances/operations`)
+          .query({ limit: 1, offset: 0 })
+          .set(client.auth)
+          .expect(200)
+      ).body as Page;
+      const second = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/finances/operations`)
+          .query({ limit: 1, offset: 1 })
+          .set(client.auth)
+          .expect(200)
+      ).body as Page;
+      expect(first.items).toHaveLength(1);
+      expect(first.total).toBe(customer.operations_count);
+      expect(second.items[0]).toEqual(customerPage.items[1]);
+      // Regroupements : 5 premiers + « Autres », le tout retombe sur le total
+      const groupTotal = (g: Groups) =>
+        g.items.reduce((t, x) => t + x.total_cents, 0) +
+        (g.others?.total_cents ?? 0);
+      expect(customer.by_equipment!.items.length).toBeLessThanOrEqual(5);
+      expect(groupTotal(customer.by_equipment!)).toBe(customer.total_cents);
+      expect(groupTotal(customer.by_establishment!)).toBe(customer.total_cents);
+      // Export CSV à la demande, généré par l'API
+      const csv = await http()
+        .get(`/v1/organizations/${clientOrgId}/finances/export`)
+        .set(client.auth)
+        .expect(200);
+      expect(csv.headers['content-type']).toContain('text/csv');
+      expect(csv.headers['content-disposition']).toContain(
+        `depenses-${customer.month}.csv`,
+      );
+      expect(csv.text.split('\r\n')[0]).toContain('Montant TTC');
 
       // Technicien : payé par le client et perçu (commission sur le déplacement seulement)
       const technician = (
         await http().get('/v1/me/finances').set(tech.auth).expect(200)
       ).body as Summary;
-      const techOps = mine(technician.operations);
+      const techPage = (
+        await http()
+          .get('/v1/me/finances/operations')
+          .query({ limit: 100 })
+          .set(tech.auth)
+          .expect(200)
+      ).body as Page;
+      const techOps = mine(techPage.items);
       expect(techOps).toHaveLength(2);
       expect(techOps.find((o) => o.kind === 'REPAIR')?.net_cents).toBe(
         quote.version.total_cents,
@@ -960,16 +1010,31 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           (o) => o.establishment_id === null && o.equipment_id === null,
         ),
       ).toBe(true);
-      expect(technician.net_total_cents).toBe(
-        sum(technician.operations, 'net_cents'),
+      expect(technician.net_total_cents).toBe(sum(techPage.items, 'net_cents'));
+      expect(technician.net_travel_cents).toBe(
+        techPage.items
+          .filter((o) => o.kind === 'TRAVEL')
+          .reduce((t, o) => t + (o.net_cents ?? 0), 0),
       );
-      expect(technician.by_equipment).toEqual([]);
+      expect(technician.by_equipment).toBeNull();
+      const techCsv = await http()
+        .get('/v1/me/finances/export')
+        .set(tech.auth)
+        .expect(200);
+      expect(techCsv.text).toContain('Perçu');
 
       // Cloisonnement : rien pour un autre technicien, ni l'organisation d'un autre
-      const other = (
-        await http().get('/v1/me/finances').set(rival.auth).expect(200)
-      ).body as Summary;
-      expect(mine(other.operations)).toEqual([]);
+      const otherPage = (
+        await http()
+          .get('/v1/me/finances/operations')
+          .set(rival.auth)
+          .expect(200)
+      ).body as Page;
+      expect(mine(otherPage.items)).toEqual([]);
+      await http()
+        .get(`/v1/organizations/${clientOrgId}/finances/operations`)
+        .set(rival.auth)
+        .expect((res) => expect([403, 404]).toContain(res.status));
       await http()
         .get(`/v1/organizations/${clientOrgId}/finances`)
         .set(rival.auth)
@@ -985,7 +1050,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(past).toMatchObject({
         month: '2020-01',
         total_cents: 0,
-        operations: [],
+        operations_count: 0,
       });
       await http()
         .get('/v1/me/finances')
