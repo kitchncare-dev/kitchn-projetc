@@ -225,3 +225,7 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 | Changer le rôle (par membre) | `organization.manage_members` | `PATCH /v1/organizations/{org}/members/{userId}` | confirmation |
 | Retirer (par membre) | `organization.manage_members`, pas soi-même | confirmation ; `POST /v1/organizations/{org}/members/{userId}/revoke` | membre retiré |
 | Droits délégués (par membre) | `organization.manage_members` | cases des permissions délégables ; `PUT /v1/organizations/{org}/members/{userId}/permissions` | confirmation |
+
+### R40 `/finances` : finances (F17)
+- **Statut** : faite (2026-12-17), avant le paiement. Montants **engagés** du mois (heure de Paris) : déplacement dû dès l'arrivée validée, devis accepté (immédiat ou créneau choisi), version en vigueur ; chaque ligne est « à prélever ».
+- Mois précédent / suivant ; total TTC et écart avec le mois précédent ; déplacements, réparations TTC, HT et TVA (la TVA du déplacement n'est pas détaillée : règle à préciser) ; par établissement ; par équipement ; liste des opérations (vers R03) ; export CSV (« ; », virgule décimale). Rubrique « Finances » de la navigation. Lisible hors ligne pour les mois déjà ouverts.

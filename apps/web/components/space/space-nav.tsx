@@ -8,6 +8,7 @@ import {
   Inbox,
   LayoutGrid,
   UserRound,
+  Wallet,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const SPACES: Record<"customer" | "technician", { label: string; items: Item[] }
       { href: "/accueil", label: "Accueil", icon: House },
       { href: "/demandes", label: "Demandes", icon: ClipboardList },
       { href: "/equipements", label: "Équipements", icon: LayoutGrid },
+      { href: "/finances", label: "Finances", icon: Wallet },
     ],
   },
   technician: {
@@ -46,6 +48,7 @@ const ALSO: Record<string, string[]> = {
     "/technicien/competences",
     "/technicien/zone",
     "/technicien/disponibilites",
+    "/technicien/finances",
   ],
 };
 

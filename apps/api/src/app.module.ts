@@ -23,6 +23,7 @@ import { QuotesModule } from './modules/quotes/quotes.module.js';
 import { InterventionsModule } from './modules/interventions/interventions.module.js';
 import { MessagesModule } from './modules/messages/messages.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
+import { FinancesModule } from './modules/finances/finances.module.js';
 import { ScheduleModule } from './modules/schedule/schedule.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { RequestsModule } from './modules/requests/requests.module.js';
@@ -53,6 +54,7 @@ import { UsersModule } from './modules/users/users.module.js';
     InterventionsModule,
     MessagesModule,
     ReviewsModule,
+    FinancesModule,
     ScheduleModule,
   ],
 })
