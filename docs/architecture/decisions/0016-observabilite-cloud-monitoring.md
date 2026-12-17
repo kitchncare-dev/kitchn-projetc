@@ -90,4 +90,4 @@ Points à trancher par le propriétaire avant ce temps, car ils touchent aux rè
 
 - Les tests de disponibilité sont de vraies requêtes : en dev, ils empêchaient Cloud Run de redescendre à 0 instance. Fréquence, régions et tests retenus sont désormais des variables du module (`uptime_period`, `uptime_regions`, `uptime_checks`).
 - Dev : `/dbup` et `/api/health` seulement, depuis 3 régions, toutes les 5 minutes (environ 1 700 requêtes par jour au lieu de 26 000). Une panne est vue en 5 à 10 minutes.
-- Prod : module branché dans `infra/envs/prod/main.tf`, tests toutes les minutes depuis toutes les régions (une instance reste déjà allumée), alertes par e-mail. Telegram attend une décision sur le pont (le pont actuel vit dans le projet dev).
+- Prod : module branché dans `infra/envs/prod/main.tf`. Tant qu'elle sert seulement à éprouver les mesures et les scénarios, réglage au plus économique : `/dbup` et `/api/health`, 3 régions, toutes les 15 minutes. Alertes par e-mail. Telegram attend une décision sur le pont (le pont actuel vit dans le projet dev).
