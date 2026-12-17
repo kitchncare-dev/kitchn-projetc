@@ -429,3 +429,29 @@
   width: 44px;
   height: 44px;
 }
+
+/* Bulle d'un point de la carte (MapLibre Popup) : couleurs du thème, conteneur net à 14 px, ombre « flotte » */
+.kitchn-popup .maplibregl-popup-content {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-radius: var(--radius-xl);
+  padding: 1rem;
+  box-shadow: var(--shadow-md, 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1));
+  font: inherit;
+}
+.kitchn-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.kitchn-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.kitchn-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--popover);
+}
+.kitchn-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.kitchn-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.kitchn-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--popover);
+}
+.kitchn-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--popover);
+}
+.kitchn-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--popover);
+}

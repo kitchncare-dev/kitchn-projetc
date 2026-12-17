@@ -706,6 +706,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       longitude: number;
       distance_km: number | null;
       in_zone: boolean | null;
+      technician_fee_cents: number | null;
       city: string;
       equipment: string;
       request_status: string | null;
@@ -719,6 +720,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .expect(200)
       ).body as {
         center: { latitude: number; longitude: number; source: string } | null;
+        start: { latitude: number; source: string } | null;
         zone_center: {
           latitude: number;
           longitude: number;
@@ -744,6 +746,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         request_status: null,
         in_zone: true,
       });
+      expect(point!.technician_fee_cents).toBe(nearOffer.technician_fee_cents);
+      expect(point!.technician_fee_cents).toBeGreaterThan(0);
+      // Point de départ toujours renvoyé, même centré sur la position
+      expect(map.start).toMatchObject({ source: 'SERVICE_AREA', ...sucy });
       // Créteil est à environ 5,3 km de Sucy
       expect(point!.distance_km).toBeGreaterThan(4.5);
       expect(point!.distance_km).toBeLessThan(6);
@@ -767,6 +773,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       // Zone fixée sur le point de départ : le technicien reste à Melun, la zone reste à Sucy
       const anchored = await missionMap(near, { ...melun, zone: 'START' });
       expect(anchored.center).toMatchObject({ source: 'POSITION', ...melun });
+      expect(anchored.start).toMatchObject({ source: 'SERVICE_AREA', ...sucy });
       expect(anchored.zone_center).toMatchObject({
         source: 'SERVICE_AREA',
         ...sucy,
