@@ -69,6 +69,34 @@ variable "telegram_webhook_password" {
   sensitive   = true
 }
 
+# ---------------- Tests de disponibilité ----------------
+
+variable "uptime_period" {
+  description = "Fréquence des tests de disponibilité : 60s, 300s, 600s ou 900s"
+  type        = string
+  default     = "60s"
+  validation {
+    condition     = contains(["60s", "300s", "600s", "900s"], var.uptime_period)
+    error_message = "uptime_period vaut 60s, 300s, 600s ou 900s."
+  }
+}
+
+variable "uptime_regions" {
+  description = "Régions d'où partent les tests (USA, EUROPE, SOUTH_AMERICA, ASIA_PACIFIC, USA_OREGON, USA_IOWA, USA_VIRGINIA). Vide : toutes"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = length(var.uptime_regions) == 0 || length(var.uptime_regions) >= 3
+    error_message = "Indiquer au moins 3 régions, ou aucune (toutes)."
+  }
+}
+
+variable "uptime_checks" {
+  description = "Tests retenus parmi api (/health), db (/dbup, prouve aussi que l'API répond) et web (/api/health)"
+  type        = list(string)
+  default     = ["api", "db", "web"]
+}
+
 # ---------------- Seuils (ajustés par environnement après une ou deux semaines) ----------------
 
 variable "error_ratio_threshold" {

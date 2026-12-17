@@ -15,7 +15,7 @@ locals {
     { section = "Disponibilité" },
     {
       title = "Tests de disponibilité réussis (1 = toutes les régions OK)"
-      queries = ["avg by (check_id) (avg_over_time(monitoring_googleapis_com:uptime_check_check_passed{monitored_resource=\"uptime_url\"}[5m]))"]
+      queries = ["avg by (check_id) (avg_over_time(monitoring_googleapis_com:uptime_check_check_passed{monitored_resource=\"uptime_url\"}[15m]))"]
       unit  = "ratio"
     },
     {

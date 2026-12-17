@@ -25,6 +25,21 @@ module "app" {
   max_instances = 3
 }
 
+# Observabilité (ADR 0016), mêmes règles qu'en dev. Tests toutes les minutes depuis toutes les régions :
+# l'API et le front gardent déjà une instance allumée (min_instances = 1), donc sans surcoût d'instance.
+# Alertes par e-mail seulement : le pont Telegram vit dans le projet dev (activer enable_telegram
+# quand un pont prod, ou l'accès du pont dev, sera décidé).
+module "observability" {
+  source              = "../../modules/observability"
+  project_id          = "kitchn-prod-515310"
+  env_name            = "prod"
+  api_url             = module.app.api_url
+  web_url             = module.app.web_url
+  db_instance_name    = module.app.db_instance_name
+  redis_instance_name = module.app.redis_instance_name
+  alert_email         = "contact.kitchncare@gmail.com"
+}
+
 module "github_deploy" {
   source           = "../../modules/github-deploy"
   project_id       = "kitchn-prod-515310"
@@ -51,4 +66,7 @@ output "web_url" {
 }
 output "files_bucket" {
   value = module.app.files_bucket
+}
+output "monitoring_dashboard" {
+  value = module.observability.dashboard_id
 }

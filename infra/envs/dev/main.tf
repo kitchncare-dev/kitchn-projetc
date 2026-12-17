@@ -63,6 +63,12 @@ module "observability" {
   redis_instance_name = module.app.redis_instance_name
   alert_email         = "contact.kitchncare@gmail.com"
 
+  # Moins de requêtes en dev : 2 tests x 3 régions toutes les 5 min (~1 700/jour au lieu de ~26 000).
+  # /dbup suffit pour l'API (il passe par elle). Une panne est vue en 5 à 10 min.
+  uptime_period  = "300s"
+  uptime_regions = ["EUROPE", "USA_VIRGINIA", "USA_OREGON"]
+  uptime_checks  = ["db", "web"]
+
   enable_telegram           = true
   telegram_webhook_url      = module.telegram_bridge.alert_webhook_url
   telegram_webhook_password = module.telegram_bridge.alert_webhook_password
