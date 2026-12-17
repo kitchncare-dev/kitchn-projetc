@@ -858,7 +858,6 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         net_total_cents: number | null;
         previous_total_cents: number;
         breakdown: Record<string, number>;
-        history: { month: string; total_cents: number; count: number }[];
         by_establishment: { id: string; total_cents: number }[];
         by_equipment: { id: string; total_cents: number }[];
         operations: Op[];
@@ -905,19 +904,40 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         customer.repair_cents,
       );
       expect(customer.net_total_cents).toBeNull();
-      // Camembert : la répartition retombe sur le total ; tableau temporel : 12 mois, le dernier est le mois choisi
+      // Camembert : la répartition retombe sur le total
       expect(Object.values(customer.breakdown).reduce((t, v) => t + v, 0)).toBe(
         customer.total_cents,
       );
-      expect(customer.history).toHaveLength(12);
-      expect(customer.history[11]).toMatchObject({
+      // Historique paginé : commence au mois en cours, s'arrête au premier mois d'activité (ce mois-ci)
+      const history = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/finances/history`)
+          .set(client.auth)
+          .expect(200)
+      ).body as {
+        items: { month: string; total_cents: number; count: number }[];
+        next_before: string | null;
+      };
+      expect(history.items[0]).toMatchObject({
         month: customer.month,
         total_cents: customer.total_cents,
         count: customer.operations.length,
       });
-      expect(customer.history[10].total_cents).toBe(
-        customer.previous_total_cents,
-      );
+      expect(history.items).toHaveLength(1);
+      expect(history.next_before).toBeNull();
+      const before = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/finances/history`)
+          .query({ before: customer.month })
+          .set(client.auth)
+          .expect(200)
+      ).body as { items: unknown[]; next_before: string | null };
+      expect(before).toEqual({ items: [], next_before: null });
+      await http()
+        .get('/v1/me/finances/history')
+        .query({ limit: 0 })
+        .set(tech.auth)
+        .expect(422);
       expect(
         customer.by_equipment.find((g) => g.id === immediate.equipmentId)
           ?.total_cents,

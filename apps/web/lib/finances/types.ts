@@ -49,7 +49,6 @@ export type FinanceSummary = {
   previous_total_cents: number;
   previous_net_total_cents: number | null;
   breakdown: FinanceBreakdown;
-  history: FinanceMonth[];
   by_establishment: FinanceGroup[];
   by_equipment: FinanceGroup[];
   operations: FinanceOperation[];
@@ -61,6 +60,15 @@ export const FINANCE_BFF_PATH: Record<FinanceSide, string> = {
   customer: "/bff/finances",
   technician: "/bff/technicien/finances",
 };
+
+export const FINANCE_HISTORY_BFF_PATH: Record<FinanceSide, string> = {
+  customer: "/bff/finances/historique",
+  technician: "/bff/technicien/finances/historique",
+};
+
+export type FinanceHistoryPage = { items: FinanceMonth[]; next_before: string | null };
+
+export const financeHistoryKey = (side: FinanceSide, ownerId: string) => ["finances-history", side, ownerId] as const;
 
 export const financeKey = (side: FinanceSide, ownerId: string, month: string) =>
   ["finances", side, ownerId, month] as const;
