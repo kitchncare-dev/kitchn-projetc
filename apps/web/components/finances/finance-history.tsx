@@ -44,6 +44,8 @@ export function FinanceHistory({
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_before,
+    // Les totaux par mois changent peu : relus au plus toutes les 5 minutes.
+    staleTime: 5 * 60_000,
   });
 
   if (!query.data) {

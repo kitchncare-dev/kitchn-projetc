@@ -26,7 +26,7 @@ import { dateTimeFormat } from "@/lib/technician/offers";
 import { cn } from "@/lib/utils";
 
 // Carte « Autour de vous » (T10, onglet « En attente ») : fond OpenFreeMap sombre en 2D (ADR 0015), le technicien
-// (maison : point de départ ; flèche : position actuelle), ses propositions en attente (ronds) et ses missions
+// (épingle à maison : point de départ ; point à halo : position actuelle), ses propositions en attente (ronds) et ses missions
 // acceptées (carrés), à leur position exacte. « Agrandir » l'ouvre en plein écran. Choisir un point ouvre une bulle :
 // montant perçu, distance, « Voir » et « Y aller » (lien unique : l'appareil choisit l'application de navigation). Sans légende (2026-12-17).
 // La zone suit la position, ou reste fixée sur le point de départ (choix gardé sur l'appareil) : le technicien qui

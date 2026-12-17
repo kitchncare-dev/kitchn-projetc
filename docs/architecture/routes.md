@@ -261,8 +261,12 @@ Règles de mise à jour :
 | F17 | POST | `/v1/service-requests/{id}/payments` | Créer un paiement (déplacement ou devis, `Idempotency-Key`) | payment.create | TODO | TODO |
 | F17 | GET | `/v1/payments` | Lister les paiements (filtres) | payment.read | TODO | TODO |
 | F17 | GET | `/v1/payments/{id}` | Détail et statut d'un paiement | payment.read | TODO | TODO |
-| F17 | GET | `/v1/organizations/{id}/finances` | Dépenses du mois (`?month=AAAA-MM`, heure de Paris) : déplacements dus et devis acceptés, par établissement, par équipement et par nature (camembert), « à prélever » | request.read | fait | `test/interventions.e2e-spec.ts` |
-| F17 | GET | `/v1/me/finances` | Recettes du mois du technicien : payé par le client et perçu (déplacement moins la commission) | authentifié | fait | `test/interventions.e2e-spec.ts` |
+| F17 | GET | `/v1/organizations/{id}/finances` | Résumé des dépenses du mois (`?month=AAAA-MM`, heure de Paris), agrégats seulement : totaux, répartition par nature (camembert), nombre d'opérations, 5 premiers établissements et équipements plus « Autres » ; plus de liste d'opérations (2026-12-18) | request.read | fait | `test/interventions.e2e-spec.ts` |
+| F17 | GET | `/v1/me/finances` | Résumé des recettes du mois du technicien : payé par le client et perçu (déplacement moins la commission, `net_travel_cents`) ; regroupements `null` | authentifié | fait | `test/interventions.e2e-spec.ts` |
+| F17 | GET | `/v1/organizations/{id}/finances/operations` | Opérations du mois, paginées (`month`, `limit` 1-100 défaut 20, `offset`) : `{items, total}` | request.read | fait | `test/interventions.e2e-spec.ts` |
+| F17 | GET | `/v1/me/finances/operations` | Opérations du technicien, mêmes règles | authentifié | fait | `test/interventions.e2e-spec.ts` |
+| F17 | GET | `/v1/organizations/{id}/finances/export` | Export CSV du mois (`text/csv`, `depenses-AAAA-MM.csv` ; « ; », virgule décimale, BOM) | request.read | fait | `test/interventions.e2e-spec.ts` |
+| F17 | GET | `/v1/me/finances/export` | Export CSV du technicien (`recettes-AAAA-MM.csv`, colonne « Perçu ») | authentifié | fait | `test/interventions.e2e-spec.ts` |
 | F17 | GET | `/v1/organizations/{id}/finances/history` | Dépenses par mois, du plus récent au plus ancien (`before`, `limit` 1-24, 6 par défaut ; curseur `next_before`, jamais avant le premier mois d'activité) | request.read | fait | `test/interventions.e2e-spec.ts` |
 | F17 | GET | `/v1/me/finances/history` | Recettes du technicien par mois, mêmes règles | authentifié | fait | `test/interventions.e2e-spec.ts` |
 | F17 | GET | `/v1/service-requests/{id}/financial-history` | Historique financier de la commande | payment.read | TODO | TODO |

@@ -57,6 +57,7 @@ Format unique :
 ## Pagination et filtres
 Paramètres `limit` (défaut 20, max 100) et `offset`. Réponse : `{"items": [...], "total": <n>}`.
 Filtres en paramètres de requête simples (`?status=SUBMITTED&establishment_id=…`), tri par `sort=created_at` ou `sort=-created_at`.
+Un résumé renvoie des agrégats, jamais la liste qui a servi à les calculer ; une liste qui peut grandir a toujours sa route paginée. Règles d'allègement : `performance-requetes.md`.
 
 ## Idempotence et concurrence
 - **`Idempotency-Key`** (en-tête facultatif) sur les routes déclarées `@Idempotent()` (`src/core/idempotency/`) : créations que le front peut rejouer depuis sa file (demande, pièce jointe, bibliothèque, équipement et lot d'équipements, justificatif d'équipement, entrée d'historique, justificatif du technicien) et décisions sensibles (envoi de la demande, acceptation d'un devis ou d'une proposition). Le paiement (F17) l'aura aussi.
