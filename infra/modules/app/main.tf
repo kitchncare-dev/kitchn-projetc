@@ -40,11 +40,27 @@ resource "google_sql_database_instance" "db" {
   region              = var.region
   database_version    = "POSTGRES_16"
   deletion_protection = var.env_name == "prod"
+  # Garde les sauvegardes de prod si l'instance est supprimée (dev : supprimées avec elle)
+  final_backup_config {
+    enabled        = var.env_name == "prod"
+    retention_days = var.env_name == "prod" ? 30 : null
+  }
 
   settings {
     edition = "ENTERPRISE"
     tier    = var.db_tier
-    backup_configuration { enabled = true }
+    # Sauvegarde quotidienne (7 gardées). En prod : restauration à la minute près sur 7 jours
+    # (journaux de transactions) et 14 sauvegardes gardées. Haute disponibilité (REGIONAL) prévue au
+    # lancement public, avec une machine à cœur dédié (db-f1-micro ne la permet pas).
+    backup_configuration {
+      enabled                        = true
+      point_in_time_recovery_enabled = var.env_name == "prod"
+      transaction_log_retention_days = var.env_name == "prod" ? 7 : null
+      backup_retention_settings {
+        retained_backups = var.env_name == "prod" ? 14 : 7
+        retention_unit   = "COUNT"
+      }
+    }
 
     # Réseau : IP privée dans app-vpc ; IP publique coupée à l'étape 2 (db_public_ip = false).
     # Chiffrement TLS obligatoire pour toute connexion.
