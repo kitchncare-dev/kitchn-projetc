@@ -18,6 +18,8 @@ Un compte crée une organisation (cliente ou technicienne), en devient propriét
 - **Retrait d'un membre** : logique (daté, avec auteur) ; retire aussi ses accès aux établissements. Une nouvelle invitation acceptée le réactive, **sans** lui rendre ses accès aux établissements.
 - **Établissements** : seulement pour une organisation cliente. Avec `establishment.access_all` (propriétaire), on voit tous les établissements ; sinon, seulement ceux attribués par `PUT /v1/establishments/{id}/members` (lus par `GET` sur la même adresse) (membres actifs uniquement, `not_a_member` 422). Celui qui crée un établissement sans `access_all` y a accès automatiquement.
 - **Type de lieu et consignes d'accès (2026-12-10)** : chaque établissement porte un type (`kind` : restaurant, bar ou café, hôtel, cantine scolaire, cantine d'entreprise, restauration en établissement de santé, dark kitchen, traiteur, boulangerie, autre) et des consignes pour trouver le lieu (`access_instructions` : « attendre à l'accueil », « monter au 3e étage »…). Le type est porté par l'**établissement** et non par l'organisation : un groupe peut avoir des lieux de types différents, et le technicien voit le lieu. Choisis à l'inscription (étape 3, type obligatoire dans le formulaire) ou dans la fiche (R21) ; `kind` reste facultatif dans l'API pour les établissements créés avant. Le type est montré au technicien dès la proposition ; les consignes, une fois la demande acceptée.
+- **Adresses vérifiées (2026-12-18, ADR 0017)** : à la saisie, des adresses sont proposées (API Adresse de l'État, `GET /v1/addresses/suggestions`). À la création et à chaque changement d'adresse d'un établissement ou d'une organisation, l'adresse est vérifiée : introuvable, elle est refusée (422 `address_not_found`, rien n'est enregistré) ; service en panne, elle est acceptée sans position.
+- **Photo d'accès (2026-12-18)** : facultative, une image (JPEG, PNG, WebP, HEIC ; 10 Mo) par établissement, pour aider le technicien à trouver le lieu (entrée, accueil, porte de service). Ajoutée, remplacée ou retirée dans la fiche (R21, `establishment.update`). Elle est figée dans la demande à l'envoi, comme les consignes : le technicien affecté la voit (T13) ; la retirer ou la remplacer ne change pas les demandes déjà envoyées.
 - **Archivage** : un établissement archivé est masqué des listes (sauf `include_archived=true`) et n'est plus modifiable (`establishment_archived`, 409).
 - **Listes paginées** : `limit` (défaut 20, max 100) et `offset`, réponse `{ items, total }`.
 - **SIRET** : 14 chiffres, unique (`siret_taken`, 409). `country_code` : 2 lettres majuscules, défaut `FR` (R13 ouverte).
@@ -48,6 +50,10 @@ Tables `organizations`, `organization_memberships`, `organization_invitations`, 
 | POST | `/v1/establishments/{id}/archive` | `establishment.update` + accès | faite |
 | GET | `/v1/establishments/{id}/members` | `organization.manage_members` | faite |
 | PUT | `/v1/establishments/{id}/members` | `organization.manage_members` | faite |
+| PUT | `/v1/establishments/{id}/access-photo` | `establishment.update` + accès | faite (2026-12-18) |
+| DELETE | `/v1/establishments/{id}/access-photo` | `establishment.update` + accès | faite (2026-12-18) |
+| GET | `/v1/establishments/{id}/access-photo` | `establishment.read` + accès | faite (2026-12-18) |
+| GET | `/v1/addresses/suggestions` | public (limité) | faite (2026-12-18, ADR 0017) |
 
 `GET /v1/me/permissions` (F03) renvoie maintenant aussi les rôles et permissions par organisation.
 

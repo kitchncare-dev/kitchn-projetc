@@ -3,6 +3,7 @@
 - **Date** : 2026-12-03
 - **Statut** : acceptée (fournisseur choisi par le propriétaire le 2026-12-03 : Google Maps Geocoding ; territoire : France métropolitaine, R13)
 - **Précise** : `0003-stack-marketplace.md` (ligne « Cartographie »)
+- **Fournisseur remplacé** le 2026-12-18 par `0017-adresses-api-adresse-etat.md` (API Adresse de l'État, suggestions et vérification) ; le stockage PostGIS et les calculs de distance restent ceux de cet ADR
 
 ## Contexte
 F11 définit la zone d'intervention d'un technicien (adresse de départ + rayon, départements entiers) et F14 cherchera les techniciens proches d'un établissement. Il faut donc transformer une adresse postale en coordonnées (géocodage), puis calculer des distances en base.

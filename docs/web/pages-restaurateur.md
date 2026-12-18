@@ -191,7 +191,8 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 
 ### R21 `/etablissements/nouveau` et `/etablissements/{id}` : création et fiche (F04, F08)
 - **Statut** : faite (`apps/web/app/(restaurateur)/etablissements/`, actions `lib/customer/establishment-actions.ts`).
-  - **Formulaire commun** (création et fiche) : nom ; **type de lieu** (liste, obligatoire à la création, 2026-12-10) ; adresse (numéro et rue, complément, code postal, ville) ; sur place (contact, téléphone, consignes d'accès, avec des exemples dans l'aide : accueil, étage, dark kitchen ; « Visibles par le technicien une fois la demande acceptée. »). Refus de l'API sous les champs (adresse introuvable…). Création : `/etablissements/{id}` ensuite. Sans `establishment.update`, ou établissement archivé : champs en lecture seule, sans bouton.
+  - **Formulaire commun** (création et fiche) : nom ; **type de lieu** (liste, obligatoire à la création, 2026-12-10) ; adresse (numéro et rue avec suggestions, complément, code postal, ville ; 2026-12-18, ADR 0017 : choisir une adresse proposée remplit la rue, le code postal et la ville, champ `components/ui/address-field.tsx`) ; sur place (contact, téléphone, consignes d'accès, avec des exemples dans l'aide : accueil, étage, dark kitchen ; « Visibles par le technicien une fois la demande acceptée. »). Refus de l'API sous les champs (adresse introuvable…). Création : `/etablissements/{id}` ensuite. Sans `establishment.update`, ou établissement archivé : champs en lecture seule, sans bouton.
+  - **Photo pour trouver le lieu (2026-12-18)** : bloc après le formulaire (fiche seulement ; affiché avec `establishment.update` ou si une photo existe). Sans photo : phrase d'aide et « Ajouter une photo » ; avec photo : miniature (ouverte dans un nouvel onglet, `/bff/etablissements/{id}/photo-acces`), « Remplacer la photo », « Retirer la photo ». Une image seulement ; en ligne seulement (actions `setEstablishmentAccessPhoto`, `removeEstablishmentAccessPhoto`).
   - **Bibliothèques** : liste (lien vers les équipements de la bibliothèque, R10 filtrée), « Renommer » en ligne, « Ajouter une bibliothèque » (clé `Idempotency-Key`) ; permission `library.manage`.
   - **Archiver l'établissement** : confirmation, puis retour à la liste ; message de l'API s'il refuse.
   - **Hors ligne** : **écart** à l'ADR 0013, tout se fait en ligne (l'adresse est localisée par l'API à chaque enregistrement) ; boutons inactifs et « Connexion nécessaire pour … ».
@@ -207,6 +208,8 @@ Prévu : QR code et export (F20), plans d'entretien (F27), lecture assistée des
 | Ajouter une bibliothèque | permission `library.manage` | `POST /v1/establishments/{id}/libraries` | bibliothèque listée |
 | Renommer (par bibliothèque) | permission `library.manage` | `PATCH /v1/libraries/{id}` | confirmation |
 | Gérer les accès | permission `organization.manage_members` | choix des membres ; `PUT /v1/establishments/{id}/members` | confirmation |
+| Ajouter / Remplacer la photo | permission `establishment.update` | choix d'une image ; `PUT /v1/establishments/{id}/access-photo` | « Photo ajoutée » / « Photo remplacée » |
+| Retirer la photo | permission `establishment.update`, photo présente | `DELETE /v1/establishments/{id}/access-photo` | « Photo retirée » |
 
 ## Organisation
 

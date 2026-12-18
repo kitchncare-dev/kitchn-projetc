@@ -76,6 +76,10 @@ Règles de mise à jour :
 | F04 | POST | `/v1/establishments/{id}/archive` | Archiver un établissement | establishment.update | OK | Yes |
 | F04 | GET | `/v1/establishments/{id}/members` | Membres à qui l'établissement est attribué (`user_ids`) | organization.manage_members | OK | Yes |
 | F04 | PUT | `/v1/establishments/{id}/members` | Définir les membres ayant accès à l'établissement | organization.manage_members | OK | Yes |
+| F04 | PUT | `/v1/establishments/{id}/access-photo` | Ajouter ou remplacer la photo d'accès (multipart `file`, image, 10 Mo) | establishment.update | OK | Yes |
+| F04 | DELETE | `/v1/establishments/{id}/access-photo` | Retirer la photo d'accès (les demandes envoyées la gardent) | establishment.update | OK | Yes |
+| F04 | GET | `/v1/establishments/{id}/access-photo` | Lien temporaire (5 minutes) vers la photo d'accès | establishment.read | OK | Yes |
+| F04 | GET | `/v1/addresses/suggestions?q=&limit=` | Adresses proposées pendant la saisie (API Adresse de l'État, ADR 0017) ; 3 à 200 caractères, 5 au plus | public | OK | Yes |
 | **F05 Journal d'audit** | | | | | | |
 | F05 | GET | `/v1/admin/audit-logs` | Consulter le journal (filtres : auteur, action, ressource, organisation, dates) | admin:audit.read | OK | Yes |
 | **F06 Back-office initial** | | | | | | |
@@ -215,6 +219,7 @@ Règles de mise à jour :
 | F14 | GET | `/v1/me/assignments` | Ses affectations en cours (demande complète, départ, arrivée) | connecté | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}` | Détail d'une affectation : adresse, contact, équipement, pièces jointes, arrivée | assignment.read | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe de la demande affectée | assignment.read | OK | Yes |
+| F14 | GET | `/v1/assignments/{id}/access-photo` | Lien temporaire vers la photo d'accès figée dans la demande (`place.has_access_photo`) | assignment.read | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part vers l'établissement, position facultative ; heure d'arrivée prévue calculée (R24), restaurateur prévenu | assignment.update | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/confirm-on-the-way` | Réponse à « Êtes-vous toujours en route ? » (position facultative) : nouvelle heure prévue, restaurateur prévenu du retard (R24) | assignment.update | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/positions` | Position du technicien : arrivée acquise après 10 min à 200 m au plus (R05), demande « en cours » ; après l'arrivée, présence avant un démarrage planifié (F16) | assignment.update | OK | Yes |
