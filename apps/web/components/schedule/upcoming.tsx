@@ -17,7 +17,7 @@ const SHOWN = 3;
 
 /**
  * Accueil : les rendez-vous les plus proches dans le temps (demandes planifiées, réparations au créneau choisi),
- * puis le calendrier pour tout voir.
+ * et l'icône du calendrier, à côté du titre, pour tout voir.
  */
 export function UpcomingSchedule({
   side,
@@ -35,9 +35,19 @@ export function UpcomingSchedule({
 
   return (
     <section aria-labelledby="a-venir" className="flex flex-col gap-4">
-      <h2 id="a-venir" className="text-xl font-semibold">
-        À venir
-      </h2>
+      <div className="flex items-center gap-3">
+        <h2 id="a-venir" className="text-xl font-semibold">
+          À venir
+        </h2>
+        <Link
+          href={CALENDAR_PATH[side]}
+          aria-label={more > 0 ? `Voir le calendrier (${more} rendez-vous de plus)` : "Voir le calendrier"}
+          title="Voir le calendrier"
+          className={cn(buttonVariants({ variant: "secondary", size: "icon" }), "size-11")}
+        >
+          <CalendarDays aria-hidden="true" className="size-5" />
+        </Link>
+      </div>
       {items === undefined ? (
         query.isPending ? (
           <div aria-hidden="true" className="flex flex-col gap-3">
@@ -75,13 +85,6 @@ export function UpcomingSchedule({
           )}
         </>
       )}
-      <Link
-        href={CALENDAR_PATH[side]}
-        className={cn(buttonVariants({ variant: "outline", size: "touch" }), "w-full sm:w-fit")}
-      >
-        <CalendarDays aria-hidden="true" className="size-4" />
-        {more > 0 ? `Voir le calendrier (${more} de plus)` : "Voir le calendrier"}
-      </Link>
     </section>
   );
 }

@@ -14,7 +14,6 @@ import { useIsOffline } from "@/lib/offline/connection";
 import {
   missionMapBffPath,
   missionMapKey,
-  parseMapZone,
   pointHref,
   type MapPosition,
   type MapZone,
@@ -29,32 +28,14 @@ import { cn } from "@/lib/utils";
 // (épingle à maison : point de départ ; point à halo : position actuelle), ses propositions en attente (ronds) et ses missions
 // acceptées (carrés), à leur position exacte. « Agrandir » l'ouvre en plein écran. Choisir un point ouvre une bulle :
 // montant perçu, distance, « Voir » et « Y aller » (lien unique : l'appareil choisit l'application de navigation). Sans légende (2026-12-17).
-// La zone suit la position, ou reste fixée sur le point de départ (choix gardé sur l'appareil) : le technicien qui
-// s'est déjà éloigné ne se voit pas proposer des missions encore plus loin de chez lui.
+// Repères du technicien (2026-12-18) : la maison (point de départ) toujours ; la flèche (position actuelle) en plus
+// quand la localisation est déjà autorisée sur l'appareil. La zone suit alors la position, sinon le point de départ.
+// Seul bouton : « Agrandir » (plein écran) ; plus de sélecteur de zone.
 
 const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 function positionKey(position: MapPosition | null) {
   return position ? `${position.latitude.toFixed(3)},${position.longitude.toFixed(3)}` : "zone";
-}
-
-/** Choix de la zone gardé sur l'appareil (confort, pas une donnée métier). */
-const ZONE_STORAGE = "kitchn_carte_zone";
-
-function storedZone(): MapZone {
-  try {
-    return parseMapZone(window.localStorage.getItem(ZONE_STORAGE));
-  } catch {
-    return "POSITION";
-  }
-}
-
-function storeZone(zone: MapZone) {
-  try {
-    window.localStorage.setItem(ZONE_STORAGE, zone);
-  } catch {
-    // Stockage indisponible (navigation privée) : le choix vaut pour cette page seulement
-  }
 }
 
 /** Déplacement minimal avant de recalculer la zone autour du technicien. */
@@ -97,18 +78,14 @@ export function MissionMap({
   const [open, setOpen] = useState(!collapsible);
   const offline = useIsOffline();
   const [position, setPosition] = useState<MapPosition | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [geoError, setGeoError] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-  // Lu au premier rendu : sans position (rendu serveur compris), l'affichage est le même quel que soit ce choix
-  const [zone, setZone] = useState<MapZone>(() => (typeof window === "undefined" ? "POSITION" : storedZone()));
-  // Sans position, la zone est forcément sur le point de départ
-  const effectiveZone: MapZone = position ? zone : "START";
+  // Zone autour de la position si elle est connue, sinon autour du point de départ
+  const effectiveZone: MapZone = position ? "POSITION" : "START";
 
   const query = useQuery({
     queryKey: [...missionMapKey(ownerId), positionKey(position), effectiveZone],
-    queryFn: ({ signal }) => bffGet<MissionMapData>(missionMapBffPath(position, zone), signal),
+    queryFn: ({ signal }) => bffGet<MissionMapData>(missionMapBffPath(position, effectiveZone), signal),
     initialData: position ? undefined : (initial ?? undefined),
     initialDataUpdatedAt: position ? undefined : initial?.fetchedAt,
     placeholderData: keepPreviousData,
@@ -147,31 +124,8 @@ export function MissionMap({
     return () => navigator.geolocation.clearWatch(watch);
   }, [following]);
 
-  async function chooseZone(next: MapZone) {
-    setZone(next);
-    storeZone(next);
-    setGeoError(false);
-    if (next === "START" || position) return;
-    setLocating(true);
-    try {
-      setPosition(await locate());
-    } catch {
-      setGeoError(true);
-      setZone("START");
-    } finally {
-      setLocating(false);
-    }
-  }
-
   const data = query.data;
   const titleId = "carte-autour";
-  const zoneSwitch = (
-    <ZoneSwitch
-      value={locating ? "POSITION" : effectiveZone}
-      disabled={locating || (offline && !position)}
-      onChange={(next) => void chooseZone(next)}
-    />
-  );
   const ready = data && data.center ? data : null;
   const canvas = (full: boolean) =>
     ready ? (
@@ -197,15 +151,12 @@ export function MissionMap({
             Afficher la carte
           </Button>
         ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          {zoneSwitch}
-          {ready ? (
-            <Button variant="secondary" className="h-11 px-4" onPress={() => setExpanded(true)}>
-              <Maximize2 aria-hidden="true" />
-              Agrandir
-            </Button>
-          ) : null}
-        </div>
+        ready ? (
+          <Button variant="secondary" className="h-11 px-4" onPress={() => setExpanded(true)}>
+            <Maximize2 aria-hidden="true" />
+            Agrandir
+          </Button>
+        ) : null
         )}
       </div>
       {!open ? (
@@ -216,12 +167,6 @@ export function MissionMap({
         ) : null
       ) : (
       <>
-      {geoError ? (
-        <p className="text-sm text-destructive" role="alert">
-          Position indisponible : autorisez la localisation pour ce site.
-        </p>
-      ) : null}
-
       {!data ? (
         query.isError ? (
           <div className="flex flex-col items-start gap-3" role="alert">
@@ -265,7 +210,7 @@ export function MissionMap({
       )}
 
       {expanded && ready ? (
-        <FullscreenMap onClose={() => setExpanded(false)} controls={zoneSwitch}>
+        <FullscreenMap onClose={() => setExpanded(false)}>
           {canvas(true)}
         </FullscreenMap>
       ) : null}
@@ -274,7 +219,7 @@ export function MissionMap({
 }
 
 /** Carte en plein écran, au-dessus de la page ; Échap ou « Fermer » la referme. */
-function FullscreenMap({ onClose, controls, children }: { onClose: () => void; controls: ReactNode; children: ReactNode }) {
+function FullscreenMap({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -291,7 +236,7 @@ function FullscreenMap({ onClose, controls, children }: { onClose: () => void; c
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Carte autour de vous" className="fixed inset-0 z-50 flex flex-col bg-background">
       <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        {controls}
+        <h2 className="text-lg font-semibold">Autour de vous</h2>
         <Button variant="secondary" aria-label="Fermer la carte" className="size-11 shrink-0 p-0" onPress={onClose} autoFocus>
           <X aria-hidden="true" />
         </Button>
@@ -340,45 +285,6 @@ function directionHref(point: MissionMapPoint) {
   if (/iPhone|iPad|iPod|Macintosh/.test(agent)) return `maps://?daddr=${at}`;
   return `geo:0,0?q=${at}(${encodeURIComponent(point.equipment)})`;
 }
-
-const ZONE_CHOICES: { value: MapZone; label: string }[] = [
-  { value: "START", label: "Point de départ" },
-  { value: "POSITION", label: "Ma position" },
-];
-
-/** Sélecteur « Zone » : pilules côte à côte dans un fond gris (kitchn-design, sélecteur à onglets). */
-function ZoneSwitch({ value, disabled, onChange }: { value: MapZone; disabled: boolean; onChange: (zone: MapZone) => void }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span id="carte-zone" className="text-sm font-medium text-muted-foreground">
-        Zone
-      </span>
-      <div role="group" aria-labelledby="carte-zone" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
-        {ZONE_CHOICES.map((choice) => {
-          const checked = choice.value === value;
-          return (
-            <button
-              key={choice.value}
-              type="button"
-              aria-pressed={checked}
-              disabled={disabled}
-              onClick={() => {
-                if (!checked) onChange(choice.value);
-              }}
-              className={cn(
-                "flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed sm:px-4",
-                checked ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {choice.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 
 function MapSkeleton() {
   return <div aria-hidden="true" className="h-96 w-full animate-pulse rounded-xl bg-muted" />;

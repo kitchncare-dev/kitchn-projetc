@@ -37,11 +37,14 @@ const LOCALE: Record<string, string> = {
 const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 // Repères du technicien, sur le modèle des applications de carte (2026-12-18) :
-// - position : point clair cerclé de sombre, halo qui respire (« vous êtes ici »), sans flèche faute de cap connu ;
+// - position (localisation autorisée) : flèche de navigation claire cerclée de sombre, halo qui respire (2026-12-18) ;
 // - point de départ : petite épingle carrée claire, maison pleine, tige qui touche le lieu exact.
 // Couleurs du thème sombre de la carte (classe dark du conteneur) ; aucune couleur écrite en dur.
 const HOUSE_FILLED =
   "M11.3 3.2a1 1 0 0 1 1.4 0l7 6.6c.2.2.3.5.3.7V20a1 1 0 0 1-1 1h-4.5v-5.5a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1V21H5a1 1 0 0 1-1-1v-9.5c0-.3.1-.5.3-.7z";
+
+/** Flèche de navigation (forme de l'icône « Navigation » de lucide), pleine. */
+const NAVIGATION_ARROW = "M3 11 22 2 13 21 11 13z";
 
 function positionPuck() {
   const element = document.createElement("span");
@@ -51,10 +54,17 @@ function positionPuck() {
   const halo = document.createElement("span");
   halo.setAttribute("aria-hidden", "true");
   halo.className = "map-puck-halo absolute inset-0 rounded-full bg-foreground/20";
-  const dot = document.createElement("span");
-  dot.setAttribute("aria-hidden", "true");
-  dot.className = "relative block size-4 rounded-full bg-foreground shadow-md ring-[3px] ring-background";
-  element.append(halo, dot);
+  // Flèche de navigation pleine, cerclée de sombre pour ressortir sur le fond de carte
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "relative size-6 fill-foreground stroke-background drop-shadow-md");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linejoin", "round");
+  const arrow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  arrow.setAttribute("d", NAVIGATION_ARROW);
+  svg.append(arrow);
+  element.append(halo, svg);
   return element;
 }
 
