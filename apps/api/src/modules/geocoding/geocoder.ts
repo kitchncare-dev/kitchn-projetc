@@ -13,6 +13,17 @@ export interface PostalAddress {
   countryCode: string;
 }
 
+/** Adresse proposée pendant la saisie (ADR 0017) : déjà localisée, à recopier telle quelle dans le formulaire. */
+export interface AddressSuggestion {
+  /** Libellé complet, ex. « 10 Rue de Rivoli 75004 Paris » */
+  label: string;
+  addressLine1: string;
+  postalCode: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+}
+
 /** Le service de géocodage ne répond pas, refuse la requête ou n'est pas configuré. */
 export class GeocodingUnavailableError extends Error {
   constructor(reason: string) {
@@ -22,10 +33,13 @@ export class GeocodingUnavailableError extends Error {
 }
 
 /**
- * Géocodage d'une adresse (ADR 0009) : Google Maps Geocoding sur Cloud Run, table en mémoire en local et en test.
- * Renvoie null si l'adresse est introuvable ou trop imprécise ; lève GeocodingUnavailableError si le service
- * ne peut pas répondre.
+ * Géocodage et suggestions d'adresses (ADR 0009, fournisseur précisé par l'ADR 0017) : API Adresse de l'État sur
+ * Cloud Run, table en mémoire en local et en test. Lève GeocodingUnavailableError si le service ne peut pas répondre.
  */
 export abstract class Geocoder {
+  /** Position d'une adresse ; null si elle est introuvable ou trop imprécise (rue ou numéro exigés). */
   abstract geocode(address: PostalAddress): Promise<GeoPoint | null>;
+
+  /** Adresses de France qui commencent par le texte saisi (5 au plus). */
+  abstract suggest(query: string, limit?: number): Promise<AddressSuggestion[]>;
 }

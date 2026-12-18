@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AddressField } from "@/components/ui/address-field";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -12,7 +13,7 @@ import type { ServiceArea } from "@/lib/technician/coverage";
 import { cn } from "@/lib/utils";
 
 // T04 : zone d'intervention. Confirmée en ligne (ADR 0013) : l'API localise l'adresse de départ et dit tout de
-// suite si elle la trouve. Pas de carte tant qu'aucun fournisseur n'est choisi (ADR à valider) : adresse et rayon.
+// suite si elle la trouve ; adresses proposées pendant la saisie (ADR 0017).
 
 const RADII = [10, 20, 30, 50, 100];
 const DEFAULT_RADIUS = 30;
@@ -83,13 +84,17 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
         <p className="-mt-2 text-sm text-muted-foreground">
           Votre atelier ou votre domicile. Elle n&apos;est jamais montrée aux clients.
         </p>
-        <TextField
-          label="Numéro et rue"
-          autoComplete="address-line1"
+        <AddressField
           value={line1}
           onChange={setLine1}
+          onPick={(suggestion) => {
+            setLine1(suggestion.address_line1);
+            setPostalCode(suggestion.postal_code);
+            setCity(suggestion.city);
+            setErrors({});
+          }}
           errorMessage={errors.address_line1}
-          isDisabled={locked}
+          isReadOnly={locked}
         />
         <TextField
           label="Complément"

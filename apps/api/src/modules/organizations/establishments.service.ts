@@ -5,7 +5,11 @@ import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
 import { type Page, type Paginated } from '../../core/pagination/pagination.js';
 import type { Establishment, Prisma } from '../../generated/prisma/client.js';
-import { Geocoder } from '../geocoding/geocoder.js';
+import type { SignedUrl } from '../files/file-storage.js';
+import { detectFileType } from '../files/file-type.js';
+import { FilesService, type UploadedFileData } from '../files/files.service.js';
+import { checkAddress } from '../geocoding/address-check.js';
+import { type GeoPoint, Geocoder } from '../geocoding/geocoder.js';
 import type {
   CreateEstablishmentDto,
   UpdateEstablishmentDto,
@@ -45,6 +49,7 @@ export class EstablishmentsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly geocoder: Geocoder,
+    private readonly files: FilesService,
   ) {}
 
   async create(
@@ -59,6 +64,18 @@ export class EstablishmentsService {
         'organization_not_customer',
       );
     }
+    const countryCode = input.country_code ?? 'FR';
+    const point = await checkAddress(
+      this.geocoder,
+      {
+        addressLine1: input.address_line1,
+        addressLine2: input.address_line2 ?? null,
+        postalCode: input.postal_code,
+        city: input.city,
+        countryCode,
+      },
+      this.logger,
+    );
     const created = await this.prisma.client.$transaction(async (tx) => {
       const establishment = await tx.establishment.create({
         data: {
@@ -68,7 +85,7 @@ export class EstablishmentsService {
           addressLine2: input.address_line2 ?? null,
           postalCode: input.postal_code,
           city: input.city,
-          countryCode: input.country_code ?? 'FR',
+          countryCode,
           contactName: input.contact_name ?? null,
           contactPhone: input.contact_phone ?? null,
           accessInstructions: input.access_instructions ?? null,
@@ -87,7 +104,7 @@ export class EstablishmentsService {
       }
       return establishment;
     });
-    await this.locate(created);
+    await this.storeLocation(created.id, point);
     return created;
   }
 
@@ -145,48 +162,109 @@ export class EstablishmentsService {
   ): Promise<Establishment> {
     const establishment = await this.get(id);
     if (establishment.archivedAt) throw this.archived();
+    const data = toData(input);
+    const address = {
+      addressLine1: input.address_line1 ?? establishment.addressLine1,
+      addressLine2:
+        input.address_line2 === undefined
+          ? establishment.addressLine2
+          : input.address_line2,
+      postalCode: input.postal_code ?? establishment.postalCode,
+      city: input.city ?? establishment.city,
+      countryCode: input.country_code ?? establishment.countryCode,
+    };
+    const addressChanged = (
+      Object.keys(address) as (keyof typeof address)[]
+    ).some((field) => address[field] !== establishment[field]);
+    // Adresse vérifiée avant toute écriture : introuvable, rien n'est modifié
+    const point = addressChanged
+      ? await checkAddress(this.geocoder, address, this.logger)
+      : undefined;
     const updated = await this.prisma.client.establishment.update({
       where: { id },
-      data: toData(input),
+      data,
     });
-    const addressChanged = (
-      [
-        'addressLine1',
-        'addressLine2',
-        'postalCode',
-        'city',
-        'countryCode',
-      ] as const
-    ).some((field) => updated[field] !== establishment[field]);
-    if (addressChanged) await this.locate(updated);
+    if (point !== undefined) await this.storeLocation(id, point);
     return updated;
   }
 
   /**
-   * Géocode l'adresse (F11, pour la recherche des techniciens, F14), sans bloquer la saisie : une adresse
-   * introuvable, hors de France ou un service indisponible laisse la position vide (à géocoder plus tard).
+   * Photo d'accès (facultative) : remplace la précédente, qui reste stockée (les demandes déjà envoyées la
+   * montrent encore au technicien). Une image seulement (pas de PDF).
    */
-  private async locate(establishment: Establishment): Promise<void> {
-    let point: { latitude: number; longitude: number } | null = null;
-    if (establishment.countryCode === 'FR') {
-      try {
-        point = await this.geocoder.geocode(establishment);
-      } catch (error) {
-        this.logger.warn(
-          `Établissement ${establishment.id} non géocodé : ${error instanceof Error ? error.message : 'erreur'}`,
+  async setAccessPhoto(
+    id: string,
+    userId: string,
+    upload: UploadedFileData | undefined,
+  ): Promise<Establishment> {
+    const establishment = await this.get(id);
+    if (establishment.archivedAt) throw this.archived();
+    if (upload && upload.buffer.length > 0) {
+      const type = detectFileType(upload.buffer);
+      if (type && !type.startsWith('image/')) {
+        throw new ApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'La photo doit être une image : JPEG, PNG, WebP ou HEIC',
+          'unsupported_file_type',
         );
       }
     }
+    return this.prisma.client.$transaction(async (tx) => {
+      const file = await this.files.store(
+        tx,
+        establishment.organizationId,
+        userId,
+        upload,
+      );
+      // Mise à jour scalaire : passer par la relation composite toucherait aussi organization_id
+      await tx.establishment.updateMany({
+        where: { id },
+        data: { accessPhotoFileId: file.id },
+      });
+      return tx.establishment.findUniqueOrThrow({ where: { id } });
+    });
+  }
+
+  /** Retire la photo d'accès de la fiche (le fichier est conservé pour les demandes déjà envoyées). */
+  async removeAccessPhoto(id: string): Promise<Establishment> {
+    const establishment = await this.get(id);
+    if (establishment.archivedAt) throw this.archived();
+    // Mise à jour scalaire : déconnecter la relation composite viderait aussi organization_id
+    await this.prisma.client.establishment.updateMany({
+      where: { id },
+      data: { accessPhotoFileId: null },
+    });
+    return this.get(id);
+  }
+
+  /** Lien temporaire de lecture de la photo d'accès. */
+  async accessPhotoLink(id: string): Promise<SignedUrl> {
+    const establishment = await this.get(id);
+    if (!establishment.accessPhotoFileId) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Aucune photo d’accès pour cet établissement',
+        'access_photo_not_found',
+      );
+    }
+    return this.files.signedUrl(establishment.accessPhotoFileId);
+  }
+
+  /** Position de l'adresse (F11, recherche des techniciens F14) ; null : à localiser plus tard. */
+  private async storeLocation(
+    id: string,
+    point: GeoPoint | null,
+  ): Promise<void> {
     if (point) {
       await this.prisma.client.$executeRaw`
         UPDATE app.establishments
         SET location = app.ST_SetSRID(app.ST_MakePoint(${point.longitude}::float8, ${point.latitude}::float8), 4326)::app.geography,
             geocoded_at = now()
-        WHERE id = ${establishment.id}::uuid`;
+        WHERE id = ${id}::uuid`;
     } else {
       await this.prisma.client.$executeRaw`
         UPDATE app.establishments SET location = NULL, geocoded_at = NULL
-        WHERE id = ${establishment.id}::uuid AND location IS NOT NULL`;
+        WHERE id = ${id}::uuid AND location IS NOT NULL`;
     }
   }
 

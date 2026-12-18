@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { ReceivedReviewBlock } from "@/components/reviews/received-review";
 import { fetchAssignmentReview } from "@/lib/technician/reviews-server";
 import type { ReceivedReview } from "@/lib/technician/reviews";
@@ -236,6 +237,25 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
             <span className="font-medium">Accès : </span>
             {place.access_instructions}
           </p>
+        ) : null}
+        {place.has_access_photo ? (
+          <a
+            href={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block self-start overflow-hidden rounded-xl border border-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {/* Lien temporaire signé derrière la route BFF : pas d'optimisation d'image */}
+            <Image
+              src={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`}
+              alt="Photo jointe par le restaurant pour trouver le lieu"
+              width={384}
+              height={256}
+              unoptimized
+              className="max-h-64 w-full max-w-sm object-cover"
+            />
+            <span className="block px-3 py-2 text-sm font-medium">Photo pour trouver le lieu · Agrandir</span>
+          </a>
         ) : null}
         {place.contact_phone ? (
           <a

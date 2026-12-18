@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import type { Tx } from '../../core/database/transaction.js';
 import {
@@ -13,6 +13,8 @@ import {
 } from '../../generated/prisma/client.js';
 import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
+import { checkAddress } from '../geocoding/address-check.js';
+import { Geocoder } from '../geocoding/geocoder.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 import type {
   CreateOrganizationDto,
@@ -70,18 +72,76 @@ function toData(fields: OrganizationFields): Prisma.OrganizationUpdateInput {
  */
 @Injectable()
 export class OrganizationsService {
+  private readonly logger = new Logger(OrganizationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
     private readonly access: OrganizationAccessService,
     private readonly audit: AuditService,
+    private readonly geocoder: Geocoder,
   ) {}
+
+  /**
+   * Vérifie l'adresse du siège avant de l'enregistrer (ADR 0017) quand elle est complète et qu'elle change :
+   * introuvable, 422 `address_not_found`. Adresse facultative : non vérifiée tant qu'elle est incomplète.
+   */
+  private async checkAddress(
+    fields: OrganizationFields,
+    current?: Pick<
+      Organization,
+      'addressLine1' | 'addressLine2' | 'postalCode' | 'city' | 'countryCode'
+    > | null,
+  ): Promise<void> {
+    const pick = <T>(value: T | undefined, fallback: T) =>
+      value === undefined ? fallback : value;
+    const address = {
+      addressLine1: pick(fields.address_line1, current?.addressLine1 ?? null),
+      addressLine2: pick(fields.address_line2, current?.addressLine2 ?? null),
+      postalCode: pick(fields.postal_code, current?.postalCode ?? null),
+      city: pick(fields.city, current?.city ?? null),
+      countryCode: pick(fields.country_code, current?.countryCode ?? 'FR'),
+    };
+    if (!address.addressLine1 || !address.postalCode || !address.city) return;
+    if (
+      current &&
+      (Object.keys(address) as (keyof typeof address)[]).every(
+        (key) => address[key] === current[key],
+      )
+    )
+      return;
+    await checkAddress(
+      this.geocoder,
+      {
+        addressLine1: address.addressLine1,
+        addressLine2: address.addressLine2,
+        postalCode: address.postalCode,
+        city: address.city,
+        countryCode: address.countryCode,
+      },
+      this.logger,
+    );
+  }
+
+  private readAddress(organizationId: string, tx?: Tx) {
+    return (tx ?? this.prisma.client).organization.findUnique({
+      where: { id: organizationId },
+      select: {
+        addressLine1: true,
+        addressLine2: true,
+        postalCode: true,
+        city: true,
+        countryCode: true,
+      },
+    });
+  }
 
   /** Crée l'organisation ; son créateur en devient propriétaire. */
   async create(
     userId: string,
     input: CreateOrganizationDto,
   ): Promise<Organization> {
+    await this.checkAddress(input);
     const ownerRole = await this.permissions.getRoleByCode(
       OWNER_ROLE[input.type],
     );
@@ -123,7 +183,14 @@ export class OrganizationsService {
     // Identité légale d'un technicien : vérifiée par l'administration, modifiable seulement par son dossier (F10)
     const current = await this.prisma.client.organization.findUnique({
       where: { id: organizationId },
-      select: { technicianStructure: true },
+      select: {
+        technicianStructure: true,
+        addressLine1: true,
+        addressLine2: true,
+        postalCode: true,
+        city: true,
+        countryCode: true,
+      },
     });
     if (
       current?.technicianStructure &&
@@ -137,6 +204,7 @@ export class OrganizationsService {
         'technician_identity_locked',
       );
     }
+    await this.checkAddress(input, current);
     try {
       return await this.prisma.client.organization.update({
         where: { id: organizationId },
@@ -161,6 +229,7 @@ export class OrganizationsService {
     userId: string,
     fields: OrganizationFields & { legal_name: string; siret: string },
   ): Promise<Organization> {
+    await this.checkAddress(fields);
     const ownerRole = await this.permissions.getRoleByCode(
       OWNER_ROLE.TECHNICIAN,
     );
@@ -186,11 +255,12 @@ export class OrganizationsService {
   }
 
   /** Identité et coordonnées d'un technicien, modifiées depuis son dossier (F10), dans sa transaction. */
-  updateTechnicianIdentity(
+  async updateTechnicianIdentity(
     tx: Tx,
     organizationId: string,
     fields: OrganizationFields,
   ): Promise<Organization> {
+    await this.checkAddress(fields, await this.readAddress(organizationId, tx));
     return tx.organization.update({
       where: { id: organizationId },
       data: toData(fields),

@@ -119,4 +119,4 @@ Mise en œuvre (`../fonctionnalites/F05-journal-audit.md`) : écriture par `Audi
 ## Données personnelles (RGPD)
 - Collecter le minimum ; durée de conservation définie pour chaque donnée personnelle (sessions, IP, messages).
 - Les conditions d'utilisation et politiques de confidentialité acceptées sont versionnées et leur acceptation conservée (F02).
-- Sous-traitants recevant des données personnelles : Google Maps (adresses, ADR 0009), SendGrid (adresse e-mail, prénom et contenu des e-mails, ADR 0010), OpenFreeMap (adresse IP du technicien et zones de carte affichées, ADR 0015) : à mentionner dans la politique de confidentialité.
+- Sous-traitants recevant des données personnelles : API Adresse de l'État, IGN (adresses saisies et texte tapé dans le champ d'adresse, ADR 0017), SendGrid (adresse e-mail, prénom et contenu des e-mails, ADR 0010), OpenFreeMap (adresse IP du technicien et zones de carte affichées, ADR 0015) : à mentionner dans la politique de confidentialité.

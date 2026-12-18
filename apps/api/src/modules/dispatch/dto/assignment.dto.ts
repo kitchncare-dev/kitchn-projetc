@@ -134,7 +134,13 @@ export class ScheduledStartDto {
   confirmed_at!: string | null;
 }
 
-export class AssignedPlaceDto extends OfferPlaceDto {}
+export class AssignedPlaceDto extends OfferPlaceDto {
+  @ApiProperty({
+    description:
+      'Le restaurateur a joint une photo pour trouver le lieu (lien : GET /v1/assignments/{id}/access-photo)',
+  })
+  has_access_photo!: boolean;
+}
 
 export class AssignedRequestDto {
   @ApiProperty({ format: 'uuid' }) id!: string;

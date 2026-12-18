@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -9,9 +10,14 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -19,7 +25,10 @@ import {
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
 import { toPage } from '../../core/pagination/pagination.js';
+import { MAX_FILE_BYTES } from '../files/file-type.js';
+import type { UploadedFileData } from '../files/files.service.js';
 import {
+  AccessPhotoLinkDto,
   CreateEstablishmentDto,
   EstablishmentDto,
   EstablishmentMembersDto,
@@ -111,6 +120,71 @@ export class EstablishmentsController {
     @Param('id', UUID_PARAM) id: string,
   ): Promise<EstablishmentDto> {
     return EstablishmentDto.from(await this.establishments.archive(id));
+  }
+
+  @Put('establishments/:id/access-photo')
+  @RequireOrganizationPermission('establishment.update', 'establishment')
+  // Garde d'accès d'abord, puis lecture du fichier en mémoire, limitée à 10 Mo
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 0 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'JPEG, PNG, WebP ou HEIC, 10 Mo au plus',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary:
+      'Ajouter ou remplacer la photo d’accès (entrée, accueil…), montrée au technicien affecté',
+  })
+  @ApiOkResponse({ type: EstablishmentDto })
+  async setAccessPhoto(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @UploadedFile() file: UploadedFileData | undefined,
+  ): Promise<EstablishmentDto> {
+    return EstablishmentDto.from(
+      await this.establishments.setAccessPhoto(id, auth.userId, file),
+    );
+  }
+
+  @Delete('establishments/:id/access-photo')
+  @RequireOrganizationPermission('establishment.update', 'establishment')
+  @ApiOperation({
+    summary:
+      'Retirer la photo d’accès (les demandes déjà envoyées la gardent)',
+  })
+  @ApiOkResponse({ type: EstablishmentDto })
+  async removeAccessPhoto(
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<EstablishmentDto> {
+    return EstablishmentDto.from(
+      await this.establishments.removeAccessPhoto(id),
+    );
+  }
+
+  @Get('establishments/:id/access-photo')
+  @RequireOrganizationPermission('establishment.read', 'establishment')
+  @ApiOperation({
+    summary: 'Lien temporaire (5 minutes) vers la photo d’accès',
+  })
+  @ApiOkResponse({ type: AccessPhotoLinkDto })
+  async accessPhoto(
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<AccessPhotoLinkDto> {
+    const link = await this.establishments.accessPhotoLink(id);
+    return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
   @Get('establishments/:id/members')

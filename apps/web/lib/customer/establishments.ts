@@ -14,6 +14,8 @@ export type Establishment = {
   contact_name: string | null;
   contact_phone: string | null;
   access_instructions: string | null;
+  /** Photo pour trouver le lieu (entrée, accueil…), lue par /bff/etablissements/{id}/photo-acces */
+  has_access_photo?: boolean;
   archived_at: string | null;
   created_at: string;
 };

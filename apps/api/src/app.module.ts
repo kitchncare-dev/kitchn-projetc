@@ -16,6 +16,7 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { LegalModule } from './modules/legal/legal.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { AddressesModule } from './modules/geocoding/addresses.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { PermissionsModule } from './modules/permissions/permissions.module.js';
 import { DispatchModule } from './modules/dispatch/dispatch.module.js';
@@ -40,6 +41,7 @@ import { UsersModule } from './modules/users/users.module.js';
     LegalModule,
     PermissionsModule,
     OrganizationsModule,
+    AddressesModule,
     AuditModule,
     AdminModule,
     AppearanceModule,

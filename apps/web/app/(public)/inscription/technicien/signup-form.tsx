@@ -13,6 +13,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { AddressField } from "@/components/ui/address-field";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 
 import { ConsentErrorContext } from "../_shared/consent-context";
@@ -295,13 +296,17 @@ export function TechnicianSignupForm({
             onChange={set("trade_name")}
             errorMessage={errors.trade_name}
           />
-          <TextField
+          <AddressField
             label="Adresse"
             name="address_line1"
-            autoComplete="address-line1"
             isRequired
             value={values.address_line1}
             onChange={set("address_line1")}
+            onPick={(suggestion) => {
+              set("address_line1")(suggestion.address_line1);
+              set("postal_code")(suggestion.postal_code);
+              set("city")(suggestion.city);
+            }}
             errorMessage={errors.address_line1}
           />
           <TextField

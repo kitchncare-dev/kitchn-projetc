@@ -113,6 +113,19 @@ export class AssignmentsController {
     return this.assignments.attachmentLink(id, attachmentId);
   }
 
+  @Get('assignments/:id/access-photo')
+  @RequireOrganizationPermission(ASSIGNMENT_READ, 'assignment')
+  @ApiOperation({
+    summary:
+      'Lien temporaire (5 minutes) vers la photo d’accès jointe par le restaurateur',
+  })
+  @ApiOkResponse({ type: RequestDownloadLinkDto })
+  accessPhoto(
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<RequestDownloadLinkDto> {
+    return this.assignments.accessPhotoLink(id);
+  }
+
   @Post('assignments/:id/start-travel')
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')

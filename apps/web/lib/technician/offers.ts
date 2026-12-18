@@ -43,6 +43,8 @@ export type Place = {
   contact_name: string | null;
   contact_phone: string | null;
   access_instructions: string | null;
+  /** Mission (T13) : le restaurateur a joint une photo pour trouver le lieu. */
+  has_access_photo?: boolean;
 };
 
 export type Offer = {

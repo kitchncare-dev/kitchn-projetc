@@ -49,6 +49,11 @@ export async function failureOf(
       kind: "unavailable",
       message: "L'enregistrement précédent est encore en cours. Réessayez dans quelques secondes.",
     };
+  // Adresse introuvable (ADR 0017) : message affiché sous le champ « Numéro et rue »
+  if (error.code === "address_not_found") {
+    const message = error.detail ?? "Adresse introuvable.";
+    return { ok: false, kind: "rejected", message, field: "address_line1", fields: { address_line1: message } };
+  }
   const field = error.errors?.[0]?.field;
   const fields = error.errors?.length
     ? Object.fromEntries(

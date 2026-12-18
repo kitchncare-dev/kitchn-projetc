@@ -203,6 +203,9 @@ export async function signupCustomer(previous: SignupState, formData: FormData):
       const created =
         "Votre compte et votre entreprise sont créés. Corrigez l'adresse de l'établissement pour terminer.";
       if (response.status === 401) return failure(progress, GENERIC.sessionLost, {}, 3);
+      if (error.code === "address_not_found") {
+        return failure(progress, created, { address_line1: error.detail ?? FIELD_MESSAGES.address_line1 }, 3);
+      }
       if (response.status === 422) {
         return failure(progress, created, mapValidationErrors(error, { name: "establishment_name", kind: "establishment_kind" }), 3);
       }

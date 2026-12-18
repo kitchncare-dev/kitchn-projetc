@@ -428,6 +428,34 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         })
         .expect(201);
       establishmentId = (establishment.body as { id: string }).id;
+      // Photo d'accès : une image seulement, remplaçable, lien de lecture pour l'organisation
+      expect(
+        code(
+          await http()
+            .put(`/v1/establishments/${establishmentId}/access-photo`)
+            .set(client.auth)
+            .attach('file', PDF, { filename: 'plan.pdf' })
+            .expect(422),
+        ),
+      ).toBe('unsupported_file_type');
+      expect(
+        (establishment.body as { has_access_photo: boolean }).has_access_photo,
+      ).toBe(false);
+      for (const name of ['entree.png', 'accueil.png']) {
+        const withPhoto = await http()
+          .put(`/v1/establishments/${establishmentId}/access-photo`)
+          .set(client.auth)
+          .attach('file', PNG, { filename: name })
+          .expect(200);
+        expect(
+          (withPhoto.body as { has_access_photo: boolean }).has_access_photo,
+        ).toBe(true);
+      }
+      const ownLink = await http()
+        .get(`/v1/establishments/${establishmentId}/access-photo`)
+        .set(client.auth)
+        .expect(200);
+      expect((ownLink.body as { url: string }).url).toBeTruthy();
       libraryId = (
         (
           await http()
@@ -501,6 +529,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             address_line1: '2 avenue de Paris',
             contact_phone: '0102030405',
             access_instructions: 'Entrée côté cour',
+            has_access_photo: true,
           },
         },
         allowed_actions: [
@@ -518,6 +547,39 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(tech.auth)
         .expect(200);
       expect((link.body as { url: string }).url).toBeTruthy();
+      const photo = await http()
+        .get(`/v1/assignments/${assignmentA}/access-photo`)
+        .set(tech.auth)
+        .expect(200);
+      expect((photo.body as { url: string }).url).toBeTruthy();
+      await http()
+        .get(`/v1/assignments/${assignmentA}/access-photo`)
+        .set(rival.auth)
+        .expect(404);
+      // Le technicien ne lit pas la fiche de l'établissement elle-même
+      expect(
+        (
+          await http()
+            .get(`/v1/establishments/${establishmentId}/access-photo`)
+            .set(tech.auth)
+        ).status,
+      ).toBeGreaterThanOrEqual(403);
+      // Photo retirée de la fiche : la demande déjà envoyée la garde
+      const removed = await http()
+        .delete(`/v1/establishments/${establishmentId}/access-photo`)
+        .set(client.auth)
+        .expect(200);
+      expect(
+        (removed.body as { has_access_photo: boolean }).has_access_photo,
+      ).toBe(false);
+      await http()
+        .get(`/v1/establishments/${establishmentId}/access-photo`)
+        .set(client.auth)
+        .expect(404);
+      await http()
+        .get(`/v1/assignments/${assignmentA}/access-photo`)
+        .set(tech.auth)
+        .expect(200);
 
       // Ni le restaurateur (route du technicien), ni le concurrent
       await http()
