@@ -37,7 +37,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F26 | Matching avancé | P3 | prévue | F14, F23 | — | à rédiger |
 | F27 | Maintenance préventive et demandes récurrentes (hebdomadaires, mensuelles, semestrielles ; hors horizon de 30 jours, R04) | P3 | prévue | F20, F13 | — | à rédiger |
 | F28 | Automatisation documentaire (lecture de factures) | P3 | prévue | F09 | — | à rédiger |
-| F29 | Analytics et pilotage | P3 | prévue | F17 | — | à rédiger |
+| F29 | Analytics et pilotage | P3 | en cours (2026-12-18 : indicateurs de la plateforme dans la console d'administration, montants engagés avant paiement ; restaurateurs et techniciens à faire) | F17 | — | `F29-analytics-pilotage.md` |
 | F30 | Applications iOS et Android | P3 | prévue | parcours P1 stabilisés | — | à rédiger |
 
 ## Avant de lancer une fonctionnalité
