@@ -159,6 +159,11 @@ export class EstablishmentDto {
     string | null;
   @ApiProperty({ enum: ESTABLISHMENT_KINDS, nullable: true })
   kind!: EstablishmentKind | null;
+  @ApiProperty({
+    description:
+      'Une photo d’accès est enregistrée (lien : GET /v1/establishments/{id}/access-photo)',
+  })
+  has_access_photo!: boolean;
   @ApiProperty({ nullable: true, type: String }) archived_at!: string | null;
   @ApiProperty() created_at!: string;
 
@@ -176,6 +181,7 @@ export class EstablishmentDto {
       contact_phone: establishment.contactPhone,
       access_instructions: establishment.accessInstructions,
       kind: establishment.kind,
+      has_access_photo: establishment.accessPhotoFileId !== null,
       archived_at: establishment.archivedAt?.toISOString() ?? null,
       created_at: establishment.createdAt.toISOString(),
     };
@@ -190,4 +196,10 @@ export class PaginatedEstablishmentsDto {
 export class EstablishmentMembersDto {
   @ApiProperty({ format: 'uuid' }) establishment_id!: string;
   @ApiProperty({ type: [String], format: 'uuid' }) user_ids!: string[];
+}
+
+export class AccessPhotoLinkDto {
+  @ApiProperty({ description: 'Lien temporaire de lecture (5 minutes)' })
+  url!: string;
+  @ApiProperty({ format: 'date-time' }) expires_at!: string;
 }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
+import { FilesModule } from '../files/files.module.js';
 import { GeocodingModule } from '../geocoding/geocoding.module.js';
 import { PermissionsModule } from '../permissions/permissions.module.js';
 import { UsersModule } from '../users/users.module.js';
@@ -15,7 +16,7 @@ import { OrganizationsService } from './organizations.service.js';
 
 /** Organisations, membres, invitations et établissements (F04). */
 @Module({
-  imports: [AuditModule, GeocodingModule, PermissionsModule, UsersModule],
+  imports: [AuditModule, FilesModule, GeocodingModule, PermissionsModule, UsersModule],
   controllers: [
     MeOrganizationsController,
     OrganizationsController,

@@ -428,6 +428,8 @@ model Establishment {
   /// Type de lieu (restaurant, cantine scolaire, cantine d'entreprise, dark kitchen…), montré au technicien ;
   /// null pour les établissements créés avant le 2026-12-10
   kind               EstablishmentKind?
+  /// Photo facultative pour trouver le lieu (entrée, accueil, porte de service), montrée au technicien affecté
+  accessPhotoFileId  String?                                @map("access_photo_file_id") @db.Uuid
   /// Position géocodée de l'adresse (F11, PostGIS) : lue et écrite par $queryRaw. Nulle si le géocodage a échoué.
   location           Unsupported("geography(Point, 4326)")?
   geocodedAt         DateTime?                              @map("geocoded_at") @db.Timestamptz(6)
@@ -436,6 +438,7 @@ model Establishment {
   updatedAt          DateTime                               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization    Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  accessPhoto     File?                     @relation("EstablishmentAccessPhoto", fields: [accessPhotoFileId, organizationId], references: [id, organizationId], onDelete: Restrict)
   members         EstablishmentMembership[]
   libraries       Library[]
   serviceRequests ServiceRequest[]
@@ -443,6 +446,7 @@ model Establishment {
   /// Cible des clés étrangères composites (établissement, organisation) : une bibliothèque reste dans l'organisation de son établissement
   @@unique([id, organizationId])
   @@index([organizationId])
+  @@index([accessPhotoFileId])
   @@index([location], type: Gist)
   @@map("establishments")
 }
@@ -841,6 +845,7 @@ model File {
   serviceRequestAttachment ServiceRequestAttachment?
   interventionPhoto        InterventionPhoto?
   serviceRequestMessage    ServiceRequestMessage?
+  establishmentAccessPhoto Establishment[]           @relation("EstablishmentAccessPhoto")
 
   @@unique([id, organizationId])
   @@index([organizationId])

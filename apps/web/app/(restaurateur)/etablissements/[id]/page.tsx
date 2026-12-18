@@ -10,6 +10,7 @@ import { customerOrganization } from "@/lib/session/organizations";
 
 import { BackLink } from "../back-link";
 import { EstablishmentForm } from "../establishment-form";
+import { AccessPhotoSection } from "./access-photo-section";
 import { AccessSection } from "./access-section";
 import { ArchiveEstablishment } from "./archive-establishment";
 import { LibrariesSection } from "./libraries-section";
@@ -44,6 +45,11 @@ async function EstablishmentView({ params }: { params: Promise<{ id: string }> }
         {archived ? <p className="mt-2 font-medium text-primary">Archivé</p> : null}
       </div>
       <EstablishmentForm key={establishment.id} establishmentId={establishment.id} initial={toInput(establishment)} readOnly={!canUpdate} />
+      {canUpdate || establishment.has_access_photo ? (
+        <Panel id="access-photo-title" title="Photo pour trouver le lieu">
+          <AccessPhotoSection establishmentId={establishment.id} hasPhoto={establishment.has_access_photo === true} canUpdate={canUpdate} />
+        </Panel>
+      ) : null}
       <Panel id="libraries-title" title="Bibliothèques">
         <LibrariesSection
           establishmentId={establishment.id}

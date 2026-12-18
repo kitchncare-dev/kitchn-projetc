@@ -89,3 +89,33 @@ export async function setEstablishmentAccess(establishmentId: string, userIds: s
   });
   return result.ok ? { ok: true } : result;
 }
+
+/** Photo d'accès (R21) : une image, envoyée seule (limite de taille d'une action serveur), remplace la précédente. */
+export async function setEstablishmentAccessPhoto(establishmentId: string, formData: FormData): Promise<Result> {
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0)
+    return { ok: false, kind: "rejected", message: "Photo illisible : choisissez-la de nouveau.", field: "file" };
+  if (file.type && !file.type.startsWith("image/"))
+    return { ok: false, kind: "rejected", message: "Choisissez une photo (JPEG, PNG, WebP ou HEIC).", field: "file" };
+  const upload = new FormData();
+  upload.set("file", file, file.name);
+  try {
+    const accessToken = await getFreshAccessToken();
+    if (!accessToken) return SESSION_LOST;
+    const response = await apiFetch(`/v1/establishments/${encodeURIComponent(establishmentId)}/access-photo`, {
+      method: "PUT",
+      accessToken,
+      body: upload,
+      signal: AbortSignal.timeout(60_000),
+    });
+    return response.ok ? { ok: true } : failureOf(response);
+  } catch (cause) {
+    if (cause instanceof ApiUnavailableError) return UNAVAILABLE;
+    throw cause;
+  }
+}
+
+export async function removeEstablishmentAccessPhoto(establishmentId: string): Promise<Result> {
+  const result = await send(`/v1/establishments/${encodeURIComponent(establishmentId)}/access-photo`, { method: "DELETE" });
+  return result.ok ? { ok: true } : result;
+}

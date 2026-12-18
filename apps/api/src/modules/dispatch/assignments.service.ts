@@ -336,6 +336,13 @@ export class AssignmentsService implements OnModuleInit {
     );
   }
 
+  /** Photo d'accès figée dans la demande (technicien affecté, affectation active). */
+  async accessPhotoLink(id: string): Promise<RequestDownloadLinkDto> {
+    const assignment = await this.find(id);
+    if (assignment.status !== 'ACTIVE') throw OUT_OF_SCOPE('assignment');
+    return this.requests.accessPhotoLink(assignment.serviceRequestId);
+  }
+
   /** Le technicien part vers l'établissement : le restaurateur est prévenu. */
   /**
    * Départ vers l'établissement. R24 : l'arrivée est prévue à départ + trajet estimé (depuis la position actuelle
@@ -1320,6 +1327,7 @@ function toAssignmentDto(
         contact_name: field('contact_name'),
         contact_phone: field('contact_phone'),
         access_instructions: field('access_instructions'),
+        has_access_photo: field('access_photo_file_id') !== null,
         kind: field('kind'),
       },
       travel_fee_cents: request.travelFeeCents,

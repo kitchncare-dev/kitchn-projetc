@@ -395,6 +395,25 @@ export class ServiceRequestsService {
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
+  /** Photo d'accès copiée dans la fiche figée de l'établissement à l'envoi (les droits sont vérifiés par l'appelant). */
+  async accessPhotoLink(id: string): Promise<RequestDownloadLinkDto> {
+    const request = await this.find(id);
+    const snapshot = (request.establishmentSnapshot ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const fileId = snapshot.access_photo_file_id;
+    if (typeof fileId !== 'string') {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Aucune photo d’accès pour ce lieu',
+        'access_photo_not_found',
+      );
+    }
+    const link = await this.files.signedUrl(fileId);
+    return { url: link.url, expires_at: link.expiresAt.toISOString() };
+  }
+
   /** Estimation des frais de déplacement avant de créer la demande (même calcul qu'à l'envoi). */
   async estimate(
     establishmentId: string,
@@ -441,6 +460,8 @@ export class ServiceRequestsService {
       contact_name: establishment.contactName,
       contact_phone: establishment.contactPhone,
       access_instructions: establishment.accessInstructions,
+      // Photo d'accès figée à l'envoi : lisible par le technicien affecté (politique files_assigned_access_photo)
+      access_photo_file_id: establishment.accessPhotoFileId,
       kind: establishment.kind,
       // Position géocodée (F11) : point de départ de la recherche des techniciens (F14)
       ...(await this.coordinates(establishment.id)),
@@ -935,6 +956,7 @@ export class ServiceRequestsService {
         contactName: true,
         contactPhone: true,
         accessInstructions: true,
+        accessPhotoFileId: true,
         kind: true,
         archivedAt: true,
       },

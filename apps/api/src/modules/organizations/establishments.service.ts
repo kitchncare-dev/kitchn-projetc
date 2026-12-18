@@ -5,6 +5,9 @@ import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
 import { type Page, type Paginated } from '../../core/pagination/pagination.js';
 import type { Establishment, Prisma } from '../../generated/prisma/client.js';
+import type { SignedUrl } from '../files/file-storage.js';
+import { detectFileType } from '../files/file-type.js';
+import { FilesService, type UploadedFileData } from '../files/files.service.js';
 import { checkAddress } from '../geocoding/address-check.js';
 import { type GeoPoint, Geocoder } from '../geocoding/geocoder.js';
 import type {
@@ -46,6 +49,7 @@ export class EstablishmentsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly geocoder: Geocoder,
+    private readonly files: FilesService,
   ) {}
 
   async create(
@@ -182,6 +186,68 @@ export class EstablishmentsService {
     });
     if (point !== undefined) await this.storeLocation(id, point);
     return updated;
+  }
+
+  /**
+   * Photo d'accès (facultative) : remplace la précédente, qui reste stockée (les demandes déjà envoyées la
+   * montrent encore au technicien). Une image seulement (pas de PDF).
+   */
+  async setAccessPhoto(
+    id: string,
+    userId: string,
+    upload: UploadedFileData | undefined,
+  ): Promise<Establishment> {
+    const establishment = await this.get(id);
+    if (establishment.archivedAt) throw this.archived();
+    if (upload && upload.buffer.length > 0) {
+      const type = detectFileType(upload.buffer);
+      if (type && !type.startsWith('image/')) {
+        throw new ApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'La photo doit être une image : JPEG, PNG, WebP ou HEIC',
+          'unsupported_file_type',
+        );
+      }
+    }
+    return this.prisma.client.$transaction(async (tx) => {
+      const file = await this.files.store(
+        tx,
+        establishment.organizationId,
+        userId,
+        upload,
+      );
+      // Mise à jour scalaire : passer par la relation composite toucherait aussi organization_id
+      await tx.establishment.updateMany({
+        where: { id },
+        data: { accessPhotoFileId: file.id },
+      });
+      return tx.establishment.findUniqueOrThrow({ where: { id } });
+    });
+  }
+
+  /** Retire la photo d'accès de la fiche (le fichier est conservé pour les demandes déjà envoyées). */
+  async removeAccessPhoto(id: string): Promise<Establishment> {
+    const establishment = await this.get(id);
+    if (establishment.archivedAt) throw this.archived();
+    // Mise à jour scalaire : déconnecter la relation composite viderait aussi organization_id
+    await this.prisma.client.establishment.updateMany({
+      where: { id },
+      data: { accessPhotoFileId: null },
+    });
+    return this.get(id);
+  }
+
+  /** Lien temporaire de lecture de la photo d'accès. */
+  async accessPhotoLink(id: string): Promise<SignedUrl> {
+    const establishment = await this.get(id);
+    if (!establishment.accessPhotoFileId) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Aucune photo d’accès pour cet établissement',
+        'access_photo_not_found',
+      );
+    }
+    return this.files.signedUrl(establishment.accessPhotoFileId);
   }
 
   /** Position de l'adresse (F11, recherche des techniciens F14) ; null : à localiser plus tard. */
