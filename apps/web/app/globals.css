@@ -476,3 +476,64 @@
   .map-puck-halo { animation: none; transform: scale(0.8); opacity: 0.5; }
 }
 
+
+/*
+ * Confirmation d'une action (2026-12-18) : à la place d'une fenêtre en bas de l'écran, l'élément qui a lancé
+ * l'action s'entoure un instant de cuivre et porte une coche (components/ui/toaster.tsx). Changement de couleur
+ * seul si les animations sont réduites.
+ */
+[data-action-confirmed="static"] {
+  position: relative;
+}
+[data-action-confirmed] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 40%, transparent);
+}
+[data-action-confirmed]::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--background);
+  pointer-events: none;
+}
+[data-action-confirmed]::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -4px;
+  right: -1px;
+  width: 6px;
+  height: 10px;
+  border: solid var(--primary-foreground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-action-confirmed] {
+    animation: action-confirm-ring 1.6s ease-out;
+  }
+  [data-action-confirmed]::after {
+    animation: action-confirm-pop 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  [data-action-confirmed]::before {
+    animation: action-confirm-fade 0.3s ease-out 0.1s both;
+  }
+}
+@keyframes action-confirm-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 60%, transparent); }
+  25% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--primary) 40%, transparent); }
+  100% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent); }
+}
+@keyframes action-confirm-pop {
+  from { transform: scale(0.3); opacity: 0; }
+}
+@keyframes action-confirm-fade {
+  from { opacity: 0; }
+}

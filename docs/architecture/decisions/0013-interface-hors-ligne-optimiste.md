@@ -79,7 +79,8 @@ Chaque mécanisme s'applique là où il sert ; la fiche de la page (`docs/web/`)
 
 **Notifications éphémères (toasts)**
 - Composant maison (`components/ui/toaster`), **sans dépendance** : une seule zone `aria-live="polite"` (`role="status"`) ; `role="alert"` pour une erreur.
-- Usage : confirmer une action réussie ou mise en file (« Équipement ajouté », « Enregistré, envoi au retour du réseau »), proposer « Annuler » ou « Rétablir ». Une erreur de saisie reste **à côté du champ**, jamais seulement dans un toast.
+- Usage : proposer « Annuler », « Rétablir » ou « Réessayer », et signaler une erreur.
+- **Confirmation sans fenêtre (2026-12-18, demande du propriétaire)** : une simple confirmation (« Équipement ajouté », « Gardé sur cet appareil »), sans bouton, n'ouvre plus de toast : lors d'actions successives, les fenêtres s'empilaient et masquaient l'écran. Le bouton (ou le lien) qui a lancé l'action s'entoure un instant (1,6 s) de cuivre et porte une coche ronde (attribut `data-action-confirmed`, styles dans `globals.css`, animation coupée si le mouvement est réduit : le changement de couleur reste). Le texte reste annoncé aux lecteurs d'écran (zone `role="status"`). Si l'élément a disparu (ligne retirée, page quittée), le changement de la page tient lieu de confirmation. Une erreur de saisie reste **à côté du champ**, jamais seulement dans un toast.
 - Placement : en bas, au-dessus de la barre de navigation sur mobile ; en bas à droite sur ordinateur. Trois au plus à la fois, le plus récent en bas.
 - Durée : 5 s ; **10 s au moins** pour un toast qui porte une action ; minuteur en pause au survol et au focus ; fermeture au clavier (Échap) et par un bouton. Un toast d'erreur qui demande une action ne disparaît pas seul (WCAG 2.2.1).
 
