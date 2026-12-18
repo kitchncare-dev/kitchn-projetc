@@ -4,6 +4,7 @@ import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Page, Paginated } from '../../core/pagination/pagination.js';
 import type { Prisma, User } from '../../generated/prisma/client.js';
+import { normalizePersonName } from './person-name.js';
 
 export interface NewUser {
   email: string;
@@ -59,8 +60,8 @@ export class UsersService {
       data: {
         email: UsersService.normalizeEmail(data.email),
         passwordHash: data.passwordHash,
-        firstName: data.firstName.trim(),
-        lastName: data.lastName.trim(),
+        firstName: normalizePersonName(data.firstName),
+        lastName: normalizePersonName(data.lastName),
         phone: data.phone?.trim() || null,
       },
     });
@@ -70,8 +71,14 @@ export class UsersService {
     return this.prisma.client.user.update({
       where: { id },
       data: {
-        firstName: changes.firstName?.trim(),
-        lastName: changes.lastName?.trim(),
+        firstName:
+          changes.firstName === undefined
+            ? undefined
+            : normalizePersonName(changes.firstName),
+        lastName:
+          changes.lastName === undefined
+            ? undefined
+            : normalizePersonName(changes.lastName),
         phone:
           changes.phone === undefined
             ? undefined
