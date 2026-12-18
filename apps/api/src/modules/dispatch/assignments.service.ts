@@ -34,11 +34,7 @@ import {
   nextLateStep,
 } from './late-arrival.js';
 import { DispatchSettingsService } from './dispatch-settings.service.js';
-import {
-  DispatchService,
-  equipmentOf,
-  placeOf,
-} from './dispatch.service.js';
+import { DispatchService, equipmentOf, placeOf } from './dispatch.service.js';
 import type { MissionHistoryItemDto } from './dto/mission-history.dto.js';
 import type { Page, Paginated } from '../../core/pagination/pagination.js';
 import type {
@@ -117,7 +113,8 @@ export class AssignmentsService implements OnModuleInit {
     const [row] = await this.prisma.client.$queryRaw<{ purged: number }[]>`
       SELECT app.purge_assignment_positions() AS purged`;
     const purged = row?.purged ?? 0;
-    if (purged > 0) this.logger.log(`${purged} position(s) effacée(s) (R05 g, 48 h).`);
+    if (purged > 0)
+      this.logger.log(`${purged} position(s) effacée(s) (R05 g, 48 h).`);
     return purged;
   }
 
@@ -239,6 +236,22 @@ export class AssignmentsService implements OnModuleInit {
   ): Promise<Assignment | null> {
     return this.prisma.client.assignment.findFirst({
       where: { serviceRequestId, status: 'COMPLETED' },
+    });
+  }
+
+  /** Affectations clôturées de plusieurs demandes (fin de l'intervention), pour les avis à donner. */
+  async completedForRequests(
+    serviceRequestIds: string[],
+  ): Promise<
+    { serviceRequestId: string; endedAt: Date | null; updatedAt: Date }[]
+  > {
+    if (serviceRequestIds.length === 0) return [];
+    return this.prisma.client.assignment.findMany({
+      where: {
+        serviceRequestId: { in: serviceRequestIds },
+        status: 'COMPLETED',
+      },
+      select: { serviceRequestId: true, endedAt: true, updatedAt: true },
     });
   }
 
@@ -802,7 +815,10 @@ export class AssignmentsService implements OnModuleInit {
             take: 200,
           }),
           this.prisma.client.assignment.findMany({
-            where: { status: 'ACTIVE', serviceRequest: { status: 'CANCELLED' } },
+            where: {
+              status: 'ACTIVE',
+              serviceRequest: { status: 'CANCELLED' },
+            },
             select: { serviceRequestId: true },
             take: 200,
           }),
@@ -902,9 +918,7 @@ export class AssignmentsService implements OnModuleInit {
 
     const [request] = await asDispatchSystem(
       async () =>
-        await this.requests.findAssigned([
-          assignment.serviceRequestId,
-        ]),
+        await this.requests.findAssigned([assignment.serviceRequestId]),
     );
     const guard = {
       id: assignment.id,
@@ -935,7 +949,10 @@ export class AssignmentsService implements OnModuleInit {
           title: 'Le technicien est en retard',
           body: `Le technicien est en route mais en retard. Nouvelle arrivée prévue vers ${clock(expected)}. Vous pouvez annuler sans frais.`,
           link: `/demandes/${request.id}`,
-          data: { service_request_id: request.id, assignment_id: assignment.id },
+          data: {
+            service_request_id: request.id,
+            assignment_id: assignment.id,
+          },
           dedupeKey: `service_request.technician_late:${assignment.id}:${expected.toISOString()}`,
         });
       return true;
@@ -953,7 +970,9 @@ export class AssignmentsService implements OnModuleInit {
         }),
     );
     if (count !== 1) return false;
-    const replyBefore = new Date(now.getTime() + rule.lateReplyMinutes * 60_000);
+    const replyBefore = new Date(
+      now.getTime() + rule.lateReplyMinutes * 60_000,
+    );
     await this.notifyTechnician(assignment.technicianUserId, {
       type: 'assignment.late_check',
       title: 'Êtes-vous toujours en route ?',
@@ -1022,9 +1041,7 @@ export class AssignmentsService implements OnModuleInit {
     await this.dispatch.advance(assignment.serviceRequestId);
     const [request] = await asDispatchSystem(
       async () =>
-        await this.requests.findAssigned([
-          assignment.serviceRequestId,
-        ]),
+        await this.requests.findAssigned([assignment.serviceRequestId]),
     );
     if (request)
       await this.notifyClient(request, {
@@ -1068,7 +1085,8 @@ export class AssignmentsService implements OnModuleInit {
         after: {
           service_request_id: assignment.serviceRequestId,
           reason,
-          expected_arrival_at: assignment.expectedArrivalAt?.toISOString() ?? null,
+          expected_arrival_at:
+            assignment.expectedArrivalAt?.toISOString() ?? null,
           late_since: assignment.lateSince?.toISOString() ?? null,
         },
       },

@@ -16,10 +16,12 @@ import type {
   PaginatedReceivedReviewsDto,
   ReceivedReviewDto,
   ReviewDto,
+  ReviewableRequestDto,
   ReviewStateDto,
 } from './dto/review.dto.js';
 import {
   normalizeComment,
+  REVIEW_PERIOD_MS,
   reviewActions,
   reviewDeadline,
 } from './review-rules.js';
@@ -135,6 +137,43 @@ export class ReviewsService {
         now: new Date(),
       }),
     };
+  }
+
+  /**
+   * Demandes que l'utilisateur peut encore noter (créateur, terminées depuis moins d'une semaine, pas encore
+   * notées) : bouton « Noter » de la liste des demandes clôturées.
+   */
+  async reviewable(
+    access: OrganizationAccess,
+    userId: string,
+  ): Promise<ReviewableRequestDto[]> {
+    if (!access.permissions.has(REQUEST_REVIEW)) return [];
+    const now = new Date();
+    const ids = await this.requests.completedCreatedBy(
+      access.organization.id,
+      userId,
+      new Date(now.getTime() - REVIEW_PERIOD_MS),
+    );
+    const [completed, reviewed] = await Promise.all([
+      this.assignments.completedForRequests(ids),
+      this.prisma.client.serviceRequestReview.findMany({
+        where: { serviceRequestId: { in: ids } },
+        select: { serviceRequestId: true },
+      }),
+    ]);
+    const done = new Set(reviewed.map((row) => row.serviceRequestId));
+    return completed
+      .filter((row) => !done.has(row.serviceRequestId))
+      .map((row) => ({
+        service_request_id: row.serviceRequestId,
+        deadline: reviewDeadline(completedAtOf(row)),
+      }))
+      .filter((row) => now < row.deadline)
+      .sort((a, b) => a.deadline.getTime() - b.deadline.getTime())
+      .map((row) => ({
+        service_request_id: row.service_request_id,
+        deadline: row.deadline.toISOString(),
+      }));
   }
 
   /**

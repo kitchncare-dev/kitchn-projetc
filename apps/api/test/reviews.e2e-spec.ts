@@ -82,6 +82,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     let tech: Technician;
     let rival: Technician;
     let establishmentId: string;
+    let clientOrgId: string;
     let libraryId: string;
     let typeId: string;
 
@@ -320,6 +321,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(client.auth)
         .send({ type: 'CUSTOMER', legal_name: 'Brasserie de Vincennes' })
         .expect(201);
+      clientOrgId = (organization.body as { id: string }).id;
       const establishment = await http()
         .post(
           `/v1/organizations/${(organization.body as { id: string }).id}/establishments`,
@@ -443,6 +445,58 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         await http().get(reviewPath(ids.requestId)).set(client.auth).expect(200)
       ).body as { deadline: string; allowed_actions: string[] };
       expect(state.allowed_actions).toEqual(['review']);
+      // Liste des demandes à noter (bouton « Noter » de R01) ; demande clôturée datée dans la liste
+      const reviewable = async () =>
+        (
+          (
+            await http()
+              .get(`/v1/organizations/${clientOrgId}/reviewable-requests`)
+              .set(client.auth)
+              .expect(200)
+          ).body as {
+            items: { service_request_id: string; deadline: string }[];
+          }
+        ).items;
+      expect(await reviewable()).toEqual([
+        { service_request_id: ids.requestId, deadline: state.deadline },
+      ]);
+      const closedList = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/service-requests`)
+          .query({ phase: 'CLOSED' })
+          .set(client.auth)
+          .expect(200)
+      ).body as { items: { id: string; status: string; closed_at: string }[] };
+      expect(closedList.items[0]).toMatchObject({
+        id: ids.requestId,
+        status: 'COMPLETED',
+      });
+      expect(Date.parse(closedList.items[0].closed_at)).toBeGreaterThan(
+        Date.now() - 60_000,
+      );
+      const activeList = (
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/service-requests`)
+          .query({ phase: 'ACTIVE' })
+          .set(client.auth)
+          .expect(200)
+      ).body as { items: { id: string; closed_at: string | null }[] };
+      expect(activeList.items.some((item) => item.id === ids.requestId)).toBe(
+        false,
+      );
+      expect(activeList.items.every((item) => item.closed_at === null)).toBe(
+        true,
+      );
+      await http()
+        .get(`/v1/organizations/${clientOrgId}/service-requests`)
+        .query({ phase: 'ENCOURS' })
+        .set(client.auth)
+        .expect(422);
+      // Le technicien n'a rien à noter côté client
+      await http()
+        .get(`/v1/organizations/${clientOrgId}/reviewable-requests`)
+        .set(tech.auth)
+        .expect(404);
       // Délai : une semaine après la clôture
       const days = (Date.parse(state.deadline) - Date.now()) / 86_400_000;
       expect(days).toBeGreaterThan(6.9);
@@ -484,6 +538,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         review: { punctuality_rating: 5, comment: 'Rapide et soigneux' },
         allowed_actions: [],
       });
+      expect(await reviewable()).toEqual([]);
       expect(
         code(
           await http()

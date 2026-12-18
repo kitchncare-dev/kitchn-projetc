@@ -7,14 +7,16 @@ import { DismissibleConfirmation } from "@/components/site/dismissible-confirmat
 import { buttonVariants } from "@/components/ui/button-variants";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { withoutParam } from "@/lib/url-params";
-import { REQUEST_STATUSES, parsePage, parseStatus } from "@/lib/customer/requests";
+import { REQUEST_VIEWS, parsePage, parseView, viewHref } from "@/lib/customer/requests";
 import { fetchRequestsPage } from "@/lib/customer/requests-server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
 import { RequestsList } from "./requests-list";
 
-// R01 : mes demandes (docs/web/pages-restaurateur.md, F13), accueil de l'espace restaurateur.
+// R01 : mes demandes (docs/web/pages-restaurateur.md, F13), accueil de l'espace restaurateur. Vue « En cours » par
+// défaut (recherche d'un technicien puis toutes les étapes qui suivent), « Clôturées » (la dernière d'abord, bouton
+// « Noter » tant que l'avis est possible) et « Brouillons ».
 // Premier affichage rendu ici, puis la liste vit dans le cache client (ADR 0013) : lisible hors ligne.
 // Une ligne ouvre le suivi de la demande (R03) ; un brouillon se reprend dans « Nouvelle demande ».
 
@@ -22,10 +24,6 @@ export const metadata: Metadata = { title: "Mes demandes" };
 
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
-
-function filterHref(status: string | undefined) {
-  return status ? `/demandes?statut=${status}` : "/demandes";
-}
 
 async function Requests({
   searchParams,
@@ -37,7 +35,7 @@ async function Requests({
   if (!session || !organization) return null; // le layout a déjà redirigé
 
   const params = await searchParams;
-  const status = parseStatus(first(params.statut));
+  const view = parseView(first(params.vue));
   const page = parsePage(first(params.page));
   const justSent = first(params.envoyee) === "1";
   const canCreate = organization.permissions.includes("request.create");
@@ -52,7 +50,7 @@ async function Requests({
     );
   }
 
-  const initial = await fetchRequestsPage(session.accessToken, organization.id, status, page);
+  const initial = await fetchRequestsPage(session.accessToken, organization.id, view, page);
   if (!initial) return null; // session perdue : proxy.ts redirige à la prochaine navigation
 
   return (
@@ -78,19 +76,19 @@ async function Requests({
         </Link>
       ) : null}
       <FilterChips
-        label="Filtrer par statut"
-        items={[{ value: undefined, filter: "Toutes" }, ...REQUEST_STATUSES].map((item) => ({
-          key: item.filter,
-          label: item.filter,
-          href: filterHref(item.value),
-          current: item.value === status,
+        label="Afficher les demandes"
+        items={REQUEST_VIEWS.map((item) => ({
+          key: item.value,
+          label: item.label,
+          href: viewHref(item.value),
+          current: item.value === view,
         }))}
       />
 
       <RequestsList
-        key={`${status ?? "all"}:${page}`}
+        key={`${view}:${page}`}
         organizationId={organization.id}
-        status={status}
+        view={view}
         page={page}
         initial={initial}
       />

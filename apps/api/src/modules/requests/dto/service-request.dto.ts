@@ -121,7 +121,24 @@ export class CancelServiceRequestDto {
   reason?: string;
 }
 
+/** Grandes étapes de la liste R01 : en cours (recherche, technicien trouvé, sur place, sans technicien), clôturées. */
+export const REQUEST_PHASES = ['ACTIVE', 'CLOSED'] as const;
+export type RequestPhaseValue = (typeof REQUEST_PHASES)[number];
+export const PHASE_STATUSES: Record<RequestPhaseValue, RequestStatusValue[]> = {
+  ACTIVE: ['SUBMITTED', 'ASSIGNED', 'IN_PROGRESS', 'NO_TECHNICIAN'],
+  CLOSED: ['COMPLETED', 'CANCELLED'],
+};
+
 export class ServiceRequestQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    enum: REQUEST_PHASES,
+    description:
+      'ACTIVE : en cours (SUBMITTED, ASSIGNED, IN_PROGRESS, NO_TECHNICIAN), de la plus récente à la plus ancienne ; CLOSED : terminées ou annulées, de la dernière clôturée à la plus ancienne. Combinable avec status.',
+  })
+  @IsOptional()
+  @IsIn(REQUEST_PHASES)
+  phase?: RequestPhaseValue;
+
   @ApiPropertyOptional({ enum: REQUEST_STATUSES })
   @IsOptional()
   @IsIn(REQUEST_STATUSES)
@@ -197,6 +214,14 @@ export class ServiceRequestSummaryDto {
   submitted_at!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   cancelled_at!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'Clôture (terminée ou annulée) ; null tant que la demande est ouverte',
+  })
+  closed_at!: string | null;
   @ApiProperty({
     type: [String],
     example: ['update', 'add_attachment', 'submit', 'cancel'],

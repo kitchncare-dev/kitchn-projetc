@@ -70,6 +70,20 @@ export class ReviewDto {
   @ApiProperty({ format: 'date-time' }) created_at!: string;
 }
 
+/** Demande que l'utilisateur peut encore noter (liste des demandes clôturées, bouton « Noter »). */
+export class ReviewableRequestDto {
+  @ApiProperty({ format: 'uuid' }) service_request_id!: string;
+  @ApiProperty({
+    format: 'date-time',
+    description: 'Fin du délai pour noter (une semaine après la clôture)',
+  })
+  deadline!: string;
+}
+
+export class ReviewableRequestsDto {
+  @ApiProperty({ type: [ReviewableRequestDto] }) items!: ReviewableRequestDto[];
+}
+
 /** Avis de la demande (null s'il n'est pas encore donné) et action permise, vu par le restaurateur. */
 export class ReviewStateDto {
   @ApiProperty({ type: ReviewDto, nullable: true }) review!: ReviewDto | null;

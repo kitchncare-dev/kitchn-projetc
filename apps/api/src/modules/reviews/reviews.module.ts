@@ -6,6 +6,7 @@ import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { RequestsModule } from '../requests/requests.module.js';
 import {
   AdminReviewReportsController,
+  ReviewableRequestsController,
   ReviewsController,
   TechnicianReviewsController,
 } from './reviews.controller.js';
@@ -26,6 +27,7 @@ import { ReviewsService } from './reviews.service.js';
   ],
   controllers: [
     ReviewsController,
+    ReviewableRequestsController,
     TechnicianReviewsController,
     AdminReviewReportsController,
   ],

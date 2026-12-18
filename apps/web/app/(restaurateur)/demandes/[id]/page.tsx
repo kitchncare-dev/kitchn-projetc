@@ -446,9 +446,11 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
 
       {/* Avis sur l'intervention clôturée (F23) : à donner une fois, puis affiché. */}
       {review && (review.review || review.allowed_actions.includes("review")) ? (
-        <Panel id="review-title" title={review.review ? "Votre avis" : "Notez l'intervention"}>
-          <RequestReview requestId={request.id} state={review} technician={technician ?? "le technicien"} />
-        </Panel>
+        <div id="avis" className="scroll-mt-6">
+          <Panel id="review-title" title={review.review ? "Votre avis" : "Notez l'intervention"}>
+            <RequestReview requestId={request.id} state={review} technician={technician ?? "le technicien"} />
+          </Panel>
+        </div>
       ) : null}
 
       {/* Suivi : les étapes en lignes, sans carte. */}
