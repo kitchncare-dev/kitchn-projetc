@@ -61,7 +61,7 @@ export function SiteFooter() {
         <p>
           Kitchn, la maintenance des équipements de cuisine professionnelle.
         </p>
-        <nav aria-label="Liens du pied de page" className="flex gap-6">
+        <nav aria-label="Liens du pied de page" className="flex flex-wrap gap-x-6">
           <Link
             href="/connexion"
             className="inline-flex min-h-11 items-center hover:text-foreground hover:underline"
@@ -73,6 +73,12 @@ export function SiteFooter() {
             className="inline-flex min-h-11 items-center hover:text-foreground hover:underline"
           >
             Créer un compte
+          </Link>
+          <Link
+            href="/contact"
+            className="inline-flex min-h-11 items-center hover:text-foreground hover:underline"
+          >
+            Nous contacter
           </Link>
         </nav>
       </div>

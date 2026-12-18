@@ -6,7 +6,7 @@ import { AdminBackLink } from "@/components/admin/back-link";
 import { FilterLinks, Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
-import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABEL, STATUS_FILTER_LABEL } from "@/lib/admin/accounts";
+import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABEL, STATUS_FILTER_LABEL, lastActivityLabel } from "@/lib/admin/accounts";
 import { PAGE_SIZE, fetchUsers } from "@/lib/admin/accounts-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 
@@ -79,6 +79,7 @@ async function UsersView({ searchParams }: { searchParams: PageProps<"/admin/uti
                   <span className={user.status === "SUSPENDED" ? "block font-medium text-destructive" : "block font-medium"}>
                     {ACCOUNT_STATUS_LABEL[user.status] ?? user.status}
                   </span>
+                  <span className="block text-muted-foreground tabular-nums">{lastActivityLabel(user.last_activity_at)}</span>
                   <span className="block text-muted-foreground">Inscrit le {dateFormat.format(new Date(user.created_at))}</span>
                 </span>
               </Link>

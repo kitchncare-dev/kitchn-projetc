@@ -150,12 +150,20 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(reader.auth)
         .expect(200);
       const body = res.body as {
-        items: { id: string; password_hash?: string }[];
+        items: {
+          id: string;
+          password_hash?: string;
+          last_activity_at: string;
+        }[];
         total: number;
       };
       expect(body.total).toBe(1);
       expect(body.items[0].id).toBe(member.id);
       expect(body.items[0]).not.toHaveProperty('password_hash');
+      // Dernière activité : dernier usage d'une session (ici, l'inscription qui a ouvert la session)
+      expect(Date.parse(body.items[0].last_activity_at)).toBeGreaterThan(
+        Date.now() - 10 * 60_000,
+      );
 
       const byEmail = await http()
         .get('/v1/admin/users')
@@ -196,7 +204,12 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           },
         ],
       });
-      expect((res.body as { sessions: unknown[] }).sessions).toHaveLength(1);
+      const detail = res.body as {
+        sessions: { last_used_at: string }[];
+        last_activity_at: string;
+      };
+      expect(detail.sessions).toHaveLength(1);
+      expect(detail.last_activity_at).toBe(detail.sessions[0].last_used_at);
       await http()
         .get(`/v1/admin/users/${randomUUID()}`)
         .set(reader.auth)

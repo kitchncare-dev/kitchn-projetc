@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { AdminBackLink } from "@/components/admin/back-link";
 import { Facts, Section } from "@/components/admin/detail";
 import { SuspensionPanel } from "@/components/admin/suspension-panel";
-import { ACCOUNT_STATUS_LABEL, DEVICE_LABEL, ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL, platformRoleLabel } from "@/lib/admin/accounts";
+import { ACCOUNT_STATUS_LABEL, DEVICE_LABEL, ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL, lastActivityLabel, platformRoleLabel } from "@/lib/admin/accounts";
 import { fetchPlatformRoles, fetchUser } from "@/lib/admin/accounts-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
@@ -51,6 +51,7 @@ async function UserView({ params }: { params: Promise<{ id: string }> }) {
           {ACCOUNT_STATUS_LABEL[user.status] ?? user.status}
           {suspended && user.suspended_at ? ` depuis le ${dateFormat.format(new Date(user.suspended_at))}` : ""}
         </p>
+        <p className="mt-1 text-muted-foreground tabular-nums">{lastActivityLabel(user.last_activity_at)}</p>
         {suspended && user.suspension_reason ? <p className="mt-1 text-muted-foreground">Motif : {user.suspension_reason}</p> : null}
         {self ? <p className="mt-1 text-sm text-muted-foreground">C’est votre compte.</p> : null}
       </div>

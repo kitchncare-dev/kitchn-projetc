@@ -22,7 +22,24 @@ export type AdminUser = {
   created_at: string;
   suspended_at: string | null;
   suspension_reason: string | null;
+  /** Dernière connexion ou dernier renouvellement de session ; null si jamais connecté. */
+  last_activity_at: string | null;
 };
+
+const activityFormat = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Paris",
+});
+
+/** Ligne affichée sous le statut d'un compte : « Dernière activité le 18 déc. 2026 à 14:32 ». */
+export function lastActivityLabel(lastActivityAt: string | null): string {
+  if (!lastActivityAt) return "Jamais connecté";
+  return `Dernière activité le ${activityFormat.format(new Date(lastActivityAt))}`;
+}
 
 export type AdminUserDetail = AdminUser & {
   platform_roles: string[];

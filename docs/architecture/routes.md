@@ -87,10 +87,14 @@ Règles de mise à jour :
 | F06 | POST | `/v1/auth/mfa/setup` | Générer le secret TOTP d'un compte administrateur | connecté | OK | Yes |
 | F06 | POST | `/v1/auth/mfa/verify` | Valider le code TOTP (activation avec phrase de secours, puis à chaque connexion admin) | connecté | OK | Yes |
 | F06 | POST | `/v1/auth/mfa/recover` | Utiliser la phrase de secours (désactive la MFA, ferme les autres sessions, audité) | connecté | OK | Yes |
-| F06 | GET | `/v1/admin/users` | Rechercher des utilisateurs | admin:user.read | OK | Yes |
+| F06 | GET | `/v1/admin/users` | Rechercher des utilisateurs (avec `last_activity_at` : dernière connexion ou dernier renouvellement de session) | admin:user.read | OK | Yes |
 | F06 | GET | `/v1/admin/users/{id}` | Détail d'un utilisateur (organisations, sessions, rôles) | admin:user.read | OK | Yes |
 | F06 | POST | `/v1/admin/users/{id}/suspend` | Suspendre un compte, révoque ses sessions (motif obligatoire, audité) | admin:user.suspend | OK | Yes |
 | F06 | POST | `/v1/admin/users/{id}/reactivate` | Réactiver un compte (motif, audité) | admin:user.suspend | OK | Yes |
+| F06 | POST | `/v1/contact-messages` | Page « Nous contacter » : déposer un message sans compte (204 ; limité comme la connexion) | public | OK | Yes |
+| F06 | GET | `/v1/admin/contact-messages` | Messages de contact (`status` OPEN ou HANDLED, paginés, `open_count`) | admin:contact.read | OK | Yes |
+| F06 | POST | `/v1/admin/contact-messages/{id}/handle` | Marquer un message traité (idempotent) | admin:contact.manage | OK | Yes |
+| F06 | POST | `/v1/admin/contact-messages/{id}/reopen` | Remettre un message à traiter | admin:contact.manage | OK | Yes |
 | F06 | GET | `/v1/admin/organizations` | Rechercher des organisations | admin:organization.read | OK | Yes |
 | F06 | GET | `/v1/admin/organizations/{id}` | Détail d'une organisation, ses établissements et membres | admin:organization.read | OK | Yes |
 | F06 | POST | `/v1/admin/organizations/{id}/suspend` | Suspendre une organisation (motif, audité) | admin:organization.suspend | OK | Yes |

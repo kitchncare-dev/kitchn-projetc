@@ -1,6 +1,6 @@
 # Pages publiques et communes
 
-Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), P06 (vérification de l'adresse), le 2026-12-05 ; P10 (premiers pas) et P11 (choix de l'espace), le 2026-12-07. Les autres pages sont **à faire**.
+Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), P06 (vérification de l'adresse), le 2026-12-05 ; P07 (nous contacter), le 2026-12-18 ; P10 (premiers pas) et P11 (choix de l'espace), le 2026-12-07. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
 ## Pages publiques (sans session)
@@ -16,8 +16,10 @@ Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie 
 | Se connecter (en-tête, ouverture, pied de page) | toujours | lien | `/connexion` |
 | Créer un compte | toujours | lien | `/inscription` |
 | Proposer mes services (bande des techniciens) | toujours | lien | `/inscription/technicien` |
+| Nous contacter (bande « Une question avant de commencer ? », pied de page) | toujours | lien | `/contact` (P07) |
 
 ### P02 `/connexion` : connexion (F02, F06)
+- **Mise en page** (2026-12-18, d'après un modèle fourni par le propriétaire, adapté à la charte) : carte centrée (`rounded-xl`, niveau 1) avec la marque, le titre « Se connecter », une phrase (« Accédez à vos demandes, missions et devis. »), les champs, le message d'erreur sous les champs, un filet, le bouton cuivre, puis « Pas encore de compte ? Créer un compte ». Sous la carte : « Un seul compte, que vous soyez restaurateur ou technicien », lien vers P07. Du modèle, ne sont pas repris le fond sombre et les dégradés, les avatars et le nombre d'utilisateurs (faux contenus interdits) ni le bouton « Continuer avec Google » : aucune connexion par un compte Google sans ADR validé et identifiant OAuth créé (voir `decisions/`).
 - **Champs** : adresse e-mail, mot de passe (bouton « Afficher le mot de passe »).
 - **Statut** : faite (`apps/web/app/(public)/connexion/`) : action serveur `login`, client de l'API côté serveur `lib/api/server.ts`, cookies `lib/session/cookies.ts`.
 - **Cookies** (ADR 0004) : `kitchn_access` (durée `expires_in` renvoyée par l'API) et `kitchn_refresh` (30 jours), `HttpOnly`, `Secure`, `SameSite=Lax`, chemin `/`. Le renouvellement (`POST /v1/auth/refresh`) reste à faire avec le client authentifié.
@@ -29,7 +31,7 @@ Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie 
 | Mot de passe oublié | toujours | lien | `/mot-de-passe-oublie` |
 | Créer un compte | toujours | lien | `/inscription` |
 
-Erreurs (message au-dessus du formulaire, annoncé aux lecteurs d'écran, adresse saisie conservée) :
+Erreurs (message sous les champs, annoncé aux lecteurs d'écran, adresse saisie conservée) :
 
 | Cas | Réponse de l'API | Message |
 |---|---|---|
@@ -122,6 +124,22 @@ Le restaurateur et le technicien n'ont **pas le même formulaire** (décision du
 - **Affiché si** : session ouverte et `GET /v1/me` renvoie `email_verified: false`. Sans jeton d'accès valable, ou si l'API ne répond pas, rien n'est affiché (un rendu serveur ne peut pas renouveler la session).
 - **Contenu** (court, `direction-artistique.md` règle 4, 2026-12-07) : « E-mail non vérifié », bouton « Renvoyer » (même action que P06, messages courts : « Lien envoyé »…) et bouton « Masquer pendant 3 jours ». Masqué, le bandeau disparaît tout de suite et revient trois jours plus tard : cookie `kitchn_email_banner` (`HttpOnly`, 3 jours) qui porte l'identifiant du compte, pour ne pas le masquer à une autre personne connectée sur le même appareil (`lib/auth/email-banner.ts`).
 - **Où** : uniquement dans les espaces connectés, sous leur en-tête (`espaces.md`) ; jamais sur l'accueil public `/`, qui redirige une personne connectée vers son espace (P01). Monté dans les espaces restaurateur et technicien.
+
+### P07 `/contact` : nous contacter (F06, 2026-12-18)
+- **But** : écrire à l'équipe sans compte. Page statique (hors du `matcher` de `proxy.ts`), liens depuis l'accueil (bande « Une question avant de commencer ? »), le pied de page des pages publiques et P02.
+- **Statut** : faite (`apps/web/app/(public)/contact/`) : action serveur `sendContactMessage`, contrôles partagés avec le formulaire (`validation.ts`).
+- **Champs** : nom (120 caractères), adresse e-mail (« Nous vous répondrons à cette adresse. »), objet (150), message (10 à 5 000). Erreurs sous chaque champ à l'envoi, effacées à la saisie ; le premier champ en erreur prend le focus.
+- **Après l'envoi** : « Message envoyé », rappel de l'adresse de réponse, lien « Écrire un autre message ». Le message arrive dans la rubrique A55 de l'administration ; la réponse se fait par e-mail, hors de l'application.
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Envoyer le message | toujours | `POST /v1/contact-messages` (sans compte) | « Message envoyé » |
+
+| Cas | Réponse de l'API | Message |
+|---|---|---|
+| Champ vide ou mal formé | (pas d'appel), 422 | sous le champ concerné |
+| Trop d'envois | 429 (même limite que la connexion, par adresse e-mail) | « Trop d'envois rapprochés. Patientez quelques minutes, puis réessayez. » |
+| API injoignable ou autre erreur | réseau, 5xx | « Le service ne répond pas pour le moment. Réessayez dans quelques instants. » |
 
 ## Pages communes (connecté)
 

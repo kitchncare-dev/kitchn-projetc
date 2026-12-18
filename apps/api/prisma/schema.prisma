@@ -113,6 +113,8 @@ model User {
   favoriteTechniciansAdded   FavoriteTechnician[]           @relation("FavoriteTechnicianCreatedBy")
   favoriteTechniciansRemoved FavoriteTechnician[]           @relation("FavoriteTechnicianRemovedBy")
 
+  contactMessagesHandled ContactMessage[] @relation("ContactMessageHandledBy")
+
   @@map("users")
 }
 
@@ -505,6 +507,25 @@ model AuditLog {
   @@index([resourceType, resourceId])
   @@index([action])
   @@map("audit_logs")
+}
+
+/// Message envoyé depuis la page publique « Nous contacter », sans compte. Lu et traité par l'administration
+/// (permissions admin:contact.read et admin:contact.manage, RLS). Écrit sans RETURNING : l'expéditeur ne le relit pas.
+model ContactMessage {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String    @db.VarChar(120)
+  email       String    @db.VarChar(254)
+  subject     String    @db.VarChar(150)
+  message     String    @db.VarChar(5000)
+  /// Traité par l'administration (null : à traiter)
+  handledAt   DateTime? @map("handled_at") @db.Timestamptz(6)
+  handledById String?   @map("handled_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  handledBy User? @relation("ContactMessageHandledBy", fields: [handledById], references: [id], onDelete: Restrict)
+
+  @@index([handledAt, createdAt(sort: Desc)])
+  @@map("contact_messages")
 }
 
 // ---------------------------------------------------------------------------

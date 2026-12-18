@@ -2,7 +2,6 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Page, Paginated } from '../../core/pagination/pagination.js';
-import type { User } from '../../generated/prisma/client.js';
 import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -26,29 +25,47 @@ export class AdminUsersService {
     private readonly audit: AuditService,
   ) {}
 
-  search(filters: UserSearch, page: Page): Promise<Paginated<User>> {
-    return this.users.search(filters, page);
+  /** Recherche de comptes, avec la dernière activité de chacun. */
+  async search(
+    filters: UserSearch,
+    page: Page,
+  ): Promise<Paginated<AdminUserDto>> {
+    const found = await this.users.search(filters, page);
+    const activity = await this.auth.lastActivityOf(
+      found.items.map((user) => user.id),
+    );
+    return {
+      items: found.items.map((user) =>
+        AdminUserDto.fromUser(user, activity.get(user.id)),
+      ),
+      total: found.total,
+    };
   }
 
   async detail(userId: string): Promise<AdminUserDetailDto> {
     const user = await this.users.getById(userId);
-    const [effective, memberships, sessions] = await Promise.all([
+    const [effective, memberships, sessions, activity] = await Promise.all([
       this.permissions.getEffectiveForUser(userId),
       this.organizations.listMembershipsOfUser(userId),
       this.auth.listOpenSessions(userId),
+      this.auth.lastActivityOf([userId]),
     ]);
-    return Object.assign({}, AdminUserDto.fromUser(user), {
-      platform_roles: effective.roles,
-      organizations: memberships.map((membership) => ({
-        organization_id: membership.organization.id,
-        legal_name: membership.organization.legalName,
-        type: membership.organization.type,
-        status: membership.organization.status,
-        role: membership.role,
-        member_since: membership.memberSince.toISOString(),
-      })),
-      sessions,
-    });
+    return Object.assign(
+      {},
+      AdminUserDto.fromUser(user, activity.get(userId)),
+      {
+        platform_roles: effective.roles,
+        organizations: memberships.map((membership) => ({
+          organization_id: membership.organization.id,
+          legal_name: membership.organization.legalName,
+          type: membership.organization.type,
+          status: membership.organization.status,
+          role: membership.role,
+          member_since: membership.memberSince.toISOString(),
+        })),
+        sessions,
+      },
+    );
   }
 
   /** Suspend un compte et ferme toutes ses sessions (effet immédiat : la garde refuse ses jetons). */

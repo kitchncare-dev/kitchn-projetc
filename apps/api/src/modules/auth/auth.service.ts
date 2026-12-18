@@ -277,6 +277,24 @@ export class AuthService {
     return count;
   }
 
+  /**
+   * Dernière activité de chaque compte (back-office) : dernier usage d'une de ses sessions, ouverte ou fermée
+   * (connexion ou renouvellement du jeton). Absent si le compte ne s'est jamais connecté.
+   */
+  async lastActivityOf(userIds: string[]): Promise<Map<string, Date>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await this.prisma.client.authSession.groupBy({
+      by: ['userId'],
+      where: { userId: { in: userIds } },
+      _max: { lastUsedAt: true },
+    });
+    const result = new Map<string, Date>();
+    for (const row of rows) {
+      if (row._max.lastUsedAt) result.set(row.userId, row._max.lastUsedAt);
+    }
+    return result;
+  }
+
   /** Sessions ouvertes d'un compte (back-office). */
   async listOpenSessions(userId: string): Promise<SessionDto[]> {
     return this.listSessions({ userId, sessionId: '' });
