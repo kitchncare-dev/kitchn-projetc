@@ -78,7 +78,7 @@ export function ScheduleCalendar({
     return (
       <p className="text-muted-foreground" role="status">
         Planning indisponible pour le moment.{" "}
-        <button type="button" className="font-medium text-primary underline-offset-4 hover:underline" onClick={() => query.refetch()}>
+        <button type="button" className="font-medium text-primary underline-offset-4 hover:underline dark:underline" onClick={() => query.refetch()}>
           Réessayer
         </button>
       </p>

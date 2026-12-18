@@ -109,7 +109,7 @@ function markerClass(point: MissionMapPoint, selected: boolean) {
   return cn(
     "block",
     point.kind === "OFFER" ? "rounded-full" : "rounded-xs",
-    point.in_zone === false ? "bg-muted-foreground" : "bg-primary",
+    point.in_zone === false ? "bg-muted-foreground" : "bg-brand",
     "shadow-md transition-[width,height] duration-150",
     selected ? "size-5 ring-2 ring-foreground ring-offset-2 ring-offset-background" : "size-4 ring-2 ring-background",
   );
