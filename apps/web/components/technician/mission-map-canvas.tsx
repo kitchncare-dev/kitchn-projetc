@@ -7,17 +7,24 @@ import { createPortal } from "react-dom";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 
 import type { MapCenter, MissionMap, MissionMapPoint } from "@/lib/technician/mission-map";
+import { isDarkApplied } from "@/lib/theme/color-scheme";
+import { useDarkMode } from "@/lib/theme/use-color-scheme";
 import { cn } from "@/lib/utils";
 
-// Fond de carte de la mini-carte du technicien (ADR 0015) : OpenFreeMap, style sombre, en 2D (ni rotation ni
-// inclinaison), affiché par MapLibre GL, chargé seulement dans le navigateur.
+// Fond de carte de la mini-carte du technicien (ADR 0015) : OpenFreeMap, en 2D (ni rotation ni inclinaison),
+// affiché par MapLibre GL, chargé seulement dans le navigateur. Style selon le thème (2026-12-18) : sombre
+// (« dark ») en thème sombre, clair (« positron ») en thème clair, changé à chaud quand le thème change.
 // Sans légende ni surbrillance (demande du propriétaire, 2026-12-17) : les formes parlent d'elles-mêmes.
 //   - maison : point de départ du technicien ; flèche : sa position actuelle (si partagée) ;
 //   - rond : proposition en attente ; carré : mission acceptée ; cuivre dans sa zone, gris en dehors.
 // Les points sont des boutons HTML (44 px, accessibles au clavier) ; en choisir un ouvre une bulle attachée au
 // point, dont le contenu est fourni par le parent.
 
-const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
+const STYLE_URL = {
+  dark: "https://tiles.openfreemap.org/styles/dark",
+  light: "https://tiles.openfreemap.org/styles/positron",
+} as const;
+const styleFor = (dark: boolean) => (dark ? STYLE_URL.dark : STYLE_URL.light);
 
 /** Textes des contrôles en français (vouvoiement). */
 const LOCALE: Record<string, string> = {
@@ -138,6 +145,9 @@ export function MissionMapCanvas({
   const frameBounds = useRef<import("maplibre-gl").LngLatBounds | null>(null);
   const moved = useRef(false);
   const select = useRef(onSelect);
+  // Thème appliqué : la carte suit (style chargé, puis changé à chaud)
+  const dark = useDarkMode();
+  const style = useRef<string | null>(null);
   // Réglages de création : la carte est créée une seule fois (le plein écran crée sa propre carte)
   const start = useRef(data.center);
   const fullscreen = useRef(size === "full");
@@ -160,7 +170,7 @@ export function MissionMapCanvas({
       try {
         const instance = new maplibre.Map({
           container: container.current,
-          style: STYLE_URL,
+          style: (style.current = styleFor(isDarkApplied())),
           center: start.current ? [start.current.longitude, start.current.latitude] : [2.35, 46.6],
           zoom: 10,
           locale: LOCALE,
@@ -205,6 +215,14 @@ export function MissionMapCanvas({
       map.current = null;
     };
   }, []);
+
+  // Changement de thème : nouveau style, les repères (éléments HTML) restent en place
+  useEffect(() => {
+    const next = styleFor(dark);
+    if (!created || !map.current || style.current === next) return;
+    style.current = next;
+    map.current.setStyle(next);
+  }, [dark, created]);
 
   // Repères du technicien, points et cadrage, à chaque nouvelle lecture
   useEffect(() => {
@@ -313,12 +331,12 @@ export function MissionMapCanvas({
 
   return (
     <div className={cn("flex flex-col gap-2", size === "full" && "min-h-0 flex-1")}>
-      {/* Carte sombre (demande du propriétaire) : la classe dark donne aux repères et à la bulle les couleurs du thème sombre.
-          Sans fond de carte (hors ligne, tuiles en échec), un aplat clair neutre : un rectangle noir passait pour une panne. */}
+      {/* Repères et bulle aux couleurs du thème de la page (clair ou sombre, comme le fond de carte).
+          Sans fond de carte (hors ligne, tuiles en échec), un aplat neutre : un rectangle noir passait pour une panne. */}
       <div
         className={cn(
           "w-full overflow-hidden text-foreground",
-          offline || failure === "tiles" ? "bg-muted" : "dark bg-background",
+          offline || failure === "tiles" ? "bg-muted" : "bg-background",
           size === "full" ? "min-h-0 flex-1" : "rounded-xl",
         )}
       >
