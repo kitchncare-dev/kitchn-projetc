@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
+import { AddressField } from "@/components/ui/address-field";
 import { TextField } from "@/components/ui/field";
 import { updateOrganization } from "@/lib/customer/organization-actions";
 import type { OrganizationInput } from "@/lib/customer/organization";
@@ -39,7 +40,18 @@ export function OrganizationForm({ initial, readOnly }: { initial: OrganizationI
         {...field("siret")}
         onChange={(value) => setValues((current) => ({ ...current, siret: siretInput(value) }))}
       />
-      <TextField label="Numéro et rue" optional autoComplete="address-line1" maxLength={200} {...field("address_line1")} />
+      <AddressField
+        optional
+        {...field("address_line1")}
+        onPick={(suggestion) =>
+          setValues((current) => ({
+            ...current,
+            address_line1: suggestion.address_line1,
+            postal_code: suggestion.postal_code,
+            city: suggestion.city,
+          }))
+        }
+      />
       <TextField label="Complément" optional autoComplete="address-line2" maxLength={200} {...field("address_line2")} />
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-end gap-3">
         <TextField label="Code postal" optional autoComplete="postal-code" inputMode="numeric" maxLength={20} {...field("postal_code")} />

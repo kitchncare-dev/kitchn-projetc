@@ -232,6 +232,8 @@ export async function signupTechnician(
               "Ce SIRET est déjà inscrit. Si c'est le vôtre, connectez-vous avec le compte qui l'a enregistré.",
           });
         }
+        if (error.code === "address_not_found")
+          return failure(progress, created, { address_line1: error.detail ?? FIELD_MESSAGES.address_line1 }, 2);
         if (response.status === 422)
           return failure(progress, created, mapValidationErrors(error), 2);
         return failure(

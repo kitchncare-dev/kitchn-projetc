@@ -7,7 +7,10 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/core/database/prisma.service.js';
-import { Geocoder } from '../src/modules/geocoding/geocoder.js';
+import {
+  Geocoder,
+  GeocodingUnavailableError,
+} from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
 import { TechnicianCoverageService } from '../src/modules/technicians/technician-coverage.service.js';
 import { enrollMfa } from './mfa-helper.js';
@@ -346,7 +349,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       const notFound = await http()
         .put('/v1/me/technician-profile/service-area')
         .set(tech.auth)
-        .send({ ...base, postal_code: randomPostalCode('38') })
+        .send({
+          ...base,
+          postal_code: lyonPostal,
+          address_line1: '1 rue introuvable',
+        })
         .expect(422);
       expect((notFound.body as { code: string }).code).toBe(
         'address_not_found',
@@ -612,9 +619,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(
         await ids({ ...criteria, at: nextParisTime(7, 10), checkHours: true }),
       ).not.toContain(profileId);
-      expect(
-        await ids({ ...criteria, at: nextParisTime(7, 10) }),
-      ).toContain(profileId);
+      expect(await ids({ ...criteria, at: nextParisTime(7, 10) })).toContain(
+        profileId,
+      );
       expect(await ids({ ...criteria, at: null })).toContain(profileId);
 
       // Absence en cours au moment demandé
@@ -644,7 +651,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect((await coverage()).readiness.receives_requests).toBe(false);
     });
 
-    it('géocode l’adresse des établissements, sans bloquer la saisie si elle est introuvable', async () => {
+    it('vérifie et géocode l’adresse des établissements : introuvable refusée, service en panne acceptée sans position', async () => {
       const organization = await http()
         .post('/v1/organizations')
         .set(restaurateur.auth)
@@ -675,13 +682,87 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         geocoded: true,
       });
 
-      // Adresse introuvable : enregistrée quand même, position effacée
+      // Adresse introuvable : refusée, rien n'est modifié
+      const refused = await http()
+        .patch(`/v1/establishments/${establishmentId}`)
+        .set(restaurateur.auth)
+        .send({ address_line1: '3 impasse introuvable', city: 'Grenoble' })
+        .expect(422);
+      expect((refused.body as { code: string }).code).toBe('address_not_found');
+      const unchanged = (
+        await http()
+          .get(`/v1/establishments/${establishmentId}`)
+          .set(restaurateur.auth)
+          .expect(200)
+      ).body as { address_line1: string; city: string };
+      expect(unchanged).toMatchObject({
+        address_line1: '1 rue du Port',
+        city: 'Villeurbanne',
+      });
+      expect(await position()).toEqual({
+        latitude: near.latitude,
+        geocoded: true,
+      });
+      // À la création aussi : aucun établissement créé
+      await http()
+        .post(`/v1/organizations/${organizationId}/establishments`)
+        .set(restaurateur.auth)
+        .send({
+          name: 'Annexe',
+          address_line1: '9 rue introuvable',
+          postal_code: nearPostal,
+          city: 'Villeurbanne',
+        })
+        .expect(422);
+
+      // Service d'adresses en panne : adresse acceptée, position effacée (à localiser plus tard)
+      const spy = vi
+        .spyOn(geocoder, 'geocode')
+        .mockRejectedValueOnce(new GeocodingUnavailableError('test'));
       await http()
         .patch(`/v1/establishments/${establishmentId}`)
         .set(restaurateur.auth)
-        .send({ postal_code: randomPostalCode('38'), city: 'Grenoble' })
+        .send({ address_line1: '2 rue du Port' })
         .expect(200);
+      spy.mockRestore();
       expect(await position()).toEqual({ latitude: null, geocoded: false });
+
+      // Suggestions pendant la saisie (publiques, pour les formulaires d'inscription)
+      const suggestions = await http()
+        .get('/v1/addresses/suggestions')
+        .query({ q: 'rue de rivoli' })
+        .expect(200);
+      expect(
+        (suggestions.body as { items: { postal_code: string }[] }).items[0],
+      ).toMatchObject({
+        address_line1: '10 Rue de Rivoli',
+        postal_code: '75001',
+        country_code: 'FR',
+      });
+      await http()
+        .get('/v1/addresses/suggestions')
+        .query({ q: 'ab' })
+        .expect(422);
+
+      // Adresse du siège de l'organisation : vérifiée aussi
+      await http()
+        .patch(`/v1/organizations/${organizationId}`)
+        .set(restaurateur.auth)
+        .send({
+          address_line1: '5 allée introuvable',
+          postal_code: '69100',
+          city: 'Villeurbanne',
+        })
+        .expect(422);
+      await http()
+        .patch(`/v1/organizations/${organizationId}`)
+        .set(restaurateur.auth)
+        .send({
+          address_line1: '5 rue du Port',
+          postal_code: '69100',
+          city: 'Villeurbanne',
+        })
+        .expect(200);
     });
   },
 );

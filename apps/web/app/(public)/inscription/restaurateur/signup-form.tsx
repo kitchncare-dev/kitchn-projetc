@@ -15,6 +15,7 @@ import { ArrowLeft, ArrowRight, LoaderCircle, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SelectField } from "@/components/customer/select-field";
+import { AddressField } from "@/components/ui/address-field";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 import {
   ACCESS_INSTRUCTIONS_HELP,
@@ -421,13 +422,17 @@ export function CustomerSignupForm({
             options={ESTABLISHMENT_KIND_OPTIONS}
             error={errors.establishment_kind}
           />
-          <TextField
+          <AddressField
             label="Adresse"
             name="address_line1"
-            autoComplete="address-line1"
             isRequired
             value={values.address_line1}
             onChange={set("address_line1")}
+            onPick={(suggestion) => {
+              set("address_line1")(suggestion.address_line1);
+              set("postal_code")(suggestion.postal_code);
+              set("city")(suggestion.city);
+            }}
             errorMessage={errors.address_line1}
           />
           <TextField

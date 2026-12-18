@@ -6,6 +6,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
+import { AddressField } from "@/components/ui/address-field";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
 import { createEstablishment, updateEstablishment } from "@/lib/customer/establishment-actions";
@@ -117,7 +118,20 @@ export function EstablishmentForm({
         }}
       />
       <Group title="Adresse">
-        <TextField label="Numéro et rue" isRequired autoComplete="address-line1" maxLength={200} {...field("address_line1")} />
+        <AddressField
+          isRequired
+          {...field("address_line1")}
+          onPick={(s) => {
+            setValues((current) => ({ ...current, address_line1: s.address_line1, postal_code: s.postal_code, city: s.city }));
+            setErrors((current) => {
+              const next = { ...current };
+              delete next.address_line1;
+              delete next.postal_code;
+              delete next.city;
+              return next;
+            });
+          }}
+        />
         <TextField label="Complément" optional autoComplete="address-line2" maxLength={200} {...field("address_line2")} />
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
           <TextField label="Code postal" isRequired autoComplete="postal-code" inputMode="numeric" maxLength={20} {...field("postal_code")} />
