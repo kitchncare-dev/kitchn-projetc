@@ -48,8 +48,8 @@ Liens vers les rubriques permises, et compteurs utiles (dossiers techniciens à 
 Suspendre demande une confirmation avec motif ; le dernier `SUPER_ADMIN` ne peut pas être retiré, et un administrateur ne retire pas ses propres rôles (l'API le refuse).
 
 **Statut A10 à A15** : faites (`app/admin/(console)/utilisateurs/`, `app/admin/(console)/organisations/`, `lib/admin/accounts*.ts`, `lib/admin/account-actions.ts`, `components/admin/`). Comme pour les techniciens, sans la permission de lecture la page n'affiche que « Page introuvable » (`PlatformGate`).
-- **A10** : filtres par statut en liens (`?statut=ACTIVE|SUSPENDED`, « Tous » par défaut), recherche `?q=` (adresse e-mail, prénom, nom), 20 comptes par page (`?page=`). Chaque ligne : nom, adresse e-mail, statut (suspendu en rouge), date d'inscription.
-- **A11** : en-tête (statut, date et motif de suspension ; « C'est votre compte. » sur le sien), puis sections **Suspension** ou **Réactivation** (avec `admin:user.suspend`, absente sur son propre compte), **Compte**, **Rôles plateforme**, **Organisations** (lien vers A13 seulement avec `admin:organization.read`), **Sessions ouvertes** (appareil, dernière activité, expiration). Les rôles se gèrent avec `admin:role.assign` **et** `admin:role.read` (la liste `GET /v1/admin/roles` donne l'identifiant à envoyer ; seuls les rôles `PLATFORM` sont proposés, sans ceux déjà tenus) ; Retirer demande une seconde pression. Sans ces permissions, les rôles se lisent sans bouton.
+- **A10** : filtres par statut en liens (`?statut=ACTIVE|SUSPENDED`, « Tous » par défaut), recherche `?q=` (adresse e-mail, prénom, nom), 20 comptes par page (`?page=`). Chaque ligne : nom, adresse e-mail, statut (suspendu en rouge), dessous la dernière activité (« Dernière activité le 18 déc. 2026 à 14:32 » ou « Jamais connecté », 2026-12-18), date d'inscription.
+- **A11** : en-tête (statut, date et motif de suspension, dernière activité sous le statut ; « C'est votre compte. » sur le sien), puis sections **Suspension** ou **Réactivation** (avec `admin:user.suspend`, absente sur son propre compte), **Compte**, **Rôles plateforme**, **Organisations** (lien vers A13 seulement avec `admin:organization.read`), **Sessions ouvertes** (appareil, dernière activité, expiration). Les rôles se gèrent avec `admin:role.assign` **et** `admin:role.read` (la liste `GET /v1/admin/roles` donne l'identifiant à envoyer ; seuls les rôles `PLATFORM` sont proposés, sans ceux déjà tenus) ; Retirer demande une seconde pression. Sans ces permissions, les rôles se lisent sans bouton.
 - **A12** : filtres en liens par type (`?type=CUSTOMER|TECHNICIAN`) et par statut (`?statut=`), cumulables, recherche `?q=` (raison sociale, nom commercial, ville, début du SIRET), 20 par page. Chaque ligne : nom commercial ou raison sociale, type, ville, SIRET, statut, « Archivée ».
 - **A13** : en-tête (type, statut, motif, date d'archivage), sections **Suspension** ou **Réactivation** (avec `admin:organization.suspend`), **Identité**, **Membres** (lien vers A11 seulement avec `admin:user.read`), **Établissements** (archivés signalés). L'API renvoie les 100 premiers membres et établissements : « 100 affichés sur N » au-delà.
 - Suspendre et réactiver ouvrent une confirmation avec motif obligatoire (3 caractères au moins, conservé dans le journal d'audit) ; en ligne seulement (ADR 0013), désactivé hors connexion. Les refus de l'API (son propre compte, dernier super-administrateur, ses propres rôles) s'affichent sous les boutons.
@@ -114,3 +114,13 @@ Chaque enregistrement crée une version (auditée) qui s'applique aux opération
 | Conserver l'avis | signalement à traiter | en ligne : idem (`KEPT`) | toast « Avis conservé » |
 
 Prévu : paiements et remboursements (F17), litiges et conversations (F24), indicateurs (F29).
+
+### A55 `/admin/contact` : messages de contact (F06, 2026-12-18)
+- **Statut** : faite (`apps/web/app/admin/(console)/contact/`, `lib/admin/contact-message*.ts`), permission `admin:contact.read`, entrée « Messages de contact » de l'accueil A03.
+- **Affiche** : puces « À traiter (N) » / « Traités » (`?statut=traites`) ; chaque message : objet, date, nom, adresse e-mail (lien `mailto:` avec « Re : objet »), texte, date de traitement. 20 par page, du plus récent au plus ancien. Vide expliqué ; liste indisponible : message.
+- **Données** : `GET /v1/admin/contact-messages?status=OPEN|HANDLED` (`open_count` pour la puce).
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Marquer comme traité | message à traiter, `admin:contact.manage` | en ligne : `POST /v1/admin/contact-messages/{id}/handle` | confirmation sur le bouton, le message passe dans « Traités » |
+| Remettre à traiter | message traité, `admin:contact.manage` | en ligne : `POST /v1/admin/contact-messages/{id}/reopen` | le message revient dans « À traiter » |

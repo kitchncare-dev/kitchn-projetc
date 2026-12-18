@@ -13,7 +13,7 @@ import { login, type LoginState } from "./actions";
 const initialState: LoginState = { error: "", email: "" };
 
 const fieldClass =
-  "block h-12 w-full rounded-full border border-input bg-card px-5 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
+  "block h-12 w-full rounded-full border border-input bg-background px-5 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
 
 /** Adresse de retour (`?suite=`), lue dans l'URL côté navigateur. */
 function NextPathField() {
@@ -28,21 +28,11 @@ export function LoginForm() {
   const hasError = state.error !== "";
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-6" aria-describedby={hasError ? errorId : undefined}>
+    <form action={formAction} noValidate className="flex flex-col gap-5" aria-describedby={hasError ? errorId : undefined}>
       <Suspense fallback={<input type="hidden" name="suite" value="" />}>
         <NextPathField />
       </Suspense>
 
-      <div
-        id={errorId}
-        role="alert"
-        className={cn(
-          "rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive",
-          !hasError && "hidden",
-        )}
-      >
-        {state.error}
-      </div>
 
       <div className="flex flex-col gap-2">
         <label htmlFor="email" className="text-sm font-medium">
@@ -96,6 +86,19 @@ export function LoginForm() {
           </button>
         </div>
       </div>
+
+      <div
+        id={errorId}
+        role="alert"
+        className={cn(
+          "-mt-2 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive",
+          !hasError && "hidden",
+        )}
+      >
+        {state.error}
+      </div>
+
+      <hr className="border-border" />
 
       <Button type="submit" size="touch" isDisabled={pending} className="w-full">
         {pending ? (

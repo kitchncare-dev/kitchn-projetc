@@ -45,11 +45,20 @@ export class AdminUserDto extends UserDto {
   suspended_at!: string | null;
   @ApiProperty({ nullable: true, type: String })
   suspension_reason!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'Dernière activité : dernière connexion ou dernier renouvellement de session ; null si jamais connecté',
+  })
+  last_activity_at!: string | null;
 
-  static fromUser(user: User): AdminUserDto {
+  static fromUser(user: User, lastActivityAt?: Date): AdminUserDto {
     return Object.assign({}, UserDto.from(user), {
       suspended_at: user.suspendedAt?.toISOString() ?? null,
       suspension_reason: user.suspensionReason,
+      last_activity_at: lastActivityAt?.toISOString() ?? null,
     });
   }
 }

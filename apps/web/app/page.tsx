@@ -127,6 +127,25 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Contact : une question avant de créer un compte. */}
+        <section aria-labelledby="contact">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-16">
+            <div className="flex flex-col gap-2">
+              <h2 id="contact" className="text-2xl font-semibold">
+                Une question avant de commencer ?
+              </h2>
+              <p className="max-w-prose text-muted-foreground">
+                Écrivez à l&apos;équipe Kitchn, sans créer de compte. Nous vous répondons par e-mail.
+              </p>
+            </div>
+            <Link
+              href="/contact"
+              className={cn(buttonVariants({ variant: "outline", size: "touch" }), "w-full shrink-0 sm:w-auto")}
+            >
+              Nous contacter
+            </Link>
+          </div>
+        </section>
       </main>
 
       <SiteFooter />

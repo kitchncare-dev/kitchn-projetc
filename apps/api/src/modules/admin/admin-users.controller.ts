@@ -21,7 +21,6 @@ import { toPage } from '../../core/pagination/pagination.js';
 import { AdminUsersService } from './admin-users.service.js';
 import {
   AdminUserDetailDto,
-  AdminUserDto,
   AdminUserQueryDto,
   PaginatedAdminUsersDto,
   SuspensionReasonDto,
@@ -43,14 +42,10 @@ export class AdminUsersController {
   async search(
     @Query() query: AdminUserQueryDto,
   ): Promise<PaginatedAdminUsersDto> {
-    const page = await this.adminUsers.search(
+    return this.adminUsers.search(
       { q: query.q, status: query.status },
       toPage(query),
     );
-    return {
-      items: page.items.map((user) => AdminUserDto.fromUser(user)),
-      total: page.total,
-    };
   }
 
   @Get(':id')

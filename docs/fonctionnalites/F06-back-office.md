@@ -42,7 +42,7 @@ Donner à l'équipe de la plateforme les outils minimaux de gestion : retrouver 
 - **Audit** : `auth.mfa_enabled`, `auth.mfa_failed` (code faux ou rejoué, phrase fausse), `auth.mfa_recovered`.
 
 ## Données concernées
-Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspended_at`, `suspension_reason`) et `auth_sessions` ; permissions `admin:user.read`, `admin:user.suspend` et politiques RLS (migration `f06_admin_users`). Lot 3 : colonnes `users.mfa_secret_encrypted`, `mfa_enabled_at`, `mfa_last_used_step`, `mfa_recovery_hash` et `auth_sessions.mfa_verified_at` (migration `f06_admin_mfa`). Lot 2 : colonnes `organizations.suspended_at` et `suspension_reason` (nullable), permissions `admin:organization.read`, `admin:organization.suspend` et politiques RLS (migration `f06_admin_organizations`). Voir `../architecture/modele-donnees.md`.
+Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspended_at`, `suspension_reason`) et `auth_sessions` ; permissions `admin:user.read`, `admin:user.suspend` et politiques RLS (migration `f06_admin_users`). Lot 3 : colonnes `users.mfa_secret_encrypted`, `mfa_enabled_at`, `mfa_last_used_step`, `mfa_recovery_hash` et `auth_sessions.mfa_verified_at` (migration `f06_admin_mfa`). Lot 2 : colonnes `organizations.suspended_at` et `suspension_reason` (nullable), permissions `admin:organization.read`, `admin:organization.suspend` et politiques RLS (migration `f06_admin_organizations`). Dernière activité d'un compte (2026-12-18) : `last_activity_at` dans la recherche et le détail, calculée sans nouvelle colonne (plus récent `auth_sessions.last_used_at` du compte, sessions fermées comprises : connexion ou renouvellement du jeton ; `null` si jamais connecté). Messages de contact (2026-12-18) : table `contact_messages`, permissions `admin:contact.read` et `admin:contact.manage` (migration `contact_messages`). Voir `../architecture/modele-donnees.md`.
 
 ## Routes API
 | Méthode | Route | Accès | Statut |
@@ -59,6 +59,10 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 | POST | `/v1/auth/mfa/setup` | connecté | faite |
 | POST | `/v1/auth/mfa/verify` | connecté | faite |
 | POST | `/v1/auth/mfa/recover` | connecté | faite |
+| POST | `/v1/contact-messages` | public | faite (2026-12-18) |
+| GET | `/v1/admin/contact-messages` | admin:contact.read | faite (2026-12-18) |
+| POST | `/v1/admin/contact-messages/{id}/handle` | admin:contact.manage | faite (2026-12-18) |
+| POST | `/v1/admin/contact-messages/{id}/reopen` | admin:contact.manage | faite (2026-12-18) |
 
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
@@ -67,6 +71,7 @@ Aucune nouvelle table. Lot 1 : colonnes existantes de `users` (`status`, `suspen
 | Organisations (recherche, détail, suspension) | `/admin/organisations`, `/admin/organisations/{id}` (A12, A13) | faite (2026-12-08) |
 | Activation du second facteur (QR code, phrase de secours), saisie du code à la connexion, récupération | `/admin/securite`, `/admin/verification` (A01, A02) | faite (2026-12-08) |
 | Journal d'audit (F05) | `/admin/journal` (A15) | faite (2026-12-08) |
+| Messages de la page publique « Nous contacter » (P07) : à traiter, traités | `/admin/contact` (A55) | faite (2026-12-18) |
 | Apparence : palette de tout le site, pour tous les visiteurs (`GET /v1/appearance` public, `GET` / `PUT /v1/admin/appearance`, `admin:appearance.manage`, versionnée et auditée `appearance_settings.updated`) | `/admin/apparence` (A43) | faite (2026-12-10) |
 
 ## Critères d'acceptation
