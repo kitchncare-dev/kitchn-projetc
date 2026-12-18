@@ -13,6 +13,8 @@ export type ServiceRequestSummary = {
   scheduled_for: string | null;
   status: string;
   submitted_at: string | null;
+  /** Clôture (terminée ou annulée) ; null tant que la demande est ouverte. */
+  closed_at: string | null;
   allowed_actions: string[];
   created_at: string;
 };
@@ -20,6 +22,8 @@ export type ServiceRequestSummary = {
 export type RequestsPage = {
   items: ServiceRequestSummary[];
   total: number;
+  /** Vue « Clôturées » : demandes que l'utilisateur peut encore noter, avec la fin du délai. */
+  reviewable?: Record<string, string>;
   /** Heure de lecture côté serveur (ms) : la plus récente des deux copies (serveur, cache) l'emporte. */
   fetchedAt: number;
 };
@@ -46,9 +50,38 @@ export const URGENCY_LABEL: Record<Urgency, string> = {
   SCHEDULED: "Planifiée",
 };
 
-/** Statut reconnu, ou `undefined` (toutes les demandes). */
-export function parseStatus(value: string | null | undefined): string | undefined {
-  return REQUEST_STATUSES.some((item) => item.value === value) ? (value ?? undefined) : undefined;
+/**
+ * Vues de R01 (2026-12-18) : « En cours » par défaut (recherche d'un technicien, technicien trouvé, sur place,
+ * sans technicien), « Clôturées » (terminées ou annulées, la dernière clôturée d'abord, bouton « Noter »),
+ * « Brouillons ».
+ */
+export type RequestsView = "en-cours" | "cloturees" | "brouillons";
+
+export const REQUEST_VIEWS: { value: RequestsView; label: string }[] = [
+  { value: "en-cours", label: "En cours" },
+  { value: "cloturees", label: "Clôturées" },
+  { value: "brouillons", label: "Brouillons" },
+];
+
+/** Vue reconnue ; « En cours » par défaut. */
+export function parseView(value: string | null | undefined): RequestsView {
+  return REQUEST_VIEWS.find((item) => item.value === value)?.value ?? "en-cours";
+}
+
+/** Paramètres de l'API pour une vue. */
+export function viewQuery(view: RequestsView): Record<string, string> {
+  if (view === "cloturees") return { phase: "CLOSED" };
+  if (view === "brouillons") return { status: "DRAFT" };
+  return { phase: "ACTIVE" };
+}
+
+/** Adresse d'une vue de la liste (page 1 sans paramètre). */
+export function viewHref(view: RequestsView, page = 1): string {
+  const params = new URLSearchParams();
+  if (view !== "en-cours") params.set("vue", view);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `/demandes?${query}` : "/demandes";
 }
 
 export function parsePage(value: string | null | undefined): number {
@@ -63,14 +96,10 @@ export function withoutRequest(page: RequestsPage | undefined, requestId: string
   if (!page || !page.items.some((item) => item.id === requestId)) return page;
   return { ...page, items: page.items.filter((item) => item.id !== requestId), total: Math.max(0, page.total - 1) };
 }
-export const requestsKey = (organizationId: string, status: string | undefined, page: number) =>
-  [REQUESTS_KEY, organizationId, status ?? "all", page] as const;
+export const requestsKey = (organizationId: string, view: RequestsView, page: number) =>
+  [REQUESTS_KEY, organizationId, view, page] as const;
 
 /** Adresse de la route /bff de la liste (l'organisation vient de la session, jamais du navigateur). */
-export function requestsBffPath(status: string | undefined, page: number): string {
-  const params = new URLSearchParams();
-  if (status) params.set("statut", status);
-  if (page > 1) params.set("page", String(page));
-  const query = params.toString();
-  return query ? `/bff/demandes?${query}` : "/bff/demandes";
+export function requestsBffPath(view: RequestsView, page: number): string {
+  return `/bff${viewHref(view, page)}`;
 }

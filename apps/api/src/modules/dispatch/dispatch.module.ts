@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
+import { ClientTechniciansModule } from '../client-technicians/client-technicians.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { RequestsModule } from '../requests/requests.module.js';
@@ -25,6 +26,7 @@ import { MissionMapService } from './mission-map.service.js';
 @Module({
   imports: [
     AuditModule,
+    ClientTechniciansModule,
     NotificationsModule,
     OrganizationsModule,
     RequestsModule,

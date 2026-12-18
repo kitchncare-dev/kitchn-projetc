@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { ApiUnavailableError } from "@/lib/api/server";
-import { parsePage, parseStatus } from "@/lib/customer/requests";
+import { parsePage, parseView } from "@/lib/customer/requests";
 import { fetchRequestsPage } from "@/lib/customer/requests-server";
 import { getSessionContext } from "@/lib/session/context";
 import { getFreshAccessToken } from "@/lib/session/cookies";
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const page = await fetchRequestsPage(
       session.accessToken,
       organization.id,
-      parseStatus(params.get("statut")),
+      parseView(params.get("vue")),
       parsePage(params.get("page")),
     );
     if (!page) return error(401, "Session expirée", "session_lost");

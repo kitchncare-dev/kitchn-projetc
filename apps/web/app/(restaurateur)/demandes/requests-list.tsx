@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CloudUpload, FilePen, Trash2 } from "lucide-react";
+import { CircleAlert, CloudUpload, FilePen, Star, Trash2 } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,9 @@ import {
   requestsBffPath,
   requestsKey,
   type RequestsPage,
+  type RequestsView,
   type ServiceRequestSummary,
+  viewHref,
   withoutRequest,
 } from "@/lib/customer/requests";
 import { bffGet } from "@/lib/offline/bff";
@@ -51,30 +53,37 @@ const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
-function listHref(status: string | undefined, page = 1) {
-  const params = new URLSearchParams();
-  if (status) params.set("statut", status);
-  if (page > 1) params.set("page", String(page));
-  const query = params.toString();
-  return query ? `/demandes?${query}` : "/demandes";
-}
+const EMPTY: Record<RequestsView, { title: string; text: string }> = {
+  "en-cours": {
+    title: "Aucune demande en cours",
+    text: "Vos demandes envoyées apparaîtront ici, avec leur avancement : recherche d'un technicien, technicien trouvé, devis, intervention.",
+  },
+  cloturees: {
+    title: "Aucune demande clôturée",
+    text: "Les demandes terminées ou annulées apparaîtront ici, la plus récente en premier. Vous pourrez noter chaque intervention pendant une semaine.",
+  },
+  brouillons: {
+    title: "Aucun brouillon",
+    text: "Une demande commencée et pas encore envoyée apparaît ici : vous pourrez la reprendre plus tard.",
+  },
+};
 
 export function RequestsList({
   organizationId,
-  status,
+  view,
   page,
   initial,
 }: {
   organizationId: string;
-  status: string | undefined;
+  view: RequestsView;
   page: number;
   initial: RequestsPage;
 }) {
   const offline = useIsOffline();
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: requestsKey(organizationId, status, page),
-    queryFn: ({ signal }) => bffGet<RequestsPage>(requestsBffPath(status, page), signal),
+    queryKey: requestsKey(organizationId, view, page),
+    queryFn: ({ signal }) => bffGet<RequestsPage>(requestsBffPath(view, page), signal),
     initialData: initial,
     initialDataUpdatedAt: initial.fetchedAt,
     // Une demande en recherche change de statut d'elle-même : la liste est relue tant qu'il y en a une.
@@ -86,14 +95,14 @@ export function RequestsList({
   const { dataUpdatedAt } = query;
   useEffect(() => {
     if (initial.fetchedAt > dataUpdatedAt)
-      queryClient.setQueryData(requestsKey(organizationId, status, page), initial, { updatedAt: initial.fetchedAt });
-  }, [initial, dataUpdatedAt, queryClient, organizationId, status, page]);
+      queryClient.setQueryData(requestsKey(organizationId, view, page), initial, { updatedAt: initial.fetchedAt });
+  }, [initial, dataUpdatedAt, queryClient, organizationId, view, page]);
   const queued = useOutbox().filter(
     (item) => item.kind === DRAFT_KIND && item.status !== "failed",
   );
-  const { items, total } = query.data;
+  const { items, total, reviewable } = query.data;
   const pages = Math.max(1, Math.ceil(total / REQUESTS_PAGE_SIZE));
-  const showQueued = page === 1 && (!status || status === "DRAFT") && queued.length > 0;
+  const showQueued = page === 1 && view !== "cloturees" && queued.length > 0;
   const stale = offline || query.isError;
 
   return (
@@ -130,22 +139,8 @@ export function RequestsList({
 
       {items.length === 0 && !showQueued ? (
         <div className={cn(cardClass, "py-8 sm:p-8")}>
-          <h2 className="text-xl font-semibold">
-            {status ? "Aucune demande avec ce statut" : "Aucune demande pour l'instant"}
-          </h2>
-          <p className="mt-2 max-w-prose text-muted-foreground">
-            {status
-              ? "Les demandes de votre organisation qui ont ce statut apparaîtront ici."
-              : "Les demandes d'intervention de votre organisation apparaîtront ici, avec leur avancement : recherche d'un technicien, technicien trouvé, devis."}
-          </p>
-          {status ? (
-            <Link
-              href="/demandes"
-              className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}
-            >
-              Voir toutes les demandes
-            </Link>
-          ) : null}
+          <h2 className="text-xl font-semibold">{EMPTY[view].title}</h2>
+          <p className="mt-2 max-w-prose text-muted-foreground">{EMPTY[view].text}</p>
         </div>
       ) : items.length > 0 ? (
         <>
@@ -171,6 +166,7 @@ export function RequestsList({
                 <RequestRow
                   key={item.id}
                   request={item}
+                  reviewDeadline={reviewable?.[item.id]}
                   showEstablishment={new Set(items.map((entry) => entry.establishment.id)).size > 1}
                 />
               ),
@@ -183,7 +179,7 @@ export function RequestsList({
         <nav aria-label="Pages" className="flex justify-between gap-4">
           {page > 1 ? (
             <Link
-              href={listHref(status, page - 1)}
+              href={viewHref(view, page - 1)}
               className={buttonVariants({ variant: "outline", size: "touch" })}
             >
               Plus récentes
@@ -193,7 +189,7 @@ export function RequestsList({
           )}
           {page < pages ? (
             <Link
-              href={listHref(status, page + 1)}
+              href={viewHref(view, page + 1)}
               className={buttonVariants({ variant: "outline", size: "touch" })}
             >
               Plus anciennes
@@ -217,7 +213,16 @@ function statusTone(request: ServiceRequestSummary, actionNeeded: boolean): Stat
   return "neutral";
 }
 
-function RequestRow({ request, showEstablishment }: { request: ServiceRequestSummary; showEstablishment: boolean }) {
+function RequestRow({
+  request,
+  showEstablishment,
+  reviewDeadline,
+}: {
+  request: ServiceRequestSummary;
+  showEstablishment: boolean;
+  /** Fin du délai pour noter, si l'utilisateur peut encore noter cette demande (vue « Clôturées »). */
+  reviewDeadline?: string;
+}) {
   const urgency =
     request.urgency === "SCHEDULED" && request.scheduled_for
       ? `Planifiée le ${dateTimeFormat.format(new Date(request.scheduled_for))}`
@@ -225,8 +230,11 @@ function RequestRow({ request, showEstablishment }: { request: ServiceRequestSum
   const decisionNeeded = request.allowed_actions.includes("accept_price_increase");
   const relaunchable = request.allowed_actions.includes("relaunch");
   const href = `/demandes/${encodeURIComponent(request.id)}`;
-  const sentAt = new Date(request.submitted_at ?? request.created_at);
-  const date = `${request.submitted_at ? "Envoyée le" : "Créée le"} ${dateFormat.format(sentAt)}`;
+  const closedAt = request.closed_at ? new Date(request.closed_at) : null;
+  const sentAt = closedAt ?? new Date(request.submitted_at ?? request.created_at);
+  const date = closedAt
+    ? `${request.status === "CANCELLED" ? "Annulée le" : "Terminée le"} ${dateFormat.format(closedAt)}`
+    : `${request.submitted_at ? "Envoyée le" : "Créée le"} ${dateFormat.format(sentAt)}`;
   // Carte compacte : équipement et date sur une ligne, statut et urgence dessous ; l'établissement seulement s'il y en a plusieurs.
   const meta = [showEstablishment ? request.establishment.name : null, request.urgency === "URGENT" ? null : urgency]
     .filter(Boolean)
@@ -257,6 +265,22 @@ function RequestRow({ request, showEstablishment }: { request: ServiceRequestSum
           <p className="text-sm font-medium text-primary">Relancer la recherche ou supprimer la demande</p>
         ) : null}
       </CardLink>
+      {reviewDeadline ? (
+        // Hors de la carte (pas de lien dans un lien) : ouvre le formulaire d'avis de la demande.
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-2 pb-1">
+          <Link
+            href={`${href}#avis`}
+            className={buttonVariants({ variant: "outline", className: "h-11 px-4" })}
+            aria-label={`Noter l'intervention : ${request.equipment.display_name}`}
+          >
+            <Star aria-hidden="true" data-icon="inline-start" />
+            Noter
+          </Link>
+          <span className="text-sm text-muted-foreground">
+            Jusqu&apos;au {dateFormat.format(new Date(reviewDeadline))}
+          </span>
+        </div>
+      ) : null}
     </li>
   );
 }

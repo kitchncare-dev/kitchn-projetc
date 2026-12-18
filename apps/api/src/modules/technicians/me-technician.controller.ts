@@ -1,12 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
+  Put,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -143,6 +145,51 @@ export class MeTechnicianController {
     @Param('documentId', UUID_PARAM) documentId: string,
   ): Promise<DownloadLinkDto> {
     return this.technicians.downloadDocument(auth.userId, documentId);
+  }
+
+  @Put('me/technician-profile/photo')
+  @AuthenticatedOnly()
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 0 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({
+    summary:
+      'Déposer ou remplacer sa photo de profil (image, montrée aux restaurateurs servis)',
+  })
+  @ApiOkResponse({ type: TechnicianProfileDto })
+  setPhoto(
+    @CurrentAuth() auth: AuthContext,
+    @UploadedFile() file: UploadedFileData | undefined,
+  ): Promise<TechnicianProfileDto> {
+    return this.technicians.setPhoto(auth.userId, file);
+  }
+
+  @Delete('me/technician-profile/photo')
+  @AuthenticatedOnly()
+  @ApiOperation({ summary: 'Retirer sa photo de profil' })
+  @ApiOkResponse({ type: TechnicianProfileDto })
+  removePhoto(@CurrentAuth() auth: AuthContext): Promise<TechnicianProfileDto> {
+    return this.technicians.removePhoto(auth.userId);
+  }
+
+  @Get('me/technician-profile/photo')
+  @AuthenticatedOnly()
+  @ApiOperation({
+    summary: 'Lien temporaire (5 minutes) vers sa photo de profil',
+  })
+  @ApiOkResponse({ type: DownloadLinkDto })
+  photo(@CurrentAuth() auth: AuthContext): Promise<DownloadLinkDto> {
+    return this.technicians.photoLink(auth.userId);
   }
 
   @Post('me/technician-profile/documents/:documentId/archive')

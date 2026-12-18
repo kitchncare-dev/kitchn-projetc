@@ -25,6 +25,13 @@ export const SUMMARY_INCLUDE = {
   createdBy: {
     select: { id: true, firstName: true, lastName: true, email: true },
   },
+  // Dernier passage à « terminée » ou « annulée » : date de clôture affichée dans la liste
+  statusHistory: {
+    where: { toStatus: { in: ['COMPLETED', 'CANCELLED'] } },
+    orderBy: { occurredAt: 'desc' },
+    take: 1,
+    select: { occurredAt: true },
+  },
 } satisfies Prisma.ServiceRequestInclude;
 
 /** Relations chargées avec une demande pour son détail. */
@@ -41,6 +48,7 @@ export const DETAIL_INCLUDE = {
       expectedArrivalAt: true,
       lateSince: true,
       status: true,
+      technicianProfileId: true,
       technicianUser: { select: { id: true, firstName: true, lastName: true } },
     },
   },
@@ -99,7 +107,11 @@ export function allowedActions(
   )
     actions.push('cancel');
   // R24 : technicien affecté en retard sur l'arrivée prévue : annulation sans frais
-  if (status === 'ASSIGNED' && technicianLate && permissions.has(REQUEST_CANCEL))
+  if (
+    status === 'ASSIGNED' &&
+    technicianLate &&
+    permissions.has(REQUEST_CANCEL)
+  )
     actions.push('cancel');
   // Sans technicien : nouvelle recherche, frais recalculés (2026-12-10)
   if (status === 'NO_TECHNICIAN' && permissions.has(REQUEST_CREATE))
@@ -132,7 +144,8 @@ export function technicianLate(
     return false;
   return (
     assignment.lateSince !== null ||
-    (assignment.expectedArrivalAt !== null && assignment.expectedArrivalAt <= now)
+    (assignment.expectedArrivalAt !== null &&
+      assignment.expectedArrivalAt <= now)
   );
 }
 
@@ -178,6 +191,14 @@ export function toSummaryDto(
     },
     submitted_at: request.submittedAt?.toISOString() ?? null,
     cancelled_at: request.cancelledAt?.toISOString() ?? null,
+    closed_at:
+      request.status === 'COMPLETED' || request.status === 'CANCELLED'
+        ? (
+            request.statusHistory[0]?.occurredAt ??
+            request.cancelledAt ??
+            request.updatedAt
+          ).toISOString()
+        : null,
     allowed_actions: actions,
     created_at: request.createdAt.toISOString(),
     updated_at: request.updatedAt.toISOString(),

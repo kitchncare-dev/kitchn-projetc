@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { asDispatchSystem } from '../../core/database/request-context.js';
+import { ClientTechniciansService } from '../client-technicians/client-technicians.service.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import type { Tx } from '../../core/database/transaction.js';
 import type {
@@ -125,6 +126,7 @@ export class DispatchService implements OnModuleInit {
     private readonly coverage: TechnicianCoverageService,
     private readonly settings: DispatchSettingsService,
     private readonly notifications: NotificationsService,
+    private readonly favorites: ClientTechniciansService,
   ) {}
 
   onModuleInit(): void {
@@ -444,8 +446,18 @@ export class DispatchService implements OnModuleInit {
         },
       },
     });
+    // Favoris de l'organisation cliente : prévenus dès la première vague s'ils sont compatibles et en ligne
+    const favorites = await this.favorites.favoriteIds(
+      tx,
+      request.organizationId,
+    );
     const reached = waiting.filter((offer) =>
-      shouldNotify(true, offer.zone, round.zone),
+      shouldNotify(
+        true,
+        offer.zone,
+        round.zone,
+        favorites.has(offer.technicianProfile.id),
+      ),
     );
     if (!reached.length) return;
     const presence = await this.coverage.presence(
@@ -454,7 +466,15 @@ export class DispatchService implements OnModuleInit {
     );
     for (const offer of reached) {
       const online = presence.get(offer.technicianProfile.id)?.online ?? false;
-      if (!shouldNotify(online, offer.zone, round.zone)) continue;
+      if (
+        !shouldNotify(
+          online,
+          offer.zone,
+          round.zone,
+          favorites.has(offer.technicianProfile.id),
+        )
+      )
+        continue;
       await tx.technicianOffer.update({
         where: { id: offer.id },
         data: { notified: true, notifiedAt: now },

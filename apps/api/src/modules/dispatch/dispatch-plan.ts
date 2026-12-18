@@ -84,8 +84,10 @@ export function shouldNotify(
   online: boolean,
   offerZone: DispatchZone | null,
   roundZone: DispatchZone,
+  favorite = false,
 ): boolean {
-  return online && zoneReached(offerZone, roundZone);
+  // Favori du restaurateur (2026-12-18) : prévenu dès la première vague, quelle que soit sa zone
+  return online && (favorite || zoneReached(offerZone, roundZone));
 }
 
 /**

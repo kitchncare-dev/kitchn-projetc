@@ -27,6 +27,8 @@ export function Sheet({
   disabled = false,
   variant = "secondary",
   row,
+  triggerClassName,
+  triggerLabel,
   openOnHash,
   fullScreen = false,
   children,
@@ -41,6 +43,10 @@ export function Sheet({
   variant?: "default" | "secondary" | "outline";
   /** Déclencheur en ligne de liste (icône, libellé, chevron) au lieu d'une pilule. */
   row?: ReactNode;
+  /** Classes du déclencheur `row` à la place de la ligne de liste (ex. avatar rond cliquable). */
+  triggerClassName?: string;
+  /** Nom accessible du déclencheur quand son contenu n'en donne pas (avatar). */
+  triggerLabel?: string;
   openOnHash?: string;
   fullScreen?: boolean;
   children: ReactNode;
@@ -63,9 +69,11 @@ export function Sheet({
     <DialogTrigger isOpen={choice ?? hashOpen} onOpenChange={onOpenChange}>
       <Button
         isDisabled={disabled}
-        aria-label={hint ? `${label}, ${hint}` : undefined}
+        aria-label={triggerLabel ?? (hint ? `${label}, ${hint}` : undefined)}
         className={
-          row
+          row && triggerClassName
+            ? triggerClassName
+            : row
             ? "block w-full cursor-pointer text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:px-2"
             : cn(buttonVariants({ variant, size: "touch" }), "cursor-pointer data-[disabled]:cursor-not-allowed")
         }

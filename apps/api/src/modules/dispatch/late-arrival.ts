@@ -65,7 +65,8 @@ export type LateDecision =
   | { kind: 'withdraw' };
 
 const fresh = (position: LatePosition | null, now: Date) =>
-  position !== null && now.getTime() - position.at.getTime() <= FRESH_POSITION_MS
+  position !== null &&
+  now.getTime() - position.at.getTime() <= FRESH_POSITION_MS
     ? position
     : null;
 

@@ -33,6 +33,7 @@ import type {
   StatusHistoryEntryDto,
   UpdateServiceRequestDto,
 } from './dto/service-request.dto.js';
+import { PHASE_STATUSES } from './dto/service-request.dto.js';
 import {
   allowedActions,
   DETAIL_INCLUDE,
@@ -194,7 +195,13 @@ export class ServiceRequestsService {
     const where: Prisma.ServiceRequestWhereInput = {
       organizationId: access.organization.id,
       deletedAt: null,
-      status: query.status,
+      status: query.phase
+        ? {
+            in: PHASE_STATUSES[query.phase].filter(
+              (status) => !query.status || status === query.status,
+            ),
+          }
+        : query.status,
       urgency: query.urgency,
       equipmentId: query.equipment_id,
       createdAt: {
@@ -212,7 +219,11 @@ export class ServiceRequestsService {
       this.prisma.client.serviceRequest.findMany({
         where,
         include: SUMMARY_INCLUDE,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        // Clôturées : la dernière modifiée d'abord (la clôture est la dernière écriture d'une demande)
+        orderBy:
+          query.phase === 'CLOSED'
+            ? [{ updatedAt: 'desc' }, { id: 'desc' }]
+            : [{ createdAt: 'desc' }, { id: 'desc' }],
         ...page,
       }),
       this.prisma.client.serviceRequest.count({ where }),
@@ -226,6 +237,25 @@ export class ServiceRequestsService {
       ),
       total,
     };
+  }
+
+  /** Demandes terminées d'une organisation créées par un utilisateur, modifiées depuis `since` (avis à donner). */
+  async completedCreatedBy(
+    organizationId: string,
+    userId: string,
+    since: Date,
+  ): Promise<string[]> {
+    const rows = await this.prisma.client.serviceRequest.findMany({
+      where: {
+        organizationId,
+        createdById: userId,
+        status: 'COMPLETED',
+        deletedAt: null,
+        updatedAt: { gte: since },
+      },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
   }
 
   async get(
@@ -412,6 +442,34 @@ export class ServiceRequestsService {
     }
     const link = await this.files.signedUrl(fileId);
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
+  }
+
+  /**
+   * Technicien de la demande (affectation en cours ou terminée) et position du lieu, pour sa fiche vue par le
+   * restaurateur (les droits sont vérifiés par l'appelant). Null : aucun technicien.
+   */
+  async technicianOf(id: string): Promise<{
+    organizationId: string;
+    technicianProfileId: string;
+    latitude: number | null;
+    longitude: number | null;
+  } | null> {
+    const request = await this.find(id);
+    const assignment = request.assignments[0];
+    if (!assignment) return null;
+    const snapshot = (request.establishmentSnapshot ?? {}) as {
+      latitude?: unknown;
+      longitude?: unknown;
+    };
+    const located =
+      typeof snapshot.latitude === 'number' &&
+      typeof snapshot.longitude === 'number';
+    return {
+      organizationId: request.organizationId,
+      technicianProfileId: assignment.technicianProfileId,
+      latitude: located ? (snapshot.latitude as number) : null,
+      longitude: located ? (snapshot.longitude as number) : null,
+    };
   }
 
   /** Estimation des frais de déplacement avant de créer la demande (même calcul qu'à l'envoi). */
@@ -825,13 +883,7 @@ export class ServiceRequestsService {
       data: { status: 'COMPLETED' },
     });
     if (count !== 1) return false;
-    await this.addHistory(
-      tx,
-      request,
-      'IN_PROGRESS',
-      'COMPLETED',
-      actorUserId,
-    );
+    await this.addHistory(tx, request, 'IN_PROGRESS', 'COMPLETED', actorUserId);
     return true;
   }
 

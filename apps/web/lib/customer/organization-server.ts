@@ -2,6 +2,7 @@ import "server-only";
 
 import { apiFetch } from "@/lib/api/server";
 import type { Invitation, Member, MemberPermissions, OrganizationInfo } from "@/lib/customer/organization";
+import type { FavoriteTechnician } from "@/lib/customer/technician-card";
 
 // Lectures de R30. `null` : session perdue (401) ; `undefined` : refusé ou introuvable (403, 404).
 
@@ -24,3 +25,11 @@ export const fetchMemberPermissions = (accessToken: string, id: string, userId: 
   read<MemberPermissions>(accessToken, `${base(id)}/members/${encodeURIComponent(userId)}/permissions`);
 
 export const fetchInvitations = (accessToken: string, id: string) => read<Invitation[]>(accessToken, `${base(id)}/invitations`);
+
+/** Techniciens favoris de l'organisation (prévenus en premier de ses demandes). */
+export function fetchFavoriteTechnicians(accessToken: string, organizationId: string) {
+  return read<{ items: FavoriteTechnician[] }>(
+    accessToken,
+    `/v1/organizations/${encodeURIComponent(organizationId)}/favorite-technicians`,
+  );
+}

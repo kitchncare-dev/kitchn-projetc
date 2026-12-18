@@ -10,6 +10,7 @@ import {
   UNIQUE_VIOLATION,
 } from '../../core/errors/api-exceptions.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { detectFileType } from '../files/file-type.js';
 import { FilesService, type UploadedFileData } from '../files/files.service.js';
 import { OrganizationsService } from '../organizations/organizations.service.js';
 import { DocumentTypesService } from './document-types.service.js';
@@ -268,6 +269,64 @@ export class TechniciansService {
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
+  /** Photo de profil (facultative) : une image seulement, montrée aux restaurateurs servis. */
+  async setPhoto(
+    userId: string,
+    upload: UploadedFileData | undefined,
+  ): Promise<TechnicianProfileDto> {
+    const profile = await this.requireOwn(userId);
+    this.assertOrganizationActive(profile);
+    if (upload && upload.buffer.length > 0) {
+      const type = detectFileType(upload.buffer);
+      if (type && !type.startsWith('image/')) {
+        throw new ApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'La photo doit être une image : JPEG, PNG, WebP ou HEIC',
+          'unsupported_file_type',
+        );
+      }
+    }
+    await this.prisma.client.$transaction(async (tx) => {
+      const file = await this.files.store(
+        tx,
+        profile.organizationId,
+        userId,
+        upload,
+      );
+      // Mise à jour scalaire : passer par la relation composite toucherait aussi organization_id
+      await tx.technicianProfile.updateMany({
+        where: { id: profile.id },
+        data: { photoFileId: file.id },
+      });
+    });
+    return this.getOwn(userId);
+  }
+
+  /** Retire la photo de profil (le fichier est conservé). */
+  async removePhoto(userId: string): Promise<TechnicianProfileDto> {
+    const profile = await this.requireOwn(userId);
+    // Mise à jour scalaire : déconnecter la relation composite viderait aussi organization_id
+    await this.prisma.client.technicianProfile.updateMany({
+      where: { id: profile.id },
+      data: { photoFileId: null },
+    });
+    return this.getOwn(userId);
+  }
+
+  /** Lien temporaire vers sa photo de profil. */
+  async photoLink(userId: string): Promise<DownloadLinkDto> {
+    const profile = await this.requireOwn(userId);
+    if (!profile.photoFileId) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Aucune photo de profil',
+        'technician_photo_not_found',
+      );
+    }
+    const link = await this.files.signedUrl(profile.photoFileId);
+    return { url: link.url, expires_at: link.expiresAt.toISOString() };
+  }
+
   /** Soumet le dossier à l'administration : complet (SIRET, justificatifs exigés) sinon 422 détaillé. */
   async submit(userId: string): Promise<TechnicianProfileDto> {
     const profile = await this.requireOwn(userId);
@@ -436,6 +495,7 @@ export class TechniciansService {
       organization: toOrganizationDto(profile.organization),
       bio: profile.bio,
       phone: profile.phone,
+      has_photo: profile.photoFileId !== null,
       verification_status: profile.verificationStatus,
       submitted_at: profile.submittedAt?.toISOString() ?? null,
       decided_at: profile.decidedAt?.toISOString() ?? null,

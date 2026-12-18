@@ -44,11 +44,34 @@ import {
   ReportReviewDto,
   ResolveReviewReportDto,
   ReviewDto,
+  ReviewableRequestsDto,
   ReviewStateDto,
 } from './dto/review.dto.js';
 import { REQUEST_REVIEW, ReviewsService } from './reviews.service.js';
 
 export const REVIEW_MODERATE = 'admin:review.moderate';
+
+/** Demandes de l'organisation que l'utilisateur peut encore noter (bouton « Noter » de la liste R01). */
+@ApiTags('demandes d’intervention')
+@ApiBearerAuth()
+@Controller('v1/organizations/:id/reviewable-requests')
+export class ReviewableRequestsController {
+  constructor(private readonly reviews: ReviewsService) {}
+
+  @Get()
+  @RequireOrganizationPermission(REQUEST_READ)
+  @ApiOperation({
+    summary:
+      'Demandes terminées que l’utilisateur a créées et peut encore noter (délai le plus proche d’abord)',
+  })
+  @ApiOkResponse({ type: ReviewableRequestsDto })
+  async list(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+  ): Promise<ReviewableRequestsDto> {
+    return { items: await this.reviews.reviewable(access, auth.userId) };
+  }
+}
 
 /** Avis du restaurateur sur l'intervention clôturée d'une demande (F23). */
 @ApiTags('demandes d’intervention')

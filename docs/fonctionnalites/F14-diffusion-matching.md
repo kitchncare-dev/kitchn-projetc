@@ -61,6 +61,11 @@ Une demande envoyée est proposée automatiquement aux techniciens compatibles, 
 - **Audit** : `assignment.created` (acceptation d'une proposition), `assignment.arrived` (avec la méthode).
 - **Isolation** (ADR 0011) : la diffusion tourne dans le contexte système `dispatch` ; l'organisation cliente ne voit jamais les propositions ; un technicien ne voit que les siennes (404 `offer_not_found` sinon).
 
+### Techniciens favoris (2026-12-18, décision du propriétaire)
+
+- Le restaurateur ajoute aux favoris de son organisation un technicien qui l'a déjà servie (fiche du technicien, R03) et les retrouve dans « Organisation » (R30).
+- Un favori **compatible** (compétence, zone, absences : mêmes conditions que les autres) et **en ligne** est prévenu dès la **première vague** des demandes de l'organisation, quelle que soit sa zone (`shouldNotify(..., favorite)`). Sa proposition garde sa zone et ses frais ; hors ligne, il n'est pas prévenu.
+
 ## Données concernées
 Migration `f14_dispatch` : `dispatch_settings`, `dispatch_rounds`, `technician_offers`, `assignments` ; colonnes `price_increase_*` de `service_requests`, statuts `ASSIGNED` et `NO_TECHNICIAN` ; `is_online`, `online_changed_at` de `technician_profiles`. Migration `dispatch_rework` (2026-12-10) : `online_until`, `offline_until` (`technician_profiles`), `travel_fee_commission_percent` (`dispatch_settings`), `generation` et `technician_fee_cents` (`dispatch_rounds`), `zone`, `notified_at`, `technician_fee_cents` (`technician_offers`), `technician_fee_cents` (`assignments`), `search_generation`, `deleted_at`, `deleted_by` (`service_requests`) ; fonction `app.technician_presence` ; paramètre `p_check_hours` de `app.find_technician_candidates`. `is_online` n'est plus lu (suppression à valider). Migration `f14_arrival` : statut `IN_PROGRESS`, colonnes d'arrivée de `assignments` et de `dispatch_settings`, table `assignment_positions`, lecture de la demande par le technicien affecté. Voir `../architecture/modele-donnees.md`.
 

@@ -27,6 +27,7 @@ import {
   fetchRequestQuote,
   fetchRequestStartCode,
   fetchStatusHistory,
+  fetchTechnicianCard,
 } from "@/lib/customer/request-detail-server";
 import { sendRequestMessage } from "@/lib/customer/message-actions";
 import { requestTimeline } from "@/lib/customer/request-timeline";
@@ -46,6 +47,7 @@ import { RequestTimeline } from "./request-timeline";
 import { SearchWatch } from "./search-radar";
 import { slotText } from "./slot-text";
 import { StartCode } from "./start-code";
+import { TechnicianSheet } from "./technician-sheet";
 
 // R03 : suivi d'une demande (docs/web/pages-restaurateur.md, F13, F14, F15), ouverte depuis la liste et les
 // notifications. Les blocs suivent l'avancement donné par l'API : recherche, hausse des frais, technicien,
@@ -245,15 +247,16 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   const [finalPrice, review] = completed
     ? await Promise.all([fetchFinalPrice(token, id), request.assignment ? fetchReview(token, id) : undefined])
     : [undefined, undefined];
-  const [diagnosis, quote, intervention, conversation, startCode] = withTechnician
+  const [diagnosis, quote, intervention, conversation, startCode, technicianCard] = withTechnician
     ? await Promise.all([
         fetchRequestDiagnosis(token, id),
         fetchRequestQuote(token, id),
         started ? fetchRequestIntervention(token, id) : undefined,
         fetchConversation(token, requestMessagesPath(id)),
         fetchRequestStartCode(token, id),
+        fetchTechnicianCard(token, id),
       ])
-    : [undefined, undefined, undefined, undefined, undefined];
+    : [undefined, undefined, undefined, undefined, undefined, undefined];
 
   const can = (action: string) => request.allowed_actions.includes(action);
   const currency = request.currency ?? "EUR";
@@ -285,7 +288,9 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
               {technician ? `Intervention avec ${technician}` : phase.tone === "search" ? "Recherche d'un technicien" : request.equipment.display_name}
             </h1>
           </div>
-          {assignment ? (
+          {assignment && technicianCard && technician ? (
+            <TechnicianSheet card={technicianCard} name={technician} />
+          ) : assignment ? (
             <Avatar firstName={assignment.technician.first_name} lastName={assignment.technician.last_name} size="xl" />
           ) : (
             <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -446,9 +451,11 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
 
       {/* Avis sur l'intervention clôturée (F23) : à donner une fois, puis affiché. */}
       {review && (review.review || review.allowed_actions.includes("review")) ? (
-        <Panel id="review-title" title={review.review ? "Votre avis" : "Notez l'intervention"}>
-          <RequestReview requestId={request.id} state={review} technician={technician ?? "le technicien"} />
-        </Panel>
+        <div id="avis" className="scroll-mt-6">
+          <Panel id="review-title" title={review.review ? "Votre avis" : "Notez l'intervention"}>
+            <RequestReview requestId={request.id} state={review} technician={technician ?? "le technicien"} />
+          </Panel>
+        </div>
       ) : null}
 
       {/* Suivi : les étapes en lignes, sans carte. */}
