@@ -62,6 +62,12 @@ describe('notifications et relance', () => {
     expect(zoneReached('C', 'B')).toBe(false);
   });
 
+  it('favori du restaurateur : prévenu dès la première vague, s’il est en ligne', () => {
+    expect(shouldNotify(true, 'C', 'A', true)).toBe(true);
+    expect(shouldNotify(true, 'C', 'A', false)).toBe(false);
+    expect(shouldNotify(false, 'A', 'A', true)).toBe(false);
+  });
+
   it('relance plus chère proposée une fois, au lancement de la vague C d’une urgente', () => {
     expect(shouldProposeIncrease('URGENT', 'C', false, false)).toBe(true);
     expect(shouldProposeIncrease('URGENT', 'B', false, false)).toBe(false);

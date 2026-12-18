@@ -760,5 +760,179 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         ).rejects.toThrow(/permission denied/);
       });
     });
+
+    it('fiche du technicien : photo, ville de départ et distance, avis sans leur auteur', async () => {
+      // Photo de profil : une image seulement
+      expect(
+        code(
+          await http()
+            .put('/v1/me/technician-profile/photo')
+            .set(tech.auth)
+            .attach('file', PDF, { filename: 'photo.pdf' })
+            .expect(422),
+        ),
+      ).toBe('unsupported_file_type');
+      await http()
+        .get('/v1/me/technician-profile/photo')
+        .set(tech.auth)
+        .expect(404);
+      const withPhoto = await http()
+        .put('/v1/me/technician-profile/photo')
+        .set(tech.auth)
+        .attach('file', PNG, { filename: 'moi.png' })
+        .expect(200);
+      expect(withPhoto.body).toMatchObject({ has_photo: true });
+      await http()
+        .get('/v1/me/technician-profile/photo')
+        .set(tech.auth)
+        .expect(200);
+
+      const card = await http()
+        .get(`/v1/service-requests/${ids.requestId}/technician`)
+        .set(client.auth)
+        .expect(200);
+      const body = card.body as {
+        distance_km: number;
+        reviews: Record<string, unknown>[];
+        ratings: { count: number };
+      };
+      expect(card.body).toMatchObject({
+        technician_profile_id: tech.profileId,
+        first_name: 'Alex',
+        has_photo: true,
+        departure: { city: 'Saint-Mandé', postal_code: postal.saintMande },
+        is_favorite: false,
+        allowed_actions: ['add_favorite'],
+      });
+      expect(body.distance_km).toBeGreaterThan(1);
+      expect(body.distance_km).toBeLessThan(3);
+      expect(body.ratings.count).toBeGreaterThanOrEqual(1);
+      // Avis de tous les clients, sans auteur ; commentaire masqué après modération
+      const moderated = body.reviews.find(
+        (review) => review.punctuality_rating === 5,
+      );
+      expect(moderated).toMatchObject({ comment: null });
+      for (const review of body.reviews)
+        expect(Object.keys(review).sort()).toEqual([
+          'comment',
+          'competence_rating',
+          'created_at',
+          'id',
+          'punctuality_rating',
+        ]);
+      // Jamais l'adresse ni la position du technicien
+      expect(JSON.stringify(card.body)).not.toContain('Artisans');
+
+      await http()
+        .get(`/v1/technician-profiles/${tech.profileId}/photo`)
+        .set(client.auth)
+        .expect(200);
+      // Un technicien qui n'a pas servi l'organisation reste invisible
+      await http()
+        .get(`/v1/technician-profiles/${rival.profileId}/photo`)
+        .set(client.auth)
+        .expect(404);
+      const intruder = await register('f23.card.intruder');
+      await http()
+        .get(`/v1/service-requests/${ids.requestId}/technician`)
+        .set(intruder.auth)
+        .expect(404);
+      await http()
+        .get(`/v1/technician-profiles/${tech.profileId}/photo`)
+        .set(intruder.auth)
+        .expect(404);
+      await asUser(intruder.id, async () => {
+        const { rows } = await runtime.query<{ count: string }>(
+          'SELECT count(*) FROM app.client_technician_card($1::uuid, NULL, NULL)',
+          [tech.profileId],
+        );
+        expect(rows[0]!.count).toBe('0');
+      });
+
+      await http()
+        .delete('/v1/me/technician-profile/photo')
+        .set(tech.auth)
+        .expect(200);
+      await http()
+        .get(`/v1/technician-profiles/${tech.profileId}/photo`)
+        .set(client.auth)
+        .expect(404);
+    });
+
+    it('favoris : seulement un technicien qui a servi l’organisation, cloisonnés', async () => {
+      const favorites = `/v1/organizations/${clientOrgId}/favorite-technicians`;
+      expect(
+        code(
+          await http()
+            .put(`${favorites}/${rival.profileId}`)
+            .set(client.auth)
+            .expect(404),
+        ),
+      ).toBe('technician_not_found');
+      for (let i = 0; i < 2; i++)
+        await http()
+          .put(`${favorites}/${tech.profileId}`)
+          .set(client.auth)
+          .expect(204);
+      const list = await http().get(favorites).set(client.auth).expect(200);
+      expect(list.body).toMatchObject({
+        items: [
+          {
+            technician_profile_id: tech.profileId,
+            departure: { city: 'Saint-Mandé' },
+          },
+        ],
+      });
+      expect((list.body as { items: unknown[] }).items).toHaveLength(1);
+      expect(
+        (
+          await http()
+            .get(`/v1/service-requests/${ids.requestId}/technician`)
+            .set(client.auth)
+            .expect(200)
+        ).body,
+      ).toMatchObject({
+        is_favorite: true,
+        allowed_actions: ['remove_favorite'],
+      });
+
+      // Autre organisation : ni la liste, ni l'ajout, ni les lignes en base
+      const intruder = await register('f23.fav.intruder');
+      await http().get(favorites).set(intruder.auth).expect(404);
+      await http()
+        .put(`${favorites}/${tech.profileId}`)
+        .set(intruder.auth)
+        .expect(404);
+      await asUser(intruder.id, async () => {
+        const { rows } = await runtime.query<{ count: string }>(
+          'SELECT count(*) FROM app.favorite_technicians',
+        );
+        expect(rows[0]!.count).toBe('0');
+      });
+      // Pas de suppression physique : retrait logique, puis nouvel ajout
+      await asUser(client.id, async () => {
+        await expect(
+          runtime.query('DELETE FROM app.favorite_technicians'),
+        ).rejects.toThrow(/permission denied/);
+      });
+      await http()
+        .delete(`${favorites}/${tech.profileId}`)
+        .set(client.auth)
+        .expect(204);
+      expect(
+        (await http().get(favorites).set(client.auth).expect(200)).body,
+      ).toEqual({ items: [] });
+      await http()
+        .put(`${favorites}/${tech.profileId}`)
+        .set(client.auth)
+        .expect(204);
+      expect(
+        (
+          (await http().get(favorites).set(client.auth).expect(200)).body as {
+            items: unknown[];
+          }
+        ).items,
+      ).toHaveLength(1);
+    });
   },
 );

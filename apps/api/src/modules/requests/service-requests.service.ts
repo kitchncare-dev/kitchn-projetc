@@ -444,6 +444,34 @@ export class ServiceRequestsService {
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
+  /**
+   * Technicien de la demande (affectation en cours ou terminée) et position du lieu, pour sa fiche vue par le
+   * restaurateur (les droits sont vérifiés par l'appelant). Null : aucun technicien.
+   */
+  async technicianOf(id: string): Promise<{
+    organizationId: string;
+    technicianProfileId: string;
+    latitude: number | null;
+    longitude: number | null;
+  } | null> {
+    const request = await this.find(id);
+    const assignment = request.assignments[0];
+    if (!assignment) return null;
+    const snapshot = (request.establishmentSnapshot ?? {}) as {
+      latitude?: unknown;
+      longitude?: unknown;
+    };
+    const located =
+      typeof snapshot.latitude === 'number' &&
+      typeof snapshot.longitude === 'number';
+    return {
+      organizationId: request.organizationId,
+      technicianProfileId: assignment.technicianProfileId,
+      latitude: located ? (snapshot.latitude as number) : null,
+      longitude: located ? (snapshot.longitude as number) : null,
+    };
+  }
+
   /** Estimation des frais de déplacement avant de créer la demande (même calcul qu'à l'envoi). */
   async estimate(
     establishmentId: string,

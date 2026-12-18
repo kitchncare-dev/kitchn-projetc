@@ -78,38 +78,40 @@ model User {
   establishmentAccesses      EstablishmentMembership[] @relation("EstablishmentMemberUser")
   establishmentAccessGranted EstablishmentMembership[] @relation("EstablishmentMemberGrantedBy")
 
-  memberPermissionsGranted  OrganizationMemberPermission[] @relation("MemberPermissionGrantedBy")
-  memberPermissionsRevoked  OrganizationMemberPermission[] @relation("MemberPermissionRevokedBy")
-  librariesCreated          Library[]                      @relation("LibraryCreatedBy")
-  equipmentCreated          Equipment[]                    @relation("EquipmentCreatedBy")
-  filesUploaded             File[]                         @relation("FileUploadedBy")
-  equipmentDocumentsAdded   EquipmentDocument[]            @relation("EquipmentDocumentCreatedBy")
-  historyEntriesCreated     EquipmentHistoryEntry[]        @relation("HistoryEntryCreatedBy")
-  historyEntriesWithdrawn   EquipmentHistoryEntry[]        @relation("HistoryEntryWithdrawnBy")
-  technicianProfile         TechnicianProfile?             @relation("TechnicianProfileUser")
-  technicianDecisions       TechnicianProfile[]            @relation("TechnicianProfileDecidedBy")
-  technicianCalendarBlocks  TechnicianCalendarBlock[]      @relation("TechnicianCalendarBlockCreatedBy")
-  notifications             Notification[]
-  emailVerificationTokens   EmailVerificationToken[]
-  technicianDocsReviewed    TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
-  technicianDocsAdded       TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
-  serviceRequestsCreated    ServiceRequest[]               @relation("ServiceRequestCreatedBy")
-  assignmentsAsTechnician   Assignment[]                   @relation("AssignmentTechnicianUser")
-  serviceRequestsCancelled  ServiceRequest[]               @relation("ServiceRequestCancelledBy")
-  diagnosticReports         DiagnosticReport[]             @relation("DiagnosticReportAuthor")
-  quotesAsTechnician        Quote[]                        @relation("QuoteTechnicianUser")
-  interventionsAsTechnician Intervention[]                 @relation("InterventionTechnicianUser")
-  interventionPhotosCreated InterventionPhoto[]            @relation("InterventionPhotoCreatedBy")
-  messagesWritten           ServiceRequestMessage[]        @relation("ServiceRequestMessageAuthor")
-  reviewsWritten            ServiceRequestReview[]         @relation("ServiceRequestReviewAuthor")
-  reviewsReceived           ServiceRequestReview[]         @relation("ServiceRequestReviewTechnician")
-  reviewReportsMade         ReviewReport[]                 @relation("ReviewReportReporter")
-  reviewReportsResolved     ReviewReport[]                 @relation("ReviewReportResolver")
-  messageReads              MessageRead[]
-  quotesRequested           Quote[]                        @relation("QuoteRequestedBy")
-  quoteVersionsCreated      QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
-  requestAttachmentsAdded   ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
-  idempotencyKeys           IdempotencyKey[]
+  memberPermissionsGranted   OrganizationMemberPermission[] @relation("MemberPermissionGrantedBy")
+  memberPermissionsRevoked   OrganizationMemberPermission[] @relation("MemberPermissionRevokedBy")
+  librariesCreated           Library[]                      @relation("LibraryCreatedBy")
+  equipmentCreated           Equipment[]                    @relation("EquipmentCreatedBy")
+  filesUploaded              File[]                         @relation("FileUploadedBy")
+  equipmentDocumentsAdded    EquipmentDocument[]            @relation("EquipmentDocumentCreatedBy")
+  historyEntriesCreated      EquipmentHistoryEntry[]        @relation("HistoryEntryCreatedBy")
+  historyEntriesWithdrawn    EquipmentHistoryEntry[]        @relation("HistoryEntryWithdrawnBy")
+  technicianProfile          TechnicianProfile?             @relation("TechnicianProfileUser")
+  technicianDecisions        TechnicianProfile[]            @relation("TechnicianProfileDecidedBy")
+  technicianCalendarBlocks   TechnicianCalendarBlock[]      @relation("TechnicianCalendarBlockCreatedBy")
+  notifications              Notification[]
+  emailVerificationTokens    EmailVerificationToken[]
+  technicianDocsReviewed     TechnicianDocument[]           @relation("TechnicianDocumentReviewedBy")
+  technicianDocsAdded        TechnicianDocument[]           @relation("TechnicianDocumentCreatedBy")
+  serviceRequestsCreated     ServiceRequest[]               @relation("ServiceRequestCreatedBy")
+  assignmentsAsTechnician    Assignment[]                   @relation("AssignmentTechnicianUser")
+  serviceRequestsCancelled   ServiceRequest[]               @relation("ServiceRequestCancelledBy")
+  diagnosticReports          DiagnosticReport[]             @relation("DiagnosticReportAuthor")
+  quotesAsTechnician         Quote[]                        @relation("QuoteTechnicianUser")
+  interventionsAsTechnician  Intervention[]                 @relation("InterventionTechnicianUser")
+  interventionPhotosCreated  InterventionPhoto[]            @relation("InterventionPhotoCreatedBy")
+  messagesWritten            ServiceRequestMessage[]        @relation("ServiceRequestMessageAuthor")
+  reviewsWritten             ServiceRequestReview[]         @relation("ServiceRequestReviewAuthor")
+  reviewsReceived            ServiceRequestReview[]         @relation("ServiceRequestReviewTechnician")
+  reviewReportsMade          ReviewReport[]                 @relation("ReviewReportReporter")
+  reviewReportsResolved      ReviewReport[]                 @relation("ReviewReportResolver")
+  messageReads               MessageRead[]
+  quotesRequested            Quote[]                        @relation("QuoteRequestedBy")
+  quoteVersionsCreated       QuoteVersion[]                 @relation("QuoteVersionCreatedBy")
+  requestAttachmentsAdded    ServiceRequestAttachment[]     @relation("ServiceRequestAttachmentCreatedBy")
+  idempotencyKeys            IdempotencyKey[]
+  favoriteTechniciansAdded   FavoriteTechnician[]           @relation("FavoriteTechnicianCreatedBy")
+  favoriteTechniciansRemoved FavoriteTechnician[]           @relation("FavoriteTechnicianRemovedBy")
 
   @@map("users")
 }
@@ -331,13 +333,14 @@ model Organization {
   createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  createdBy          User                     @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  memberships        OrganizationMembership[]
-  invitations        OrganizationInvitation[]
-  establishments     Establishment[]
-  files              File[]
-  technicianProfiles TechnicianProfile[]
-  messageReads       MessageRead[]
+  createdBy           User                     @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  memberships         OrganizationMembership[]
+  invitations         OrganizationInvitation[]
+  establishments      Establishment[]
+  files               File[]
+  technicianProfiles  TechnicianProfile[]
+  messageReads        MessageRead[]
+  favoriteTechnicians FavoriteTechnician[]
 
   @@index([createdById])
   @@map("organizations")
@@ -846,6 +849,7 @@ model File {
   interventionPhoto        InterventionPhoto?
   serviceRequestMessage    ServiceRequestMessage?
   establishmentAccessPhoto Establishment[]           @relation("EstablishmentAccessPhoto")
+  technicianProfilePhoto   TechnicianProfile[]       @relation("TechnicianProfilePhoto")
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -996,6 +1000,8 @@ model TechnicianProfile {
   onlineUntil        DateTime?                    @map("online_until") @db.Timestamptz(6)
   /// Hors ligne pendant ses horaires jusqu'à cette heure (fin de la plage horaire en cours)
   offlineUntil       DateTime?                    @map("offline_until") @db.Timestamptz(6)
+  /// Photo de profil facultative (fichier de l'organisation du technicien), montrée aux restaurateurs servis
+  photoFileId        String?                      @map("photo_file_id") @db.Uuid
   createdAt          DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1011,12 +1017,38 @@ model TechnicianProfile {
 
   offers      TechnicianOffer[]
   assignments Assignment[]
+  photo       File?                @relation("TechnicianProfilePhoto", fields: [photoFileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  favoritedBy FavoriteTechnician[]
 
   @@unique([id, organizationId])
   @@index([organizationId])
   @@index([verificationStatus])
   @@index([decidedById])
+  @@index([photoFileId])
   @@map("technician_profiles")
+}
+
+/// Technicien favori d'une organisation cliente : prévenu dès la première vague de ses demandes s'il est compatible
+/// et en ligne. Retrait logique (removed_at) ; un seul favori actif par technicien et par organisation.
+model FavoriteTechnician {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  technicianProfileId String    @map("technician_profile_id") @db.Uuid
+  createdById         String    @map("created_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  removedAt           DateTime? @map("removed_at") @db.Timestamptz(6)
+  removedById         String?   @map("removed_by") @db.Uuid
+
+  organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  technicianProfile TechnicianProfile @relation(fields: [technicianProfileId], references: [id], onDelete: Restrict)
+  createdBy         User              @relation("FavoriteTechnicianCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  removedBy         User?             @relation("FavoriteTechnicianRemovedBy", fields: [removedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([technicianProfileId])
+  @@index([createdById])
+  @@index([removedById])
+  @@map("favorite_technicians")
 }
 
 /// Type de justificatif (référence configurable par l'administration) : immatriculation, assurance, qualifications…

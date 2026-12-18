@@ -48,6 +48,7 @@ export const DETAIL_INCLUDE = {
       expectedArrivalAt: true,
       lateSince: true,
       status: true,
+      technicianProfileId: true,
       technicianUser: { select: { id: true, firstName: true, lastName: true } },
     },
   },

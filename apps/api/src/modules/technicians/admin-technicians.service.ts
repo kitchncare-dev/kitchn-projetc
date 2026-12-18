@@ -176,6 +176,7 @@ export class AdminTechniciansService {
       organization: toOrganizationDto(profile.organization),
       bio: profile.bio,
       phone: profile.phone,
+      has_photo: profile.photoFileId !== null,
       verification_status: profile.verificationStatus,
       submitted_at: profile.submittedAt?.toISOString() ?? null,
       decided_at: profile.decidedAt?.toISOString() ?? null,

@@ -396,6 +396,11 @@ export class TechnicianProfileDto {
   organization!: TechnicianOrganizationDto;
   @ApiProperty({ nullable: true, type: String }) bio!: string | null;
   @ApiProperty({ nullable: true, type: String }) phone!: string | null;
+  @ApiProperty({
+    description:
+      'Photo de profil déposée (lien : GET /v1/me/technician-profile/photo)',
+  })
+  has_photo!: boolean;
   @ApiProperty({ enum: VERIFICATION_STATUSES }) verification_status!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   submitted_at!: string | null;
