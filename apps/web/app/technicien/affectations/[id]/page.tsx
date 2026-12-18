@@ -6,8 +6,8 @@ import type { ReceivedReview } from "@/lib/technician/reviews";
 import { establishmentKindLabel } from "@/lib/customer/establishment-kinds";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { ChevronLeft, ClipboardList, Download, Handshake, Paperclip, Phone, ReceiptText, Wrench } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Download, Handshake, Navigation, Paperclip, Phone, ReceiptText, Wrench } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
 import { ConversationUnavailable } from "@/components/messages/conversation";
@@ -193,176 +193,120 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   ) : null;
   const { place } = request;
   const step = missionStep(assignment);
+  const fee = formatCents(request.technician_fee_cents ?? request.travel_fee_cents, request.currency);
+  const address = [place.address_line1, place.address_line2, `${place.postal_code ?? ""} ${place.city ?? ""}`.trim()]
+    .filter(Boolean)
+    .join(", ");
+
+  const travelBlock = (
+    <TravelTracker
+      key={`${assignment.arrival.confirmed_at ?? "en-route"}:${assignment.lateness?.reply_before ?? ""}`}
+      assignmentId={assignment.id}
+      initialArrival={assignment.arrival}
+      initialTravelStartedAt={assignment.travel_started_at}
+      canStart={assignment.allowed_actions.includes("start_travel")}
+      canSend={assignment.allowed_actions.includes("send_position") && assignment.arrival.status !== "CONFIRMED"}
+      canEnterCode={assignment.allowed_actions.includes("enter_start_code")}
+      initialLateness={assignment.lateness}
+      canWithdraw={assignment.allowed_actions.includes("withdraw")}
+    />
+  );
+  const diagnosisBlock = diagnosis ? (
+    <div className="flex flex-col gap-1">
+      <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause pas encore identifiée"}</p>
+      <p className="whitespace-pre-line">{diagnosis.findings}</p>
+      <p className="text-sm text-muted-foreground">Envoyé le {dateTimeFormat.format(new Date(diagnosis.created_at))}</p>
+    </div>
+  ) : (
+    <DiagnosisForm assignmentId={assignment.id} />
+  );
+  const quoteNeedsWork = !quote || quote.allowed_actions.includes("propose_slots") || quote.allowed_actions.includes("revise");
+  const quoteBlock = (
+    <>
+      {quote ? <QuoteSummary quote={quote} /> : null}
+      {quote && downloadable(quote) ? <QuoteDownload assignmentId={assignment.id} /> : null}
+      {!quote ? (
+        <QuoteForm assignmentId={assignment.id} revise={false} />
+      ) : quote.allowed_actions.includes("propose_slots") ? (
+        <div className="mt-4 border-t border-border pt-6">
+          <ProposeSlotsForm assignmentId={assignment.id} />
+        </div>
+      ) : quote.allowed_actions.includes("revise") ? (
+        <div className="mt-4 flex flex-col gap-3 border-t border-border pt-6">
+          <h3 className="font-semibold">Nouvelle version</h3>
+          <p className="text-sm text-muted-foreground">
+            Le client a rouvert le devis : proposez de nouveaux créneaux, et ajustez les lignes si besoin.
+          </p>
+          <QuoteForm
+            assignmentId={assignment.id}
+            revise
+            initialLines={quote.version.lines.map(({ kind, label, quantity, unit_price_cents, vat_rate_bp }) => ({
+              kind,
+              label,
+              quantity,
+              unit_price_cents,
+              vat_rate_bp,
+            }))}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+
+  // L'action du moment passe en tête, dans la seule carte de la page ; le reste se replie en lignes (2026-12-18).
+  type Primary = "intervention" | "start" | "close" | "diagnosis" | "quote" | "travel";
+  const primary: Primary = started
+    ? "intervention"
+    : startable && quote
+      ? "start"
+      : closable
+        ? "close"
+        : onSite && !diagnosis
+          ? "diagnosis"
+          : onSite && diagnosis && quoteNeedsWork
+            ? "quote"
+            : "travel";
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-6">
-      <div className="flex flex-col gap-2 pb-2">
-        <p className="font-heading text-2xl font-bold tracking-tight text-balance">{equipmentName(request.equipment)}</p>
-        <p className="text-sm text-muted-foreground">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <h1 className="text-3xl font-bold tracking-tight text-balance">{equipmentName(request.equipment)}</h1>
+        <p className="text-muted-foreground">
           {urgencyText(request.urgency, request.scheduled_for)} · vous percevez{" "}
-          {formatCents(request.technician_fee_cents ?? request.travel_fee_cents, request.currency)} pour le déplacement
+          <span className="font-medium text-foreground tabular-nums">{fee}</span> pour le déplacement
         </p>
-        <StatusPill tone={started || step.action ? "action" : "neutral"}>{started ? "Intervention en cours" : step.label}</StatusPill>
-        <div className="mt-2 flex flex-wrap gap-3">
-          <ProposalSheet
-            acceptedAt={assignment.assigned_at}
-            urgency={urgencyText(request.urgency, request.scheduled_for)}
-            fee={formatCents(request.technician_fee_cents ?? request.travel_fee_cents, request.currency)}
-          />
+        <StatusPill tone={started || step.action ? "action" : "ink"}>{started ? "Intervention en cours" : step.label}</StatusPill>
+        <div className="mt-1 flex flex-wrap gap-3">
+          {address ? (
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "secondary", size: "touch" })}
+            >
+              <Navigation aria-hidden="true" />
+              Itinéraire
+            </a>
+          ) : null}
+          {place.contact_phone ? (
+            <a
+              href={`tel:${place.contact_phone.replace(/[^\d+]/g, "")}`}
+              className={buttonVariants({ variant: "secondary", size: "touch" })}
+            >
+              <Phone aria-hidden="true" />
+              Appeler
+            </a>
+          ) : null}
+          {quote && primary !== "quote" ? (
+            <Sheet label="Devis" icon={<ReceiptText aria-hidden="true" />}>
+              {quoteBlock}
+            </Sheet>
+          ) : null}
         </div>
       </div>
 
-      {conversation ? (
-        <MissionConversation assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
-      ) : conversation === undefined ? (
-        <ConversationUnavailable />
-      ) : null}
-
-      {interventionSection}
-
-      <Panel id="place-title" title="Lieu et contact">
-        <address className="not-italic">
-          {place.name ? <span className="block font-medium">{place.name}</span> : null}
-          {establishmentKindLabel(place.kind) ? (
-            <span className="block text-sm text-muted-foreground">{establishmentKindLabel(place.kind)}</span>
-          ) : null}
-          {place.address_line1 ? <span className="block">{place.address_line1}</span> : null}
-          {place.address_line2 ? <span className="block">{place.address_line2}</span> : null}
-          <span className="block">
-            {place.postal_code} {place.city}
-          </span>
-        </address>
-        {place.access_instructions ? (
-          <p className="border-l-2 border-border pl-3 text-sm">
-            <span className="font-medium">Accès : </span>
-            {place.access_instructions}
-          </p>
-        ) : null}
-        {place.has_access_photo ? (
-          <a
-            href={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block self-start overflow-hidden rounded-xl border border-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            {/* Lien temporaire signé derrière la route BFF : pas d'optimisation d'image */}
-            <Image
-              src={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`}
-              alt="Photo jointe par le restaurant pour trouver le lieu"
-              width={384}
-              height={256}
-              unoptimized
-              className="max-h-64 w-full max-w-sm object-cover"
-            />
-            <span className="block px-3 py-2 text-sm font-medium">Photo pour trouver le lieu · Agrandir</span>
-          </a>
-        ) : null}
-        {place.contact_phone ? (
-          <a
-            href={`tel:${place.contact_phone.replace(/[^\d+]/g, "")}`}
-            className={buttonVariants({ variant: "outline", size: "touch", className: "self-start" })}
-          >
-            <Phone aria-hidden="true" className="size-4" />
-            Appeler {place.contact_name ?? "le contact"}
-          </a>
-        ) : null}
-      </Panel>
-
-      <Panel id="travel-title" title="Trajet et arrivée">
-        <TravelTracker
-          key={`${assignment.arrival.confirmed_at ?? "en-route"}:${assignment.lateness?.reply_before ?? ""}`}
-          assignmentId={assignment.id}
-          initialArrival={assignment.arrival}
-          initialTravelStartedAt={assignment.travel_started_at}
-          canStart={assignment.allowed_actions.includes("start_travel")}
-          canSend={assignment.allowed_actions.includes("send_position") && assignment.arrival.status !== "CONFIRMED"}
-          canEnterCode={assignment.allowed_actions.includes("enter_start_code")}
-          initialLateness={assignment.lateness}
-          canWithdraw={assignment.allowed_actions.includes("withdraw")}
-        />
-      </Panel>
-
-      <Panel id="problem-title" title="Panne">
-        <p className="whitespace-pre-line">{request.description}</p>
-        {request.attachments.length > 0 ? (
-          <ul className="flex flex-col">
-            {request.attachments.map((file) => (
-              <li key={file.id}>
-                <a
-                  href={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/pieces/${encodeURIComponent(file.id)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  <Paperclip aria-hidden="true" className="size-4" />
-                  {file.original_name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {onSite ? (
-          // Sur place, la fiche se replie : le rapport et le devis passent devant.
-          <details className="group">
-            <summary className="flex min-h-11 cursor-pointer items-center rounded-md font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-              Fiche de l&apos;équipement
-            </summary>
-            <div className="mt-2">
-              <EquipmentFacts equipment={request.equipment} />
-            </div>
-          </details>
-        ) : (
-          <EquipmentFacts equipment={request.equipment} />
-        )}
-      </Panel>
-
-      {onSite ? (
-        <Panel id="diagnosis-title" title="Rapport rapide">
-          {diagnosis ? (
-            <div className="flex flex-col gap-1">
-              <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause pas encore identifiée"}</p>
-              <p className="whitespace-pre-line">{diagnosis.findings}</p>
-              <p className="text-sm text-muted-foreground">Envoyé le {dateTimeFormat.format(new Date(diagnosis.created_at))}</p>
-            </div>
-          ) : (
-            <DiagnosisForm assignmentId={assignment.id} />
-          )}
-        </Panel>
-      ) : null}
-
-      {onSite && diagnosis ? (
-        <Panel id="quote-title" title="Devis">
-          {quote ? <QuoteSummary quote={quote} /> : null}
-          {quote && downloadable(quote) ? <QuoteDownload assignmentId={assignment.id} /> : null}
-          {!quote ? (
-            <QuoteForm assignmentId={assignment.id} revise={false} />
-          ) : quote.allowed_actions.includes("propose_slots") ? (
-            <div className="mt-4 border-t border-border pt-6">
-              <ProposeSlotsForm assignmentId={assignment.id} />
-            </div>
-          ) : quote.allowed_actions.includes("revise") ? (
-            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-6">
-              <h3 className="font-semibold">Nouvelle version</h3>
-              <p className="text-sm text-muted-foreground">
-                Le client a rouvert le devis : proposez de nouveaux créneaux, et ajustez les lignes si besoin.
-              </p>
-              <QuoteForm
-                assignmentId={assignment.id}
-                revise
-                initialLines={quote.version.lines.map(({ kind, label, quantity, unit_price_cents, vat_rate_bp }) => ({
-                  kind,
-                  label,
-                  quantity,
-                  unit_price_cents,
-                  vat_rate_bp,
-                }))}
-              />
-            </div>
-          ) : null}
-        </Panel>
-      ) : null}
-
-      {startable && quote ? (
+      {primary === "intervention" ? interventionSection : null}
+      {primary === "start" && quote ? (
         <Panel id="start-title" title="Intervention" tone="highlight">
           <p className="text-sm text-muted-foreground">
             {quote.status === "SCHEDULED"
@@ -378,23 +322,140 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           />
         </Panel>
       ) : null}
-
-      {closable ? (
-        <Panel id="close-title" title="Clôture">
+      {primary === "close" ? (
+        <Panel id="close-title" title="Clôture" tone="highlight">
           <p className="text-sm text-muted-foreground">
             {quote ? "Le devis n'a pas abouti." : "Pas de réparation à proposer ?"} Clôturez avec votre rapport.
           </p>
           <CloseWithReport assignmentId={assignment.id} />
         </Panel>
       ) : null}
+      {primary === "diagnosis" ? (
+        <Panel id="diagnosis-title" title="Rapport rapide" tone="highlight">
+          {diagnosisBlock}
+        </Panel>
+      ) : null}
+      {primary === "quote" ? (
+        <Panel id="quote-title" title="Devis" tone="highlight">
+          {quoteBlock}
+        </Panel>
+      ) : null}
+      {primary === "travel" ? (
+        <Panel id="travel-title" title="Trajet et arrivée" tone="highlight">
+          {travelBlock}
+        </Panel>
+      ) : null}
+
+      <ul className="divide-y divide-border border-y border-border">
+        {conversation ? (
+          <MissionConversationRow assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
+        ) : conversation === undefined ? (
+          <li className="py-3">
+            <ConversationUnavailable />
+          </li>
+        ) : null}
+        <Fold title="Lieu et contact" detail={place.name ?? address}>
+          <address className="not-italic">
+            {place.name ? <span className="block font-medium">{place.name}</span> : null}
+            {establishmentKindLabel(place.kind) ? (
+              <span className="block text-sm text-muted-foreground">{establishmentKindLabel(place.kind)}</span>
+            ) : null}
+            {place.address_line1 ? <span className="block">{place.address_line1}</span> : null}
+            {place.address_line2 ? <span className="block">{place.address_line2}</span> : null}
+            <span className="block">
+              {place.postal_code} {place.city}
+            </span>
+          </address>
+          {place.contact_name || place.contact_phone ? (
+            <p className="text-sm">
+              {place.contact_name ?? "Contact"}
+              {place.contact_phone ? ` · ${place.contact_phone}` : ""}
+            </p>
+          ) : null}
+          {place.access_instructions ? (
+            <p className="border-l-2 border-border pl-3 text-sm">
+              <span className="font-medium">Accès : </span>
+              {place.access_instructions}
+            </p>
+          ) : null}
+          {place.has_access_photo ? (
+            <a
+              href={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block self-start overflow-hidden rounded-xl border border-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {/* Lien temporaire signé derrière la route BFF : pas d'optimisation d'image */}
+              <Image
+                src={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`}
+                alt="Photo jointe par le restaurant pour trouver le lieu"
+                width={384}
+                height={256}
+                unoptimized
+                className="max-h-64 w-full max-w-sm object-cover"
+              />
+              <span className="block px-3 py-2 text-sm font-medium">Photo pour trouver le lieu · Agrandir</span>
+            </a>
+          ) : null}
+        </Fold>
+        <Fold title="Panne" detail={request.description}>
+          <p className="whitespace-pre-line">{request.description}</p>
+          {request.attachments.length > 0 ? (
+            <ul className="flex flex-col">
+              {request.attachments.map((file) => (
+                <li key={file.id}>
+                  <a
+                    href={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/pieces/${encodeURIComponent(file.id)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Paperclip aria-hidden="true" className="size-4" />
+                    {file.original_name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <EquipmentFacts equipment={request.equipment} />
+        </Fold>
+        {primary !== "travel" ? <Fold title="Trajet et arrivée">{travelBlock}</Fold> : null}
+        {onSite && diagnosis && primary !== "diagnosis" ? <Fold title="Rapport rapide">{diagnosisBlock}</Fold> : null}
+        {started && primary !== "intervention" ? <Fold title="Intervention">{interventionSection}</Fold> : null}
+        <li>
+          <ProposalSheet
+            acceptedAt={assignment.assigned_at}
+            urgency={urgencyText(request.urgency, request.scheduled_for)}
+            fee={fee}
+          />
+        </li>
+      </ul>
     </div>
+  );
+}
+
+/** Ligne repliable de la mission : titre, aperçu d'une ligne, chevron ; le contenu se déplie dessous. */
+function Fold({ title, detail, children }: { title: string; detail?: string | null; children: ReactNode }) {
+  return (
+    <li>
+      <details className="group">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-4 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{title}</span>
+            {detail ? <span className="block truncate text-sm text-muted-foreground">{detail}</span> : null}
+          </span>
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="flex flex-col gap-4 pb-5 sm:px-2">{children}</div>
+      </details>
+    </li>
   );
 }
 
 const photoHref = (assignmentId: string) => (photoId: string) =>
   `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/photos/${encodeURIComponent(photoId)}`;
 
-function MissionConversation({
+function MissionConversationRow({
   assignmentId,
   conversation,
   counterpart,
@@ -404,26 +465,37 @@ function MissionConversation({
   counterpart: string;
 }) {
   return (
-    <ul className="divide-y divide-border border-y border-border">
-      <li id="conversation" className="scroll-mt-6">
-        <ConversationSheet
-          title={`Messages avec ${counterpart}`}
-          detail={counterpart}
-          initial={conversation}
-          viewerSide="TECHNICIAN"
-          counterpart={counterpart}
-          href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
-          send={sendMissionMessage.bind(null, assignmentId)}
-        />
-      </li>
-    </ul>
+    <li id="conversation" className="scroll-mt-6">
+      <ConversationSheet
+        title={`Messages avec ${counterpart}`}
+        detail={counterpart}
+        initial={conversation}
+        viewerSide="TECHNICIAN"
+        counterpart={counterpart}
+        href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
+        send={sendMissionMessage.bind(null, assignmentId)}
+      />
+    </li>
   );
 }
 
 /** Proposition acceptée, en tête de la mission (comme le devis et le compte rendu côté restaurateur). */
 function ProposalSheet({ acceptedAt, urgency, fee }: { acceptedAt: string; urgency?: string; fee: string | null }) {
   return (
-    <Sheet label="Proposition acceptée" title="Proposition" icon={<Handshake aria-hidden="true" />}>
+    <Sheet
+      label="Proposition"
+      title="Proposition acceptée"
+      row={
+        <span className="flex min-h-14 items-center gap-4 py-3">
+          <Handshake aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Proposition acceptée</span>
+            <span className="block text-sm text-muted-foreground">Le {dateTimeFormat.format(new Date(acceptedAt))}</span>
+          </span>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        </span>
+      }
+    >
       <dl className="flex flex-col gap-3">
         <div>
           <dt className="text-sm text-muted-foreground">Acceptée le</dt>
@@ -461,7 +533,7 @@ function QuoteDownload({ assignmentId }: { assignmentId: string }) {
   return (
     <Link
       href={`/technicien/affectations/${encodeURIComponent(assignmentId)}/devis`}
-      className={buttonVariants({ variant: "outline", className: "self-start" })}
+      className={buttonVariants({ variant: "outline", size: "touch", className: "self-start" })}
     >
       <Download aria-hidden="true" className="size-4" />
       Télécharger le devis
@@ -490,16 +562,12 @@ function CompletedMission({
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-2 pb-2">
-        <p className="font-heading text-2xl font-bold tracking-tight text-balance">{summary.equipment_name}</p>
+        <h1 className="text-3xl font-bold tracking-tight text-balance">{summary.equipment_name}</h1>
         <p className="text-sm text-muted-foreground">
           Terminée le {dayFormat.format(new Date(summary.completed_at))}
         </p>
         <StatusPill tone="neutral">{OUTCOME_LABEL[summary.outcome]}</StatusPill>
         <div className="mt-2 flex flex-wrap gap-3">
-          <ProposalSheet
-            acceptedAt={summary.assigned_at}
-            fee={summary.technician_fee_cents !== null ? formatCents(summary.technician_fee_cents, "EUR") : null}
-          />
           <Sheet
             label="Rapport"
             title="Rapport rapide"
@@ -539,11 +607,21 @@ function CompletedMission({
           <ReceivedReviewBlock review={review} />
         </Panel>
       ) : null}
-      {conversation ? (
-        <MissionConversation assignmentId={assignmentId} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
-      ) : (
-        <ConversationUnavailable />
-      )}
+      <ul className="divide-y divide-border border-y border-border">
+        {conversation ? (
+          <MissionConversationRow assignmentId={assignmentId} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
+        ) : (
+          <li className="py-3">
+            <ConversationUnavailable />
+          </li>
+        )}
+        <li>
+          <ProposalSheet
+            acceptedAt={summary.assigned_at}
+            fee={summary.technician_fee_cents !== null ? formatCents(summary.technician_fee_cents, "EUR") : null}
+          />
+        </li>
+      </ul>
       <Panel id="place-title" title="Lieu">
         <address className="not-italic">
           {place.name ? <span className="block font-medium">{place.name}</span> : null}
@@ -585,8 +663,7 @@ export default function MissionPage({ params }: PageProps<"/technicien/affectati
           <ChevronLeft aria-hidden="true" className="size-4" />
           Missions
         </Link>
-        <h1 className="mt-4 text-3xl font-semibold tracking-tight">Mission</h1>
-        <div className="mt-6">
+        <div className="mt-4">
           <Suspense fallback={<MissionSkeleton />}>
             <Mission params={params} />
           </Suspense>

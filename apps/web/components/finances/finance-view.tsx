@@ -209,10 +209,11 @@ function Groups({ id, title, groups }: { id: string; title: string; groups: Fina
       <ul className="divide-y divide-border">
         {groups.items.map((g) => (
           <li key={g.id} className="flex min-h-14 items-center justify-between gap-3 px-2 py-3">
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{g.name}</span>
+              {/* Le nombre d'opérations d'abord : coupé en fin de ligne, il devenait « 4 o… ». */}
               <span className="block truncate text-sm text-muted-foreground">
-                {[g.detail, `${g.count} opération${g.count > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}
+                {[`${g.count} opération${g.count > 1 ? "s" : ""}`, g.detail].filter(Boolean).join(" · ")}
               </span>
             </span>
             <span className="shrink-0 font-medium tabular-nums">{formatCents(g.total_cents)}</span>

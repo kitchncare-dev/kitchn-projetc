@@ -77,7 +77,7 @@ export function UpcomingSchedule({
       )}
       <Link
         href={CALENDAR_PATH[side]}
-        className={cn(buttonVariants({ variant: "outline" }), "w-full gap-2 sm:w-fit")}
+        className={cn(buttonVariants({ variant: "outline", size: "touch" }), "w-full sm:w-fit")}
       >
         <CalendarDays aria-hidden="true" className="size-4" />
         {more > 0 ? `Voir le calendrier (${more} de plus)` : "Voir le calendrier"}

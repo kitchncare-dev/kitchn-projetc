@@ -13,7 +13,7 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 
 ### R00 `/accueil` : accueil de l'espace
 - **Statut** : faite (`apps/web/app/(restaurateur)/accueil/`). `/` et la connexion y mènent un restaurateur.
-- **Affiche** : date du jour, « Bonjour, {prénom} », « Un équipement en panne ? » et le bouton « Demander une intervention » (permission `request.create` ; sinon une phrase explique qu'il faut demander ce droit).
+- **Affiche** : date du jour, **nom de l'établissement** en titre (2026-12-18, à la place de « Bonjour, {prénom} »), « Un équipement en panne ? » et le bouton « Demander une intervention » (permission `request.create` ; sinon une phrase explique qu'il faut demander ce droit).
 - **À venir** (2026-12-10, demande du propriétaire) : avec la permission `request.read`, les **3 rendez-vous les plus proches** (demandes planifiées à leur date, réparations au créneau choisi sur le devis) en cartes (équipement ; jour et heure, nature ; établissement et ville), lien vers le suivi R03 ; puis « Voir le calendrier » (avec le nombre de rendez-vous en plus). Données : `GET /v1/organizations/{org}/schedule` lu par le serveur, puis cache client (`GET /bff/planning`, clé `schedule`, par organisation et utilisateur) : lisible hors ligne avec la date de la copie. Vide : phrase explicative ; planning indisponible : message et « Réessayer », sans bloquer l'accueil.
 - **Non fait** : carte « devis à valider » : aucune route de l'API ne liste les devis en attente d'une organisation (à prévoir côté API, par exemple `GET /v1/organizations/{org}/quotes?awaiting_decision=true`).
 
@@ -25,6 +25,7 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 ## Demandes d'intervention
 
 ### R01 `/demandes` : liste des demandes (F13)
+- **Cartes compactes (2026-12-18, audit mobile)** : équipement et date sur la première ligne ; statut coloré par phase (recherche : neutre ; technicien trouvé, en cours : encre ; terminée : contour ; sans technicien, annulée : rouge ; action attendue : couleur d'action), « Urgente » en pastille rouge sur la même ligne ; l'établissement n'est rappelé que si la liste en compte plusieurs.
 - **Statut** : faite (`apps/web/app/(restaurateur)/demandes/`), en lecture seule. Filtre par statut (`?statut=`), 20 demandes par page (`?page=`), du plus récent au plus ancien ; mention « Décision attendue » quand `allowed_actions` contient `accept_price_increase`. États : squelette, liste vide (avec ou sans filtre), rôle sans `request.read`, erreur « Page indisponible » (`app/error.tsx`).
 - Bouton « Nouvelle demande » (permission `request.create`). `?envoyee=1` affiche encore « Demande envoyée », mais R02 n'y renvoie plus depuis le 2026-12-10 (il ouvre le suivi R03).
 - **Hors ligne** (ADR 0013) : premier affichage rendu par le serveur, puis liste dans le cache client (`GET /bff/demandes`, clé `service-requests`) : lisible hors ligne, même après rechargement (service worker), avec « Hors ligne : liste du … ». Les brouillons gardés sur l'appareil apparaissent en tête, « En attente d'envoi ». Un brouillon envoyable (`submit` dans `allowed_actions`) est un lien « Reprendre le brouillon » vers `/demandes/nouvelle?brouillon={id}` ; toute autre ligne ouvre son suivi (R03).
@@ -39,6 +40,7 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 | (clic sur une ligne) | toujours | lien | `/demandes/{id}` |
 
 ### R02 `/demandes/nouvelle` : nouvelle demande (F13 A et B)
+- **Audit mobile (2026-12-18)** : équipements en lignes compactes (nom et précision sur une ligne) ; au-delà de 6, champ « Rechercher un équipement » qui filtre la liste (l'équipement choisi reste visible) ; choix sélectionné plus net (filet double et fond teinté, `components/ui/choice-card.tsx`) ; **frais de déplacement placés juste au-dessus du bouton d'envoi** ; « Ajouter des photos » à bordure pleine. Une description ne commence plus par « . » quand on ajoute une panne fréquente à un texte fait seulement de ponctuation.
 - **Statut** : faite (`apps/web/app/(restaurateur)/demandes/nouvelle/`, actions `lib/customer/new-request-actions.ts`). Formulaire court, une seule page, le plus de choix possible préremplis :
   - **établissement** : masqué s'il n'y en a qu'un ; sinon celui de `?equipement=`, ou le premier ;
   - **équipement** : celui de `?equipement=`, ou le seul de l'établissement ; « Un autre équipement » ouvre l'**ajout express** (nom, avec suggestions du catalogue, et Chaud / Froid). L'ajout express crée la fiche (`POST /v1/libraries/{id}/equipment`) dans la première bibliothèque de l'établissement, ou dans une bibliothèque « Cuisine » créée si besoin (`POST /v1/establishments/{id}/libraries`). Un type du catalogue qui exige des caractéristiques est enregistré comme type saisi. Il faut `equipment.manage` (et `library.manage` s'il n'y a aucune bibliothèque) ; sans ce droit et sans équipement, un message renvoie vers un responsable ;
@@ -64,6 +66,7 @@ Accessible aussi depuis la fiche d'un équipement (`?equipement={id}` prérempli
 Erreurs à prévoir : une demande déjà en cours pour cet équipement, date planifiée dans le passé, établissement sans adresse localisée.
 
 ### R03 `/demandes/{id}` : suivi d'une demande (F13, F14, F15, F16, F22) — lien des notifications
+- **Suivi raccourci (2026-12-18, audit mobile)** : seules les **3 dernières étapes** sont affichées ; les précédentes se déplient par « Voir tout (N étapes précédentes) ».
 Page centrale du restaurateur : elle suit la demande de l'envoi jusqu'au choix du devis. Les blocs s'affichent selon l'avancement.
 - **Mise en page compacte (2026-12-09, demande du propriétaire, inspirée d'une fiche de course)** : remplace l'« ordre à l'écran » ci-dessous.
   - **En-tête** : équipement en petit, titre « Intervention avec Prénom N. » (ou « Recherche d'un technicien »), avatar du technicien à droite (initiales tant qu'il n'y a pas de photo de profil) ; établissement et urgence, date d'envoi, **frais de déplacement** en gros.
@@ -117,8 +120,8 @@ Prévu : messagerie avec le technicien (F22), suivi de l'intervention et validat
 
 ### R10 `/equipements` : parc d'équipements (F08)
 - **Statut** : faite (`apps/web/app/(restaurateur)/equipements/`, actions `lib/customer/equipment-actions.ts`), permission `equipment.read` (sinon une phrase explique qu'il faut demander ce droit).
-  - **Filtres** : bibliothèque (`?bibliotheque=`, boutons affichés s'il y en a plusieurs, préfixés de l'établissement s'il y en a plusieurs), « Afficher les archivés » (`?archives=1`, API `include_archived`), recherche à la saisie (300 ms, API `q`). 50 équipements par page, du plus récent au plus ancien.
-  - **Ligne** : nom, Chaud / Froid, marque, modèle, emplacement, bibliothèque ; « Archivé » dans la vue des archivés.
+  - **Filtres** : bibliothèque (`?bibliotheque=`, boutons affichés s'il y en a plusieurs, préfixés de l'établissement s'il y en a plusieurs), « Afficher les archivés » (`?archives=1`, API `include_archived` ; lien discret à côté de la recherche depuis le 2026-12-18, plus un bouton pleine largeur), recherche à la saisie (300 ms, API `q`). 50 équipements par page, du plus récent au plus ancien.
+  - **Ligne** : nom, puis une seule ligne de précisions (Chaud / Froid, marque, modèle, emplacement, établissement et bibliothèque), tronquée ; « Archivé » dans la vue des archivés. Depuis le 2026-12-18 (audit mobile), **plus de bouton « Archiver » sur chaque ligne** : l'archivage se fait depuis la fiche (R12) ; « Restaurer » reste dans la vue des archivés.
   - **Archiver** (`allowed_actions` contient `archive` et permission `equipment.manage`) : sans confirmation, la ligne disparaît tout de suite et un toast propose « Annuler » pendant 10 s (retiré de la file s'il n'est pas parti, sinon restauration mise en file). Un équipement déjà archivé côté serveur compte comme un succès. La confirmation reste prévue sur la fiche (R12).
   - **Restaurer** (vue des archivés, `restore`) : même fonctionnement, « Annuler » archive à nouveau.
   - Après un ajout : `?ajoutes=n` affiche « Équipement ajouté » ou « n équipements ajoutés ».

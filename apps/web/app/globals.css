@@ -6,7 +6,8 @@
 
 /* Taille d'affiche, réservée au titre de la page d'accueil publique (kitchn-design, section 1). */
 @theme {
-  --text-display: clamp(2.25rem, 1.5rem + 3.6vw, 4.25rem);
+  /* 30 px à 360 px de large (au lieu de 37) : le titre d'accueil tenait sur 5 lignes sur mobile. */
+  --text-display: clamp(1.875rem, 1rem + 4vw, 4.25rem);
   --text-display--line-height: 1.04;
   --text-display--letter-spacing: -0.03em;
 }
@@ -136,8 +137,11 @@
   --primary-foreground: #ffffff;
   --accent: #ece7df;
   --ring: #1c1a17;
+  /* Quatre paliers nettement séparés : --chart-3 hérité de Cuivre valait --chart-2, les parts se confondaient. */
   --chart-1: #1c1a17;
-  --chart-2: #645d53;
+  --chart-2: #6f675c;
+  --chart-3: #a69e92;
+  --chart-4: #d6d0c6;
   --sidebar-primary: #1c1a17;
   --sidebar-accent: #ece7df;
   --sidebar-ring: #1c1a17;
@@ -150,7 +154,9 @@
   --accent: #2e2a25;
   --ring: #f2efea;
   --chart-1: #f2efea;
-  --chart-2: #aaa297;
+  --chart-2: #b3ab9f;
+  --chart-3: #7d756a;
+  --chart-4: #4d473f;
   --sidebar-primary: #f2efea;
   --sidebar-primary-foreground: #1c1a17;
   --sidebar-accent: #2e2a25;
@@ -425,7 +431,8 @@
   overflow: hidden;
   box-shadow: none;
 }
-.maplibregl-ctrl-group button {
+/* Sélecteur renforcé : la feuille de MapLibre, chargée après, ramenait les boutons à 29 px. */
+.maplibregl-map .maplibregl-ctrl-group button {
   width: 44px;
   height: 44px;
 }

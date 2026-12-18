@@ -71,6 +71,15 @@ Les petites listes **à l'intérieur d'un panneau** (membres de l'organisation, 
 - pièce jointe : ligne « Envoi de … » avec roue pendant le téléversement, puis la photo apparaît en fondu ;
 - listes et panneaux : apparition en fondu court ; message d'erreur d'un champ : fondu et glissement court.
 
+## Audit mobile du 2026-12-18 (360 px)
+
+- **Titre d'affichage** : `--text-display` descend à 30 px sur un écran de 360 px (37 avant : le titre de l'accueil tenait sur 5 lignes).
+- **Bandeau d'alerte** (e-mail non vérifié) : une ligne de 44 px, fond `accent`, « Renvoyer » en lien souligné ; plus de pilule de 48 px qui doublait sa hauteur.
+- **Zones tactiles** : 44 px minimum partout, y compris liens isolés (« Créer un compte », « Se connecter »), effacement de la recherche, pagination, « Voir le calendrier », « Télécharger le devis », zoom de la carte. Un lien au milieu d'une phrase garde la hauteur du texte.
+- **Statuts** : couleur par phase (voir R01) ; pastille `done` en contour.
+- **Graphiques** : la palette Encre définit ses quatre paliers (`--chart-1` à `--chart-4`) : `--chart-3` hérité valait `--chart-2` et deux parts de l'anneau se confondaient.
+- **Contenu secondaire replié** : sur téléphone, ce qui n'est pas l'action du moment se replie (mission T13, pièces facultatives T02, étapes anciennes du suivi R03, carte de T10).
+
 ## Contrôle avant de rendre une page
 En plus de la liste de `kitchn-design` (section 7) :
 1. La page pourrait-elle passer pour un gabarit généré par une IA ?

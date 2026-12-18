@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { LogOut } from "lucide-react";
 
 import { LogoutForm } from "@/components/site/logout-form";
 import { ResendVerification } from "@/components/site/resend-verification";
@@ -67,13 +68,18 @@ async function AccountView() {
         <LogoutAll />
       </Section>
 
-      <Section id="logout-title" title="Déconnexion">
-        <LogoutForm>
-          <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto">
-            Se déconnecter
-          </Button>
-        </LogoutForm>
-      </Section>
+      {/* Une ligne, pas une carte entière : une seule action, sans contenu à présenter. */}
+      <LogoutForm>
+        <Button
+          type="submit"
+          variant="ghost"
+          size="touch"
+          className="w-full justify-start gap-3 rounded-xl border border-border px-4"
+        >
+          <LogOut aria-hidden="true" className="size-5" />
+          Se déconnecter
+        </Button>
+      </LogoutForm>
     </div>
   );
 }

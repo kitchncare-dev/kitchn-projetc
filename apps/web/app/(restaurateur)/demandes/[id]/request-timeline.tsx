@@ -1,4 +1,4 @@
-import { Ban, CircleAlert, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+import { Ban, ChevronDown, CircleAlert, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
 
 import {
   Trace,
@@ -62,33 +62,60 @@ function Line({ step }: { step: TimelineStep }) {
   );
 }
 
-export function RequestTimeline({ steps }: { steps: TimelineStep[] }) {
+/** Étapes visibles d'emblée : les plus récentes ; les précédentes se déplient (audit mobile du 2026-12-18). */
+const RECENT_STEPS = 3;
+
+function Step({ step, index, last }: { step: TimelineStep; index: number; last: boolean }) {
   return (
-    <Trace label="Étapes de la demande">
-      {steps.map((step, index) => {
-        const last = index === steps.length - 1;
-        return (
-          <TraceItem key={step.key} index={index} last={last}>
-            {step.details.length > 0 ? (
-              // L'étape qui attend une décision est dépliée d'office.
-              <TraceCollapsible open={step.status === "action" ? true : undefined}>
-                <TraceCollapsibleTrigger>
-                  <Line step={step} />
-                </TraceCollapsibleTrigger>
-                <TraceCollapsibleContent>
-                  {step.details.map((detail, position) => (
-                    <p key={position} className="whitespace-pre-line">
-                      {detail}
-                    </p>
-                  ))}
-                </TraceCollapsibleContent>
-              </TraceCollapsible>
-            ) : (
-              <Line step={step} />
-            )}
-          </TraceItem>
-        );
-      })}
-    </Trace>
+    <TraceItem index={index} last={last}>
+      {step.details.length > 0 ? (
+        // L'étape qui attend une décision est dépliée d'office.
+        <TraceCollapsible open={step.status === "action" ? true : undefined}>
+          <TraceCollapsibleTrigger>
+            <Line step={step} />
+          </TraceCollapsibleTrigger>
+          <TraceCollapsibleContent>
+            {step.details.map((detail, position) => (
+              <p key={position} className="whitespace-pre-line">
+                {detail}
+              </p>
+            ))}
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+      ) : (
+        <Line step={step} />
+      )}
+    </TraceItem>
+  );
+}
+
+export function RequestTimeline({ steps }: { steps: TimelineStep[] }) {
+  const split = Math.max(0, steps.length - RECENT_STEPS);
+  const earlier = steps.slice(0, split);
+  const recent = steps.slice(split);
+  return (
+    <div className="flex flex-col">
+      {earlier.length > 0 ? (
+        <details className="group/earlier">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+            <ChevronDown aria-hidden="true" className="size-4 transition-transform duration-200 group-open/earlier:rotate-180" />
+            <span className="group-open/earlier:hidden">
+              Voir tout ({earlier.length} étape{earlier.length > 1 ? "s" : ""} précédente{earlier.length > 1 ? "s" : ""})
+            </span>
+            <span className="hidden group-open/earlier:inline">Masquer les étapes précédentes</span>
+          </summary>
+          <Trace label="Étapes précédentes de la demande">
+            {earlier.map((step, index) => (
+              <Step key={step.key} step={step} index={index} last={false} />
+            ))}
+          </Trace>
+        </details>
+      ) : null}
+      <Trace label={earlier.length > 0 ? "Dernières étapes de la demande" : "Étapes de la demande"}>
+        {recent.map((step, index) => (
+          <Step key={step.key} step={step} index={index} last={index === recent.length - 1} />
+        ))}
+      </Trace>
+    </div>
   );
 }

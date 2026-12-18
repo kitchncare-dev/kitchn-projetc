@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Check, Clock, TriangleAlert } from "lucide-react";
+import { Check, Clock, Plus, TriangleAlert } from "lucide-react";
 
 import { apiFetch } from "@/lib/api/server";
 import { getSessionContext } from "@/lib/session/context";
@@ -231,6 +231,9 @@ async function Dossier() {
 
   const required = types.filter((type) => type.is_required);
   const optional = types.filter((type) => !type.is_required);
+  const hasDocument = (type: FullDocumentType) => active.some((document) => document.document_type === type.code);
+  const optionalFilled = optional.filter(hasDocument);
+  const optionalEmpty = optional.filter((type) => !hasDocument(type));
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
@@ -267,9 +270,24 @@ async function Dossier() {
 
       {optional.length > 0 ? (
         <Panel id="pieces-facultatives" title="Pièces facultatives">
-          <ul className="mt-2 divide-y divide-border border-y border-border">
-            {optional.map(renderType)}
-          </ul>
+          {/* Pièces déjà déposées visibles ; les autres, repliées derrière « Ajouter » : dépliées, elles faisaient
+              un millier de pixels sur mobile pour des pièces que la plupart ne fourniront pas. */}
+          {optionalFilled.length > 0 ? (
+            <ul className="mt-2 divide-y divide-border border-y border-border">
+              {optionalFilled.map(renderType)}
+            </ul>
+          ) : null}
+          {optionalEmpty.length > 0 ? (
+            <details className="group mt-2">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-full font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                <Plus aria-hidden="true" className="size-5 transition-transform duration-200 group-open:rotate-45" />
+                {canUpload ? "Ajouter une pièce facultative" : "Voir les pièces facultatives"} ({optionalEmpty.length})
+              </summary>
+              <ul className="mt-2 divide-y divide-border border-y border-border">
+                {optionalEmpty.map(renderType)}
+              </ul>
+            </details>
+          ) : null}
         </Panel>
       ) : null}
 

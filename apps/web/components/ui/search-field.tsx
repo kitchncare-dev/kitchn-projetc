@@ -47,7 +47,7 @@ export function SearchField({
         />
         <ButtonPrimitive
           aria-label="Effacer la recherche"
-          className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-none transition-[background-color,color,opacity] hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 group-data-empty/search:pointer-events-none group-data-empty/search:opacity-0"
+          className="absolute top-1/2 right-0.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-none transition-[background-color,color,opacity] hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 group-data-empty/search:pointer-events-none group-data-empty/search:opacity-0"
         >
           <X aria-hidden="true" className="size-4" />
         </ButtonPrimitive>

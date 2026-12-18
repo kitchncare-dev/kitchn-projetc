@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Maximize2, Navigation, X } from "lucide-react";
+import { Map as MapIcon, Maximize2, Navigation, X } from "lucide-react";
 
 import { MissionMapCanvas } from "@/components/technician/mission-map-canvas";
 import { Button } from "@/components/ui/button";
@@ -81,7 +81,20 @@ function locate(): Promise<MapPosition> {
   });
 }
 
-export function MissionMap({ ownerId, initial }: { ownerId: string; initial: MissionMapData | null }) {
+/**
+ * `collapsible` : la carte est repliée derrière « Afficher la carte » (page Propositions, où la liste passe d'abord :
+ * sur mobile, 380 px de carte au-dessus d'une liste vide repoussaient l'essentiel hors de l'écran).
+ */
+export function MissionMap({
+  ownerId,
+  initial,
+  collapsible = false,
+}: {
+  ownerId: string;
+  initial: MissionMapData | null;
+  collapsible?: boolean;
+}) {
+  const [open, setOpen] = useState(!collapsible);
   const offline = useIsOffline();
   const [position, setPosition] = useState<MapPosition | null>(null);
   const [locating, setLocating] = useState(false);
@@ -178,6 +191,12 @@ export function MissionMap({ ownerId, initial }: { ownerId: string; initial: Mis
         <h2 id={titleId} className="text-xl font-semibold">
           Autour de vous
         </h2>
+        {!open ? (
+          <Button variant="outline" size="touch" onPress={() => setOpen(true)}>
+            <MapIcon aria-hidden="true" />
+            Afficher la carte
+          </Button>
+        ) : (
         <div className="flex flex-wrap items-center gap-3">
           {zoneSwitch}
           {ready ? (
@@ -187,7 +206,16 @@ export function MissionMap({ ownerId, initial }: { ownerId: string; initial: Mis
             </Button>
           ) : null}
         </div>
+        )}
       </div>
+      {!open ? (
+        data?.points.length ? (
+          <p className="text-sm text-muted-foreground">
+            {data.points.length === 1 ? "1 point sur la carte" : `${data.points.length} points sur la carte`}
+          </p>
+        ) : null
+      ) : (
+      <>
       {geoError ? (
         <p className="text-sm text-destructive" role="alert">
           Position indisponible : autorisez la localisation pour ce site.
@@ -233,6 +261,8 @@ export function MissionMap({ ownerId, initial }: { ownerId: string; initial: Mis
           {dateTimeFormat.format(new Date(query.dataUpdatedAt))}.
         </p>
       ) : null}
+      </>
+      )}
 
       {expanded && ready ? (
         <FullscreenMap onClose={() => setExpanded(false)} controls={zoneSwitch}>

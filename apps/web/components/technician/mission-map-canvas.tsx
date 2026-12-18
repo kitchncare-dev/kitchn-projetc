@@ -303,10 +303,12 @@ export function MissionMapCanvas({
 
   return (
     <div className={cn("flex flex-col gap-2", size === "full" && "min-h-0 flex-1")}>
-      {/* Carte sombre (demande du propriétaire) : la classe dark donne aux repères et à la bulle les couleurs du thème sombre */}
+      {/* Carte sombre (demande du propriétaire) : la classe dark donne aux repères et à la bulle les couleurs du thème sombre.
+          Sans fond de carte (hors ligne, tuiles en échec), un aplat clair neutre : un rectangle noir passait pour une panne. */}
       <div
         className={cn(
-          "dark w-full overflow-hidden bg-background text-foreground",
+          "w-full overflow-hidden text-foreground",
+          offline || failure === "tiles" ? "bg-muted" : "dark bg-background",
           size === "full" ? "min-h-0 flex-1" : "rounded-xl",
         )}
       >

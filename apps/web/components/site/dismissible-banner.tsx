@@ -20,9 +20,10 @@ export function DismissibleBanner({
 }) {
   const [hidden, setHidden] = useState(false);
   if (hidden) return null;
+  // Une seule ligne de 44 px (audit mobile du 2026-12-18) : le bandeau ne doit pas pousser la page vers le bas.
   return (
-    <section aria-labelledby={labelledBy} className="border-b border-border bg-card">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 py-1 pr-1 pl-4 sm:pr-4 sm:pl-6 lg:px-8">
+    <section aria-labelledby={labelledBy} className="border-b border-border bg-accent">
+      <div className="mx-auto flex w-full max-w-6xl items-center gap-x-3 pr-1 pl-4 sm:pr-4 sm:pl-6 lg:px-8">
         {children}
         <button
           type="button"

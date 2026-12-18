@@ -109,7 +109,7 @@ export function OnlineToggle({ initial }: { initial: OnlineStatus }) {
         offline && "cursor-not-allowed",
       )}
     >
-      {/* Interrupteur visible : le libellé reste « En ligne », l'état se lit sur le curseur (et aria-checked). */}
+      {/* Le libellé suit l'état (« En ligne » / « Hors ligne ») ; l'interrupteur et aria-checked le confirment. */}
       <span
         aria-hidden="true"
         className={cn(
@@ -125,7 +125,7 @@ export function OnlineToggle({ initial }: { initial: OnlineStatus }) {
         />
       </span>
       <span aria-hidden="true" className="flex flex-col items-start leading-tight">
-        En ligne
+        {online ? "En ligne" : "Hors ligne"}
         {end ? <span className="hidden text-sm font-normal text-muted-foreground tabular-nums sm:block">{end}</span> : null}
       </span>
     </button>
