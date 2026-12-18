@@ -9,6 +9,8 @@ import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 import { cn } from "@/lib/utils";
 import { Panel } from "@/components/ui/panel";
 
+import { PhotoSection } from "./photo-section";
+
 // Profil du technicien : point d'entrée du dossier (T02), des compétences (T03), de la zone (T04) et des
 // disponibilités (T05). Dit d'abord ce qu'il manque pour recevoir des demandes (conditions de l'API).
 
@@ -60,6 +62,7 @@ async function Profile() {
   if (!coverage || !profileResponse.ok) throw new Error("Profil indisponible");
   const profile = (await profileResponse.json()) as {
     verification_status: string;
+    has_photo?: boolean;
     missing_requirements: { field: string; message: string }[];
   };
   const { readiness, skills, service_area: area, availability, upcoming_time_off: timeOff } = coverage;
@@ -99,6 +102,10 @@ async function Profile() {
             ))}
           </ul>
         )}
+      </Panel>
+
+      <Panel id="photo-title" title="Photo de profil">
+        <PhotoSection firstName={session.me.first_name} lastName={session.me.last_name} hasPhoto={profile.has_photo === true} />
       </Panel>
 
       <Panel id="activity-title" title="Mon activité">

@@ -6,12 +6,18 @@ import {
   fetchInvitations,
   fetchMemberPermissions,
   fetchMembers,
+  fetchFavoriteTechnicians,
   fetchOrganization,
 } from "@/lib/customer/organization-server";
 import { getSessionContext } from "@/lib/session/context";
 import { roleLabel } from "@/lib/session/labels";
 import { customerOrganization } from "@/lib/session/organizations";
 
+import Link from "next/link";
+
+import { buttonVariants } from "@/components/ui/button-variants";
+
+import { FavoriteRow } from "./favorite-row";
 import { InviteForm } from "./invite-form";
 import { MemberRow } from "./member-row";
 import { OrganizationForm } from "./organization-form";
@@ -38,11 +44,13 @@ async function OrganizationView() {
   if (!session || !organization) return null; // le layout a déjà redirigé
   const token = session.accessToken;
   const canManage = organization.permissions.includes("organization.manage_members");
-  const [info, members, invitations] = await Promise.all([
+  const [info, members, invitations, favorites] = await Promise.all([
     fetchOrganization(token, organization.id),
     fetchMembers(token, organization.id),
     canManage ? fetchInvitations(token, organization.id) : Promise.resolve(undefined),
+    fetchFavoriteTechnicians(token, organization.id).catch(() => undefined),
   ]);
+  const canFavorite = organization.permissions.includes("technician.favorite");
   if (info === null || members === null) return null; // session perdue
   if (!info || !members) return <p className="text-muted-foreground">Votre rôle ne donne pas accès à l&apos;organisation.</p>;
 
@@ -77,6 +85,30 @@ async function OrganizationView() {
           ))}
         </ul>
       </Section>
+
+      {favorites ? (
+        <Section id="favorites-title" title="Techniciens favoris">
+          <p className="max-w-prose text-muted-foreground">
+            Vos favoris sont prévenus en premier de vos demandes, s&apos;ils sont compétents et disponibles.
+          </p>
+          {favorites.items.length === 0 ? (
+            <div className="flex flex-col items-start gap-3">
+              <p className="max-w-prose">
+                Aucun favori pour le moment. Ouvrez une demande, touchez la photo du technicien puis « Ajouter aux favoris ».
+              </p>
+              <Link href="/demandes" className={buttonVariants({ variant: "outline" })}>
+                Voir mes demandes
+              </Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border border-y border-border">
+              {favorites.items.map((favorite) => (
+                <FavoriteRow key={favorite.technician_profile_id} favorite={favorite} canManage={canFavorite} />
+              ))}
+            </ul>
+          )}
+        </Section>
+      ) : null}
 
       {pending.length > 0 ? (
         <Section id="invitations-title" title="Invitations en attente">

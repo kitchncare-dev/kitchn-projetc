@@ -4,6 +4,7 @@ import { apiFetch } from "@/lib/api/server";
 import type { ServiceRequestDetail, StatusHistoryEntry } from "@/lib/customer/request-detail";
 import type { Intervention } from "@/lib/intervention";
 import type { Diagnosis, Quote } from "@/lib/quote";
+import type { TechnicianCard } from "@/lib/customer/technician-card";
 
 // Lectures de R03. `null` : session perdue (401) ; `undefined` : introuvable (404, ou 403 : la demande d'une autre
 // organisation n'existe pas pour cet utilisateur).
@@ -91,6 +92,15 @@ export type ReviewState = {
 export async function fetchReview(accessToken: string, id: string): Promise<ReviewState | null | undefined> {
   try {
     return await read<ReviewState>(accessToken, `${base(id)}/review`);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Fiche du technicien de la demande (photo, ville de départ, avis, favori) ; undefined : indisponible. */
+export async function fetchTechnicianCard(accessToken: string, id: string): Promise<TechnicianCard | null | undefined> {
+  try {
+    return await read<TechnicianCard>(accessToken, `${base(id)}/technician`);
   } catch {
     return undefined;
   }
