@@ -56,11 +56,9 @@ async function Home() {
     <>
       <header>
         <p className="text-sm font-medium text-muted-foreground first-letter:uppercase">{dayFormat.format(new Date())}</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">Bonjour, {session.me.first_name}</h1>
       </header>
-      <div className="mt-10">
-        <HomeBoard ownerId={session.me.id} missions={missions} offers={offers} schedule={planned} />
-      </div>
+      {/* Le titre (h1) est dans HomeBoard : il résume les missions et propositions du cache de l'appareil. */}
+      <HomeBoard ownerId={session.me.id} missions={missions} offers={offers} schedule={planned} />
     </>
   );
 }

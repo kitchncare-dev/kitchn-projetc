@@ -39,8 +39,9 @@ async function Home() {
         <p className="text-sm font-medium text-muted-foreground first-letter:uppercase">
           {dayFormat.format(new Date())}
         </p>
+        {/* Titre de contexte (l'établissement) plutôt que « Bonjour, prénom », souvent saisi en capitales. */}
         <h1 className="mt-1 text-3xl font-bold tracking-tight">
-          Bonjour, {session.me.first_name}
+          {organization.trade_name ?? organization.legal_name}
         </h1>
       </header>
 

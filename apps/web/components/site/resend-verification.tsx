@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   resendVerification,
   type ResendResult,
@@ -43,14 +44,15 @@ export function ResendVerification({
   const messages = compact ? COMPACT_MESSAGES : MESSAGES;
 
   return (
-    <div className={compact ? "flex flex-wrap items-center gap-x-3" : "flex flex-col gap-3"}>
+    <div className={compact ? "flex min-w-0 items-center gap-x-2" : "flex flex-col gap-3"}>
       {done ? null : (
         <Button
           type="button"
-          variant={variant}
-          size="touch"
+          // Dans le bandeau, un lien souligné de 44 px de haut : une pilule de 48 px doublait la hauteur du bandeau.
+          variant={compact ? "link" : variant}
+          size={compact ? "lg" : "touch"}
           isDisabled={pending}
-          className="self-start"
+          className={compact ? "h-11 px-1 underline" : "self-start"}
           aria-label={compact ? "Renvoyer le lien de vérification" : undefined}
           onPress={() =>
             startTransition(async () => setResult(await resendVerification()))
@@ -72,7 +74,7 @@ export function ResendVerification({
       )}
       <p
         role="status"
-        className={result && !done ? "text-sm text-destructive" : "text-sm"}
+        className={cn(result && !done ? "text-sm text-destructive" : "text-sm", compact && "truncate")}
       >
         {result ? messages[result.status] : null}
         {result?.status === "session_lost" ? (

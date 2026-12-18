@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
             Vous vous en souvenez ?{" "}
             <Link
               href="/connexion"
-              className="font-medium text-primary underline underline-offset-4"
+              className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
             >
               Se connecter
             </Link>

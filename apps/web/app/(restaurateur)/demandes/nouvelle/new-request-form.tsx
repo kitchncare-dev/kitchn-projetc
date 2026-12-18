@@ -116,6 +116,9 @@ async function undoKeep(item: OutboxItem) {
 }
 
 /** Choix unique en carte (bouton radio natif, toute la carte cliquable). */
+/** Nombre d'équipements au-delà duquel un champ de recherche filtre la liste. */
+const EQUIPMENT_SEARCH_FROM = 6;
+
 function ChoiceRow(props: ComponentProps<typeof ChoiceCard>) {
   return (
     <li>
@@ -215,6 +218,14 @@ function RequestForm({
   const [choice, setChoice] = useState<string | null>(
     initialEquipmentId ?? (here.length === 1 ? here[0].id : null),
   );
+  const [equipmentQuery, setEquipmentQuery] = useState("");
+  // Au-delà de quelques équipements, la liste se filtre ; l'équipement choisi reste toujours visible.
+  const needle = equipmentQuery.trim().toLocaleLowerCase("fr");
+  const shown = needle
+    ? here.filter(
+        (item) => item.id === choice || `${item.name} ${item.detail ?? ""}`.toLocaleLowerCase("fr").includes(needle),
+      )
+    : here;
   const addingNew = here.length === 0 || choice === OTHER;
   const [newName, setNewName] = useState("");
   const [newThermal, setNewThermal] = useState<"HOT" | "COLD" | null>(null);
@@ -368,7 +379,8 @@ function RequestForm({
   const addSymptom = (symptom: string) => {
     clear("description");
     setDescription((text) => {
-      const trimmed = text.trim();
+      // Un texte fait seulement de ponctuation (« . ») compte comme vide : sinon la description commence par « . ».
+      const trimmed = text.trim().replace(/^[\s.,;:!?-]+$/, "");
       if (!trimmed) return `${symptom}. `;
       return `${trimmed}${/[.!?]$/.test(trimmed) ? "" : "."} ${symptom}. `;
     });
@@ -605,19 +617,41 @@ function RequestForm({
       ) : null}
 
       <Section title="Équipement en panne">
+        {here.length > EQUIPMENT_SEARCH_FROM ? (
+          <TextField
+            label="Rechercher un équipement"
+            type="search"
+            placeholder="Nom ou marque"
+            value={equipmentQuery}
+            onChange={setEquipmentQuery}
+            autoComplete="off"
+          />
+        ) : null}
         {here.length > 0 ? (
-          <ul className="flex flex-col gap-2">
-            {here.map((item) => (
-              <ChoiceRow key={item.id} name="equipment" value={item.id} checked={choice === item.id} onChange={(value) => { clear("equipment"); setChoice(value); }}>
-                <span className="block font-medium">{item.name}</span>
-                {item.detail ? (
-                  <span className="block text-sm text-muted-foreground">{item.detail}</span>
-                ) : null}
+          <ul className="flex flex-col gap-1.5">
+            {shown.map((item) => (
+              <ChoiceRow
+                key={item.id}
+                name="equipment"
+                value={item.id}
+                checked={choice === item.id}
+                onChange={(value) => { clear("equipment"); setChoice(value); }}
+                className="min-h-12 py-2"
+              >
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0">{item.name}</span>
+                  {item.detail ? (
+                    <span className="truncate text-sm font-normal text-muted-foreground">{item.detail}</span>
+                  ) : null}
+                </span>
               </ChoiceRow>
             ))}
+            {shown.length === 0 ? (
+              <li className="py-2 text-sm text-muted-foreground">Aucun équipement ne correspond à « {equipmentQuery.trim()} ».</li>
+            ) : null}
             {canAddEquipment ? (
-              <ChoiceRow name="equipment" value={OTHER} checked={choice === OTHER} onChange={(value) => { clear("equipment"); setChoice(value); }}>
-                <span className="font-medium">Un autre équipement</span>
+              <ChoiceRow name="equipment" value={OTHER} checked={choice === OTHER} onChange={(value) => { clear("equipment"); setChoice(value); }} className="min-h-12 py-2">
+                <span>Un autre équipement</span>
               </ChoiceRow>
             ) : null}
           </ul>
@@ -783,24 +817,6 @@ function RequestForm({
             ) : null}
           </div>
         ) : null}
-        <p className="text-sm" aria-live="polite">
-          {feeShown === undefined && offline ? (
-            <span className="text-muted-foreground">
-              Frais de déplacement affichés au retour du réseau, avant l&apos;envoi.
-            </span>
-          ) : feeShown === undefined ? (
-            <span className="text-muted-foreground">Calcul des frais de déplacement…</span>
-          ) : feeShown === null ? (
-            <span className="text-muted-foreground">
-              Les frais de déplacement seront calculés à l&apos;envoi.
-            </span>
-          ) : (
-            <>
-              Frais de déplacement :{" "}
-              <span className="font-medium">{money.format(feeShown / 100)}</span>
-            </>
-          )}
-        </p>
       </Section>
 
       <Section title="Photos">
@@ -848,7 +864,8 @@ function RequestForm({
               className={buttonVariants({
                 variant: "outline",
                 size: "touch",
-                className: "cursor-pointer peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+                // Bordure pleine : la bordure atténuée de « outline » passait presque inaperçue sur le fond.
+                className: "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
               })}
             >
               <Camera aria-hidden="true" className="size-4" />
@@ -885,6 +902,25 @@ function RequestForm({
       ) : null}
       {(
       <div className="flex flex-col gap-3 border-t border-border pt-6">
+        {/* Le prix est lu au moment d'envoyer : il est posé contre le bouton, pas dans la section Urgence. */}
+        <p className="text-sm sm:text-right" aria-live="polite">
+          {feeShown === undefined && offline ? (
+            <span className="text-muted-foreground">
+              Frais de déplacement affichés au retour du réseau, avant l&apos;envoi.
+            </span>
+          ) : feeShown === undefined ? (
+            <span className="text-muted-foreground">Calcul des frais de déplacement…</span>
+          ) : feeShown === null ? (
+            <span className="text-muted-foreground">
+              Les frais de déplacement seront calculés à l&apos;envoi.
+            </span>
+          ) : (
+            <>
+              Frais de déplacement :{" "}
+              <span className="font-medium">{money.format(feeShown / 100)}</span>
+            </>
+          )}
+        </p>
         <Button
           ref={submitRef}
           type="submit"

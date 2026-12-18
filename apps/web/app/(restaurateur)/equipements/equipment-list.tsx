@@ -181,10 +181,12 @@ export function EquipmentList({
             onChange={setSearch}
             autoComplete="off"
           />
+          {/* Lien discret plutôt qu'un bouton pleine largeur : voir les archivés est rare. */}
           <Link
             href={equipmentHref(libraryId, !archived)}
-            className={buttonVariants({ variant: archived ? "secondary" : "outline", size: "touch" })}
+            className="inline-flex min-h-11 items-center gap-2 self-start rounded-full px-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:self-center"
           >
+            <Archive aria-hidden="true" className="size-4" />
             {archived ? "Masquer les archivés" : "Afficher les archivés"}
           </Link>
         </div>
@@ -263,11 +265,6 @@ export function EquipmentList({
                 item={item}
                 archived={archivedNow}
                 showPlace={showPlace}
-                onArchive={
-                  canManage && !archivedNow && item.allowed_actions.includes("archive")
-                    ? () => void toggleArchive(item, true)
-                    : undefined
-                }
                 onRestore={
                   canManage && archivedNow && (item.allowed_actions.includes("restore") || item.archived_at === null)
                     ? () => void toggleArchive(item, false)
@@ -303,23 +300,24 @@ function EquipmentRow({
   item,
   archived,
   showPlace,
-  onArchive,
   onRestore,
 }: {
   item: EquipmentSummary;
   archived: boolean;
   showPlace: boolean;
-  onArchive?: () => void;
   onRestore?: () => void;
 }) {
   const detail = equipmentDetail(item);
-  const place = showPlace ? `${item.establishment.name} · ${item.library.name}` : item.library.name;
+  // Une seule ligne d'informations : type, modèle, lieu (l'établissement seulement s'il y en a plusieurs).
+  const meta = [THERMAL_LABEL[item.thermal_class], detail, showPlace ? `${item.establishment.name} · ${item.library.name}` : item.library.name]
+    .filter(Boolean)
+    .join(" · ");
   const Icon = item.thermal_class === "COLD" ? Snowflake : Flame;
   return (
     <li className={cn(cardLinkClass, "items-start gap-3 p-0 sm:p-0", archived && "border-dashed bg-transparent")}>
       <Link
         href={`/equipements/${encodeURIComponent(item.id)}`}
-        className="flex min-w-0 flex-1 items-start gap-4 rounded-xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-4"
       >
         <span
           aria-hidden="true"
@@ -330,27 +328,14 @@ function EquipmentRow({
         >
           <Icon className="size-5" />
         </span>
-        <span className="flex min-w-0 flex-col gap-1">
-          <CardTitle className={cn("break-words", archived && "text-muted-foreground")}>{item.display_name}</CardTitle>
-          <CardMeta>
-            {THERMAL_LABEL[item.thermal_class]}
-            {detail ? ` · ${detail}` : ""}
-          </CardMeta>
-          <CardMeta>{place}</CardMeta>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <CardTitle className={cn("truncate", archived && "text-muted-foreground")}>{item.display_name}</CardTitle>
+          <CardMeta className="truncate">{meta}</CardMeta>
           {archived ? <StatusPill className="mt-1">Archivé</StatusPill> : null}
         </span>
       </Link>
-      {onArchive ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="m-2 size-11 shrink-0 bg-muted text-muted-foreground hover:text-foreground"
-          aria-label={`Archiver ${item.display_name}`}
-          onPress={onArchive}
-        >
-          <Archive aria-hidden="true" />
-        </Button>
-      ) : onRestore ? (
+      {/* Archiver se fait depuis la fiche de l'équipement (action rare, pas sur chaque carte) ; restaurer reste ici. */}
+      {onRestore ? (
         <Button
           variant="outline"
           size="icon"

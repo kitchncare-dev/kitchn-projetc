@@ -106,14 +106,10 @@ export function StartIntervention({
           <p className={presenceConfirmed ? "font-medium" : "text-sm text-muted-foreground"}>
             {presenceText(presence, requiredMinutes)}
           </p>
-          {!geolocation ? (
-            <p role="alert" className="text-sm font-medium text-destructive">
-              Votre téléphone ne donne pas sa position : saisissez le code donné par le client.
-            </p>
-          ) : null}
-          {geoError ? (
-            <p role="alert" className="text-sm font-medium text-destructive">
-              {geoError}
+          {/* Pas une erreur : le code du client suffit pour démarrer. Information discrète, pas d'alerte rouge. */}
+          {!geolocation || geoError ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {geoError ?? "Votre téléphone ne donne pas sa position : saisissez le code donné par le client."}
             </p>
           ) : null}
         </div>

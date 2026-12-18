@@ -73,9 +73,18 @@ export function HomeBoard({
   const upcoming = items.filter((assignment) => isUpcoming(assignment));
   const current = items.filter((assignment) => !upcoming.includes(assignment));
   const pending = offersQuery.data?.total;
+  // Titre de contexte plutôt que « Bonjour, prénom » : il dit d'emblée ce qui attend le technicien, et suit le cache.
+  const title =
+    current.length > 0
+      ? `${current.length} mission${current.length > 1 ? "s" : ""} en cours`
+      : pending
+        ? `${pending} proposition${pending > 1 ? "s" : ""} en attente`
+        : "Aucune mission en cours";
 
   return (
-    <div className="flex flex-col gap-10">
+    <>
+    <h1 className="mt-1 text-3xl font-bold tracking-tight">{title}</h1>
+    <div className="mt-10 flex flex-col gap-10">
       {offline || missionsQuery.isError ? (
         <p className="text-sm text-muted-foreground" role="status">
           {offline ? "Hors ligne" : "Mise à jour impossible pour le moment"} : missions du{" "}
@@ -129,5 +138,6 @@ export function HomeBoard({
         </Link>
       </section>
     </div>
+    </>
   );
 }

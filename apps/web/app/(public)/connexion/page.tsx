@@ -25,7 +25,7 @@ export default function LoginPage() {
 
           <p className="mt-10 border-t border-border pt-6 text-muted-foreground">
             Pas encore de compte ?{" "}
-            <Link href="/inscription" className="font-medium text-primary underline underline-offset-4">
+            <Link href="/inscription" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
               Créer un compte
             </Link>
           </p>

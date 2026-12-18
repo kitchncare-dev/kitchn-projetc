@@ -153,7 +153,7 @@ export function RequestsList({
             {total} demande{total > 1 ? "s" : ""}
             {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
           </p>
-          <CardList>
+          <CardList className="gap-2">
             {items.map((item) =>
               item.status === "DRAFT" && item.allowed_actions.includes("submit") ? (
                 <DraftRow
@@ -168,7 +168,11 @@ export function RequestsList({
                   }}
                 />
               ) : (
-                <RequestRow key={item.id} request={item} />
+                <RequestRow
+                  key={item.id}
+                  request={item}
+                  showEstablishment={new Set(items.map((entry) => entry.establishment.id)).size > 1}
+                />
               ),
             )}
           </CardList>
@@ -201,14 +205,19 @@ export function RequestsList({
   );
 }
 
+/**
+ * Couleur du statut selon la phase (audit du 2026-12-18) : à décider en accent plein, technicien trouvé ou sur place
+ * à l'encre, terminée en contour discret, annulée ou sans technicien en rouge, recherche et brouillon en gris.
+ */
 function statusTone(request: ServiceRequestSummary, actionNeeded: boolean): StatusTone {
   if (actionNeeded) return "action";
   if (request.status === "COMPLETED") return "done";
-  if (request.status === "NO_TECHNICIAN") return "danger";
+  if (request.status === "NO_TECHNICIAN" || request.status === "CANCELLED") return "danger";
+  if (request.status === "ASSIGNED" || request.status === "IN_PROGRESS") return "ink";
   return "neutral";
 }
 
-function RequestRow({ request }: { request: ServiceRequestSummary }) {
+function RequestRow({ request, showEstablishment }: { request: ServiceRequestSummary; showEstablishment: boolean }) {
   const urgency =
     request.urgency === "SCHEDULED" && request.scheduled_for
       ? `Planifiée le ${dateTimeFormat.format(new Date(request.scheduled_for))}`
@@ -216,28 +225,28 @@ function RequestRow({ request }: { request: ServiceRequestSummary }) {
   const decisionNeeded = request.allowed_actions.includes("accept_price_increase");
   const relaunchable = request.allowed_actions.includes("relaunch");
   const href = `/demandes/${encodeURIComponent(request.id)}`;
-  const date = request.submitted_at
-    ? `Envoyée le ${dateFormat.format(new Date(request.submitted_at))}`
-    : `Créée le ${dateFormat.format(new Date(request.created_at))}`;
+  const sentAt = new Date(request.submitted_at ?? request.created_at);
+  const date = `${request.submitted_at ? "Envoyée le" : "Créée le"} ${dateFormat.format(sentAt)}`;
+  // Carte compacte : équipement et date sur une ligne, statut et urgence dessous ; l'établissement seulement s'il y en a plusieurs.
+  const meta = [showEstablishment ? request.establishment.name : null, request.urgency === "URGENT" ? null : urgency]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <li>
       <CardLink href={href}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <CardTitle className="min-w-0 truncate">{request.equipment.display_name}</CardTitle>
+          <time dateTime={sentAt.toISOString()} title={date} className="shrink-0 text-sm text-muted-foreground tabular-nums">
+            {shortDate.format(sentAt)}
+          </time>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <StatusPill tone={statusTone(request, decisionNeeded)}>
             {REQUEST_STATUS_LABEL[request.status] ?? request.status}
           </StatusPill>
-          {request.urgency === "URGENT" ? (
-            <span className="text-sm font-medium text-primary">Urgente</span>
-          ) : null}
+          {request.urgency === "URGENT" ? <StatusPill tone="danger">Urgente</StatusPill> : null}
+          {meta ? <CardMeta className="min-w-0 truncate">{meta}</CardMeta> : null}
         </div>
-        <div className="flex flex-col gap-1">
-          <CardTitle>{request.equipment.display_name}</CardTitle>
-          <CardMeta>
-            {request.establishment.name}
-            {request.urgency === "URGENT" ? "" : ` · ${urgency}`}
-          </CardMeta>
-        </div>
-        <CardMeta className="tabular-nums">{date}</CardMeta>
         {decisionNeeded ? (
           <p className="flex items-center gap-2 text-sm font-medium text-primary">
             <CircleAlert aria-hidden="true" className="size-4 shrink-0" />

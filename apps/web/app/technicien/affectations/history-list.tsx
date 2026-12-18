@@ -47,7 +47,7 @@ export function HistoryList({ page, data }: { page: number; data: MissionHistory
           {page > 1 ? (
             <Link
               href={`/technicien/affectations?onglet=historique&page=${page - 1}`}
-              className={buttonVariants({ variant: "outline" })}
+              className={buttonVariants({ variant: "outline", size: "touch" })}
             >
               Plus récentes
             </Link>
@@ -60,7 +60,7 @@ export function HistoryList({ page, data }: { page: number; data: MissionHistory
           {page < pages ? (
             <Link
               href={`/technicien/affectations?onglet=historique&page=${page + 1}`}
-              className={buttonVariants({ variant: "outline" })}
+              className={buttonVariants({ variant: "outline", size: "touch" })}
             >
               Plus anciennes
             </Link>

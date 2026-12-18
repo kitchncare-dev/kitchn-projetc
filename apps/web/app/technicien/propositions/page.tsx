@@ -58,8 +58,9 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
           current: tab.value === status,
         }))}
       />
-      {status === "PENDING" && map !== undefined ? <MissionMap ownerId={session.me.id} initial={map} /> : null}
+      {/* La liste d'abord ; la carte, repliée, vient en complément (audit mobile du 2026-12-18). */}
       <OffersList key={`${status}:${page}`} ownerId={session.me.id} status={status} page={page} initial={initial} />
+      {status === "PENDING" && map !== undefined ? <MissionMap ownerId={session.me.id} initial={map} collapsible /> : null}
     </div>
   );
 }
