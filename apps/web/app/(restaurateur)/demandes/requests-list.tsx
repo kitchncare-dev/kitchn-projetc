@@ -256,13 +256,13 @@ function RequestRow({
           {meta ? <CardMeta className="min-w-0 truncate">{meta}</CardMeta> : null}
         </div>
         {decisionNeeded ? (
-          <p className="flex items-center gap-2 text-sm font-medium text-primary">
+          <p className="flex items-center gap-2 text-sm font-medium text-brand">
             <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
             Décision attendue : hausse des frais proposée
           </p>
         ) : null}
         {relaunchable && !decisionNeeded ? (
-          <p className="text-sm font-medium text-primary">Relancer la recherche ou supprimer la demande</p>
+          <p className="text-sm font-medium text-brand">Relancer la recherche ou supprimer la demande</p>
         ) : null}
       </CardLink>
       {reviewDeadline ? (

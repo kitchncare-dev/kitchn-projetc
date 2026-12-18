@@ -12,6 +12,7 @@ import { LogoutAll } from "./logout-all";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 import { SessionRow } from "./session-row";
+import { ColorSchemeSwitch } from "@/components/ui/color-scheme-switch";
 import { Panel } from "@/components/ui/panel";
 
 // P12 : mon compte (docs/web/pages-communes.md, F02) : profil, adresse e-mail, mot de passe, appareils
@@ -53,6 +54,13 @@ async function AccountView() {
           <p className="text-sm text-muted-foreground">{profile.email_verified ? "Vérifiée" : "Non vérifiée"}</p>
         </div>
         {profile.email_verified ? null : <ResendVerification />}
+      </Section>
+
+      <Section id="display-title" title="Affichage">
+        <p className="max-w-prose text-muted-foreground">
+          Thème de tout le site sur cet appareil. « Automatique » suit le réglage de votre téléphone ou de votre ordinateur.
+        </p>
+        <ColorSchemeSwitch className="sm:max-w-md" />
       </Section>
 
       <Section id="password-title" title="Mot de passe">

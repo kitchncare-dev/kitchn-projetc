@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { COLOR_SCHEME_SCRIPT } from "@/lib/theme/color-scheme";
 import { DEFAULT_PALETTE } from "@/lib/theme/palettes";
 import { fetchSitePalette } from "@/lib/theme/site-palette";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       data-palette={palette === DEFAULT_PALETTE ? undefined : palette}
       className={cn("h-full antialiased", display.variable, text.variable)}
     >
+      <head>
+        {/* Thème clair ou sombre choisi sur l'appareil, appliqué avant le premier affichage */}
+        <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

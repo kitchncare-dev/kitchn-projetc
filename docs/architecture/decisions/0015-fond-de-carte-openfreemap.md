@@ -11,6 +11,7 @@ Le technicien veut voir les missions autour de lui (mini-carte « Autour de vous
 
 ### Fournisseur
 - **OpenFreeMap** (instance publique `tiles.openfreemap.org`), choix du propriétaire : tuiles vectorielles OpenStreetMap, **gratuites, sans clé ni compte**, sans limite d'usage annoncée. Style **`dark`** (`https://tiles.openfreemap.org/styles/dark`), en 2D.
+  - *Complément du 2026-12-18 (demande du propriétaire, avec le mode sombre du site)* : la carte suit le thème choisi : `dark` en thème sombre, **`positron`** (`https://tiles.openfreemap.org/styles/positron`, style clair du même fournisseur) en thème clair. Fournisseur, bibliothèque et données transmises inchangés.
 - Aucune clé, aucun secret, aucun changement d'infrastructure (`infra/` inchangé).
 - Mention obligatoire affichée par la carte (bouton d'attribution) : OpenFreeMap, OpenMapTiles, contributeurs OpenStreetMap.
 

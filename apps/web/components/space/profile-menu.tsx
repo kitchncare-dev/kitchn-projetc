@@ -6,8 +6,9 @@ import { ArrowLeftRight, Building2, LogOut, ShieldCheck, Store, UserRound } from
 
 import { LogoutForm } from "@/components/site/logout-form";
 import { Avatar } from "@/components/ui/avatar";
+import { ColorSchemeSwitch } from "@/components/ui/color-scheme-switch";
 
-/** Bouton du profil (initiales) et son menu : identité, « Mon compte », « Changer d'espace », « Se déconnecter ». */
+/** Bouton du profil (initiales) et son menu : identité, thème (clair, sombre, automatique), « Mon compte », « Changer d'espace », « Se déconnecter ». */
 export function ProfileMenu({
   firstName,
   lastName,
@@ -78,13 +79,16 @@ export function ProfileMenu({
       {open ? (
         <div
           id={panelId}
-          className="absolute top-full left-0 z-20 mt-2 w-72 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md"
+          className="absolute top-full left-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md"
         >
           <div className="px-3 py-2">
             <p className="font-medium">
               {firstName} {lastName}
             </p>
             <p className="truncate text-sm text-muted-foreground">{email}</p>
+          </div>
+          <div className="border-t border-border px-1 py-2">
+            <ColorSchemeSwitch />
           </div>
           <ul className="mt-1 border-t border-border pt-1">
             <li>

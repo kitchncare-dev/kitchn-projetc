@@ -67,7 +67,7 @@ async function Reviews({ searchParams }: { searchParams: Promise<Record<string, 
             <ReceivedReviewBlock review={review} />
             <Link
               href={`/technicien/affectations/${encodeURIComponent(review.assignment_id)}`}
-              className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+              className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline dark:underline"
             >
               Voir la mission
             </Link>

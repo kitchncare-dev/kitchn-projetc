@@ -60,7 +60,7 @@ export function LoginForm() {
           </label>
           <Link
             href="/mot-de-passe-oublie"
-            className="-my-3 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
+            className="-my-3 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline dark:underline"
           >
             Mot de passe oublié
           </Link>
