@@ -22,6 +22,10 @@ Une fois l'intervention clôturée, le créateur de la demande note le technicie
 ## Données concernées
 Tables `service_request_reviews` (avec `comment_hidden_at`) et `review_reports` (`../architecture/modele-donnees.md`, F23).
 
+## Fiche du technicien vue par le restaurateur (2026-12-18)
+
+Sur sa demande (R03), le restaurateur touche la photo du technicien (ou ses initiales) : demi-page avec ses moyennes et ses 20 derniers avis **de tous ses clients**, sans le nom de l'auteur (commentaire masqué par la modération : non affiché), sa ville de départ et la distance à l'établissement (jamais l'adresse), et le bouton favori (F14). Seulement pour un technicien qui a servi l'organisation. Dans « Mes demandes » (R01, vue « Clôturées »), un bouton « Noter » signale chaque prestation que l'utilisateur peut encore noter (`GET /v1/organizations/{id}/reviewable-requests`).
+
 ## Routes API
 | Méthode | Route | Rôle | Statut |
 |---|---|---|---|

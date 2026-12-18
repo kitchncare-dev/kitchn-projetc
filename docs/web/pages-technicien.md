@@ -3,6 +3,8 @@
 Organisation active de type `TECHNICIAN` (`espaces.md`). Adresses sous `/technicien`.
 Pages **faites** : T02 à T05, T10 à T13, le profil (`/technicien/profil`) et les notifications (`/technicien/notifications`, P13) (2026-12-07). Seule T01 reste sous la forme de l'inscription commune (P03).
 
+**Photo de profil (2026-12-18)** : section « Photo de profil » en tête de `/technicien/profil` : avatar (photo ou initiales), « Ajouter une photo » / « Remplacer la photo » (image seulement), « Retirer la photo » ; en ligne (`PUT`, `DELETE /v1/me/technician-profile/photo`, affichage par `GET /bff/technicien/photo`). Les restaurateurs servis la voient sur leur demande (R03) et dans leurs favoris (R30).
+
 **Cadre de l'espace** (`apps/web/app/technicien/layout.tsx`, composants partagés avec le restaurateur dans `components/space/` et `components/notifications/`) :
 - barre du haut : organisation, navigation (Accueil, Propositions, Missions, Profil ; en bas de l'écran sur téléphone, quatre colonnes), interrupteur « En ligne », cloche des notifications ;
 - `/technicien` est l'accueil (T00) si le technicien peut opérer (`readiness.can_operate`), sinon redirige vers `/technicien/profil` ;

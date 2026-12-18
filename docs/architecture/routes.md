@@ -144,6 +144,9 @@ Règles de mise à jour :
 | F10 | POST | `/v1/me/technician-profile` | S'inscrire comme technicien indépendant (SIRET obligatoire) : organisation + dossier en brouillon | connecté | OK | Yes |
 | F10 | GET | `/v1/me/technician-profile` | Son dossier, son statut, ce qui manque pour le soumettre | connecté | OK | Yes |
 | F10 | PATCH | `/v1/me/technician-profile` | Modifier son dossier (brouillon ou complément demandé) | connecté | OK | Yes |
+| F10 | PUT | `/v1/me/technician-profile/photo` | Déposer ou remplacer sa photo de profil (image seulement, sinon 422 `unsupported_file_type`) | connecté | OK | Yes |
+| F10 | DELETE | `/v1/me/technician-profile/photo` | Retirer sa photo de profil | connecté | OK | Yes |
+| F10 | GET | `/v1/me/technician-profile/photo` | Lien temporaire (5 min) vers sa photo (404 sans photo) | connecté | OK | Yes |
 | F10 | POST | `/v1/me/technician-profile/documents` | Déposer un justificatif (multipart, type, expiration) (`Idempotency-Key`) | connecté | OK | Yes |
 | F10 | GET | `/v1/me/technician-profile/documents/{id}/download` | Lien temporaire vers un de ses justificatifs | connecté | OK | Yes |
 | F10 | POST | `/v1/me/technician-profile/documents/{id}/archive` | Retirer un justificatif déposé par erreur | connecté | OK | Yes |
@@ -193,7 +196,8 @@ Règles de mise à jour :
 | F13 | GET | `/v1/service-requests/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe | request.read | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/attachments/{attachmentId}/remove` | Retirer une pièce jointe d'un brouillon | request.create | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/submit` | Envoyer la demande : figée (copies de l'équipement et de l'établissement, frais de déplacement) et diffusée aux techniciens (F14) (`Idempotency-Key`) | request.create | OK | Yes |
-| F13 | GET | `/v1/organizations/{id}/service-requests` | Lister les demandes des établissements accessibles (filtres : statut, urgence, établissement, équipement, dates) | request.read | OK | Yes |
+| F13 | GET | `/v1/organizations/{id}/service-requests` | Lister les demandes des établissements accessibles (filtres : statut, `phase` `ACTIVE` (en cours, du plus récent envoi) ou `CLOSED` (terminées et annulées, de la plus récente clôture, avec `closed_at`), urgence, établissement, équipement, dates) | request.read | OK | Yes |
+| F23 | GET | `/v1/organizations/{id}/reviewable-requests` | Demandes terminées que l'utilisateur a créées et peut encore noter, avec la date limite (bouton « Noter » de R01) | request.read | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}` | Détail d'une demande (`allowed_actions`, pièces jointes, copies figées ; `assignment` : affectation en cours ou terminée) | request.read | OK | Yes |
 | F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (brouillon, envoyée ou sans technicien ; après affectation : R01, R05) | request.cancel | OK | Yes |
@@ -323,8 +327,12 @@ Règles de mise à jour :
 | F23 | GET | `/v1/me/reviews` | Avis reçus en détail, paginés, avec moyennes | connecté | OK | Yes |
 | F23 | GET | `/v1/admin/review-reports` | Signalements d'avis (`status` OPEN ou RESOLVED) | admin:review.moderate | OK | Yes |
 | F23 | POST | `/v1/admin/review-reports/{id}/resolve` | Conserver l'avis (`KEPT`) ou masquer le commentaire (`COMMENT_HIDDEN`) ; audité, une fois (409) | admin:review.moderate | OK | Yes |
+| F23 | GET | `/v1/service-requests/{id}/technician` | Fiche du technicien de la demande (2026-12-18) : nom, photo (`has_photo`), ville et code postal de départ, distance à l'établissement (km), moyennes et 20 derniers avis de tous ses clients sans leur auteur (commentaire masqué = `null`), favori, `allowed_actions` (`add_favorite` / `remove_favorite`) ; 404 sans technicien | request.read | OK | Yes |
+| F23 | GET | `/v1/technician-profiles/{id}/photo` | Lien temporaire (5 min) vers la photo d'un technicien qui a servi une organisation de l'utilisateur (sinon 404) | connecté | OK | Yes |
+| F14 | GET | `/v1/organizations/{id}/favorite-technicians` | Techniciens favoris de l'organisation (résumé : photo, note, ville de départ) | request.read | OK | Yes |
+| F14 | PUT | `/v1/organizations/{id}/favorite-technicians/{technicianProfileId}` | Ajouter un favori (seulement un technicien qui a servi l'organisation, sinon 404 `technician_not_found` ; idempotent, 204) | technician.favorite | OK | Yes |
+| F14 | DELETE | `/v1/organizations/{id}/favorite-technicians/{technicianProfileId}` | Retirer un favori (retrait logique, idempotent, 204) | technician.favorite | OK | Yes |
 | F23 | GET | `/v1/technician-profiles/{id}` | Profil public d'un technicien (compétences, fiabilité) | connecté | TODO | TODO |
-| F23 | GET | `/v1/technician-profiles/{id}/reviews` | Avis sur un technicien | connecté | TODO | TODO |
 | F23 | POST | `/v1/reviews/{id}/reply` | Réponse du technicien à un avis | review.reply | TODO | TODO |
 | **F24 Administration opérationnelle et litiges** | | | | | | |
 | F24 | GET | `/v1/admin/service-requests` | Tableau de bord des demandes (recherche multicritère) | admin:request.read | TODO | TODO |
