@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import {
+  attachSweepHeartbeat,
+  SchedulerGuard,
+} from '../../core/queue/scheduler-guard.js';
+import {
   INTERVENTIONS_QUEUE,
   resolveRedisOptions,
 } from '../../core/queue/redis-config.js';
@@ -23,6 +27,7 @@ export class InterventionsProcessor
   private readonly logger = new Logger(InterventionsProcessor.name);
   private queue?: Queue;
   private worker?: Worker;
+  private schedulers?: SchedulerGuard;
 
   constructor(private readonly interventions: InterventionsService) {}
 
@@ -35,14 +40,18 @@ export class InterventionsProcessor
       return;
     }
     this.queue = new Queue(INTERVENTIONS_QUEUE, { connection });
-    await this.queue.upsertJobScheduler(
-      INTERVENTIONS_REMIND_JOB,
-      { every: INTERVENTIONS_REMIND_EVERY_MS },
-      {
-        name: INTERVENTIONS_REMIND_JOB,
-        opts: { removeOnComplete: true, removeOnFail: 100 },
-      },
+    this.schedulers = new SchedulerGuard(
+      this.queue,
+      [
+        {
+          id: INTERVENTIONS_REMIND_JOB,
+          repeat: { every: INTERVENTIONS_REMIND_EVERY_MS },
+          opts: { removeOnComplete: true, removeOnFail: 100 },
+        },
+      ],
+      this.logger,
     );
+    await this.schedulers.start();
     this.worker = new Worker(
       INTERVENTIONS_QUEUE,
       async (job) => {
@@ -53,6 +62,7 @@ export class InterventionsProcessor
       },
       { connection, concurrency: 1 },
     );
+    attachSweepHeartbeat(this.worker, INTERVENTIONS_QUEUE, this.logger);
     this.worker.on('failed', (job, error) =>
       this.logger.error(
         `Tâche ${job?.name ?? '?'} en échec : ${error.message}`,
@@ -61,6 +71,7 @@ export class InterventionsProcessor
   }
 
   async onApplicationShutdown(): Promise<void> {
+    this.schedulers?.stop();
     await this.worker?.close();
     await this.queue?.close();
   }

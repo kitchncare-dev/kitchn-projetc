@@ -25,9 +25,21 @@ variable "web_app_url" {
   default = ""
 }
 
+# BASIC : une zone, sans réplique. Prod passe en STANDARD_HA un peu avant le lancement (ADR 0024).
 variable "redis_tier" {
   type    = string
   default = "BASIC"
+}
+
+# Instantanés RDB (ADR 0024, couche 2) : au redémarrage, Redis repart du dernier instantané au lieu de repartir vide.
+# Valeurs : ONE_HOUR, SIX_HOURS, TWELVE_HOURS, TWENTY_FOUR_HOURS ; vide = persistance désactivée.
+variable "redis_rdb_snapshot_period" {
+  type    = string
+  default = "ONE_HOUR"
+  validation {
+    condition     = contains(["", "ONE_HOUR", "SIX_HOURS", "TWELVE_HOURS", "TWENTY_FOUR_HOURS"], var.redis_rdb_snapshot_period)
+    error_message = "Période d'instantané inconnue."
+  }
 }
 
 variable "redis_memory_size_gb" {

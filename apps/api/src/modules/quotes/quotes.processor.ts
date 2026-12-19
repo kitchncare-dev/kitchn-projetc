@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import {
+  attachSweepHeartbeat,
+  SchedulerGuard,
+} from '../../core/queue/scheduler-guard.js';
+import {
   QUOTES_QUEUE,
   resolveRedisOptions,
 } from '../../core/queue/redis-config.js';
@@ -21,6 +25,7 @@ export class QuotesProcessor implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(QuotesProcessor.name);
   private queue?: Queue;
   private worker?: Worker;
+  private schedulers?: SchedulerGuard;
 
   constructor(private readonly quotes: QuotesService) {}
 
@@ -31,14 +36,18 @@ export class QuotesProcessor implements OnModuleInit, OnApplicationShutdown {
       return;
     }
     this.queue = new Queue(QUOTES_QUEUE, { connection });
-    await this.queue.upsertJobScheduler(
-      QUOTES_SWEEP_JOB,
-      { every: QUOTES_SWEEP_EVERY_MS },
-      {
-        name: QUOTES_SWEEP_JOB,
-        opts: { removeOnComplete: true, removeOnFail: 100 },
-      },
+    this.schedulers = new SchedulerGuard(
+      this.queue,
+      [
+        {
+          id: QUOTES_SWEEP_JOB,
+          repeat: { every: QUOTES_SWEEP_EVERY_MS },
+          opts: { removeOnComplete: true, removeOnFail: 100 },
+        },
+      ],
+      this.logger,
     );
+    await this.schedulers.start();
     this.worker = new Worker(
       QUOTES_QUEUE,
       async (job) => {
@@ -48,6 +57,7 @@ export class QuotesProcessor implements OnModuleInit, OnApplicationShutdown {
       },
       { connection, concurrency: 1 },
     );
+    attachSweepHeartbeat(this.worker, QUOTES_QUEUE, this.logger);
     this.worker.on('failed', (job, error) =>
       this.logger.error(
         `Tâche ${job?.name ?? '?'} en échec : ${error.message}`,
@@ -56,6 +66,7 @@ export class QuotesProcessor implements OnModuleInit, OnApplicationShutdown {
   }
 
   async onApplicationShutdown(): Promise<void> {
+    this.schedulers?.stop();
     await this.worker?.close();
     await this.queue?.close();
   }

@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import {
+  attachSweepHeartbeat,
+  SchedulerGuard,
+} from '../../core/queue/scheduler-guard.js';
+import {
   DISPATCH_QUEUE,
   resolveRedisOptions,
 } from '../../core/queue/redis-config.js';
@@ -27,6 +31,7 @@ export class DispatchProcessor implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(DispatchProcessor.name);
   private queue?: Queue;
   private worker?: Worker;
+  private schedulers?: SchedulerGuard;
 
   constructor(
     private readonly dispatch: DispatchService,
@@ -40,35 +45,33 @@ export class DispatchProcessor implements OnModuleInit, OnApplicationShutdown {
       return;
     }
     this.queue = new Queue(DISPATCH_QUEUE, { connection });
-    await this.queue.upsertJobScheduler(
-      DISPATCH_SWEEP_JOB,
-      { every: DISPATCH_SWEEP_EVERY_MS },
-      {
-        name: DISPATCH_SWEEP_JOB,
-        opts: { removeOnComplete: true, removeOnFail: 100 },
-      },
-    );
-    await this.queue.upsertJobScheduler(
-      ARRIVAL_WATCH_JOB,
-      { every: DISPATCH_SWEEP_EVERY_MS },
-      {
-        name: ARRIVAL_WATCH_JOB,
-        opts: { removeOnComplete: true, removeOnFail: 100 },
-      },
-    );
-    await this.queue.upsertJobScheduler(
-      POSITIONS_PURGE_JOB,
-      { pattern: POSITIONS_PURGE_CRON, tz: 'Europe/Paris' },
-      {
-        name: POSITIONS_PURGE_JOB,
-        opts: {
-          attempts: 3,
-          backoff: { type: 'exponential', delay: 60_000 },
-          removeOnComplete: true,
-          removeOnFail: 100,
+    this.schedulers = new SchedulerGuard(
+      this.queue,
+      [
+        {
+          id: DISPATCH_SWEEP_JOB,
+          repeat: { every: DISPATCH_SWEEP_EVERY_MS },
+          opts: { removeOnComplete: true, removeOnFail: 100 },
         },
-      },
+        {
+          id: ARRIVAL_WATCH_JOB,
+          repeat: { every: DISPATCH_SWEEP_EVERY_MS },
+          opts: { removeOnComplete: true, removeOnFail: 100 },
+        },
+        {
+          id: POSITIONS_PURGE_JOB,
+          repeat: { pattern: POSITIONS_PURGE_CRON, tz: 'Europe/Paris' },
+          opts: {
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 60_000 },
+            removeOnComplete: true,
+            removeOnFail: 100,
+          },
+        },
+      ],
+      this.logger,
     );
+    await this.schedulers.start();
     this.worker = new Worker(
       DISPATCH_QUEUE,
       async (job) => {
@@ -82,6 +85,7 @@ export class DispatchProcessor implements OnModuleInit, OnApplicationShutdown {
       },
       { connection, concurrency: 1 },
     );
+    attachSweepHeartbeat(this.worker, DISPATCH_QUEUE, this.logger);
     this.worker.on('failed', (job, error) =>
       this.logger.error(
         `Tâche ${job?.name ?? '?'} en échec : ${error.message}`,
@@ -90,6 +94,7 @@ export class DispatchProcessor implements OnModuleInit, OnApplicationShutdown {
   }
 
   async onApplicationShutdown(): Promise<void> {
+    this.schedulers?.stop();
     await this.worker?.close();
     await this.queue?.close();
   }

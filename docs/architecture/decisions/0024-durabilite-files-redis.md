@@ -1,7 +1,7 @@
 # ADR 0024 : durabilité des files de tâches (Redis, BullMQ)
 
 - **Date** : 2026-12-19
-- **Statut** : **proposé**, à valider par le propriétaire. Rien n'est en place. La partie code concerne `apps/api` ; la partie Terraform (`infra/`) est réservée à un humain.
+- **Statut** : **accepté** (2026-12-19, « ajoute la persistance côté Redis »). Couches 1a, 1b et 2 (instantanés) écrites ; couche 1c (boîte d'envoi) dans une branche séparée, car elle porte une migration ; STANDARD_HA en prod au lancement. Le Terraform reste appliqué par un humain.
 - **ADR liés** : 0010 (notifications, Redis et BullMQ), 0016 (supervision et alertes), 0023 (staging temporaire).
 
 ## Contexte
@@ -34,16 +34,18 @@ Un redémarrage vide arrive sur une panne, et, à ma connaissance, aussi lors d'
 Trois couches, de la moins chère à la plus chère. La première suffit à supprimer la perte silencieuse.
 
 ### 1. Code de l'API (prioritaire, sans coût d'infrastructure)
-**a. Planifications qui se réparent seules.**
-- Chaque processeur réapplique ses `upsertJobScheduler` (opération idempotente) :
-  - à chaque (re)connexion à Redis, sur l'événement `ready` ;
-  - puis toutes les 5 minutes.
-- Une remise à zéro de Redis ne coupe plus les balayages que quelques minutes.
-- Test : vider Redis en local (ou en e2e avec un Redis de test), vérifier que les planifications reviennent.
+**a. Planifications qui se réparent seules.** *(fait : `apps/api/src/core/queue/scheduler-guard.ts`, utilisé par les quatre processeurs)*
+- Au démarrage, chaque processeur crée ou met à jour ses planifications (`upsertJobScheduler`), comme avant.
+- Puis, **toutes les 5 minutes**, il recrée **seulement celles qui manquent** (`getJobScheduler`) et journalise `scheduler_restored`.
+  - Une planification présente n'est jamais réécrite : son prochain passage ne bouge pas.
+  - Pas de déclenchement sur la reconnexion : BullMQ 6 n'expose plus le client Redis, et un `FLUSHALL` ne coupe pas la connexion ; seule la vérification périodique le voit.
+- Une remise à zéro de Redis ne coupe plus les balayages que 5 minutes au plus.
+- Tests : unitaires (file factice) ; vérifié à la main sur un Redis local : après `FLUSHALL`, les planifications reviennent et une tâche est remise en attente.
 
-**b. Battement de cœur des balayages.**
-- Chaque balayage terminé écrit un journal structuré (`sweep_completed`, nom de la file) : une métrique fondée sur les journaux.
-- Une alerte (ADR 0016) se déclenche si un balayage est absent depuis plus de 10 minutes : prévenir l'humain, puis, plus tard, le runbook « redémarrer le worker » de l'agent SRE.
+**b. Battement de cœur des balayages.** *(fait)*
+- Chaque tâche périodique réussie écrit `sweep_completed queue=<file> job=<tâche>` (journal texte, comme le reste de l'API).
+- Métrique `worker_sweeps_completed` (étiquette `job`) et alerte « Balayages du worker arrêtés » (`infra/modules/observability/queues.tf`) : aucun balayage d'une minute (`quotes-sweep`, `dispatch-sweep`, `arrival-watch`) depuis 10 minutes. Les tâches quotidiennes ne sont pas surveillées ainsi.
+- L'alerte part aussi quand Redis est injoignable ou le worker bloqué. Elle se coupe avec `enable_sweep_heartbeat_alert = false` (environnement en veille). Plus tard : runbook « redémarrer le worker » de l'agent SRE.
 
 **c. Boîte d'envoi des e-mails en base (outbox).**
 - Nouvelle table `app.outbound_emails` :
@@ -59,7 +61,7 @@ Trois couches, de la moins chère à la plus chère. La première suffit à supp
 - Garantie « au moins une fois » : un plantage entre l'envoi et la mise à jour peut envoyer l'e-mail deux fois. Ce doublon rare est accepté.
 
 ### 2. Infrastructure (Terraform, travail humain)
-- **Instantanés RDB** sur l'instance (`persistence_config`, mode `RDB`, période d'une heure), en dev et en prod. À ma connaissance, Memorystore for Redis le propose aux niveaux BASIC et STANDARD ; à vérifier dans la documentation et la tarification avant de l'appliquer. Limites :
+- **Instantanés RDB** sur l'instance (`persistence_config`, mode `RDB`, période d'une heure), en dev et en prod. *(Terraform écrit : variable `redis_rdb_snapshot_period`, `ONE_HOUR` par défaut. Le schéma du fournisseur ne marque pas ce bloc « ForceNew » : vérifier « update in-place » dans le plan avant d'appliquer.)* À ma connaissance, Memorystore for Redis le propose aux niveaux BASIC et STANDARD ; à vérifier dans la documentation et la tarification avant de l'appliquer. Limites :
   - au redémarrage, on retrouve l'état du dernier instantané, avec jusqu'à une heure de perte ;
   - c'est pourquoi la couche 1 reste nécessaire.
 - **Prod, au lancement : niveau STANDARD_HA**. Il ajoute une réplique dans une autre zone, avec bascule automatique : une maintenance ou la perte d'une zone ne vident plus les files. Il coûte environ le double du BASIC (tarif à confirmer). Dev reste en BASIC avec RDB.
@@ -68,7 +70,7 @@ Trois couches, de la moins chère à la plus chère. La première suffit à supp
   - Redis hébergé par nos soins : plus d'entretien, contraire à l'objectif de robustesse.
 
 ### 3. Supervision
-- Alerte sur les erreurs de connexion du worker à Redis (journaux), en plus de l'alerte mémoire existante.
+- L'alerte de battement (1b) couvre aussi un Redis injoignable : les balayages s'arrêtent. Une alerte dédiée aux erreurs de connexion reste possible si le battement ne suffit pas.
 - La carte `04-supervision-alertes` et l'ADR 0016 seront mises à jour quand les alertes existeront.
 
 ## Ordre de mise en œuvre

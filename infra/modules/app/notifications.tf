@@ -46,6 +46,14 @@ resource "google_redis_instance" "queues" {
     maxmemory-policy = "noeviction"
   }
 
+  # Instantanés RDB (ADR 0024) : jusqu'à une période de perte au redémarrage, au lieu de tout perdre.
+  # Le schéma du fournisseur Terraform ne marque pas ce bloc ForceNew : vérifier « update in-place » dans le plan
+  # avant d'appliquer (une recréation changerait l'hôte, le mot de passe AUTH et le certificat).
+  persistence_config {
+    persistence_mode    = var.redis_rdb_snapshot_period == "" ? "DISABLED" : "RDB"
+    rdb_snapshot_period = var.redis_rdb_snapshot_period == "" ? null : var.redis_rdb_snapshot_period
+  }
+
   depends_on = [
     google_project_service.redis,
     google_service_networking_connection.private_services,
