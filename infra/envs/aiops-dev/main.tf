@@ -26,6 +26,11 @@ provider "google" {
   region  = "europe-west1"
 }
 
+# Numéro du projet de l'application surveillé (agent de notification Monitoring)
+data "google_project" "app_dev" {
+  project_id = "kitchn-dev-515310"
+}
+
 module "sre_agent" {
   source      = "../../modules/sre-agent"
   project_id  = local.project_id
@@ -34,7 +39,7 @@ module "sre_agent" {
 
   # Projet de l'application surveillé par cet agent
   monitored_projects = [
-    { project_id = "kitchn-dev-515310", project_number = "REMPLACER_PAR_LE_NUMERO_DU_PROJET_DEV" },
+    { project_id = data.google_project.app_dev.project_id, project_number = data.google_project.app_dev.number },
   ]
 
   github_repo         = "kitchncare-dev/kitchn-projetc"

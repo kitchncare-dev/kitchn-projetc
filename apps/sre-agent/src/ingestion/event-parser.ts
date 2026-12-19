@@ -3,7 +3,7 @@ import { z } from 'zod';
 // Lecture d'un message poussé par Pub/Sub sur sre-alerts.
 //
 // Deux sortes de messages :
-// - le battement quotidien de Cloud Scheduler (attribut ou champ `kind = "heartbeat"`) ;
+// - le battement de Cloud Scheduler (toutes les 6 h) (attribut ou champ `kind = "heartbeat"`) ;
 // - une alerte Cloud Monitoring (canal de notification Pub/Sub).
 //
 // Le format exact des alertes Monitoring n'a pas pu être relu dans la documentation de Google depuis
@@ -92,7 +92,7 @@ export interface NormalizedAlert {
 export type ParsedMessage =
   | { kind: 'heartbeat'; messageId: string; occurredAt: Date }
   | { kind: 'alert'; messageId: string; alert: NormalizedAlert }
-  | { kind: 'invalid'; messageId: string | null; reason: string };
+  | { kind: 'invalid'; messageId: string | null; reason: string; incidentKeys?: string[] };
 
 export function parsePushMessage(body: unknown, now: Date = new Date()): ParsedMessage {
   const envelope = pushEnvelopeSchema.safeParse(body);
@@ -111,12 +111,14 @@ export function parsePushMessage(body: unknown, now: Date = new Date()): ParsedM
     return { kind: 'heartbeat', messageId, occurredAt: publishedAt };
   }
 
+  // Noms des champs reçus (jamais leurs valeurs) : de quoi corriger la lecture si le format diffère
+  const incidentKeys = describeKeys(json);
   const payload = monitoringPayloadSchema.safeParse(json);
-  if (!payload.success) return { kind: 'invalid', messageId, reason: 'not_monitoring_incident' };
+  if (!payload.success) return { kind: 'invalid', messageId, reason: 'not_monitoring_incident', incidentKeys };
   const incident = payload.data.incident;
 
   const state = mapState(incident.state);
-  if (!state) return { kind: 'invalid', messageId, reason: 'unknown_state' };
+  if (!state) return { kind: 'invalid', messageId, reason: 'unknown_state', incidentKeys };
 
   const eventTime = state === 'RESOLVED' ? incident.ended_at : incident.started_at;
   const resourceLabels = pickLabels(incident.resource?.labels);
@@ -171,6 +173,14 @@ function pickLabels(labels: Record<string, unknown> | undefined): Record<string,
     if (typeof value === 'string' && value.length > 0) kept[key] = value.slice(0, 200);
   }
   return kept;
+}
+
+function describeKeys(json: unknown): string[] {
+  if (!isRecord(json)) return [];
+  const top = Object.keys(json).slice(0, 30);
+  const incident = json.incident;
+  const inner = isRecord(incident) ? Object.keys(incident).slice(0, 50).map((k) => `incident.${k}`) : [];
+  return [...top, ...inner];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

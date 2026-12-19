@@ -9,6 +9,8 @@ resource "google_cloud_run_v2_service" "agent" {
   deletion_protection = var.env_name == "prod"
   # Joignable par Pub/Sub ; l'IAM (run.invoker) n'accepte que le compte de push, jamais allUsers
   ingress = "INGRESS_TRAFFIC_ALL"
+  # Audience des jetons OIDC de Pub/Sub : déclarée ici, sinon Cloud Run n'accepte que l'URL du service
+  custom_audiences = [local.push_audience]
 
   template {
     service_account                  = google_service_account.agent.email
@@ -70,8 +72,13 @@ resource "google_cloud_run_v2_service" "agent" {
   }
 
   lifecycle {
-    # Terraform ne doit pas écraser l'image publiée par le pipeline de l'agent
-    ignore_changes = [template[0].containers[0].image]
+    # Image publiée par le pipeline de l'agent ; « scaling », client et client_version réécrits par gcloud
+    ignore_changes = [
+      template[0].containers[0].image,
+      scaling,
+      client,
+      client_version,
+    ]
   }
 
   depends_on = [google_project_service.apis, google_firestore_database.registry]

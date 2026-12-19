@@ -7,7 +7,7 @@ import type { IncidentRepository, KillSwitch, RecordResult } from './repository.
 // Registre Firestore (projet AIOps, base « (default) », eur3). Collections :
 //   incidents/{id}          un document par incident Monitoring
 //   pubsub_messages/{id}    messages déjà appliqués (déduplication)
-//   heartbeats/{date}       battements quotidiens
+//   heartbeats/{date-heure}  battements (toutes les 6 h)
 //   control/kill_switch     interrupteur général (posé par Terraform, activé)
 
 const INCIDENTS = 'incidents';
@@ -34,7 +34,7 @@ export class FirestoreIncidentRepository implements IncidentRepository {
 
   async recordHeartbeat(messageId: string, at: Date): Promise<{ duplicate: boolean }> {
     const messageRef = this.db.collection(MESSAGES).doc(messageId);
-    const heartbeatRef = this.db.collection(HEARTBEATS).doc(at.toISOString().slice(0, 10));
+    const heartbeatRef = this.db.collection(HEARTBEATS).doc(at.toISOString().slice(0, 13));
     return this.db.runTransaction(async (tx) => {
       const snap = await tx.get(messageRef);
       if (snap.exists) return { duplicate: true };

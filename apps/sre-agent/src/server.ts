@@ -39,7 +39,7 @@ async function route(req: IncomingMessage, res: ServerResponse, deps: ServerDeps
     const body = await readJson(req);
     if (body === undefined) {
       // Corps illisible ou trop gros : accusé (204), jamais rejoué
-      deps.logger.log('WARNING', 'message_invalid', { messageId: null, reason: 'body' });
+      deps.logger.log('ERROR', 'message_invalid', { messageId: null, reason: 'body' });
       send(res, 204);
       return;
     }

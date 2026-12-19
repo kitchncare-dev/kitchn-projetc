@@ -115,7 +115,7 @@ resource "google_monitoring_alert_policy" "agent_errors" {
   notification_channels = local.watchdog_channels
 }
 
-# 4. Battement absent : la fausse alerte quotidienne n'a pas été enregistrée depuis 26 h
+# 4. Battement absent : aucune fausse alerte de test enregistrée depuis 13 h (deux battements manqués)
 resource "google_logging_metric" "heartbeat" {
   project = var.project_id
   name    = "sre_agent_heartbeat"
@@ -124,7 +124,7 @@ resource "google_logging_metric" "heartbeat" {
     AND resource.labels.service_name="${local.service_name}"
     AND jsonPayload.event="heartbeat_recorded"
   EOT
-  description = "Battement quotidien enregistré par l'agent"
+  description = "Battement enregistré par l'agent (toutes les 6 h)"
   metric_descriptor {
     metric_kind = "DELTA"
     value_type  = "INT64"
@@ -134,15 +134,15 @@ resource "google_logging_metric" "heartbeat" {
 
 resource "google_monitoring_alert_policy" "heartbeat_missing" {
   project      = var.project_id
-  display_name = "Agent SRE (${var.env_name}) : battement quotidien absent"
+  display_name = "Agent SRE (${var.env_name}) : battement absent"
   combiner     = "OR"
   severity     = "ERROR"
 
   conditions {
-    display_name = "Aucun battement depuis 26 h"
+    display_name = "Aucun battement depuis 13 h"
     condition_absent {
       filter   = "resource.type=\"cloud_run_revision\" AND metric.type=\"logging.googleapis.com/user/${google_logging_metric.heartbeat.name}\""
-      duration = "93600s"
+      duration = "46800s"
       aggregations {
         alignment_period   = "3600s"
         per_series_aligner = "ALIGN_SUM"

@@ -67,7 +67,18 @@ describe('serveur sre-agent', () => {
     expect(ctx.logger.events()).toEqual(['message_invalid', 'message_invalid', 'alert_received', 'alert_ignored_project']);
   });
 
-  it('enregistre le battement quotidien', async () => {
+  it("journalise en ERROR un état inconnu, avec les noms des champs reçus mais pas leurs valeurs", async () => {
+    ctx = await start();
+    const res = await ctx.post(pushEnvelope(monitoringIncident({ state: 'acknowledged' }), { messageId: 'm-9' }));
+    expect(res.status).toBe(204);
+    const entry = ctx.logger.entries.find((e) => e.event === 'message_invalid');
+    expect(entry?.severity).toBe('ERROR');
+    expect(entry?.fields.reason).toBe('unknown_state');
+    expect(entry?.fields.keys).toContain('incident.state');
+    expect(JSON.stringify(entry?.fields)).not.toContain('acknowledged');
+  });
+
+  it('enregistre le battement', async () => {
     ctx = await start();
     const res = await ctx.post(pushEnvelope({ kind: 'heartbeat' }, { attributes: { kind: 'heartbeat' }, messageId: 'hb-1' }));
     expect(res.status).toBe(204);

@@ -111,7 +111,7 @@ Livrable : matrice IAM validée et testée.
 | Service Cloud Run | `sre-agent` |
 | Canal Monitoring | `sre-pubsub-channel` |
 
-- [x] *(Terraform écrit)* Sujet, abonnement, rebut (5 tentatives, accusé 60 s), battement quotidien par Cloud Scheduler, alertes de surveillance de l'agent par e-mail.
+- [x] *(Terraform écrit)* Sujet, abonnement, rebut (5 tentatives, accusé 60 s), battement toutes les 6 h par Cloud Scheduler, alertes de surveillance de l'agent par e-mail.
 - [x] *(Terraform écrit, inactif par défaut, prod non raccordée)* Canal Pub/Sub dans Cloud Monitoring, ajouté aux politiques de l'ADR 0016 (en plus de Telegram et de l'e-mail, qui restent).
 - [x] *(code : `apps/sre-agent`, testé)* Consommateur : validation du message, normalisation, identifiant d'incident stable, déduplication (transaction Firestore), états `FIRING` et `RESOLVED`, incident déjà en cours, messages invalides (accusés et journalisés, pas relancés à l'infini).
 - [x] *(code)* Enregistrement des incidents dans Firestore.

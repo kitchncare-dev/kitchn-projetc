@@ -23,14 +23,20 @@ export async function handlePushMessage(body: unknown, deps: AlertHandlerDeps): 
   const parsed = parsePushMessage(body, now);
 
   if (parsed.kind === 'invalid') {
-    deps.logger.log('WARNING', 'message_invalid', { messageId: parsed.messageId, reason: parsed.reason });
+    // ERROR (et non WARNING) : une alerte réelle mal lue serait perdue en silence ; l'alerte « erreurs du
+    // service » de la surveillance de l'agent la signale.
+    deps.logger.log('ERROR', 'message_invalid', {
+      messageId: parsed.messageId,
+      reason: parsed.reason,
+      keys: parsed.incidentKeys ?? [],
+    });
     return 'ack';
   }
 
   try {
     if (parsed.kind === 'heartbeat') {
       const { duplicate } = await deps.repository.recordHeartbeat(parsed.messageId, parsed.occurredAt);
-      // `heartbeat_recorded` alimente la métrique sre_agent_heartbeat (alerte si absente pendant 26 h)
+      // `heartbeat_recorded` alimente la métrique sre_agent_heartbeat (alerte si absente pendant 13 h)
       deps.logger.log('INFO', duplicate ? 'message_duplicate' : 'heartbeat_recorded', {
         messageId: parsed.messageId,
       });
@@ -47,7 +53,7 @@ export async function handlePushMessage(body: unknown, deps: AlertHandlerDeps): 
     });
 
     if (!alert.project || !deps.monitoredProjects.includes(alert.project)) {
-      deps.logger.log('WARNING', 'alert_ignored_project', { messageId: parsed.messageId, project: alert.project });
+      deps.logger.log('ERROR', 'alert_ignored_project', { messageId: parsed.messageId, project: alert.project });
       return 'ack';
     }
 

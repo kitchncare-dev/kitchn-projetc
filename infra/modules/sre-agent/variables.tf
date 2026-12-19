@@ -51,8 +51,8 @@ variable "max_instances" {
 
 variable "heartbeat_schedule" {
   type        = string
-  description = "Battement quotidien : fausse alerte de test publiée sur sre-alerts (cron, fuseau Europe/Paris)"
-  default     = "17 9 * * *"
+  description = "Battement : fausse alerte de test publiée sur sre-alerts (cron, fuseau Europe/Paris), toutes les 6 h"
+  default     = "17 */6 * * *"
 }
 
 variable "github_repo" {

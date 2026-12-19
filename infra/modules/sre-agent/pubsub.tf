@@ -82,22 +82,9 @@ resource "google_pubsub_topic_iam_member" "monitoring_publishers" {
   member   = "serviceAccount:service-${each.value.project_number}@gcp-sa-monitoring-notification.iam.gserviceaccount.com"
 }
 
-# Battement quotidien (ADR 0018, robustesse) : une fausse alerte marquée « heartbeat » traverse toute la chaîne.
-# L'agent l'enregistre ; son absence pendant 26 h déclenche une alerte directe (watchdog.tf).
-resource "google_service_account" "scheduler" {
-  project      = var.project_id
-  account_id   = "sre-heartbeat-sa"
-  display_name = "Battement quotidien de l'agent SRE (${var.env_name})"
-  depends_on   = [google_project_service.apis]
-}
-
-resource "google_pubsub_topic_iam_member" "heartbeat_publisher" {
-  project = var.project_id
-  topic   = google_pubsub_topic.alerts.name
-  role    = "roles/pubsub.publisher"
-  member  = "serviceAccount:${google_service_account.scheduler.email}"
-}
-
+# Battement (ADR 0018, robustesse) : toutes les 6 h, une fausse alerte marquée « heartbeat » traverse toute la
+# chaîne. L'agent l'enregistre ; son absence pendant 13 h déclenche une alerte directe (watchdog.tf).
+# Cloud Scheduler publie avec son propre agent de service (pas de compte à fournir pour une cible Pub/Sub).
 resource "google_cloud_scheduler_job" "heartbeat" {
   project   = var.project_id
   region    = var.region

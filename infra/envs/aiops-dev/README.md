@@ -6,7 +6,7 @@ Ce dossier décrit le projet AIOps de dev (ADR 0018) ; la prod suivra le même m
 ## 1. Créer le projet (console Google Cloud)
 - Nom proposé : `kitchn-aiops-dev`. Google ajoute souvent un suffixe numérique à l'identifiant (comme `kitchn-dev-515310`) : reportez l'identifiant réel dans `local.project_id` de `main.tf`.
 - L'associer au compte de facturation de l'essai gratuit (crédit utilisable pour Gemini sur Vertex AI, ADR 0019).
-- Noter le **numéro** du projet de l'application `kitchn-dev-515310` (page d'accueil du projet) et le reporter dans `monitored_projects` de `main.tf`.
+- Le compte qui applique ce dossier doit pouvoir lire le projet `kitchn-dev-515310` (son numéro est lu par Terraform).
 
 ## 2. Créer le bucket d'état Terraform
 - Bucket `kitchn-aiops-dev-tfstate` (ou autre nom disponible, à reporter dans le bloc `backend`), région `europe-west1`, accès uniforme, gestion des versions activée.
@@ -18,7 +18,15 @@ terraform -chdir=infra/envs/aiops-dev init
 ```bash
 terraform -chdir=infra/envs/aiops-dev apply
 ```
-Résultat : sujet `sre-alerts`, rebut, Firestore (`eur3`), service `sre-agent` avec une image provisoire, comptes de service, alertes de surveillance de l'agent par e-mail, battement quotidien. L'interrupteur `control/kill_switch` est **activé**.
+Résultat : sujet `sre-alerts`, rebut, Firestore (`eur3`), service `sre-agent` avec une image provisoire, comptes de service, alertes de surveillance de l'agent par e-mail, battement toutes les 6 h. L'interrupteur `control/kill_switch` est **activé**.
+
+Avant le premier `apply`, vérifier la syntaxe (jamais lancé pendant le développement) :
+```bash
+terraform -chdir=infra/envs/aiops-dev init -backend=false
+```
+```bash
+terraform -chdir=infra/envs/aiops-dev validate
+```
 
 À vérifier à cette étape :
 - l'e-mail de l'agent de notification Monitoring du projet de dev (`service-<numéro>@gcp-sa-monitoring-notification.iam.gserviceaccount.com`) : c'est le nom attendu, à confirmer dans la documentation de Google sur les canaux Pub/Sub ;

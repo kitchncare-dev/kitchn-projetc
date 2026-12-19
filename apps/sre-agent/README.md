@@ -13,7 +13,7 @@ Le modèle (lot 3, Gemini sur Vertex AI) et les actions (lots 4 et 5) viendront 
 - **Registre Firestore**
   - `incidents/{id}` : identifiant stable par incident Monitoring ; états `FIRING` et `RESOLVED`, réouverture, messages reçus dans le désordre.
   - `pubsub_messages/{messageId}` : déduplication des livraisons multiples.
-  - `heartbeats/{date}` : battements quotidiens.
+  - `heartbeats/{date-heure}` : battements, toutes les 6 h.
 - **Messages illisibles** (format inconnu, projet non surveillé) : accusés et journalisés, jamais rejoués.
 - **Registre indisponible** : réponse 503. Pub/Sub relivre, puis met le message au rebut après 5 tentatives, et une alerte directe part.
 - **Interrupteur général** (`control/kill_switch`) : lu à chaque incident. Absent ou illisible, il est considéré comme activé.
