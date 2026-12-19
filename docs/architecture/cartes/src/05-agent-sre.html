@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Agent SRE</title><link rel="stylesheet" href="style.css">
+<style>
+  .main { display: grid; grid-template-columns: 1fr 50px 1fr 50px 1.25fr 50px 1fr 50px 1fr; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 14px; }
+  .arrow { padding-top: 110px; }
+  .bottom { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 20px; margin-top: 24px; }
+  .rec { border: 2px solid var(--ok); background: #f3fbf6; }
+  .rec h3 { color: var(--ok); }
+  .lv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .lv .card { text-align: center; }
+  .lv .big { font: 700 28px "Grotesk"; color: var(--plan); }
+  .proj { font-size: 12px; color: var(--plan); font-weight: 600; }
+</style></head>
+<body>
+<div class="head">
+  <div><h1>Agent SRE : architecture cible</h1>
+  <p class="sub">Stack <b>acceptée le 19/12/2026</b> (ADR 0018, 0019, en <b>TypeScript</b>) ; droits, règles et autonomie <b>proposés</b> (ADR 0020 à 0022). Rien n'est encore créé. Un projet AIOps par environnement ; en dev l'agent sert aux tests des workflows et des Jobs, puis reste inactif. Les cadres verts sont les ajouts de robustesse validés : l'agent doit tenir même quand le reste tombe.</p></div>
+  <div class="legend"><span><i class="c plan">proposé</i></span><span><i class="c ok">ajout validé</i></span><span><i class="c no">jamais</i></span></div>
+</div>
+
+<div class="main">
+  <section class="zone z-alert col">
+    <div class="zt"><div class="icon" style="background:var(--alert)">1</div><h2>Alerte</h2></div>
+    <div class="card"><h3>Cloud Monitoring</h3><ul class="facts"><li><span>Politiques</span><b>ADR 0016</b></li><li><span>Canaux humains</span><b>gardés en parallèle</b></li></ul></div>
+    <div class="card dashed"><div class="top"><h3>Pub/Sub</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Sujet</span><b>sre-alerts</b></li><li><span>Abonnement</span><b>push OIDC, relances</b></li><li><span>Rebut</span><b>sre-alerts-dlq</b></li></ul></div>
+  </section>
+  <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="var(--plan)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <section class="zone z-sre col">
+    <div class="zt"><div class="icon" style="background:var(--sre)">2</div><h2>Agent</h2></div>
+    <div class="card dashed"><div class="top"><h3>Cloud Run sre-agent</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Langage</span><b>TypeScript, Node 24</b></li><li><span>Compte</span><b>sre-agent-sa, lecture</b></li><li><span>Instances</span><b>0 → réveillé par Pub/Sub</b></li><li><span>Incident</span><b>id stable, dédoublonné</b></li><li><span>Contexte</span><b>métriques, journaux des composants</b></li></ul></div>
+    <div class="card dashed"><div class="top"><h3>Firestore</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Registre</span><b>incidents, actions, règles</b></li><li><span>Indépendant</span><b>de Cloud SQL</b></li></ul></div>
+  </section>
+  <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="var(--plan)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <section class="zone z-sre col">
+    <div class="zt"><div class="icon" style="background:var(--sre)">3</div><h2>Décision</h2></div>
+    <div class="card rec"><div class="top"><h3>Voie déterministe</h3><i class="c ok">validé</i></div><ul class="facts"><li><span>Alerte connue</span><b>→ runbook prévu, sans modèle</b></li><li><span>Si Vertex AI tombe</span><b>l'agent agit quand même</b></li></ul></div>
+    <div class="card dashed"><div class="top"><h3>Claude via Vertex AI</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Rôle</span><b>diagnostic, cas inconnus</b></li><li><span>Données</span><b>aucune donnée d'utilisateur</b></li><li><span>Sortie</span><b>JSON, schéma strict</b></li><li><span>Erreur</span><b>aucune action</b></li></ul></div>
+    <div class="card dashed"><div class="top"><h3>Moteur de règles</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>11 contrôles</span><b>sans modèle</b></li><li><span>Résultat</span><b>refus, approbation, autorisé</b></li><li><span>Erreur interne</span><b>refus</b></li></ul></div>
+  </section>
+  <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="var(--plan)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>autorisé</div>
+  <section class="zone z-deploy col">
+    <div class="zt"><div class="icon" style="background:var(--deploy)">4</div><h2>Exécution</h2></div>
+    <div class="card dashed"><div class="top"><h3>Cloud Workflows</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Compte</span><b>sre-orchestrator-sa</b></li><li><span>Agit en tant que</span><b>sre-remediation-sa</b></li><li><span>Revérifie</span><b>paramètres, interrupteur</b></li></ul></div>
+    <div class="card"><h3>Runbooks</h3><ul class="facts"><li><span>rollback Cloud Run</span><b><i class="c plan">auto sous conditions</i></b></li><li><span>scale Cloud Run</span><b><i class="c plan">auto sous limites</i></b></li><li><span>diagnostic SQL</span><b><i class="c plan">auto</i></b></li><li><span>scale SQL</span><b><i class="c part">approbation</i></b></li><li><span>worker, migration</span><b><i class="c no">humain</i></b></li></ul></div>
+  </section>
+  <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="var(--plan)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <section class="zone z-infra col">
+    <div class="zt"><div class="icon" style="background:var(--infra)">5</div><h2>Vérification</h2></div>
+    <div class="card dashed"><h3>Après chaque action</h3><ul class="facts"><li><span>Métriques</span><b>sous les seuils</b></li><li><span>Disponibilité</span><b>/dbup, /api/health</b></li><li><span>Stabilisation</span><b>sans rechute</b></li><li><span>Échec</span><b>arrêt + escalade</b></li></ul></div>
+    <div class="card"><div class="top"><h3>Humain</h3><i class="c part">Telegram</i></div><ul class="facts"><li><span>L2</span><b>Approuver / Refuser</b></li><li><span>Escalade</span><b>diagnostic joint</b></li></ul></div>
+  </section>
+</div>
+
+<div class="bottom">
+  <div class="card rec">
+    <div class="top"><h3>Qui surveille l'agent ?</h3><i class="c ok">validé</i></div>
+    <ul class="facts">
+      <li><span>Rebut non vide</span><b>alerte directe e-mail + Telegram</b></li>
+      <li><span>Message en attente &gt; 10 min</span><b>alerte directe</b></li>
+      <li><span>Erreurs de l'agent ou des workflows</span><b>alerte directe</b></li>
+      <li><span>Battement quotidien</span><b>fausse alerte de test, réponse attendue</b></li>
+      <li><span>Ces alertes</span><b>ne passent jamais par l'agent</b></li>
+    </ul>
+  </div>
+  <div class="card rec">
+    <div class="top"><h3>Ne pas tomber avec la prod</h3><i class="c ok">validé</i></div>
+    <ul class="facts">
+      <li><span>Région de l'agent</span><b>europe-west1, pas Paris</b></li>
+      <li><span>Firestore</span><b>multi-région eur3</b></li>
+      <li><span>Dépendances</span><b>ni VPC, ni base, ni Redis de l'app</b></li>
+      <li><span>Pont Telegram prod</span><b>dans le projet AIOps</b></li>
+    </ul>
+  </div>
+  <div class="card">
+    <div class="top"><h3>Interrupteur général</h3><i class="c plan">proposé</i></div>
+    <ul class="facts">
+      <li><span>1</span><b>Firestore control/kill_switch (Telegram)</b></li>
+      <li><span>2</span><b>configuration : niveau L1 forcé</b></li>
+      <li><span>3</span><b>compte sre-remediation-sa désactivé</b></li>
+      <li><span>Dépend du modèle</span><b><i class="c no">jamais</i></b></li>
+    </ul>
+  </div>
+</div>
+
+<div class="bottom" style="grid-template-columns: 1.2fr 2fr">
+  <div class="zone z-sre"><div class="zt"><h2>Autonomie progressive</h2></div>
+    <div class="lv">
+      <div class="card"><div class="big">L1</div><b>Observation</b><span class="note">diagnostic seul</span></div>
+      <div class="card"><div class="big">L2</div><b>Supervision</b><span class="note">approbation Telegram</span></div>
+      <div class="card"><div class="big">L3</div><b>Autonomie</b><span class="note">runbooks certifiés</span></div>
+    </div></div>
+  <div class="zone z-ext"><div class="zt"><h2>Deux projets AIOps</h2></div>
+    <div class="lv" style="grid-template-columns:1fr 1fr">
+      <div class="card"><div class="proj">kitchn-aiops-dev → kitchn-dev-515310</div><ul class="facts"><li><span>But</span><b>tester workflows et Jobs</b></li><li><span>Ensuite</span><b>inactif, quelles que soient les alertes</b></li><li><span>Coût au repos</span><b>quasi nul (0 instance)</b></li></ul></div>
+      <div class="card"><div class="proj">kitchn-aiops-prod → kitchn-prod-515310</div><ul class="facts"><li><span>Démarrage</span><b>L1</b></li><li><span>Puis</span><b>L2, L3 runbook par runbook</b></li><li><span>Exécution</span><b>occasionnelle, sur incident</b></li></ul></div>
+    </div></div>
+</div>
+<div class="foot"><span>Carte 5 / 5 · docs/architecture/cartes</span><span>Sources : ADR 0018 à 0022, docs/architecture/aiops/README.md</span></div>
+</body></html>

@@ -18,6 +18,7 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | Comprendre les droits et l'isolation des organisations | `architecture/securite.md` |
 | Connaître les chantiers techniques à venir | `architecture/chantiers-techniques.md` |
 | Savoir pourquoi un choix technique a été fait | `architecture/decisions/` (ADR) |
+| Agent SRE (AIOps) : plan, phases, MVP | `architecture/aiops/README.md` |
 
 ## Produit (`produit/`, modifié par le propriétaire uniquement)
 - `vision.md` : problème, public, proposition de valeur.
@@ -81,6 +82,16 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | 0010 | Notifications (SendGrid, Redis) |
 | 0011 | Contexte système « dispatch » |
 | 0012 | Contexte système « quotes » |
+| 0013 | Interface hors ligne optimiste |
+| 0014 | Contexte système « interventions » |
+| 0015 | Fond de carte OpenFreeMap |
+| 0016 | Observabilité (Cloud Monitoring) |
+| 0017 | Adresses (API Adresse de l'État) |
+| 0018 | Agent SRE : architecture (accepté, TypeScript) |
+| 0019 | Agent SRE : Claude via Vertex AI (accepté, facturation ouverte) |
+| 0020 | Agent SRE : identités et garde-fous (proposé) |
+| 0021 | Agent SRE : moteur de règles et runbooks (proposé) |
+| 0022 | Agent SRE : autonomie progressive (proposé) |
 
 ## Hors de `docs/`
 - `CLAUDE.md` (racine) : règles pour les agents.

@@ -1,0 +1,73 @@
+# ADR 0021 : agent SRE, moteur de règles et catalogue de runbooks
+
+- **Date** : 2026-12-19
+- **Statut** : **proposé**, à valider par le propriétaire. Aucun runbook ni workflow n'existe.
+- **ADR liés** : 0018, 0019, 0020, 0022.
+
+## Contexte
+Le modèle de langage propose ; il ne doit jamais décider seul. Il faut un composant **déterministe**, testable et versionné qui accepte ou refuse chaque proposition, et une liste fermée d'actions, chacune décrite, bornée et vérifiable.
+
+## Décision proposée
+
+### Moteur de règles (`app/policy/`)
+Code TypeScript pur, **sans appel au modèle**, entièrement couvert par des tests unitaires. Pour chaque proposition, il répond dans l'ordre (le premier refus l'emporte, la raison est enregistrée) :
+1. L'interrupteur général est-il coupé ? (ADR 0020)
+2. Le niveau d'autonomie de l'environnement permet-il une action ? (ADR 0022)
+3. L'action est-elle un runbook du catalogue, **certifié** pour ce niveau ?
+4. La cible est-elle dans la liste des ressources autorisées pour ce runbook ?
+5. Les paramètres respectent-ils le schéma et les limites du runbook ?
+6. La gravité et le diagnostic correspondent-ils à un cas prévu pour ce runbook ?
+7. La confiance atteint-elle le **seuil minimal du runbook** ? (condition nécessaire, jamais suffisante)
+8. Les préconditions sont-elles réunies (vérifiées par des lectures, pas par le modèle) ?
+9. Le délai de carence et les limites de fréquence sont-ils respectés ?
+10. Une action est-elle déjà en cours pour cet incident ou ce service (idempotence, verrou Firestore) ?
+11. L'action demande-t-elle une approbation humaine (par le runbook ou par le niveau) ?
+
+Résultat : `refused(reason)`, `needs_approval`, ou `allowed`. **Une erreur interne du moteur = refus.**
+
+Disjoncteur : après K échecs de remédiation (ou vérifications négatives) en une période, le moteur refuse toute action automatique jusqu'à réarmement humain.
+
+### Fichiers de règles, versionnés dans Git
+- `policies/actions.yaml` : catalogue (ci-dessous) ;
+- `policies/permissions.yaml` : projets et ressources autorisés, par environnement et par runbook ;
+- `policies/thresholds.yaml` : seuils de confiance, limites, délais de carence, fenêtres de stabilisation.
+Toute modification passe par une PR relue par un humain. La version (empreinte Git) appliquée est enregistrée avec chaque décision (collection `policies`).
+
+### Fiche d'un runbook
+Chaque runbook décrit : identifiant ; description ; services concernés ; droits nécessaires (renvoi à la matrice IAM) ; paramètres autorisés et leur schéma ; préconditions ; limites ; délai ; relances ; conditions d'arrêt ; vérification après action ; stratégie de retour arrière ; niveau minimal d'autonomie et approbation.
+
+### Catalogue initial, adapté à nos services
+| Runbook | Description | Cibles | Mode proposé |
+|---|---|---|---|
+| `cloud_run_diagnostic` | Révisions, répartition du trafic, instances, erreurs et latence récentes, journaux d'erreur | `my-api`, `my-web-app`, `my-api-worker` | automatique (lecture) |
+| `rollback_cloud_run` | Renvoyer 100 % du trafic vers la **révision précédente saine** (pas de reconstruction ni de redéploiement) | `my-api`, `my-web-app` | automatique sous conditions |
+| `scale_cloud_run` | Relever le minimum ou le maximum d'instances, dans des bornes fixes, avec retour automatique après la fenêtre | `my-api`, `my-web-app` | automatique sous limites |
+| `cloud_sql_diagnostic` | CPU, mémoire, disque, connexions, état, opérations en cours (API d'administration, **sans connexion à la base**) | instance de l'environnement | automatique (lecture) |
+| `cloud_sql_scale` | Changer le palier de l'instance | instance de l'environnement | **approbation humaine** (redémarrage de l'instance, coût) |
+| `feature_flag_disable` | Couper une fonctionnalité | — | **reporté** : le projet n'a pas de mécanisme de feature flags |
+| `escalate` | Pas d'action : prévenir un humain avec le diagnostic | — | toujours permis |
+
+Préconditions propres à `rollback_cloud_run` :
+- la hausse d'erreurs commence **après** la mise en service de la révision actuelle (fenêtre fixée en configuration) ;
+- la révision précédente a servi du trafic sans alerte pendant une durée minimale ;
+- **migrations** : le dernier déploiement de `my-api` ne contient pas de migration, ou la règle « ajouter avant de supprimer » (`CLAUDE.md`) garantit que la révision précédente fonctionne sur le schéma actuel. Si un doute existe (migration de suppression, de renommage), le runbook exige une approbation ;
+- jamais deux retours arrière de suite sur un même service sans humain.
+
+Cas d'incidents et réponse attendue :
+| Incident | Action | Mode |
+|---|---|---|
+| Erreurs après déploiement | `rollback_cloud_run` | automatique sous conditions |
+| Surcharge Cloud Run | `scale_cloud_run` | automatique sous limites |
+| Problème Cloud SQL | `cloud_sql_diagnostic` | automatique |
+| Saturation Cloud SQL | `cloud_sql_scale` | approbation |
+| Incident de droits (IAM) | diagnostic seulement | humain |
+| Worker arrêté, migration échouée | diagnostic seulement | humain |
+
+### Workflows (Cloud Workflows)
+Un workflow par runbook qui agit : `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-sql-diagnostic`, `sre-cloud-sql-scale`.
+- Entrée unique : `{ runbook_id, incident_id, target, parameters }`. Le workflow **revérifie** les paramètres, l'interrupteur, les préconditions et la liste des cibles, exécute par les connecteurs Google Cloud, contrôle le résultat, écrit l'exécution (collection `runbook_executions`) et rend un statut.
+- **Jamais** d'expression, de commande ou d'URL libre en entrée.
+
+## Conséquences
+- Le catalogue est la surface d'action de l'agent : l'élargir = une PR relue sur `policies/` et le workflow correspondant, puis la certification (ADR 0022).
+- Tests obligatoires du moteur : chaque règle a un cas de refus ; proposition hors catalogue, cible inconnue, paramètre hors bornes, JSON invalide, carence non écoulée, interrupteur coupé.

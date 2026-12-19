@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Infrastructure</title><link rel="stylesheet" href="style.css">
+<style>
+  .grid { display: grid; grid-template-columns: 1fr 3.2fr 1.15fr; gap: 20px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 16px; }
+  .run { display: grid; grid-template-columns: 1fr 50px 1fr; align-items: stretch; }
+  .data { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .inner { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .user { text-align: center; font: 600 16px "Grotesk"; }
+  .big { font: 700 26px "Grotesk"; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .label { font-size: 12px; color: var(--muted); text-align: center; }
+</style></head>
+<body>
+<div class="head">
+  <div><h1>Infrastructure Google Cloud, composant par composant</h1>
+  <p class="sub">Même module Terraform (<code>infra/modules/app</code>) pour les deux projets, <b>kitchn-dev-515310</b> et <b>kitchn-prod-515310</b>, région <b>europe-west9 (Paris)</b>. Les écarts entre dev et prod sont indiqués sur chaque ligne.</p></div>
+  <div class="legend"><span><i class="c ok">en place</i></span><span><i class="c part">partiel</i></span><span><i class="c no">absent</i></span><span><i class="c info">information</i></span></div>
+</div>
+
+<div class="grid">
+  <!-- Colonne gauche : utilisateurs et services externes -->
+  <div class="col">
+    <section class="zone z-ext">
+      <div class="zt"><h2>Utilisateurs</h2></div>
+      <div class="card user">Navigateur<br><span class="note">restaurateurs, techniciens, administration</span></div>
+      <div class="card"><div class="top"><h3>Session</h3><i class="c ok">en place</i></div>
+        <ul class="facts"><li><span>Cookies</span><b>HttpOnly, gérés par Next</b></li><li><span>Jeton dans le navigateur</span><b>aucun</b></li><li><span>Fond de carte</span><b>OpenFreeMap</b></li></ul></div>
+    </section>
+    <section class="zone z-ext">
+      <div class="zt"><h2>Services externes</h2></div>
+      <div class="card"><div class="top"><h3>API Adresse (IGN)</h3><i class="c ok">en place</i></div>
+        <ul class="facts"><li><span>Usage</span><b>suggestions, vérification</b></li><li><span>Clé</span><b>aucune</b></li><li><span>Panne</span><b>adresse acceptée sans position</b></li></ul></div>
+      <div class="card"><div class="top"><h3>SendGrid</h3><i class="c no">désactivé</i></div>
+        <ul class="facts"><li><span>Raison</span><b>pas de domaine d'expédition</b></li></ul></div>
+      <div class="card"><div class="top"><h3>Telegram</h3><i class="c part">dev seulement</i></div>
+        <ul class="facts"><li><span>Bot</span><b>issues, alertes, interrupteur</b></li></ul></div>
+      <div class="card"><div class="top"><h3>GitHub Actions</h3><i class="c ok">en place</i></div>
+        <ul class="facts"><li><span>Accès Google Cloud</span><b>Workload Identity, sans clé</b></li></ul></div>
+    </section>
+  </div>
+
+  <!-- Colonne centrale : projet -->
+  <section class="zone z-infra">
+    <div class="zt"><div class="icon" style="background:var(--infra)">GC</div><div><h2>Projet Google Cloud (un par environnement)</h2><div class="tag">Cloud Run, Cloud SQL, Memorystore, Cloud Storage, Secret Manager, Artifact Registry</div></div></div>
+
+    <div class="label">HTTPS public, adresses *.run.app &nbsp;·&nbsp; <i class="c no">pas de load balancer, pas de Cloud Armor, pas de domaine personnalisé</i></div>
+    <div class="run">
+      <div class="card"><div class="top"><div><div class="kind">Cloud Run · service public</div><h3>my-web-app</h3></div><i class="c ok">en place</i></div>
+        <ul class="facts">
+          <li><span>Rôle</span><b>Next.js 16, BFF</b></li>
+          <li><span>Instances</span><b>dev 0–3 · prod 1–3</b></li>
+          <li><span>Démarrage à froid</span><b><i class="c part">dev oui</i> <i class="c ok">prod non</i></b></li>
+          <li><span>Santé</span><b>/api/health</b></li>
+          <li><span>Compte</span><b>web runtime (dédié)</b></li>
+        </ul></div>
+      <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>API_URL<br>côté serveur</div>
+      <div class="card"><div class="top"><div><div class="kind">Cloud Run · service public</div><h3>my-api</h3></div><i class="c ok">en place</i></div>
+        <ul class="facts">
+          <li><span>Rôle</span><b>NestJS 12, règles métier</b></li>
+          <li><span>Instances</span><b>dev 0–3 · prod 1–3</b></li>
+          <li><span>Réseau sortant</span><b>Direct VPC, plages privées</b></li>
+          <li><span>Santé</span><b>/health, /dbup</b></li>
+          <li><span>Suppression protégée</span><b><i class="c ok">prod</i></b></li>
+        </ul></div>
+    </div>
+
+    <div class="inner">
+      <div class="card"><div class="top"><div><div class="kind">Cloud Run · service interne</div><h3>my-api-worker</h3></div><i class="c part">1 instance</i></div>
+        <ul class="facts"><li><span>Rôle</span><b>files BullMQ (mail, maintenance)</b></li><li><span>Instances</span><b>min 1 · max 1</b></li><li><span>Relève</span><b><i class="c no">aucune</i> relancé par Cloud Run</b></li><li><span>Entrée</span><b>interne seulement</b></li></ul></div>
+      <div class="card"><div class="top"><div><div class="kind">Cloud Run · Job</div><h3>my-api-migrate</h3></div><i class="c ok">en place</i></div>
+        <ul class="facts"><li><span>Rôle</span><b>Prisma Migrate, avant chaque déploiement</b></li><li><span>Utilisateur</span><b>app (propriétaire)</b></li><li><span>Échec</span><b>déploiement stoppé, alerte</b></li></ul></div>
+    </div>
+
+    <section class="zone z-vpc">
+      <div class="zt"><h2>Réseau privé app-vpc</h2><div class="tag">sous-réseau app-run-subnet /24 · accès privé aux services Google</div></div>
+      <div class="data">
+        <div class="card"><div class="top"><div><div class="kind">Cloud SQL · monapp-&lt;env&gt;-db</div><h3>PostgreSQL 16 + PostGIS</h3></div><i class="c part">fragile</i></div>
+          <ul class="facts">
+            <li><span>Édition, palier</span><b>Enterprise · db-f1-micro (partagé)</b></li>
+            <li><span>Topologie</span><b>1 instance, 1 zone</b></li>
+            <li><span>Haute disponibilité</span><b><i class="c no">non</i> prévue au lancement</b></li>
+            <li><span>Réplication maître / esclave</span><b><i class="c no">aucune réplique</i></b></li>
+            <li><span>Sauvegardes quotidiennes</span><b><i class="c ok">7 dev · 14 prod</i></b></li>
+            <li><span>Restauration à la minute (PITR)</span><b><i class="c no">dev</i> <i class="c ok">prod, 7 j</i></b></li>
+            <li><span>Sauvegarde finale si suppression</span><b><i class="c ok">prod, 30 j</i></b></li>
+            <li><span>Réseau</span><b>IP privée seule, TLS obligatoire</b></li>
+            <li><span>Accès de l'API</span><b>IAM, sans mot de passe, RLS</b></li>
+            <li><span>Pooler de connexions</span><b><i class="c no">aucun</i></b></li>
+          </ul></div>
+        <div class="card"><div class="top"><div><div class="kind">Memorystore · queues-&lt;env&gt;</div><h3>Redis 7.2</h3></div><i class="c part">fragile</i></div>
+          <ul class="facts">
+            <li><span>Palier</span><b>BASIC · 1 Go</b></li>
+            <li><span>Réplique, bascule</span><b><i class="c no">aucune</i> (STANDARD_HA)</b></li>
+            <li><span>Persistance (RDB / AOF)</span><b><i class="c no">non configurée</i></b></li>
+            <li><span>Effet d'un redémarrage</span><b>files BullMQ vidées</b></li>
+            <li><span>Éviction</span><b>noeviction (exigé par BullMQ)</b></li>
+            <li><span>Sécurité</span><b>AUTH + TLS, réseau privé</b></li>
+          </ul></div>
+      </div>
+    </section>
+
+    <div class="inner">
+      <div class="card"><div class="top"><div><div class="kind">Cloud Storage</div><h3>Bucket de fichiers</h3></div><i class="c ok">en place</i></div>
+        <ul class="facts"><li><span>Accès public</span><b>interdit (enforced)</b></li><li><span>Droits</span><b>IAM uniforme, URL signées</b></li><li><span>Corbeille</span><b>30 jours</b></li><li><span>Versions d'objet</span><b><i class="c no">non</i></b></li><li><span>Région</span><b>europe-west9, 1 région</b></li></ul></div>
+      <div class="card"><div class="top"><div><div class="kind">Secret Manager</div><h3>Secrets</h3></div><i class="c ok">en place</i></div>
+        <ul class="facts"><li><span>Base</span><b>db-password (utilisateur app)</b></li><li><span>Sessions</span><b>jwt-secret</b></li><li><span>2nd facteur</span><b>mfa-encryption-key</b></li><li><span>Redis</span><b>mot de passe AUTH</b></li><li><span>Géocodage</span><b>google-maps-api-key <i class="c part">à retirer</i></b></li></ul></div>
+    </div>
+  </section>
+
+  <!-- Colonne droite : socle et différences -->
+  <div class="col">
+    <section class="zone z-ext">
+      <div class="zt"><h2>Socle</h2></div>
+      <div class="card"><div class="top"><h3>Artifact Registry</h3><i class="c ok">en place</i></div><ul class="facts"><li><span>Images</span><b>API, front, bridge</b></li></ul></div>
+      <div class="card"><div class="top"><h3>État Terraform</h3><i class="c ok">en place</i></div><ul class="facts"><li><span>Buckets</span><b>kitchn-&lt;env&gt;-tfstate</b></li><li><span>Application</span><b>humain seulement</b></li></ul></div>
+      <div class="card"><h3>Comptes de service</h3>
+        <ul class="facts"><li><span>runtime</span><b>API, worker, Job</b></li><li><span>web runtime</span><b>front</b></li><li><span>deploy</span><b>GitHub (WIF)</b></li><li><span>telegram-bridge</span><b>dev : allume, éteint</b></li></ul></div>
+      <div class="card"><div class="top"><h3>telegram-bridge</h3><i class="c part">dev seulement</i></div><ul class="facts"><li><span>Cloud Run</span><b>0–1 instance</b></li><li><span>Rôle</span><b>/shutdown, /start_all, /etat, alertes</b></li></ul></div>
+    </section>
+    <section class="zone z-mon">
+      <div class="zt"><h2>Dev et prod</h2></div>
+      <div class="card">
+        <table>
+          <tr><th></th><th>dev</th><th>prod</th></tr>
+          <tr><td>Instances min</td><td>0</td><td>1</td></tr>
+          <tr><td>PITR</td><td><i class="c no">non</i></td><td><i class="c ok">7 j</i></td></tr>
+          <tr><td>Sauvegardes</td><td>7</td><td>14</td></tr>
+          <tr><td>Suppression protégée</td><td><i class="c no">non</i></td><td><i class="c ok">oui</i></td></tr>
+          <tr><td>Telegram</td><td><i class="c ok">oui</i></td><td><i class="c no">non</i></td></tr>
+          <tr><td>Interrupteur</td><td><i class="c ok">oui</i></td><td>—</td></tr>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="risk" style="margin-top:24px">
+  <h2>Ce qui casse si un composant tombe</h2>
+  <ol>
+    <li><b>Cloud SQL</b> : tout le site (lecture et écriture), aucune bascule possible. Retour : redémarrage, ou restauration de sauvegarde.</li>
+    <li><b>Redis</b> : plus d'e-mails ni de tâches planifiées ; au redémarrage, les tâches en attente sont perdues.</li>
+    <li><b>my-api-worker</b> : tâches en attente jusqu'à la relance automatique par Cloud Run.</li>
+    <li><b>my-api</b> : le front s'affiche mais n'a plus de données ; le mode hors ligne garde le cache et la file de mutations.</li>
+    <li><b>Zone europe-west9-x</b> : base et Redis arrêtés (une zone chacun) ; Cloud Run continue dans les autres zones.</li>
+    <li><b>Région europe-west9</b> : arrêt complet, pas de reprise dans une autre région.</li>
+  </ol>
+</div>
+<div class="foot"><span>Carte 2 / 5 · docs/architecture/cartes</span><span>Sources : infra/modules/app (main, network, notifications, storage, geocoding), infra/envs</span></div>
+</body></html>

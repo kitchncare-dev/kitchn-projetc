@@ -1,0 +1,64 @@
+/* Cartes de l'infrastructure : feuille commune. Rendu en PNG par render.cjs (Playwright). */
+@font-face { font-family: "Plex"; src: url("../../../../apps/web/app/fonts/ibm-plex-sans-latin.woff2") format("woff2"); font-weight: 100 700; }
+@font-face { font-family: "Grotesk"; src: url("../../../../apps/web/app/fonts/space-grotesk-latin.woff2") format("woff2"); font-weight: 300 700; }
+
+:root {
+  --paper: #f6f4ef; --card: #ffffff; --ink: #1c1a17; --muted: #6b645a; --line: #e2ddd4;
+  --ok: #1f7a4d; --ok-bg: #e3f3ea; --part: #9a5b00; --part-bg: #fdf0d9; --no: #b42318; --no-bg: #fde7e4;
+  --plan: #5b4bb7; --plan-bg: #ece9fb; --info: #2b5c9e; --info-bg: #e5eef9;
+  --dev: #2b5c9e; --ci: #6d4fc2; --deploy: #b4532a; --infra: #1f7a4d; --mon: #9a5b00; --alert: #b42318; --sre: #5b4bb7;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.4 "Plex", system-ui, sans-serif; width: 1800px; padding: 48px; }
+h1 { font: 700 40px/1.1 "Grotesk", sans-serif; letter-spacing: -0.02em; }
+h2 { font: 600 20px/1.2 "Grotesk", sans-serif; }
+h3 { font: 600 16px/1.25 "Grotesk", sans-serif; }
+.sub { color: var(--muted); font-size: 17px; margin-top: 8px; max-width: 1200px; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; margin-bottom: 32px; }
+.date { color: var(--muted); font-size: 14px; text-align: right; }
+
+/* Légende */
+.legend { display: flex; gap: 16px; flex-wrap: wrap; justify-content: flex-end; margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+
+/* Pastilles d'état */
+.c { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.c::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ok { color: var(--ok); background: var(--ok-bg); }
+.part { color: var(--part); background: var(--part-bg); }
+.no { color: var(--no); background: var(--no-bg); }
+.plan { color: var(--plan); background: var(--plan-bg); }
+.info { color: var(--info); background: var(--info-bg); }
+
+/* Cartes et faits */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.card.dashed { border: 2px dashed var(--plan); background: #fbfaff; }
+.card .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.card .kind { font-size: 12px; color: var(--muted); }
+.facts { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.facts li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 6px; }
+.facts li:first-child { border-top: 0; padding-top: 0; }
+.facts li > span:first-child { color: var(--muted); }
+.facts li b { font-weight: 600; text-align: right; }
+.icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font: 700 15px "Grotesk"; color: #fff; flex: none; }
+
+/* Zones */
+.zone { border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.zone > .zt { display: flex; align-items: center; gap: 10px; }
+.zone > .zt h2 { font-size: 18px; }
+.zone > .zt .tag { font-size: 12px; color: var(--muted); }
+.z-dev { background: #e9f0fa; } .z-ci { background: #efebfa; } .z-deploy { background: #f8ebe4; }
+.z-infra { background: #e6f2eb; } .z-mon { background: #fbf1e0; } .z-alert { background: #fbe9e7; } .z-sre { background: #eeebfb; }
+.z-vpc { background: #d7ebdf; border: 2px solid #a9d3ba; }
+.z-ext { background: #efede8; }
+
+/* Flèches */
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--muted); font: 600 12px "Plex"; flex-direction: column; gap: 4px; }
+.arrow svg { width: 44px; height: 24px; }
+.down svg { transform: rotate(90deg); }
+
+.risk { background: var(--no-bg); border: 1px solid #f5c2bb; border-radius: 14px; padding: 16px 18px; }
+.risk h2 { color: var(--no); margin-bottom: 10px; }
+.risk ol { padding-left: 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 32px; font-size: 14px; }
+.note { font-size: 13px; color: var(--muted); }
+.foot { margin-top: 28px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }

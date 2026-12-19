@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Supervision et alertes</title><link rel="stylesheet" href="style.css">
+<style>
+  .flow { display: grid; grid-template-columns: 1.1fr 50px 0.9fr 50px 1.5fr 50px 1fr; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; border-top: 0; }
+  .sev { font-size: 11px; }
+  .arrow { padding-top: 120px; }
+</style></head>
+<body>
+<div class="head">
+  <div><h1>Supervision et alertes</h1>
+  <p class="sub">Cloud Monitoring et Cloud Logging, module <code>infra/modules/observability</code> (ADR 0016). Métriques natives seulement : aucune métrique métier n'est encore collectée.</p></div>
+  <div class="legend"><span><i class="c ok">en place</i></span><span><i class="c part">partiel</i></span><span><i class="c no">absent</i></span><span><i class="c plan">proposé</i></span></div>
+</div>
+
+<div class="flow">
+  <section class="zone z-infra col">
+    <div class="zt"><div class="icon" style="background:var(--infra)">1</div><h2>Sources</h2></div>
+    <div class="card"><div class="top"><h3>Métriques natives</h3><i class="c ok">automatique</i></div>
+      <ul class="facts"><li><span>Cloud Run</span><b>requêtes, 5xx, latence, instances</b></li><li><span>Cloud SQL</span><b>CPU, mémoire, disque, état</b></li><li><span>Redis</span><b>mémoire utilisée</b></li><li><span>Job</span><b>exécutions en échec</b></li></ul></div>
+    <div class="card"><div class="top"><h3>Tests de disponibilité</h3><i class="c ok">en place</i></div>
+      <ul class="facts"><li><span>Routes</span><b>/dbup (API + base), /api/health</b></li><li><span>Depuis</span><b>Europe, Virginie, Oregon</b></li><li><span>dev</span><b>toutes les 5 min</b></li><li><span>prod</span><b>toutes les 15 min <i class="c part">lent</i></b></li><li><span>/health seul</span><b><i class="c no">désactivé</i> (coût)</b></li></ul></div>
+    <div class="card"><div class="top"><h3>Journaux</h3><i class="c part">texte brut</i></div>
+      <ul class="facts"><li><span>Métrique</span><b>app_error_logs par service</b></li><li><span>Format</span><b>texte NestJS, pas JSON</b></li><li><span>Gravité</span><b>déduite de stderr</b></li></ul></div>
+    <div class="card"><div class="top"><h3>Métriques métier</h3><i class="c no">absent</i></div>
+      <ul class="facts"><li><span>File BullMQ</span><b>taille, âge</b></li><li><span>Délais</span><b>diffusion, devis</b></li></ul></div>
+  </section>
+  <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <section class="zone z-mon col">
+    <div class="zt"><div class="icon" style="background:var(--mon)">2</div><h2>Tableau de bord</h2></div>
+    <div class="card"><div class="top"><h3>Une page par env</h3><i class="c ok">en place</i></div>
+      <ul class="facts"><li><span>1</span><b>disponibilité</b></li><li><span>2</span><b>API et front</b></li><li><span>3</span><b>worker</b></li><li><span>4</span><b>base</b></li><li><span>5</span><b>Redis</b></li><li><span>6</span><b>journaux d'erreur</b></li></ul></div>
+    <div class="card"><div class="top"><h3>Console admin (A04)</h3><i class="c info">métier</i></div>
+      <ul class="facts"><li><span>Indicateurs</span><b>demandes, délais, montants</b></li></ul></div>
+  </section>
+  <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <section class="zone z-alert col">
+    <div class="zt"><div class="icon" style="background:var(--alert)">3</div><h2>Politiques d'alerte</h2><span class="tag">chacune avec sa consigne Markdown</span></div>
+    <div class="card">
+      <table>
+        <tr><th>Alerte</th><th>Condition</th><th>Gravité</th></tr>
+        <tr><td>Base injoignable</td><td>/dbup en échec (&gt; 1 région)</td><td><i class="c no sev">critique</i></td></tr>
+        <tr><td>Front injoignable</td><td>/api/health en échec (&gt; 1 région)</td><td><i class="c no sev">critique</i></td></tr>
+        <tr><td>Erreurs serveur API</td><td>5xx &gt; 5 % sur 5 min</td><td><i class="c part sev">haute</i></td></tr>
+        <tr><td>Lenteur API</td><td>p95 &gt; 2 s pendant 10 min</td><td><i class="c info sev">moyenne</i></td></tr>
+        <tr><td>Worker arrêté</td><td>0 instance pendant 10 min</td><td><i class="c part sev">haute</i></td></tr>
+        <tr><td>Migration échouée</td><td>Job my-api-migrate en échec</td><td><i class="c part sev">haute</i></td></tr>
+        <tr><td>Base : CPU</td><td>&gt; 80 % pendant 15 min</td><td><i class="c part sev">haute</i></td></tr>
+        <tr><td>Base : mémoire</td><td>&gt; 90 % pendant 15 min</td><td><i class="c part sev">haute</i></td></tr>
+        <tr><td>Base : disque</td><td>&gt; 80 %</td><td><i class="c part sev">haute</i></td></tr>
+        <tr><td>Redis : mémoire</td><td>&gt; 80 % pendant 15 min</td><td><i class="c info sev">moyenne</i></td></tr>
+        <tr><td>Pic d'erreurs</td><td>&gt; 20 lignes ERROR en 5 min</td><td><i class="c info sev">moyenne</i></td></tr>
+      </table>
+    </div>
+    <div class="card"><div class="top"><h3>Pas encore surveillé</h3><i class="c no">absent</i></div>
+      <ul class="facts"><li><span>Connexions Cloud SQL</span><b>pas d'alerte</b></li><li><span>Échecs d'envoi d'e-mail, file bloquée</span><b>pas de métrique</b></li><li><span>Expiration de certificats, quotas</span><b>pas d'alerte</b></li></ul></div>
+  </section>
+  <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <section class="zone z-sre col">
+    <div class="zt"><div class="icon" style="background:var(--sre)">4</div><h2>Canaux et réaction</h2></div>
+    <div class="card"><div class="top"><h3>E-mail</h3><i class="c ok">dev + prod</i></div><ul class="facts"><li><span>Adresse</span><b>compte du projet</b></li></ul></div>
+    <div class="card"><div class="top"><h3>Telegram</h3><i class="c part">dev seulement</i></div><ul class="facts"><li><span>Par</span><b>pont, route /alert (Basic)</b></li><li><span>Prod</span><b>pont à décider</b></li></ul></div>
+    <div class="card dashed"><div class="top"><h3>Pub/Sub sre-alerts</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Vers</span><b>agent SRE (carte 5)</b></li><li><span>En plus</span><b>des canaux humains</b></li></ul></div>
+    <div class="card"><div class="top"><h3>Réaction</h3><i class="c part">humain</i></div>
+      <ul class="facts"><li><span>Lecture</span><b>e-mail ou Telegram</b></li><li><span>Correction</span><b>console, Terraform, redéploiement</b></li><li><span>Dev seulement</span><b>/start_all, /shutdown</b></li></ul></div>
+  </section>
+</div>
+
+<div class="risk" style="margin-top:24px">
+  <h2>Angles morts</h2>
+  <ol>
+    <li>Prod : une panne peut rester invisible jusqu'à 15 minutes, puis n'est signalée que par e-mail.</li>
+    <li>Aucune alerte si le pont Telegram ou la messagerie tombent : personne ne surveille les canaux.</li>
+    <li>Une file BullMQ bloquée (Redis plein, worker figé mais « vivant ») ne déclenche rien.</li>
+    <li>Les journaux texte empêchent de filtrer par requête ou par gravité réelle.</li>
+  </ol>
+</div>
+<div class="foot"><span>Carte 4 / 5 · docs/architecture/cartes</span><span>Sources : infra/modules/observability (alerts, uptime, log-metrics, dashboard), infra/envs, ADR 0016</span></div>
+</body></html>

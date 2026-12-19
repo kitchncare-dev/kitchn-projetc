@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Développement et déploiement</title><link rel="stylesheet" href="style.css">
+<style>
+  .lane { display: grid; grid-template-columns: 190px 1fr; gap: 16px; margin-bottom: 16px; }
+  .who { border-radius: 14px; padding: 16px; color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .who h2 { color: #fff; } .who p { font-size: 13px; opacity: .9; }
+  .steps { display: flex; align-items: stretch; gap: 0; }
+  .steps > .card { flex: 1; min-width: 0; }
+  .steps > .arrow { width: 50px; flex: none; }
+  .n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font: 700 12px "Grotesk"; color: #fff; margin-right: 6px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .fail { border-color: #f5c2bb; background: #fff8f7; }
+</style></head>
+<body>
+<div class="head">
+  <div><h1>Du ticket à la production</h1>
+  <p class="sub">Qui fait quoi, dans quel ordre, et ce qui se passe en cas d'échec. Les agents IA écrivent et relisent ; la fusion, l'infrastructure et le passage en production restent humains.</p></div>
+  <div class="legend"><span><i class="c ok">automatique</i></span><span><i class="c part">humain</i></span><span><i class="c no">échec</i></span></div>
+</div>
+
+<div class="lane">
+  <div class="who" style="background:var(--dev)"><h2>1. Demande</h2><p>propriétaire</p></div>
+  <div class="steps">
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--dev)">a</span>Issue</h3><i class="c part">humain</i></div><ul class="facts"><li><span>Par</span><b>formulaire GitHub ou /issue Telegram</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--dev)">b</span>Label ai-dev</h3><i class="c part">humain</i></div><ul class="facts"><li><span>Lance</span><b>workflow agent-dev</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--dev)">c</span>Question ouverte ?</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Règle à valider</span><b>l'agent s'arrête et demande</b></li><li><span>Réponse</span><b>/r 42 … sur Telegram</b></li></ul></div>
+  </div>
+</div>
+
+<div class="lane">
+  <div class="who" style="background:var(--ci)"><h2>2. Agents IA</h2><p>GitHub Actions, agent-dev</p></div>
+  <div class="steps">
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--ci)">a</span>orchestrator</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Produit</span><b>plan découpé</b></li><li><span>Lit</span><b>CLAUDE.md, docs/</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--ci)">b</span>developer</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Code + tests</span><b>lint, test, build verts</b></li><li><span>Branche</span><b>ai/&lt;n°&gt;-&lt;sujet&gt;</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>2 allers-<br>retours max</div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--ci)">c</span>reviewer (Opus)</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Verdict</span><b>APPROVE ou CHANGES</b></li><li><span>Gitleaks</span><b>tout l'historique</b></li><li><span>Après APPROVE</span><b>met à jour docs/</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--ci)">d</span>PR vers dev</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Relecture publiée</span><b>dans la PR</b></li><li><span>Sur demande</span><b>label ai-review</b></li></ul></div>
+  </div>
+</div>
+
+<div class="lane">
+  <div class="who" style="background:#4a3a96"><h2>3. CI</h2><p>workflow ci, sur PR et sur dev</p></div>
+  <div class="split">
+    <div class="steps">
+      <div class="card"><div class="top"><h3>ci-changes</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Détecte</span><b>API, front, ou les deux</b></li></ul></div>
+      <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card"><div class="top"><h3>ci-api</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Unitaires</span><b>Vitest</b></li><li><span>e2e</span><b>Supertest, PostGIS, rôle RLS</b></li><li><span>Image</span><b>construite, démarrée, /health</b></li></ul></div>
+      <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card"><div class="top"><h3>ci-web</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Lint, build</span><b>Next.js</b></li><li><span>Image</span><b>/api/health</b></li></ul></div>
+    </div>
+    <div class="steps">
+      <div class="card fail"><div class="top"><h3>1er échec</h3><i class="c no">rouge</i></div><ul class="facts"><li><span>agent-autofix</span><b>1 correction + relecture</b></li></ul></div>
+      <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card fail"><div class="top"><h3>2e échec</h3><i class="c no">rouge</i></div><ul class="facts"><li><span>Label</span><b>ai-needs-human</b></li><li><span>Alerte</span><b>commentaire + Telegram</b></li><li><span>Relance</span><b>label ai-fix (humain)</b></li></ul></div>
+    </div>
+  </div>
+</div>
+
+<div class="lane">
+  <div class="who" style="background:#8a6a00"><h2>4. Fusion</h2><p>humain uniquement</p></div>
+  <div class="steps">
+    <div class="card"><div class="top"><h3>PR → dev</h3><i class="c part">humain</i></div><ul class="facts"><li><span>Migration</span><b>section « Migration » relue</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>validé<br>en dev</div>
+    <div class="card"><div class="top"><h3>PR dev → main</h3><i class="c part">humain</i></div><ul class="facts"><li><span>guard-main</span><b>refuse toute autre source</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3>Terraform</h3><i class="c part">humain</i></div><ul class="facts"><li><span>infra/envs/&lt;env&gt;</span><b>plan puis apply, à la main</b></li><li><span>Jamais</span><b>par un agent</b></li></ul></div>
+  </div>
+</div>
+
+<div class="lane">
+  <div class="who" style="background:var(--deploy)"><h2>5. Déploiement</h2><p>deploy.yml · dev ← push dev · prod ← push main</p></div>
+  <div class="steps">
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--deploy)">1</span>Accès</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Google Cloud</span><b>WIF, sans clé</b></li><li><span>Env allumé ?</span><b>sinon arrêt</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--deploy)">2</span>Images</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Vers</span><b>Artifact Registry</b></li><li><span>Note</span><b>révisions en service</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--deploy)">3</span>Migration</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Job</span><b>my-api-migrate</b></li><li><span>Règle</span><b>ajouter avant de supprimer</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--deploy)">4</span>Services</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Ordre</span><b>API, worker, front</b></li><li><span>Vérification</span><b>après API et front</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card fail"><div class="top"><h3><span class="n" style="background:var(--no)">!</span>Échec</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Retour arrière</span><b>révisions notées en 2</b></li><li><span>Migration</span><b>non défaite</b></li></ul></div>
+    <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="card"><div class="top"><h3><span class="n" style="background:var(--deploy)">5</span>Telegram</h3><i class="c ok">auto</i></div><ul class="facts"><li><span>Résumé</span><b>succès ou retour arrière</b></li></ul></div>
+  </div>
+</div>
+
+<div class="split" style="margin-top:8px">
+  <div class="card"><div class="top"><h3>Autres workflows</h3></div>
+    <ul class="facts"><li><span>security-scan</span><b>Gitleaks, lundi 06:17 UTC</b></li><li><span>deploy-bridge</span><b>pont Telegram, sur dev, avec retour arrière</b></li><li><span>agent-publish</span><b>publier un travail sauvegardé</b></li><li><span>test-gcp-auth</span><b>vérifier l'accès sans clé</b></li></ul></div>
+  <div class="risk"><h2>Limites</h2><ol style="grid-template-columns:1fr">
+    <li>Pas d'environnement de préproduction : dev sert de test avant main.</li>
+    <li>Une migration appliquée n'est pas défaite par le retour arrière (d'où « ajouter avant de supprimer »).</li>
+    <li>L'infrastructure n'est pas déployée par la CI : écart possible entre le code Terraform et la réalité.</li>
+  </ol></div>
+</div>
+<div class="foot"><span>Carte 3 / 5 · docs/architecture/cartes</span><span>Sources : .github/workflows (agent-*, ci, deploy, guard-main, security-scan), CLAUDE.md</span></div>
+</body></html>
