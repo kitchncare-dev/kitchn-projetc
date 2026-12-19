@@ -37,6 +37,8 @@ resource "google_project_service" "apis" {
     "monitoring.googleapis.com",
     "logging.googleapis.com",
     "aiplatform.googleapis.com",
+    # Lot 3 : lecture de l'état des instances Cloud SQL surveillées (appel facturé au projet de l'agent)
+    "sqladmin.googleapis.com",
     "artifactregistry.googleapis.com",
     "cloudscheduler.googleapis.com",
     "iam.googleapis.com",

@@ -24,6 +24,11 @@ describe('privacy', () => {
       revision: 'my-api-00042-abc',
       counts: [{ end: '2026-12-19T10:00:00Z', count: 1240 }],
       route: '/v1/requests/:id',
+      url: 'https://my-web-app-300788231817.europe-west9.run.app',
+      project_number: '300788231817',
+      created: '2026-12-19T09:55:31.123456Z',
+      memory: 'Memory limit of 512 MiB exceeded with 530 MiB used.',
+      ready: 'Deploying revision succeeded in 12.34s.',
       text: 'Default STARTUP TCP probe failed 1 time consecutively for container "my-api-1" on port 8080.',
     });
     expect(findPersonalData(normal)).toBeNull();

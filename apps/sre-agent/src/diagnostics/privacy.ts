@@ -1,5 +1,5 @@
 // Règle du propriétaire (ADR 0019) : rien sur les utilisateurs n'est envoyé au modèle. Le contexte est
-// CONSTRUIT champ par champ à partir de valeurs choisies (voir context.ts) ; ce module fournit les deux outils
+// CONSTRUIT champ par champ à partir de valeurs choisies (voir diagnoser.ts et collectors.ts) ; ce module fournit les deux outils
 // de cette construction et le contrôle final.
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
