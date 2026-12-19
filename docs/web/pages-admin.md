@@ -37,16 +37,19 @@ Liens vers les rubriques permises, et compteurs utiles (dossiers techniciens à 
 ### A04 `/admin/indicateurs` : indicateurs de la plateforme (F29)
 - **Statut** : faite le 2026-12-18 (`app/admin/(console)/indicateurs/page.tsx`), avec `admin:analytics.read`. Premier lien des rubriques de l'accueil.
 - **Mois** : dans l'adresse (`?mois=AAAA-MM`). Flèches « Mois précédent » et « Mois suivant », sans aller au-delà du mois en cours ; un mois futur ou mal formé ramène au mois en cours.
-- **Sections** (lignes à filets dans des blocs ; valeur à droite, puis l'écart avec le mois précédent, ou sa valeur pour les délais, taux et notes) :
-  - **En ce moment** : techniciens en ligne sur les vérifiés, demandes en recherche, dossiers à instruire (lien « Instruire les dossiers ») ;
-  - **Demandes** : envoyées, urgentes, par statut actuel ;
-  - **Délais** médians : acceptation, arrivée, clôture ;
-  - **Montants engagés** : total, déplacements, commission, réparations TTC, devis moyen ;
-  - **Qualité et réseau** : taux d'acceptation des devis, notes, techniciens actifs, dossiers envoyés, nouveaux clients.
+- **Présentation** (tableau de bord, refait le 2026-12-19) : titre et sélecteur de mois sur une ligne, puis :
+  - **En ce moment**, indépendant du mois : trois tuiles chiffrées. Techniciens en ligne sur les vérifiés, avec une jauge (seul objet cuivre de la page) ; demandes en recherche ; dossiers à instruire, avec le lien « Instruire les dossiers » ;
+  - **le mois choisi**, comparé au précédent : quatre tuiles (demandes envoyées, montants engagés, délai d'acceptation, taux de devis acceptés). Chacune porte une pastille neutre d'évolution (flèche ; « +3 », « +4 % », « en hausse », « stable ») et la valeur du mois précédent (« nov. : 5 min »). Les pastilles ne sont ni vertes ni rouges : une hausse n'est pas toujours bonne ;
+  - quatre blocs, en deux colonnes sur ordinateur :
+    - **Demandes** par statut actuel : une barre par statut, nombre et part du total, puis les urgentes ;
+    - **Montants engagés** : barres appariées « ce mois » (encre) et « mois précédent » (gris), avec une légende, pour les déplacements et les réparations TTC ; commission et devis moyen en dessous ;
+    - **Délais** médians : mêmes barres appariées, chaque délai sur sa propre échelle (des minutes face à des jours) ;
+    - **Qualité et réseau** : jauges du taux d'acceptation (sur 100 %) et des notes (sur 5), avec un trait gris au niveau du mois précédent ; techniciens actifs, dossiers envoyés et nouveaux clients avec leur pastille d'évolution.
+- **Accessibilité** : les barres et jauges sont décoratives (`aria-hidden`) ; chaque valeur et celle du mois précédent sont écrites en texte, dans des listes de définitions.
 - **Définitions** : `../fonctionnalites/F29-analytics-pilotage.md`.
 - **États** :
   - squelette au chargement ;
-  - « Aucune activité en <mois> » quand le mois est vide ;
+  - « Aucune activité ce mois-ci » quand le mois est vide (encart gris au-dessus des tuiles) ;
   - message d'erreur avec « Réessayer » ;
   - pas d'action d'écriture.
 
