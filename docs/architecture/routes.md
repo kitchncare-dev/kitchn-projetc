@@ -92,6 +92,7 @@ Règles de mise à jour :
 | F06 | POST | `/v1/admin/users/{id}/suspend` | Suspendre un compte, révoque ses sessions (motif obligatoire, audité) | admin:user.suspend | OK | Yes |
 | F06 | POST | `/v1/admin/users/{id}/reactivate` | Réactiver un compte (motif, audité) | admin:user.suspend | OK | Yes |
 | F06 | POST | `/v1/contact-messages` | Page « Nous contacter » : déposer un message sans compte (204 ; limité comme la connexion) | public | OK | Yes |
+| F29 | GET | `/v1/admin/kpis` | Indicateurs du mois (`month` AAAA-MM, heure de Paris ; mois en cours par défaut) : demandes, délais médians, montants engagés, qualité, mois précédent et état actuel | admin:analytics.read | OK | Yes |
 | F06 | GET | `/v1/admin/contact-messages` | Messages de contact (`status` OPEN ou HANDLED, paginés, `open_count`) | admin:contact.read | OK | Yes |
 | F06 | POST | `/v1/admin/contact-messages/{id}/handle` | Marquer un message traité (idempotent) | admin:contact.manage | OK | Yes |
 | F06 | POST | `/v1/admin/contact-messages/{id}/reopen` | Remettre un message à traiter | admin:contact.manage | OK | Yes |

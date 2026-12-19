@@ -15,6 +15,7 @@ import { Panel } from "@/components/ui/panel";
 export const metadata: Metadata = { title: "Administration" };
 
 const SECTIONS: { label: string; permission: string; href?: string }[] = [
+  { label: "Indicateurs", permission: "admin:analytics.read", href: "/admin/indicateurs" },
   { label: "Utilisateurs", permission: "admin:user.read", href: "/admin/utilisateurs" },
   { label: "Organisations", permission: "admin:organization.read", href: "/admin/organisations" },
   { label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },

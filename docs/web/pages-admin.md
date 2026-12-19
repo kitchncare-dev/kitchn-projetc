@@ -31,8 +31,24 @@ Pages **faites** : A01, A02, A03, l'accès à l'espace, les rubriques Utilisateu
 | Utiliser la phrase de secours | toujours | `POST /v1/auth/mfa/recover` | nouvelle activation du second facteur |
 
 ### A03 `/admin` : accueil
-Liens vers les rubriques permises, et compteurs utiles (dossiers techniciens à instruire). Pas d'indicateurs d'activité avant F29.
+Liens vers les rubriques permises, et compteurs utiles (dossiers techniciens à instruire). Les indicateurs d'activité sont dans la rubrique « Indicateurs » (A04).
 - **Statut** : faite (`app/admin/(console)/page.tsx`). Nombre de dossiers `SUBMITTED` (`GET /v1/admin/technician-profiles?status=SUBMITTED&limit=1`, avec `admin:technician.read`) ; rubriques permises, marquées « Bientôt » tant que leur page n'est pas faite.
+
+### A04 `/admin/indicateurs` : indicateurs de la plateforme (F29)
+- **Statut** : faite le 2026-12-18 (`app/admin/(console)/indicateurs/page.tsx`), avec `admin:analytics.read`. Premier lien des rubriques de l'accueil.
+- **Mois** : dans l'adresse (`?mois=AAAA-MM`). Flèches « Mois précédent » et « Mois suivant », sans aller au-delà du mois en cours ; un mois futur ou mal formé ramène au mois en cours.
+- **Sections** (lignes à filets dans des blocs ; valeur à droite, puis l'écart avec le mois précédent, ou sa valeur pour les délais, taux et notes) :
+  - **En ce moment** : techniciens en ligne sur les vérifiés, demandes en recherche, dossiers à instruire (lien « Instruire les dossiers ») ;
+  - **Demandes** : envoyées, urgentes, par statut actuel ;
+  - **Délais** médians : acceptation, arrivée, clôture ;
+  - **Montants engagés** : total, déplacements, commission, réparations TTC, devis moyen ;
+  - **Qualité et réseau** : taux d'acceptation des devis, notes, techniciens actifs, dossiers envoyés, nouveaux clients.
+- **Définitions** : `../fonctionnalites/F29-analytics-pilotage.md`.
+- **États** :
+  - squelette au chargement ;
+  - « Aucune activité en <mois> » quand le mois est vide ;
+  - message d'erreur avec « Réessayer » ;
+  - pas d'action d'écriture.
 
 ## Comptes et organisations
 
