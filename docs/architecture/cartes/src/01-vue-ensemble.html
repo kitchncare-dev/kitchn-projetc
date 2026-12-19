@@ -92,11 +92,11 @@
   </section>
   <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="var(--plan)" stroke-dasharray="4 4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Pub/Sub</div>
   <section class="zone z-sre">
-    <div class="zt"><div class="icon" style="background:var(--sre)">7</div><div><h2>Agent SRE</h2><div class="tag">ADR 0018 à 0022, rien n'est créé</div></div></div>
+    <div class="zt"><div class="icon" style="background:var(--sre)">7</div><div><h2>Agent SRE</h2><div class="tag">ADR 0018 à 0023, rien n'est créé</div></div></div>
     <div class="card dashed"><div class="top"><h3>Projet AIOps par env</h3><i class="c plan">proposé</i></div>
-      <ul class="facts"><li><span>Dev</span><b>tests, puis inactif</b></li><li><span>Prod</span><b>L1 → L2 → L3</b></li></ul></div>
+      <ul class="facts"><li><span>Dev</span><b>tests, puis inactif</b></li><li><span>Staging</span><b>temporaire, à la demande</b></li><li><span>Prod</span><b>L1 → L2 → L3</b></li></ul></div>
     <div class="card dashed"><h3>Chaîne</h3>
-      <ul class="facts"><li><span>1</span><b>Pub/Sub sre-alerts</b></li><li><span>2</span><b>agent Cloud Run (lecture)</b></li><li><span>3</span><b>Claude via Vertex AI</b></li><li><span>4</span><b>moteur de règles</b></li><li><span>5</span><b>Cloud Workflows</b></li><li><span>6</span><b>vérification, Firestore</b></li></ul></div>
+      <ul class="facts"><li><span>1</span><b>Pub/Sub sre-alerts</b></li><li><span>2</span><b>agent Cloud Run (lecture)</b></li><li><span>3</span><b>Vertex AI : Gemini, puis Claude</b></li><li><span>4</span><b>moteur de règles</b></li><li><span>5</span><b>Cloud Workflows</b></li><li><span>6</span><b>vérification, Firestore</b></li></ul></div>
     <div class="card dashed"><div class="top"><h3>Interrupteur 3 niveaux</h3><i class="c plan">proposé</i></div></div>
   </section>
 </div>
@@ -105,7 +105,7 @@
   <h2>Points de fragilité relevés</h2>
   <ol>
     <li>Base unique, une zone, sans haute disponibilité ni réplique : une panne de zone arrête tout.</li>
-    <li>Redis BASIC sans persistance ni réplique : un redémarrage ou une maintenance vide les files BullMQ.</li>
+    <li>Redis BASIC sans persistance ni réplique : un redémarrage ou une maintenance vide les files BullMQ ; les e-mails en attente sont perdus et les balayages s'arrêtent jusqu'au redémarrage du worker (correction proposée : ADR 0024).</li>
     <li>Worker à une instance : pas de relève en cas de plantage (Cloud Run le relance).</li>
     <li>Prod : alertes par e-mail seulement, tests de disponibilité toutes les 15 minutes.</li>
     <li>Pas de load balancer ni de protection (Cloud Armor) devant les services publics.</li>

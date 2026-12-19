@@ -141,7 +141,7 @@
   <h2>Ce qui casse si un composant tombe</h2>
   <ol>
     <li><b>Cloud SQL</b> : tout le site (lecture et écriture), aucune bascule possible. Retour : redémarrage, ou restauration de sauvegarde.</li>
-    <li><b>Redis</b> : plus d'e-mails ni de tâches planifiées ; au redémarrage, les tâches en attente sont perdues.</li>
+    <li><b>Redis</b> : plus d'e-mails ni de tâches planifiées ; au redémarrage, les e-mails en attente sont perdus et les planifications ne reviennent qu'au redémarrage du worker. L'état métier (délais, vagues) reste en base. Correction proposée : ADR 0024.</li>
     <li><b>my-api-worker</b> : tâches en attente jusqu'à la relance automatique par Cloud Run.</li>
     <li><b>my-api</b> : le front s'affiche mais n'a plus de données ; le mode hors ligne garde le cache et la file de mutations.</li>
     <li><b>Zone europe-west9-x</b> : base et Redis arrêtés (une zone chacun) ; Cloud Run continue dans les autres zones.</li>
