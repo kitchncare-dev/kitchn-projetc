@@ -16,6 +16,7 @@ export interface IncidentRecord {
   summary: string | null;
   resourceType: string | null;
   resourceLabels: Record<string, string>;
+  documentation: string | null;
   openedAt: Date;
   resolvedAt: Date | null;
   lastEventAt: Date;
@@ -23,8 +24,19 @@ export interface IncidentRecord {
   reopenCount: number;
   /** Décision de l'agent. Lots 1 et 2 : toujours « observation », aucune action. */
   decision: 'observation_only';
+  /** Diagnostic par le modèle (lot 3) : état du dernier diagnostic demandé pour cet incident. */
+  diagnosisStatus: DiagnosisStatus | null;
+  diagnosisId: string | null;
   updatedAt: Date;
 }
+
+export type DiagnosisStatus =
+  | 'done'
+  | 'invalid_output'
+  | 'unavailable'
+  | 'skipped_disabled'
+  | 'skipped_pii'
+  | 'skipped_budget';
 
 /** Identifiant stable : le même incident Monitoring donne toujours le même document, quel que soit l'ordre des messages. */
 export function incidentId(project: string | null, sourceIncidentId: string): string {
@@ -58,12 +70,15 @@ export function applyAlert(
         summary: alert.summary,
         resourceType: alert.resourceType,
         resourceLabels: alert.resourceLabels,
+        documentation: alert.documentation,
         openedAt: alert.occurredAt,
         resolvedAt: alert.state === 'RESOLVED' ? alert.occurredAt : null,
         lastEventAt: alert.occurredAt,
         eventCount: 1,
         reopenCount: 0,
         decision: 'observation_only',
+        diagnosisStatus: null,
+        diagnosisId: null,
         updatedAt: now,
       },
     };

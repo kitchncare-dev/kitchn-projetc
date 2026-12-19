@@ -1,9 +1,11 @@
+import type { Diagnoser } from '../diagnostics/diagnoser.js';
 import type { IncidentRepository } from '../incidents/repository.js';
 import type { Logger } from '../observability/logger.js';
 import { parsePushMessage } from './event-parser.js';
 
-// Traitement d'un message de sre-alerts (lot 2) : lire, enregistrer, journaliser. Aucun appel au modèle,
-// aucune action : la décision est « observation seulement » (niveau L1, ADR 0022).
+// Traitement d'un message de sre-alerts : lire, enregistrer, journaliser (lot 2), puis, à l'ouverture ou à la
+// réouverture d'un incident, demander un diagnostic au modèle (lot 3). Aucune action : la décision est
+// « observation seulement » (niveau L1, ADR 0022).
 //
 // Réponse attendue par Pub/Sub :
 //   'ack'   : message traité, ou illisible (inutile de le rejouer) ;
@@ -15,6 +17,8 @@ export interface AlertHandlerDeps {
   repository: IncidentRepository;
   logger: Logger;
   monitoredProjects: readonly string[];
+  /** Absent : pas de diagnostic (lot 2 seul). */
+  diagnoser?: Diagnoser;
   now?: () => Date;
 }
 
@@ -70,6 +74,19 @@ export async function handlePushMessage(body: unknown, deps: AlertHandlerDeps): 
       decision: 'observation_only',
       killSwitch: killSwitch.enabled,
     });
+
+    // Lot 3 : diagnostic à l'ouverture ou à la réouverture seulement. Un échec n'empêche jamais l'accusé :
+    // l'incident est déjà enregistré, rejouer le message ne servirait à rien.
+    if (deps.diagnoser && (result.transition === 'opened' || result.transition === 'reopened')) {
+      try {
+        await deps.diagnoser.diagnose(result.record);
+      } catch (error) {
+        deps.logger.log('ERROR', 'diagnosis_failed', {
+          incidentId: result.incidentId,
+          error: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
+        });
+      }
+    }
     return 'ack';
   } catch (error) {
     deps.logger.log('ERROR', 'registry_unavailable', {

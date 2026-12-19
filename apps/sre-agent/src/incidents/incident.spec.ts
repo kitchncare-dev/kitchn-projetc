@@ -11,6 +11,7 @@ const alert = (state: 'FIRING' | 'RESOLVED', at: string): NormalizedAlert => ({
   summary: null,
   resourceType: 'cloud_run_revision',
   resourceLabels: {},
+  documentation: null,
   occurredAt: new Date(at),
 });
 const now = new Date('2026-12-19T12:00:00Z');

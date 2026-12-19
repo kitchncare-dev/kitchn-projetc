@@ -63,6 +63,25 @@ resource "google_cloud_run_v2_service" "agent" {
         value = join(",", [for p in var.monitored_projects : p.project_id])
       }
 
+      # Lot 3 : diagnostic par le modèle (ADR 0019). Modèle vide = diagnostic désactivé.
+      dynamic "env" {
+        for_each = {
+          LLM_MODEL             = var.llm_model
+          LLM_LOCATION          = var.llm_location
+          LLM_MAX_OUTPUT_TOKENS = tostring(var.llm_max_output_tokens)
+          LLM_DAILY_MAX_CALLS   = tostring(var.llm_daily_max_calls)
+          LLM_DAILY_MAX_TOKENS  = tostring(var.llm_daily_max_tokens)
+          DIAGNOSIS_BUDGET_MS   = tostring(var.diagnosis_budget_ms)
+          APP_REGION            = var.app_region
+          CLOUD_RUN_SERVICES    = join(",", var.cloud_run_services)
+          CLOUD_SQL_INSTANCES   = join(",", var.cloud_sql_instances)
+        }
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+
       startup_probe {
         http_get { path = "/health" }
         period_seconds    = 3

@@ -3,18 +3,33 @@ import type { AddressInfo } from 'node:net';
 import { InMemoryIncidentRepository } from './incidents/repository.js';
 import type { PushVerifier } from './ingestion/push-auth.js';
 import { MemoryLogger } from './observability/logger.js';
+import { Diagnoser } from './diagnostics/diagnoser.js';
+import { DEFAULT_TARGETS } from './llm/catalogue.js';
 import { buildServer } from './server.js';
+import { fakeCollectors, FakeModel, okResponse } from './testing/fakes.js';
 import { monitoringIncident, pushEnvelope } from './testing/messages.js';
 
 const acceptToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer bon-jeton') };
 
-async function start(repository = new InMemoryIncidentRepository()) {
+async function start(repository = new InMemoryIncidentRepository(), model?: FakeModel) {
   const logger = new MemoryLogger();
+  const diagnoser = model
+    ? new Diagnoser(model, fakeCollectors(), repository, logger, {
+        env: 'dev',
+        appRegion: 'europe-west9',
+        targets: DEFAULT_TARGETS,
+        budgetMs: 5_000,
+        dailyMaxCalls: 10,
+        dailyMaxTokens: 100_000,
+        lookbackMinutes: 60,
+      })
+    : undefined;
   const server = buildServer({
     repository,
     logger,
     verifier: acceptToken,
     monitoredProjects: ['kitchn-dev-515310'],
+    diagnoser,
     now: () => new Date('2026-12-19T12:00:00Z'),
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -84,6 +99,26 @@ describe('serveur sre-agent', () => {
     expect(res.status).toBe(204);
     expect(ctx.repository.heartbeats).toHaveLength(1);
     expect(ctx.logger.events()).toContain('heartbeat_recorded');
+  });
+
+  it("diagnostique à l'ouverture, pas à la fermeture ni sur un doublon", async () => {
+    const model = new FakeModel([okResponse(), okResponse()]);
+    ctx = await start(new InMemoryIncidentRepository(), model);
+    const opened = pushEnvelope(monitoringIncident(), { messageId: 'o-1' });
+    expect((await ctx.post(opened)).status).toBe(204);
+    expect((await ctx.post(opened)).status).toBe(204);
+    const closed = pushEnvelope(monitoringIncident({ state: 'closed', ended_at: 1_797_671_400 }), { messageId: 'c-1' });
+    expect((await ctx.post(closed)).status).toBe(204);
+    expect(model.contexts).toHaveLength(1);
+    expect(ctx.repository.diagnoses).toHaveLength(1);
+  });
+
+  it('accuse le message même si le modèle est en panne', async () => {
+    const model = new FakeModel([new Error('Vertex indisponible'), new Error('Vertex indisponible')]);
+    ctx = await start(new InMemoryIncidentRepository(), model);
+    const res = await ctx.post(pushEnvelope(monitoringIncident(), { messageId: 'p-1' }));
+    expect(res.status).toBe(204);
+    expect(ctx.repository.diagnoses[0]?.status).toBe('unavailable');
   });
 
   it('demande une nouvelle livraison si le registre est indisponible', async () => {

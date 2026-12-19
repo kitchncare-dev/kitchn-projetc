@@ -36,6 +36,7 @@ const monitoringIncidentSchema = z.looseObject({
   url: z.string().optional(),
   started_at: timestamp,
   ended_at: timestamp,
+  documentation: z.looseObject({ content: z.string().optional() }).optional().nullable(),
   resource: z
     .looseObject({
       type: z.string().optional(),
@@ -72,6 +73,7 @@ const RESOURCE_LABEL_ALLOWLIST = [
 ] as const;
 
 const SUMMARY_MAX_LENGTH = 500;
+const DOCUMENTATION_MAX_LENGTH = 2000;
 
 export interface NormalizedAlert {
   /** Identifiant de l'incident côté Monitoring (même valeur à l'ouverture et à la fermeture). */
@@ -85,6 +87,8 @@ export interface NormalizedAlert {
   summary: string | null;
   resourceType: string | null;
   resourceLabels: Record<string, string>;
+  /** Documentation de la règle d'alerte (texte écrit par nous dans Terraform, ADR 0016), tronquée. */
+  documentation: string | null;
   /** Moment de l'événement (ouverture ou fermeture), sinon de la publication. */
   occurredAt: Date;
 }
@@ -135,6 +139,7 @@ export function parsePushMessage(body: unknown, now: Date = new Date()): ParsedM
       summary: incident.summary ? incident.summary.slice(0, SUMMARY_MAX_LENGTH) : null,
       resourceType: incident.resource?.type ?? null,
       resourceLabels,
+      documentation: incident.documentation?.content?.slice(0, DOCUMENTATION_MAX_LENGTH) ?? null,
       occurredAt: parseDate(eventTime) ?? publishedAt,
     },
   };

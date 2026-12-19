@@ -36,7 +36,8 @@ resource "google_pubsub_subscription" "agent" {
   name                 = "sre-agent-sub"
   topic                = google_pubsub_topic.alerts.id
   labels               = local.labels
-  ack_deadline_seconds = 60
+  # Le diagnostic (lot 3) tourne dans la requête : budget de 45 s plus la collecte, sous le délai de Cloud Run (120 s)
+  ack_deadline_seconds = 120
   expiration_policy { ttl = "" }
 
   push_config {

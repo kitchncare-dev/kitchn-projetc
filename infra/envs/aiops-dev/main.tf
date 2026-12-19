@@ -42,6 +42,10 @@ module "sre_agent" {
     { project_id = data.google_project.app_dev.project_id, project_number = data.google_project.app_dev.number },
   ]
 
+  # Lot 3 : diagnostic par Gemini. Laisser vide tant que le propriétaire n'a pas choisi le modèle.
+  llm_model           = ""
+  cloud_sql_instances = ["monapp-dev-db"]
+
   github_repo         = "kitchncare-dev/kitchn-projetc"
   github_subject_repo = "kitchncare-dev@359126054/kitchn-projetc@1465363100"
 }
