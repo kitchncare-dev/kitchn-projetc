@@ -22,7 +22,7 @@ Cloud Monitoring : politiques d'alerte, métriques, journaux (ADR 0016)
 Pub/Sub : sre-alerts → sre-agent-sub (relances) → sre-alerts-dlq (rebut)
         │
 SRE Agent : Cloud Run sre-agent, TypeScript
-  collecte du contexte · diagnostic · appel du modèle (Claude via Vertex AI)
+  collecte du contexte · diagnostic · appel du modèle (Vertex AI : Gemini, puis Claude au lancement)
   · moteur de règles · gestion des incidents
         │  seulement si autorisé
 Cloud Workflows : un workflow par runbook
@@ -40,7 +40,7 @@ Vérification après action : Monitoring, tests de disponibilité, journaux, his
 | Langage | **TypeScript** (Node 24, ESM, strict), comme l'API : pas de langage de plus (choix du 2026-12-19) |
 | Réception des alertes | Pub/Sub |
 | Surveillance, journaux | Cloud Monitoring, Cloud Logging |
-| Modèle de langage | Claude Opus 5.5 (`claude-opus-5-5`), via Vertex AI / Model Garden, mode géré par Google ; identifiant en configuration |
+| Modèle de langage | Vertex AI : **Gemini** jusqu'au lancement (crédit d'essai), puis **Claude Opus 5.5** (`claude-opus-5-5`, Model Garden, mode géré par Google) ; identifiant en configuration (ADR 0019) |
 | Orchestration | Cloud Workflows (Cloud Run Jobs pour les opérations longues) |
 | État et historique | Firestore |
 | Secrets | Secret Manager |
@@ -54,18 +54,19 @@ Pas de Kubernetes, pas de service hors Google Cloud, pas de backend supplémenta
 1. ~~Stack~~ : **acceptée le 2026-12-19** (ADR 0018, 0019 et recommandations de robustesse), en **TypeScript**. ADR 0020 à 0022 (droits, moteur de règles, autonomie) : à valider.
 2. ~~Projet~~ : **tranché le 2026-12-19**, un projet par environnement ; dev sert aux tests des workflows et des Jobs, puis l'agent de dev reste inactif (ADR 0018).
 3. **Dépôt** : avec TypeScript, recommandé `apps/sre-agent/` dans ce dépôt (CI et règles communes). À confirmer.
-4. **Environnement de test des remédiations** : dev en tient lieu, ou création d'un staging (coût d'une base et de services de plus). En réflexion côté propriétaire.
+4. ~~Environnement de test des remédiations~~ : **tranché le 2026-12-19**, pas de staging permanent ; dev sert de préproduction, et un **staging temporaire** se crée en quelques clics pour les runbooks que dev ne peut pas tester (PITR, migrations sur gros volume), puis se met en veille ou se supprime (ADR 0023, mise en œuvre proposée).
 5. ~~Région du modèle~~ : **tranché le 2026-12-19**, hors UE accepté si aucune donnée d'utilisateur n'est envoyée : métriques et journaux des composants seulement, par liste blanche de champs (ADR 0019).
-6. **Facturation du modèle** : le propriétaire souhaite le rattacher à son abonnement Claude ; un appel Vertex AI est facturé sur Google Cloud, pas sur l'abonnement (ADR 0019, point ouvert). Usage occasionnel : coût faible, plafond par jour dans l'agent.
+6. ~~Facturation du modèle~~ : **tranché le 2026-12-19**, **Gemini sur Vertex AI** jusqu'au lancement (payé par le crédit d'essai de Google Cloud), bascule vers Claude un peu avant le lancement, avec un compte de facturation payant (ADR 0019). Plafond par jour dans l'agent.
 7. **Règles du dépôt** : mise à jour de `CLAUDE.md` (nouveau dossier `apps/sre-agent`, commandes, place de l'agent SRE par rapport aux interdits), réservée à l'humain. Rien n'est acté.
 
 ## 4. Phases
 
 ### Phase 0 : fondations Google Cloud et gouvernance (P0, prérequis)
 - [ ] Créer le projet AIOps.
-- [ ] Définir les environnements (dev, staging éventuel, prod) et ce que chacun surveille.
+- [ ] Définir les environnements (dev, staging temporaire de l'ADR 0023, prod) et ce que chacun surveille.
 - [ ] Choisir les régions (agent : `europe-west9` ; modèle : selon disponibilité).
-- [ ] Vérifier la disponibilité de Claude Opus 5.5 dans Model Garden pour la région retenue, et les conditions de traitement des données.
+- [ ] Vérifier la disponibilité du modèle Gemini retenu dans une région européenne de Vertex AI, et la couverture du crédit d'essai (ADR 0019).
+- [ ] Avant le lancement : compte de facturation payant, Claude activé dans Model Garden, quotas demandés, tests de l'agent rejoués avec Claude.
 - [ ] Activer les API : `run`, `pubsub`, `workflows`, `aiplatform`, `firestore`, `monitoring`, `logging`, `secretmanager`, `cloudbuild`, `artifactregistry` (`*.googleapis.com`).
 - [ ] Demander les quotas Vertex AI.
 - [ ] Budget et alertes de facturation (rappel : une alerte de budget **ne plafonne pas** la dépense).
@@ -266,7 +267,7 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 | Décisions | Valider les ADR 0018 à 0022 et les questions de la section 3 | à faire |
 | Fondations | Préparer le projet AIOps | à faire |
 | Fondations | Activer les API et choisir les régions | à faire |
-| Fondations | Configurer Vertex AI et Claude Opus 5.5 | à faire |
+| Fondations | Configurer Vertex AI (Gemini, puis Claude Opus 5.5 au lancement) | à faire |
 | Sécurité | Créer les comptes de service et rôles IAM | à faire |
 | Sécurité | Interrupteur général et audit | à faire |
 | Alertes | Sujets et abonnement Pub/Sub | à faire |

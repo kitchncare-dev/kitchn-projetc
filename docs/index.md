@@ -88,10 +88,12 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | 0016 | Observabilité (Cloud Monitoring) |
 | 0017 | Adresses (API Adresse de l'État) |
 | 0018 | Agent SRE : architecture (accepté, TypeScript) |
-| 0019 | Agent SRE : Claude via Vertex AI (accepté, facturation ouverte) |
+| 0019 | Agent SRE : modèle sur Vertex AI, Gemini jusqu'au lancement puis Claude (accepté) |
 | 0020 | Agent SRE : identités et garde-fous (proposé) |
 | 0021 | Agent SRE : moteur de règles et runbooks (proposé) |
 | 0022 | Agent SRE : autonomie progressive (proposé) |
+| 0023 | Staging temporaire, à la demande (principe accepté, mise en œuvre proposée) |
+| 0024 | Durabilité des files Redis et BullMQ (proposé) |
 
 ## Hors de `docs/`
 - `CLAUDE.md` (racine) : règles pour les agents.
