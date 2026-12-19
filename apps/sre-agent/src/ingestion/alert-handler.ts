@@ -1,0 +1,75 @@
+import type { IncidentRepository } from '../incidents/repository.js';
+import type { Logger } from '../observability/logger.js';
+import { parsePushMessage } from './event-parser.js';
+
+// Traitement d'un message de sre-alerts (lot 2) : lire, enregistrer, journaliser. Aucun appel au modèle,
+// aucune action : la décision est « observation seulement » (niveau L1, ADR 0022).
+//
+// Réponse attendue par Pub/Sub :
+//   'ack'   : message traité, ou illisible (inutile de le rejouer) ;
+//   'retry' : erreur passagère (Firestore) ; après 5 tentatives, le message part au rebut (alerte directe).
+
+export type HandleOutcome = 'ack' | 'retry';
+
+export interface AlertHandlerDeps {
+  repository: IncidentRepository;
+  logger: Logger;
+  monitoredProjects: readonly string[];
+  now?: () => Date;
+}
+
+export async function handlePushMessage(body: unknown, deps: AlertHandlerDeps): Promise<HandleOutcome> {
+  const now = deps.now?.() ?? new Date();
+  const parsed = parsePushMessage(body, now);
+
+  if (parsed.kind === 'invalid') {
+    deps.logger.log('WARNING', 'message_invalid', { messageId: parsed.messageId, reason: parsed.reason });
+    return 'ack';
+  }
+
+  try {
+    if (parsed.kind === 'heartbeat') {
+      const { duplicate } = await deps.repository.recordHeartbeat(parsed.messageId, parsed.occurredAt);
+      // `heartbeat_recorded` alimente la métrique sre_agent_heartbeat (alerte si absente pendant 26 h)
+      deps.logger.log('INFO', duplicate ? 'message_duplicate' : 'heartbeat_recorded', {
+        messageId: parsed.messageId,
+      });
+      return 'ack';
+    }
+
+    const { alert } = parsed;
+    deps.logger.log('INFO', 'alert_received', {
+      messageId: parsed.messageId,
+      state: alert.state,
+      project: alert.project,
+      policy: alert.policyName,
+      resourceType: alert.resourceType,
+    });
+
+    if (!alert.project || !deps.monitoredProjects.includes(alert.project)) {
+      deps.logger.log('WARNING', 'alert_ignored_project', { messageId: parsed.messageId, project: alert.project });
+      return 'ack';
+    }
+
+    const result = await deps.repository.recordAlert(alert, parsed.messageId, now);
+    if (result.duplicate) {
+      deps.logger.log('INFO', 'message_duplicate', { messageId: parsed.messageId });
+      return 'ack';
+    }
+
+    const killSwitch = await deps.repository.readKillSwitch();
+    deps.logger.log('INFO', 'incident_recorded', {
+      incidentId: result.incidentId,
+      transition: result.transition,
+      decision: 'observation_only',
+      killSwitch: killSwitch.enabled,
+    });
+    return 'ack';
+  } catch (error) {
+    deps.logger.log('ERROR', 'registry_unavailable', {
+      messageId: parsed.messageId,
+      error: error instanceof Error ? error.message : 'unknown',
+    });
+    return 'retry';
+  }
+}

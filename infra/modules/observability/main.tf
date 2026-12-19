@@ -27,6 +27,7 @@ locals {
   channels = concat(
     [google_monitoring_notification_channel.email.id],
     google_monitoring_notification_channel.telegram[*].id,
+    google_monitoring_notification_channel.sre_agent[*].id,
   )
 }
 
