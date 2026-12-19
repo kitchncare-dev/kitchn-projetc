@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
 
 import { CardList } from "@/components/ui/card-list";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -11,6 +12,7 @@ import {
   dayLabel,
   groupByDay,
   longDayFormat,
+  type ScheduleItem,
   type SchedulePage,
   type ScheduleSide,
 } from "@/lib/schedule/types";
@@ -19,8 +21,11 @@ import { cn } from "@/lib/utils";
 import { ScheduleCard } from "./schedule-card";
 import { useSchedule } from "./use-schedule";
 
-// Calendrier du planning (F21) : grille du mois (lundi en premier), jours marqués d'un point s'ils ont un
-// rendez-vous ; un jour choisi n'affiche que ses rendez-vous, sinon ceux du mois, jour par jour.
+// Calendrier du planning (F21) : grille du mois en tuiles (lundi en premier), un point par rendez-vous (trois au
+// plus). Un clic sur un jour ouvre une tuile par-dessus le calendrier, depuis le jour cliqué, avec ses rendez-vous ;
+// elle couvre au moins le calendrier et s'allonge vers le bas si la liste est longue. Échap ou la croix la
+// referment et rendent le focus au jour. Sous le calendrier, les rendez-vous du mois, jour par jour.
+// Mouvements coupés si l'appareil le demande (prefers-reduced-motion).
 
 const WEEKDAYS = [
   ["L", "lundi"],
@@ -32,14 +37,27 @@ const WEEKDAYS = [
   ["D", "dimanche"],
 ] as const;
 
-const monthFormat = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
+const MAX_DOTS = 3;
+const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
+const SLIDE: Transition = { type: "spring", duration: 0.5, bounce: 0 };
+const FADE: Transition = { duration: 0.24, ease: EASE_OUT };
+const LEAVE: Transition = { duration: 0.16, ease: EASE_OUT };
+const SHEET_HIDDEN = { opacity: 0, scale: 0.94, filter: "blur(6px)" };
+const SHEET_SHOWN = { opacity: 1, scale: 1, filter: "blur(0px)" };
+
+const monthFormat = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
+const weekdayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", timeZone: "UTC" });
+const monthYearFormat = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 const pad = (n: number) => String(n).padStart(2, "0");
+const noon = (key: string) => new Date(`${key}T12:00:00Z`);
 
 /** Mois (année, mois de 1 à 12) décalé de `delta`. */
 function shift({ year, month }: { year: number; month: number }, delta: number) {
   const index = year * 12 + month - 1 + delta;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
+
+const plural = (count: number) => (count === 0 ? "Aucun rendez-vous" : `${count} rendez-vous`);
 
 export function ScheduleCalendar({
   side,
@@ -52,23 +70,61 @@ export function ScheduleCalendar({
 }) {
   const offline = useIsOffline();
   const query = useSchedule(side, ownerId, initial);
+  const reduceMotion = Boolean(useReducedMotion());
   const today = dayKey(new Date());
   const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
-  const [selected, setSelected] = useState<string | null>(null);
+  const [direction, setDirection] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  const [origin, setOrigin] = useState("50% 50%");
+  const root = useRef<HTMLDivElement>(null);
+  const tiles = useRef(new Map<string, HTMLButtonElement>());
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<string | null>(null);
+
+  // Focus : sur la croix à l'ouverture, puis rendu au jour à la fermeture
+  useEffect(() => {
+    if (open) closeButton.current?.focus({ preventScroll: true });
+    else if (returnTo.current) {
+      tiles.current.get(returnTo.current)?.focus({ preventScroll: true });
+      returnTo.current = null;
+    }
+  }, [open]);
 
   const items = query.data?.items ?? [];
   const byDay = new Map(groupByDay(items));
   const prefix = `${month.year}-${pad(month.month)}`;
   const daysInMonth = new Date(Date.UTC(month.year, month.month, 0)).getUTCDate();
   const lead = (new Date(Date.UTC(month.year, month.month - 1, 1)).getUTCDay() + 6) % 7;
-  const label = monthFormat.format(new Date(Date.UTC(month.year, month.month - 1, 1)));
-  const shown = selected
-    ? [[selected, byDay.get(selected) ?? []] as const]
-    : [...byDay.entries()].filter(([key]) => key.startsWith(prefix));
+  const cellCount = Math.ceil((lead + daysInMonth) / 7) * 7;
+  const firstOfMonth = new Date(Date.UTC(month.year, month.month - 1, 1));
+  const monthDays = [...byDay.entries()].filter(([key]) => key.startsWith(prefix));
+  const openItems: ScheduleItem[] = open ? (byDay.get(open) ?? []) : [];
+  const motionOf = (transition: Transition): Transition => (reduceMotion ? { duration: 0 } : transition);
 
   const go = (delta: number) => {
+    setDirection(delta);
     setMonth((current) => shift(current, delta));
-    setSelected(null);
+  };
+
+  const openDay = (key: string) => {
+    const tile = tiles.current.get(key)?.getBoundingClientRect();
+    const box = root.current?.getBoundingClientRect();
+    // La tuile déborde de 8 px autour du calendrier : son origine est le centre du jour, décalé d'autant
+    if (tile && box) setOrigin(`${tile.left - box.left + tile.width / 2 + 8}px ${tile.top - box.top + tile.height / 2 + 8}px`);
+    setOpen(key);
+  };
+
+  const close = () => {
+    if (!open) return;
+    returnTo.current = open;
+    setOpen(null);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape" && open) {
+      event.stopPropagation();
+      close();
+    }
   };
 
   if (query.data === undefined && query.isPending) {
@@ -85,6 +141,9 @@ export function ScheduleCalendar({
     );
   }
 
+  const navButton =
+    "inline-flex size-11 items-center justify-center rounded-full bg-muted text-foreground transition-[background-color,scale] duration-150 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
+
   return (
     <div className="flex flex-col gap-8">
       {offline || query.isError ? (
@@ -94,88 +153,182 @@ export function ScheduleCalendar({
         </p>
       ) : null}
 
-      <section aria-labelledby="mois" className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="mois" className="text-xl font-semibold first-letter:uppercase" aria-live="polite">
-            {label}
-          </h2>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              aria-label="Mois précédent"
-              onClick={() => go(-1)}
-              className="inline-flex size-11 items-center justify-center rounded-full bg-muted hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              <ChevronLeft aria-hidden="true" className="size-5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Mois suivant"
-              onClick={() => go(1)}
-              className="inline-flex size-11 items-center justify-center rounded-full bg-muted hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              <ChevronRight aria-hidden="true" className="size-5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1 text-center">
-          {WEEKDAYS.map(([short, long]) => (
-            <abbr key={long} title={long} className="pb-1 text-sm font-medium text-muted-foreground no-underline">
-              {short}
-            </abbr>
-          ))}
-          {Array.from({ length: lead }, (_, index) => (
-            <span key={`vide-${index}`} aria-hidden="true" />
-          ))}
-          {Array.from({ length: daysInMonth }, (_, index) => {
-            const key = `${prefix}-${pad(index + 1)}`;
-            const count = byDay.get(key)?.length ?? 0;
-            const isSelected = selected === key;
-            const name = longDayFormat.format(new Date(`${key}T12:00:00Z`));
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={isSelected}
-                aria-label={`${name}${key === today ? ", aujourd'hui" : ""}${
-                  count ? `, ${count} rendez-vous` : ", aucun rendez-vous"
-                }`}
-                onClick={() => setSelected(isSelected ? null : key)}
-                className={cn(
-                  "relative flex min-h-11 flex-col items-center justify-center rounded-full text-base tabular-nums hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  key === today && "font-semibold ring-1 ring-input",
-                  key < today && "text-muted-foreground",
-                  isSelected && "bg-foreground text-background hover:bg-foreground",
-                )}
-              >
-                {index + 1}
-                {count ? (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute bottom-1 size-1.5 rounded-full",
-                      isSelected ? "bg-background" : "bg-primary",
-                    )}
-                  />
-                ) : null}
+      <div ref={root} className="relative" onKeyDown={onKeyDown}>
+        <section aria-labelledby="mois" className="flex flex-col gap-4" inert={open !== null}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="mois" aria-live="polite" className="relative flex overflow-hidden font-heading text-2xl font-bold tracking-tight">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.span
+                  key={prefix}
+                  initial={reduceMotion ? false : { y: direction >= 0 ? "100%" : "-100%", opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={reduceMotion ? { opacity: 0 } : { y: direction >= 0 ? "-100%" : "100%", opacity: 0, transition: LEAVE }}
+                  transition={motionOf({ y: SLIDE, opacity: FADE })}
+                  className="block whitespace-nowrap first-letter:uppercase"
+                >
+                  {monthFormat.format(firstOfMonth)} <span className="text-muted-foreground">{month.year}</span>
+                </motion.span>
+              </AnimatePresence>
+            </h2>
+            <div className="flex gap-2">
+              <button type="button" aria-label="Mois précédent" onClick={() => go(-1)} className={navButton}>
+                <ChevronLeft aria-hidden="true" className="size-5" />
               </button>
-            );
-          })}
-        </div>
-      </section>
+              <button type="button" aria-label="Mois suivant" onClick={() => go(1)} className={navButton}>
+                <ChevronRight aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+          </div>
 
-      <section aria-label="Rendez-vous" className="flex flex-col gap-6">
-        {shown.length === 0 || shown.every(([, list]) => list.length === 0) ? (
+          <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5">
+            {WEEKDAYS.map(([short, long]) => (
+              <abbr
+                key={long}
+                title={long}
+                className="flex h-6 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground no-underline"
+              >
+                {short}
+              </abbr>
+            ))}
+          </div>
+
+          {/* Le mois sortant quitte le flux : le bloc passe en douceur de quatre à six rangées */}
+          <motion.div layout={!reduceMotion} transition={SLIDE} className="relative">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div
+                key={prefix}
+                initial={reduceMotion ? false : { x: direction * 24, opacity: 0, filter: "blur(3px)" }}
+                animate={{ x: 0, opacity: 1, filter: "blur(0px)" }}
+                exit={reduceMotion ? { opacity: 0 } : { x: direction * -16, opacity: 0, filter: "blur(3px)", transition: LEAVE }}
+                transition={motionOf({ x: SLIDE, opacity: FADE, filter: FADE })}
+                className="grid grid-cols-7 gap-0.5 sm:gap-1.5"
+              >
+                {Array.from({ length: cellCount }, (_, index) => {
+                  const day = index - lead + 1;
+                  if (day < 1 || day > daysInMonth) {
+                    return (
+                      <span
+                        key={`vide-${index}`}
+                        aria-hidden="true"
+                        className="aspect-square rounded-lg border border-dashed border-border"
+                      />
+                    );
+                  }
+                  const key = `${prefix}-${pad(day)}`;
+                  const list = byDay.get(key) ?? [];
+                  const isOpen = open === key;
+                  const isToday = key === today;
+                  const name = longDayFormat.format(noon(key));
+                  return (
+                    <div key={key} className="relative aspect-square">
+                      {isOpen ? (
+                        // Pendant que la tuile est ouverte, le jour laisse une place vide : la grille ne bouge pas
+                        <span aria-hidden="true" className="block size-full rounded-lg bg-muted/60" />
+                      ) : (
+                        <motion.button
+                          ref={(node) => {
+                            if (node) tiles.current.set(key, node);
+                            else tiles.current.delete(key);
+                          }}
+                          type="button"
+                          aria-haspopup="dialog"
+                          aria-label={`${name}${isToday ? ", aujourd'hui" : ""}, ${plural(list.length).toLowerCase()}`}
+                          onClick={() => openDay(key)}
+                          whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+                          className={cn(
+                            "group relative block size-full min-h-11 rounded-lg border bg-card transition-colors duration-150 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                            isToday ? "border-foreground" : "border-border",
+                          )}
+                        >
+                          {list.length > 0 ? (
+                            <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex gap-0.5">
+                              {list.slice(0, MAX_DOTS).map((item) => (
+                                <span
+                                  key={`${item.kind}-${item.service_request_id}`}
+                                  className="size-1.5 rounded-full bg-brand"
+                                />
+                              ))}
+                            </span>
+                          ) : null}
+                          <span
+                            className={cn(
+                              "absolute inset-x-0 bottom-1.5 text-center text-sm tabular-nums",
+                              isToday ? "font-semibold text-foreground" : key < today ? "text-muted-foreground" : "font-medium",
+                            )}
+                          >
+                            {day}
+                          </span>
+                        </motion.button>
+                      )}
+                    </div>
+                  );
+                })}
+              </motion.div>
+            </AnimatePresence>
+          </motion.div>
+        </section>
+
+        <AnimatePresence>
+          {open ? (
+            <motion.div
+              key="jour"
+              role="dialog"
+              aria-labelledby="jour-titre"
+              initial={reduceMotion ? { opacity: 0 } : SHEET_HIDDEN}
+              animate={SHEET_SHOWN}
+              exit={reduceMotion ? { opacity: 0, transition: { duration: 0.12 } } : { ...SHEET_HIDDEN, scale: 0.97, transition: { duration: 0.18, ease: EASE_OUT } }}
+              transition={reduceMotion ? { duration: 0.15 } : { duration: 0.38, ease: EASE_OUT }}
+              style={{ transformOrigin: origin }}
+              className="absolute -inset-x-2 -top-2 z-20 flex min-h-full flex-col rounded-xl border border-border bg-card p-4 shadow-md sm:p-6"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground first-letter:uppercase">
+                    {open === today ? "Aujourd'hui" : weekdayFormat.format(noon(open))}
+                  </p>
+                  <h3 id="jour-titre" className="mt-1 flex items-baseline gap-2">
+                    <span className="font-heading text-3xl font-bold tracking-tight tabular-nums">{Number(open.slice(8, 10))}</span>
+                    <span className="font-heading text-lg font-semibold text-muted-foreground">{monthYearFormat.format(noon(open))}</span>
+                  </h3>
+                </div>
+                <button
+                  ref={closeButton}
+                  type="button"
+                  aria-label="Fermer"
+                  onClick={close}
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
+                >
+                  <X aria-hidden="true" className="size-5" />
+                </button>
+              </div>
+
+              <p className="mt-4 mb-2 text-sm font-medium text-muted-foreground">{plural(openItems.length)}</p>
+
+              {openItems.length === 0 ? (
+                <p className="grid flex-1 place-items-center rounded-lg bg-muted px-4 text-center text-muted-foreground">
+                  Rien de planifié ce jour-là.
+                </p>
+              ) : (
+                <div className="flex-1">
+                  <CardList>
+                    {openItems.map((item) => (
+                      <ScheduleCard key={`${item.kind}-${item.service_request_id}`} side={side} item={item} />
+                    ))}
+                  </CardList>
+                </div>
+              )}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+
+      <section aria-label="Rendez-vous du mois" className="flex flex-col gap-6">
+        {monthDays.length === 0 ? (
           <p className="max-w-prose text-muted-foreground">
-            {selected
-              ? "Rien de planifié ce jour-là."
-              : items.length === 0
-                ? "Rien de planifié pour le moment."
-                : "Rien de planifié ce mois-ci."}
+            {items.length === 0 ? "Rien de planifié pour le moment." : "Rien de planifié ce mois-ci."}
           </p>
         ) : (
-          shown.map(([key, list]) => (
+          monthDays.map(([key, list]) => (
             <div key={key} className="flex flex-col gap-3">
               <h3 className="font-heading text-lg font-semibold">{dayLabel(key)}</h3>
               <CardList>

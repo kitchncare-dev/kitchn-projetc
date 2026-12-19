@@ -99,7 +99,7 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 - **États** : squelette ; sans mission, phrase « Aucune mission en cours » ; hors ligne ou relecture impossible, date de la copie affichée ; nombre de propositions indisponible signalé sans bloquer les missions ; erreur de la page : `app/technicien/error.tsx`.
 
 ### T14 `/technicien/planning` : calendrier (F21)
-- **Statut** : faite (2026-12-10, `apps/web/app/technicien/planning/`), même composant que R05 : grille du mois avec un point sous les jours chargés, liste du mois ou du jour choisi ; chaque rendez-vous mène à la mission (T13). Lisible hors ligne (cache `schedule`).
+- **Statut** : faite (2026-12-10, `apps/web/app/technicien/planning/`), même composant que R05 : grille du mois en tuiles, toucher un jour ouvre une tuile avec ses rendez-vous (2026-12-19, voir R05), liste du mois dessous ; chaque rendez-vous mène à la mission (T13). Lisible hors ligne (cache `schedule`).
 - **Données** : `GET /v1/me/schedule`.
 
 ### T10 `/technicien/propositions` : propositions reçues (F14)
