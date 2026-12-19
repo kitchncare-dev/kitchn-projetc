@@ -20,8 +20,8 @@ export class MailOutboxSweeper {
     if (!(this.queue instanceof BullMqMailQueue)) return 0;
     const ids = await this.outbox.claimStale(now);
     if (ids.length === 0) return 0;
-    const added = await this.queue.requeue(ids, now.getTime());
-    this.logger.warn(`mail_outbox_requeued count=${added}`);
+    const added = await this.queue.requeue(ids);
+    if (added > 0) this.logger.warn(`mail_outbox_requeued count=${added}`);
     return added;
   }
 

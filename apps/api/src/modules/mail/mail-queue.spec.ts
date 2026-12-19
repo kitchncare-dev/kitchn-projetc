@@ -53,14 +53,42 @@ describe('BullMqMailQueue', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
-  it('remet en file avec un nouvel identifiant de tâche', async () => {
+  it('remet en file un e-mail perdu par Redis, avec jobId = id', async () => {
     const { mailQueue } = makeQueue();
+    vi.spyOn(mailQueue.queue, 'getJob').mockResolvedValue(undefined);
     const add = vi.spyOn(mailQueue.queue, 'add').mockResolvedValue({} as never);
-    expect(await mailQueue.requeue(['a', 'b'], 1000)).toBe(2);
+    expect(await mailQueue.requeue(['a'])).toBe(1);
     expect(add).toHaveBeenCalledWith(
       'outbox-retry',
       { outboxId: 'a' },
-      { jobId: 'a-r1000' },
+      { jobId: 'a' },
     );
+  });
+
+  it.each(['waiting', 'delayed', 'active', 'prioritized'])(
+    'ne remet pas en file un e-mail dont la tâche est encore %s (pas de double envoi)',
+    async (state) => {
+      const { mailQueue } = makeQueue();
+      vi.spyOn(mailQueue.queue, 'getJob').mockResolvedValue({
+        getState: () => Promise.resolve(state),
+        remove: vi.fn(),
+      } as never);
+      const add = vi.spyOn(mailQueue.queue, 'add');
+      expect(await mailQueue.requeue(['a'])).toBe(0);
+      expect(add).not.toHaveBeenCalled();
+    },
+  );
+
+  it('retire une tâche en échec gardée dans Redis avant de remettre en file', async () => {
+    const { mailQueue } = makeQueue();
+    const remove = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(mailQueue.queue, 'getJob').mockResolvedValue({
+      getState: () => Promise.resolve('failed'),
+      remove,
+    } as never);
+    const add = vi.spyOn(mailQueue.queue, 'add').mockResolvedValue({} as never);
+    expect(await mailQueue.requeue(['a'])).toBe(1);
+    expect(remove).toHaveBeenCalled();
+    expect(add).toHaveBeenCalled();
   });
 });

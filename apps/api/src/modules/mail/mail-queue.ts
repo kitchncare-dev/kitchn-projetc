@@ -80,17 +80,20 @@ export class BullMqMailQueue extends MailQueue {
   }
 
   /**
-   * Remet en file des e-mails de la boîte d'envoi. Identifiant de tâche nouveau : une tâche du même e-mail
-   * restée « en échec » dans Redis (gardée 24 h) n'empêche pas l'ajout ; le worker ignore une ligne déjà envoyée.
+   * Remet en file des e-mails de la boîte d'envoi, avec `jobId = id` (un seul exemplaire par e-mail).
+   * Une tâche encore présente (en attente, retardée ou en cours) est laissée telle quelle : l'e-mail est seulement
+   * en retard, le remettre en file l'enverrait deux fois. Une tâche en échec gardée dans Redis est retirée d'abord.
    */
-  async requeue(ids: readonly string[], now = Date.now()): Promise<number> {
+  async requeue(ids: readonly string[]): Promise<number> {
     let added = 0;
     for (const id of ids) {
-      await this.queue.add(
-        'outbox-retry',
-        { outboxId: id },
-        { jobId: `${id}-r${now}` },
-      );
+      const existing = await this.queue.getJob(id);
+      if (existing) {
+        const state = await existing.getState();
+        if (state !== 'failed' && state !== 'completed') continue;
+        await existing.remove();
+      }
+      await this.queue.add('outbox-retry', { outboxId: id }, { jobId: id });
       added += 1;
     }
     return added;
