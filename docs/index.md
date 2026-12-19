@@ -87,8 +87,8 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | 0015 | Fond de carte OpenFreeMap |
 | 0016 | Observabilité (Cloud Monitoring) |
 | 0017 | Adresses (API Adresse de l'État) |
-| 0018 | Agent SRE : architecture (proposé) |
-| 0019 | Agent SRE : Claude via Vertex AI (proposé) |
+| 0018 | Agent SRE : architecture (accepté, TypeScript) |
+| 0019 | Agent SRE : Claude via Vertex AI (accepté, facturation ouverte) |
 | 0020 | Agent SRE : identités et garde-fous (proposé) |
 | 0021 | Agent SRE : moteur de règles et runbooks (proposé) |
 | 0022 | Agent SRE : autonomie progressive (proposé) |

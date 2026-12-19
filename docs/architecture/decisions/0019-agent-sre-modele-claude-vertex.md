@@ -1,7 +1,7 @@
 # ADR 0019 : agent SRE, modèle de langage Claude via Vertex AI
 
 - **Date** : 2026-12-19
-- **Statut** : **proposé**, à valider par le propriétaire. Aucun accès Vertex AI n'est configuré.
+- **Statut** : **accepté par le propriétaire le 2026-12-19**, sauf la facturation (point ouvert ci-dessous). Aucun accès Vertex AI n'est configuré.
 - **ADR lié** : 0018 (architecture), 0021 (le modèle propose, le moteur de règles décide).
 
 ## Contexte
@@ -21,11 +21,11 @@ L'agent SRE a besoin d'un modèle de langage pour lire une alerte et son context
 
 ### Le modèle n'est jamais codé en dur
 - Identifiant du modèle, région, point d'accès, nombre maximal de jetons, délai et nombre de relances : **dans la configuration par environnement** (`config/<env>.yaml`), pas dans le code.
-- Le client (`llm/vertex_client.py`) est le **seul** module qui connaît Vertex AI ; le reste de l'agent appelle une interface « diagnostiquer(contexte) → décision ». Changer de modèle ou de fournisseur ne touche que ce module (et un nouvel ADR).
+- Le client (`llm/vertex-client.ts`) est le **seul** module qui connaît Vertex AI ; le reste de l'agent appelle une interface « diagnostiquer(contexte) → décision ». Changer de modèle ou de fournisseur ne touche que ce module (et un nouvel ADR).
 
 ### Contrat d'entrée et de sortie
 - **Entrée** structurée (JSON) : incident, service, environnement, alerte et sa documentation (ADR 0016), métriques résumées, extraits de journaux **filtrés et masqués**, déploiements récents, historique des incidents du service, **liste des runbooks autorisés pour ce cas** (identifiants et paramètres permis).
-- **Sortie** : un objet JSON validé par un **schéma strict** (Pydantic, `extra="forbid"`) : `diagnosis` (valeur d'une liste fermée), `severity`, `confidence` (0 à 1), `action` (identifiant de runbook du catalogue, ou `none`, ou `escalate`), `target` (ressource de la liste autorisée), `parameters` (selon le schéma du runbook), `requires_approval`, `reasoning_summary` (texte court, affiché à l'humain, jamais exécuté).
+- **Sortie** : un objet JSON validé par un **schéma strict** (Zod, objet strict : tout champ inconnu est refusé) : `diagnosis` (valeur d'une liste fermée), `severity`, `confidence` (0 à 1), `action` (identifiant de runbook du catalogue, ou `none`, ou `escalate`), `target` (ressource de la liste autorisée), `parameters` (selon le schéma du runbook), `requires_approval`, `reasoning_summary` (texte court, affiché à l'humain, jamais exécuté).
 - **Toute sortie invalide** (JSON mal formé, champ inconnu, action ou cible hors liste) = **aucune action** et escalade. Pas de nouvelle tentative de « réparation » de la réponse au-delà d'une relance.
 - `confidence` n'est **jamais** une autorisation : c'est une condition parmi d'autres du moteur de règles (seuil minimal par runbook).
 
@@ -39,6 +39,7 @@ L'agent SRE a besoin d'un modèle de langage pour lire une alerte et son context
 Délai par appel, relances limitées avec attente croissante, puis : incident marqué « diagnostic indisponible », **aucune action**, alerte humaine habituelle (ADR 0016). Une panne de Vertex AI ne bloque ni la réception ni l'enregistrement des alertes.
 
 ### Facturation : pas d'abonnement Claude (point ouvert)
+- **Compte Google Cloud gratuit** : à ma connaissance, l'essai gratuit (crédit de bienvenue) ne couvre pas les modèles partenaires du Model Garden comme Claude, qui demandent un **compte de facturation payant** (passage du compte d'essai à un compte payant ; le crédit restant est conservé). Les quotas des modèles Claude d'un projet neuf peuvent aussi être à zéro et doivent être demandés. À vérifier dans la console (Model Garden, activation du modèle) avant le lot 3.
 Le propriétaire souhaite rattacher l'agent à son compte Claude, limité par l'abonnement, l'agent ne tournant qu'occasionnellement.
 - Un appel par **Vertex AI** est facturé sur le **compte de facturation Google Cloud** du projet, à la consommation : il ne passe pas par un abonnement Claude.
 - Un abonnement Claude (Pro, Max, Team…) sert à un usage humain dans les applications Claude et Claude Code ; un service de production qui appelle le modèle sans personne derrière relève de l'API (Vertex AI, ou l'API Anthropic avec une clé et un crédit prépayé). À confirmer dans les conditions d'Anthropic avant de trancher.

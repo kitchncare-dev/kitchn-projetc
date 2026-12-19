@@ -10,7 +10,7 @@ Le modèle de langage propose ; il ne doit jamais décider seul. Il faut un comp
 ## Décision proposée
 
 ### Moteur de règles (`app/policy/`)
-Code Python pur, **sans appel au modèle**, entièrement couvert par des tests unitaires. Pour chaque proposition, il répond dans l'ordre (le premier refus l'emporte, la raison est enregistrée) :
+Code TypeScript pur, **sans appel au modèle**, entièrement couvert par des tests unitaires. Pour chaque proposition, il répond dans l'ordre (le premier refus l'emporte, la raison est enregistrée) :
 1. L'interrupteur général est-il coupé ? (ADR 0020)
 2. Le niveau d'autonomie de l'environnement permet-il une action ? (ADR 0022)
 3. L'action est-elle un runbook du catalogue, **certifié** pour ce niveau ?

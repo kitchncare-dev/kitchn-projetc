@@ -21,7 +21,7 @@ Cloud Monitoring : politiques d'alerte, métriques, journaux (ADR 0016)
         │  canal Pub/Sub
 Pub/Sub : sre-alerts → sre-agent-sub (relances) → sre-alerts-dlq (rebut)
         │
-SRE Agent : Cloud Run sre-agent, Python
+SRE Agent : Cloud Run sre-agent, TypeScript
   collecte du contexte · diagnostic · appel du modèle (Claude via Vertex AI)
   · moteur de règles · gestion des incidents
         │  seulement si autorisé
@@ -37,7 +37,7 @@ Vérification après action : Monitoring, tests de disponibilité, journaux, his
 |---|---|
 | Infrastructure | Google Cloud, projet dédié (nom proposé `kitchn-aiops`) |
 | Hébergement de l'agent | Cloud Run |
-| Langage | Python, worker léger (FastAPI seulement si nécessaire) |
+| Langage | **TypeScript** (Node 24, ESM, strict), comme l'API : pas de langage de plus (choix du 2026-12-19) |
 | Réception des alertes | Pub/Sub |
 | Surveillance, journaux | Cloud Monitoring, Cloud Logging |
 | Modèle de langage | Claude Opus 5.5 (`claude-opus-5-5`), via Vertex AI / Model Garden, mode géré par Google ; identifiant en configuration |
@@ -51,13 +51,13 @@ Vérification après action : Monitoring, tests de disponibilité, journaux, his
 Pas de Kubernetes, pas de service hors Google Cloud, pas de backend supplémentaire.
 
 ## 3. Questions à trancher par le propriétaire avant le lot 1
-1. **Accepter les ADR 0018 à 0022** (ou les modifier).
+1. ~~Stack~~ : **acceptée le 2026-12-19** (ADR 0018, 0019 et recommandations de robustesse), en **TypeScript**. ADR 0020 à 0022 (droits, moteur de règles, autonomie) : à valider.
 2. ~~Projet~~ : **tranché le 2026-12-19**, un projet par environnement ; dev sert aux tests des workflows et des Jobs, puis l'agent de dev reste inactif (ADR 0018).
-3. **Dépôt** : `apps/sre-agent/` dans ce dépôt (CI et règles communes) ou dépôt séparé `aiops-sre`.
-4. **Environnement de test des remédiations** : dev en tient lieu, ou création d'un staging (coût d'une base et de services de plus).
+3. **Dépôt** : avec TypeScript, recommandé `apps/sre-agent/` dans ce dépôt (CI et règles communes). À confirmer.
+4. **Environnement de test des remédiations** : dev en tient lieu, ou création d'un staging (coût d'une base et de services de plus). En réflexion côté propriétaire.
 5. ~~Région du modèle~~ : **tranché le 2026-12-19**, hors UE accepté si aucune donnée d'utilisateur n'est envoyée : métriques et journaux des composants seulement, par liste blanche de champs (ADR 0019).
 6. **Facturation du modèle** : le propriétaire souhaite le rattacher à son abonnement Claude ; un appel Vertex AI est facturé sur Google Cloud, pas sur l'abonnement (ADR 0019, point ouvert). Usage occasionnel : coût faible, plafond par jour dans l'agent.
-7. **Règles du dépôt** : mise à jour de `CLAUDE.md` (Python, commandes, place de l'agent SRE par rapport aux interdits), réservée à l'humain. Rien n'est acté.
+7. **Règles du dépôt** : mise à jour de `CLAUDE.md` (nouveau dossier `apps/sre-agent`, commandes, place de l'agent SRE par rapport aux interdits), réservée à l'humain. Rien n'est acté.
 
 ## 4. Phases
 
@@ -118,7 +118,7 @@ Livrable : matrice IAM validée et testée.
 Livrable : une alerte Monitoring arrive dans `sre-agent` et est enregistrée, **sans appel au modèle**.
 
 ### Phase 3 : l'agent (P0, cœur)
-- [ ] Projet Python (version, `ruff`, `mypy` strict, `pytest`), structure modulaire (section 6).
+- [ ] Projet TypeScript (Node 24, ESM, strict, oxlint, Vitest), structure modulaire (section 6).
 - [ ] Client Vertex AI isolé ; modèle, région, jetons, délais en configuration.
 - [ ] Prompts système (consignes, cadre des données non fiables) et schéma de sortie strict.
 - [ ] Collecteurs : Monitoring, Logging (filtrage et **masquage des données personnelles**), Cloud Run (révisions, trafic, déploiements récents), Cloud SQL (métadonnées et métriques, sans connexion).
@@ -211,24 +211,24 @@ Les lots se font dans l'ordre ; chacun se termine par ses critères avant le sui
 
 ## 6. Structure du code proposée
 ```
-sre-agent/                    (apps/sre-agent/ ou dépôt aiops-sre, à trancher)
-├── app/
-│   ├── main.py
-│   ├── ingestion/            pubsub_handler.py, event_parser.py
-│   ├── diagnostics/          monitoring.py, logging.py, cloud_run.py, cloud_sql.py, redaction.py
-│   ├── llm/                  vertex_client.py, prompts.py, schemas.py
-│   ├── policy/               engine.py, rules.py, validation.py
-│   ├── orchestration/        workflows_client.py, runbook_registry.py
+apps/sre-agent/               (recommandé ; dépôt séparé possible)
+├── src/
+│   ├── main.ts
+│   ├── ingestion/            pubsub-handler.ts, event-parser.ts
+│   ├── diagnostics/          monitoring.ts, logging.ts, cloud-run.ts, cloud-sql.ts, field-allowlist.ts
+│   ├── llm/                  vertex-client.ts, prompts.ts, schemas.ts (Zod)
+│   ├── policy/               engine.ts, rules.ts, validation.ts, alert-runbook-map.ts
+│   ├── orchestration/        workflows-client.ts, runbook-registry.ts
 │   ├── runbooks/
-│   ├── incidents/            repository.py, state_machine.py
-│   ├── verification/         recovery_check.py
+│   ├── incidents/            repository.ts, state-machine.ts
+│   ├── verification/         recovery-check.ts
 │   └── observability/
-├── workflows/                cloud_run_rollback.yaml, cloud_run_scale.yaml, cloud_sql_diagnostic.yaml, cloud_sql_scale.yaml
+├── workflows/                cloud-run-rollback.yaml, cloud-run-scale.yaml, cloud-sql-diagnostic.yaml, cloud-sql-scale.yaml
 ├── policies/                 actions.yaml, permissions.yaml, thresholds.yaml
 ├── config/                   dev.yaml, staging.yaml, prod.yaml
-├── tests/                    unit/, integration/, scenarios/
+├── test/                     unit/, integration/, scenarios/
 ├── Dockerfile
-├── requirements.txt          (ou pyproject.toml)
+├── package.json, tsconfig.json
 └── README.md
 ```
 L'infrastructure (comptes, Pub/Sub, Workflows, Firestore, Cloud Run) se décrit dans `infra/` (Terraform du dépôt), écrit et appliqué par un humain, et non dans un dossier `infrastructure/` propre à l'agent.
@@ -271,7 +271,7 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 | Sécurité | Interrupteur général et audit | à faire |
 | Alertes | Sujets et abonnement Pub/Sub | à faire |
 | Alertes | Consommateur d'alertes | à faire |
-| Agent | Worker Python | à faire |
+| Agent | Worker TypeScript | à faire |
 | Agent | Collecteurs Monitoring et Logging (avec masquage) | à faire |
 | Agent | Intégration du modèle et schémas de réponse | à faire |
 | Décision | Moteur de règles | à faire |
@@ -284,4 +284,4 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 | Validation | Tests hors production | à faire |
 | Production | Premières remédiations (L2 puis L3) | à faire |
 
-Répartition : le Terraform (`infra/`), le pont Telegram (`ops/`), la CI (`.github/`) et `CLAUDE.md` sont faits par un humain ; le code Python de l'agent, ses tests, `policies/` et `workflows/` peuvent être écrits par les agents de développement, par issues, une fois les ADR acceptés.
+Répartition : le Terraform (`infra/`), le pont Telegram (`ops/`), la CI (`.github/`) et `CLAUDE.md` sont faits par un humain ; le code TypeScript de l'agent, ses tests, `policies/` et `workflows/` peuvent être écrits par les agents de développement, par issues, une fois les ADR acceptés.

@@ -1,7 +1,7 @@
 # ADR 0018 : agent SRE (AIOps) sur Google Cloud, architecture d'ensemble
 
 - **Date** : 2026-12-19
-- **Statut** : **proposé**, à valider par le propriétaire. Rien n'est créé : ni projet, ni ressource, ni code.
+- **Statut** : **accepté par le propriétaire le 2026-12-19** (stack et recommandations de robustesse ; langage : **TypeScript**, pour ne pas ajouter de langage au dépôt). Rien n'est encore créé : ni projet, ni ressource, ni code.
 - **Remplace** : la section « Temps 3 : agent administrateur (orientation, pas décidé) » de `0016-observabilite-cloud-monitoring.md` (chaîne Pub/Sub → pont Telegram → GitHub Actions). Le reste de l'ADR 0016 (collecte, tableau de bord, alertes) reste valable et sert d'entrée à l'agent.
 - **ADR liés** : 0019 (modèle de langage), 0020 (identités et garde-fous), 0021 (moteur de règles et runbooks), 0022 (autonomie progressive).
 - **Plan de travail** : `../aiops/README.md`.
@@ -27,7 +27,7 @@ Cloud Monitoring (politiques d'alerte de l'ADR 0016)
    ▼
 Pub/Sub : sujet sre-alerts ── abonnement sre-agent-sub (push, OIDC) ── sujet de rebut sre-alerts-dlq
    ▼
-Cloud Run : service sre-agent (Python, compte sre-agent-sa, lecture seule)
+Cloud Run : service sre-agent (TypeScript, Node 24, compte sre-agent-sa, lecture seule)
    ├─ ingestion : validation, identifiant d'incident stable, déduplication, FIRING / RESOLVED
    ├─ diagnostic : Monitoring, Logging, Cloud Run, Cloud SQL (lectures d'API, jamais de connexion à la base)
    ├─ modèle de langage : Claude sur Vertex AI (ADR 0019), réponse JSON validée par schéma
@@ -45,7 +45,7 @@ Vérification après action : métriques, tests de disponibilité, journaux, fen
 | Domaine | Choix | Raison |
 |---|---|---|
 | Hébergement de l'agent | Cloud Run (service `sre-agent`) | déjà utilisé, mise à l'échelle à zéro, pas de Kubernetes |
-| Langage | **Python** (worker léger ; FastAPI seulement si des points d'entrée HTTP internes le justifient) | bibliothèques Google Cloud et Vertex AI les plus complètes ; **nouveau langage dans le dépôt**, voir « Conséquences » |
+| Langage | **TypeScript** (Node 24, ESM, strict), comme `apps/api` ; worker léger, sans framework HTTP lourd | **choix du propriétaire (2026-12-19)** : pas de langage de plus ; mêmes outils (oxlint, Vitest), même CI, mêmes règles d'agents ; bibliothèques `@google-cloud/*` et accès à Claude par Vertex AI disponibles en TypeScript |
 | Transport des alertes | Pub/Sub avec relances et sujet de rebut | découple Monitoring de l'agent ; une alerte n'est pas perdue si l'agent est arrêté |
 | Modèle de langage | Claude via Vertex AI (ADR 0019) | reste dans Google Cloud, facturé sur le compte du projet |
 | Orchestration des actions | Cloud Workflows | étapes déclaratives, relances et délais natifs, journal d'exécution, identité séparée de l'agent |
@@ -81,8 +81,8 @@ Objectif du propriétaire : si l'agent tombe aussi, plus personne ne s'occupe de
 
 ## Conséquences
 - **Nouvelles briques Google Cloud** : Pub/Sub (déjà envisagé par l'ADR 0016), Cloud Workflows, Firestore, Vertex AI, éventuellement Cloud Build et Artifact Registry dans le nouveau projet. Toutes chez le fournisseur actuel : aucun nouveau fournisseur hors Anthropic via Vertex AI (ADR 0019).
-- **Python** : nouveau langage. Il faudra des règles propres (version, `ruff`, `mypy` strict, `pytest`), une CI dédiée et une mise à jour de `CLAUDE.md` (stack, commandes, interdits). `CLAUDE.md` et `.github/` sont réservés à l'humain.
-- **Dépôt** : dossier `apps/sre-agent/` du dépôt actuel ou dépôt séparé `aiops-sre` (structure proposée dans le plan). À trancher.
+- **TypeScript** : aucun nouveau langage. Les règles du dépôt (strict, pas de `any`, oxlint, Vitest) s'appliquent à l'agent ; `CLAUDE.md` devra seulement mentionner le nouveau dossier et ses commandes (réservé à l'humain).
+- **Dépôt** : avec TypeScript, recommandé dans ce dépôt, `apps/sre-agent/` (CI, lint, agents et règles communs). À confirmer.
 - **Règles du dépôt** : `CLAUDE.md` interdit aux agents de développement d'agir sur Google Cloud et de déployer. L'agent SRE est un **service d'exécution**, distinct de ces agents ; ses droits d'action sur la production sont l'objet de l'ADR 0020 et doivent être acceptés explicitement par le propriétaire. Les agents de développement restent soumis aux interdits actuels (ils écrivent le code de l'agent, ne le déploient pas et ne lui donnent aucun droit).
 - **Infrastructure** : tout se décrit en Terraform dans `infra/`, écrit et appliqué par un humain.
 - **Coût** : voir le plan, section « Budget » ; à chiffrer sur les pages de tarification avant le lot 1.

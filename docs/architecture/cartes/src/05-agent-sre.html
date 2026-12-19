@@ -15,8 +15,8 @@
 <body>
 <div class="head">
   <div><h1>Agent SRE : architecture cible</h1>
-  <p class="sub">Tout est <b>proposé</b> (ADR 0018 à 0022), rien n'est créé. Un projet AIOps par environnement ; en dev l'agent sert aux tests des workflows et des Jobs, puis reste inactif. Les cadres verts sont les ajouts que je recommande pour que l'agent tienne même quand le reste tombe.</p></div>
-  <div class="legend"><span><i class="c plan">proposé</i></span><span><i class="c ok">ajout recommandé</i></span><span><i class="c no">jamais</i></span></div>
+  <p class="sub">Stack <b>acceptée le 19/12/2026</b> (ADR 0018, 0019, en <b>TypeScript</b>) ; droits, règles et autonomie <b>proposés</b> (ADR 0020 à 0022). Rien n'est encore créé. Un projet AIOps par environnement ; en dev l'agent sert aux tests des workflows et des Jobs, puis reste inactif. Les cadres verts sont les ajouts de robustesse validés : l'agent doit tenir même quand le reste tombe.</p></div>
+  <div class="legend"><span><i class="c plan">proposé</i></span><span><i class="c ok">ajout validé</i></span><span><i class="c no">jamais</i></span></div>
 </div>
 
 <div class="main">
@@ -28,13 +28,13 @@
   <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="var(--plan)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   <section class="zone z-sre col">
     <div class="zt"><div class="icon" style="background:var(--sre)">2</div><h2>Agent</h2></div>
-    <div class="card dashed"><div class="top"><h3>Cloud Run sre-agent</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Compte</span><b>sre-agent-sa, lecture</b></li><li><span>Instances</span><b>0 → réveillé par Pub/Sub</b></li><li><span>Incident</span><b>id stable, dédoublonné</b></li><li><span>Contexte</span><b>métriques, journaux des composants</b></li></ul></div>
+    <div class="card dashed"><div class="top"><h3>Cloud Run sre-agent</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Langage</span><b>TypeScript, Node 24</b></li><li><span>Compte</span><b>sre-agent-sa, lecture</b></li><li><span>Instances</span><b>0 → réveillé par Pub/Sub</b></li><li><span>Incident</span><b>id stable, dédoublonné</b></li><li><span>Contexte</span><b>métriques, journaux des composants</b></li></ul></div>
     <div class="card dashed"><div class="top"><h3>Firestore</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Registre</span><b>incidents, actions, règles</b></li><li><span>Indépendant</span><b>de Cloud SQL</b></li></ul></div>
   </section>
   <div class="arrow"><svg viewBox="0 0 44 24"><path d="M2 12h36M30 4l9 8-9 8" fill="none" stroke="var(--plan)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   <section class="zone z-sre col">
     <div class="zt"><div class="icon" style="background:var(--sre)">3</div><h2>Décision</h2></div>
-    <div class="card rec"><div class="top"><h3>Voie déterministe</h3><i class="c ok">recommandé</i></div><ul class="facts"><li><span>Alerte connue</span><b>→ runbook prévu, sans modèle</b></li><li><span>Si Vertex AI tombe</span><b>l'agent agit quand même</b></li></ul></div>
+    <div class="card rec"><div class="top"><h3>Voie déterministe</h3><i class="c ok">validé</i></div><ul class="facts"><li><span>Alerte connue</span><b>→ runbook prévu, sans modèle</b></li><li><span>Si Vertex AI tombe</span><b>l'agent agit quand même</b></li></ul></div>
     <div class="card dashed"><div class="top"><h3>Claude via Vertex AI</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>Rôle</span><b>diagnostic, cas inconnus</b></li><li><span>Données</span><b>aucune donnée d'utilisateur</b></li><li><span>Sortie</span><b>JSON, schéma strict</b></li><li><span>Erreur</span><b>aucune action</b></li></ul></div>
     <div class="card dashed"><div class="top"><h3>Moteur de règles</h3><i class="c plan">proposé</i></div><ul class="facts"><li><span>11 contrôles</span><b>sans modèle</b></li><li><span>Résultat</span><b>refus, approbation, autorisé</b></li><li><span>Erreur interne</span><b>refus</b></li></ul></div>
   </section>
@@ -54,7 +54,7 @@
 
 <div class="bottom">
   <div class="card rec">
-    <div class="top"><h3>Qui surveille l'agent ?</h3><i class="c ok">recommandé</i></div>
+    <div class="top"><h3>Qui surveille l'agent ?</h3><i class="c ok">validé</i></div>
     <ul class="facts">
       <li><span>Rebut non vide</span><b>alerte directe e-mail + Telegram</b></li>
       <li><span>Message en attente &gt; 10 min</span><b>alerte directe</b></li>
@@ -64,7 +64,7 @@
     </ul>
   </div>
   <div class="card rec">
-    <div class="top"><h3>Ne pas tomber avec la prod</h3><i class="c ok">recommandé</i></div>
+    <div class="top"><h3>Ne pas tomber avec la prod</h3><i class="c ok">validé</i></div>
     <ul class="facts">
       <li><span>Région de l'agent</span><b>europe-west1, pas Paris</b></li>
       <li><span>Firestore</span><b>multi-région eur3</b></li>
