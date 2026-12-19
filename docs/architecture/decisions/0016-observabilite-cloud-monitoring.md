@@ -74,6 +74,8 @@ Chaque alerte porte une **documentation** (texte Markdown dans la politique) : c
 `/shutdown` arrête volontairement la base et le worker : les alertes « base injoignable », « worker arrêté » et les uptime checks partiront pendant l'arrêt. Choix du propriétaire : rien de spécial (une sourdine automatique par le pont reste possible plus tard, rôle `roles/monitoring.snoozeEditor`).
 
 ### Temps 3 : agent administrateur (orientation, pas décidé)
+> **2026-12-19** : orientation remplacée par la proposition des ADR 0018 à 0022 (agent SRE dans un projet Google Cloud dédié, Pub/Sub, Cloud Workflows, Firestore, Claude via Vertex AI). Plan : `../aiops/README.md`. Le texte ci-dessous est gardé pour l'historique.
+
 Alerte → canal Pub/Sub → abonnement push vers le pont → `repository_dispatch` GitHub → workflow `agent-admin` qui reçoit l'alerte et sa documentation.
 Points à trancher par le propriétaire avant ce temps, car ils touchent aux règles de `CLAUDE.md` :
 - un agent n'a aujourd'hui **aucun** droit sur Google Cloud (pas de `gcloud`) : il faudrait une identité dédiée en **lecture** (journaux, métriques), et une liste fermée d'actions de réparation (redémarrer une révision, relancer le worker, rallumer la base) ;

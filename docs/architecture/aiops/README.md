@@ -1,0 +1,287 @@
+# Agent SRE (AIOps) : feuille de route et plan de travail
+
+- **Date** : 2026-12-19
+- **Statut** : **prévu**, rien n'est mis en place. Les décisions sont des ADR **proposés**, à valider par le propriétaire avant tout travail :
+  - `../decisions/0018-agent-sre-architecture.md` : architecture d'ensemble ;
+  - `../decisions/0019-agent-sre-modele-claude-vertex.md` : modèle de langage ;
+  - `../decisions/0020-agent-sre-identites-garde-fous.md` : identités, droits, interrupteur ;
+  - `../decisions/0021-agent-sre-moteur-regles-runbooks.md` : moteur de règles et runbooks ;
+  - `../decisions/0022-agent-sre-autonomie-progressive.md` : niveaux L1, L2, L3 et mise en production.
+- **Chantier** : T03 de `../chantiers-techniques.md`.
+
+## Objectif
+Un agent qui reçoit un incident, comprend son contexte, identifie une cause probable, choisit une remédiation **autorisée**, la fait exécuter et vérifie le rétablissement du service. Un système de production, pas un assistant conversationnel relié aux API de Google Cloud.
+
+## 1. Architecture cible
+```
+Infrastructure surveillée (kitchn-dev-515310, puis kitchn-prod-515310)
+  Cloud Run : my-api, my-web-app, my-api-worker · Cloud SQL (privé) · Redis · bucket
+        │
+Cloud Monitoring : politiques d'alerte, métriques, journaux (ADR 0016)
+        │  canal Pub/Sub
+Pub/Sub : sre-alerts → sre-agent-sub (relances) → sre-alerts-dlq (rebut)
+        │
+SRE Agent : Cloud Run sre-agent, Python
+  collecte du contexte · diagnostic · appel du modèle (Claude via Vertex AI)
+  · moteur de règles · gestion des incidents
+        │  seulement si autorisé
+Cloud Workflows : un workflow par runbook
+        │
+Services de remédiation : Cloud Run (trafic, capacité), Cloud SQL (diagnostic, capacité sur approbation)
+        │
+Vérification après action : Monitoring, tests de disponibilité, journaux, historique Firestore
+```
+
+## 2. Stack retenue (proposée)
+| Composant | Choix |
+|---|---|
+| Infrastructure | Google Cloud, projet dédié (nom proposé `kitchn-aiops`) |
+| Hébergement de l'agent | Cloud Run |
+| Langage | Python, worker léger (FastAPI seulement si nécessaire) |
+| Réception des alertes | Pub/Sub |
+| Surveillance, journaux | Cloud Monitoring, Cloud Logging |
+| Modèle de langage | Claude Opus 5.5 (`claude-opus-5-5`), via Vertex AI / Model Garden, mode géré par Google ; identifiant en configuration |
+| Orchestration | Cloud Workflows (Cloud Run Jobs pour les opérations longues) |
+| État et historique | Firestore |
+| Secrets | Secret Manager |
+| Identités | IAM, comptes de service |
+| Construction | Cloud Build et Artifact Registry, ou le pipeline GitHub existant (à trancher) |
+| Conteneur | Docker |
+
+Pas de Kubernetes, pas de service hors Google Cloud, pas de backend supplémentaire.
+
+## 3. Questions à trancher par le propriétaire avant le lot 1
+1. **Accepter les ADR 0018 à 0022** (ou les modifier).
+2. **Projet** : un projet AIOps unique qui surveille dev et prod, ou un projet par environnement.
+3. **Dépôt** : `apps/sre-agent/` dans ce dépôt (CI et règles communes) ou dépôt séparé `aiops-sre`.
+4. **Environnement de test des remédiations** : dev en tient lieu, ou création d'un staging (coût d'une base et de services de plus).
+5. **Région du modèle** : point d'accès européen disponible pour Claude sur Vertex AI ? Sinon, accepter ou non l'envoi d'extraits de journaux hors UE (ADR 0019).
+6. **Budget mensuel** de l'agent (modèle et infrastructure) et plafond de jetons par jour.
+7. **Règles du dépôt** : mise à jour de `CLAUDE.md` (Python, commandes, place de l'agent SRE par rapport aux interdits), réservée à l'humain.
+
+## 4. Phases
+
+### Phase 0 : fondations Google Cloud et gouvernance (P0, prérequis)
+- [ ] Créer le projet AIOps.
+- [ ] Définir les environnements (dev, staging éventuel, prod) et ce que chacun surveille.
+- [ ] Choisir les régions (agent : `europe-west9` ; modèle : selon disponibilité).
+- [ ] Vérifier la disponibilité de Claude Opus 5.5 dans Model Garden pour la région retenue, et les conditions de traitement des données.
+- [ ] Activer les API : `run`, `pubsub`, `workflows`, `aiplatform`, `firestore`, `monitoring`, `logging`, `secretmanager`, `cloudbuild`, `artifactregistry` (`*.googleapis.com`).
+- [ ] Demander les quotas Vertex AI.
+- [ ] Budget et alertes de facturation (rappel : une alerte de budget **ne plafonne pas** la dépense).
+- [ ] Cloud Build et Artifact Registry (si retenus).
+- [ ] Conventions de nommage (préfixe `sre-`) et libellés (`app=sre-agent`, `env=…`, `owner=…`).
+
+Livrable : projet prêt, API actives, régions choisies, budget suivi, architecture IAM validée.
+Critère : l'environnement peut héberger l'agent et appeler les API nécessaires **sans compte administrateur global**.
+
+### Phase 1 : identités et sécurité (P0, bloquante pour toute action)
+- [ ] Créer `sre-agent-sa`, `sre-orchestrator-sa`, `sre-remediation-sa` (ADR 0020).
+- [ ] Rôles personnalisés minimaux et liaisons **sur chaque ressource** autorisée.
+- [ ] Accès Vertex AI et Firestore de `sre-agent-sa`.
+- [ ] Lecture Monitoring et Logging sur les projets surveillés.
+- [ ] Droit d'invoquer les workflows, droit d'emprunter `sre-remediation-sa` pour `sre-orchestrator-sa` seulement.
+- [ ] Documenter les droits de modification Cloud Run et Cloud SQL (matrice ci-dessous).
+- [ ] Journaux d'audit Cloud (Data Access pour Firestore et Workflows).
+- [ ] Interrupteur général (trois niveaux, ADR 0020) et procédure d'arrêt d'urgence.
+
+Règle : `sre-agent-sa` n'a **aucun** droit de modification de l'infrastructure.
+Livrable : matrice IAM validée et testée.
+
+#### Matrice IAM (proposée)
+| Ressource | `sre-agent-sa` | `sre-orchestrator-sa` | `sre-remediation-sa` |
+|---|---|---|---|
+| Métriques, alertes (projets surveillés) | lecture | — | lecture (vérification) |
+| Journaux (projets surveillés) | lecture | — | — |
+| Services Cloud Run `my-api`, `my-web-app` | lecture | — | bascule du trafic, capacité |
+| Service `my-api-worker`, Job `my-api-migrate` | lecture | — | — |
+| Instance Cloud SQL | lecture des métadonnées | — | changement de palier (si `cloud_sql_scale` accepté) |
+| Vertex AI (projet AIOps) | appel du modèle | — | — |
+| Firestore (projet AIOps) | lecture, écriture | écriture des exécutions | — |
+| Workflows du catalogue | invoquer | exécuter | — |
+| `sre-remediation-sa` | — | emprunter l'identité | — |
+
+### Phase 2 : chaîne d'alertes (P0, ingestion)
+| Ressource | Nom |
+|---|---|
+| Sujet Pub/Sub | `sre-alerts` |
+| Abonnement | `sre-agent-sub` (push OIDC vers `sre-agent`) |
+| Sujet de rebut | `sre-alerts-dlq` |
+| Service Cloud Run | `sre-agent` |
+| Canal Monitoring | `sre-pubsub-channel` |
+
+- [ ] Sujet, abonnement, rebut (nombre de tentatives, délai d'accusé).
+- [ ] Canal Pub/Sub dans Cloud Monitoring, ajouté aux politiques de l'ADR 0016 (en plus de Telegram et de l'e-mail, qui restent).
+- [ ] Consommateur : validation du message, normalisation, identifiant d'incident stable, déduplication (transaction Firestore), états `FIRING` et `RESOLVED`, incident déjà en cours, messages invalides (accusés et journalisés, pas relancés à l'infini).
+- [ ] Enregistrement des incidents dans Firestore.
+
+Livrable : une alerte Monitoring arrive dans `sre-agent` et est enregistrée, **sans appel au modèle**.
+
+### Phase 3 : l'agent (P0, cœur)
+- [ ] Projet Python (version, `ruff`, `mypy` strict, `pytest`), structure modulaire (section 6).
+- [ ] Client Vertex AI isolé ; modèle, région, jetons, délais en configuration.
+- [ ] Prompts système (consignes, cadre des données non fiables) et schéma de sortie strict.
+- [ ] Collecteurs : Monitoring, Logging (filtrage et **masquage des données personnelles**), Cloud Run (révisions, trafic, déploiements récents), Cloud SQL (métadonnées et métriques, sans connexion).
+- [ ] Documentation de l'alerte (ADR 0016) jointe au contexte.
+- [ ] Historique des incidents du service.
+- [ ] Délais et relances du modèle ; panne = aucune action, escalade.
+
+Entrée du modèle :
+```json
+{
+  "incident_id": "INC-…",
+  "service": "my-api",
+  "environment": "prod",
+  "alert": "high_error_rate",
+  "alert_documentation": "…",
+  "metrics": {},
+  "logs": [],
+  "recent_deployments": [],
+  "incident_history": [],
+  "available_runbooks": []
+}
+```
+Sortie (validée par schéma, `confidence` n'autorise jamais rien seule) :
+```json
+{
+  "diagnosis": "deployment_regression",
+  "severity": "critical",
+  "confidence": 0.96,
+  "action": "rollback_cloud_run",
+  "target": "my-api",
+  "parameters": { "revision": "my-api-00042-abc" },
+  "requires_approval": false,
+  "reasoning_summary": "Hausse des erreurs 5xx juste après la révision 00043."
+}
+```
+Livrable : l'agent diagnostique et propose, **sans exécuter**.
+
+### Phase 4 : moteur de règles et catalogue (P0, sécurité des décisions)
+- [ ] Moteur indépendant du modèle (onze vérifications, ADR 0021).
+- [ ] `policies/actions.yaml`, `permissions.yaml`, `thresholds.yaml`.
+- [ ] Seuils de confiance par runbook, limites, délais de carence, approbations.
+- [ ] Idempotence et déduplication, disjoncteur, interrupteur.
+
+Livrable : le moteur accepte ou refuse une proposition du modèle de façon indépendante, avec la raison.
+
+### Phase 5 : workflows et exécution (P1, remédiation)
+- [ ] `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-sql-diagnostic`, `sre-cloud-sql-scale`.
+- [ ] Connecteurs Google Cloud, comptes d'exécution, préconditions revérifiées, relances, délais, conditions d'arrêt.
+- [ ] Retour du résultat à l'agent, journalisation de chaque opération.
+
+Règle : aucun workflow n'accepte de commande ou d'expression libre.
+Livrable : première remédiation réelle et contrôlée hors production.
+
+### Phase 6 : vérification, mémoire, observabilité (P1, fiabilité)
+Collections Firestore :
+```
+incidents/{incident_id}
+diagnostics/{diagnostic_id}
+actions/{action_id}
+policies/{policy_version}
+runbook_executions/{execution_id}
+control/kill_switch
+```
+Firestore est le **registre opérationnel** des incidents, pas une mémoire conversationnelle.
+
+- [ ] Enregistrer diagnostics, actions, versions des règles.
+- [ ] Vérification après action : métriques, tests de disponibilité (`/dbup`, `/api/health`), journaux, comparaison aux seuils de rétablissement, **fenêtre de stabilisation** sans rechute.
+- [ ] Échec de remédiation détecté, boucles empêchées, escalade humaine (Telegram).
+- [ ] Tableau de bord de l'agent : incidents traités, temps de diagnostic, temps de rétablissement, taux de réussite, actions refusées par le moteur, coût du modèle, erreurs du worker et des workflows.
+
+Livrable : historique complet et preuve du rétablissement.
+
+### Phase 7 : tests et mise en production (P1)
+- [ ] Tests unitaires, d'intégration Google Cloud, du format de sortie du modèle, de refus du moteur, de droits IAM, de doublons Pub/Sub, de panne Vertex AI, de panne Workflows, de remédiation hors production, de non-régression.
+- [ ] Scénarios simulés et négatifs de l'ADR 0022.
+- [ ] Déploiement progressif : L1, puis L2, puis L3 sur peu de runbooks.
+
+## 5. Lots
+| Lot | Phases | Résultat |
+|---|---|---|
+| 1 | 0 + 1 | Infrastructure et sécurité prêtes |
+| 2 | 2 | Alertes reçues par l'agent |
+| 3 | 3 | Diagnostic par le modèle |
+| 4 | 4 | Décisions contrôlées |
+| 5 | 5 | Premières remédiations |
+| 6 | 6 | Vérification et audit |
+| 7 | 7 | Production et autonomie |
+
+Les lots se font dans l'ordre ; chacun se termine par ses critères avant le suivant.
+
+## 6. Structure du code proposée
+```
+sre-agent/                    (apps/sre-agent/ ou dépôt aiops-sre, à trancher)
+├── app/
+│   ├── main.py
+│   ├── ingestion/            pubsub_handler.py, event_parser.py
+│   ├── diagnostics/          monitoring.py, logging.py, cloud_run.py, cloud_sql.py, redaction.py
+│   ├── llm/                  vertex_client.py, prompts.py, schemas.py
+│   ├── policy/               engine.py, rules.py, validation.py
+│   ├── orchestration/        workflows_client.py, runbook_registry.py
+│   ├── runbooks/
+│   ├── incidents/            repository.py, state_machine.py
+│   ├── verification/         recovery_check.py
+│   └── observability/
+├── workflows/                cloud_run_rollback.yaml, cloud_run_scale.yaml, cloud_sql_diagnostic.yaml, cloud_sql_scale.yaml
+├── policies/                 actions.yaml, permissions.yaml, thresholds.yaml
+├── config/                   dev.yaml, staging.yaml, prod.yaml
+├── tests/                    unit/, integration/, scenarios/
+├── Dockerfile
+├── requirements.txt          (ou pyproject.toml)
+└── README.md
+```
+L'infrastructure (comptes, Pub/Sub, Workflows, Firestore, Cloud Run) se décrit dans `infra/` (Terraform du dépôt), écrit et appliqué par un humain, et non dans un dossier `infrastructure/` propre à l'agent.
+
+## 7. MVP : deux cas d'usage
+**Cas 1 : Cloud Run, régression après déploiement** (`my-api` ou `my-web-app`)
+1. Monitoring détecte une hausse des erreurs 5xx (alerte « Erreurs serveur » de l'ADR 0016).
+2. L'agent récupère métriques, journaux et révisions récentes.
+3. Le modèle identifie une régression probable liée au dernier déploiement.
+4. Le moteur vérifie les conditions (dont les migrations, ADR 0021).
+5. Le workflow renvoie le trafic vers la révision précédente saine.
+6. L'agent vérifie le retour à la normale.
+
+**Cas 2 : Cloud SQL, saturation des connexions**
+1. Monitoring détecte une saturation (alerte « Base saturée »).
+2. L'agent récupère métriques et journaux.
+3. Le modèle analyse les causes probables (montée en instances de l'API ou du worker, requêtes longues, palier trop petit).
+4. L'agent nomme les services probablement responsables.
+5. Le moteur n'autorise que les opérations prévues.
+6. Action automatique (diagnostic, éventuellement `scale_cloud_run` vers le bas) ou escalade humaine.
+
+Ces deux cas éprouvent toute la chaîne.
+
+## 8. Critères de réussite
+Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, refus faute de contexte, aucune action par défaut sur erreur du modèle, interrupteur indépendant, vérification systématique, coûts mesurés).
+
+## 9. Budget et pilotage des coûts
+À prévoir : consommation du modèle sur Vertex AI ; Cloud Run ; Pub/Sub ; Cloud Workflows ; Firestore ; Logging et Monitoring ; Artifact Registry.
+- **Tarif du modèle** : la feuille de route d'origine cite 4 $ par million de jetons en entrée et 20 $ en sortie (point d'accès global, tarif différent en multi-région) ; **à vérifier** sur la page de tarification Vertex AI avant le lot 3.
+- Budget dédié au projet AIOps, alertes de consommation, et **plafond appliqué par l'agent** (jetons par incident et par jour), car une alerte de budget ne coupe rien.
+
+## 10. Suivi
+| Domaine | Tâche | État |
+|---|---|---|
+| Décisions | Valider les ADR 0018 à 0022 et les questions de la section 3 | à faire |
+| Fondations | Préparer le projet AIOps | à faire |
+| Fondations | Activer les API et choisir les régions | à faire |
+| Fondations | Configurer Vertex AI et Claude Opus 5.5 | à faire |
+| Sécurité | Créer les comptes de service et rôles IAM | à faire |
+| Sécurité | Interrupteur général et audit | à faire |
+| Alertes | Sujets et abonnement Pub/Sub | à faire |
+| Alertes | Consommateur d'alertes | à faire |
+| Agent | Worker Python | à faire |
+| Agent | Collecteurs Monitoring et Logging (avec masquage) | à faire |
+| Agent | Intégration du modèle et schémas de réponse | à faire |
+| Décision | Moteur de règles | à faire |
+| Décision | Catalogue de runbooks | à faire |
+| Exécution | Workflows Cloud Run | à faire |
+| Exécution | Workflows Cloud SQL | à faire |
+| Observabilité | Registre Firestore | à faire |
+| Observabilité | Vérification après action | à faire |
+| Observabilité | Tableau de bord de l'agent | à faire |
+| Validation | Tests hors production | à faire |
+| Production | Premières remédiations (L2 puis L3) | à faire |
+
+Répartition : le Terraform (`infra/`), le pont Telegram (`ops/`), la CI (`.github/`) et `CLAUDE.md` sont faits par un humain ; le code Python de l'agent, ses tests, `policies/` et `workflows/` peuvent être écrits par les agents de développement, par issues, une fois les ADR acceptés.

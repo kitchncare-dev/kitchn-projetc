@@ -23,6 +23,7 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 | `architecture/api.md` | Conventions des routes de l'API | Humain, agents |
 | `architecture/performance-requetes.md` | Règles pour alléger les requêtes et les données envoyées (pages, agrégats, chargement à la demande, cache) | Humain, agents |
 | `architecture/chantiers-techniques.md` | Chantiers d'infrastructure et de socle à venir (hors carte des fonctionnalités) | Humain, agents |
+| `architecture/aiops/README.md` | Agent SRE (AIOps) : feuille de route, phases, MVP et suivi (chantier T03) | Humain, agents |
 | `architecture/decisions/` | Un fichier par décision importante (ADR) | Humain, agents (sur proposition) |
 
 ## Règles de mise à jour

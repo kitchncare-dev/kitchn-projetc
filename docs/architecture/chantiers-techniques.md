@@ -7,6 +7,7 @@ Un chantier qui touche `infra/`, `ops/` ou `.github/` est fait par un humain (ce
 |---|---|---|---|---|
 | T01 | Base PostgreSQL plus robuste : haute disponibilité et répliques en lecture | à fixer | prévu | 2026-12-04 |
 | T02 | Interrupteur Telegram : droits manquants (`/start_all` refusé en 403) et nombre d'instances dans `/etat` | haute | en cours : droits ajoutés dans `infra/` (à appliquer), code du bot à faire | 2026-12-04 |
+| T03 | Agent SRE (AIOps) : diagnostic et remédiation des incidents, sur Google Cloud | à fixer | prévu : documentation et ADR 0018 à 0022 proposés, rien n'est mis en place | 2026-12-19 |
 
 ## T01 : base PostgreSQL plus robuste
 
@@ -42,3 +43,9 @@ Cause certaine pour `my-api` et `my-api-worker` : ces services sont reliés au V
 2. Afficher dans Telegram et dans les journaux le message d'erreur de Google (`error.message` de la réponse) à côté du code HTTP : il nomme la permission manquante, ce qui réglera le cas de `my-web-app`.
 3. `/etat` : nombre d'instances en marche par service (actives et en attente), avec le minimum et le maximum de la révision et une alerte « montée en charge » quand il y en a plus que le minimum. Source : métrique Cloud Monitoring `run.googleapis.com/container/instance_count` (regroupée par `service_name` et `state`, 1 à 3 minutes de retard). Droit nécessaire : `monitoring.timeSeries.list` (rôle personnalisé de l'étape 1).
 4. Noter que le worker est limité à **une instance** (`max_instance_count = 1`, `infra/modules/app/notifications.tf`) : il ne peut pas se multiplier tant que ce maximum n'est pas relevé. L'API et le front montent de 0 à 3 instances en dev (`min_instances`, `max_instances`).
+
+## T03 : agent SRE (AIOps)
+
+**Besoin** (propriétaire, 2026-12-19) : un agent hébergé dans Google Cloud qui reçoit les alertes, diagnostique avec Claude (Vertex AI), choisit une remédiation dans un catalogue fermé, la fait exécuter sous garde-fous et vérifie le rétablissement.
+
+**État** : documentation seulement. Plan de travail, phases, MVP et suivi : `aiops/README.md`. Décisions proposées, à valider : ADR 0018 (architecture), 0019 (modèle), 0020 (identités et garde-fous), 0021 (moteur de règles et runbooks), 0022 (autonomie progressive). Les questions à trancher avant le premier lot sont dans la section 3 du plan.
