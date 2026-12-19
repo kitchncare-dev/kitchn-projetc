@@ -19,7 +19,11 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 
 ### R05 `/planning` : calendrier (F18, F21)
 - **Statut** : faite (2026-12-10, `apps/web/app/(restaurateur)/planning/`, composant commun avec T14 `components/schedule/schedule-calendar.tsx`). Rubrique « Accueil » de la navigation.
-- **Affiche** : grille du mois (lundi en premier, mois précédent et suivant en boutons ronds), jour du jour cerclé, point cuivre sous les jours qui ont un rendez-vous ; toucher un jour n'affiche que ses rendez-vous (toucher de nouveau : tout le mois), sinon les rendez-vous du mois groupés par jour (« Aujourd'hui », « Demain », puis la date). Même carte qu'à l'accueil. Vide : « Rien de planifié… » (ce jour-là, ce mois-ci, ou pour le moment).
+- **Affiche** (refait le 2026-12-19 d'après un modèle fourni par le propriétaire) :
+  - **Grille du mois en tuiles** (lundi en premier) : jours de la semaine en pilules grises ; chaque jour est une tuile nette avec son numéro et un point cuivre par rendez-vous (trois au plus) ; aujourd'hui est encadré ; les jours passés sont grisés ; les cases hors du mois sont en pointillés. Mois précédent et suivant en boutons ronds ; le mois glisse sur le côté.
+  - **Toucher un jour** ouvre une tuile par-dessus le calendrier, qui grandit depuis le jour touché. Elle affiche le jour de la semaine (ou « Aujourd'hui »), la date en grand, le nombre de rendez-vous et leurs cartes (lien vers le suivi). Sans rendez-vous : « Rien de planifié ce jour-là. » La tuile couvre au moins le calendrier et s'allonge si la liste est longue. La croix ou Échap la ferment et rendent le focus au jour.
+  - **Sous le calendrier** : les rendez-vous du mois, groupés par jour (« Aujourd'hui », « Demain », puis la date). Vide : « Rien de planifié ce mois-ci » ou « pour le moment ».
+  - Mouvements coupés si l'appareil demande moins d'animations.
 - **Données** : `GET /v1/organizations/{org}/schedule`, même cache que R00.
 
 ## Demandes d'intervention
