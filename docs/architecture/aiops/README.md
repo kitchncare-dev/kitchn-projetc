@@ -52,12 +52,12 @@ Pas de Kubernetes, pas de service hors Google Cloud, pas de backend supplémenta
 
 ## 3. Questions à trancher par le propriétaire avant le lot 1
 1. **Accepter les ADR 0018 à 0022** (ou les modifier).
-2. **Projet** : un projet AIOps unique qui surveille dev et prod, ou un projet par environnement.
+2. ~~Projet~~ : **tranché le 2026-12-19**, un projet par environnement ; dev sert aux tests des workflows et des Jobs, puis l'agent de dev reste inactif (ADR 0018).
 3. **Dépôt** : `apps/sre-agent/` dans ce dépôt (CI et règles communes) ou dépôt séparé `aiops-sre`.
 4. **Environnement de test des remédiations** : dev en tient lieu, ou création d'un staging (coût d'une base et de services de plus).
-5. **Région du modèle** : point d'accès européen disponible pour Claude sur Vertex AI ? Sinon, accepter ou non l'envoi d'extraits de journaux hors UE (ADR 0019).
-6. **Budget mensuel** de l'agent (modèle et infrastructure) et plafond de jetons par jour.
-7. **Règles du dépôt** : mise à jour de `CLAUDE.md` (Python, commandes, place de l'agent SRE par rapport aux interdits), réservée à l'humain.
+5. ~~Région du modèle~~ : **tranché le 2026-12-19**, hors UE accepté si aucune donnée d'utilisateur n'est envoyée : métriques et journaux des composants seulement, par liste blanche de champs (ADR 0019).
+6. **Facturation du modèle** : le propriétaire souhaite le rattacher à son abonnement Claude ; un appel Vertex AI est facturé sur Google Cloud, pas sur l'abonnement (ADR 0019, point ouvert). Usage occasionnel : coût faible, plafond par jour dans l'agent.
+7. **Règles du dépôt** : mise à jour de `CLAUDE.md` (Python, commandes, place de l'agent SRE par rapport aux interdits), réservée à l'humain. Rien n'est acté.
 
 ## 4. Phases
 

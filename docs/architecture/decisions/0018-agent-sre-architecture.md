@@ -56,9 +56,19 @@ Vérification après action : métriques, tests de disponibilité, journaux, fen
 | Construction | Cloud Build et Artifact Registry, ou le pipeline GitHub existant (à trancher, voir plan) | |
 
 ### Emplacement : un projet Google Cloud dédié
-Un projet séparé (nom proposé : `kitchn-aiops`, un seul projet pour surveiller dev puis prod, ou un par environnement, à trancher) héberge l'agent, Pub/Sub, Workflows et Firestore.
+**Un projet AIOps par environnement** (choix du propriétaire, 2026-12-19) : `kitchn-aiops-dev` (nom proposé), qui surveille `kitchn-dev-515310`, puis `kitchn-aiops-prod`, qui surveille `kitchn-prod-515310`. Chacun héberge son agent, Pub/Sub, Workflows et Firestore.
+- **Dev sert seulement à éprouver** les workflows et les Jobs (ils font exactement ce qui est demandé, rien de plus) avant la prod. Une fois les tests terminés, l'agent de dev reste **inactif quelles que soient les alertes** : interrupteur général coupé, canal Pub/Sub retiré des politiques d'alerte de dev, service à zéro instance (aucun coût hors stockage). Il est réactivé seulement pour tester une évolution avant la prod.
 - Les droits sur `kitchn-dev-515310` et `kitchn-prod-515310` sont donnés **ressource par ressource** aux comptes de service de ce projet (ADR 0020).
 - Une compromission de l'agent ne donne aucun droit d'administration sur les projets de l'application ; son budget et ses quotas sont isolés.
+
+### Robustesse : l'agent ne doit pas tomber avec ce qu'il surveille (recommandations, 2026-12-19)
+Objectif du propriétaire : si l'agent tombe aussi, plus personne ne s'occupe de l'infrastructure. Ajouts proposés :
+1. **Les canaux humains restent premiers** : e-mail et Telegram reçoivent toujours les alertes en parallèle ; l'agent s'ajoute, ne remplace rien.
+2. **Surveillance de l'agent, sans l'agent** : alertes directes (e-mail et Telegram) sur sujet de rebut non vide, message en attente depuis plus de 10 minutes, erreurs du service `sre-agent` et des workflows ; **battement quotidien** (une fausse alerte de test publiée chaque jour, dont le traitement est attendu ; sinon alerte).
+3. **Voie déterministe** : une alerte connue déclenche son runbook prévu par une table « politique d'alerte → runbook » du moteur de règles, **sans le modèle**. Le modèle enrichit le diagnostic et traite les cas inconnus. Une panne de Vertex AI ne prive donc pas l'agent de ses remédiations certifiées.
+4. **Autre région que l'application** : agent et workflows en `europe-west1` (pas `europe-west9`), Firestore en multi-région `eur3`. Une panne de la région de Paris laisse l'agent diagnostiquer et prévenir.
+5. **Aucune dépendance à ce qui est surveillé** : ni le VPC, ni la base, ni Redis de l'application ; le pont Telegram de prod (approbations L2, interrupteur) vit dans le projet AIOps de prod, pas dans le projet de l'application.
+6. **Peu de pièces** : pas de serveur toujours allumé (Cloud Run à zéro instance, réveillé par Pub/Sub), pas de base à administrer (Firestore), orchestration sans serveur (Workflows).
 
 ### Identifiant d'incident stable
 `incident_id` = empreinte de (projet surveillé, identifiant de la politique, identifiant de la condition, ressource, heure de début de l'incident Monitoring). Création **dans une transaction Firestore** « créer si absent » : une notification rejouée, ou deux notifications identiques simultanées, ne créent qu'un incident et ne déclenchent au plus qu'une remédiation.

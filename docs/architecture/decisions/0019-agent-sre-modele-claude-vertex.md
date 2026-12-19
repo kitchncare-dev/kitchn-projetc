@@ -30,11 +30,19 @@ L'agent SRE a besoin d'un modèle de langage pour lire une alerte et son context
 - `confidence` n'est **jamais** une autorisation : c'est une condition parmi d'autres du moteur de règles (seuil minimal par runbook).
 
 ### Données envoyées au modèle
-- Les journaux de l'application peuvent contenir des données personnelles (adresses électroniques, adresses postales, noms, numéros) : ils sont **masqués avant l'envoi** (motifs connus, champs nommés), tronqués et limités en nombre de lignes. Jamais de secret, de jeton ou de corps de requête complet.
+- **Règle du propriétaire (2026-12-19)** : l'envoi au modèle, y compris hors Union européenne, est accepté **seulement si les données ne contiennent rien sur les utilisateurs** : métriques et journaux **des composants** uniquement.
+- Conséquence : une **liste blanche de champs**, pas un masquage a posteriori. Sont envoyés : métriques (taux d'erreur, latence, instances, CPU, mémoire, connexions), métadonnées des révisions et déploiements, état des services, journaux système des composants (démarrage, arrêt, plantage, dépassement mémoire, échec de sonde, opérations Cloud SQL) et, pour les journaux de requêtes, seulement **méthode, code de réponse, latence, route sans paramètres ni identifiants**. **Jamais** : le texte libre des journaux de l'application, une URL complète, une adresse IP, un identifiant d'utilisateur ou d'organisation, un corps de requête, un secret.
+- Un filtre de contrôle refuse l'envoi si un motif de donnée personnelle (adresse électronique, numéro, UUID) subsiste ; l'incident est alors traité sans modèle.
 - Les journaux contiennent du texte saisi par des utilisateurs : il peut contenir des **instructions malveillantes** (injection de consignes). Le prompt système le signale, l'entrée est encadrée comme donnée, et surtout la sécurité ne dépend pas du modèle : le moteur de règles et les workflows refusent tout ce qui sort du catalogue (ADR 0021).
 
 ### Pannes du modèle
 Délai par appel, relances limitées avec attente croissante, puis : incident marqué « diagnostic indisponible », **aucune action**, alerte humaine habituelle (ADR 0016). Une panne de Vertex AI ne bloque ni la réception ni l'enregistrement des alertes.
+
+### Facturation : pas d'abonnement Claude (point ouvert)
+Le propriétaire souhaite rattacher l'agent à son compte Claude, limité par l'abonnement, l'agent ne tournant qu'occasionnellement.
+- Un appel par **Vertex AI** est facturé sur le **compte de facturation Google Cloud** du projet, à la consommation : il ne passe pas par un abonnement Claude.
+- Un abonnement Claude (Pro, Max, Team…) sert à un usage humain dans les applications Claude et Claude Code ; un service de production qui appelle le modèle sans personne derrière relève de l'API (Vertex AI, ou l'API Anthropic avec une clé et un crédit prépayé). À confirmer dans les conditions d'Anthropic avant de trancher.
+- Vu l'usage occasionnel (quelques incidents par mois), le coût à la consommation est faible ; le plafond par jour appliqué par l'agent et un budget Google Cloud dédié encadrent la dépense.
 
 ## Conséquences
 - Nouveau sous-traitant (Anthropic, via Google) qui reçoit des extraits de journaux de production : à mentionner dans `securite.md` (sous-traitants) et la politique de confidentialité, une fois l'ADR accepté.
