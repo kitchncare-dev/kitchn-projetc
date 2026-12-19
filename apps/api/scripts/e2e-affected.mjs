@@ -42,6 +42,7 @@ const E2E_MODULES = {
   equipment: ['equipment', 'catalog'],
   idempotency: [],
   interventions: ['interventions', 'quotes', 'dispatch'],
+  'mail-outbox': ['mail'],
   messages: ['messages', 'files'],
   mfa: ['auth'],
   notifications: ['notifications', 'mail'],

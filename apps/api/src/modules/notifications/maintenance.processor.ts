@@ -13,6 +13,7 @@ import {
   MAINTENANCE_QUEUE,
   resolveRedisOptions,
 } from '../../core/queue/redis-config.js';
+import { MailOutboxSweeper } from '../mail/mail-outbox.sweeper.js';
 import { DocumentAlertsService } from './document-alerts.service.js';
 import { NotificationsService } from './notifications.service.js';
 
@@ -22,6 +23,12 @@ export const DOCUMENT_ALERTS_CRON = '0 7 * * *';
 /** Effacement quotidien des notifications supprimées depuis plus de 2 jours : 3 h 20, heure de Paris. */
 export const NOTIFICATIONS_PURGE_JOB = 'notifications-purge';
 export const NOTIFICATIONS_PURGE_CRON = '20 3 * * *';
+/** Boîte d'envoi des e-mails (ADR 0024) : remise en file des e-mails perdus par Redis, toutes les 5 minutes. */
+export const MAIL_OUTBOX_SWEEP_JOB = 'mail-outbox-sweep';
+export const MAIL_OUTBOX_SWEEP_EVERY_MS = 5 * 60_000;
+/** Effacement quotidien des e-mails terminés depuis plus de 7 jours : 3 h 40, heure de Paris. */
+export const MAIL_OUTBOX_PURGE_JOB = 'mail-outbox-purge';
+export const MAIL_OUTBOX_PURGE_CRON = '40 3 * * *';
 
 /**
  * Tâches planifiées (service my-api-worker, ADR 0010) : planificateur BullMQ (une seule exécution par échéance,
@@ -39,6 +46,7 @@ export class MaintenanceProcessor
   constructor(
     private readonly documentAlerts: DocumentAlertsService,
     private readonly notifications: NotificationsService,
+    private readonly mailOutbox: MailOutboxSweeper,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -67,6 +75,21 @@ export class MaintenanceProcessor
             backoff: { type: 'exponential', delay: 60_000 },
           },
         },
+        {
+          id: MAIL_OUTBOX_SWEEP_JOB,
+          repeat: { every: MAIL_OUTBOX_SWEEP_EVERY_MS },
+          opts: { removeOnComplete: true, removeOnFail: 100 },
+        },
+        {
+          id: MAIL_OUTBOX_PURGE_JOB,
+          repeat: { pattern: MAIL_OUTBOX_PURGE_CRON, tz: 'Europe/Paris' },
+          opts: {
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 60_000 },
+            removeOnComplete: true,
+            removeOnFail: 100,
+          },
+        },
       ],
       this.logger,
     );
@@ -80,6 +103,8 @@ export class MaintenanceProcessor
         if (job.name === DOCUMENT_ALERTS_JOB) return this.documentAlerts.run();
         if (job.name === NOTIFICATIONS_PURGE_JOB)
           return this.notifications.purgeDeleted();
+        if (job.name === MAIL_OUTBOX_SWEEP_JOB) return this.mailOutbox.sweep();
+        if (job.name === MAIL_OUTBOX_PURGE_JOB) return this.mailOutbox.purge();
         this.logger.warn(`Tâche inconnue ignorée : ${job.name}`);
         return undefined;
       },

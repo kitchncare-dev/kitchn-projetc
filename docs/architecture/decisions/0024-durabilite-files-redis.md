@@ -1,7 +1,7 @@
 # ADR 0024 : durabilité des files de tâches (Redis, BullMQ)
 
 - **Date** : 2026-12-19
-- **Statut** : **accepté** (2026-12-19, « ajoute la persistance côté Redis »). Couches 1a, 1b et 2 (instantanés) écrites ; couche 1c (boîte d'envoi) dans une branche séparée, car elle porte une migration ; STANDARD_HA en prod au lancement. Le Terraform reste appliqué par un humain.
+- **Statut** : **accepté** (2026-12-19, « ajoute la persistance côté Redis »). Couches 1a, 1b et 2 (instantanés) écrites ; couche 1c (boîte d'envoi) écrite dans une branche séparée, car elle porte une migration ; STANDARD_HA en prod au lancement. Le Terraform reste appliqué par un humain.
 - **ADR liés** : 0010 (notifications, Redis et BullMQ), 0016 (supervision et alertes), 0023 (staging temporaire).
 
 ## Contexte
@@ -47,17 +47,21 @@ Trois couches, de la moins chère à la plus chère. La première suffit à supp
 - Métrique `worker_sweeps_completed` (étiquette `job`) et alerte « Balayages du worker arrêtés » (`infra/modules/observability/queues.tf`) : aucun balayage d'une minute (`quotes-sweep`, `dispatch-sweep`, `arrival-watch`) depuis 10 minutes. Les tâches quotidiennes ne sont pas surveillées ainsi.
 - L'alerte part aussi quand Redis est injoignable ou le worker bloqué. Elle se coupe avec `enable_sweep_heartbeat_alert = false` (environnement en veille). Plus tard : runbook « redémarrer le worker » de l'agent SRE.
 
-**c. Boîte d'envoi des e-mails en base (outbox).**
+**c. Boîte d'envoi des e-mails en base (outbox).** *(fait : `apps/api/src/modules/mail/`, migration `mail_outbox` ; détails ci-dessous mis à jour)*
 - Nouvelle table `app.outbound_emails` :
-  - colonnes : `id`, `category`, `recipient`, `payload`, `status` (`pending`, `sent`, `failed`), `attempts`, `next_attempt_at`, `sent_at`, `created_at` ;
+  - colonnes : `id`, `category`, `payload` (le destinataire est **dans** le contenu chiffré, pas en clair), `status` (`PENDING`, `SENT`, `FAILED`), `attempts`, `next_attempt_at`, `sent_at`, `last_error`, `created_at`, `updated_at` ;
   - droits `SELECT, INSERT, UPDATE` pour `app_runtime` ;
   - pas de RLS par organisation : table technique, lue seulement par le worker.
-- `MailQueue.enqueue` écrit d'abord la ligne en base, dans la même transaction que l'action qui la motive quand c'est possible. La tâche BullMQ ne porte que l'`id`, avec `jobId = id` pour éviter les doublons.
+- `MailQueue.enqueue` écrit d'abord la ligne en base, puis dépose une tâche qui ne porte que l'`id` (`jobId = id`). Si Redis est injoignable à ce moment, la requête réussit quand même : la ligne attend le balayage.
+  - **Suite possible** : écrire la ligne dans la même transaction que l'action qui la motive (aujourd'hui, une écriture séparée juste après).
 - Le worker envoie, puis passe la ligne à `sent`.
-- Un balayage remet en file les lignes `pending` dont `next_attempt_at` est dépassé de plus de 5 minutes. Après une perte de Redis, les e-mails partent donc en retard, mais ils partent.
+- Le worker note chaque essai : prochain essai attendu (`next_attempt_at`, au rythme de BullMQ), échec définitif (refus du fournisseur, 8 essais, ou contenu illisible).
+- Un balayage (`mail-outbox-sweep`, file `maintenance`, toutes les 5 minutes) remet en file les lignes `PENDING` dont `next_attempt_at` est dépassé de plus de 5 minutes, avec un nouvel identifiant de tâche ; le worker ignore une ligne déjà envoyée. Après une perte de Redis, les e-mails partent donc en retard, mais ils partent.
+- Les tâches déposées avant la boîte d'envoi (e-mail complet dans Redis) restent lues par le worker. Pendant un déploiement, l'API passe avant le worker : l'ancien worker peut rater une tâche du nouveau format ; le balayage la reprend 5 minutes plus tard.
 - Le contenu porte des liens à jeton (vérification, réinitialisation) :
-  - `payload` est **chiffré** avec une clé de l'application (comme la clé du second facteur) ;
-  - il est **effacé dès l'envoi** ; les lignes envoyées sont purgées après 7 jours.
+  - `payload` est **chiffré** avec une clé dédiée (secret `mail-outbox-key`, variable `MAIL_OUTBOX_KEY`, lue par l'API et le worker) ;
+  - il est **effacé dès l'envoi ou l'échec définitif** (contrôle en base) ; les lignes terminées sont effacées après 7 jours par `app.purge_outbound_emails()` (`app_runtime` n'a pas `DELETE`).
+- **Ordre de mise en service** : appliquer Terraform (secret et variable) **avant** de déployer ce code, sinon l'API et le worker refusent de démarrer.
 - Garantie « au moins une fois » : un plantage entre l'envoi et la mise à jour peut envoyer l'e-mail deux fois. Ce doublon rare est accepté.
 
 ### 2. Infrastructure (Terraform, travail humain)

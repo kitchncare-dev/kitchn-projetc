@@ -2321,3 +2321,34 @@ model AppearanceSetting {
 
   @@map("appearance_settings")
 }
+
+/// État d'un e-mail de la boîte d'envoi (ADR 0024)
+enum OutboundEmailStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@map("outbound_email_status")
+}
+
+/// Boîte d'envoi des e-mails (ADR 0024, couche 1c) : l'e-mail est écrit ici avant d'entrer dans la file Redis ;
+/// une perte de Redis ne le fait plus disparaître (un balayage le remet en file). Table technique, sans organisation.
+model OutboundEmail {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Catégorie (password_reset, email_verification, notification…), sans donnée personnelle
+  category      String              @db.VarChar(64)
+  /// Destinataire et contenu chiffrés (AES-256-GCM, clé MAIL_OUTBOX_KEY) ; effacé dès l'envoi ou l'échec définitif
+  payload       String?
+  status        OutboundEmailStatus @default(PENDING)
+  attempts      Int                 @default(0)
+  /// Moment attendu du prochain essai : au-delà de 5 minutes de retard, le balayage remet l'e-mail en file
+  nextAttemptAt DateTime            @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  sentAt        DateTime?           @map("sent_at") @db.Timestamptz(6)
+  /// Dernière erreur du fournisseur (sans adresse ni contenu)
+  lastError     String?             @map("last_error") @db.VarChar(300)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, nextAttemptAt])
+  @@map("outbound_emails")
+}
