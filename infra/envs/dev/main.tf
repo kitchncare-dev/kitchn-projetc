@@ -72,6 +72,17 @@ module "observability" {
   enable_telegram           = true
   telegram_webhook_url      = module.telegram_bridge.alert_webhook_url
   telegram_webhook_password = module.telegram_bridge.alert_webhook_password
+
+  # Agent SRE (lot 2) : vides tant que le projet AIOps de dev n'existe pas (infra/envs/aiops-dev/README.md, étape 5)
+  sre_alerts_topic          = local.sre_alerts_topic
+  sre_agent_service_account = local.sre_agent_service_account
+}
+
+locals {
+  # Exemple : "projects/kitchn-aiops-dev-XXXXXX/topics/sre-alerts" et
+  # "sre-agent-sa@kitchn-aiops-dev-XXXXXX.iam.gserviceaccount.com". Vide : aucun raccordement.
+  sre_alerts_topic          = ""
+  sre_agent_service_account = ""
 }
 
 output "wif_provider" {

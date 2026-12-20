@@ -123,6 +123,21 @@ variable "error_logs_threshold" {
   default     = 20
 }
 
+# ---------------- Agent SRE (ADR 0018, plan AIOps lot 2) ----------------
+# Vides par défaut : rien n'est créé, la prod reste inchangée tant que le lot 2 n'est pas validé en dev.
+
+variable "sre_alerts_topic" {
+  type        = string
+  description = "Sujet Pub/Sub sre-alerts du projet AIOps (projects/<id>/topics/sre-alerts). Vide : pas de canal vers l'agent."
+  default     = ""
+}
+
+variable "sre_agent_service_account" {
+  type        = string
+  description = "Compte sre-agent-sa du projet AIOps, qui reçoit les droits de LECTURE sur ce projet. Vide : aucun droit."
+  default     = ""
+}
+
 # Battement des balayages du worker (ADR 0024, couche 1b). À couper (false) pendant qu'un environnement est en veille :
 # sans worker, l'alerte d'absence se déclencherait.
 variable "enable_sweep_heartbeat_alert" {

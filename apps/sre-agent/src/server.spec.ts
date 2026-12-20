@@ -1,0 +1,132 @@
+import type { AddressInfo } from 'node:net';
+
+import { InMemoryIncidentRepository } from './incidents/repository.js';
+import type { PushVerifier } from './ingestion/push-auth.js';
+import { MemoryLogger } from './observability/logger.js';
+import { Diagnoser } from './diagnostics/diagnoser.js';
+import { DEFAULT_TARGETS } from './llm/catalogue.js';
+import { buildServer } from './server.js';
+import { fakeCollectors, FakeModel, okResponse } from './testing/fakes.js';
+import { monitoringIncident, pushEnvelope } from './testing/messages.js';
+
+const acceptToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer bon-jeton') };
+
+async function start(repository = new InMemoryIncidentRepository(), model?: FakeModel) {
+  const logger = new MemoryLogger();
+  const diagnoser = model
+    ? new Diagnoser(model, fakeCollectors(), repository, logger, {
+        env: 'dev',
+        appRegion: 'europe-west9',
+        targets: DEFAULT_TARGETS,
+        budgetMs: 5_000,
+        dailyMaxCalls: 10,
+        dailyMaxTokens: 100_000,
+        lookbackMinutes: 60,
+      })
+    : undefined;
+  const server = buildServer({
+    repository,
+    logger,
+    verifier: acceptToken,
+    monitoredProjects: ['kitchn-dev-515310'],
+    diagnoser,
+    now: () => new Date('2026-12-19T12:00:00Z'),
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const { port } = server.address() as AddressInfo;
+  const post = (body: unknown, token = 'bon-jeton') =>
+    fetch(`http://127.0.0.1:${port}/pubsub/alerts`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  return { server, logger, repository, port, post };
+}
+
+describe('serveur sre-agent', () => {
+  let ctx: Awaited<ReturnType<typeof start>>;
+  afterEach(() => new Promise<void>((resolve) => ctx.server.close(() => resolve())));
+
+  it('répond à /health sans jeton', async () => {
+    ctx = await start();
+    const res = await fetch(`http://127.0.0.1:${ctx.port}/health`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: 'OK' });
+  });
+
+  it('refuse un message sans jeton valide', async () => {
+    ctx = await start();
+    const res = await ctx.post(pushEnvelope(monitoringIncident()), 'mauvais');
+    expect(res.status).toBe(401);
+    expect(ctx.repository.incidents.size).toBe(0);
+  });
+
+  it('enregistre une alerte une seule fois, même livrée deux fois', async () => {
+    ctx = await start();
+    const message = pushEnvelope(monitoringIncident(), { messageId: 'm-42' });
+    expect((await ctx.post(message)).status).toBe(204);
+    expect((await ctx.post(message)).status).toBe(204);
+    expect(ctx.repository.incidents.size).toBe(1);
+    const [incident] = [...ctx.repository.incidents.values()];
+    expect(incident).toMatchObject({ state: 'FIRING', eventCount: 1, decision: 'observation_only' });
+    expect(ctx.logger.events()).toContain('message_duplicate');
+  });
+
+  it('accuse sans rejouer un message illisible ou d\u2019un projet non surveillé', async () => {
+    ctx = await start();
+    expect((await ctx.post('{pas du json')).status).toBe(204);
+    expect((await ctx.post(pushEnvelope({ hello: 1 }))).status).toBe(204);
+    const other = pushEnvelope(monitoringIncident({ scoping_project_id: 'autre-projet' }), { messageId: 'm-2' });
+    expect((await ctx.post(other)).status).toBe(204);
+    expect(ctx.repository.incidents.size).toBe(0);
+    expect(ctx.logger.events()).toEqual(['message_invalid', 'message_invalid', 'alert_received', 'alert_ignored_project']);
+  });
+
+  it("journalise en ERROR un état inconnu, avec les noms des champs reçus mais pas leurs valeurs", async () => {
+    ctx = await start();
+    const res = await ctx.post(pushEnvelope(monitoringIncident({ state: 'acknowledged' }), { messageId: 'm-9' }));
+    expect(res.status).toBe(204);
+    const entry = ctx.logger.entries.find((e) => e.event === 'message_invalid');
+    expect(entry?.severity).toBe('ERROR');
+    expect(entry?.fields.reason).toBe('unknown_state');
+    expect(entry?.fields.keys).toContain('incident.state');
+    expect(JSON.stringify(entry?.fields)).not.toContain('acknowledged');
+  });
+
+  it('enregistre le battement', async () => {
+    ctx = await start();
+    const res = await ctx.post(pushEnvelope({ kind: 'heartbeat' }, { attributes: { kind: 'heartbeat' }, messageId: 'hb-1' }));
+    expect(res.status).toBe(204);
+    expect(ctx.repository.heartbeats).toHaveLength(1);
+    expect(ctx.logger.events()).toContain('heartbeat_recorded');
+  });
+
+  it("diagnostique à l'ouverture, pas à la fermeture ni sur un doublon", async () => {
+    const model = new FakeModel([okResponse(), okResponse()]);
+    ctx = await start(new InMemoryIncidentRepository(), model);
+    const opened = pushEnvelope(monitoringIncident(), { messageId: 'o-1' });
+    expect((await ctx.post(opened)).status).toBe(204);
+    expect((await ctx.post(opened)).status).toBe(204);
+    const closed = pushEnvelope(monitoringIncident({ state: 'closed', ended_at: 1_797_671_400 }), { messageId: 'c-1' });
+    expect((await ctx.post(closed)).status).toBe(204);
+    expect(model.contexts).toHaveLength(1);
+    expect(ctx.repository.diagnoses).toHaveLength(1);
+  });
+
+  it('accuse le message même si le modèle est en panne', async () => {
+    const model = new FakeModel([new Error('Vertex indisponible'), new Error('Vertex indisponible')]);
+    ctx = await start(new InMemoryIncidentRepository(), model);
+    const res = await ctx.post(pushEnvelope(monitoringIncident(), { messageId: 'p-1' }));
+    expect(res.status).toBe(204);
+    expect(ctx.repository.diagnoses[0]?.status).toBe('unavailable');
+  });
+
+  it('demande une nouvelle livraison si le registre est indisponible', async () => {
+    const broken = new InMemoryIncidentRepository();
+    broken.recordAlert = () => Promise.reject(new Error('Firestore indisponible'));
+    ctx = await start(broken);
+    const res = await ctx.post(pushEnvelope(monitoringIncident()));
+    expect(res.status).toBe(503);
+    expect(ctx.logger.entries.at(-1)).toMatchObject({ severity: 'ERROR', event: 'registry_unavailable' });
+  });
+});

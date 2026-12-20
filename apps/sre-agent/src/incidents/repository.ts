@@ -1,0 +1,108 @@
+import type { NormalizedAlert } from '../ingestion/event-parser.js';
+import type { ModelProposal } from '../llm/schemas.js';
+import type { ModelUsage } from '../llm/vertex-gemini.js';
+import { applyAlert, incidentId, type DiagnosisStatus, type IncidentRecord, type Transition } from './incident.js';
+
+// Registre des incidents. Chaque message Pub/Sub n'est appliqué qu'une fois : son identifiant est enregistré
+// dans la même transaction que l'incident (Pub/Sub peut livrer un message plusieurs fois).
+
+export type RecordResult =
+  | { duplicate: true }
+  | { duplicate: false; incidentId: string; transition: Transition; record: IncidentRecord };
+
+export interface KillSwitch {
+  enabled: boolean;
+  reason: string | null;
+}
+
+/** Diagnostic enregistré (collection diagnostics). Au lot 3, la proposition n'est jamais exécutée. */
+export interface DiagnosisRecord {
+  incidentId: string;
+  model: string | null;
+  status: DiagnosisStatus;
+  reason: string;
+  proposal: ModelProposal | null;
+  decision: 'observation_only';
+  usage: ModelUsage;
+  contextGaps: string[];
+  durationMs: number;
+  createdAt: Date;
+}
+
+export function diagnosisId(record: Pick<DiagnosisRecord, 'incidentId' | 'createdAt'>): string {
+  return `${record.incidentId}-${record.createdAt.getTime()}`;
+}
+
+export interface IncidentRepository {
+  recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult>;
+  recordHeartbeat(messageId: string, at: Date): Promise<{ duplicate: boolean }>;
+  /** Interrupteur général (ADR 0020). Document absent ou illisible : considéré comme ACTIVÉ. */
+  readKillSwitch(): Promise<KillSwitch>;
+  /** Derniers incidents de la même règle d'alerte (hors l'incident courant), du plus récent au plus ancien. */
+  recentIncidents(policyName: string | null, excludeId: string, limit: number): Promise<IncidentRecord[]>;
+  /** Réserve un appel au modèle dans le plafond du jour (ADR 0019). false : plafond atteint, pas d'appel. */
+  reserveModelCall(day: string, maxCalls: number, maxTokens: number): Promise<boolean>;
+  addModelTokens(day: string, tokens: number): Promise<void>;
+  /** Enregistre le diagnostic et son état sur l'incident. */
+  recordDiagnosis(record: DiagnosisRecord): Promise<void>;
+}
+
+/** Registre en mémoire : tests et exécution locale. */
+export class InMemoryIncidentRepository implements IncidentRepository {
+  readonly incidents = new Map<string, IncidentRecord>();
+  readonly processedMessages = new Set<string>();
+  readonly heartbeats: Date[] = [];
+  killSwitch: KillSwitch | null = { enabled: true, reason: 'Valeur initiale' };
+  readonly diagnoses: DiagnosisRecord[] = [];
+  readonly usage = new Map<string, { calls: number; tokens: number }>();
+
+  recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult> {
+    if (this.processedMessages.has(messageId)) return Promise.resolve({ duplicate: true });
+    const id = incidentId(alert.project, alert.sourceIncidentId);
+    const { record, transition } = applyAlert(this.incidents.get(id) ?? null, alert, now);
+    this.incidents.set(id, record);
+    this.processedMessages.add(messageId);
+    return Promise.resolve({ duplicate: false, incidentId: id, transition, record });
+  }
+
+  recordHeartbeat(messageId: string, at: Date): Promise<{ duplicate: boolean }> {
+    if (this.processedMessages.has(messageId)) return Promise.resolve({ duplicate: true });
+    this.processedMessages.add(messageId);
+    this.heartbeats.push(at);
+    return Promise.resolve({ duplicate: false });
+  }
+
+  readKillSwitch(): Promise<KillSwitch> {
+    return Promise.resolve(this.killSwitch ?? { enabled: true, reason: 'absent' });
+  }
+
+  recentIncidents(policyName: string | null, excludeId: string, limit: number): Promise<IncidentRecord[]> {
+    const list = [...this.incidents.values()]
+      .filter((i) => i.policyName === policyName && i.id !== excludeId)
+      .sort((a, b) => b.openedAt.getTime() - a.openedAt.getTime())
+      .slice(0, limit);
+    return Promise.resolve(list);
+  }
+
+  reserveModelCall(day: string, maxCalls: number, maxTokens: number): Promise<boolean> {
+    const current = this.usage.get(day) ?? { calls: 0, tokens: 0 };
+    if (current.calls >= maxCalls || current.tokens >= maxTokens) return Promise.resolve(false);
+    this.usage.set(day, { ...current, calls: current.calls + 1 });
+    return Promise.resolve(true);
+  }
+
+  addModelTokens(day: string, tokens: number): Promise<void> {
+    const current = this.usage.get(day) ?? { calls: 0, tokens: 0 };
+    this.usage.set(day, { ...current, tokens: current.tokens + tokens });
+    return Promise.resolve();
+  }
+
+  recordDiagnosis(record: DiagnosisRecord): Promise<void> {
+    this.diagnoses.push(record);
+    const incident = this.incidents.get(record.incidentId);
+    if (incident) {
+      this.incidents.set(incident.id, { ...incident, diagnosisStatus: record.status, diagnosisId: diagnosisId(record) });
+    }
+    return Promise.resolve();
+  }
+}
