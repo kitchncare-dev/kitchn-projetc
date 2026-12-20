@@ -23,6 +23,12 @@ L'agent SRE a besoin d'un modèle de langage pour lire une alerte et son context
 - **Quotas** Vertex AI du projet (requêtes et jetons par minute) et leur relèvement.
 - **Tarif** en vigueur (entrée et sortie par million de jetons, différence entre point d'accès régional et multi-région) : les chiffres de la feuille de route d'origine sont à confirmer sur la page de tarification Vertex AI.
 
+### Modèle et point d'accès retenus en dev (2026-12-20)
+- Essai du 2026-12-20 depuis le projet AIOps de dev : **aucun modèle Gemini n'est servi en Europe** pour ce projet (`europe-west1`, `europe-west4`, `europe-west9` et `eu` répondent 404 pour tous les modèles texte du catalogue, `gemini-2.5-flash` compris). Seul le point d'accès **global** répond.
+- Décision du propriétaire : **`gemini-3.8-flash` sur le point d'accès global, pour le dev seulement**, afin de valider les lots 2 à 4. Les requêtes peuvent être traitées hors de l'Union européenne ; elles ne contiennent que des métriques et des journaux de composants de dev, sans donnée de personne (barrière `src/diagnostics/privacy.ts`).
+- **Prod : non décidée.** Options : un modèle servi en Europe s'il le devient pour ce compte, Claude en région européenne (prévu au lancement), ou une décision explicite d'accepter le global pour la prod.
+- Une clé de l'API Anthropic en direct n'est pas un accès Vertex AI : l'utiliser serait un autre fournisseur (nouvel ADR), et ce ne peut jamais être un jeton d'abonnement personnel.
+
 ### Le modèle n'est jamais codé en dur
 - Identifiant du modèle, région, point d'accès, nombre maximal de jetons, délai et nombre de relances : **dans la configuration par environnement** (`config/<env>.yaml`), pas dans le code.
 - Le dossier `llm/` est le **seul** qui connaît Vertex AI : `llm/vertex-client.ts` (appel commun), un adaptateur par famille de modèles (`llm/gemini.ts`, `llm/claude.ts` : format des messages, sortie JSON), choisi par la configuration. Le reste de l'agent appelle une interface « diagnostiquer(contexte) → décision ». La bascule Gemini → Claude ne touche que la configuration ; un autre fournisseur demande un nouvel ADR.
