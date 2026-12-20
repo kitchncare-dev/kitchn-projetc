@@ -435,6 +435,46 @@
   }
 }
 
+/* Pages d'erreur (components/site/error-illustrations.tsx) : un seul mouvement par dessin, immobile si le mouvement
+   est réduit. 404 : le point d'interrogation flotte ; 500 : la fumée monte ; indisponible : l'étiquette se balance. */
+@keyframes error-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes error-smoke {
+  0% { transform: translateY(8px) scale(0.7); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-22px) scale(1.15); opacity: 0; }
+}
+@keyframes error-swing {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+.error-float {
+  animation: error-float 3s ease-in-out infinite;
+}
+.error-smoke {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: error-smoke 3s ease-out infinite;
+}
+.error-smoke-2 { animation-delay: 1s; }
+.error-smoke-3 { animation-delay: 2s; }
+.error-swing {
+  transform-box: view-box;
+  transform-origin: 156px 60px;
+  animation: error-swing 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .error-float,
+  .error-smoke,
+  .error-swing {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Mini-carte du technicien (MapLibre, ADR 0015) : boutons de zoom en pilule, zone tactile de 44 px (kitchn-design) */
 .maplibregl-ctrl-group:not(:empty) {
   border-radius: 9999px;
