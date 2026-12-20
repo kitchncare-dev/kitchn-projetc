@@ -2,8 +2,7 @@
 
 Service Cloud Run `sre-agent` du projet AIOps (ADR 0018 à 0024, plan `docs/architecture/aiops/README.md`).
 
-**État : lots 1 à 3.** L'agent reçoit les alertes Cloud Monitoring par Pub/Sub, les enregistre dans Firestore et, à l'ouverture d'un incident, demande un diagnostic à Gemini (Vertex AI). La proposition est **enregistrée, jamais exécutée** : la décision est toujours « observation seulement » (niveau L1).
-Les actions (lots 4 et 5) viendront après l'acceptation des ADR 0020 à 0022.
+**État : lots 1 à 4.** L'agent reçoit les alertes Cloud Monitoring par Pub/Sub, les enregistre dans Firestore et, à l'ouverture d'un incident, demande un diagnostic à Gemini (Vertex AI). Le moteur de règles décide ensuite de la proposition. **Rien n'est exécuté** : les workflows arrivent au lot 5, et tout est en niveau L1.
 
 ## Fonctionnement
 - `POST /pubsub/alerts`
@@ -29,7 +28,19 @@ Déclenché à l'ouverture ou à la réouverture d'un incident, jamais sur une f
 5. **Validation** (`src/llm/schemas.ts`) : JSON strict, action du catalogue (`src/llm/catalogue.ts`), cible en liste blanche, révision connue. Sinon `invalid_output`, sans proposition.
 6. **Enregistrement** : `diagnostics/{id}` et `diagnosisStatus` sur l'incident (`done`, `invalid_output`, `unavailable`, `skipped_*`). Le message Pub/Sub est toujours accusé.
 
-Configuration : `LLM_MODEL` (vide = diagnostic désactivé), `LLM_LOCATION`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_DAILY_MAX_CALLS`, `LLM_DAILY_MAX_TOKENS`, `DIAGNOSIS_BUDGET_MS`, `APP_REGION`, `CLOUD_RUN_SERVICES`, `CLOUD_SQL_INSTANCES` (posées par Terraform).
+## Décision (lot 4)
+Moteur de règles (`src/policy/engine.ts`), pur et sans modèle, sur les règles versionnées de `policies/` (ADR 0021) :
+- `actions.yaml` : catalogue, niveau certifié, approbation, diagnostics et gravités prévus, seuil de confiance ;
+- `permissions.yaml` : cibles permises et niveau d'autonomie, par environnement ;
+- `thresholds.yaml` : bornes des paramètres, carence, limites, disjoncteur, expiration des approbations.
+
+Les fichiers sont validés au démarrage (un fichier invalide arrête le service) et leur empreinte accompagne chaque décision.
+Le décideur (`src/policy/decider.ts`) lit l'interrupteur, le disjoncteur (`control/circuit_breaker`) et les actions récentes (`actions/`), applique le moteur et, seulement si la décision est `allowed` ou `needs_approval`, réserve l'action dans une transaction (`actions/{incident-runbook}`, verrou `locks/{cible}`).
+En L1, la décision est toujours un refus, accompagnée de `simulated` : ce que les autres règles auraient décidé. Toute erreur = refus.
+
+Réarmer le disjoncteur : dans la console Firestore, `control/circuit_breaker` → `open = false`, `resetAt` = maintenant.
+
+Configuration : `AUTONOMY_LEVEL` (seulement `L1`), `POLICY_DIR` (par défaut : `policies/` de l'image), `LLM_MODEL` (vide = diagnostic désactivé), `LLM_LOCATION`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_DAILY_MAX_CALLS`, `LLM_DAILY_MAX_TOKENS`, `DIAGNOSIS_BUDGET_MS`, `APP_REGION`, `CLOUD_RUN_SERVICES`, `CLOUD_SQL_INSTANCES` (posées par Terraform).
 
 ## Commandes (depuis la racine du dépôt)
 ```bash

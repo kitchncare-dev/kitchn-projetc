@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { Firestore } from '@google-cloud/firestore';
 
 import { loadConfig } from './config.js';
@@ -8,15 +10,30 @@ import { FirestoreIncidentRepository } from './incidents/firestore-repository.js
 import { GooglePushVerifier } from './ingestion/push-auth.js';
 import { VertexGeminiModel } from './llm/vertex-gemini.js';
 import { jsonLogger } from './observability/logger.js';
+import { Decider } from './policy/decider.js';
+import { loadPolicies } from './policy/policy.js';
 import { buildServer } from './server.js';
 
 // Point d'entrée du service Cloud Run sre-agent : réception et registre (lot 2), diagnostic par le modèle
-// (lot 3, si LLM_MODEL est renseigné). Aucune action.
+// (lot 3, si LLM_MODEL est renseigné), décision par le moteur de règles (lot 4). Aucune action exécutée.
 
 const config = loadConfig();
+// Règles versionnées : un fichier absent ou invalide arrête le démarrage
+const policies = loadPolicies(config.policyDir ?? fileURLToPath(new URL('../policies/', import.meta.url)));
+if (!policies.environments[config.env]) throw new Error(`policies: environnement ${config.env} absent`);
 const repository = new FirestoreIncidentRepository(
   new Firestore({ projectId: config.projectId, ignoreUndefinedProperties: true }),
 );
+const targets = {
+  cloudRunServices: config.cloudRunServices,
+  readOnlyCloudRunServices: ['my-api-worker'],
+  cloudSqlInstances: config.cloudSqlInstances,
+};
+const decider = new Decider(policies, repository, jsonLogger, {
+  env: config.env,
+  configLevel: config.autonomyLevel,
+  allowlist: targets,
+});
 const http = new GoogleGcpHttp();
 const model = config.llm.model
   ? new VertexGeminiModel(http, {
@@ -29,16 +46,12 @@ const model = config.llm.model
 const diagnoser = new Diagnoser(model, new GcpCollectors(http), repository, jsonLogger, {
   env: config.env,
   appRegion: config.appRegion,
-  targets: {
-    cloudRunServices: config.cloudRunServices,
-    readOnlyCloudRunServices: ['my-api-worker'],
-    cloudSqlInstances: config.cloudSqlInstances,
-  },
+  targets,
   budgetMs: config.llm.budgetMs,
   dailyMaxCalls: config.llm.dailyMaxCalls,
   dailyMaxTokens: config.llm.dailyMaxTokens,
   lookbackMinutes: 60,
-});
+}, decider);
 
 const server = buildServer({
   repository,
@@ -54,6 +67,12 @@ server.listen(config.port, () => {
     autonomyLevel: config.autonomyLevel,
     monitoredProjects: config.monitoredProjects,
     model: model?.name ?? 'désactivé',
+    policyVersion: policies.version,
+  });
+  repository.recordPolicyVersion(policies.version, policies.sources, new Date()).catch((error: unknown) => {
+    jsonLogger.log('WARNING', 'policy_version_not_recorded', {
+      error: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
+    });
   });
 });
 

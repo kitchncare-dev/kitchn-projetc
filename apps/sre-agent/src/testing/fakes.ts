@@ -1,4 +1,10 @@
+import { fileURLToPath } from 'node:url';
+
 import type { Collectors } from '../diagnostics/collectors.js';
+import { DEFAULT_TARGETS } from '../llm/catalogue.js';
+import type { Logger } from '../observability/logger.js';
+import { Decider, type DecisionRepository } from '../policy/decider.js';
+import { loadPolicies, type PolicySet } from '../policy/policy.js';
 import type { DiagnosisModel, ModelResponse } from '../llm/vertex-gemini.js';
 
 export const proposalText = (o: object = {}) =>
@@ -49,3 +55,13 @@ export const fakeCollectors = (overrides: Partial<Collectors> = {}): Collectors 
   cloudSql: () => Promise.resolve({ state: 'RUNNABLE', tier: 'db-f1-micro', databaseVersion: 'POSTGRES_16' }),
   ...overrides,
 });
+
+/** Règles réelles du dépôt (policies/*.yaml). */
+export function repoPolicies(): PolicySet {
+  return loadPolicies(fileURLToPath(new URL('../../policies/', import.meta.url)));
+}
+
+/** Décideur sur les règles réelles, niveau L1 (comme en service). */
+export function testDecider(repository: DecisionRepository, logger: Logger, now: () => Date, policies = repoPolicies()) {
+  return new Decider(policies, repository, logger, { env: 'dev', configLevel: 'L1', allowlist: DEFAULT_TARGETS }, now);
+}

@@ -1,6 +1,7 @@
 import { FieldValue, Firestore, Timestamp, type DocumentData } from '@google-cloud/firestore';
 
 import type { NormalizedAlert } from '../ingestion/event-parser.js';
+import type { ActionRecord, BreakerState } from '../policy/engine.js';
 import { applyAlert, incidentId, type IncidentRecord } from './incident.js';
 import {
   diagnosisId,
@@ -17,12 +18,19 @@ import {
 //   control/kill_switch     interrupteur général (posé par Terraform, activé)
 //   diagnostics/{id}        diagnostics du modèle (lot 3), jamais exécutés
 //   usage/{jour}            appels et jetons du modèle, pour le plafond du jour
+//   control/circuit_breaker disjoncteur (lot 4) : ouvert par l'agent, réarmé par un humain (open=false, resetAt)
+//   actions/{incident-runbook}  actions réservées par le moteur de règles (lot 4), exécutées au lot 5
+//   locks/{cible}           verrou d'une cible tant qu'une action n'est pas terminée
+//   policies/{version}      contenu des règles chargées (policies/*.yaml)
 
 const INCIDENTS = 'incidents';
 const MESSAGES = 'pubsub_messages';
 const HEARTBEATS = 'heartbeats';
 const DIAGNOSES = 'diagnostics';
 const USAGE = 'usage';
+const ACTIONS = 'actions';
+const LOCKS = 'locks';
+const POLICIES = 'policies';
 
 export class FirestoreIncidentRepository implements IncidentRepository {
   constructor(private readonly db: Firestore) {}
@@ -105,11 +113,77 @@ export class FirestoreIncidentRepository implements IncidentRepository {
     });
     batch.set(
       this.db.collection(INCIDENTS).doc(record.incidentId),
-      { diagnosisStatus: record.status, diagnosisId: id },
+      { diagnosisStatus: record.status, diagnosisId: id, decisionOutcome: record.decision.outcome },
       { merge: true },
     );
     await batch.commit();
   }
+
+  async readBreaker(): Promise<BreakerState> {
+    try {
+      const data = (await this.db.collection('control').doc('circuit_breaker').get()).data();
+      if (!data) return { open: false, resetAt: null };
+      // Seule la valeur booléenne false le ferme ; tout autre contenu le laisse ouvert
+      return { open: data.open !== false, resetAt: data.resetAt instanceof Timestamp ? data.resetAt.toDate() : null };
+    } catch {
+      return { open: true, resetAt: null };
+    }
+  }
+
+  async openBreaker(reason: string, at: Date): Promise<void> {
+    await this.db
+      .collection('control')
+      .doc('circuit_breaker')
+      .set({ open: true, reason, openedAt: Timestamp.fromDate(at), by: 'sre-agent' }, { merge: true });
+  }
+
+  async recentActions(since: Date): Promise<ActionRecord[]> {
+    const snap = await this.db.collection(ACTIONS).where('createdAt', '>=', Timestamp.fromDate(since)).get();
+    return snap.docs.map((d) => actionFromDocument(d.id, d.data()));
+  }
+
+  async reserveAction(action: ActionRecord): Promise<boolean> {
+    const actionRef = this.db.collection(ACTIONS).doc(action.id);
+    const lockRef = this.db.collection(LOCKS).doc(action.target);
+    return this.db.runTransaction(async (tx) => {
+      const [actionSnap, lockSnap] = await Promise.all([tx.get(actionRef), tx.get(lockRef)]);
+      if (actionSnap.exists) return false;
+      const lock = lockSnap.data();
+      if (lock && !(lock.lockedUntil instanceof Timestamp && lock.lockedUntil.toMillis() <= action.createdAt.getTime())) {
+        // Verrou actif, ou illisible : jamais considéré comme libre
+        return false;
+      }
+      tx.create(actionRef, {
+        ...action,
+        createdAt: Timestamp.fromDate(action.createdAt),
+        lockedUntil: Timestamp.fromDate(action.lockedUntil),
+      });
+      tx.set(lockRef, { actionId: action.id, lockedUntil: Timestamp.fromDate(action.lockedUntil) });
+      return true;
+    });
+  }
+
+  async recordPolicyVersion(version: string, sources: Record<string, string>, at: Date): Promise<void> {
+    const ref = this.db.collection(POLICIES).doc(version);
+    await this.db.runTransaction(async (tx) => {
+      if ((await tx.get(ref)).exists) return;
+      tx.create(ref, { ...sources, loadedAt: Timestamp.fromDate(at) });
+    });
+  }
+}
+
+function actionFromDocument(id: string, d: DocumentData): ActionRecord {
+  return {
+    id,
+    incidentId: String(d.incidentId),
+    runbook: d.runbook as ActionRecord['runbook'],
+    target: String(d.target),
+    status: d.status as ActionRecord['status'],
+    createdAt: toDate(d.createdAt),
+    // Un verrou illisible est considéré comme actif : jamais comme libre
+    lockedUntil: d.lockedUntil instanceof Timestamp ? d.lockedUntil.toDate() : new Date(8.64e15),
+    humanConfirmed: d.humanConfirmed === true,
+  };
 }
 
 function toDocument(r: IncidentRecord): DocumentData {

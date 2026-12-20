@@ -12,8 +12,14 @@ const configSchema = z.object({
   pushAudience: z.string().min(1),
   /** Seul compte autorisé à pousser des messages (sre-pubsub-push-sa). */
   pushServiceAccount: z.email(),
-  /** Lots 1 et 2 : seulement L1 (observation). Les niveaux L2 et L3 attendent l'acceptation des ADR 0020 à 0022. */
+  /**
+   * Niveau d'autonomie du service (ADR 0022, deuxième niveau de l'interrupteur). Seulement L1 tant que les
+   * workflows d'exécution (lot 5) et l'approbation sur Telegram n'existent pas : le moteur de règles (lot 4)
+   * enregistre alors ce qu'il aurait décidé, sans rien réserver.
+   */
   autonomyLevel: z.literal('L1'),
+  /** Dossier des règles versionnées (policies/*.yaml). Par défaut : celui de l'image. */
+  policyDir: z.string().min(1).optional(),
   /** Projets de l'application surveillés : une alerte d'un autre projet est ignorée. */
   monitoredProjects: z.array(z.string().min(1)).min(1),
   /** Région des services Cloud Run surveillés (application). */
@@ -45,6 +51,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     pushAudience: env.PUSH_AUDIENCE,
     pushServiceAccount: env.PUSH_SERVICE_ACCOUNT,
     autonomyLevel: env.AUTONOMY_LEVEL ?? 'L1',
+    policyDir: env.POLICY_DIR?.trim() ? env.POLICY_DIR.trim() : undefined,
     monitoredProjects: list(env.MONITORED_PROJECTS),
     appRegion: env.APP_REGION ?? 'europe-west9',
     cloudRunServices: env.CLOUD_RUN_SERVICES === undefined ? ['my-api', 'my-web-app'] : list(env.CLOUD_RUN_SERVICES),

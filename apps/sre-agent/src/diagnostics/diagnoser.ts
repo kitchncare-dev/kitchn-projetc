@@ -4,11 +4,13 @@ import { describeCatalogue, type TargetAllowlist } from '../llm/catalogue.js';
 import { validateProposal, type ModelProposal } from '../llm/schemas.js';
 import type { DiagnosisModel, ModelUsage } from '../llm/vertex-gemini.js';
 import type { Logger } from '../observability/logger.js';
+import type { Decider, Decision } from '../policy/decider.js';
 import type { CloudSqlState, Collectors, MetricSeries, RequestLogGroup, Revision, SystemLog } from './collectors.js';
 import { findPersonalData } from './privacy.js';
 
-// Diagnostic d'un incident par le modèle (lot 3). Le modèle PROPOSE ; rien n'est exécuté : la proposition est
-// enregistrée dans Firestore (diagnostics/{id}) et dans les journaux, décision « observation seulement ».
+// Diagnostic d'un incident par le modèle (lot 3). Le modèle PROPOSE ; le moteur de règles (lot 4) DÉCIDE
+// (refus, approbation requise ou autorisé) ; rien n'est exécuté avant le lot 5. La proposition et la décision
+// sont enregistrées dans Firestore (diagnostics/{id}) et dans les journaux.
 // Toute erreur donne un statut, jamais une exception : l'incident est déjà enregistré et le message accusé.
 
 export interface DiagnoserOptions {
@@ -57,6 +59,7 @@ export class Diagnoser {
     private readonly repository: IncidentRepository,
     private readonly logger: Logger,
     private readonly options: DiagnoserOptions,
+    private readonly decider: Decider,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -90,7 +93,13 @@ export class Diagnoser {
           continue;
         }
         const result = validateProposal(response.text, this.options.targets, knownRevisions);
-        if (result.valid) return this.finish(incident, started, 'done', result.proposal, 'ok', usage, context.context_gaps);
+        if (result.valid) {
+          const decision = await this.decider.decide(incident, result.proposal, {
+            revisions: context.recent_deployments,
+            cloudSql: context.cloud_sql,
+          });
+          return this.finish(incident, started, 'done', result.proposal, 'ok', usage, context.context_gaps, decision);
+        }
         lastReason = `invalid_${result.reason}`;
       } catch (error) {
         lastReason = deadline.aborted ? 'timeout' : error instanceof Error ? error.message.slice(0, 120) : 'error';
@@ -177,6 +186,7 @@ export class Diagnoser {
     reason: string,
     usage: ModelUsage = { promptTokens: 0, outputTokens: 0, totalTokens: 0 },
     contextGaps: string[] = [],
+    decision: Decision = this.decider.noProposal(status),
   ): Promise<DiagnosisStatus> {
     const record: DiagnosisRecord = {
       incidentId: incident.id,
@@ -184,8 +194,7 @@ export class Diagnoser {
       status,
       reason,
       proposal,
-      // Lot 3 : la proposition n'est jamais exécutée
-      decision: 'observation_only',
+      decision,
       usage,
       contextGaps,
       durationMs: this.now().getTime() - started.getTime(),
@@ -200,6 +209,12 @@ export class Diagnoser {
       action: proposal?.action ?? null,
       target: proposal?.target ?? null,
       confidence: proposal?.confidence ?? null,
+      decision: decision.outcome,
+      rule: decision.rule,
+      decisionReason: decision.reason,
+      simulated: decision.simulated?.outcome ?? null,
+      actionId: decision.actionId,
+      policyVersion: decision.policyVersion,
       summary: proposal?.reasoning_summary ?? null,
       tokens: usage.totalTokens,
     });

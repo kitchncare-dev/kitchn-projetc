@@ -1,0 +1,62 @@
+# Catalogue des runbooks (ADR 0021). Seules ces actions peuvent être proposées et décidées.
+# Toute modification passe par une PR relue par un humain ; l'empreinte des fichiers est enregistrée
+# avec chaque décision (collection Firestore `policies`).
+#
+# Champs :
+#   kind               read (lecture seule) ou change (modifie une ressource)
+#   certified_level    niveau d'autonomie le plus haut pour lequel le runbook est certifié (ADR 0022) :
+#                      L1 = jamais exécuté, L2 = exécuté après approbation, L3 = exécuté seul
+#   requires_approval  approbation humaine toujours exigée, quel que soit le niveau
+#   approval_targets   cibles pour lesquelles l'approbation est toujours exigée
+#   diagnoses          diagnostics pour lesquels le runbook est prévu (cas de l'ADR 0021)
+#   severities         gravités pour lesquelles le runbook est prévu
+#   min_confidence     seuil de confiance du modèle : condition nécessaire, jamais suffisante
+
+runbooks:
+  cloud_run_diagnostic:
+    description: Révisions, trafic, erreurs et journaux système d'un service Cloud Run
+    kind: read
+    certified_level: L1
+    requires_approval: false
+    diagnoses: [deployment_regression, traffic_overload, dependency_failure, configuration_error, permission_error, worker_stopped, migration_failed, external_provider_failure, transient, unknown]
+    severities: [critical, high, medium, low]
+    min_confidence: 0
+
+  rollback_cloud_run:
+    description: Renvoyer 100 % du trafic vers la révision précédente saine (sans redéploiement)
+    kind: change
+    certified_level: L1
+    requires_approval: false
+    # Le dernier déploiement de l'API peut contenir une migration : l'agent ne sait pas encore le vérifier,
+    # donc un humain confirme toujours le retour arrière de my-api (ADR 0021, préconditions).
+    approval_targets: [my-api]
+    diagnoses: [deployment_regression]
+    severities: [critical, high]
+    min_confidence: 0.85
+
+  scale_cloud_run:
+    description: Relever le nombre minimal ou maximal d'instances, dans des bornes fixes
+    kind: change
+    certified_level: L1
+    requires_approval: false
+    diagnoses: [traffic_overload]
+    severities: [critical, high]
+    min_confidence: 0.8
+
+  cloud_sql_diagnostic:
+    description: État, palier et opérations en cours de l'instance (sans connexion à la base)
+    kind: read
+    certified_level: L1
+    requires_approval: false
+    diagnoses: [database_saturation, database_unavailable, dependency_failure, unknown]
+    severities: [critical, high, medium, low]
+    min_confidence: 0
+
+  cloud_sql_scale:
+    description: Changer le palier de l'instance (redémarrage, coût)
+    kind: change
+    certified_level: L1
+    requires_approval: true
+    diagnoses: [database_saturation]
+    severities: [critical, high]
+    min_confidence: 0.8

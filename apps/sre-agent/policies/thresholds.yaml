@@ -1,0 +1,38 @@
+# Limites, délais de carence et disjoncteur (ADR 0020, garde-fous 3 et 4 ; ADR 0021).
+
+limits:
+  # Au plus une action par cible et par heure, et au plus 6 sur toute la plateforme par jour
+  max_actions_per_target_per_hour: 1
+  max_actions_per_day: 6
+  # Délai de carence par cible : pas de nouvelle action avant la fin de la vérification de la précédente
+  cooldown_minutes:
+    rollback_cloud_run: 30
+    scale_cloud_run: 30
+    cloud_sql_scale: 120
+  # Une action réservée mais jamais terminée libère sa cible au bout de ce délai
+  action_lock_minutes: 30
+
+scale_cloud_run:
+  # Bornes plus étroites que celles du schéma de sortie du modèle (0-5 et 1-10)
+  max_min_instances: 3
+  max_max_instances: 10
+
+cloud_sql_scale:
+  # Paliers permis, du plus petit au plus grand : on ne fait que monter, d'un ou deux crans
+  tiers: [db-f1-micro, db-g1-small, db-custom-1-3840, db-custom-2-7680]
+  max_steps_up: 2
+
+rollback_cloud_run:
+  # La révision en cause a été mise en service au plus tant de minutes avant l'ouverture de l'incident
+  regression_window_minutes: 120
+  # La révision visée a servi au moins tant de minutes avant d'être remplacée
+  min_healthy_minutes: 30
+
+circuit_breaker:
+  # Après 3 échecs de remédiation en 6 h, plus aucune action jusqu'au réarmement par un humain
+  max_failures: 3
+  window_minutes: 360
+
+approval:
+  # Une approbation (L2) expire au bout de ce délai
+  ttl_minutes: 15
