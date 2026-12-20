@@ -42,8 +42,12 @@ module "sre_agent" {
     { project_id = data.google_project.app_dev.project_id, project_number = data.google_project.app_dev.number },
   ]
 
-  # Lot 3 : diagnostic par Gemini. Laisser vide tant que le propriétaire n'a pas choisi le modèle.
-  llm_model           = ""
+  # Lot 3 : diagnostic par Gemini (ADR 0019). Aucun Gemini n'est servi en Europe pour ce projet (essai du
+  # 2026-12-20 sur europe-west1, europe-west4, europe-west9 et eu) : point d'accès GLOBAL, accepté par le
+  # propriétaire pour le dev seulement (métriques et journaux de composants de dev, sans donnée de personne).
+  # La prod n'est pas décidée. Couper le diagnostic : llm_model = "".
+  llm_model           = "gemini-3.8-flash"
+  llm_location        = "global"
   cloud_sql_instances = ["monapp-dev-db"]
 
   github_repo         = "kitchncare-dev/kitchn-projetc"

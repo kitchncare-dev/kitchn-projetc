@@ -81,7 +81,7 @@ variable "llm_model" {
 
 variable "llm_location" {
   type        = string
-  description = "Région Vertex AI du modèle (données traitées en Europe)"
+  description = "Région Vertex AI du modèle (europe-west1 par défaut ; \"global\" traite hors d'Europe, décision du propriétaire, ADR 0019)"
   default     = "europe-west1"
 }
 
