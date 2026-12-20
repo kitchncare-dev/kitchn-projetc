@@ -33,14 +33,16 @@ Pour ne rien laisser d'exposé (ni de facturé) quand tu ne travailles pas, par 
 | `my-api`, `my-web-app` | trafic **interne uniquement** : Internet reçoit une erreur, aucune instance ne démarre | accessibles |
 | `my-api-worker` | 0 instance (déjà fermé à Internet) | 1 instance |
 | Base Cloud SQL | **arrêtée** (seul le stockage est facturé) | démarrée (2 à 5 minutes) |
-| Redis (Memorystore) | reste allumé, sur le réseau privé (il ne peut pas être arrêté, seulement supprimé) | — |
+| Redis (Memorystore) | **supprimé** (il ne peut pas être arrêté) : le contenu des files est perdu, hormis ce que l'API a sauvegardé en base (ADR 0024). Acceptable en dev uniquement | recréé à l'identique (5 à 15 minutes), puis l'API et le worker sont raccordés au nouveau Redis |
 | `telegram-bridge` | reste allumé (protégé par le jeton secret et ton identifiant) : c'est lui qui rallume | — |
 
-- `/shutdown` ferme d'abord l'accès public, puis arrête le worker et la base ; `/start_all` démarre d'abord la base, puis le worker, puis rouvre l'accès. En cas d'échec partiel, le bot liste ce qui a réussi (✅) et échoué (⛔) : relance la commande.
+- `/shutdown` ferme d'abord l'accès public, puis arrête le worker, la base, et supprime Redis. `/start_all` démarre la base, recrée Redis, puis (en arrière-plan, le bot te prévient à la fin) raccorde l'API et le worker au nouveau Redis, rallume le worker et rouvre l'accès. En cas d'échec partiel, le bot liste ce qui a réussi (✅) et échoué (⛔), avec l'erreur exacte de Google (elle nomme la permission refusée) : relance la commande, chaque étape reprend où elle s'est arrêtée.
+- Redis neuf = nouvel hôte, nouveau mot de passe, nouveau certificat : le bridge ajoute une version au secret `redis-auth` (sans jamais afficher le mot de passe) et met à jour `REDIS_HOST`, `REDIS_PORT`, `REDIS_CA_CERT` de `my-api` et `my-api-worker` (nouvelle révision). Le prochain `terraform apply` relit la nouvelle instance et ne change rien d'autre qu'une version du secret au même contenu.
+- Les services ne sont modifiés que sur le champ voulu (`updateMask`) : accès public seul, ou modèle de révision pour le worker et les variables Redis.
 - Le nom avec tiret `/start-all` fonctionne aussi, mais Telegram ne le reconnaît pas comme commande (il ne sera pas cliquable) : préfère `/start_all`.
 - Pendant l'arrêt, **un déploiement est refusé** (`deploy.yml` s'arrête avec la marche à suivre) : envoie `/start_all`, attends que `/etat` soit tout vert, puis relance le workflow. La tâche planifiée du matin (alertes des justificatifs, F12) ne tourne pas tant que le worker est éteint.
 - Terraform ignore ces réglages (accès public, instances minimum du worker, activation de la base) : un `terraform apply` ne rallume ni n'éteint rien.
-- Droits du bridge (`infra/modules/telegram-bridge`) : `run.developer` sur ces 3 services seulement, droit d'agir au nom de leurs comptes de service (exigé par Cloud Run), et un rôle personnalisé limité à `cloudsql.instances.get` / `update`.
+- Droits du bridge (`infra/modules/telegram-bridge`) : `run.developer` sur ces 3 services seulement, droit d'agir au nom de leurs comptes de service (exigé par Cloud Run), un rôle personnalisé limité à `cloudsql.instances.get` / `update`, un autre limité à la suppression / création / lecture de Redis (et de son mot de passe), et l'ajout de versions au seul secret `redis-auth`. Le bridge garde son CPU en permanence (`cpu_idle = false`) pour terminer le rallumage après avoir répondu.
 - Facultatif : déclare les commandes à **@BotFather** (`/setcommands`) pour les voir dans le menu :
 ```
 shutdown - Éteindre l'environnement dev

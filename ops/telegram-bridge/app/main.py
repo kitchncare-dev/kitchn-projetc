@@ -12,7 +12,8 @@ Sécurité :
 - seul l'identifiant Telegram du propriétaire est accepté, tout le reste est ignoré ;
 - le jeton GitHub n'a que les droits « Issues » sur ce dépôt ;
 - l'interrupteur utilise l'identité Cloud Run du bridge (serveur de métadonnées), avec des droits limités aux
-  services my-api, my-web-app, my-api-worker et à l'arrêt / démarrage de la base (infra/modules/telegram-bridge) ;
+  services my-api, my-web-app, my-api-worker, à l'arrêt / démarrage de la base, à la suppression / création de
+  l'instance Redis et à l'ajout d'une version du secret redis-auth (infra/modules/telegram-bridge) ;
 - /alert exige une authentification Basic (utilisateur « monitoring », mot de passe ALERT_WEBHOOK_PASSWORD
   généré par Terraform) ; sans mot de passe configuré, la route refuse tout ;
 - les secrets viennent de Secret Manager (variables d'environnement Cloud Run), jamais du code.
@@ -20,9 +21,12 @@ Sécurité :
 
 import base64
 import hmac
+import json
 import logging
 import os
 import re
+import threading
+import time
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -41,8 +45,8 @@ HELP_TEXT = (
     "• /r <n°> <texte> : répondre dans l'issue n° (par exemple aux questions de l'orchestrateur)\n"
     "• répondre à une de mes notifications : ajoute ton texte en commentaire de l'issue concernée\n\n"
     "Environnement dev :\n"
-    "• /shutdown : tout éteindre (accès public coupé, worker arrêté, base arrêtée), après confirmation\n"
-    "• /start_all : tout rallumer (la base met 2 à 5 minutes)\n"
+    "• /shutdown : tout éteindre (accès public coupé, worker arrêté, base arrêtée, Redis supprimé), après confirmation\n"
+    "• /start_all : tout rallumer (la base met 2 à 5 minutes, Redis 5 à 15)\n"
     "• /etat : allumé ou éteint\n\n"
     "• /aide : ce message"
 )
@@ -184,12 +188,43 @@ def comment_issue(chat_id: int, number: int, text: str) -> None:
 # - my-api et my-web-app n'acceptent plus que le trafic interne : Internet reçoit une erreur, aucune
 #   instance ne démarre (sans requête, Cloud Run descend à 0) ;
 # - my-api-worker passe à 0 instance minimum (il n'a déjà que le trafic interne) ;
-# - la base Cloud SQL est arrêtée (activation NEVER : seul le stockage reste facturé).
-# Redis (Memorystore) ne s'arrête pas (seulement supprimable) : il reste allumé, sur le réseau privé.
-# Terraform ignore ces réglages (lifecycle) et deploy.yml refuse de déployer un environnement éteint.
+# - la base Cloud SQL est arrêtée (activation NEVER : seul le stockage reste facturé) ;
+# - Redis (Memorystore) est SUPPRIMÉ (il ne peut pas être arrêté). Les files sont recréées au démarrage ; ce qui
+#   y restait est perdu, sauf ce que l'API a gardé dans sa sauvegarde en base (ADR 0024). Réservé au dev.
+# Rallumage : base et Redis d'abord ; Redis neuf a un autre hôte, mot de passe et certificat : le bridge ajoute
+# une version au secret redis-auth et met à jour REDIS_HOST / REDIS_PORT / REDIS_CA_CERT de my-api et du worker,
+# puis rallume le worker et rouvre l'accès. La création de Redis prend 5 à 15 minutes : elle se termine en
+# arrière-plan et le bridge prévient à la fin. Chaque étape est idempotente : relancer /start_all reprend.
+# Terraform ignore l'accès public, les instances minimum et l'activation de la base ; il relit Redis (nouvel hôte,
+# mot de passe, certificat) au prochain apply. deploy.yml refuse de déployer un environnement éteint.
+#
+# Les modifications de service n'envoient que le champ changé (updateMask) : renvoyer le service entier
+# demandait des droits sur des champs que l'interrupteur ne touche pas.
 # ---------------------------------------------------------------------------
 INGRESS_OPEN = "INGRESS_TRAFFIC_ALL"
 INGRESS_CLOSED = "INGRESS_TRAFFIC_INTERNAL_ONLY"
+REDIS_ENV = ("REDIS_HOST", "REDIS_PORT", "REDIS_CA_CERT")
+REDIS_WAIT_SECONDS = 25 * 60
+REDIS_POLL_SECONDS = 20
+
+
+def run_later(task) -> None:
+    """Tâche longue après la réponse à Telegram (remplacée par un appel direct dans les tests)."""
+    threading.Thread(target=task, daemon=True).start()
+
+
+def pause(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def google_error(response: httpx.Response) -> str:
+    """Résumé lisible d'une erreur Google (code, statut, message : il nomme la permission refusée)."""
+    try:
+        error = (response.json() or {}).get("error") or {}
+    except ValueError:
+        error = {}
+    detail = " ".join(str(part) for part in (error.get("status"), error.get("message")) if part)
+    return f"HTTP {response.status_code}" + (f" {detail[:300]}" if detail else "")
 
 
 def run_service_url(name: str) -> str:
@@ -206,6 +241,17 @@ def sql_instance_url() -> str:
     )
 
 
+def redis_instances_url() -> str:
+    return (
+        f"https://redis.googleapis.com/v1/projects/{setting('GCP_PROJECT_ID')}"
+        f"/locations/{setting('GCP_REGION')}/instances"
+    )
+
+
+def redis_url() -> str:
+    return f"{redis_instances_url()}/{setting('REDIS_INSTANCE')}"
+
+
 def public_services() -> list[str]:
     return [setting("API_SERVICE") or "my-api", setting("WEB_SERVICE") or "my-web-app"]
 
@@ -214,39 +260,44 @@ def worker_service() -> str:
     return setting("WORKER_SERVICE") or "my-api-worker"
 
 
-def update_service(name: str, change) -> str:
-    """Lit le service, applique « change » et le réécrit (comme gcloud). Renvoie une ligne de compte rendu."""
-    url = run_service_url(name)
-    current = gcp("GET", url)
-    if current.status_code != 200:
-        return f"⛔ {name} : lecture impossible (HTTP {current.status_code})"
-    service = current.json()
-    change(service)
-    response = gcp("PATCH", url, service)
+def redis_services() -> list[str]:
+    """Services qui se connectent à Redis (variables REDIS_* à mettre à jour après recréation)."""
+    return [public_services()[0], worker_service()]
+
+
+def patch_service(name: str, mask: str, body: dict) -> str:
+    response = gcp("PATCH", f"{run_service_url(name)}?updateMask={mask}", body)
     if response.status_code != 200:
-        return f"⛔ {name} : modification refusée (HTTP {response.status_code})"
+        return f"⛔ {name} : modification refusée ({google_error(response)})"
     return f"✅ {name}"
 
 
-def set_ingress(value: str):
-    def change(service: dict) -> None:
-        service["ingress"] = value
-
-    return change
+def set_ingress(name: str, value: str) -> str:
+    return patch_service(name, "ingress", {"ingress": value})
 
 
-def set_min_instances(count: int):
-    def change(service: dict) -> None:
-        service.setdefault("template", {}).setdefault("scaling", {})["minInstanceCount"] = count
+def update_template(name: str, change) -> str:
+    """Lit le modèle de révision, applique « change » et ne renvoie que lui (nouvelle révision)."""
+    current = gcp("GET", run_service_url(name))
+    if current.status_code != 200:
+        return f"⛔ {name} : lecture impossible ({google_error(current)})"
+    template = current.json().get("template") or {}
+    change(template)
+    return patch_service(name, "template", {"template": template})
 
-    return change
+
+def set_min_instances(name: str, count: int) -> str:
+    def change(template: dict) -> None:
+        template.setdefault("scaling", {})["minInstanceCount"] = count
+
+    return update_template(name, change)
 
 
 def set_database(policy: str) -> str:
     instance = setting("SQL_INSTANCE")
     response = gcp("PATCH", sql_instance_url(), {"settings": {"activationPolicy": policy}})
     if response.status_code != 200:
-        return f"⛔ base {instance} : refusé (HTTP {response.status_code})"
+        return f"⛔ base {instance} : refusé ({google_error(response)})"
     return f"✅ base {instance}"
 
 
@@ -254,7 +305,110 @@ def power_configured() -> bool:
     return all(setting(name) for name in ("GCP_PROJECT_ID", "GCP_REGION", "SQL_INSTANCE"))
 
 
+def redis_managed() -> bool:
+    return all(setting(name) for name in ("REDIS_INSTANCE", "REDIS_SPEC", "REDIS_SECRET"))
+
+
 NOT_CONFIGURED = "⛔ Interrupteur non configuré (GCP_PROJECT_ID, GCP_REGION, SQL_INSTANCE : Terraform du bridge)."
+
+
+# --- Redis -------------------------------------------------------------------
+def delete_redis() -> str:
+    name = setting("REDIS_INSTANCE")
+    response = gcp("DELETE", redis_url())
+    if response.status_code == 404:
+        return f"✅ Redis {name} : déjà supprimé"
+    if response.status_code != 200:
+        return f"⛔ Redis {name} : suppression refusée ({google_error(response)})"
+    return f"✅ Redis {name} : suppression lancée"
+
+
+def redis_state() -> tuple[str, dict]:
+    """(« ABSENT », « READY », « CREATING », « DELETING »… ou « ERREUR … », instance)."""
+    response = gcp("GET", redis_url())
+    if response.status_code == 404:
+        return "ABSENT", {}
+    if response.status_code != 200:
+        return f"ERREUR {google_error(response)}", {}
+    instance = response.json()
+    return str(instance.get("state", "?")), instance
+
+
+def create_redis() -> str | None:
+    """Lance la création ; renvoie un message d'erreur, ou None si elle est lancée (ou déjà en cours)."""
+    spec = json.loads(setting("REDIS_SPEC"))
+    response = gcp("POST", f"{redis_instances_url()}?instanceId={setting('REDIS_INSTANCE')}", spec)
+    if response.status_code in (200, 409):
+        return None
+    return f"⛔ Redis : création refusée ({google_error(response)})"
+
+
+def wait_redis_ready() -> tuple[str | None, dict]:
+    """Attend Redis prêt, en le recréant dès que l'ancienne instance a fini d'être supprimée."""
+    deadline = time.monotonic() + REDIS_WAIT_SECONDS
+    while True:
+        state, instance = redis_state()
+        if state == "READY":
+            return None, instance
+        if state.startswith("ERREUR"):
+            return f"⛔ Redis : {state}", {}
+        if state == "ABSENT":
+            error = create_redis()
+            if error:
+                return error, {}
+        if time.monotonic() >= deadline:
+            return f"⛔ Redis toujours « {state} » après {REDIS_WAIT_SECONDS // 60} minutes : relance /start_all", {}
+        pause(REDIS_POLL_SECONDS)
+
+
+def service_env(service: dict) -> dict[str, str]:
+    containers = (service.get("template") or {}).get("containers") or [{}]
+    return {e.get("name"): e.get("value") for e in containers[0].get("env") or [] if "value" in e}
+
+
+def reconnect_redis(instance: dict) -> list[str]:
+    """Si Redis a changé (recréé), nouveau mot de passe dans redis-auth puis REDIS_* de l'API et du worker."""
+    wanted = {
+        "REDIS_HOST": str(instance.get("host", "")),
+        "REDIS_PORT": str(instance.get("port", 6379)),
+        "REDIS_CA_CERT": str(((instance.get("serverCaCerts") or [{}])[0]).get("cert", "")),
+    }
+    current = gcp("GET", run_service_url(public_services()[0]))
+    if current.status_code != 200:
+        return [f"⛔ {public_services()[0]} : lecture impossible ({google_error(current)})"]
+    if all(service_env(current.json()).get(k) == v for k, v in wanted.items()):
+        return []
+
+    # Le mot de passe ne passe que du serveur Redis au secret : jamais journalisé ni envoyé sur Telegram
+    auth = gcp("GET", f"{redis_url()}/authString")
+    if auth.status_code != 200:
+        return [f"⛔ Redis : lecture du mot de passe refusée ({google_error(auth)})"]
+    secret = (
+        f"https://secretmanager.googleapis.com/v1/projects/{setting('GCP_PROJECT_ID')}"
+        f"/secrets/{setting('REDIS_SECRET')}:addVersion"
+    )
+    data = base64.b64encode(str(auth.json().get("authString", "")).encode()).decode()
+    added = gcp("POST", secret, {"payload": {"data": data}})
+    if added.status_code != 200:
+        return [f"⛔ secret {setting('REDIS_SECRET')} : ajout refusé ({google_error(added)})"]
+
+    def change(template: dict) -> None:
+        for container in template.get("containers") or []:
+            for entry in container.get("env") or []:
+                if entry.get("name") in wanted:
+                    entry["value"] = wanted[entry["name"]]
+                    entry.pop("valueSource", None)
+
+    lines = [f"✅ secret {setting('REDIS_SECRET')} : nouveau mot de passe"]
+    lines += [update_template(name, change).replace("✅ " + name, f"✅ {name} : raccordé au nouveau Redis")
+              for name in redis_services()]
+    return lines
+
+
+# --- Commandes -----------------------------------------------------------------
+def report(chat_id: int, ok_title: str, ko_title: str, lines: list[str], footer: str) -> None:
+    ok = all(line.startswith("✅") for line in lines)
+    send(chat_id, f"{ok_title if ok else ko_title}\n" + "\n".join(lines) + (f"\n\n{footer}" if footer else ""))
 
 
 def shutdown(chat_id: int) -> None:
@@ -262,14 +416,31 @@ def shutdown(chat_id: int) -> None:
         send(chat_id, NOT_CONFIGURED)
         return
     # D'abord fermer l'accès public, puis arrêter ce qui tourne derrière
-    lines = [update_service(name, set_ingress(INGRESS_CLOSED)) for name in public_services()]
-    lines.append(update_service(worker_service(), set_min_instances(0)))
+    lines = [set_ingress(name, INGRESS_CLOSED) for name in public_services()]
+    lines.append(set_min_instances(worker_service(), 0))
     lines.append(set_database("NEVER"))
-    ok = all(line.startswith("✅") for line in lines)
-    title = "🌙 Environnement dev éteint." if ok else "⚠️ Arrêt incomplet :"
-    send(
+    if redis_managed():
+        lines.append(delete_redis())
+    footer = "/start_all pour tout rallumer." if redis_managed() else "Redis reste allumé (privé). /start_all pour tout rallumer."
+    report(chat_id, "🌙 Environnement dev éteint.", "⚠️ Arrêt incomplet (relance /shutdown) :", lines, footer)
+
+
+def finish_start(chat_id: int, lines: list[str]) -> None:
+    """Redis prêt (et raccordé), puis worker, puis accès public."""
+    if redis_managed():
+        error, instance = wait_redis_ready()
+        if error:
+            report(chat_id, "", "⚠️ Rallumage incomplet :", lines + [error], "Relance /start_all : il reprend où il s'est arrêté.")
+            return
+        lines = lines + ["✅ Redis prêt"] + reconnect_redis(instance)
+    lines.append(set_min_instances(worker_service(), 1))
+    lines += [set_ingress(name, INGRESS_OPEN) for name in public_services()]
+    report(
         chat_id,
-        f"{title}\n" + "\n".join(lines) + "\n\nRedis reste allumé (privé). /start_all pour tout rallumer.",
+        "☀️ Environnement dev rallumé.",
+        "⚠️ Rallumage incomplet (relance /start_all) :",
+        lines,
+        "La base met 2 à 5 minutes à redémarrer : /etat pour suivre.",
     )
 
 
@@ -277,15 +448,25 @@ def start_all(chat_id: int) -> None:
     if not power_configured():
         send(chat_id, NOT_CONFIGURED)
         return
-    # D'abord la base (la plus longue à démarrer) et le worker, puis l'accès public
-    lines = [set_database("ALWAYS"), update_service(worker_service(), set_min_instances(1))]
-    lines += [update_service(name, set_ingress(INGRESS_OPEN)) for name in public_services()]
-    ok = all(line.startswith("✅") for line in lines)
-    title = "☀️ Environnement dev en cours de rallumage." if ok else "⚠️ Rallumage incomplet :"
+    # D'abord ce qui est long à démarrer : la base, puis Redis
+    lines = [set_database("ALWAYS")]
+    if not redis_managed() or redis_state()[0] == "READY":
+        finish_start(chat_id, lines)
+        return
     send(
         chat_id,
-        f"{title}\n" + "\n".join(lines) + "\n\nLa base met 2 à 5 minutes à redémarrer : /etat pour suivre.",
+        "☀️ Rallumage en cours.\n" + "\n".join(lines)
+        + "\n⏳ Redis est en cours de (re)création : 5 à 15 minutes. Je te préviens quand tout est rouvert.",
     )
+
+    def task() -> None:
+        try:
+            finish_start(chat_id, lines)
+        except Exception:  # noqa: BLE001 - on prévient toujours le propriétaire
+            log.exception("Erreur pendant le rallumage")
+            send(chat_id, "⛔ Erreur pendant le rallumage (voir les journaux du bridge). Relance /start_all.")
+
+    run_later(task)
 
 
 def status(chat_id: int) -> None:
@@ -296,7 +477,7 @@ def status(chat_id: int) -> None:
     for name in public_services():
         response = gcp("GET", run_service_url(name))
         if response.status_code != 200:
-            lines.append(f"❔ {name} : HTTP {response.status_code}")
+            lines.append(f"❔ {name} : {google_error(response)}")
             continue
         open_ = response.json().get("ingress", INGRESS_OPEN) == INGRESS_OPEN
         lines.append(f"{'🟢' if open_ else '🔴'} {name} : {'accessible' if open_ else 'fermé'}")
@@ -305,7 +486,7 @@ def status(chat_id: int) -> None:
         count = ((response.json().get("template") or {}).get("scaling") or {}).get("minInstanceCount", 0)
         lines.append(f"{'🟢' if count else '🔴'} {worker_service()} : {count} instance(s) minimum")
     else:
-        lines.append(f"❔ {worker_service()} : HTTP {response.status_code}")
+        lines.append(f"❔ {worker_service()} : {google_error(response)}")
     response = gcp("GET", sql_instance_url())
     if response.status_code == 200:
         instance = response.json()
@@ -315,14 +496,19 @@ def status(chat_id: int) -> None:
             f"{'🟢' if running else '🔴'} base : {instance.get('state', '?')} (activation {policy})"
         )
     else:
-        lines.append(f"❔ base : HTTP {response.status_code}")
+        lines.append(f"❔ base : {google_error(response)}")
+    if redis_managed():
+        state, _ = redis_state()
+        icon = "🟢" if state == "READY" else ("❔" if state.startswith("ERREUR") else "🔴")
+        lines.append(f"{icon} Redis : {'supprimé' if state == 'ABSENT' else state}")
     send(chat_id, "État de l'environnement dev :\n" + "\n".join(lines))
 
 
 def confirm_shutdown(chat_id: int) -> None:
+    redis = " et Redis supprimé (files vidées)" if redis_managed() else ""
     send(
         chat_id,
-        "Éteindre l'environnement dev ? L'application ne sera plus accessible et la base sera arrêtée.",
+        f"Éteindre l'environnement dev ? L'application ne sera plus accessible, la base sera arrêtée{redis}.",
         [[
             {"text": "🌙 Oui, tout éteindre", "callback_data": "power:off"},
             {"text": "Annuler", "callback_data": "power:cancel"},

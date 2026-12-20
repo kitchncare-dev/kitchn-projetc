@@ -1,3 +1,4 @@
+import base64
 import sys
 from pathlib import Path
 
@@ -131,39 +132,102 @@ def test_unconfigured_owner_only_gives_id(calls, monkeypatch, value):
 # ---------------------------------------------------------------------------
 # Interrupteur de l'environnement dev
 # ---------------------------------------------------------------------------
+REDIS_CERT_OLD = "-----BEGIN CERTIFICATE-----ancien"
+
+
 @pytest.fixture
 def cloud(calls, monkeypatch):
-    """Faux Google Cloud : garde l'état des services et de la base, enregistre les appels."""
+    """Faux Google Cloud : garde l'état des services, de la base et de Redis, enregistre les appels."""
+    def env(host, cert):
+        return [{"name": "REDIS_HOST", "value": host}, {"name": "REDIS_PORT", "value": "6378"},
+                {"name": "REDIS_CA_CERT", "value": cert},
+                {"name": "REDIS_AUTH", "valueSource": {"secretKeyRef": {"secret": "redis-auth", "version": "latest"}}}]
+
     state = {
-        "my-api": {"name": "my-api", "ingress": "INGRESS_TRAFFIC_ALL", "template": {}},
+        "my-api": {"name": "my-api", "ingress": "INGRESS_TRAFFIC_ALL",
+                   "template": {"containers": [{"env": env("10.0.0.3", REDIS_CERT_OLD)}]}},
         "my-web-app": {"name": "my-web-app", "ingress": "INGRESS_TRAFFIC_ALL", "template": {}},
         "my-api-worker": {
             "name": "my-api-worker",
             "ingress": "INGRESS_TRAFFIC_INTERNAL_ONLY",
-            "template": {"scaling": {"minInstanceCount": 1, "maxInstanceCount": 1}},
+            "template": {"scaling": {"minInstanceCount": 1, "maxInstanceCount": 1},
+                         "containers": [{"env": env("10.0.0.3", REDIS_CERT_OLD)}]},
         },
         "sql": {"state": "RUNNABLE", "settings": {"activationPolicy": "ALWAYS"}},
+        "redis": {"state": "READY", "host": "10.0.0.3", "port": 6378,
+                  "serverCaCerts": [{"cert": REDIS_CERT_OLD}]},
+        "secret_versions": [],
         "calls": [],
         "refuse": set(),
+        # Nombre de lectures pendant lesquelles Redis reste « CREATING » / « DELETING »
+        "redis_steps": 0,
     }
 
     def fake_gcp(method, url, payload=None):
         state["calls"].append((method, url, payload))
-        key = "sql" if "sqladmin" in url else url.rsplit("/", 1)[1]
+        path = url.split("?")[0]
+        if "sqladmin" in url:
+            key = "sql"
+        elif "secretmanager" in url:
+            key = "secret"
+        elif "redis.googleapis.com" in url:
+            key = "redis"
+        else:
+            key = path.rsplit("/", 1)[1]
         if key in state["refuse"]:
-            return FakeResponse(403)
+            return FakeResponse(403, {"error": {"status": "PERMISSION_DENIED",
+                                                "message": "Permission 'run.services.update' denied"}})
+        if key == "secret":
+            state["secret_versions"].append(base64.b64decode(payload["payload"]["data"]).decode())
+            return FakeResponse(200, {"name": "versions/2"})
+        if key == "redis":
+            redis = state["redis"]
+            if path.endswith("/authString"):
+                return FakeResponse(200, {"authString": "nouveau-mot-de-passe"})
+            if method == "DELETE":
+                if redis is None:
+                    return FakeResponse(404)
+                state["redis"] = {"state": "DELETING"}
+                state["redis_steps"] = 1
+                return FakeResponse(200, {"name": "operations/2"})
+            if method == "POST":
+                if redis is not None:
+                    return FakeResponse(409)
+                state["created_spec"] = payload
+                state["redis"] = {"state": "CREATING"}
+                state["redis_steps"] = 2
+                return FakeResponse(200, {"name": "operations/3"})
+            # GET : l'instance avance d'une étape à chaque lecture
+            if redis is None:
+                return FakeResponse(404)
+            if redis["state"] in ("DELETING", "CREATING"):
+                if state["redis_steps"] > 0:
+                    state["redis_steps"] -= 1
+                elif redis["state"] == "DELETING":
+                    state["redis"] = None
+                    return FakeResponse(404)
+                else:
+                    state["redis"] = {"state": "READY", "host": "10.0.0.9", "port": 6378,
+                                      "serverCaCerts": [{"cert": "-----BEGIN CERTIFICATE-----neuf"}]}
+            return FakeResponse(200, state["redis"])
         if method == "GET":
             return FakeResponse(200, state[key])
         if key == "sql":
             state["sql"]["settings"].update(payload["settings"])
         else:
-            state[key] = payload
+            assert set(payload) == {url.split("updateMask=")[1]}, "seul le champ modifié est envoyé"
+            state[key].update(payload)
         return FakeResponse(200, {"name": "operations/1"})
 
     monkeypatch.setattr(main, "gcp", fake_gcp)
+    monkeypatch.setattr(main, "run_later", lambda task: task())
+    monkeypatch.setattr(main, "pause", lambda seconds: None)
     monkeypatch.setenv("GCP_PROJECT_ID", "kitchn-dev")
     monkeypatch.setenv("GCP_REGION", "europe-west9")
     monkeypatch.setenv("SQL_INSTANCE", "monapp-dev-db")
+    monkeypatch.setenv("REDIS_INSTANCE", "queues-dev")
+    monkeypatch.setenv("REDIS_SECRET", "redis-auth")
+    monkeypatch.setenv("REDIS_SPEC", '{"tier": "BASIC", "memorySizeGb": 1}')
     return state
 
 
@@ -188,29 +252,62 @@ def test_shutdown_closes_access_stops_worker_and_database(cloud, calls):
     assert cloud["my-web-app"]["ingress"] == "INGRESS_TRAFFIC_INTERNAL_ONLY"
     assert cloud["my-api-worker"]["template"]["scaling"] == {"minInstanceCount": 0, "maxInstanceCount": 1}
     assert cloud["sql"]["settings"]["activationPolicy"] == "NEVER"
-    # L'accès public est coupé avant le reste
-    patches = [url.rsplit("/", 1)[1] for method, url, _ in cloud["calls"] if method == "PATCH"]
-    assert patches == ["my-api", "my-web-app", "my-api-worker", "monapp-dev-db"]
-    assert "éteint" in sent_texts(calls)[-1]
+    assert cloud["redis"] == {"state": "DELETING"}
+    # L'accès public est coupé avant le reste, Redis supprimé en dernier
+    changes = [(m, url.split("?")[0].rsplit("/", 1)[1]) for m, url, _ in cloud["calls"] if m in ("PATCH", "DELETE")]
+    assert changes == [("PATCH", "my-api"), ("PATCH", "my-web-app"), ("PATCH", "my-api-worker"),
+                       ("PATCH", "monapp-dev-db"), ("DELETE", "queues-dev")]
+    assert sent_texts(calls)[-1].startswith("🌙 Environnement dev éteint.")
 
 
-def test_start_all_reopens_everything_database_first(cloud, calls):
+def test_start_all_recreates_redis_and_reconnects_api(cloud, calls):
     press("power:off")
     cloud["calls"].clear()
     post(message("/start_all"))
     assert cloud["sql"]["settings"]["activationPolicy"] == "ALWAYS"
+    # Redis recréé une fois l'ancien supprimé, avec la configuration de Terraform
+    assert cloud["created_spec"] == {"tier": "BASIC", "memorySizeGb": 1}
+    assert cloud["redis"]["state"] == "READY"
+    # Nouveau mot de passe dans le secret, nouvel hôte et certificat sur l'API et le worker
+    assert cloud["secret_versions"] == ["nouveau-mot-de-passe"]
+    for name in ("my-api", "my-api-worker"):
+        env = {e["name"]: e for e in cloud[name]["template"]["containers"][0]["env"]}
+        assert env["REDIS_HOST"]["value"] == "10.0.0.9"
+        assert env["REDIS_CA_CERT"]["value"].endswith("neuf")
+        assert "valueSource" in env["REDIS_AUTH"]
     assert cloud["my-api-worker"]["template"]["scaling"]["minInstanceCount"] == 1
     assert cloud["my-api"]["ingress"] == "INGRESS_TRAFFIC_ALL"
     assert cloud["my-web-app"]["ingress"] == "INGRESS_TRAFFIC_ALL"
-    patches = [url.rsplit("/", 1)[1] for method, url, _ in cloud["calls"] if method == "PATCH"]
-    assert patches == ["monapp-dev-db", "my-api-worker", "my-api", "my-web-app"]
+    texts = sent_texts(calls)
+    assert "5 à 15 minutes" in texts[-2]
+    assert texts[-1].startswith("☀️ Environnement dev rallumé.")
+    # Le mot de passe ne sort jamais vers Telegram
+    assert not any("nouveau-mot-de-passe" in text for text in texts)
+    # Base d'abord, accès public en dernier
+    patches = [url.split("?")[0].rsplit("/", 1)[1] for m, url, _ in cloud["calls"] if m == "PATCH"]
+    assert patches[0] == "monapp-dev-db"
+    assert patches[-2:] == ["my-api", "my-web-app"]
+
+
+def test_start_all_when_redis_still_there_changes_nothing_on_redis(cloud, calls):
+    post(message("/start_all"))
+    assert cloud["secret_versions"] == []
+    assert not any(m in ("POST", "DELETE") for m, url, _ in cloud["calls"] if "redis" in url)
+    assert sent_texts(calls)[-1].startswith("☀️ Environnement dev rallumé.")
+
+
+def test_shutdown_twice_is_harmless(cloud, calls):
+    press("power:off")
+    cloud["redis"] = None
+    press("power:off")
+    assert "Redis queues-dev : déjà supprimé" in sent_texts(calls)[-1]
 
 
 @pytest.mark.parametrize("text", ["/start-all", "/startall", "/start_all@kitchn_bot"])
 def test_start_all_variants_are_not_help(cloud, calls, text):
     post(message(text))
     assert any(method == "PATCH" for method, _, _ in cloud["calls"])
-    assert "rallumage" in sent_texts(calls)[-1]
+    assert "rallumé" in sent_texts(calls)[-1]
 
 
 def test_status_reports_each_part(cloud, calls):
@@ -219,6 +316,7 @@ def test_status_reports_each_part(cloud, calls):
     assert "🟢 my-api : accessible" in text
     assert "🟢 my-api-worker : 1 instance(s) minimum" in text
     assert "🟢 base : RUNNABLE" in text
+    assert "🟢 Redis : READY" in text
     assert not any(method == "PATCH" for method, _, _ in cloud["calls"])
 
 
@@ -227,7 +325,8 @@ def test_partial_failure_is_reported(cloud, calls):
     press("power:off")
     text = sent_texts(calls)[-1]
     assert text.startswith("⚠️ Arrêt incomplet")
-    assert "⛔ my-web-app" in text
+    # L'erreur de Google est rapportée telle quelle : elle nomme la permission refusée
+    assert "⛔ my-web-app : modification refusée (HTTP 403 PERMISSION_DENIED Permission 'run.services.update' denied)" in text
     # Le reste est quand même éteint
     assert cloud["sql"]["settings"]["activationPolicy"] == "NEVER"
 

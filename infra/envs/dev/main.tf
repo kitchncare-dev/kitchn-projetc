@@ -49,6 +49,10 @@ module "telegram_bridge" {
   # Interrupteur /shutdown, /start_all
   sql_instance_name          = module.app.db_instance_name
   app_service_account_emails = [module.app.runtime_sa_email, module.app.web_runtime_sa_email]
+  # Redis supprimé à l'arrêt, recréé au rallumage (dev uniquement, ADR 0024 : files sauvegardées en base)
+  redis_instance_name  = module.app.redis_instance_name
+  redis_create_spec    = module.app.redis_create_spec
+  redis_auth_secret_id = module.app.redis_auth_secret_id
 }
 
 # Observabilité (ADR 0016) : tests de disponibilité, tableau de bord, alertes vers Telegram et e-mail.
