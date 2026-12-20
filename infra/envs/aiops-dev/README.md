@@ -33,10 +33,14 @@ terraform -chdir=infra/envs/aiops-dev validate
 - la création de Firestore en `eur3` (une seule base par défaut par projet ; l'emplacement ne se change plus ensuite).
 
 ## 4. Déployer l'image de l'agent
-Pas encore de workflow GitHub (`.github/` est réservé aux humains). À écrire sur le modèle de `deploy.yml` :
-- environnement GitHub `aiops-dev` ;
-- authentification par `wif_provider` et `deploy_service_account` (sorties de ce dossier) ;
-- `docker build apps/sre-agent`, publication dans `image_repository`, puis `gcloud run deploy sre-agent --image … --region europe-west1`.
+Workflow `.github/workflows/deploy-sre-agent.yml` : à chaque push sur `dev` qui touche `apps/sre-agent/`, ou à la main (Actions → deploy-sre-agent → Run workflow). Il teste l'agent, publie l'image dans `image_repository`, met à jour le seul service `sre-agent`, vérifie que la nouvelle révision est prête et revient à la précédente en cas d'échec.
+
+À créer une fois dans GitHub (Settings → Environments → `aiops-dev`), en variables (pas en secrets, rien n'est secret) :
+- `GCP_PROJECT_ID` = `kitchn-aiops-dev-515310` ;
+- `GCP_REGION` = `europe-west1` ;
+- `WIF_PROVIDER`, `DEPLOY_SA`, `IMAGE_REPOSITORY` = sorties `wif_provider`, `deploy_service_account`, `image_repository`.
+
+La CI (`ci.yml`, job `ci-sre-agent`) teste aussi l'agent sur chaque PR qui le touche, image Docker comprise.
 
 ## 5. Raccorder le projet de dev
 Dans `infra/envs/dev/main.tf`, renseigner `local.sre_alerts_topic` et `local.sre_agent_service_account` (sorties `alerts_topic` et `agent_service_account`), puis appliquer `infra/envs/dev`.

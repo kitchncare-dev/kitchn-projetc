@@ -116,7 +116,7 @@ Livrable : matrice IAM validée et testée.
 - [x] *(code : `apps/sre-agent`, testé)* Consommateur : validation du message, normalisation, identifiant d'incident stable, déduplication (transaction Firestore), états `FIRING` et `RESOLVED`, incident déjà en cours, messages invalides (accusés et journalisés, pas relancés à l'infini).
 - [x] *(code)* Enregistrement des incidents dans Firestore.
 
-Reste pour clore les lots 1 et 2 (humain) : créer le projet et le bucket d'état, appliquer `infra/envs/aiops-dev` puis `infra/envs/dev` (`infra/envs/aiops-dev/README.md`) ; écrire le workflow de déploiement de l'image et ajouter `apps/sre-agent` à la CI (`.github/`) ; ajouter le dossier et ses commandes à `CLAUDE.md` ; vérifier le format réel du premier message Monitoring.
+Reste pour clore les lots 1 et 2 (humain) : créer le projet et le bucket d'état, appliquer `infra/envs/aiops-dev` puis `infra/envs/dev` (`infra/envs/aiops-dev/README.md`) ; ~~écrire le workflow de déploiement de l'image et ajouter `apps/sre-agent` à la CI~~ (fait : `deploy-sre-agent.yml`, job `ci-sre-agent`) ; ajouter le dossier et ses commandes à `CLAUDE.md` ; vérifier le format réel du premier message Monitoring.
 
 Livrable : une alerte Monitoring arrive dans `sre-agent` et est enregistrée, **sans appel au modèle**.
 
