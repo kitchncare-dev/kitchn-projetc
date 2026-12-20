@@ -10,15 +10,15 @@ terraform {
     google = { source = "hashicorp/google", version = "~> 6.0" }
   }
   backend "gcs" {
-    # À remplacer : bucket d'état créé à la préparation du projet (README.md, étape 2)
-    bucket = "kitchn-aiops-dev-tfstate"
+    # Bucket d'état créé à la préparation du projet (README.md, étape 2), le 2026-12-20
+    bucket = "kitchn-aiops-dev-515310-tfstate"
     prefix = "terraform/state"
   }
 }
 
 locals {
-  # À remplacer par l'identifiant réel du projet créé à la préparation (README.md, étape 1)
-  project_id = "kitchn-aiops-dev"
+  # Projet créé à la préparation (README.md, étape 1), le 2026-12-20
+  project_id = "kitchn-aiops-dev-515310"
 }
 
 provider "google" {
