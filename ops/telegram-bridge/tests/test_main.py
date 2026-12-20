@@ -499,3 +499,12 @@ def test_sre_commands(sre, calls):
     assert len(sre["agent"]) == 2
     press("sreon:kill_switch_off")
     assert sre["agent"][-1] == ("/control", {"command": "kill_switch_off"})
+
+
+def test_sre_blocked_approval_gives_buttons_back(sre, calls, monkeypatch):
+    monkeypatch.setattr(main, "call_agent", lambda path, payload: (200, {
+        "status": "blocked", "message": "⛔ non exécutée, interrupteur général activé"}))
+    press("sre:ok:Abc_def-123")
+    method, payload = calls["telegram"][-1]
+    assert payload["text"].startswith("⛔ non exécutée")
+    assert payload["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "sre:ok:Abc_def-123"

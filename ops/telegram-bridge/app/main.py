@@ -679,6 +679,13 @@ SRE_COMMANDS = {
 }
 
 
+def sre_buttons(token: str) -> list[list[dict]]:
+    return [[
+        {"text": "✅ Approuver", "callback_data": f"sre:ok:{token}"},
+        {"text": "🚫 Refuser", "callback_data": f"sre:no:{token}"},
+    ]]
+
+
 def sre_configured() -> bool:
     return all(setting(name) for name in ("SRE_AGENT_URL", "SRE_AGENT_AUDIENCE", "SRE_AGENT_SERVICE_ACCOUNT"))
 
@@ -741,7 +748,9 @@ def sre_answer(chat_id: int, message_id: int | None, token: str, approved: bool)
     def task() -> None:
         try:
             code, body = call_agent("/approvals", {"token": token, "approved": approved})
-            send(chat_id, body.get("message") or f"⛔ L'agent a répondu HTTP {code}.")
+            # Bloquée (interrupteur, disjoncteur) : l'action reste en attente, on remet les boutons
+            buttons = sre_buttons(token) if body.get("status") == "blocked" else None
+            send(chat_id, body.get("message") or f"⛔ L'agent a répondu HTTP {code}.", buttons)
         except Exception:
             log.exception("Erreur pendant l'approbation")
             send(chat_id, "⛔ Agent injoignable : l'action n'a pas été confirmée (voir les journaux du bridge).")
@@ -784,12 +793,7 @@ async def sre_notify(request: Request, authorization: str = Header(default="")) 
     owner = owner_id()
     if owner is None:
         return {"ok": True}
-    buttons = None
-    if isinstance(token, str) and SRE_TOKEN.match(token):
-        buttons = [[
-            {"text": "✅ Approuver", "callback_data": f"sre:ok:{token}"},
-            {"text": "🚫 Refuser", "callback_data": f"sre:no:{token}"},
-        ]]
+    buttons = sre_buttons(token) if isinstance(token, str) and SRE_TOKEN.match(token) else None
     send(owner, text, buttons)
     return {"ok": True}
 
