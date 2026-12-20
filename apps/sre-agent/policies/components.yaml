@@ -1,0 +1,60 @@
+# Composants de l'application et rattachement d'une alerte à ses composants (lot 3 bis, ADR 0019).
+# Le contexte du diagnostic contient la configuration EN DIRECT de ces composants et leurs journaux ; les outils
+# d'enquête du modèle ne peuvent viser qu'eux. Liste fermée : un composant absent d'ici n'est jamais lu.
+# {env} est remplacé par l'environnement du service (dev, staging, prod).
+#
+# Rattachement d'une alerte, dans l'ordre :
+# 1. étiquettes de la ressource ou de la métrique : service_name (Cloud Run), database_id (Cloud SQL),
+#    instance_id (Redis) ;
+# 2. étiquette host d'un test de disponibilité : adresse run.app du service, ou une adresse de `hosts` ;
+# 3. règles sur le nom de la règle d'alerte (`policy_rules`, sans tenir compte de la casse) : chaque règle qui
+#    correspond ajoute ses composants (les tests /health et /dbup visent la même adresse, seul le nom les distingue).
+# Les dépendances directes (`depends_on`) des composants trouvés sont ajoutées, avec moins de détails.
+
+components:
+  my-api:
+    kind: cloud_run_service
+    name: my-api
+    hosts: []
+    depends_on: [database, redis]
+  my-api-worker:
+    kind: cloud_run_service
+    name: my-api-worker
+    hosts: []
+    depends_on: [database, redis]
+  my-web-app:
+    kind: cloud_run_service
+    name: my-web-app
+    hosts: []
+    depends_on: [my-api]
+  database:
+    kind: cloud_sql_instance
+    name: monapp-{env}-db
+    hosts: []
+    depends_on: []
+  redis:
+    kind: redis_instance
+    name: queues-{env}
+    hosts: []
+    depends_on: []
+
+policy_rules:
+  # Noms des règles d'alerte d'infra/modules/observability (alerts.tf, queues.tf)
+  - contains: "l'api"
+    components: [my-api]
+  - contains: api (/health)
+    components: [my-api]
+  - contains: front
+    components: [my-web-app]
+  - contains: "base :"
+    components: [database]
+  - contains: /dbup
+    components: [my-api, database]
+  - contains: worker
+    components: [my-api-worker, redis]
+  - contains: balayages
+    components: [my-api-worker, redis]
+  - contains: migration
+    components: [database]
+  - contains: redis
+    components: [redis]

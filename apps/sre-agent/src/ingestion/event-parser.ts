@@ -43,6 +43,8 @@ const monitoringIncidentSchema = z.looseObject({
       labels: z.record(z.string(), z.unknown()).optional(),
     })
     .optional(),
+  // Étiquettes de la métrique (ex. service_name d'une métrique de journal regroupée par service)
+  metric: z.looseObject({ labels: z.record(z.string(), z.unknown()).optional() }).optional().nullable(),
 });
 
 const monitoringPayloadSchema = z.looseObject({
@@ -125,7 +127,8 @@ export function parsePushMessage(body: unknown, now: Date = new Date()): ParsedM
   if (!state) return { kind: 'invalid', messageId, reason: 'unknown_state', incidentKeys };
 
   const eventTime = state === 'RESOLVED' ? incident.ended_at : incident.started_at;
-  const resourceLabels = pickLabels(incident.resource?.labels);
+  // Étiquettes de la ressource, complétées par celles de la métrique (même liste blanche, la ressource l'emporte)
+  const resourceLabels = { ...pickLabels(incident.metric?.labels ?? undefined), ...pickLabels(incident.resource?.labels) };
   return {
     kind: 'alert',
     messageId,

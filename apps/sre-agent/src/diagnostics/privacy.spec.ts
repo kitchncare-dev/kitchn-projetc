@@ -1,4 +1,4 @@
-import { findPersonalData, routeTemplate, statusClass } from './privacy.js';
+import { findPersonalData, maskPersonalData, routeTemplate, safeText, statusClass } from './privacy.js';
 
 describe('privacy', () => {
   it('remplace les identifiants dans les routes et retire hôte et paramètres', () => {
@@ -37,5 +37,21 @@ describe('privacy', () => {
   it('donne la classe de statut', () => {
     expect(statusClass(503)).toBe('5xx');
     expect(statusClass(undefined)).toBe('unknown');
+  });
+});
+
+describe('maskPersonalData et safeText', () => {
+  it('masque identifiants, secrets et paramètres d\u2019adresse, garde ce qui sert au diagnostic', () => {
+    expect(maskPersonalData('GET /v1/auth/callback?code=4/0AbC&state=xyz échoue')).toBe('GET /v1/auth/callback?<query> échoue');
+    expect(maskPersonalData('password=hunter2 api_key: "AbC123"')).toBe('password=<secret> api_key: "<secret>"');
+    expect(maskPersonalData('cuid clx9k2m3n0000abcdefghijkl introuvable')).toBe('cuid <id> introuvable');
+    expect(maskPersonalData('commande 12345678 refusée')).toBe('commande <n> refusée');
+    const kept = 'PrismaClientKnownRequestError P2002 on my-api-00043-xyz: GET /v1/organizations/members 500 in 1532ms';
+    expect(maskPersonalData(kept)).toBe(kept);
+  });
+
+  it('safeText écarte une ligne où le contrôle final trouve encore un motif', () => {
+    expect(safeText('  Erreur\n  sur   deux lignes ', 100)).toBe('Erreur sur deux lignes');
+    expect(safeText('x'.repeat(500), 10)).toHaveLength(10);
   });
 });

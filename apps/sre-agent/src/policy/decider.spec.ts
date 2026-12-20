@@ -135,6 +135,7 @@ describe('Règles versionnées', () => {
     actions: readFileSync(`${dir}actions.yaml`, 'utf8'),
     permissions: readFileSync(`${dir}permissions.yaml`, 'utf8'),
     thresholds: readFileSync(`${dir}thresholds.yaml`, 'utf8'),
+    components: readFileSync(`${dir}components.yaml`, 'utf8'),
   };
 
   it('les fichiers du dépôt sont valides, en L1 partout, et leur empreinte suit leur contenu', () => {

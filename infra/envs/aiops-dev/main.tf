@@ -48,6 +48,9 @@ module "sre_agent" {
   # La prod n'est pas décidée. Couper le diagnostic : llm_model = "".
   llm_model           = "gemini-3.8-flash"
   llm_location        = "global"
+  # Lot 3 bis : l'enquête du modèle (jusqu'à 6 lectures) allonge le diagnostic ; 90 s restent sous le délai
+  # d'accusé de Pub/Sub et de Cloud Run (120 s)
+  diagnosis_budget_ms = 90000
   cloud_sql_instances = ["monapp-dev-db"]
 
   github_repo         = "kitchncare-dev/kitchn-projetc"

@@ -5,25 +5,48 @@ import { validateProposal, type ModelProposal } from '../llm/schemas.js';
 import type { DiagnosisModel, ModelUsage } from '../llm/vertex-gemini.js';
 import type { Logger } from '../observability/logger.js';
 import type { Decider, Decision } from '../policy/decider.js';
-import type { CloudSqlState, Collectors, MetricSeries, RequestLogGroup, Revision, SystemLog } from './collectors.js';
+import type { ApplicationLog, MetricSeries, RequestLogGroup, Revision, SystemLog } from './collectors.js';
+import type { Collectors } from './collectors.js';
+import { componentsOf, resolveComponents, type ComponentMap, type ResolvedComponent } from './components.js';
+import { ComponentReader, FactStore, InvestigationTools, type ToolCallRecord } from './investigation.js';
 import { findPersonalData } from './privacy.js';
 
-// Diagnostic d'un incident par le modèle (lot 3). Le modèle PROPOSE ; le moteur de règles (lot 4) DÉCIDE
-// (refus, approbation requise ou autorisé) ; rien n'est exécuté avant le lot 5. La proposition et la décision
-// sont enregistrées dans Firestore (diagnostics/{id}) et dans les journaux.
+// Diagnostic d'un incident par le modèle (lot 3, enrichi au lot 3 bis). Le modèle PROPOSE ; le moteur de règles
+// (lot 4) DÉCIDE (refus, approbation requise ou autorisé) ; rien n'est exécuté avant le lot 5. La proposition et
+// la décision sont enregistrées dans Firestore (diagnostics/{id}) et dans les journaux.
 // Toute erreur donne un statut, jamais une exception : l'incident est déjà enregistré et le message accusé.
 
 export interface DiagnoserOptions {
   env: string;
-  /** Région des services Cloud Run surveillés. */
+  /** Région des services Cloud Run et de Redis surveillés. */
   appRegion: string;
   targets: TargetAllowlist;
-  /** Budget total (collecte, appel, nouvelle tentative). */
+  /** Composants de l'application (policies/components.yaml). */
+  components: ComponentMap;
+  /** Budget total (collecte, enquête, appel, nouvelle tentative). */
   budgetMs: number;
   dailyMaxCalls: number;
   dailyMaxTokens: number;
-  /** Fenêtre d'observation avant l'incident. */
+  /** Fenêtre d'observation avant l'incident (5 h en service). */
   lookbackMinutes: number;
+  /** Appels d'outils d'enquête permis au modèle par diagnostic (0 : aucun). */
+  maxToolCalls: number;
+  /** Temps gardé pour la réponse finale : plus d'enquête en dessous. */
+  toolReserveMs: number;
+}
+
+export interface ComponentContext {
+  id: string;
+  kind: string;
+  name: string;
+  role: ResolvedComponent['role'];
+  config: object | null;
+  revisions?: Revision[];
+  request_counts?: MetricSeries[];
+  request_logs?: RequestLogGroup[];
+  system_logs?: SystemLog[];
+  /** Erreurs de l'application, texte masqué (ADR 0019, décision du 2026-12-20). */
+  application_errors?: ApplicationLog[];
 }
 
 export interface DiagnosisContext {
@@ -36,19 +59,15 @@ export interface DiagnosisContext {
     summary: string | null;
     documentation: string | null;
     resource_type: string | null;
+    resource_labels: Record<string, string>;
     opened_at: string;
     reopen_count: number;
   };
-  service: string | null;
-  cloud_sql_instance: string | null;
-  recent_deployments: Revision[];
-  request_counts: MetricSeries[];
-  request_logs: RequestLogGroup[];
-  system_logs: SystemLog[];
-  cloud_sql: CloudSqlState | null;
+  window: { since: string; until: string; hours: number };
+  components: ComponentContext[];
   incident_history: { opened_at: string; resolved_at: string | null; diagnosis_status: string | null }[];
   available_runbooks: object[];
-  /** Sources qui n'ont pas répondu : le contexte est partiel. */
+  /** Sources qui n'ont pas répondu (« composant:source ») : le contexte est partiel. */
   context_gaps: string[];
 }
 
@@ -68,72 +87,127 @@ export class Diagnoser {
     const deadline = AbortSignal.timeout(this.options.budgetMs);
     if (!this.model) return this.finish(incident, started, 'skipped_disabled', null, 'model_not_configured');
 
-    const context = await this.buildContext(incident, deadline);
-    const serialized = JSON.stringify(context);
-    const found = findPersonalData(serialized);
+    const facts = new FactStore();
+    const reader = new ComponentReader(this.collectors, incident.project ?? '', this.options.appRegion, facts);
+    const context = await this.buildContext(incident, deadline, reader);
+    // Contrôle final avant l'envoi : le contexte entier, après masquage des journaux
+    const found = findPersonalData(JSON.stringify(context));
     if (found) {
       this.logger.log('WARNING', 'diagnosis_skipped_pii', { incidentId: incident.id, pattern: found });
       return this.finish(incident, started, 'skipped_pii', null, `pattern_${found}`);
     }
 
-    const knownRevisions = context.recent_deployments.map((r) => r.name);
+    const tools = new InvestigationTools(reader, componentsOf(this.options.components, this.options.env), {
+      maxCalls: this.options.maxToolCalls,
+      deadlineAt: started.getTime() + this.options.budgetMs,
+      reserveMs: this.options.toolReserveMs,
+      now: this.now,
+    });
     let lastReason = 'unknown';
     const usage: ModelUsage = { promptTokens: 0, outputTokens: 0, totalTokens: 0 };
-    // Une tentative, plus une nouvelle tentative au plus
+    // Une tentative, plus une nouvelle tentative au plus. L'enquête n'a lieu qu'à la première : la seconde
+    // ne refait pas tous les appels d'outils.
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       const day = this.now().toISOString().slice(0, 10);
+      // Une réservation par tentative, tours d'enquête compris ; tous les jetons sont comptés
       const allowed = await this.repository.reserveModelCall(day, this.options.dailyMaxCalls, this.options.dailyMaxTokens);
-      if (!allowed) return this.finish(incident, started, 'skipped_budget', null, 'daily_cap', usage);
+      if (!allowed) return this.finish(incident, started, 'skipped_budget', null, 'daily_cap', usage, context.context_gaps, tools.calls);
       try {
-        const response = await this.model.generate(context, deadline);
+        const response = await this.model.generate(context, deadline, attempt === 1 ? tools : undefined);
         addUsage(usage, response.usage);
         await this.repository.addModelTokens(day, response.usage.totalTokens);
         if (!response.ok) {
           lastReason = response.reason;
+          this.attemptFailed(incident, attempt, lastReason, tools.calls.length);
           continue;
         }
-        const result = validateProposal(response.text, this.options.targets, knownRevisions);
+        // Les révisions lues par un outil sont connues autant que celles du contexte initial
+        const result = validateProposal(response.text, this.options.targets, facts.knownRevisions());
         if (result.valid) {
           const decision = await this.decider.decide(incident, result.proposal, {
-            revisions: context.recent_deployments,
-            cloudSql: context.cloud_sql,
+            revisions: (result.proposal.target ? facts.revisions.get(result.proposal.target) : undefined) ?? [],
+            cloudSql: (result.proposal.target ? facts.cloudSql.get(result.proposal.target) : undefined) ?? null,
           });
-          return this.finish(incident, started, 'done', result.proposal, 'ok', usage, context.context_gaps, decision);
+          return this.finish(incident, started, 'done', result.proposal, 'ok', usage, context.context_gaps, tools.calls, decision);
         }
         lastReason = `invalid_${result.reason}`;
+        this.attemptFailed(incident, attempt, lastReason, tools.calls.length);
       } catch (error) {
         lastReason = deadline.aborted ? 'timeout' : error instanceof Error ? error.message.slice(0, 120) : 'error';
+        this.attemptFailed(incident, attempt, lastReason, tools.calls.length);
         if (deadline.aborted) break;
       }
     }
     const status: DiagnosisStatus = lastReason.startsWith('invalid_') ? 'invalid_output' : 'unavailable';
-    return this.finish(incident, started, status, null, lastReason, usage, context.context_gaps);
+    return this.finish(incident, started, status, null, lastReason, usage, context.context_gaps, tools.calls);
   }
 
-  /** Contexte construit champ par champ, à partir de valeurs choisies (ADR 0019). */
-  async buildContext(incident: IncidentRecord, signal: AbortSignal): Promise<DiagnosisContext> {
-    const project = incident.project ?? '';
-    const service = this.cloudRunService(incident);
-    const sqlInstance = this.cloudSqlInstance(incident);
+  /**
+   * Contexte construit champ par champ, à partir de valeurs choisies (ADR 0019) : composants de l'alerte et leurs
+   * dépendances directes, configuration en direct, et pour les services de l'alerte, révisions, métriques,
+   * journaux système et erreurs masquées sur la fenêtre d'observation.
+   */
+  async buildContext(
+    incident: IncidentRecord,
+    signal: AbortSignal,
+    reader = new ComponentReader(this.collectors, incident.project ?? '', this.options.appRegion, new FactStore()),
+  ): Promise<DiagnosisContext> {
     const until = this.now();
     const since = new Date(Math.min(incident.openedAt.getTime(), until.getTime()) - this.options.lookbackMinutes * 60_000);
     const gaps: string[] = [];
-    const target = service ? { project, location: this.options.appRegion, service } : null;
+    const resolved = resolveComponents(this.options.components, this.options.env, {
+      policyName: incident.policyName,
+      conditionName: incident.conditionName,
+      labels: incident.resourceLabels,
+    });
 
-    const [revisions, counts, logs, sql, history] = await Promise.allSettled([
-      target ? this.collectors.revisions(target, signal) : Promise.resolve([]),
-      target ? this.collectors.requestCounts(target, since, until, signal) : Promise.resolve([]),
-      target ? this.collectors.logs(target, since, signal) : Promise.resolve({ requests: [], system: [] }),
-      sqlInstance ? this.collectors.cloudSql(project, sqlInstance, signal) : Promise.resolve(null),
-      this.repository.recentIncidents(incident.policyName, incident.id, 5),
-    ]);
-    const value = <T>(name: string, r: PromiseSettledResult<T>, fallback: T): T => {
-      if (r.status === 'fulfilled') return r.value;
-      gaps.push(name);
-      return fallback;
+    const settle = async <T>(c: ResolvedComponent, source: string, run: () => Promise<T>): Promise<T | undefined> => {
+      try {
+        return await run();
+      } catch {
+        gaps.push(`${c.id}:${source}`);
+        return undefined;
+      }
     };
 
-    const logResult = value('logging', logs, { requests: [], system: [] });
+    const [components, history] = await Promise.all([
+      Promise.all(
+        resolved.map(async (c): Promise<ComponentContext> => {
+          const base = { id: c.id, kind: c.kind, name: c.name, role: c.role };
+          if (c.kind !== 'cloud_run_service') {
+            return { ...base, config: (await settle(c, 'config', () => reader.config(c, signal))) ?? null };
+          }
+          if (c.role === 'dependency') {
+            const [config, revisions] = await Promise.all([
+              settle(c, 'config', () => reader.config(c, signal)),
+              settle(c, 'revisions', () => reader.revisions(c, signal)),
+            ]);
+            return { ...base, config: config ?? null, revisions: revisions ?? [] };
+          }
+          const [config, revisions, counts, logs, errors] = await Promise.all([
+            settle(c, 'config', () => reader.config(c, signal)),
+            settle(c, 'revisions', () => reader.revisions(c, signal)),
+            settle(c, 'monitoring', () => reader.requestCounts(c, since, until, signal)),
+            settle(c, 'logging', () => reader.logs(c, since, signal)),
+            settle(c, 'application_logs', () => reader.applicationLogs(c, since, signal)),
+          ]);
+          return {
+            ...base,
+            config: config ?? null,
+            revisions: revisions ?? [],
+            request_counts: counts ?? [],
+            request_logs: logs?.requests ?? [],
+            system_logs: logs?.system ?? [],
+            application_errors: errors ?? [],
+          };
+        }),
+      ),
+      this.repository.recentIncidents(incident.policyName, incident.id, 5).catch(() => {
+        gaps.push('history');
+        return [];
+      }),
+    ]);
+
     return {
       incident_id: incident.id,
       environment: this.options.env,
@@ -144,17 +218,17 @@ export class Diagnoser {
         summary: incident.summary,
         documentation: incident.documentation,
         resource_type: incident.resourceType,
+        resource_labels: incident.resourceLabels,
         opened_at: incident.openedAt.toISOString(),
         reopen_count: incident.reopenCount,
       },
-      service,
-      cloud_sql_instance: sqlInstance,
-      recent_deployments: value('cloud_run', revisions, []),
-      request_counts: value('monitoring', counts, []),
-      request_logs: logResult.requests,
-      system_logs: logResult.system,
-      cloud_sql: value('cloud_sql', sql, null),
-      incident_history: value('history', history, []).map((h) => ({
+      window: {
+        since: since.toISOString(),
+        until: until.toISOString(),
+        hours: Math.round(((until.getTime() - since.getTime()) / 3_600_000) * 10) / 10,
+      },
+      components,
+      incident_history: history.map((h) => ({
         opened_at: h.openedAt.toISOString(),
         resolved_at: h.resolvedAt?.toISOString() ?? null,
         diagnosis_status: h.diagnosisStatus,
@@ -164,18 +238,15 @@ export class Diagnoser {
     };
   }
 
-  /** Service Cloud Run de l'alerte, seulement s'il figure dans la liste autorisée. */
-  private cloudRunService(incident: IncidentRecord): string | null {
-    const name = incident.resourceLabels.service_name;
-    const known = [...this.options.targets.cloudRunServices, ...this.options.targets.readOnlyCloudRunServices];
-    return name && known.includes(name) ? name : null;
-  }
-
-  /** Instance Cloud SQL (étiquette database_id « projet:instance »), seulement si elle est autorisée. */
-  private cloudSqlInstance(incident: IncidentRecord): string | null {
-    const id = incident.resourceLabels.database_id;
-    const instance = id?.includes(':') ? id.split(':')[1] : id;
-    return instance && this.options.targets.cloudSqlInstances.includes(instance) ? instance : null;
+  /** Une tentative ratée reste visible même si la suivante réussit (ex. requête d'enquête refusée par Vertex AI). */
+  private attemptFailed(incident: IncidentRecord, attempt: number, reason: string, toolCalls: number): void {
+    this.logger.log('WARNING', 'diagnosis_attempt_failed', {
+      incidentId: incident.id,
+      attempt,
+      reason,
+      withTools: attempt === 1,
+      toolCalls,
+    });
   }
 
   private async finish(
@@ -186,6 +257,7 @@ export class Diagnoser {
     reason: string,
     usage: ModelUsage = { promptTokens: 0, outputTokens: 0, totalTokens: 0 },
     contextGaps: string[] = [],
+    toolCalls: ToolCallRecord[] = [],
     decision: Decision = this.decider.noProposal(status),
   ): Promise<DiagnosisStatus> {
     const record: DiagnosisRecord = {
@@ -197,6 +269,7 @@ export class Diagnoser {
       decision,
       usage,
       contextGaps,
+      toolCalls,
       durationMs: this.now().getTime() - started.getTime(),
       createdAt: this.now(),
     };
@@ -216,6 +289,8 @@ export class Diagnoser {
       actionId: decision.actionId,
       policyVersion: decision.policyVersion,
       summary: proposal?.reasoning_summary ?? null,
+      toolCalls: toolCalls.map((c) => `${c.tool}(${Object.values(c.args).join(',')}):${c.outcome}`),
+      contextGaps,
       tokens: usage.totalTokens,
     });
     return status;

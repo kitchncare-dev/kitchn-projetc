@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { z } from 'zod';
 
+import { componentsSchema, type ComponentMap } from '../diagnostics/components.js';
 import { DIAGNOSES, RUNBOOK_IDS, SEVERITIES, type RunbookId } from '../llm/catalogue.js';
 
-// Règles versionnées (ADR 0021) : policies/actions.yaml, permissions.yaml, thresholds.yaml.
+// Règles versionnées (ADR 0021) : policies/actions.yaml, permissions.yaml, thresholds.yaml, et components.yaml
+// (composants lus pour le diagnostic, lot 3 bis).
 // Lues et validées au démarrage : un fichier absent ou invalide arrête le service (mieux vaut aucune décision
 // qu'une décision prise sur des règles mal lues). L'empreinte du contenu est enregistrée avec chaque décision.
 
@@ -85,13 +87,15 @@ export type Thresholds = z.infer<typeof thresholdsSchema>;
 export type PolicyEnvironment = 'dev' | 'staging' | 'prod';
 
 export interface PolicySet {
-  /** Empreinte SHA-256 (12 caractères) du contenu des trois fichiers. */
+  /** Empreinte SHA-256 (12 caractères) du contenu des quatre fichiers. */
   version: string;
   runbooks: Partial<Record<RunbookId, RunbookPolicy>>;
   environments: Partial<
     Record<PolicyEnvironment, { autonomy_level: AutonomyLevel; runbooks: Partial<Record<RunbookId, string[]>> }>
   >;
   thresholds: Thresholds;
+  /** Composants de l'application et rattachement des alertes (components.yaml). */
+  components: ComponentMap;
   /** Contenu brut des fichiers, enregistré une fois par version (collection policies). */
   sources: Record<string, string>;
 }
@@ -100,13 +104,15 @@ export interface PolicySources {
   actions: string;
   permissions: string;
   thresholds: string;
+  components: string;
 }
 
-/** Valide le contenu des trois fichiers. Lève une erreur explicite au moindre écart. */
+/** Valide le contenu des quatre fichiers. Lève une erreur explicite au moindre écart. */
 export function parsePolicies(sources: PolicySources): PolicySet {
   const actions = actionsSchema.parse(parse(sources.actions));
   const permissions = permissionsSchema.parse(parse(sources.permissions));
   const thresholds = thresholdsSchema.parse(parse(sources.thresholds));
+  const components = componentsSchema.parse(parse(sources.components));
 
   // Toute cible d'un runbook doit désigner un runbook du catalogue, et tout palier une valeur unique
   for (const [env, def] of Object.entries(permissions.environments)) {
@@ -124,6 +130,8 @@ export function parsePolicies(sources: PolicySources): PolicySet {
     .update(sources.permissions)
     .update('\u0000')
     .update(sources.thresholds)
+    .update('\u0000')
+    .update(sources.components)
     .digest('hex')
     .slice(0, 12);
   return {
@@ -131,7 +139,13 @@ export function parsePolicies(sources: PolicySources): PolicySet {
     runbooks: actions.runbooks,
     environments: permissions.environments,
     thresholds,
-    sources: { actions: sources.actions, permissions: sources.permissions, thresholds: sources.thresholds },
+    components,
+    sources: {
+      actions: sources.actions,
+      permissions: sources.permissions,
+      thresholds: sources.thresholds,
+      components: sources.components,
+    },
   };
 }
 
@@ -141,5 +155,6 @@ export function loadPolicies(dir: string): PolicySet {
     actions: read('actions.yaml'),
     permissions: read('permissions.yaml'),
     thresholds: read('thresholds.yaml'),
+    components: read('components.yaml'),
   });
 }

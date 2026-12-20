@@ -4,9 +4,8 @@ import { InMemoryIncidentRepository } from './incidents/repository.js';
 import type { PushVerifier } from './ingestion/push-auth.js';
 import { MemoryLogger } from './observability/logger.js';
 import { Diagnoser } from './diagnostics/diagnoser.js';
-import { DEFAULT_TARGETS } from './llm/catalogue.js';
 import { buildServer } from './server.js';
-import { fakeCollectors, FakeModel, okResponse, testDecider } from './testing/fakes.js';
+import { fakeCollectors, FakeModel, okResponse, testDecider, testDiagnoserOptions } from './testing/fakes.js';
 import { monitoringIncident, pushEnvelope } from './testing/messages.js';
 
 const acceptToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer bon-jeton') };
@@ -14,15 +13,7 @@ const acceptToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer
 async function start(repository = new InMemoryIncidentRepository(), model?: FakeModel) {
   const logger = new MemoryLogger();
   const diagnoser = model
-    ? new Diagnoser(model, fakeCollectors(), repository, logger, {
-        env: 'dev',
-        appRegion: 'europe-west9',
-        targets: DEFAULT_TARGETS,
-        budgetMs: 5_000,
-        dailyMaxCalls: 10,
-        dailyMaxTokens: 100_000,
-        lookbackMinutes: 60,
-      }, testDecider(repository, logger, () => new Date()))
+    ? new Diagnoser(model, fakeCollectors(), repository, logger, testDiagnoserOptions(), testDecider(repository, logger, () => new Date()))
     : undefined;
   const server = buildServer({
     repository,
