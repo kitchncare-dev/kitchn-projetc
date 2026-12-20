@@ -1,3 +1,4 @@
+import type { ToolCallRecord } from '../diagnostics/investigation.js';
 import type { NormalizedAlert } from '../ingestion/event-parser.js';
 import type { ModelProposal } from '../llm/schemas.js';
 import type { ModelUsage } from '../llm/vertex-gemini.js';
@@ -27,6 +28,8 @@ export interface DiagnosisRecord {
   decision: Decision;
   usage: ModelUsage;
   contextGaps: string[];
+  /** Outils d'enquête appelés par le modèle (lot 3 bis), dans l'ordre. */
+  toolCalls: ToolCallRecord[];
   durationMs: number;
   createdAt: Date;
 }

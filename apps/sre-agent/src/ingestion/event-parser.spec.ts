@@ -18,6 +18,21 @@ describe('parsePushMessage', () => {
     expect(parsed.alert.occurredAt.toISOString()).toBe(new Date(1_797_670_800 * 1000).toISOString());
   });
 
+  it('complète les étiquettes par celles de la métrique (alerte sur une métrique de journal)', () => {
+    const parsed = parsePushMessage(
+      pushEnvelope(
+        monitoringIncident({
+          resource: { type: 'cloud_run_revision', labels: { project_id: 'kitchn-dev-515310' } },
+          metric: { type: 'logging.googleapis.com/user/error_logs', labels: { service_name: 'my-web-app', user_id: 'x' } },
+        }),
+      ),
+    );
+    expect(parsed.kind === 'alert' && parsed.alert.resourceLabels).toEqual({
+      project_id: 'kitchn-dev-515310',
+      service_name: 'my-web-app',
+    });
+  });
+
   it('lit une fermeture avec sa date de fin', () => {
     const parsed = parsePushMessage(pushEnvelope(monitoringIncident({ state: 'closed', ended_at: 1_797_671_400 })));
     expect(parsed.kind === 'alert' && parsed.alert.state).toBe('RESOLVED');

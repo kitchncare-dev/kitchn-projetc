@@ -18,21 +18,23 @@ Service Cloud Run `sre-agent` du projet AIOps (ADR 0018 à 0024, plan `docs/arch
 - **Interrupteur général** (`control/kill_switch`) : lu à chaque incident. Absent ou illisible, il est considéré comme activé.
 - **Étiquettes de ressource** : seule une liste blanche est gardée (composants, jamais de personne, ADR 0019).
 
-## Diagnostic (lot 3)
+## Diagnostic (lots 3 et 3 bis)
 Déclenché à l'ouverture ou à la réouverture d'un incident, jamais sur une fermeture ni sur un doublon. Il tourne dans la requête (Cloud Run facture le processeur à la requête).
 
-1. **Contexte**, construit champ par champ (`src/diagnostics/`) : alerte, documentation de la politique, 5 derniers incidents de la même politique, révisions et trafic du service, requêtes par classe de statut, requêtes comptées par gabarit de route, journaux système de Cloud Run, état de l'instance Cloud SQL. Une source en panne est notée dans `contextGaps`, le diagnostic continue.
-2. **Barrière** : e-mail, UUID, téléphone ou adresse IP trouvés dans le contexte → aucun appel (`skipped_pii`).
-3. **Plafonds** du jour (`usage/{jour}`) : appels et jetons ; dépassés → `skipped_budget`.
-4. **Appel** (`src/llm/vertex-gemini.ts`) sous un délai global (`DIAGNOSIS_BUDGET_MS`, 45 s) ; 2 tentatives au plus.
-5. **Validation** (`src/llm/schemas.ts`) : JSON strict, action du catalogue (`src/llm/catalogue.ts`), cible en liste blanche, révision connue. Sinon `invalid_output`, sans proposition.
-6. **Enregistrement** : `diagnostics/{id}` et `diagnosisStatus` sur l'incident (`done`, `invalid_output`, `unavailable`, `skipped_*`). Le message Pub/Sub est toujours accusé.
+1. **Composants** (`policies/components.yaml`, `src/diagnostics/components.ts`) : l'alerte est rattachée à ses composants par les étiquettes `service_name`, `database_id`, `instance_id` (ressource ou métrique), l'adresse d'un test de disponibilité, puis le nom de la règle d'alerte (`/dbup`, `worker`…) ; leurs dépendances directes sont ajoutées.
+2. **Contexte**, construit champ par champ sur **5 h** (`src/diagnostics/`) : alerte et documentation, 5 derniers incidents de la même politique ; pour chaque composant, sa **configuration en direct** (Cloud Run : accès, révision prête, conditions, instances, ressources, sondes, noms des variables ; Cloud SQL : état, palier, disque, opérations récentes ; Redis : état, mémoire, version) ; pour les services de l'alerte, révisions, requêtes par classe de statut, requêtes comptées par gabarit de route, journaux système de Cloud Run et **erreurs de l'application masquées** (WARNING et plus, 50 groupes). Une source en panne est notée dans `contextGaps` (`composant:source`), le diagnostic continue.
+3. **Barrière** (`src/diagnostics/privacy.ts`) : le texte des journaux est masqué (`<email>`, `<id>`, `<ip>`, `<token>`…) ; une ligne où un motif subsiste est écartée ; un motif dans le contexte final → aucun appel (`skipped_pii`).
+4. **Plafonds** du jour (`usage/{jour}`) : une réservation par tentative, tous les jetons comptés (enquête comprise) ; dépassés → `skipped_budget`.
+5. **Appel** (`src/llm/vertex-gemini.ts`) sous un délai global (`DIAGNOSIS_BUDGET_MS`, 90 s en dev) ; 2 tentatives au plus. À la première, le modèle peut **enquêter** avec 5 outils de lecture (`src/diagnostics/investigation.ts` : configuration d'un composant, révisions, erreurs, métriques, journaux de plateforme ; fenêtre 1, 5 ou 24 h), **6 appels au plus**, arrêtés 15 s avant la fin du budget ; chaque résultat repasse par la barrière. Les appels sont enregistrés (`toolCalls`).
+6. **Validation** (`src/llm/schemas.ts`) : JSON strict, action du catalogue (`src/llm/catalogue.ts`), cible en liste blanche, révision connue (contexte ou outil). Sinon `invalid_output`, sans proposition.
+7. **Enregistrement** : `diagnostics/{id}` et `diagnosisStatus` sur l'incident (`done`, `invalid_output`, `unavailable`, `skipped_*`). Le message Pub/Sub est toujours accusé.
 
 ## Décision (lot 4)
 Moteur de règles (`src/policy/engine.ts`), pur et sans modèle, sur les règles versionnées de `policies/` (ADR 0021) :
 - `actions.yaml` : catalogue, niveau certifié, approbation, diagnostics et gravités prévus, seuil de confiance ;
 - `permissions.yaml` : cibles permises et niveau d'autonomie, par environnement ;
-- `thresholds.yaml` : bornes des paramètres, carence, limites, disjoncteur, expiration des approbations.
+- `thresholds.yaml` : bornes des paramètres, carence, limites, disjoncteur, expiration des approbations ;
+- `components.yaml` : composants lus pour le diagnostic et rattachement des alertes (pas une règle de décision, mais versionné avec elles).
 
 Les fichiers sont validés au démarrage (un fichier invalide arrête le service) et leur empreinte accompagne chaque décision.
 Le décideur (`src/policy/decider.ts`) lit l'interrupteur, le disjoncteur (`control/circuit_breaker`) et les actions récentes (`actions/`), applique le moteur et, seulement si la décision est `allowed` ou `needs_approval`, réserve l'action dans une transaction (`actions/{incident-runbook}`, verrou `locks/{cible}`).

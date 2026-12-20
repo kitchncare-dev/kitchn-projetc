@@ -63,6 +63,23 @@ Cas d'incidents et réponse attendue :
 | Incident de droits (IAM) | diagnostic seulement | humain |
 | Worker arrêté, migration échouée | diagnostic seulement | humain |
 
+### Outils d'enquête du modèle (lecture seule, 2026-12-20)
+Pendant le diagnostic, le modèle peut **lire** davantage sur l'état des composants par l'appel de fonctions de Gemini (`src/diagnostics/investigation.ts`). Ce ne sont pas des runbooks : aucun n'écrit, et ils ne passent pas par le moteur de règles.
+| Outil | Paramètres (listes fermées) | Lecture |
+|---|---|---|
+| `get_component_config` | composant de `components.yaml` | configuration en direct (Cloud Run, Cloud SQL, Redis), mêmes champs que le contexte |
+| `get_revisions` | service Cloud Run | 10 dernières révisions, trafic, prête ou non |
+| `get_application_errors` | service Cloud Run ; fenêtre 1, 5 ou 24 h | erreurs de l'application, texte masqué (ADR 0019), 50 groupes au plus |
+| `get_request_metrics` | service Cloud Run ; fenêtre 1, 5 ou 24 h | requêtes par classe de réponse, une vingtaine de points |
+| `get_platform_logs` | service Cloud Run ; fenêtre 1, 5 ou 24 h | journaux système de Cloud Run et requêtes comptées par route |
+
+Garde-fous :
+- **6 appels au plus** par diagnostic, et seulement à la première tentative ; plus d'enquête quand il reste moins de 15 s du budget : la réponse finale est alors demandée en JSON, outils interdits.
+- Paramètres validés par un schéma strict : valeur hors liste ou paramètre en trop = `invalid_arguments`, rien n'est lu. Aucun texte libre, aucune URL, aucune expression.
+- Chaque résultat passe par le contrôle final de `privacy.ts` ; un résultat douteux est remplacé par `refused_personal_data`.
+- Les appels (outil, paramètres, issue) sont enregistrés avec le diagnostic (`diagnostics/{id}.toolCalls`) et dans le journal `diagnosis_recorded`.
+- Ajouter un outil ou un composant = une PR relue sur `src/diagnostics/investigation.ts` ou `policies/components.yaml`, et le droit de lecture correspondant (`infra/modules/observability/sre-agent.tf`).
+
 ### Workflows (Cloud Workflows)
 Un workflow par runbook qui agit : `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-sql-diagnostic`, `sre-cloud-sql-scale`.
 - Entrée unique : `{ runbook_id, incident_id, target, parameters }`. Le workflow **revérifie** les paramètres, l'interrupteur, les préconditions et la liste des cibles, exécute par les connecteurs Google Cloud, contrôle le résultat, écrit l'exécution (collection `runbook_executions`) et rend un statut.

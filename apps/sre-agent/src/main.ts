@@ -16,7 +16,8 @@ import { loadPolicies } from './policy/policy.js';
 import { buildServer } from './server.js';
 
 // Point d'entrée du service Cloud Run sre-agent : réception et registre (lot 2), diagnostic par le modèle
-// (lot 3, si LLM_MODEL est renseigné), décision par le moteur de règles (lot 4). Aucune action exécutée.
+// (lot 3, si LLM_MODEL est renseigné ; contexte enrichi et outils d'enquête au lot 3 bis), décision par le moteur
+// de règles (lot 4). Aucune action exécutée.
 
 installProcessGuards(jsonLogger);
 const config = loadConfig();
@@ -52,7 +53,11 @@ const diagnoser = new Diagnoser(model, new GcpCollectors(http), repository, json
   budgetMs: config.llm.budgetMs,
   dailyMaxCalls: config.llm.dailyMaxCalls,
   dailyMaxTokens: config.llm.dailyMaxTokens,
-  lookbackMinutes: 60,
+  components: policies.components,
+  // Lot 3 bis : 5 h d'observation ; enquête du modèle limitée à 6 lectures, 15 s gardées pour la réponse finale
+  lookbackMinutes: 300,
+  maxToolCalls: 6,
+  toolReserveMs: 15_000,
 }, decider);
 
 const server = buildServer({

@@ -1,21 +1,12 @@
 import { applyAlert } from '../incidents/incident.js';
 import { InMemoryIncidentRepository } from '../incidents/repository.js';
 import type { NormalizedAlert } from '../ingestion/event-parser.js';
-import { DEFAULT_TARGETS } from '../llm/catalogue.js';
 import { MemoryLogger } from '../observability/logger.js';
-import { fakeCollectors, FakeModel, okResponse, proposalText, testDecider } from '../testing/fakes.js';
-import { Diagnoser, type DiagnoserOptions } from './diagnoser.js';
+import { fakeCloudRunConfig, fakeCollectors, FakeModel, okResponse, proposalText, testDecider, testDiagnoserOptions } from '../testing/fakes.js';
+import { Diagnoser, type DiagnoserOptions, type DiagnosisContext } from './diagnoser.js';
 
 const now = () => new Date('2026-12-19T10:06:00Z');
-const options: DiagnoserOptions = {
-  env: 'dev',
-  appRegion: 'europe-west9',
-  targets: DEFAULT_TARGETS,
-  budgetMs: 5_000,
-  dailyMaxCalls: 10,
-  dailyMaxTokens: 100_000,
-  lookbackMinutes: 60,
-};
+const options: DiagnoserOptions = testDiagnoserOptions();
 const alert: NormalizedAlert = {
   sourceIncidentId: '0.abc',
   state: 'FIRING',
@@ -30,9 +21,14 @@ const alert: NormalizedAlert = {
   occurredAt: new Date('2026-12-19T10:05:00Z'),
 };
 
-function setup(model: FakeModel | null, collectors = fakeCollectors(), opts: Partial<DiagnoserOptions> = {}) {
+function setup(
+  model: FakeModel | null,
+  collectors = fakeCollectors(),
+  opts: Partial<DiagnoserOptions> = {},
+  alertOverrides: Partial<NormalizedAlert> = {},
+) {
   const repository = new InMemoryIncidentRepository();
-  const { record } = applyAlert(null, alert, now());
+  const { record } = applyAlert(null, { ...alert, ...alertOverrides }, now());
   repository.incidents.set(record.id, record);
   const logger = new MemoryLogger();
   const diagnoser = new Diagnoser(model, collectors, repository, logger, { ...options, ...opts }, testDecider(repository, logger, now), now);
@@ -55,21 +51,119 @@ describe('Diagnoser', () => {
     expect(repository.usage.get('2026-12-19')).toEqual({ calls: 1, tokens: 1000 });
   });
 
-  it('n\u2019envoie au modèle aucune ligne de journal d\u2019application ni réponse brute', async () => {
+  it('envoie la configuration en direct, les journaux et les erreurs masquées des composants, jamais de réponse brute', async () => {
     const model = new FakeModel([okResponse()]);
     const { diagnoser, record } = setup(model);
     await diagnoser.diagnose(record);
-    const sent = JSON.stringify(model.contexts[0]);
+    const context = model.contexts[0] as DiagnosisContext;
+    expect(context.window.hours).toBe(5);
+    expect(context.components.map((c) => [c.id, c.role])).toEqual([
+      ['my-api', 'alert'],
+      ['database', 'dependency'],
+      ['redis', 'dependency'],
+    ]);
+    expect(context.components[0]).toMatchObject({
+      config: { ingress: 'INGRESS_TRAFFIC_ALL', serviceAccount: 'sa-api-runtime' },
+      application_errors: [{ text: 'PrismaClientKnownRequestError P1001 for <email>', count: 12 }],
+    });
+    expect(context.components[1]).toMatchObject({ name: 'monapp-dev-db', config: { state: 'RUNNABLE' } });
+    expect(context.components[2]).toMatchObject({ name: 'queues-dev', config: { state: 'READY' } });
+    const sent = JSON.stringify(context);
     expect(sent).toContain('/v1/requests/:id');
     expect(sent).not.toContain('textPayload');
     expect(sent).not.toContain('jsonPayload');
     expect(sent).not.toContain('kitchn-dev-515310:');
   });
 
+  it('rattache une alerte de disponibilité du front à my-web-app, avec my-api en dépendance', async () => {
+    const model = new FakeModel([okResponse(proposalText({ action: 'escalate', target: null, parameters: {} }))]);
+    const { diagnoser, record } = setup(model, fakeCollectors(), {}, {
+      policyName: '[DEV] Front (/api/health) injoignable',
+      resourceType: 'uptime_url',
+      resourceLabels: { project_id: 'kitchn-dev-515310', host: 'my-web-app-300788231817.europe-west9.run.app' },
+    });
+    expect(await diagnoser.diagnose(record)).toBe('done');
+    const context = model.contexts[0] as DiagnosisContext;
+    expect(context.components.map((c) => [c.id, c.role])).toEqual([
+      ['my-web-app', 'alert'],
+      ['my-api', 'dependency'],
+    ]);
+    expect(context.components[0]?.application_errors).toHaveLength(1);
+    // Dépendance : configuration et révisions seulement (le reste par les outils d'enquête)
+    expect(context.components[1]?.application_errors).toBeUndefined();
+    expect(context.components[1]?.config).not.toBeNull();
+  });
+
+  it('distingue /dbup de /health sur la même adresse : API et base', async () => {
+    const model = new FakeModel([okResponse(proposalText({ action: 'escalate', target: null, parameters: {} }))]);
+    const { diagnoser, record } = setup(model, fakeCollectors(), {}, {
+      policyName: "[DEV] Base, via l'API (/dbup) injoignable",
+      resourceType: 'uptime_url',
+      resourceLabels: { host: 'my-api-300788231817.europe-west9.run.app' },
+    });
+    await diagnoser.diagnose(record);
+    const context = model.contexts[0] as DiagnosisContext;
+    expect(context.components.filter((c) => c.role === 'alert').map((c) => c.id)).toEqual(['my-api', 'database']);
+  });
+
+  it('laisse le modèle enquêter avec les outils fermés, et contrôle chaque résultat', async () => {
+    const model = new FakeModel([
+      {
+        toolCalls: [
+          { name: 'get_application_errors', args: { component: 'my-web-app', window_hours: '24' } },
+          { name: 'get_component_config', args: { component: 'base-de-prod' } },
+          { name: 'get_component_config', args: { component: 'database', url: 'https://exemple' } },
+          { name: 'run_command', args: { component: 'my-api' } },
+        ],
+      },
+      okResponse(),
+    ]);
+    const { diagnoser, record, repository } = setup(model);
+    expect(await diagnoser.diagnose(record)).toBe('done');
+    expect(model.toolResults[0]).toMatchObject({ component: 'my-web-app', result: [{ severity: 'ERROR' }] });
+    expect(model.toolResults.slice(1)).toEqual([
+      { error: 'invalid_arguments' },
+      { error: 'invalid_arguments' },
+      { error: 'unknown_tool' },
+    ]);
+    expect(repository.diagnoses[0]?.toolCalls.map((c) => c.outcome)).toEqual([
+      'ok',
+      'invalid_arguments',
+      'invalid_arguments',
+      'unknown_tool',
+    ]);
+  });
+
+  it('ne rend jamais au modèle un résultat d\u2019outil qui contient encore une donnée personnelle', async () => {
+    const model = new FakeModel([
+      { toolCalls: [{ name: 'get_revisions', args: { component: 'my-web-app' } }] },
+      okResponse(),
+    ]);
+    const collectors = fakeCollectors({
+      revisions: (t) =>
+        Promise.resolve(
+          t.service === 'my-web-app'
+            ? [{ name: 'jean@exemple.fr', createdAt: null, trafficPercent: 100, ready: true }]
+            : [{ name: 'my-api-00042-abc', createdAt: '2026-12-18T16:00:00Z', trafficPercent: 0, ready: true }],
+        ),
+    });
+    const { diagnoser, record, repository } = setup(model, collectors);
+    await diagnoser.diagnose(record);
+    expect(model.toolResults).toEqual([{ error: 'refused_personal_data' }]);
+    expect(repository.diagnoses[0]?.toolCalls[0]?.outcome).toBe('refused_personal_data');
+  });
+
+  it('n\u2019offre les outils qu\u2019à la première tentative', async () => {
+    const model = new FakeModel([new Error('503'), okResponse()]);
+    const { diagnoser, record } = setup(model);
+    await diagnoser.diagnose(record);
+    expect(model.toolsOffered).toEqual([true, false]);
+  });
+
   it('n\u2019appelle pas le modèle si une donnée personnelle subsiste', async () => {
     const model = new FakeModel([okResponse()]);
     const collectors = fakeCollectors({
-      logs: () => Promise.resolve({ requests: [], system: [{ at: '', text: 'Erreur pour jean@exemple.fr' }] }),
+      cloudRunConfig: () => Promise.resolve(fakeCloudRunConfig({ serviceAccount: 'jean@exemple.fr' })),
     });
     const { diagnoser, record, repository } = setup(model, collectors);
     expect(await diagnoser.diagnose(record)).toBe('skipped_pii');
@@ -112,7 +206,7 @@ describe('Diagnoser', () => {
     const collectors = fakeCollectors({ requestCounts: () => Promise.reject(new Error('403')) });
     const { diagnoser, record, repository } = setup(model, collectors);
     expect(await diagnoser.diagnose(record)).toBe('done');
-    expect(repository.diagnoses[0]?.contextGaps).toEqual(['monitoring']);
+    expect(repository.diagnoses[0]?.contextGaps).toEqual(['my-api:monitoring']);
   });
 
   it('s\u2019arrête au délai : diagnostic indisponible', async () => {
