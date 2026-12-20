@@ -10,6 +10,7 @@ import { FirestoreIncidentRepository } from './incidents/firestore-repository.js
 import { GooglePushVerifier } from './ingestion/push-auth.js';
 import { VertexGeminiModel } from './llm/vertex-gemini.js';
 import { jsonLogger } from './observability/logger.js';
+import { installProcessGuards } from './observability/process-guards.js';
 import { Decider } from './policy/decider.js';
 import { loadPolicies } from './policy/policy.js';
 import { buildServer } from './server.js';
@@ -17,6 +18,7 @@ import { buildServer } from './server.js';
 // Point d'entrée du service Cloud Run sre-agent : réception et registre (lot 2), diagnostic par le modèle
 // (lot 3, si LLM_MODEL est renseigné), décision par le moteur de règles (lot 4). Aucune action exécutée.
 
+installProcessGuards(jsonLogger);
 const config = loadConfig();
 // Règles versionnées : un fichier absent ou invalide arrête le démarrage
 const policies = loadPolicies(config.policyDir ?? fileURLToPath(new URL('../policies/', import.meta.url)));

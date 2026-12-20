@@ -19,7 +19,7 @@ jobs:
   # ==========================================
   # QUELLES PARTIES ONT CHANGÉ ?
   # ==========================================
-  # Compare la PR à sa branche cible et dit si l'API et/ou le front sont touchés.
+  # Compare la PR à sa branche cible et dit si l'API, le front et/ou l'agent SRE sont touchés.
   # Une modification de ce fichier (ci.yml) relance tout, pour tester la CI elle-même.
 
   changes:
@@ -30,6 +30,7 @@ jobs:
     outputs:
       api: ${{ steps.filter.outputs.api }}
       web: ${{ steps.filter.outputs.web }}
+      sre: ${{ steps.filter.outputs.sre }}
 
     steps:
       # Sur une PR, GitHub prépare un commit de fusion "PR + branche cible".
@@ -47,15 +48,18 @@ jobs:
 
           api=false
           web=false
+          sre=false
           # Fusion dans dev : tout est vérifié, quelles que soient les parties modifiées
-          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; fi
+          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; sre=true; fi
           if echo "$CHANGED" | grep -q '^apps/api/'; then api=true; fi
           if echo "$CHANGED" | grep -q '^apps/web/'; then web=true; fi
-          if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; fi
+          if echo "$CHANGED" | grep -q '^apps/sre-agent/'; then sre=true; fi
+          if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; sre=true; fi
 
           echo "api=$api" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "### Parties testées : API = $api, Web = $web" >> "$GITHUB_STEP_SUMMARY"
+          echo "sre=$sre" >> "$GITHUB_OUTPUT"
+          echo "### Parties testées : API = $api, Web = $web, Agent SRE = $sre" >> "$GITHUB_STEP_SUMMARY"
 
 
   # ==========================================
@@ -216,6 +220,59 @@ jobs:
 
 
   # ==========================================
+  # AGENT SRE (lint + tests + image Docker qui démarre avec ses règles)
+  # ==========================================
+
+  sre-agent:
+    name: ci-sre-agent
+    needs: changes
+    if: needs.changes.outputs.sre == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: apps/sre-agent
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/sre-agent/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+
+      # L'image doit contenir les règles (policies/) : sans elles, le service refuse de démarrer.
+      # Valeurs factices : aucun accès à Google Cloud, /health ne lit rien.
+      - name: Construire et tester l'image de l'agent
+        run: |
+          docker build -t sre-agent-ci .
+          docker run -d --name sre-agent -p 8090:8080 \
+            -e SRE_ENV=dev \
+            -e GCP_PROJECT_ID=ci-test \
+            -e PUSH_AUDIENCE=ci-test \
+            -e PUSH_SERVICE_ACCOUNT=ci@ci-test.iam.gserviceaccount.com \
+            -e MONITORED_PROJECTS=ci-test \
+            sre-agent-ci
+          curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8090/health
+          docker logs sre-agent 2>&1 | grep -q '"policyVersion"'
+
+      - name: Logs du conteneur en cas d'échec
+        if: failure()
+        run: docker logs sre-agent 2>&1 || true
+
+      - name: Nettoyage du conteneur
+        if: always()
+        run: docker rm -f sre-agent 2>/dev/null || true
+
+
+  # ==========================================
   # SECURITY (toujours lancé)
   # ==========================================
 
@@ -243,7 +300,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, api, web, security]
+    needs: [changes, api, web, sre-agent, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

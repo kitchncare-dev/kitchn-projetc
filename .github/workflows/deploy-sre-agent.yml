@@ -1,0 +1,155 @@
+name: deploy-sre-agent
+
+# Teste puis déploie l'image de l'agent SRE (apps/sre-agent) sur le service Cloud Run sre-agent du projet
+# AIOps de dev (ADR 0018). Déclenché par un push sur dev qui touche l'agent, ou à la main
+# (Actions → deploy-sre-agent → Run workflow).
+#
+# Environnement GitHub « aiops-dev » (le seul que la fédération d'identité accepte, infra/modules/sre-agent/github.tf).
+# Variables de cet environnement, sorties de `terraform -chdir=infra/envs/aiops-dev output` :
+#   GCP_PROJECT_ID    kitchn-aiops-dev-515310
+#   GCP_REGION        europe-west1
+#   WIF_PROVIDER      sortie wif_provider
+#   DEPLOY_SA         sortie deploy_service_account
+#   IMAGE_REPOSITORY  sortie image_repository
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "apps/sre-agent/**"
+      - ".github/workflows/deploy-sre-agent.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-sre-agent
+  cancel-in-progress: false   # on ne coupe jamais un déploiement en cours
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: sre-agent-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: apps/sre-agent
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/sre-agent/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+
+  deploy:
+    name: sre-agent-deploy
+    needs: test
+    if: github.ref_name == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: aiops-dev
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      IMAGE_REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
+      SERVICE: sre-agent
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la configuration de l'environnement GitHub
+        env:
+          WIF_PROVIDER: ${{ vars.WIF_PROVIDER }}
+          DEPLOY_SA: ${{ vars.DEPLOY_SA }}
+        run: |
+          missing=""
+          for name in PROJECT_ID REGION IMAGE_REPOSITORY WIF_PROVIDER DEPLOY_SA; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Variables manquantes dans l'environnement GitHub aiops-dev :$missing (voir l'en-tête de ce workflow)."
+            exit 1
+          fi
+
+      - name: Authentification Google Cloud (sans clé)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configurer Docker pour Artifact Registry
+        run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+
+      - name: Construire et publier l'image
+        run: |
+          IMAGE="$IMAGE_REPOSITORY/sre-agent:$GITHUB_SHA"
+          docker build -t "$IMAGE" apps/sre-agent
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Noter la révision actuelle
+        run: |
+          PREVIOUS=$(gcloud run services describe "$SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --format='value(status.latestReadyRevisionName)')
+          echo "PREVIOUS=$PREVIOUS" >> "$GITHUB_ENV"
+
+      # Seule l'image change : variables, compte et réglages restent ceux de Terraform.
+      # La sonde de démarrage (/health) fait échouer la révision si l'agent ne démarre pas
+      # (configuration ou règles policies/*.yaml invalides).
+      - name: Déployer
+        run: |
+          gcloud run services update "$SERVICE" --image "$IMAGE" \
+            --project "$PROJECT_ID" --region "$REGION"
+          gcloud run services update-traffic "$SERVICE" --to-latest \
+            --project "$PROJECT_ID" --region "$REGION"
+
+      - name: Vérifier
+        run: |
+          # Lecture du seul service (le compte de déploiement n'a de droits que sur lui)
+          DESCRIBE=$(gcloud run services describe "$SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" --format=json)
+          READY=$(echo "$DESCRIBE" | jq -r '.status.latestReadyRevisionName')
+          CREATED=$(echo "$DESCRIBE" | jq -r '.status.latestCreatedRevisionName')
+          IMAGE_SERVED=$(echo "$DESCRIBE" | jq -r '.spec.template.spec.containers[0].image')
+          echo "Révision prête : $READY, dernière créée : $CREATED, image : $IMAGE_SERVED"
+          [ "$READY" = "$CREATED" ] || { echo "::error::La nouvelle révision $CREATED n'est pas prête (démarrage en échec ?)."; exit 1; }
+          [ "$IMAGE_SERVED" = "$IMAGE" ] || { echo "::error::Le service ne sert pas la nouvelle image."; exit 1; }
+          # Le service n'accepte que Pub/Sub : sans jeton, il doit refuser (403)
+          URL=$(gcloud run services describe "$SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/health")
+          [ "$CODE" = "403" ] || { echo "::error::$URL répond $CODE sans jeton (403 attendu)."; exit 1; }
+          echo "### Agent SRE déployé : $READY" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retour arrière si échec
+        if: failure() && env.PREVIOUS != ''
+        run: |
+          gcloud run services update-traffic "$SERVICE" --to-revisions "$PREVIOUS=100" \
+            --project "$PROJECT_ID" --region "$REGION" \
+            || echo "::error::Retour arrière impossible"
+
+      - name: Notification Telegram
+        if: always()
+        uses: ./.github/actions/telegram-notify
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          text: "${{ job.status == 'success' && 'Agent SRE déployé (aiops-dev)' || 'Déploiement de l''agent SRE échoué (aiops-dev)' }}"

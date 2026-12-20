@@ -6,12 +6,18 @@ Il s'applique à tous les agents (orchestrateur, développeur, relecteur).
 ## Le projet
 
 Marketplace de maintenance des équipements CHR (cafés, hôtels, restaurants) : des restaurateurs, des techniciens et une administration.
-Déployée sur Google Cloud Run, en deux services :
+Déployée sur Google Cloud Run, en deux services applicatifs :
 
 | Dossier | Rôle | Stack | Service Cloud Run |
 |---|---|---|---|
 | `apps/api` | API métier | TypeScript (strict), Node 24, **NestJS 12** (ESM), **Prisma 7**, Vitest + Supertest, oxlint | `my-api` |
 | `apps/web` | Front (BFF) | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui | `my-web-app` |
+
+L'**agent SRE** (AIOps) tourne à part, dans son propre projet Google Cloud (`kitchn-aiops-dev-515310` pour dev), voir « Agent SRE » plus bas :
+
+| Dossier | Rôle | Stack | Service Cloud Run |
+|---|---|---|---|
+| `apps/sre-agent` | Réception des alertes, diagnostic par Gemini, moteur de règles | TypeScript (strict), Node 24 (ESM), Zod, Firestore, Vitest, oxlint | `sre-agent` (projet AIOps) |
 
 Stack complète et briques à venir (Redis + BullMQ, Socket.IO, stockage, paiement) : `docs/architecture/decisions/0003-stack-marketplace.md`.
 
@@ -51,6 +57,17 @@ Règles :
 - Validation : un DTO d'entrée par opération (`class-validator`), `ValidationPipe` global avec `whitelist` et `forbidNonWhitelisted`. Toujours un DTO de sortie : on ne renvoie jamais une entité Prisma telle quelle.
 - Autorisation : chaque route déclare son accès : `@RequireOrganizationPermission(...)` (permission dans l'organisation de la route, module `organizations`), `@RequirePermission(...)` (permission plateforme), `@AuthenticatedOnly()` (tout utilisateur connecté, sur ses propres données) ou `@Public()` ; une route sans déclaration est refusée. Chaque module a un test prouvant qu'une organisation ne voit pas les données d'une autre (`docs/architecture/securite.md`).
 - OpenAPI : chaque route est documentée (`@nestjs/swagger`).
+
+## Agent SRE
+
+Plan et état : `docs/architecture/aiops/README.md` ; décisions : ADR 0018 à 0022 ; mode d'emploi : `apps/sre-agent/README.md`.
+
+- L'agent **propose** (modèle), le moteur de règles **décide** (`apps/sre-agent/src/policy/`), seuls les workflows du catalogue **exécutent** (lot 5). Le modèle n'a jamais le dernier mot : aucune action ne doit dépendre de sa seule réponse.
+- Les règles sont dans `apps/sre-agent/policies/*.yaml`. **Monter un niveau d'autonomie (L2, L3), certifier un runbook, ajouter une cible ou élargir une limite demande une validation humaine explicite dans l'issue** ; sans elle, ne touche pas à ces valeurs.
+- Le catalogue est fermé : pas de commande, d'expression ou d'URL libre dans une action. Un nouveau runbook passe par l'ADR 0021 (fiche du runbook) et une PR relue.
+- Le contexte envoyé au modèle ne contient **aucune donnée de personne** (métriques et journaux des composants seulement, ADR 0019) ; la barrière `src/diagnostics/privacy.ts` ne s'affaiblit pas.
+- En cas de doute ou d'erreur, le comportement par défaut est **refuser** et prévenir un humain : interrupteur absent = activé, disjoncteur illisible = ouvert, erreur du moteur = refus.
+- Déploiement de l'image : workflow `deploy-sre-agent.yml` (environnement GitHub `aiops-dev`), jamais à la main. Le Terraform de l'agent (`infra/modules/sre-agent`, `infra/envs/aiops-*`) est appliqué par un humain.
 
 ## Interface
 
@@ -92,6 +109,14 @@ Front :
 npm --prefix apps/web ci
 npm --prefix apps/web run lint
 npm --prefix apps/web run build
+```
+
+Agent SRE :
+```bash
+npm --prefix apps/sre-agent ci
+npm --prefix apps/sre-agent run lint
+npm --prefix apps/sre-agent run test
+npm --prefix apps/sre-agent run build
 ```
 
 Une tâche n'est terminée que si **toutes** ces commandes passent pour la partie modifiée. Ce sont les mêmes que la CI (`.github/workflows/ci.yml`).
