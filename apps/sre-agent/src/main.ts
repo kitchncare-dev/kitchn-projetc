@@ -1,0 +1,63 @@
+import { Firestore } from '@google-cloud/firestore';
+
+import { loadConfig } from './config.js';
+import { GcpCollectors } from './diagnostics/collectors.js';
+import { Diagnoser } from './diagnostics/diagnoser.js';
+import { GoogleGcpHttp } from './gcp/http.js';
+import { FirestoreIncidentRepository } from './incidents/firestore-repository.js';
+import { GooglePushVerifier } from './ingestion/push-auth.js';
+import { VertexGeminiModel } from './llm/vertex-gemini.js';
+import { jsonLogger } from './observability/logger.js';
+import { buildServer } from './server.js';
+
+// Point d'entrée du service Cloud Run sre-agent : réception et registre (lot 2), diagnostic par le modèle
+// (lot 3, si LLM_MODEL est renseigné). Aucune action.
+
+const config = loadConfig();
+const repository = new FirestoreIncidentRepository(
+  new Firestore({ projectId: config.projectId, ignoreUndefinedProperties: true }),
+);
+const http = new GoogleGcpHttp();
+const model = config.llm.model
+  ? new VertexGeminiModel(http, {
+      projectId: config.projectId,
+      location: config.llm.location,
+      model: config.llm.model,
+      maxOutputTokens: config.llm.maxOutputTokens,
+    })
+  : null;
+const diagnoser = new Diagnoser(model, new GcpCollectors(http), repository, jsonLogger, {
+  env: config.env,
+  appRegion: config.appRegion,
+  targets: {
+    cloudRunServices: config.cloudRunServices,
+    readOnlyCloudRunServices: ['my-api-worker'],
+    cloudSqlInstances: config.cloudSqlInstances,
+  },
+  budgetMs: config.llm.budgetMs,
+  dailyMaxCalls: config.llm.dailyMaxCalls,
+  dailyMaxTokens: config.llm.dailyMaxTokens,
+  lookbackMinutes: 60,
+});
+
+const server = buildServer({
+  repository,
+  verifier: new GooglePushVerifier(config.pushAudience, config.pushServiceAccount),
+  logger: jsonLogger,
+  monitoredProjects: config.monitoredProjects,
+  diagnoser,
+});
+
+server.listen(config.port, () => {
+  jsonLogger.log('INFO', 'agent_started', {
+    env: config.env,
+    autonomyLevel: config.autonomyLevel,
+    monitoredProjects: config.monitoredProjects,
+    model: model?.name ?? 'désactivé',
+  });
+});
+
+// Cloud Run envoie SIGTERM avant d'arrêter l'instance : finir les requêtes en cours
+process.on('SIGTERM', () => {
+  server.close(() => process.exit(0));
+});
