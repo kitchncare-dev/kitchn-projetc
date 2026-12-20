@@ -65,13 +65,14 @@ Organisation (réalisée le 2026-12-16) :
 | Worker arrêté | aucune instance de `my-api-worker` pendant 10 min | haute |
 | Base saturée | CPU > 80 % ou mémoire > 90 % pendant 15 min ; disque > 80 % | haute |
 | Redis saturé | mémoire > 80 % pendant 15 min | moyenne |
+| Balayages arrêtés | aucun balayage d'une minute du worker (`quotes-sweep`, `dispatch-sweep`, `arrival-watch`) pendant 10 min (journal `sweep_completed`, ADR 0024) | critique |
 | Migration échouée | une exécution en échec du Job `my-api-migrate` | haute |
 | Pic d'erreurs | plus de 20 lignes `ERROR` en 5 min sur un service | moyenne |
 
 Chaque alerte porte une **documentation** (texte Markdown dans la politique) : cause probable et premières vérifications. Ce texte servira de consigne à l'agent du temps 3.
 
 ### Environnement dev éteint
-`/shutdown` arrête volontairement la base et le worker : les alertes « base injoignable », « worker arrêté » et les uptime checks partiront pendant l'arrêt. Choix du propriétaire : rien de spécial (une sourdine automatique par le pont reste possible plus tard, rôle `roles/monitoring.snoozeEditor`).
+`/shutdown` arrête volontairement la base et le worker : les alertes « base injoignable », « worker arrêté », « balayages arrêtés » et les uptime checks partiront pendant l'arrêt. Choix du propriétaire : rien de spécial (une sourdine automatique par le pont reste possible plus tard, rôle `roles/monitoring.snoozeEditor`).
 
 ### Temps 3 : agent administrateur (orientation, pas décidé)
 > **2026-12-19** : orientation remplacée par la proposition des ADR 0018 à 0022 (agent SRE dans un projet Google Cloud dédié, Pub/Sub, Cloud Workflows, Firestore, Claude via Vertex AI). Plan : `../aiops/README.md`. Le texte ci-dessous est gardé pour l'historique.

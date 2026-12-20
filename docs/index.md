@@ -93,7 +93,7 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | 0021 | Agent SRE : moteur de règles et runbooks (proposé) |
 | 0022 | Agent SRE : autonomie progressive (proposé) |
 | 0023 | Staging temporaire, à la demande (principe accepté, mise en œuvre proposée) |
-| 0024 | Durabilité des files Redis et BullMQ (proposé) |
+| 0024 | Durabilité des files Redis et BullMQ (accepté) |
 
 ## Hors de `docs/`
 - `CLAUDE.md` (racine) : règles pour les agents.

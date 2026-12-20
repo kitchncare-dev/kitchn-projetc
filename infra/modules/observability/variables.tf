@@ -137,3 +137,16 @@ variable "sre_agent_service_account" {
   description = "Compte sre-agent-sa du projet AIOps, qui reçoit les droits de LECTURE sur ce projet. Vide : aucun droit."
   default     = ""
 }
+
+# Battement des balayages du worker (ADR 0024, couche 1b). À couper (false) pendant qu'un environnement est en veille :
+# sans worker, l'alerte d'absence se déclencherait.
+variable "enable_sweep_heartbeat_alert" {
+  type    = bool
+  default = true
+}
+
+variable "sweep_heartbeat_absence" {
+  type        = string
+  description = "Durée sans balayage d'une minute avant l'alerte"
+  default     = "600s"
+}

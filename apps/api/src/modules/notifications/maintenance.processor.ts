@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import {
+  attachSweepHeartbeat,
+  SchedulerGuard,
+} from '../../core/queue/scheduler-guard.js';
+import {
   MAINTENANCE_QUEUE,
   resolveRedisOptions,
 } from '../../core/queue/redis-config.js';
@@ -30,6 +34,7 @@ export class MaintenanceProcessor
   private readonly logger = new Logger(MaintenanceProcessor.name);
   private queue?: Queue;
   private worker?: Worker;
+  private schedulers?: SchedulerGuard;
 
   constructor(
     private readonly documentAlerts: DocumentAlertsService,
@@ -43,22 +48,29 @@ export class MaintenanceProcessor
       return;
     }
     this.queue = new Queue(MAINTENANCE_QUEUE, { connection });
-    await this.queue.upsertJobScheduler(
-      DOCUMENT_ALERTS_JOB,
-      { pattern: DOCUMENT_ALERTS_CRON, tz: 'Europe/Paris' },
-      {
-        name: DOCUMENT_ALERTS_JOB,
-        opts: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 } },
-      },
+    this.schedulers = new SchedulerGuard(
+      this.queue,
+      [
+        {
+          id: DOCUMENT_ALERTS_JOB,
+          repeat: { pattern: DOCUMENT_ALERTS_CRON, tz: 'Europe/Paris' },
+          opts: {
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 60_000 },
+          },
+        },
+        {
+          id: NOTIFICATIONS_PURGE_JOB,
+          repeat: { pattern: NOTIFICATIONS_PURGE_CRON, tz: 'Europe/Paris' },
+          opts: {
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 60_000 },
+          },
+        },
+      ],
+      this.logger,
     );
-    await this.queue.upsertJobScheduler(
-      NOTIFICATIONS_PURGE_JOB,
-      { pattern: NOTIFICATIONS_PURGE_CRON, tz: 'Europe/Paris' },
-      {
-        name: NOTIFICATIONS_PURGE_JOB,
-        opts: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 } },
-      },
-    );
+    await this.schedulers.start();
     this.logger.log(
       `Tâches planifiées « ${DOCUMENT_ALERTS_JOB} » (${DOCUMENT_ALERTS_CRON}) et « ${NOTIFICATIONS_PURGE_JOB} » (${NOTIFICATIONS_PURGE_CRON}), Europe/Paris.`,
     );
@@ -73,6 +85,7 @@ export class MaintenanceProcessor
       },
       { connection, concurrency: 1 },
     );
+    attachSweepHeartbeat(this.worker, MAINTENANCE_QUEUE, this.logger);
     this.worker.on('failed', (job, error) =>
       this.logger.error(
         `Tâche ${job?.name ?? '?'} en échec : ${error.message}`,
@@ -81,6 +94,7 @@ export class MaintenanceProcessor
   }
 
   async onApplicationShutdown(): Promise<void> {
+    this.schedulers?.stop();
     await this.worker?.close();
     await this.queue?.close();
   }
