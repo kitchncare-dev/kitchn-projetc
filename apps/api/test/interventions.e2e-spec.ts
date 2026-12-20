@@ -1092,7 +1092,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(tech.auth)
         .expect(200);
       expect((techView.body as Quoted).start_code).toBeNull();
-      expect(JSON.stringify(techView.body)).not.toContain(startCode);
+      // Le code (4 chiffres au hasard) ne doit apparaître comme valeur nulle part ; entre guillemets, pour ne pas
+      // le confondre avec un montant qui contient les mêmes chiffres (ex. 1760 dans 31760)
+      expect(JSON.stringify(techView.body)).not.toContain(`"${startCode}"`);
 
       const start = (body: object) =>
         http()
