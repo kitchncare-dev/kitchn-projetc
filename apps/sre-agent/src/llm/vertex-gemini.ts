@@ -89,7 +89,7 @@ type Content = { role: 'user' | 'model'; parts: object[] };
 
 /** Un tour de modèle lu : texte, appels d'outils, ou échec. */
 export type Turn =
-  | { kind: 'text'; text: string; usage: ModelUsage; modelVersion: string | null }
+  | { kind: 'text'; text: string; parts: Part[]; usage: ModelUsage; modelVersion: string | null }
   | { kind: 'calls'; parts: Part[]; calls: { name: string; args: unknown; id?: string }[]; usage: ModelUsage }
   | { kind: 'error'; reason: string; usage: ModelUsage };
 
@@ -152,7 +152,7 @@ export class VertexGeminiModel implements DiagnosisModel {
         const text = stripFence(turn.text);
         if (!investigate || isJsonObject(text)) return { ok: true, text, usage, modelVersion: turn.modelVersion };
         // Réponse libre pendant l'enquête : on demande l'objet JSON final
-        contents.push({ role: 'model', parts: [{ text: turn.text }] }, { role: 'user', parts: [{ text: FINAL_ANSWER_REQUEST }] });
+        contents.push({ role: 'model', parts: turn.parts }, { role: 'user', parts: [{ text: FINAL_ANSWER_REQUEST }] });
         askedForJson = true;
         continue;
       }
@@ -184,7 +184,7 @@ function toFunctionDeclaration(tool: ToolDeclaration): object {
     parameters: {
       type: 'OBJECT',
       properties: Object.fromEntries(
-        Object.entries(tool.parameters).map(([key, p]) => [key, { type: 'STRING', description: p.description, enum: p.enum }]),
+        Object.entries(tool.parameters).map(([key, p]) => [key, { type: 'STRING', format: 'enum', description: p.description, enum: p.enum }]),
       ),
       required: names,
     },
@@ -216,7 +216,7 @@ export function parseGeminiTurn(raw: unknown): Turn {
     .map((p) => p.text ?? '')
     .join('');
   if (!text.trim()) return { kind: 'error', reason: 'empty', usage };
-  return { kind: 'text', text, usage, modelVersion: modelVersion ?? null };
+  return { kind: 'text', text, parts, usage, modelVersion: modelVersion ?? null };
 }
 
 /** Lecture d'une réponse sans outil (compatibilité, tests). */

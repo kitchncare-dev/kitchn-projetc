@@ -39,6 +39,15 @@ components:
     depends_on: []
 
 policy_rules:
+  # Noms des règles d'alerte d'infra/modules/observability (alerts.tf, queues.tf)
+  - contains: "l'api"
+    components: [my-api]
+  - contains: api (/health)
+    components: [my-api]
+  - contains: front
+    components: [my-web-app]
+  - contains: "base :"
+    components: [database]
   - contains: /dbup
     components: [my-api, database]
   - contains: worker

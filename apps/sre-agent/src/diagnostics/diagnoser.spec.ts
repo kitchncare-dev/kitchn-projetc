@@ -153,11 +153,14 @@ describe('Diagnoser', () => {
     expect(repository.diagnoses[0]?.toolCalls[0]?.outcome).toBe('refused_personal_data');
   });
 
-  it('n\u2019offre les outils qu\u2019à la première tentative', async () => {
-    const model = new FakeModel([new Error('503'), okResponse()]);
-    const { diagnoser, record } = setup(model);
-    await diagnoser.diagnose(record);
+  it('n\u2019offre les outils qu\u2019à la première tentative, et journalise son échec', async () => {
+    const model = new FakeModel([new Error('HTTP 400 INVALID_ARGUMENT POST /v1/…:generateContent'), okResponse()]);
+    const { diagnoser, record, logger } = setup(model);
+    expect(await diagnoser.diagnose(record)).toBe('done');
     expect(model.toolsOffered).toEqual([true, false]);
+    expect(logger.entries.find((e) => e.event === 'diagnosis_attempt_failed')).toMatchObject({
+      fields: { attempt: 1, withTools: true, reason: expect.stringContaining('HTTP 400') },
+    });
   });
 
   it('n\u2019appelle pas le modèle si une donnée personnelle subsiste', async () => {

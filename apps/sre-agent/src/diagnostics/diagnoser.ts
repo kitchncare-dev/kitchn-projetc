@@ -118,6 +118,7 @@ export class Diagnoser {
         await this.repository.addModelTokens(day, response.usage.totalTokens);
         if (!response.ok) {
           lastReason = response.reason;
+          this.attemptFailed(incident, attempt, lastReason, tools.calls.length);
           continue;
         }
         // Les révisions lues par un outil sont connues autant que celles du contexte initial
@@ -130,8 +131,10 @@ export class Diagnoser {
           return this.finish(incident, started, 'done', result.proposal, 'ok', usage, context.context_gaps, tools.calls, decision);
         }
         lastReason = `invalid_${result.reason}`;
+        this.attemptFailed(incident, attempt, lastReason, tools.calls.length);
       } catch (error) {
         lastReason = deadline.aborted ? 'timeout' : error instanceof Error ? error.message.slice(0, 120) : 'error';
+        this.attemptFailed(incident, attempt, lastReason, tools.calls.length);
         if (deadline.aborted) break;
       }
     }
@@ -233,6 +236,17 @@ export class Diagnoser {
       available_runbooks: describeCatalogue(this.options.targets),
       context_gaps: gaps,
     };
+  }
+
+  /** Une tentative ratée reste visible même si la suivante réussit (ex. requête d'enquête refusée par Vertex AI). */
+  private attemptFailed(incident: IncidentRecord, attempt: number, reason: string, toolCalls: number): void {
+    this.logger.log('WARNING', 'diagnosis_attempt_failed', {
+      incidentId: incident.id,
+      attempt,
+      reason,
+      withTools: attempt === 1,
+      toolCalls,
+    });
   }
 
   private async finish(

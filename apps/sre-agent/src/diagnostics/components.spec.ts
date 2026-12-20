@@ -39,6 +39,32 @@ describe('Composants et rattachement des alertes', () => {
     expect(resolve({}, '[DEV] Worker arrêté')).toEqual(['my-api-worker:alert', 'redis:alert', 'database:dependency']);
   });
 
+  it('rattache chaque règle d\u2019alerte de Terraform à au moins un composant, même sans étiquette', () => {
+    // Noms de infra/modules/observability (alerts.tf, queues.tf), environnement dev
+    const policies: [string, string[]][] = [
+      ['[DEV] API (/health) injoignable', ['my-api']],
+      ["[DEV] Base, via l'API (/dbup) injoignable", ['my-api', 'database']],
+      ['[DEV] Front (/api/health) injoignable', ['my-web-app']],
+      ["[DEV] Erreurs serveur de l'API", ['my-api']],
+      ["[DEV] Lenteur de l'API", ['my-api']],
+      ['[DEV] Worker arrêté', ['my-api-worker', 'redis']],
+      ['[DEV] Migration de base échouée', ['database']],
+      ['[DEV] Base : CPU > 80 %', ['database']],
+      ['[DEV] Base : mémoire > 90 %', ['database']],
+      ['[DEV] Base : disque > 80 %', ['database']],
+      ['[DEV] Redis : mémoire > 80 %', ['redis']],
+      ['[DEV] Balayages du worker arrêtés', ['my-api-worker', 'redis']],
+    ];
+    for (const [name, expected] of policies) {
+      const alertIds = resolveComponents(map, 'dev', { policyName: name, conditionName: null, labels: {} })
+        .filter((c) => c.role === 'alert')
+        .map((c) => c.id);
+      expect([name, alertIds]).toEqual([name, expected]);
+    }
+    // « Pic d'erreurs » : le service vient de l'étiquette de la métrique
+    expect(resolve({ service_name: 'my-web-app' }, "[DEV] Pic d'erreurs dans les journaux")[0]).toBe('my-web-app:alert');
+  });
+
   it('refuse un fichier dont une dépendance ou une règle vise un composant inconnu', () => {
     const base = { components: { a: { kind: 'redis_instance', name: 'a', depends_on: ['b'] } } };
     expect(componentsSchema.safeParse(base).success).toBe(false);
