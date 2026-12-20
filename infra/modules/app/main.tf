@@ -40,11 +40,10 @@ resource "google_sql_database_instance" "db" {
   region              = var.region
   database_version    = "POSTGRES_16"
   deletion_protection = var.env_name == "prod"
-  # Garde les sauvegardes de prod si l'instance est supprimée (dev : supprimées avec elle)
-  final_backup_config {
-    enabled        = var.env_name == "prod"
-    retention_days = var.env_name == "prod" ? 30 : null
-  }
+  # Sauvegarde finale à la suppression de l'instance (final_backup_config) : retirée, car ce bloc n'existe qu'à
+  # partir du fournisseur google 7.2.0 et le dépôt est verrouillé en 6.x (.terraform.lock.hcl). À remettre lors du
+  # passage au fournisseur 7.x (prod : enabled = true, retention_days = 30). En attendant, deletion_protection
+  # protège la prod contre une suppression.
 
   settings {
     edition = "ENTERPRISE"
