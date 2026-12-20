@@ -1,7 +1,10 @@
 import { Module, type OnApplicationShutdown } from '@nestjs/common';
 import { resolveRedisOptions } from '../../core/queue/redis-config.js';
 import { resolveMailConfig, type MailConfig } from './mail-config.js';
+import { MailOutbox } from './mail-outbox.js';
+import { MailOutboxSweeper } from './mail-outbox.sweeper.js';
 import { BullMqMailQueue, InlineMailQueue, MailQueue } from './mail-queue.js';
+import { OutboxCipher, resolveMailOutboxKey } from './outbox-crypto.js';
 import { DisabledMailer } from './disabled-mailer.js';
 import { Mailer } from './mailer.js';
 import { MemoryMailer } from './memory-mailer.js';
@@ -21,8 +24,9 @@ export class MailSettings {
 }
 
 /**
- * E-mails transactionnels (ADR 0010). L'API dépose les e-mails dans la file (MailQueue) ; seul le worker
- * (WorkerModule) les envoie par SendGrid. Sans Redis (local, test, CI) : envoi sur place, en mémoire.
+ * E-mails transactionnels (ADR 0010). L'API dépose les e-mails dans la file (MailQueue), adossée à la boîte
+ * d'envoi en base (ADR 0024) ; seul le worker (WorkerModule) les envoie par SendGrid. Sans Redis (local, test, CI) :
+ * envoi sur place, en mémoire, sans boîte d'envoi.
  */
 @Module({
   providers: [
@@ -44,15 +48,23 @@ export class MailSettings {
             : new MemoryMailer(),
     },
     {
+      provide: OutboxCipher,
+      useFactory: () => new OutboxCipher(resolveMailOutboxKey()),
+    },
+    MailOutbox,
+    {
       provide: MailQueue,
-      inject: [Mailer],
-      useFactory: (mailer: Mailer): MailQueue => {
+      inject: [Mailer, MailOutbox],
+      useFactory: (mailer: Mailer, outbox: MailOutbox): MailQueue => {
         const redis = resolveRedisOptions();
-        return redis ? new BullMqMailQueue(redis) : new InlineMailQueue(mailer);
+        return redis
+          ? new BullMqMailQueue(redis, outbox)
+          : new InlineMailQueue(mailer);
       },
     },
+    MailOutboxSweeper,
   ],
-  exports: [MailSettings, Mailer, MailQueue],
+  exports: [MailSettings, Mailer, MailQueue, MailOutbox, MailOutboxSweeper],
 })
 export class MailModule implements OnApplicationShutdown {
   constructor(private readonly queue: MailQueue) {}

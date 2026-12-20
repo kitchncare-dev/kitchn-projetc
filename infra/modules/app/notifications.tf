@@ -162,6 +162,16 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
           }
         }
       }
+      # Boîte d'envoi des e-mails (ADR 0024) : le worker déchiffre ce que l'API a écrit
+      env {
+        name = "MAIL_OUTBOX_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.mail_outbox_key.secret_id
+            version = "latest"
+          }
+        }
+      }
       env {
         name  = "WEB_APP_URL"
         value = local.web_app_url
@@ -192,6 +202,8 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
   depends_on = [
     google_secret_manager_secret_iam_member.runtime_reads_db,
     google_secret_manager_secret_iam_member.runtime_reads_redis,
+    google_secret_manager_secret_iam_member.runtime_reads_mail_outbox,
+    google_secret_manager_secret_version.mail_outbox_key,
     google_secret_manager_secret_iam_member.runtime_reads_google_maps,
     google_secret_manager_secret_version.redis_auth,
     google_secret_manager_secret_version.google_maps_api_key,

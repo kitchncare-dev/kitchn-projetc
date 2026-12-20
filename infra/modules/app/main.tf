@@ -193,6 +193,35 @@ resource "google_secret_manager_secret_iam_member" "runtime_reads_mfa" {
   member    = "serviceAccount:${google_service_account.runtime.email}"
 }
 
+# mail-outbox-key : chiffrement du contenu des e-mails en attente dans la boîte d'envoi (variable MAIL_OUTBOX_KEY,
+# ADR 0024), lue par l'API (qui écrit) et le worker (qui envoie). L'API et le worker refusent de démarrer sur
+# Cloud Run sans elle : appliquer Terraform AVANT de déployer le code de la boîte d'envoi.
+# Changer cette clé fait échouer les e-mails encore en attente (illisibles), sans autre effet.
+resource "random_password" "mail_outbox_key" {
+  length  = 64
+  special = false
+}
+
+resource "google_secret_manager_secret" "mail_outbox_key" {
+  project   = var.project_id
+  secret_id = "mail-outbox-key"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "mail_outbox_key" {
+  secret      = google_secret_manager_secret.mail_outbox_key.id
+  secret_data = random_password.mail_outbox_key.result
+}
+
+resource "google_secret_manager_secret_iam_member" "runtime_reads_mail_outbox" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.mail_outbox_key.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime.email}"
+}
+
 # ---------------------------------------------------------------------------
 # Service Cloud Run : API (nom Cloud Run "my-api")
 # Attention : un nom de service Cloud Run n'accepte pas "_", seulement
@@ -262,6 +291,15 @@ resource "google_cloud_run_v2_service" "my_api" {
           }
         }
       }
+      env {
+        name = "MAIL_OUTBOX_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.mail_outbox_key.secret_id
+            version = "latest"
+          }
+        }
+      }
       # Clé Google Maps Geocoding (geocoding.tf, ADR 0009) : sans elle, l'API refuse les zones des techniciens (503)
       env {
         name = "GOOGLE_MAPS_API_KEY"
@@ -318,6 +356,8 @@ resource "google_cloud_run_v2_service" "my_api" {
     google_secret_manager_secret_iam_member.runtime_reads_db,
     google_secret_manager_secret_iam_member.runtime_reads_jwt,
     google_secret_manager_secret_iam_member.runtime_reads_mfa,
+    google_secret_manager_secret_iam_member.runtime_reads_mail_outbox,
+    google_secret_manager_secret_version.mail_outbox_key,
     google_secret_manager_secret_version.jwt_secret,
     google_secret_manager_secret_version.mfa_encryption_key,
     google_secret_manager_secret_iam_member.runtime_reads_google_maps,

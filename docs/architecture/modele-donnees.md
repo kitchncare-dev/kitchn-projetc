@@ -364,6 +364,12 @@ Messagerie liée à une demande, fiche `../fonctionnalites/F22-messagerie.md`. T
 
 Droits `app_runtime` : `SELECT, INSERT` seulement (jamais modifié ni supprimé, trace pour les litiges). **RLS** : lecture par l'organisation cliente et par celle du technicien ; écriture par l'utilisateur connecté (`author_user_id = app.current_user_id()`), pour son côté (`author_side`), tant que l'affectation est `ACTIVE`. Photos lues par l'autre organisation : fonction `app.message_file_ids()` (`SECURITY DEFINER`) et politique `files_message_member`.
 
+### Boîte d'envoi des e-mails (migration `mail_outbox`, 2026-12-19)
+ADR `decisions/0024-durabilite-files-redis.md`, couche 1c.
+- `outbound_emails` : chaque e-mail est écrit ici avant d'entrer dans la file Redis `mail` (la tâche ne porte que l'`id`). Colonnes : `category`, `payload` (destinataire et contenu **chiffrés**, AES-256-GCM, clé `MAIL_OUTBOX_KEY`, identifiant de la ligne lié au chiffré), `status` (enum `outbound_email_status` : `PENDING`, `SENT`, `FAILED`), `attempts`, `next_attempt_at` (essai attendu ; au-delà de 5 minutes de retard, le balayage `mail-outbox-sweep` remet l'e-mail en file), `sent_at`, `last_error` (sans adresse ni contenu), `created_at`, `updated_at`. Index `(status, next_attempt_at)`.
+- Contrôles : un e-mail terminé n'a plus de contenu (`status = 'PENDING' OR payload IS NULL`), `sent_at` présent si et seulement si `SENT`, `attempts >= 0`.
+- Table technique sans organisation : **pas de RLS**. Droits `app_runtime` : `SELECT, INSERT, UPDATE`, jamais `DELETE`. Fonction `app.purge_outbound_emails()` (`SECURITY DEFINER`, exécutable par `app_runtime`) : efface les e-mails terminés depuis plus de 7 jours ; appelée chaque nuit par la tâche `mail-outbox-purge` du worker.
+
 ### Transversal (migration `idempotency_keys`)
 En-tête `Idempotency-Key` : `api.md`, section « Idempotence et concurrence ».
 - `idempotency_keys` : `id`, `user_id` → `users`, `key` (`varchar(255)`, unique par utilisateur, `^[A-Za-z0-9._:-]{1,255}$`), `method`, `path` (chemin réel de la requête), `request_hash` (SHA-256 hexadécimal : méthode, chemin, paramètres, corps, contenu du fichier), `response_status` (2xx ; null tant que la requête est en cours ou après un échec), `response_body` (`jsonb`), `locked_until` (verrou de la requête en cours, 2 min), `created_at`, `expires_at` (8 jours).
