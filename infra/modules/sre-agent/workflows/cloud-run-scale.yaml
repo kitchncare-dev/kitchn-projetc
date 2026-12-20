@@ -1,0 +1,103 @@
+# Runbook scale_cloud_run (ADR 0021) : relever le nombre minimal et/ou maximal d'instances, dans des bornes fixes
+# (MAX_MIN_INSTANCES, MAX_MAX_INSTANCES, reprises de policies/thresholds.yaml). Lancé par sre-agent après
+# approbation du propriétaire (L2). Tout est revérifié ici : cible, bornes, interrupteur général.
+# Identité : sre-orchestrator-sa ; modification avec un jeton court de sre-remediation-sa.
+main:
+  params: [input]
+  steps:
+    - check:
+        assign:
+          - target: ${input.target}
+          - wanted_min: ${map.get(input.parameters, "min_instances")}
+          - wanted_max: ${map.get(input.parameters, "max_instances")}
+          - targets: ${text.split(sys.get_env("TARGETS"), ",")}
+    - check_values:
+        switch:
+          - condition: ${not(target in targets)}
+            raise: "cible_refusee"
+          - condition: ${wanted_min == null and wanted_max == null}
+            raise: "aucun_parametre"
+          - condition: ${wanted_min != null and (wanted_min < 0 or wanted_min > int(sys.get_env("MAX_MIN_INSTANCES")))}
+            raise: "min_instances_hors_bornes"
+          - condition: ${wanted_max != null and (wanted_max < 1 or wanted_max > int(sys.get_env("MAX_MAX_INSTANCES")))}
+            raise: "max_instances_hors_bornes"
+    - kill_switch:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/kill_switch"}
+          auth:
+            type: OAuth2
+        result: switch_doc
+    - check_kill_switch:
+        switch:
+          - condition: ${map.get(switch_doc.body, ["fields", "enabled", "booleanValue"]) != false}
+            raise: "interrupteur_active"
+    - impersonate:
+        call: http.post
+        args:
+          url: ${"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + sys.get_env("REMEDIATION_SA") + ":generateAccessToken"}
+          auth:
+            type: OAuth2
+          body:
+            scope: ["https://www.googleapis.com/auth/cloud-platform"]
+            lifetime: "300s"
+        result: token
+    - prepare:
+        assign:
+          - headers:
+              Authorization: ${"Bearer " + token.body.accessToken}
+          - service_url: ${"https://run.googleapis.com/v2/projects/" + sys.get_env("APP_PROJECT") + "/locations/" + sys.get_env("APP_REGION") + "/services/" + target}
+    - read_before:
+        call: http.get
+        args:
+          url: ${service_url}
+          headers: ${headers}
+        result: before
+    - new_scaling:
+        assign:
+          - template: ${before.body.template}
+          - scaling: ${default(map.get(template, "scaling"), {})}
+          - new_min: ${default(wanted_min, default(map.get(scaling, "minInstanceCount"), 0))}
+          - new_max: ${default(wanted_max, default(map.get(scaling, "maxInstanceCount"), 100))}
+    - check_order:
+        switch:
+          - condition: ${new_min > new_max}
+            raise: "min_superieur_a_max"
+    - apply_scaling:
+        assign:
+          - scaling.minInstanceCount: ${new_min}
+          - scaling.maxInstanceCount: ${new_max}
+          - template.scaling: ${scaling}
+    - patch:
+        call: http.request
+        args:
+          method: PATCH
+          url: ${service_url + "?updateMask=template"}
+          headers: ${headers}
+          body:
+            template: ${template}
+    - init_wait:
+        assign:
+          - attempts: 0
+    - wait:
+        call: sys.sleep
+        args:
+          seconds: 5
+    - read_service:
+        call: http.get
+        args:
+          url: ${service_url}
+          headers: ${headers}
+        result: service
+    - reconciled:
+        switch:
+          - condition: ${map.get(service.body, "reconciling") == true and attempts < 14}
+            assign:
+              - attempts: ${attempts + 1}
+            next: wait
+    - done:
+        return:
+          status: ${if(map.get(service.body, "reconciling") == true, "en_cours", "ok")}
+          target: ${target}
+          min_instances: ${new_min}
+          max_instances: ${new_max}

@@ -139,6 +139,20 @@ resource "google_cloud_run_v2_service" "bridge" {
         value = var.redis_auth_secret_id
       }
 
+      # Agent SRE (lot 5) : diagnostics et approbations
+      env {
+        name  = "SRE_AGENT_URL"
+        value = var.sre_agent_url
+      }
+      env {
+        name  = "SRE_AGENT_AUDIENCE"
+        value = var.sre_agent_audience
+      }
+      env {
+        name  = "SRE_AGENT_SERVICE_ACCOUNT"
+        value = var.sre_agent_service_account
+      }
+
       # Alertes Cloud Monitoring (route /alert, ADR 0016)
       env {
         name = "ALERT_WEBHOOK_PASSWORD"

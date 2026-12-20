@@ -20,6 +20,10 @@ Toi (Telegram) ──► bot ──► telegram-bridge (Cloud Run) ──► iss
 | `/start_all` | Rallume l'environnement dev (la base met 2 à 5 minutes). |
 | `/etat` | Indique ce qui est allumé ou éteint. |
 | `/aide` | Rappel des commandes. |
+| *(automatique)* | **Diagnostics de l'agent SRE** (route `/sre/notify`) : diagnostic, action proposée, décision. Pour une action L2 (dev), boutons « ✅ Approuver » / « 🚫 Refuser » : le clic est transmis à l'agent, qui revérifie tout, exécute le workflow et répond par le résultat. |
+| `/sre_on` | Après confirmation, désactive l'interrupteur de l'agent SRE : les actions que tu approuves peuvent s'exécuter. |
+| `/sre_off` | Arrêt d'urgence de l'agent SRE : plus aucune action exécutée. |
+| `/sre_rearmer` | Réarme le disjoncteur de l'agent SRE après des échecs. |
 | *(automatique)* | Les **alertes Cloud Monitoring** du dev arrivent ici (route `/alert`, ADR 0016) : « 🚨 Alerte » avec la consigne de la règle et le lien vers l'incident, puis « ✅ Résolue ». |
 
 Tu reçois une notification au démarrage et à la fin de l'orchestrateur (PR, questions, échec, consommation), au verdict de la relecture IA, lors d'une republication (`agent-publish`) et à chaque déploiement en dev.
@@ -58,6 +62,7 @@ aide - Rappel des commandes
 - Le jeton GitHub du bridge n'a que les droits **Issues** sur ce dépôt : il ne peut ni pousser du code ni fusionner.
 - Pour l'interrupteur, le bridge peut modifier `my-api`, `my-web-app` et `my-api-worker` (dont leur image) et arrêter la base : la protection du webhook (jeton secret + identifiant du propriétaire) protège donc aussi l'environnement dev.
 - Les secrets sont dans **Secret Manager** (projet dev), jamais dans le dépôt ni dans l'état Terraform. Exception : le mot de passe de la route `/alert` (`monitoring-alert-webhook-password`) est généré par Terraform, qui doit aussi le donner au canal de notification Cloud Monitoring.
+- `/sre/notify` n'accepte qu'un jeton d'identité Google du compte de l'agent (`sre-agent-sa`, audience `telegram-bridge-sre`), vérifié par le point `tokeninfo` de Google ; vers l'agent, le bridge présente un jeton d'identité de son compte (seul autorisé à appeler `/approvals` et `/control`). Le bridge ne décide rien : l'agent revérifie chaque approbation.
 - `/alert` n'accepte que l'authentification Basic `monitoring` + ce mot de passe (401 sinon, et toujours 401 si le secret manque) ; elle ne fait qu'envoyer un message au propriétaire.
 - Ce dossier est réservé aux humains : les agents n'ont pas le droit de le modifier.
 - Un message devient une consigne pour les agents : le résultat peut arriver en dev, **jamais en prod sans ton approbation**.

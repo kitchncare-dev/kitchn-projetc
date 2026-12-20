@@ -1,7 +1,7 @@
 # Agent SRE (AIOps) : feuille de route et plan de travail
 
 - **Date** : 2026-12-19
-- **Statut** : **en cours**. Lots 1 à 4 écrits (code de `apps/sre-agent` et Terraform), **rien n'est encore appliqué ni déployé** ; aucune action n'est exécutée avant le lot 5. ADR 0018 à 0022 acceptés par le propriétaire (0020 à 0022 le 2026-12-20) :
+- **Statut** : **en cours**. Lots 1 à 4 appliqués en dev (diagnostic par Gemini, décisions). Lot 5 écrit (2026-12-20) : diagnostics et décisions envoyés sur Telegram, **L2 en dev** validé par le propriétaire (exécution de `rollback_cloud_run` et `scale_cloud_run` par Cloud Workflows, seulement après « Approuver » sur Telegram ; voir ADR 0022, « Mise en œuvre de L2 »). Staging et prod restent en L1. ADR 0018 à 0022 acceptés par le propriétaire (0020 à 0022 le 2026-12-20) :
   - `../decisions/0018-agent-sre-architecture.md` : architecture d'ensemble ;
   - `../decisions/0019-agent-sre-modele-claude-vertex.md` : modèle de langage ;
   - `../decisions/0020-agent-sre-identites-garde-fous.md` : identités, droits, interrupteur ;
@@ -297,7 +297,8 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 | Agent | Intégration du modèle et schémas de réponse | à faire |
 | Décision | Moteur de règles | code écrit (lot 4) |
 | Décision | Catalogue de runbooks | règles écrites (lot 4), workflows au lot 5 |
-| Exécution | Workflows Cloud Run | à faire |
+| Exécution | Workflows Cloud Run | écrits (lot 5) : retour arrière et instances, après approbation Telegram ; à appliquer et tester en dev |
+| Exécution | Notification et approbation sur Telegram | écrites (lot 5) : pont `/sre/notify`, agent `/approvals` et `/control` |
 | Exécution | Workflows Cloud SQL | à faire |
 | Observabilité | Registre Firestore | à faire |
 | Observabilité | Vérification après action | à faire |

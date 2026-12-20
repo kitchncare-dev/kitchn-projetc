@@ -47,3 +47,21 @@ variable "redis_auth_secret_id" {
   type        = string
   default     = ""
 }
+
+# Agent SRE (lot 5) : diagnostics reçus de l'agent (/sre/notify) et approbations transmises. Vides : désactivé.
+variable "sre_agent_url" {
+  type    = string
+  default = ""
+}
+
+variable "sre_agent_audience" {
+  description = "Audience des jetons envoyés à l'agent (sortie approval_audience du module sre-agent)"
+  type        = string
+  default     = ""
+}
+
+variable "sre_agent_service_account" {
+  description = "Compte sre-agent-sa : seul autorisé à envoyer des diagnostics au bridge"
+  type        = string
+  default     = ""
+}

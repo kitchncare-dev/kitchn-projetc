@@ -43,7 +43,7 @@ const decider = new Decider(policies, repository, jsonLogger, {
 });
 const http = new GoogleGcpHttp();
 const notifier = config.bridge.url
-  ? new BridgeNotifier(config.bridge.url, new GoogleIdTokenPoster(config.bridge.url), jsonLogger)
+  ? new BridgeNotifier(config.bridge.url, new GoogleIdTokenPoster(config.bridge.audience), jsonLogger)
   : undefined;
 const model = config.llm.model
   ? new VertexGeminiModel(http, {

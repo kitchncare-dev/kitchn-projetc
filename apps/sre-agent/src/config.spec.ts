@@ -24,7 +24,7 @@ describe('loadConfig', () => {
   });
 
   it('pont Telegram facultatif : absent, ni notification ni route d\u2019approbation', () => {
-    expect(loadConfig(base).bridge).toEqual({ url: null, serviceAccount: null, approvalAudience: null });
+    expect(loadConfig(base).bridge).toEqual({ url: null, audience: 'telegram-bridge-sre', serviceAccount: null, approvalAudience: null });
     expect(() => loadConfig({ ...base, APPROVER_SERVICE_ACCOUNT: 'pas-un-email' })).toThrow();
   });
 

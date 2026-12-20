@@ -36,11 +36,11 @@ variable "alert_email" {
 
 variable "autonomy_level" {
   type        = string
-  description = "Niveau d'autonomie forcé par la configuration (ADR 0020, deuxième niveau de l'interrupteur). Lot 2 : L1 seulement."
+  description = "Niveau d'autonomie forcé par la configuration (ADR 0020, deuxième niveau de l'interrupteur). L1 : observation ; L2 : exécution après approbation sur Telegram (lot 5)."
   default     = "L1"
   validation {
-    condition     = contains(["L1"], var.autonomy_level)
-    error_message = "Seul le niveau L1 (observation) existe tant que les ADR 0020 à 0022 ne sont pas acceptés."
+    condition     = contains(["L1", "L2"], var.autonomy_level)
+    error_message = "L1 ou L2 seulement : L3 (exécution sans approbation) n'est pas validé."
   }
 }
 
@@ -127,4 +127,31 @@ variable "cloud_sql_instances" {
   type        = list(string)
   description = "Instances Cloud SQL que le modèle peut citer comme cible"
   default     = []
+}
+
+# ---------------------------------------------------------------------------
+# Lot 5 : notification sur Telegram, approbation (L2) et exécution par workflow
+# ---------------------------------------------------------------------------
+variable "bridge_url" {
+  type        = string
+  description = "Adresse du pont Telegram (projet de l'application) : diagnostics envoyés au propriétaire. Vide : aucun envoi."
+  default     = ""
+}
+
+variable "bridge_service_account" {
+  type        = string
+  description = "Compte du pont Telegram, seul autorisé à transmettre approbations et commandes. Vide : routes fermées."
+  default     = ""
+}
+
+variable "remediation_project_id" {
+  type        = string
+  description = "Projet de l'application où les workflows agissent (compte sre-remediation-sa). Vide : aucun workflow, comptes d'exécution désactivés."
+  default     = ""
+}
+
+variable "remediation_targets" {
+  type        = list(string)
+  description = "Services Cloud Run que les workflows peuvent modifier (même liste que policies/permissions.yaml et que les droits de sre-remediation-sa)"
+  default     = ["my-api", "my-web-app"]
 }

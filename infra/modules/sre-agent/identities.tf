@@ -29,20 +29,20 @@ resource "google_service_account" "push" {
   depends_on   = [google_project_service.apis]
 }
 
-# Lots 4 et 5 (ADR 0020 à 0022, encore proposés) : les deux comptes existent pour fixer les noms, mais sont
-# DÉSACTIVÉS et n'ont AUCUN droit. Les rôles personnalisés et les liaisons seront ajoutés après acceptation des ADR.
+# Lot 5 (ADR 0020 à 0022) : comptes d'exécution. Désactivés tant que l'exécution n'est pas raccordée à un projet
+# (remediation_project_id vide). Droits : execution.tf (projet AIOps) et module sre-remediation (projet surveillé).
 resource "google_service_account" "orchestrator" {
   project      = var.project_id
   account_id   = "sre-orchestrator-sa"
-  display_name = "Agent SRE : exécution des workflows (${var.env_name}), inactif"
-  disabled     = true
+  display_name = "Agent SRE : exécution des workflows (${var.env_name})"
+  disabled     = !local.execution_enabled
   depends_on   = [google_project_service.apis]
 }
 
 resource "google_service_account" "remediation" {
   project      = var.project_id
   account_id   = "sre-remediation-sa"
-  display_name = "Agent SRE : actions correctives (${var.env_name}), inactif"
-  disabled     = true
+  display_name = "Agent SRE : actions correctives (${var.env_name})"
+  disabled     = !local.execution_enabled
   depends_on   = [google_project_service.apis]
 }

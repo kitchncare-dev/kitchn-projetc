@@ -5,7 +5,9 @@ Reçoit les messages du bot Telegram (webhook) et les transforme en actions sur 
 - le bouton pose le label « ai-dev », ce qui lance le workflow agent-dev ;
 - /r <n°> <texte>, ou une réponse à une notification qui contient « #<n°> », ajoute un commentaire ;
 - /shutdown, /start_all, /etat : éteint, rallume ou décrit l'environnement dev (voir « Interrupteur ») ;
-- POST /alert : relaie au propriétaire les alertes de Google Cloud Monitoring (ADR 0016).
+- POST /alert : relaie au propriétaire les alertes de Google Cloud Monitoring (ADR 0016) ;
+- POST /sre/notify : relaie les diagnostics de l'agent SRE, avec « Approuver » / « Refuser » pour une action L2 ;
+  le clic, et /sre_on, /sre_off, /sre_rearmer, sont transmis à l'agent (routes /approvals et /control).
 
 Sécurité :
 - Telegram signe chaque appel avec un jeton secret (en-tête X-Telegram-Bot-Api-Secret-Token) ;
@@ -14,6 +16,8 @@ Sécurité :
 - l'interrupteur utilise l'identité Cloud Run du bridge (serveur de métadonnées), avec des droits limités aux
   services my-api, my-web-app, my-api-worker, à l'arrêt / démarrage de la base, à la suppression / création de
   l'instance Redis et à l'ajout d'une version du secret redis-auth (infra/modules/telegram-bridge) ;
+- /sre/notify exige un jeton d'identité Google du compte de l'agent (vérifié : audience, compte, signature par
+  le point tokeninfo de Google) ; vers l'agent, le bridge présente un jeton d'identité de son propre compte ;
 - /alert exige une authentification Basic (utilisateur « monitoring », mot de passe ALERT_WEBHOOK_PASSWORD
   généré par Terraform) ; sans mot de passe configuré, la route refuse tout ;
 - les secrets viennent de Secret Manager (variables d'environnement Cloud Run), jamais du code.
@@ -48,6 +52,10 @@ HELP_TEXT = (
     "• /shutdown : tout éteindre (accès public coupé, worker arrêté, base arrêtée, Redis supprimé), après confirmation\n"
     "• /start_all : tout rallumer (la base met 2 à 5 minutes, Redis 5 à 15)\n"
     "• /etat : allumé ou éteint\n\n"
+    "Agent SRE (diagnostics et actions, dev) :\n"
+    "• /sre_on : autoriser l'exécution des actions que tu approuves (interrupteur désactivé)\n"
+    "• /sre_off : arrêt d'urgence, plus aucune action exécutée\n"
+    "• /sre_rearmer : réarmer le disjoncteur après des échecs\n\n"
     "• /aide : ce message"
 )
 
@@ -545,6 +553,9 @@ def handle_message(message: dict) -> None:
     if command in POWER_COMMANDS:
         POWER_COMMANDS[command](chat_id)
         return
+    if command in SRE_COMMANDS:
+        sre_command(chat_id, command)
+        return
 
     if text.startswith(("/start", "/aide", "/help")):
         send(chat_id, HELP_TEXT)
@@ -579,6 +590,14 @@ def handle_callback(callback: dict) -> None:
         shutdown(chat_id)
     elif action == "power" and value == "cancel":
         send(chat_id, "Arrêt annulé : rien n'a changé.")
+    elif action == "sre":
+        decision, _, token = value.partition(":")
+        if decision in ("ok", "no") and SRE_TOKEN.match(token):
+            sre_answer(chat_id, callback["message"].get("message_id"), token, decision == "ok")
+    elif action == "sreon" and value == "kill_switch_off":
+        send_control(chat_id, value)
+    elif action == "sreon" and value == "cancel":
+        send(chat_id, "Annulé : rien n'a changé.")
 
 
 def sender_id(update: dict) -> int | None:
@@ -642,6 +661,136 @@ async def alert(request: Request, authorization: str = Header(default="")) -> di
         log.warning("Alerte reçue mais propriétaire non configuré : %s", incident.get("policy_name"))
         return {"ok": True}
     send(owner, format_alert(incident))
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Agent SRE (projet AIOps) : diagnostics, approbations L2, interrupteur (ADR 0022, lot 5)
+# - l'agent POSTe /sre/notify {text, approval_token} avec un jeton d'identité Google de son compte ;
+# - un clic « Approuver » / « Refuser » est transmis à l'agent (POST /approvals) en arrière-plan : l'exécution du
+#   workflow prend jusqu'à ~100 s ; la réponse de l'agent (exécutée, refusée, bloquée…) est renvoyée ici ;
+# - le bridge ne décide rien : l'agent revérifie tout au clic (usage unique, échéance, interrupteur, disjoncteur).
+# ---------------------------------------------------------------------------
+SRE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+SRE_COMMANDS = {
+    "/sre_on": ("kill_switch_off", "Autoriser l'exécution des actions approuvées ?"),
+    "/sre_off": ("kill_switch_on", None),
+    "/sre_rearmer": ("breaker_reset", None),
+}
+
+
+def sre_configured() -> bool:
+    return all(setting(name) for name in ("SRE_AGENT_URL", "SRE_AGENT_AUDIENCE", "SRE_AGENT_SERVICE_ACCOUNT"))
+
+
+def identity_token(audience: str) -> str:
+    """Jeton d'identité Google du compte du bridge (serveur de métadonnées), pour appeler l'agent."""
+    response = httpx.get(
+        "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity",
+        params={"audience": audience, "format": "full"},
+        headers={"Metadata-Flavor": "Google"},
+        timeout=5,
+    )
+    response.raise_for_status()
+    return response.text
+
+
+def call_agent(path: str, payload: dict) -> tuple[int, dict]:
+    response = httpx.post(
+        f"{setting('SRE_AGENT_URL').rstrip('/')}{path}",
+        json=payload,
+        headers={"Authorization": f"Bearer {identity_token(setting('SRE_AGENT_AUDIENCE'))}"},
+        timeout=130,
+    )
+    try:
+        body = response.json() if response.content else {}
+    except ValueError:
+        body = {}
+    if response.status_code != 200:
+        log.error("Agent SRE %s : HTTP %s", path, response.status_code)
+    return response.status_code, body if isinstance(body, dict) else {}
+
+
+def verify_agent_token(authorization: str) -> bool:
+    """Jeton d'identité Google : signature et expiration vérifiées par Google (tokeninfo), puis audience et compte."""
+    expected = setting("SRE_AGENT_SERVICE_ACCOUNT")
+    if not expected or not authorization.startswith("Bearer "):
+        return False
+    response = httpx.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": authorization[7:]}, timeout=5)
+    if response.status_code != 200:
+        return False
+    claims = response.json()
+    audience = setting("SRE_NOTIFY_AUDIENCE") or "telegram-bridge-sre"
+    return (
+        hmac.compare_digest(str(claims.get("aud", "")), audience)
+        and hmac.compare_digest(str(claims.get("email", "")), expected)
+        and str(claims.get("email_verified", "")).lower() == "true"
+    )
+
+
+def sre_answer(chat_id: int, message_id: int | None, token: str, approved: bool) -> None:
+    if not sre_configured():
+        send(chat_id, "⛔ Agent SRE non configuré (SRE_AGENT_URL : Terraform du bridge).")
+        return
+    # Les boutons disparaissent : un seul clic par action (l'agent le garantit aussi)
+    if message_id is not None:
+        telegram("editMessageReplyMarkup", {"chat_id": chat_id, "message_id": message_id, "reply_markup": {}})
+    send(chat_id, "⏳ Approbation transmise à l'agent : exécution en cours (jusqu'à 2 minutes)." if approved
+         else "Refus transmis à l'agent.")
+
+    def task() -> None:
+        try:
+            code, body = call_agent("/approvals", {"token": token, "approved": approved})
+            send(chat_id, body.get("message") or f"⛔ L'agent a répondu HTTP {code}.")
+        except Exception:
+            log.exception("Erreur pendant l'approbation")
+            send(chat_id, "⛔ Agent injoignable : l'action n'a pas été confirmée (voir les journaux du bridge).")
+
+    run_later(task)
+
+
+def sre_command(chat_id: int, command: str) -> None:
+    if not sre_configured():
+        send(chat_id, "⛔ Agent SRE non configuré (SRE_AGENT_URL : Terraform du bridge).")
+        return
+    action, confirmation = SRE_COMMANDS[command]
+    if confirmation:
+        send(chat_id, confirmation + " Chaque action restera soumise à ton approbation.", [[
+            {"text": "Oui", "callback_data": f"sreon:{action}"},
+            {"text": "Annuler", "callback_data": "sreon:cancel"},
+        ]])
+        return
+    send_control(chat_id, action)
+
+
+def send_control(chat_id: int, action: str) -> None:
+    try:
+        code, body = call_agent("/control", {"command": action})
+        send(chat_id, body.get("message") or f"⛔ L'agent a répondu HTTP {code}.")
+    except Exception:
+        log.exception("Erreur pendant la commande SRE")
+        send(chat_id, "⛔ Agent injoignable (voir les journaux du bridge).")
+
+
+@app.post("/sre/notify")
+async def sre_notify(request: Request, authorization: str = Header(default="")) -> dict:
+    if not verify_agent_token(authorization):
+        raise HTTPException(status_code=401)
+    body = await request.json()
+    text = body.get("text") if isinstance(body, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(status_code=422)
+    token = body.get("approval_token")
+    owner = owner_id()
+    if owner is None:
+        return {"ok": True}
+    buttons = None
+    if isinstance(token, str) and SRE_TOKEN.match(token):
+        buttons = [[
+            {"text": "✅ Approuver", "callback_data": f"sre:ok:{token}"},
+            {"text": "🚫 Refuser", "callback_data": f"sre:no:{token}"},
+        ]]
+    send(owner, text, buttons)
     return {"ok": True}
 
 

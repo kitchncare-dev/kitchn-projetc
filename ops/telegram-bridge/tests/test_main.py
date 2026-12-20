@@ -419,3 +419,83 @@ def test_alerte_refusee_si_mot_de_passe_non_configure(calls, monkeypatch):
 def test_alerte_mal_formee(alerting):
     response = client.post("/alert", json={"x": 1}, headers={"Authorization": basic("monitoring", ALERT_PASSWORD)})
     assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Agent SRE : diagnostics, approbations, commandes
+# ---------------------------------------------------------------------------
+AGENT_SA = "sre-agent-sa@kitchn-aiops-dev.iam.gserviceaccount.com"
+
+
+@pytest.fixture
+def sre(calls, monkeypatch):
+    """Faux agent SRE et faux tokeninfo de Google."""
+    state = {"agent": [], "tokens": {"bon": {"aud": "telegram-bridge-sre", "email": AGENT_SA, "email_verified": "true"},
+                                     "autre-compte": {"aud": "telegram-bridge-sre", "email": "x@y.z", "email_verified": "true"},
+                                     "autre-audience": {"aud": "ailleurs", "email": AGENT_SA, "email_verified": "true"}}}
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        claims = state["tokens"].get((params or {}).get("id_token"))
+        return FakeResponse(200, claims) if claims else FakeResponse(400)
+
+    def fake_call_agent(path, payload):
+        state["agent"].append((path, payload))
+        if path == "/approvals":
+            return 200, {"status": "executed", "message": "✅ rollback_cloud_run sur my-web-app : exécutée."}
+        return 200, {"message": f"commande {payload['command']}"}
+
+    monkeypatch.setattr(main.httpx, "get", fake_get)
+    monkeypatch.setattr(main, "call_agent", fake_call_agent)
+    monkeypatch.setattr(main, "run_later", lambda task: task())
+    monkeypatch.setenv("SRE_AGENT_URL", "https://sre-agent.example")
+    monkeypatch.setenv("SRE_AGENT_AUDIENCE", "sre-agent-approvals-dev")
+    monkeypatch.setenv("SRE_AGENT_SERVICE_ACCOUNT", AGENT_SA)
+    return state
+
+
+def notify(body, token="bon"):
+    return client.post("/sre/notify", json=body, headers={"Authorization": f"Bearer {token}"})
+
+
+def test_sre_notify_relays_diagnosis_with_approval_buttons(sre, calls):
+    assert notify({"text": "🔎 Agent SRE : diagnostic", "approval_token": "Abc_def-123"}).status_code == 200
+    method, payload = calls["telegram"][-1]
+    assert payload["chat_id"] == OWNER and payload["text"].startswith("🔎 Agent SRE")
+    buttons = payload["reply_markup"]["inline_keyboard"][0]
+    assert [b["callback_data"] for b in buttons] == ["sre:ok:Abc_def-123", "sre:no:Abc_def-123"]
+    # Sans jeton d'approbation : pas de bouton
+    notify({"text": "Pas de diagnostic"})
+    assert "reply_markup" not in calls["telegram"][-1][1]
+
+
+@pytest.mark.parametrize("token", ["autre-compte", "autre-audience", "faux"])
+def test_sre_notify_requires_agent_identity(sre, calls, token):
+    assert notify({"text": "x"}, token=token).status_code == 401
+    assert calls["telegram"] == []
+
+
+def test_sre_approve_click_is_forwarded_and_buttons_removed(sre, calls):
+    post({"callback_query": {"id": "cb", "from": {"id": OWNER}, "data": "sre:ok:Abc_def-123",
+                             "message": {"chat": {"id": OWNER}, "message_id": 7}}})
+    assert sre["agent"] == [("/approvals", {"token": "Abc_def-123", "approved": True})]
+    assert ("editMessageReplyMarkup", {"chat_id": OWNER, "message_id": 7, "reply_markup": {}}) in calls["telegram"]
+    assert sent_texts(calls)[-1] == "✅ rollback_cloud_run sur my-web-app : exécutée."
+
+
+def test_sre_refuse_and_stranger_click(sre, calls):
+    press("sre:no:Abc_def-123")
+    assert sre["agent"] == [("/approvals", {"token": "Abc_def-123", "approved": False})]
+    press("sre:ok:Abc_def-123", user=9999)
+    press("sre:ok:pas valide!")
+    assert len(sre["agent"]) == 1
+
+
+def test_sre_commands(sre, calls):
+    post(message("/sre_off"))
+    post(message("/sre_rearmer"))
+    assert [p["command"] for _, p in sre["agent"]] == ["kill_switch_on", "breaker_reset"]
+    # Autoriser l'exécution demande une confirmation
+    post(message("/sre_on"))
+    assert len(sre["agent"]) == 2
+    press("sreon:kill_switch_off")
+    assert sre["agent"][-1] == ("/control", {"command": "kill_switch_off"})

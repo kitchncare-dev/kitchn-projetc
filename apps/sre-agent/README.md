@@ -40,9 +40,15 @@ Les fichiers sont validés au démarrage (un fichier invalide arrête le service
 Le décideur (`src/policy/decider.ts`) lit l'interrupteur, le disjoncteur (`control/circuit_breaker`) et les actions récentes (`actions/`), applique le moteur et, seulement si la décision est `allowed` ou `needs_approval`, réserve l'action dans une transaction (`actions/{incident-runbook}`, verrou `locks/{cible}`).
 En L1, la décision est toujours un refus, accompagnée de `simulated` : ce que les autres règles auraient décidé. Toute erreur = refus.
 
-Réarmer le disjoncteur : dans la console Firestore, `control/circuit_breaker` → `open = false`, `resetAt` = maintenant.
+Réarmer le disjoncteur : `/sre_rearmer` sur Telegram, ou dans la console Firestore, `control/circuit_breaker` → `open = false`, `resetAt` = maintenant.
 
-Configuration : `AUTONOMY_LEVEL` (seulement `L1`), `POLICY_DIR` (par défaut : `policies/` de l'image), `LLM_MODEL` (vide = diagnostic désactivé), `LLM_LOCATION`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_DAILY_MAX_CALLS`, `LLM_DAILY_MAX_TOKENS`, `DIAGNOSIS_BUDGET_MS`, `APP_REGION`, `CLOUD_RUN_SERVICES`, `CLOUD_SQL_INSTANCES` (posées par Terraform).
+## Telegram, approbation et exécution (lot 5)
+- Chaque diagnostic est envoyé au propriétaire par le pont Telegram (`src/notify/`) : alerte, diagnostic, action proposée, décision, et ce que les règles auraient décidé si un blocage (interrupteur, L1) l'a empêché.
+- En L2 (dev seulement, validé le 2026-12-20), une action `needs_approval` arrive avec « Approuver » / « Refuser ». Le pont transmet le clic à `POST /approvals` ; `src/approvals/approval-service.ts` revérifie tout (échéance, version des règles, niveau, interrupteur, disjoncteur), passe l'action en `running` une seule fois, lance le workflow (`src/approvals/workflow-executor.ts` : `sre-cloud-run-rollback`, `sre-cloud-run-scale`) et répond par le compte rendu.
+- `POST /control` (pont seulement) : `/sre_on` désactive l'interrupteur, `/sre_off` l'active, `/sre_rearmer` réarme le disjoncteur.
+- Test sûr d'abord : interrupteur activé (valeur par défaut), un clic sur « Approuver » doit répondre « non exécutée, interrupteur général activé ». Puis `/sre_on`, alerte de test, « Approuver ».
+
+Configuration : `AUTONOMY_LEVEL` (`L1` ou `L2`, jamais `L3`), `BRIDGE_URL`, `BRIDGE_AUDIENCE`, `APPROVER_SERVICE_ACCOUNT`, `APPROVAL_AUDIENCE`, `WORKFLOWS_REGION` (vides : ni notification ni approbation), `POLICY_DIR` (par défaut : `policies/` de l'image), `LLM_MODEL` (vide = diagnostic désactivé), `LLM_LOCATION`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_DAILY_MAX_CALLS`, `LLM_DAILY_MAX_TOKENS`, `DIAGNOSIS_BUDGET_MS`, `APP_REGION`, `CLOUD_RUN_SERVICES`, `CLOUD_SQL_INSTANCES` (posées par Terraform).
 
 ## Commandes (depuis la racine du dépôt)
 ```bash

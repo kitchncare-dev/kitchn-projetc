@@ -1,7 +1,8 @@
 # ADR 0022 : agent SRE, autonomie progressive et mise en production
 
 - **Date** : 2026-12-19
-- **Statut** : **accepté par le propriétaire le 2026-12-20**. Démarrage en L1 partout : configuration du service figée à L1, `permissions.yaml` et certification des runbooks en L1 (lot 4). Le niveau se règle dans `apps/sre-agent/policies/permissions.yaml` (pas de dossier `config/`).
+- **Statut** : **accepté par le propriétaire le 2026-12-20**. Démarrage en L1 partout (lot 4). Le niveau se règle dans `apps/sre-agent/policies/permissions.yaml` (pas de dossier `config/`).
+- **Mise à jour du 2026-12-20 (lot 5)** : le propriétaire valide **L2 en dev** pour tester les résolutions, avec son accord sur Telegram pour chaque action : `permissions.yaml` dev en L2, `rollback_cloud_run` et `scale_cloud_run` certifiés L2, `AUTONOMY_LEVEL=L2` pour l'agent de dev. Staging et prod restent en L1 (niveau de l'environnement). `cloud_sql_scale` reste L1 (paliers non vérifiés). L3 n'est pas accepté (refusé par la configuration et par Terraform).
 - **ADR liés** : 0018, 0020, 0021.
 
 ## Contexte
@@ -35,6 +36,13 @@ Un agent qui agit sur la production doit gagner la confiance par des preuves : d
 - L'interrupteur fonctionne sans le modèle et sans l'agent.
 - Toute remédiation est suivie d'une vérification.
 - Les coûts du modèle et de l'infrastructure sont mesurés.
+
+## Mise en œuvre de L2 (lot 5)
+- Après chaque diagnostic, l'agent envoie au propriétaire, par le pont Telegram (`POST /sre/notify`, jeton d'identité Google de `sre-agent-sa` vérifié par le pont) : alerte, diagnostic, action proposée, paramètres, décision du moteur et, en L1 ou interrupteur activé, ce que les règles auraient décidé.
+- Décision `needs_approval` : l'action est réservée avec un **jeton d'approbation** aléatoire et court (il tient dans un bouton Telegram), la version des règles et ses paramètres ; le message porte « Approuver » / « Refuser ».
+- Le clic est transmis par le pont à l'agent (`POST /approvals`, jeton d'identité du compte du pont, audience `sre-agent-approvals-<env>`). L'agent revérifie tout au moment du clic : action en attente et non expirée (15 min), même version des règles, configuration au-dessus de L1, interrupteur désactivé, disjoncteur fermé. Puis passage atomique `pending_approval` → `running` (**usage unique**), exécution du workflow du runbook, et compte rendu sur Telegram. Interrupteur ou disjoncteur : l'action reste en attente, rien n'est exécuté.
+- Workflows (`infra/modules/sre-agent/workflows/`) : ils revérifient cible, paramètres et interrupteur, puis agissent avec un jeton court de `sre-remediation-sa`, dont le rôle personnalisé n'est accordé que sur `my-api` et `my-web-app` (`infra/modules/sre-remediation`).
+- Commandes Telegram (transmises à `POST /control`) : `/sre_on` (désactiver l'interrupteur, après confirmation), `/sre_off` (arrêt d'urgence), `/sre_rearmer` (réarmer le disjoncteur). L'interrupteur reste aussi réglable dans la console Firestore, sans l'agent.
 
 ## Conséquences
 - Le passage d'un niveau à l'autre est une décision du propriétaire, consignée dans ce dossier (mise à jour de cet ADR ou nouvel ADR).

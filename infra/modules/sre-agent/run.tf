@@ -9,8 +9,9 @@ resource "google_cloud_run_v2_service" "agent" {
   deletion_protection = var.env_name == "prod"
   # Joignable par Pub/Sub ; l'IAM (run.invoker) n'accepte que le compte de push, jamais allUsers
   ingress = "INGRESS_TRAFFIC_ALL"
-  # Audience des jetons OIDC de Pub/Sub : déclarée ici, sinon Cloud Run n'accepte que l'URL du service
-  custom_audiences = [local.push_audience]
+  # Audiences des jetons OIDC (Pub/Sub ; pont Telegram pour les approbations) : déclarées ici, sinon Cloud Run
+  # n'accepte que l'URL du service
+  custom_audiences = [local.push_audience, local.approval_audience]
 
   template {
     service_account                  = google_service_account.agent.email
@@ -75,6 +76,11 @@ resource "google_cloud_run_v2_service" "agent" {
           APP_REGION            = var.app_region
           CLOUD_RUN_SERVICES    = join(",", var.cloud_run_services)
           CLOUD_SQL_INSTANCES   = join(",", var.cloud_sql_instances)
+          # Lot 5 : Telegram (diagnostics, approbations) et workflows. Vides : ni envoi, ni approbation.
+          BRIDGE_URL               = var.bridge_url
+          APPROVER_SERVICE_ACCOUNT = var.bridge_service_account
+          APPROVAL_AUDIENCE        = var.bridge_service_account == "" ? "" : local.approval_audience
+          WORKFLOWS_REGION         = var.region
         }
         content {
           name  = env.key

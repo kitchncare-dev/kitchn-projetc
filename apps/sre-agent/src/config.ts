@@ -24,6 +24,8 @@ const configSchema = z.object({
    */
   bridge: z.object({
     url: z.url().nullable(),
+    /** Audience des jetons d'identité envoyés au pont (vérifiée par le pont). */
+    audience: z.string().min(1),
     serviceAccount: z.email().nullable(),
     approvalAudience: z.string().min(1).nullable(),
   }),
@@ -64,6 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     autonomyLevel: env.AUTONOMY_LEVEL ?? 'L1',
     bridge: {
       url: optional(env.BRIDGE_URL),
+      audience: optional(env.BRIDGE_AUDIENCE) ?? 'telegram-bridge-sre',
       serviceAccount: optional(env.APPROVER_SERVICE_ACCOUNT),
       approvalAudience: optional(env.APPROVAL_AUDIENCE),
     },
