@@ -40,9 +40,26 @@ export class GoogleGcpHttp implements GcpHttp {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) {
-      // Pas de corps de réponse dans l'erreur : il peut contenir des détails inutiles dans les journaux
-      throw new GcpHttpError(res.status, `${method} ${new URL(url).pathname} : ${res.status}`);
+      throw new GcpHttpError(res.status, httpErrorMessage(res.status, await googleStatus(res), method, url));
     }
     return (await res.json()) as unknown;
+  }
+}
+
+/**
+ * Message d'erreur court, code HTTP en tête (les raisons sont tronquées dans les journaux). Seul le statut
+ * symbolique de Google est repris du corps (PERMISSION_DENIED, RESOURCE_EXHAUSTED…), jamais son texte libre.
+ */
+export function httpErrorMessage(status: number, google: string | null, method: string, url: string): string {
+  return `HTTP ${status}${google ? ` ${google}` : ''} ${method} ${new URL(url).pathname}`;
+}
+
+async function googleStatus(res: Response): Promise<string | null> {
+  try {
+    const body = (await res.json()) as { error?: { status?: unknown } };
+    const status = body.error?.status;
+    return typeof status === 'string' && /^[A-Z_]{3,40}$/.test(status) ? status : null;
+  } catch {
+    return null;
   }
 }
