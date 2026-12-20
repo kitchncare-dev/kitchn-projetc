@@ -4,12 +4,12 @@ Terraform ne crée pas le projet : il faut un compte de facturation, et il appar
 Ce dossier décrit le projet AIOps de dev (ADR 0018) ; la prod suivra le même modèle (`aiops-prod`), une fois le lot 2 validé en dev.
 
 ## 1. Créer le projet (console Google Cloud)
-- Nom proposé : `kitchn-aiops-dev`. Google ajoute souvent un suffixe numérique à l'identifiant (comme `kitchn-dev-515310`) : reportez l'identifiant réel dans `local.project_id` de `main.tf`.
+- Projet `kitchn-aiops-dev-515310`, créé le 2026-12-20 par `aiops-creer-projet.sh` (identifiant reporté dans `local.project_id` de `main.tf`).
 - L'associer au compte de facturation de l'essai gratuit (crédit utilisable pour Gemini sur Vertex AI, ADR 0019).
 - Le compte qui applique ce dossier doit pouvoir lire le projet `kitchn-dev-515310` (son numéro est lu par Terraform).
 
 ## 2. Créer le bucket d'état Terraform
-- Bucket `kitchn-aiops-dev-tfstate` (ou autre nom disponible, à reporter dans le bloc `backend`), région `europe-west1`, accès uniforme, gestion des versions activée.
+- Bucket `kitchn-aiops-dev-515310-tfstate` (créé le 2026-12-20 ; un autre nom serait à reporter dans le bloc `backend`), région `europe-west1`, accès uniforme, gestion des versions activée.
 
 ## 3. Appliquer ce dossier
 ```bash
