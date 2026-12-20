@@ -64,10 +64,10 @@ Pas de Kubernetes, pas de service hors Google Cloud, pas de backend supplémenta
 ### Phase 0 : fondations Google Cloud et gouvernance (P0, prérequis)
 - [ ] Créer le projet AIOps.
 - [ ] Définir les environnements (dev, staging temporaire de l'ADR 0023, prod) et ce que chacun surveille.
-- [ ] Choisir les régions (agent : `europe-west9` ; modèle : selon disponibilité).
+- [x] Régions : agent en `europe-west1`, Firestore en `eur3` (ADR 0018, robustesse) ; modèle : selon disponibilité. *(Terraform écrit, non appliqué)*
 - [ ] Vérifier la disponibilité du modèle Gemini retenu dans une région européenne de Vertex AI, et la couverture du crédit d'essai (ADR 0019).
 - [ ] Avant le lancement : compte de facturation payant, Claude activé dans Model Garden, quotas demandés, tests de l'agent rejoués avec Claude.
-- [ ] Activer les API : `run`, `pubsub`, `workflows`, `aiplatform`, `firestore`, `monitoring`, `logging`, `secretmanager`, `cloudbuild`, `artifactregistry` (`*.googleapis.com`).
+- [x] *(Terraform écrit, non appliqué : `infra/modules/sre-agent/main.tf`)* Activer les API : `run`, `pubsub`, `workflows`, `aiplatform`, `firestore`, `monitoring`, `logging`, `secretmanager`, `cloudbuild`, `artifactregistry` (`*.googleapis.com`).
 - [ ] Demander les quotas Vertex AI.
 - [ ] Budget et alertes de facturation (rappel : une alerte de budget **ne plafonne pas** la dépense).
 - [ ] Cloud Build et Artifact Registry (si retenus).
@@ -77,10 +77,10 @@ Livrable : projet prêt, API actives, régions choisies, budget suivi, architect
 Critère : l'environnement peut héberger l'agent et appeler les API nécessaires **sans compte administrateur global**.
 
 ### Phase 1 : identités et sécurité (P0, bloquante pour toute action)
-- [ ] Créer `sre-agent-sa`, `sre-orchestrator-sa`, `sre-remediation-sa` (ADR 0020).
+- [x] *(Terraform écrit, non appliqué)* Créer `sre-agent-sa` ; `sre-orchestrator-sa` et `sre-remediation-sa` créés **désactivés et sans aucun droit** tant que les ADR 0020 à 0022 ne sont pas acceptés.
 - [ ] Rôles personnalisés minimaux et liaisons **sur chaque ressource** autorisée.
-- [ ] Accès Vertex AI et Firestore de `sre-agent-sa`.
-- [ ] Lecture Monitoring et Logging sur les projets surveillés.
+- [x] *(Terraform écrit)* Accès Vertex AI et Firestore de `sre-agent-sa`.
+- [x] *(Terraform écrit, inactif par défaut : `infra/modules/observability/sre-agent.tf`)* Lecture Monitoring, Logging, Cloud Run et métadonnées Cloud SQL sur les projets surveillés.
 - [ ] Droit d'invoquer les workflows, droit d'emprunter `sre-remediation-sa` pour `sre-orchestrator-sa` seulement.
 - [ ] Documenter les droits de modification Cloud Run et Cloud SQL (matrice ci-dessous).
 - [ ] Journaux d'audit Cloud (Data Access pour Firestore et Workflows).
@@ -111,21 +111,27 @@ Livrable : matrice IAM validée et testée.
 | Service Cloud Run | `sre-agent` |
 | Canal Monitoring | `sre-pubsub-channel` |
 
-- [ ] Sujet, abonnement, rebut (nombre de tentatives, délai d'accusé).
-- [ ] Canal Pub/Sub dans Cloud Monitoring, ajouté aux politiques de l'ADR 0016 (en plus de Telegram et de l'e-mail, qui restent).
-- [ ] Consommateur : validation du message, normalisation, identifiant d'incident stable, déduplication (transaction Firestore), états `FIRING` et `RESOLVED`, incident déjà en cours, messages invalides (accusés et journalisés, pas relancés à l'infini).
-- [ ] Enregistrement des incidents dans Firestore.
+- [x] *(Terraform écrit)* Sujet, abonnement, rebut (5 tentatives, accusé 120 s depuis le lot 3), battement toutes les 6 h par Cloud Scheduler, alertes de surveillance de l'agent par e-mail.
+- [x] *(Terraform écrit, inactif par défaut, prod non raccordée)* Canal Pub/Sub dans Cloud Monitoring, ajouté aux politiques de l'ADR 0016 (en plus de Telegram et de l'e-mail, qui restent).
+- [x] *(code : `apps/sre-agent`, testé)* Consommateur : validation du message, normalisation, identifiant d'incident stable, déduplication (transaction Firestore), états `FIRING` et `RESOLVED`, incident déjà en cours, messages invalides (accusés et journalisés, pas relancés à l'infini).
+- [x] *(code)* Enregistrement des incidents dans Firestore.
+
+Reste pour clore les lots 1 et 2 (humain) : créer le projet et le bucket d'état, appliquer `infra/envs/aiops-dev` puis `infra/envs/dev` (`infra/envs/aiops-dev/README.md`) ; écrire le workflow de déploiement de l'image et ajouter `apps/sre-agent` à la CI (`.github/`) ; ajouter le dossier et ses commandes à `CLAUDE.md` ; vérifier le format réel du premier message Monitoring.
 
 Livrable : une alerte Monitoring arrive dans `sre-agent` et est enregistrée, **sans appel au modèle**.
 
 ### Phase 3 : l'agent (P0, cœur)
-- [ ] Projet TypeScript (Node 24, ESM, strict, oxlint, Vitest), structure modulaire (section 6).
-- [ ] Client Vertex AI isolé ; modèle, région, jetons, délais en configuration.
-- [ ] Prompts système (consignes, cadre des données non fiables) et schéma de sortie strict.
-- [ ] Collecteurs : Monitoring, Logging (filtrage et **masquage des données personnelles**), Cloud Run (révisions, trafic, déploiements récents), Cloud SQL (métadonnées et métriques, sans connexion).
-- [ ] Documentation de l'alerte (ADR 0016) jointe au contexte.
-- [ ] Historique des incidents du service.
-- [ ] Délais et relances du modèle ; panne = aucune action, escalade.
+- [x] *(code : `apps/sre-agent`)* Projet TypeScript (Node 24, ESM, strict, oxlint, Vitest), structure modulaire (section 6).
+- [x] *(code)* Client Vertex AI isolé (`src/llm/vertex-gemini.ts`, appel REST `generateContent`, réponse JSON imposée, température 0) ; modèle, région, jetons, délais en configuration. **Modèle vide par défaut = diagnostic désactivé** : le propriétaire choisit l'identifiant (`llm_model` dans `infra/envs/aiops-dev`).
+- [x] *(code)* Prompts système (le contexte est une donnée, jamais une consigne) et schéma de sortie strict (`src/llm/schemas.ts`) : action et cible prises dans le catalogue et les listes blanches, révision de retour arrière obligatoirement connue, changement de palier Cloud SQL toujours soumis à approbation.
+- [x] *(code)* Collecteurs (`src/diagnostics/collectors.ts`) : Monitoring (nombre de requêtes par classe de statut), Logging (requêtes **comptées** par méthode, gabarit de route et classe de statut ; journaux système de Cloud Run seulement, 20 lignes de 200 caractères ; **aucun texte de journal applicatif**), Cloud Run (révisions, trafic), Cloud SQL (état, palier, version, sans connexion).
+- [x] *(code)* Barrière finale avant l'appel : e-mail, UUID, téléphone, adresse IP trouvés → **aucun appel** (`skipped_pii`).
+- [x] *(code)* Documentation de l'alerte (ADR 0016) jointe au contexte (2 000 caractères).
+- [x] *(code)* Historique des 5 derniers incidents de la même politique.
+- [x] *(code)* Délai global (45 s, collecte comprise), 2 tentatives au plus, plafonds quotidiens d'appels et de jetons (Firestore `usage/{jour}`) ; panne ou sortie invalide = aucune action, le message est accusé quand même.
+- [x] *(code)* La proposition est **enregistrée seulement** (`diagnostics/{id}`, `decision = observation_only`) et l'incident porte `diagnosisStatus` ; rien n'est exécuté.
+
+Reste pour clore le lot 3 (humain) : choisir l'identifiant du modèle Gemini et le tarif (voir « Questions ouvertes ») ; appliquer Terraform ; vérifier le premier appel réel (le format de requête a été relu dans les types du SDK `@google/genai`, pas par un appel) ; la remise des diagnostics sur Telegram passe par `ops/` (réservé à l'humain).
 
 Entrée du modèle :
 ```json
