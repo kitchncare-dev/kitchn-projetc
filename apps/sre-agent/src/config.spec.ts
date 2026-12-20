@@ -18,8 +18,14 @@ describe('loadConfig', () => {
     });
   });
 
-  it('refuse tout niveau d\u2019autonomie autre que L1 (ADR 0020 à 0022 non acceptés)', () => {
+  it('accepte L2 (approbation sur Telegram) mais jamais L3', () => {
+    expect(loadConfig({ ...base, AUTONOMY_LEVEL: 'L2' }).autonomyLevel).toBe('L2');
     expect(() => loadConfig({ ...base, AUTONOMY_LEVEL: 'L3' })).toThrow();
+  });
+
+  it('pont Telegram facultatif : absent, ni notification ni route d\u2019approbation', () => {
+    expect(loadConfig(base).bridge).toEqual({ url: null, serviceAccount: null, approvalAudience: null });
+    expect(() => loadConfig({ ...base, APPROVER_SERVICE_ACCOUNT: 'pas-un-email' })).toThrow();
   });
 
   it('refuse de démarrer sans projet surveillé ni compte de push', () => {

@@ -1,11 +1,12 @@
 # Ressources que chaque runbook peut viser, par environnement (ADR 0020, garde-fou 1).
 # Doublé par l'IAM : une ressource absente d'ici n'a de toute façon aucun droit accordé.
-# autonomy_level : niveau maximal de l'environnement (ADR 0022). Démarrage en L1 partout.
+# autonomy_level : niveau maximal de l'environnement (ADR 0022). Démarrage en L1 partout ; dev en L2 (exécution
+# après approbation sur Telegram) validé par le propriétaire le 2026-12-20, pour tester les résolutions.
 # Le niveau effectif est le plus bas entre ce fichier, la configuration du service et le runbook.
 
 environments:
   dev:
-    autonomy_level: L1
+    autonomy_level: L2
     runbooks:
       cloud_run_diagnostic: [my-api, my-web-app, my-api-worker]
       rollback_cloud_run: [my-api, my-web-app]

@@ -5,6 +5,7 @@ import type { ActionRecord, BreakerState } from '../policy/engine.js';
 import { applyAlert, incidentId, type IncidentRecord } from './incident.js';
 import {
   diagnosisId,
+  type ActionPatch,
   type DiagnosisRecord,
   type IncidentRepository,
   type KillSwitch,
@@ -163,6 +164,49 @@ export class FirestoreIncidentRepository implements IncidentRepository {
     });
   }
 
+  async findActionByToken(token: string): Promise<ActionRecord | null> {
+    const snap = await this.db.collection(ACTIONS).where('approvalToken', '==', token).limit(1).get();
+    const doc = snap.docs[0];
+    return doc ? actionFromDocument(doc.id, doc.data()) : null;
+  }
+
+  async transitionAction(id: string, from: ActionRecord['status'], patch: ActionPatch): Promise<boolean> {
+    const actionRef = this.db.collection(ACTIONS).doc(id);
+    return this.db.runTransaction(async (tx) => {
+      const snap = await tx.get(actionRef);
+      const data = snap.data();
+      if (!data || data.status !== from) return false;
+      const lockRef = this.db.collection(LOCKS).doc(String(data.target));
+      const lock = patch.lockedUntil ? (await tx.get(lockRef)).data() : undefined;
+      tx.update(actionRef, {
+        status: patch.status,
+        ...(patch.humanConfirmed === undefined ? {} : { humanConfirmed: patch.humanConfirmed }),
+        ...(patch.lockedUntil ? { lockedUntil: Timestamp.fromDate(patch.lockedUntil) } : {}),
+        ...(patch.result === undefined ? {} : { result: patch.result.slice(0, 500) }),
+        [`history.${patch.status}`]: Timestamp.fromDate(patch.at),
+      });
+      // Le verrou de la cible suit l'action qui le détient (jamais celui d'une autre action)
+      if (patch.lockedUntil && lock?.actionId === id) {
+        tx.update(lockRef, { lockedUntil: Timestamp.fromDate(patch.lockedUntil) });
+      }
+      return true;
+    });
+  }
+
+  async setKillSwitch(enabled: boolean, reason: string, at: Date): Promise<void> {
+    await this.db
+      .collection('control')
+      .doc('kill_switch')
+      .set({ enabled, reason, updatedAt: Timestamp.fromDate(at), by: 'telegram' }, { merge: true });
+  }
+
+  async resetBreaker(at: Date): Promise<void> {
+    await this.db
+      .collection('control')
+      .doc('circuit_breaker')
+      .set({ open: false, resetAt: Timestamp.fromDate(at), by: 'telegram' }, { merge: true });
+  }
+
   async recordPolicyVersion(version: string, sources: Record<string, string>, at: Date): Promise<void> {
     const ref = this.db.collection(POLICIES).doc(version);
     await this.db.runTransaction(async (tx) => {
@@ -183,6 +227,9 @@ function actionFromDocument(id: string, d: DocumentData): ActionRecord {
     // Un verrou illisible est considéré comme actif : jamais comme libre
     lockedUntil: d.lockedUntil instanceof Timestamp ? d.lockedUntil.toDate() : new Date(8.64e15),
     humanConfirmed: d.humanConfirmed === true,
+    parameters: typeof d.parameters === 'object' && d.parameters !== null ? (d.parameters as Record<string, unknown>) : {},
+    approvalToken: typeof d.approvalToken === 'string' ? d.approvalToken : null,
+    policyVersion: typeof d.policyVersion === 'string' ? d.policyVersion : undefined,
   };
 }
 

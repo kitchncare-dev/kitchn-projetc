@@ -4,11 +4,19 @@ import { InMemoryIncidentRepository } from './incidents/repository.js';
 import type { PushVerifier } from './ingestion/push-auth.js';
 import { MemoryLogger } from './observability/logger.js';
 import { Diagnoser } from './diagnostics/diagnoser.js';
+import type { ApprovalService } from './approvals/approval-service.js';
 import { buildServer } from './server.js';
 import { fakeCollectors, FakeModel, okResponse, testDecider, testDiagnoserOptions } from './testing/fakes.js';
 import { monitoringIncident, pushEnvelope } from './testing/messages.js';
 
 const acceptToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer bon-jeton') };
+
+const approvalService = {
+  answer: (token: string, approved: boolean) =>
+    Promise.resolve({ status: approved ? 'executed' : 'rejected', message: `réponse ${token}` }),
+  control: (command: string) => Promise.resolve(`commande ${command}`),
+} as unknown as ApprovalService;
+const bridgeToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer jeton-du-pont') };
 
 async function start(repository = new InMemoryIncidentRepository(), model?: FakeModel) {
   const logger = new MemoryLogger();
@@ -21,6 +29,7 @@ async function start(repository = new InMemoryIncidentRepository(), model?: Fake
     verifier: acceptToken,
     monitoredProjects: ['kitchn-dev-515310'],
     diagnoser,
+    approvals: { service: approvalService, verifier: bridgeToken },
     now: () => new Date('2026-12-19T12:00:00Z'),
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -43,6 +52,25 @@ describe('serveur sre-agent', () => {
     const res = await fetch(`http://127.0.0.1:${ctx.port}/health`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: 'OK' });
+  });
+
+  it('approbations et commandes : seulement avec le jeton du pont, corps strict', async () => {
+    ctx = await start();
+    const call = (path: string, body: unknown, token = 'jeton-du-pont') =>
+      fetch(`http://127.0.0.1:${ctx.port}${path}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    // Le jeton de Pub/Sub n'ouvre pas les approbations
+    expect((await call('/approvals', { token: 'abcdefgh12', approved: true }, 'bon-jeton')).status).toBe(401);
+    const ok = await call('/approvals', { token: 'abcdefgh12', approved: true });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ status: 'executed', message: 'réponse abcdefgh12' });
+    expect((await call('/approvals', { token: 'x', approved: true })).status).toBe(400);
+    expect((await call('/approvals', { token: 'abcdefgh12', approved: 'oui' })).status).toBe(400);
+    expect(await (await call('/control', { command: 'breaker_reset' })).json()).toEqual({ message: 'commande breaker_reset' });
+    expect((await call('/control', { command: 'rm -rf' })).status).toBe(400);
   });
 
   it('refuse un message sans jeton valide', async () => {

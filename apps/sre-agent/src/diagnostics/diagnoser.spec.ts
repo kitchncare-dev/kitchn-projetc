@@ -36,6 +36,29 @@ function setup(
 }
 
 describe('Diagnoser', () => {
+  it('envoie le diagnostic, l\u2019action proposée et la décision sur Telegram', async () => {
+    const sent: { text: string; approvalToken?: string }[] = [];
+    const notifier = { notify: (n: { text: string; approvalToken?: string }) => (sent.push(n), Promise.resolve()) };
+    const { diagnoser, record } = setup(new FakeModel([okResponse()]), fakeCollectors(), { notifier });
+    await diagnoser.diagnose(record);
+    expect(sent).toHaveLength(1);
+    const text = sent[0]?.text ?? '';
+    expect(text).toContain('API : erreurs serveur (dev)');
+    expect(text).toContain('Diagnostic : régression après un déploiement');
+    expect(text).toContain('Action proposée : retour à une révision précédente sur my-api');
+    expect(text).toContain('Décision : refusée (kill_switch');
+    expect(text).toContain('Sans le blocage : en attente de ton approbation');
+    // Interrupteur activé : aucune approbation proposée
+    expect(sent[0]?.approvalToken).toBeUndefined();
+  });
+
+  it('prévient aussi quand il n\u2019y a pas de diagnostic', async () => {
+    const sent: string[] = [];
+    const { diagnoser, record } = setup(null, fakeCollectors(), { notifier: { notify: (n) => (sent.push(n.text), Promise.resolve()) } });
+    await diagnoser.diagnose(record);
+    expect(sent[0]).toContain('Pas de diagnostic : diagnostic désactivé');
+  });
+
   it('enregistre la proposition du modèle, sans l\u2019exécuter', async () => {
     const model = new FakeModel([okResponse()]);
     const { diagnoser, repository, record } = setup(model);

@@ -138,10 +138,18 @@ describe('Règles versionnées', () => {
     components: readFileSync(`${dir}components.yaml`, 'utf8'),
   };
 
-  it('les fichiers du dépôt sont valides, en L1 partout, et leur empreinte suit leur contenu', () => {
+  it('les fichiers du dépôt sont valides, L2 seulement en dev et pour deux runbooks, jamais L3', () => {
     const policies = parsePolicies(sources);
-    expect(Object.values(policies.environments).map((e) => e.autonomy_level)).toEqual(['L1', 'L1', 'L1']);
-    expect(Object.values(policies.runbooks).every((r) => r.certified_level === 'L1')).toBe(true);
+    // Validé par le propriétaire le 2026-12-20 : dev en L2 (approbation sur Telegram) ; staging et prod en L1
+    expect(policies.environments).toMatchObject({
+      dev: { autonomy_level: 'L2' },
+      staging: { autonomy_level: 'L1' },
+      prod: { autonomy_level: 'L1' },
+    });
+    const certified = Object.entries(policies.runbooks)
+      .filter(([, r]) => r.certified_level !== 'L1')
+      .map(([id, r]) => `${id}:${r.certified_level}`);
+    expect(certified.sort()).toEqual(['rollback_cloud_run:L2', 'scale_cloud_run:L2']);
     expect(policies.runbooks.cloud_sql_scale?.requires_approval).toBe(true);
     expect(parsePolicies({ ...sources, thresholds: `${sources.thresholds}\n# commentaire` }).version).not.toBe(policies.version);
   });
@@ -151,7 +159,7 @@ describe('Règles versionnées', () => {
     expect(() =>
       parsePolicies({ ...sources, permissions: sources.permissions.replace('rollback_cloud_run:', 'feature_flag_disable:') }),
     ).toThrow();
-    expect(() => parsePolicies({ ...sources, permissions: sources.permissions.replace('autonomy_level: L1', 'autonomy_level: L4') })).toThrow();
+    expect(() => parsePolicies({ ...sources, permissions: sources.permissions.replace('autonomy_level: L2', 'autonomy_level: L4') })).toThrow();
     expect(() => parsePolicies({ ...sources, actions: 'runbooks: [' })).toThrow();
   });
 });

@@ -13,11 +13,22 @@ const configSchema = z.object({
   /** Seul compte autorisé à pousser des messages (sre-pubsub-push-sa). */
   pushServiceAccount: z.email(),
   /**
-   * Niveau d'autonomie du service (ADR 0022, deuxième niveau de l'interrupteur). Seulement L1 tant que les
-   * workflows d'exécution (lot 5) et l'approbation sur Telegram n'existent pas : le moteur de règles (lot 4)
-   * enregistre alors ce qu'il aurait décidé, sans rien réserver.
+   * Niveau d'autonomie du service (ADR 0022, deuxième niveau de l'interrupteur). L1 : rien n'est exécuté, le
+   * moteur enregistre ce qu'il aurait décidé. L2 : une action n'est exécutée qu'après approbation du propriétaire
+   * sur Telegram (validé pour le dev le 2026-12-20). L3 (sans approbation) n'est pas accepté.
    */
-  autonomyLevel: z.literal('L1'),
+  autonomyLevel: z.enum(['L1', 'L2']),
+  /**
+   * Pont Telegram (lot 5) : adresse pour envoyer les diagnostics, et compte autorisé à transmettre les approbations
+   * et commandes (audience des jetons : approvalAudience). Vide : pas de notification, routes d'approbation fermées.
+   */
+  bridge: z.object({
+    url: z.url().nullable(),
+    serviceAccount: z.email().nullable(),
+    approvalAudience: z.string().min(1).nullable(),
+  }),
+  /** Région des workflows d'exécution (projet AIOps). */
+  workflowsRegion: z.string().min(1),
   /** Dossier des règles versionnées (policies/*.yaml). Par défaut : celui de l'image. */
   policyDir: z.string().min(1).optional(),
   /** Projets de l'application surveillés : une alerte d'un autre projet est ignorée. */
@@ -51,6 +62,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     pushAudience: env.PUSH_AUDIENCE,
     pushServiceAccount: env.PUSH_SERVICE_ACCOUNT,
     autonomyLevel: env.AUTONOMY_LEVEL ?? 'L1',
+    bridge: {
+      url: optional(env.BRIDGE_URL),
+      serviceAccount: optional(env.APPROVER_SERVICE_ACCOUNT),
+      approvalAudience: optional(env.APPROVAL_AUDIENCE),
+    },
+    workflowsRegion: env.WORKFLOWS_REGION ?? 'europe-west1',
     policyDir: env.POLICY_DIR?.trim() ? env.POLICY_DIR.trim() : undefined,
     monitoredProjects: list(env.MONITORED_PROJECTS),
     appRegion: env.APP_REGION ?? 'europe-west9',
@@ -65,6 +82,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       budgetMs: env.DIAGNOSIS_BUDGET_MS ?? 45_000,
     },
   });
+}
+
+function optional(value: string | undefined): string | null {
+  return value?.trim() ? value.trim() : null;
 }
 
 function list(value: string | undefined): string[] {
