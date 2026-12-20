@@ -1,7 +1,7 @@
 # ADR 0022 : agent SRE, autonomie progressive et mise en production
 
 - **Date** : 2026-12-19
-- **Statut** : **proposé**, à valider par le propriétaire.
+- **Statut** : **accepté par le propriétaire le 2026-12-20**. Démarrage en L1 partout : configuration du service figée à L1, `permissions.yaml` et certification des runbooks en L1 (lot 4). Le niveau se règle dans `apps/sre-agent/policies/permissions.yaml` (pas de dossier `config/`).
 - **ADR liés** : 0018, 0020, 0021.
 
 ## Contexte
@@ -18,7 +18,7 @@ Un agent qui agit sur la production doit gagner la confiance par des preuves : d
 
 - Démarrage : **L1 partout**. Dev puis prod.
 - L3 visé d'abord pour `rollback_cloud_run` et `scale_cloud_run`, puis à décider runbook par runbook. `cloud_sql_scale` reste en L2.
-- Le niveau est une donnée de configuration versionnée (`config/<env>.yaml`) ; le **niveau effectif** est le plus bas entre la configuration, le runbook et l'interrupteur.
+- Le niveau est une donnée de configuration versionnée (`apps/sre-agent/policies/permissions.yaml`, par environnement) ; le **niveau effectif** est le plus bas entre la configuration, le runbook et l'interrupteur.
 - L'approbation L2 réutilise le pont Telegram existant (nouvelles commandes, `ops/`, humain). Une approbation est liée à un incident et à une action précis, à usage unique, avec expiration.
 
 ### Tests avant chaque niveau

@@ -1,7 +1,7 @@
 # Agent SRE (AIOps) : feuille de route et plan de travail
 
 - **Date** : 2026-12-19
-- **Statut** : **prévu**, rien n'est mis en place. Les décisions sont des ADR **proposés**, à valider par le propriétaire avant tout travail :
+- **Statut** : **en cours**. Lots 1 à 4 écrits (code de `apps/sre-agent` et Terraform), **rien n'est encore appliqué ni déployé** ; aucune action n'est exécutée avant le lot 5. ADR 0018 à 0022 acceptés par le propriétaire (0020 à 0022 le 2026-12-20) :
   - `../decisions/0018-agent-sre-architecture.md` : architecture d'ensemble ;
   - `../decisions/0019-agent-sre-modele-claude-vertex.md` : modèle de langage ;
   - `../decisions/0020-agent-sre-identites-garde-fous.md` : identités, droits, interrupteur ;
@@ -164,10 +164,16 @@ Sortie (validée par schéma, `confidence` n'autorise jamais rien seule) :
 Livrable : l'agent diagnostique et propose, **sans exécuter**.
 
 ### Phase 4 : moteur de règles et catalogue (P0, sécurité des décisions)
-- [ ] Moteur indépendant du modèle (onze vérifications, ADR 0021).
-- [ ] `policies/actions.yaml`, `permissions.yaml`, `thresholds.yaml`.
-- [ ] Seuils de confiance par runbook, limites, délais de carence, approbations.
-- [ ] Idempotence et déduplication, disjoncteur, interrupteur.
+- [x] *(code : `apps/sre-agent/src/policy/engine.ts`, testé)* Moteur pur, sans modèle ni réseau : les onze vérifications de l'ADR 0021 dans l'ordre, le premier refus l'emporte, la règle et la raison sont enregistrées. Réponses : `refused`, `needs_approval`, `allowed` (plus `no_action` et `escalate`, toujours permis). Toute erreur interne = refus (`engine_error`).
+- [x] *(code)* Règles versionnées dans `apps/sre-agent/policies/` : `actions.yaml` (catalogue, niveau certifié, approbation, cas prévus, seuil de confiance), `permissions.yaml` (cibles et niveau par environnement), `thresholds.yaml` (bornes, carence, limites, disjoncteur, expiration des approbations). Lues et validées au démarrage : un fichier invalide arrête le service. Empreinte du contenu jointe à chaque décision et contenu enregistré dans `policies/{version}`.
+- [x] *(code)* Préconditions lues, jamais fournies par le modèle : retour arrière (révision visée prête, plus ancienne, ayant servi au moins 30 min ; incident ouvert dans les 2 h qui suivent la mise en service de la révision actuelle ; deux retours arrière de suite sur un service = approbation) ; palier Cloud SQL (instance prête, seulement à la hausse, deux crans au plus, toujours approuvé) ; capacité (service lu).
+- [x] *(code)* Retour arrière de `my-api` toujours soumis à approbation (`approval_targets`) : l'agent ne sait pas encore vérifier si le dernier déploiement contient une migration.
+- [x] *(code)* Carence par cible, une action par cible et par heure, six par jour ; action déjà en cours (incident ou cible) ; réservation en transaction Firestore (`actions/{incident-runbook}`, verrou `locks/{cible}` avec expiration) : une alerte rejouée ne réserve jamais une seconde action.
+- [x] *(code)* Disjoncteur (`control/circuit_breaker`) : ouvert par l'agent après 3 échecs de remédiation en 6 h, **réarmé seulement par un humain** (console Firestore : `open = false`, `resetAt` = maintenant). Absent = fermé ; illisible = ouvert. Interrupteur absent ou illisible = activé.
+- [x] *(code)* Niveau effectif = le plus bas entre la configuration (`AUTONOMY_LEVEL`, figée à L1), `permissions.yaml` et la certification du runbook. Tout est en **L1** : chaque proposition est refusée (`kill_switch` ou `autonomy_level`) et la décision porte aussi `simulated`, ce que les autres règles auraient décidé, pour juger l'agent avant L2.
+- [ ] Réarmement du disjoncteur et bascule de l'interrupteur par le pont Telegram (`ops/`, humain).
+
+Décision enregistrée avec le diagnostic (`diagnostics/{id}.decision`) : `outcome`, `rule`, `reason`, `effectiveLevel`, `policyVersion`, `simulated`, `actionId` ; résultat repris sur l'incident (`decisionOutcome`) et dans le journal `diagnosis_recorded`.
 
 Livrable : le moteur accepte ou refuse une proposition du modèle de façon indépendante, avec la raison.
 
@@ -270,7 +276,7 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 ## 10. Suivi
 | Domaine | Tâche | État |
 |---|---|---|
-| Décisions | Valider les ADR 0018 à 0022 et les questions de la section 3 | à faire |
+| Décisions | Valider les ADR 0018 à 0022 et les questions de la section 3 | fait (2026-12-19 et 2026-12-20) |
 | Fondations | Préparer le projet AIOps | à faire |
 | Fondations | Activer les API et choisir les régions | à faire |
 | Fondations | Configurer Vertex AI (Gemini, puis Claude Opus 5.5 au lancement) | à faire |
@@ -281,8 +287,8 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 | Agent | Worker TypeScript | à faire |
 | Agent | Collecteurs Monitoring et Logging (avec masquage) | à faire |
 | Agent | Intégration du modèle et schémas de réponse | à faire |
-| Décision | Moteur de règles | à faire |
-| Décision | Catalogue de runbooks | à faire |
+| Décision | Moteur de règles | code écrit (lot 4) |
+| Décision | Catalogue de runbooks | règles écrites (lot 4), workflows au lot 5 |
 | Exécution | Workflows Cloud Run | à faire |
 | Exécution | Workflows Cloud SQL | à faire |
 | Observabilité | Registre Firestore | à faire |

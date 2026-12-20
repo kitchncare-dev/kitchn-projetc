@@ -3,7 +3,7 @@ import { InMemoryIncidentRepository } from '../incidents/repository.js';
 import type { NormalizedAlert } from '../ingestion/event-parser.js';
 import { DEFAULT_TARGETS } from '../llm/catalogue.js';
 import { MemoryLogger } from '../observability/logger.js';
-import { fakeCollectors, FakeModel, okResponse, proposalText } from '../testing/fakes.js';
+import { fakeCollectors, FakeModel, okResponse, proposalText, testDecider } from '../testing/fakes.js';
 import { Diagnoser, type DiagnoserOptions } from './diagnoser.js';
 
 const now = () => new Date('2026-12-19T10:06:00Z');
@@ -35,7 +35,7 @@ function setup(model: FakeModel | null, collectors = fakeCollectors(), opts: Par
   const { record } = applyAlert(null, alert, now());
   repository.incidents.set(record.id, record);
   const logger = new MemoryLogger();
-  const diagnoser = new Diagnoser(model, collectors, repository, logger, { ...options, ...opts }, now);
+  const diagnoser = new Diagnoser(model, collectors, repository, logger, { ...options, ...opts }, testDecider(repository, logger, now), now);
   return { repository, logger, diagnoser, record };
 }
 
@@ -46,7 +46,8 @@ describe('Diagnoser', () => {
     expect(await diagnoser.diagnose(record)).toBe('done');
     expect(repository.diagnoses[0]).toMatchObject({
       status: 'done',
-      decision: 'observation_only',
+      // Interrupteur activé (valeur posée par Terraform) : refus, avec ce que les règles auraient décidé
+      decision: { outcome: 'refused', rule: 'kill_switch', simulated: { outcome: 'needs_approval' }, actionId: null },
       proposal: { action: 'rollback_cloud_run', target: 'my-api' },
       usage: { totalTokens: 1000 },
     });
@@ -93,7 +94,11 @@ describe('Diagnoser', () => {
     const { diagnoser, record, repository } = setup(model);
     expect(await diagnoser.diagnose(record)).toBe('invalid_output');
     expect(model.contexts).toHaveLength(2);
-    expect(repository.diagnoses[0]).toMatchObject({ proposal: null, reason: 'invalid_target_not_allowed' });
+    expect(repository.diagnoses[0]).toMatchObject({
+      proposal: null,
+      reason: 'invalid_target_not_allowed',
+      decision: { outcome: 'no_action', reason: 'invalid_output' },
+    });
   });
 
   it('se rattrape à la deuxième tentative', async () => {
@@ -119,7 +124,8 @@ describe('Diagnoser', () => {
     const repository = new InMemoryIncidentRepository();
     const { record } = applyAlert(null, alert, now());
     repository.incidents.set(record.id, record);
-    const diagnoser = new Diagnoser(slow, fakeCollectors(), repository, new MemoryLogger(), { ...options, budgetMs: 5_000 }, now);
+    const logger = new MemoryLogger();
+    const diagnoser = new Diagnoser(slow, fakeCollectors(), repository, logger, { ...options, budgetMs: 5_000 }, testDecider(repository, logger, now), now);
     // budget minimal accepté (5 s), AbortSignal.timeout ne se simule pas
     expect(await diagnoser.diagnose(record)).toBe('unavailable');
     expect(repository.diagnoses[0]?.reason).toBe('timeout');

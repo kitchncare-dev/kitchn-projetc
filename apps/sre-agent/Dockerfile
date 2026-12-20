@@ -14,6 +14,7 @@ ENV NODE_ENV=production PORT=8080 NPM_CONFIG_UPDATE_NOTIFIER=false
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/policies ./policies
 USER node
 EXPOSE 8080
 CMD ["node", "dist/main.js"]

@@ -1,7 +1,7 @@
 # ADR 0020 : agent SRE, identités, droits et garde-fous
 
 - **Date** : 2026-12-19
-- **Statut** : **proposé**, à valider par le propriétaire. Aucun compte de service ni droit n'est créé. **Phase à terminer avant d'autoriser la moindre remédiation.**
+- **Statut** : **accepté par le propriétaire le 2026-12-20**. Comptes de service et droits de lecture écrits dans Terraform (non appliqués) ; garde-fous 1 à 4 et 6 dans le moteur de règles (lot 4, `apps/sre-agent/src/policy/`). Les droits de remédiation restent à créer avec les workflows (lot 5). **Phase à terminer avant d'autoriser la moindre remédiation.**
 - **ADR liés** : 0006 (moindre privilège, base), 0018 (architecture), 0021 (moteur de règles), 0022 (autonomie).
 
 ## Contexte

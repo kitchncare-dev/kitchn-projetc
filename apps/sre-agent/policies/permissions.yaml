@@ -1,0 +1,32 @@
+# Ressources que chaque runbook peut viser, par environnement (ADR 0020, garde-fou 1).
+# Doublé par l'IAM : une ressource absente d'ici n'a de toute façon aucun droit accordé.
+# autonomy_level : niveau maximal de l'environnement (ADR 0022). Démarrage en L1 partout.
+# Le niveau effectif est le plus bas entre ce fichier, la configuration du service et le runbook.
+
+environments:
+  dev:
+    autonomy_level: L1
+    runbooks:
+      cloud_run_diagnostic: [my-api, my-web-app, my-api-worker]
+      rollback_cloud_run: [my-api, my-web-app]
+      scale_cloud_run: [my-api, my-web-app]
+      cloud_sql_diagnostic: [monapp-dev-db]
+      cloud_sql_scale: [monapp-dev-db]
+
+  staging:
+    autonomy_level: L1
+    runbooks:
+      cloud_run_diagnostic: [my-api, my-web-app, my-api-worker]
+      rollback_cloud_run: [my-api, my-web-app]
+      scale_cloud_run: [my-api, my-web-app]
+      cloud_sql_diagnostic: [monapp-staging-db]
+      cloud_sql_scale: [monapp-staging-db]
+
+  prod:
+    autonomy_level: L1
+    runbooks:
+      cloud_run_diagnostic: [my-api, my-web-app, my-api-worker]
+      rollback_cloud_run: [my-api, my-web-app]
+      scale_cloud_run: [my-api, my-web-app]
+      cloud_sql_diagnostic: [monapp-prod-db]
+      cloud_sql_scale: [monapp-prod-db]

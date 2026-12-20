@@ -1,0 +1,209 @@
+import { DEFAULT_TARGETS } from '../llm/catalogue.js';
+import { validateProposal, type ModelProposal } from '../llm/schemas.js';
+import { proposalText, repoPolicies } from '../testing/fakes.js';
+import { evaluate, type ActionRecord, type EngineInput } from './engine.js';
+import type { AutonomyLevel, PolicySet } from './policy.js';
+
+const now = new Date('2026-12-19T10:06:00Z');
+const revisions = [
+  { name: 'my-api-00043-xyz', createdAt: '2026-12-19T09:55:00Z', trafficPercent: 100, ready: true },
+  { name: 'my-api-00042-abc', createdAt: '2026-12-18T16:00:00Z', trafficPercent: 0, ready: true },
+];
+
+function proposal(overrides: object = {}): ModelProposal {
+  const targets = { ...DEFAULT_TARGETS, cloudSqlInstances: ['monapp-dev-db'] };
+  const result = validateProposal(proposalText(overrides), targets, revisions.map((r) => r.name));
+  if (!result.valid) throw new Error(`proposition de test invalide : ${result.reason}`);
+  return result.proposal;
+}
+
+/** Règles du dépôt, avec l'environnement de dev et tous les runbooks certifiés au niveau voulu. */
+function policiesAt(level: AutonomyLevel): PolicySet {
+  const p = structuredClone(repoPolicies());
+  const dev = p.environments.dev;
+  if (dev) dev.autonomy_level = level;
+  for (const r of Object.values(p.runbooks)) r.certified_level = level;
+  return p;
+}
+
+function input(overrides: Partial<EngineInput> = {}): EngineInput {
+  return {
+    proposal: proposal(),
+    incident: { id: 'inc-1', openedAt: new Date('2026-12-19T10:05:00Z') },
+    env: 'dev',
+    configLevel: 'L3',
+    killSwitchEnabled: false,
+    breaker: { open: false, resetAt: null },
+    history: [],
+    facts: { revisions, cloudSql: { state: 'RUNNABLE', tier: 'db-f1-micro', databaseVersion: 'POSTGRES_16' } },
+    allowlist: { ...DEFAULT_TARGETS, cloudSqlInstances: ['monapp-dev-db'] },
+    now,
+    ...overrides,
+  };
+}
+
+function action(overrides: Partial<ActionRecord> = {}): ActionRecord {
+  return {
+    id: 'inc-0-rollback_cloud_run',
+    incidentId: 'inc-0',
+    runbook: 'rollback_cloud_run',
+    target: 'my-api',
+    status: 'succeeded',
+    createdAt: new Date('2026-12-19T08:00:00Z'),
+    lockedUntil: new Date('2026-12-19T08:30:00Z'),
+    humanConfirmed: false,
+    ...overrides,
+  };
+}
+
+const L3 = policiesAt('L3');
+
+describe('Moteur de règles', () => {
+  it('règles du dépôt : démarrage en L1, aucune action possible', () => {
+    const policies = repoPolicies();
+    expect(policies.version).toMatch(/^[0-9a-f]{12}$/);
+    expect(evaluate(input({ configLevel: 'L1' }), policies)).toMatchObject({
+      outcome: 'refused',
+      rule: 'autonomy_level',
+    });
+    // Même avec une configuration L3, le fichier et la certification gardent L1
+    expect(evaluate(input(), policies)).toMatchObject({ outcome: 'refused', rule: 'autonomy_level', effectiveLevel: 'L1' });
+  });
+
+  it('« none » et « escalate » ne demandent aucun contrôle, même interrupteur activé', () => {
+    expect(evaluate(input({ proposal: proposal({ action: 'none', target: null, parameters: {} }), killSwitchEnabled: true }), L3).outcome).toBe('no_action');
+    expect(evaluate(input({ proposal: proposal({ action: 'escalate', target: null, parameters: {} }), killSwitchEnabled: true }), L3).outcome).toBe('escalate');
+  });
+
+  it('1. interrupteur activé : refus', () => {
+    expect(evaluate(input({ killSwitchEnabled: true }), L3)).toMatchObject({ outcome: 'refused', rule: 'kill_switch' });
+  });
+
+  it('1. disjoncteur ouvert, ou seuil d\u2019échecs atteint (et il faut l\u2019ouvrir)', () => {
+    expect(evaluate(input({ breaker: { open: true, resetAt: null } }), L3).rule).toBe('circuit_breaker');
+    const failures = [1, 2, 3].map((i) =>
+      action({ id: `f${i}`, target: 'my-web-app', status: 'failed', createdAt: new Date(now.getTime() - i * 60_000) }),
+    );
+    expect(evaluate(input({ history: failures }), L3)).toMatchObject({ rule: 'circuit_breaker', tripBreaker: true });
+    // Les échecs antérieurs au réarmement humain ne comptent plus
+    const reset = { open: false, resetAt: new Date(now.getTime() - 30_000) };
+    expect(evaluate(input({ history: failures, breaker: reset }), L3).rule).not.toBe('circuit_breaker');
+  });
+
+  it('2. niveau effectif = le plus bas (configuration, environnement, runbook)', () => {
+    expect(evaluate(input({ configLevel: 'L1' }), L3).rule).toBe('autonomy_level');
+    const p = structuredClone(L3);
+    if (p.runbooks.rollback_cloud_run) p.runbooks.rollback_cloud_run.certified_level = 'L2';
+    expect(evaluate(input(), p)).toMatchObject({ outcome: 'needs_approval', effectiveLevel: 'L2' });
+  });
+
+  it('3. runbook absent du catalogue des règles : refus', () => {
+    const p = structuredClone(L3);
+    delete p.runbooks.rollback_cloud_run;
+    expect(evaluate(input(), p)).toMatchObject({ outcome: 'refused', rule: 'catalogue' });
+  });
+
+  it('4. cible hors permissions.yaml ou hors configuration du service : refus', () => {
+    const p = structuredClone(L3);
+    if (p.environments.dev) p.environments.dev.runbooks.rollback_cloud_run = ['my-web-app'];
+    expect(evaluate(input(), p).rule).toBe('target');
+    const allowlist = { ...DEFAULT_TARGETS, cloudRunServices: ['my-web-app'] };
+    expect(evaluate(input({ allowlist }), L3).rule).toBe('target');
+  });
+
+  it('5. paramètres hors des bornes du fichier de seuils : refus', () => {
+    const scale = (parameters: object) =>
+      input({ proposal: proposal({ diagnosis: 'traffic_overload', action: 'scale_cloud_run', parameters }) });
+    expect(evaluate(scale({ min_instances: 4 }), L3)).toMatchObject({ rule: 'parameters', reason: 'min_instances_above_limit' });
+    expect(evaluate(scale({ min_instances: 3, max_instances: 2 }), L3).reason).toBe('min_above_max');
+    const sql = input({
+      proposal: proposal({ diagnosis: 'database_saturation', action: 'cloud_sql_scale', target: 'monapp-dev-db', parameters: { tier: 'db-perf-optimized-n-96' } }),
+    });
+    expect(evaluate(sql, L3).reason).toBe('tier_not_permitted');
+  });
+
+  it('6. diagnostic ou gravité non prévus pour le runbook : refus', () => {
+    expect(evaluate(input({ proposal: proposal({ diagnosis: 'traffic_overload' }) }), L3).reason).toBe('diagnosis_not_covered');
+    expect(evaluate(input({ proposal: proposal({ severity: 'low' }) }), L3).reason).toBe('severity_not_covered');
+  });
+
+  it('7. confiance sous le seuil du runbook : refus (et au-dessus, jamais suffisante seule)', () => {
+    expect(evaluate(input({ proposal: proposal({ confidence: 0.5 }) }), L3).rule).toBe('confidence');
+    expect(evaluate(input({ proposal: proposal({ confidence: 1, severity: 'low' }) }), L3).rule).toBe('case');
+  });
+
+  it('8. préconditions du retour arrière vérifiées sur les révisions lues', () => {
+    const noFacts = input({ facts: { revisions: [], cloudSql: null } });
+    expect(evaluate(noFacts, L3)).toMatchObject({ rule: 'precondition', reason: 'revisions_unknown' });
+    // Incident ouvert bien après la mise en service : ce n'est pas une régression du déploiement
+    const late = input({ incident: { id: 'inc-1', openedAt: new Date('2026-12-19T15:00:00Z') }, now: new Date('2026-12-19T15:01:00Z') });
+    expect(evaluate(late, L3).reason).toBe('incident_not_after_deployment');
+    // Révision visée remplacée après 10 min : pas prouvée saine
+    const young = revisions.map((r) => (r.trafficPercent === 0 ? { ...r, createdAt: '2026-12-19T09:45:00Z' } : r));
+    expect(evaluate(input({ facts: { revisions: young, cloudSql: null } }), L3).reason).toBe('revision_not_proven_healthy');
+    const notReady = revisions.map((r) => (r.trafficPercent === 0 ? { ...r, ready: false } : r));
+    expect(evaluate(input({ facts: { revisions: notReady, cloudSql: null } }), L3).reason).toBe('revision_not_ready');
+  });
+
+  it('8. palier Cloud SQL : seulement à la hausse, d\u2019au plus deux crans, instance prête', () => {
+    const sql = (tier: string, state = 'RUNNABLE') =>
+      input({
+        proposal: proposal({ diagnosis: 'database_saturation', action: 'cloud_sql_scale', target: 'monapp-dev-db', parameters: { tier } }),
+        facts: { revisions, cloudSql: { state, tier: 'db-g1-small', databaseVersion: 'POSTGRES_16' } },
+      });
+    expect(evaluate(sql('db-f1-micro'), L3).reason).toBe('tier_not_an_upgrade');
+    expect(evaluate(sql('db-custom-1-3840', 'MAINTENANCE'), L3).reason).toBe('instance_not_runnable');
+    // Toujours soumis à approbation, même en L3
+    expect(evaluate(sql('db-custom-2-7680'), L3)).toMatchObject({ outcome: 'needs_approval', reason: 'runbook' });
+  });
+
+  it('9. délai de carence et limites de fréquence', () => {
+    const recent = action({ target: 'my-api', runbook: 'scale_cloud_run', createdAt: new Date(now.getTime() - 10 * 60_000) });
+    expect(evaluate(input({ history: [recent] }), L3).rule).toBe('cooldown');
+    // Une action refusée par un humain ne compte pas
+    expect(evaluate(input({ history: [{ ...recent, status: 'rejected' }] }), L3).rule).not.toBe('cooldown');
+    const day = [1, 2, 3, 4, 5, 6].map((i) =>
+      action({ id: `d${i}`, target: 'my-web-app', createdAt: new Date(now.getTime() - i * 2 * 3_600_000) }),
+    );
+    expect(evaluate(input({ history: day }), L3)).toMatchObject({ rule: 'rate_limit', reason: 'daily_limit' });
+  });
+
+  it('10. action déjà en cours pour l\u2019incident ou la cible : refus', () => {
+    const running = action({
+      incidentId: 'inc-1',
+      target: 'my-web-app',
+      status: 'running',
+      createdAt: new Date(now.getTime() - 3 * 3_600_000),
+      lockedUntil: new Date(now.getTime() + 60_000),
+    });
+    expect(evaluate(input({ history: [running] }), L3).rule).toBe('in_progress');
+    // Verrou expiré : ne bloque plus
+    expect(evaluate(input({ history: [{ ...running, lockedUntil: new Date(now.getTime() - 1) }] }), L3).rule).not.toBe('in_progress');
+  });
+
+  it('11. approbation : cible my-api (migrations), niveau L2, deux retours arrière de suite', () => {
+    expect(evaluate(input(), L3)).toMatchObject({ outcome: 'needs_approval', reason: 'target' });
+    expect(evaluate(input(), policiesAt('L2'))).toMatchObject({ outcome: 'needs_approval', reason: 'target,level_L2' });
+
+    const webRevisions = revisions.map((r) => ({ ...r, name: r.name.replace('my-api', 'my-web-app') }));
+    const base = proposal();
+    if (base.action !== 'rollback_cloud_run') throw new Error('proposition de test inattendue');
+    const webProposal: ModelProposal = { ...base, target: 'my-web-app', parameters: { revision: 'my-web-app-00042-abc' } };
+    const web = (history: ActionRecord[] = []) =>
+      input({
+        proposal: webProposal,
+        facts: { revisions: webRevisions, cloudSql: null },
+        history,
+      });
+    expect(evaluate(web(), L3)).toMatchObject({ outcome: 'allowed', rule: null, effectiveLevel: 'L3' });
+    const previous = action({ target: 'my-web-app', createdAt: new Date(now.getTime() - 5 * 3_600_000) });
+    expect(evaluate(web([previous]), L3)).toMatchObject({ outcome: 'needs_approval', reason: 'consecutive_rollback' });
+    expect(evaluate(web([{ ...previous, humanConfirmed: true }]), L3).outcome).toBe('allowed');
+  });
+
+  it('simulation : ignore l\u2019interrupteur, le disjoncteur et le niveau, garde les autres règles', () => {
+    const blocked = input({ killSwitchEnabled: true, breaker: { open: true, resetAt: null }, configLevel: 'L1' });
+    expect(evaluate(blocked, repoPolicies(), { simulate: true })).toMatchObject({ outcome: 'needs_approval', effectiveLevel: 'L3' });
+    expect(evaluate({ ...blocked, proposal: proposal({ confidence: 0.2 }) }, repoPolicies(), { simulate: true }).rule).toBe('confidence');
+  });
+});

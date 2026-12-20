@@ -1,6 +1,8 @@
 import type { NormalizedAlert } from '../ingestion/event-parser.js';
 import type { ModelProposal } from '../llm/schemas.js';
 import type { ModelUsage } from '../llm/vertex-gemini.js';
+import type { Decision, DecisionRepository } from '../policy/decider.js';
+import { ACTIVE_STATUSES, type ActionRecord, type BreakerState } from '../policy/engine.js';
 import { applyAlert, incidentId, type DiagnosisStatus, type IncidentRecord, type Transition } from './incident.js';
 
 // Registre des incidents. Chaque message Pub/Sub n'est appliqué qu'une fois : son identifiant est enregistré
@@ -15,14 +17,14 @@ export interface KillSwitch {
   reason: string | null;
 }
 
-/** Diagnostic enregistré (collection diagnostics). Au lot 3, la proposition n'est jamais exécutée. */
+/** Diagnostic enregistré (collection diagnostics), avec la décision du moteur de règles (lot 4). */
 export interface DiagnosisRecord {
   incidentId: string;
   model: string | null;
   status: DiagnosisStatus;
   reason: string;
   proposal: ModelProposal | null;
-  decision: 'observation_only';
+  decision: Decision;
   usage: ModelUsage;
   contextGaps: string[];
   durationMs: number;
@@ -33,7 +35,7 @@ export function diagnosisId(record: Pick<DiagnosisRecord, 'incidentId' | 'create
   return `${record.incidentId}-${record.createdAt.getTime()}`;
 }
 
-export interface IncidentRepository {
+export interface IncidentRepository extends DecisionRepository {
   recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult>;
   recordHeartbeat(messageId: string, at: Date): Promise<{ duplicate: boolean }>;
   /** Interrupteur général (ADR 0020). Document absent ou illisible : considéré comme ACTIVÉ. */
@@ -45,6 +47,8 @@ export interface IncidentRepository {
   addModelTokens(day: string, tokens: number): Promise<void>;
   /** Enregistre le diagnostic et son état sur l'incident. */
   recordDiagnosis(record: DiagnosisRecord): Promise<void>;
+  /** Enregistre le contenu des règles chargées au démarrage (collection policies, une fois par version). */
+  recordPolicyVersion(version: string, sources: Record<string, string>, at: Date): Promise<void>;
 }
 
 /** Registre en mémoire : tests et exécution locale. */
@@ -55,6 +59,9 @@ export class InMemoryIncidentRepository implements IncidentRepository {
   killSwitch: KillSwitch | null = { enabled: true, reason: 'Valeur initiale' };
   readonly diagnoses: DiagnosisRecord[] = [];
   readonly usage = new Map<string, { calls: number; tokens: number }>();
+  breaker: BreakerState | null = { open: false, resetAt: null };
+  readonly actions = new Map<string, ActionRecord>();
+  readonly policyVersions = new Map<string, Record<string, string>>();
 
   recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult> {
     if (this.processedMessages.has(messageId)) return Promise.resolve({ duplicate: true });
@@ -103,6 +110,37 @@ export class InMemoryIncidentRepository implements IncidentRepository {
     if (incident) {
       this.incidents.set(incident.id, { ...incident, diagnosisStatus: record.status, diagnosisId: diagnosisId(record) });
     }
+    return Promise.resolve();
+  }
+
+  readBreaker(): Promise<BreakerState> {
+    return Promise.resolve(this.breaker ?? { open: true, resetAt: null });
+  }
+
+  openBreaker(): Promise<void> {
+    this.breaker = { open: true, resetAt: this.breaker?.resetAt ?? null };
+    return Promise.resolve();
+  }
+
+  recentActions(since: Date): Promise<ActionRecord[]> {
+    return Promise.resolve([...this.actions.values()].filter((a) => a.createdAt.getTime() >= since.getTime()));
+  }
+
+  reserveAction(action: ActionRecord): Promise<boolean> {
+    if (this.actions.has(action.id)) return Promise.resolve(false);
+    const locked = [...this.actions.values()].some(
+      (a) =>
+        a.target === action.target &&
+        ACTIVE_STATUSES.includes(a.status) &&
+        a.lockedUntil.getTime() > action.createdAt.getTime(),
+    );
+    if (locked) return Promise.resolve(false);
+    this.actions.set(action.id, action);
+    return Promise.resolve(true);
+  }
+
+  recordPolicyVersion(version: string, sources: Record<string, string>): Promise<void> {
+    if (!this.policyVersions.has(version)) this.policyVersions.set(version, sources);
     return Promise.resolve();
   }
 }

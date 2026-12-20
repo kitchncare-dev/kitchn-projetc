@@ -6,7 +6,7 @@ import { MemoryLogger } from './observability/logger.js';
 import { Diagnoser } from './diagnostics/diagnoser.js';
 import { DEFAULT_TARGETS } from './llm/catalogue.js';
 import { buildServer } from './server.js';
-import { fakeCollectors, FakeModel, okResponse } from './testing/fakes.js';
+import { fakeCollectors, FakeModel, okResponse, testDecider } from './testing/fakes.js';
 import { monitoringIncident, pushEnvelope } from './testing/messages.js';
 
 const acceptToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer bon-jeton') };
@@ -22,7 +22,7 @@ async function start(repository = new InMemoryIncidentRepository(), model?: Fake
         dailyMaxCalls: 10,
         dailyMaxTokens: 100_000,
         lookbackMinutes: 60,
-      })
+      }, testDecider(repository, logger, () => new Date()))
     : undefined;
   const server = buildServer({
     repository,

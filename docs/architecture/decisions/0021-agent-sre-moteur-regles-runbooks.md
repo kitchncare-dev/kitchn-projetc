@@ -1,7 +1,7 @@
 # ADR 0021 : agent SRE, moteur de règles et catalogue de runbooks
 
 - **Date** : 2026-12-19
-- **Statut** : **proposé**, à valider par le propriétaire. Aucun runbook ni workflow n'existe.
+- **Statut** : **accepté par le propriétaire le 2026-12-20**. Moteur et règles écrits (lot 4) : `apps/sre-agent/src/policy/` et `apps/sre-agent/policies/*.yaml`. Aucun workflow n'existe (lot 5) : rien n'est exécuté.
 - **ADR liés** : 0018, 0019, 0020, 0022.
 
 ## Contexte
@@ -9,7 +9,7 @@ Le modèle de langage propose ; il ne doit jamais décider seul. Il faut un comp
 
 ## Décision proposée
 
-### Moteur de règles (`app/policy/`)
+### Moteur de règles (`apps/sre-agent/src/policy/`)
 Code TypeScript pur, **sans appel au modèle**, entièrement couvert par des tests unitaires. Pour chaque proposition, il répond dans l'ordre (le premier refus l'emporte, la raison est enregistrée) :
 1. L'interrupteur général est-il coupé ? (ADR 0020)
 2. Le niveau d'autonomie de l'environnement permet-il une action ? (ADR 0022)
