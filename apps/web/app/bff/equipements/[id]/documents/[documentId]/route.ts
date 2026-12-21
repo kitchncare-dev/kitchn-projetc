@@ -19,7 +19,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/bff/equi
     if (response.status === 401) return sessionLost();
     if (!response.ok) return bffError(404, "Document introuvable", "not_found");
     const { url } = (await response.json()) as { url: string };
-    return relayStoredFile(url, "Document introuvable");
+    return relayStoredFile(url, "Document introuvable", { immutable: true });
   } catch (cause) {
     if (cause instanceof ApiUnavailableError) return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");
     throw cause;

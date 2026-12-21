@@ -237,6 +237,8 @@ function RequestForm({
   const [scheduledFor, setScheduledFor] = useState(() => draft?.scheduledFor ?? tomorrowNine());
   const [bounds] = useState(scheduleBounds);
   const [photos, setPhotos] = useState<File[]>([]);
+  // Photos en cours de compression : l'envoi attend, sinon elles partiraient sans être jointes
+  const [preparing, setPreparing] = useState(0);
   const [fee, setFee] = useState<{ key: string; cents: number | null } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
@@ -403,10 +405,15 @@ function RequestForm({
     if (fileRef.current) fileRef.current.value = "";
     const accepted: File[] = [];
     const refused: string[] = [];
-    for (const original of chosen) {
-      const file = await compressPhoto(original);
-      if (file.size > DOCUMENT_MAX_BYTES) refused.push(`${file.name} dépasse 10 Mo`);
-      else accepted.push(file);
+    setPreparing((count) => count + chosen.length);
+    try {
+      for (const original of chosen) {
+        const file = await compressPhoto(original);
+        if (file.size > DOCUMENT_MAX_BYTES) refused.push(`${file.name} dépasse 10 Mo`);
+        else accepted.push(file);
+      }
+    } finally {
+      setPreparing((count) => count - chosen.length);
     }
     setPhotos((current) => [...current, ...accepted].slice(0, Math.max(0, maxPhotos)));
     setErrors((current) => {
@@ -418,6 +425,7 @@ function RequestForm({
   };
 
   const submit = () => {
+    if (preparing > 0) return;
     const nextErrors: Record<string, string> = {};
     if (addingNew) {
       if (!newName.trim()) nextErrors.equipment = "Indiquez l'équipement en panne (par exemple : chambre froide).";
@@ -877,6 +885,12 @@ function RequestForm({
             </label>
           </div>
         ) : null}
+        {preparing > 0 ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+            Préparation {preparing > 1 ? "des photos" : "de la photo"}…
+          </p>
+        ) : null}
         {errors.photos ? <p className="text-sm text-destructive">{errors.photos}</p> : null}
       </Section>
       </fieldset>
@@ -929,7 +943,7 @@ function RequestForm({
           ref={submitRef}
           type="submit"
           size="touch"
-          isDisabled={sending}
+          isDisabled={sending || preparing > 0}
           aria-describedby={cancelled && !sending ? `${ids}-annule` : undefined}
           className="w-full sm:w-auto sm:self-end"
         >

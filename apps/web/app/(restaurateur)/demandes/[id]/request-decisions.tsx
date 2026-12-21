@@ -59,10 +59,13 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
 
   function addPhoto(file: File) {
     setAction("photo");
-    const data = new FormData();
-    data.set("file", file);
     const key = crypto.randomUUID();
-    run(() => uploadRequestPhoto(requestId, data, key), "Photo ajoutée", () => {
+    // Compression dans l'action : l'indicateur d'envoi la couvre
+    run(async () => {
+      const data = new FormData();
+      data.set("file", await compressPhoto(file));
+      return uploadRequestPhoto(requestId, data, key);
+    }, "Photo ajoutée", () => {
       if (fileInput.current) fileInput.current.value = "";
     });
   }
@@ -89,7 +92,7 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
               aria-hidden="true"
               onChange={(event) => {
                 const file = event.target.files?.[0];
-                if (file) void compressPhoto(file).then(addPhoto);
+                if (file) addPhoto(file);
               }}
             />
             <Button

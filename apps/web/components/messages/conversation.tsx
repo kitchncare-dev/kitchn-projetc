@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Camera, MessageSquare, RotateCcw, X } from "lucide-react";
+import { Camera, LoaderCircle, MessageSquare, RotateCcw, X } from "lucide-react";
 import { cn } from "cn";
 
 import { MediaViewer } from "@/components/media/media-viewer";
@@ -413,13 +413,15 @@ function Composer({
 }) {
   const [body, setBody] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
+  // Photo en cours de compression : l'envoi attend, sinon le message partirait sans elle
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const empty = body.trim() === "" && !photo;
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
-    if (empty || offline) return;
+    if (empty || offline || preparing) return;
     if (body.length > MESSAGE_MAX_LENGTH) {
       setError(`${MESSAGE_MAX_LENGTH} caractères au plus.`);
       return;
@@ -464,6 +466,12 @@ function Composer({
           body.length >= COUNTER_FROM ? `${body.length} / ${MESSAGE_MAX_LENGTH} caractères` : undefined
         }
       />
+      {preparing ? (
+        <p role="status" className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+          Préparation de la photo…
+        </p>
+      ) : null}
       {photo ? (
         <p className="flex min-h-11 items-center gap-2 self-start rounded-full bg-muted py-1 pr-1 pl-4 text-sm">
           <Camera aria-hidden="true" className="size-4 shrink-0" />
@@ -488,15 +496,19 @@ function Composer({
           aria-hidden="true"
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) void compressPhoto(file).then(pick);
             event.target.value = "";
+            if (!file) return;
+            setPreparing(true);
+            void compressPhoto(file)
+              .then(pick)
+              .finally(() => setPreparing(false));
           }}
         />
-        <Button variant="outline" size="touch" onPress={() => input.current?.click()} isDisabled={Boolean(photo)}>
+        <Button variant="outline" size="touch" onPress={() => input.current?.click()} isDisabled={Boolean(photo) || preparing}>
           <Camera aria-hidden="true" data-icon="inline-start" />
           Photo
         </Button>
-        <Button type="submit" size="touch" isDisabled={empty || offline}>
+        <Button type="submit" size="touch" isDisabled={empty || offline || preparing}>
           Envoyer
         </Button>
       </div>

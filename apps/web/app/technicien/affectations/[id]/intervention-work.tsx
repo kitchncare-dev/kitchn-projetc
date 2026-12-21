@@ -401,11 +401,14 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
   const viewed = viewing ? intervention.photos.filter((photo) => photo.kind === viewing.kind).map(mediaOf) : [];
 
   function add(kind: PhotoKind, file: File) {
-    const data = new FormData();
-    data.set("file", file);
     const key = crypto.randomUUID();
     setUploading({ kind, name: file.name });
-    run(() => addInterventionPhoto(assignmentId, kind, data, key), "Photo ajoutée", () => {
+    // Compression dans l'action : la vignette d'envoi et l'indicateur la couvrent
+    run(async () => {
+      const data = new FormData();
+      data.set("file", await compressPhoto(file));
+      return addInterventionPhoto(assignmentId, kind, data, key);
+    }, "Photo ajoutée", () => {
       const input = inputs[kind].current;
       if (input) input.value = "";
     });
@@ -472,7 +475,7 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
                   aria-hidden="true"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) void compressPhoto(file).then((ready) => add(kind, ready));
+                    if (file) add(kind, file);
                   }}
                 />
                 <Button

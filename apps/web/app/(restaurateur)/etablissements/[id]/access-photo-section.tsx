@@ -28,9 +28,12 @@ export function AccessPhotoSection({
   const href = `/bff/etablissements/${encodeURIComponent(establishmentId)}/photo-acces?v=${version}`;
 
   function upload(file: File) {
-    const data = new FormData();
-    data.set("file", file);
-    run(() => setEstablishmentAccessPhoto(establishmentId, data), hasPhoto ? "Photo remplacée" : "Photo ajoutée", () =>
+    // Compression dans l'action : l'indicateur d'envoi la couvre
+    run(async () => {
+      const data = new FormData();
+      data.set("file", await compressPhoto(file));
+      return setEstablishmentAccessPhoto(establishmentId, data);
+    }, hasPhoto ? "Photo remplacée" : "Photo ajoutée", () =>
       setVersion((current) => current + 1),
     );
   }
@@ -63,7 +66,7 @@ export function AccessPhotoSection({
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) void compressPhoto(file).then(upload);
+              if (file) upload(file);
             }}
           />
           <div className="flex flex-col gap-2 sm:flex-row">

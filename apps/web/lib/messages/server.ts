@@ -92,7 +92,7 @@ export async function messagePhotoResponse(path: (id: string) => string, id: str
     if (response.status === 401) return sessionLost();
     if (!response.ok) return bffError(404, "Photo introuvable", "not_found");
     const { url } = (await response.json()) as { url: string };
-    return relayStoredFile(url, "Photo introuvable");
+    return relayStoredFile(url, "Photo introuvable", { immutable: true });
   } catch (cause) {
     if (cause instanceof ApiUnavailableError)
       return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");

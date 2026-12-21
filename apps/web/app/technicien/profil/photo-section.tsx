@@ -19,9 +19,12 @@ export function PhotoSection({ firstName, lastName, hasPhoto }: { firstName: str
   const [version, setVersion] = useState(0);
 
   function upload(file: File) {
-    const data = new FormData();
-    data.set("file", file);
-    run(() => setTechnicianPhoto(data), hasPhoto ? "Photo remplacée" : "Photo ajoutée", () => setVersion((current) => current + 1));
+    // Compression dans l'action : l'indicateur d'envoi la couvre
+    run(async () => {
+      const data = new FormData();
+      data.set("file", await compressPhoto(file));
+      return setTechnicianPhoto(data);
+    }, hasPhoto ? "Photo remplacée" : "Photo ajoutée", () => setVersion((current) => current + 1));
   }
 
   return (
@@ -45,7 +48,7 @@ export function PhotoSection({ firstName, lastName, hasPhoto }: { firstName: str
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file) void compressPhoto(file).then(upload);
+          if (file) upload(file);
         }}
       />
       <div className="flex flex-col gap-2 sm:flex-row">

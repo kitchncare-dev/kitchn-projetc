@@ -8,7 +8,8 @@
 // - Safari ne sait pas toujours produire du WebP (le canevas rend alors un PNG, plus lourd que l'original) : le type
 //   produit est vérifié, et l'image est alors encodée en JPEG qualité 0,9 ;
 // - si la photo ne peut pas être décodée (HEIC hors de Safari…) ou si le résultat n'est pas plus léger, l'original
-//   part tel quel : l'API l'accepte (type et taille vérifiés par elle) ;
+//   part tel quel : l'API l'accepte (type et taille vérifiés par elle) ; un HEIC décodé est toujours converti, même
+//   plus lourd, pour s'afficher ailleurs que dans Safari ;
 // - l'orientation donnée par l'appareil photo (EXIF) est appliquée au décodage, la photo n'arrive pas couchée ;
 //   les autres métadonnées (position GPS comprise) ne sont pas recopiées.
 // Les documents (PDF) ne passent pas par ici.
@@ -48,7 +49,8 @@ export async function compressPhoto(file: File): Promise<File> {
   try {
     const size = targetSize(bitmap.width, bitmap.height);
     const reduced = size.width < bitmap.width;
-    if (!reduced && file.size <= SMALL_ENOUGH_BYTES && file.type !== "image/heic" && file.type !== "image/heif") {
+    const isHeic = file.type === "image/heic" || file.type === "image/heif";
+    if (!reduced && file.size <= SMALL_ENOUGH_BYTES && !isHeic) {
       return file;
     }
     const canvas = document.createElement("canvas");
@@ -64,7 +66,9 @@ export async function compressPhoto(file: File): Promise<File> {
     // Libère la mémoire du canevas tout de suite (iOS limite fortement la mémoire des canevas)
     canvas.width = 0;
     canvas.height = 0;
-    if (!blob || (blob.type !== "image/webp" && blob.type !== "image/jpeg") || blob.size >= file.size) return file;
+    if (!blob || (blob.type !== "image/webp" && blob.type !== "image/jpeg")) return file;
+    // HEIC : converti même s'il grossit, sinon il ne s'affiche que dans Safari
+    if (blob.size >= file.size && !isHeic) return file;
     return new File([blob], renamed(file.name, blob.type), { type: blob.type, lastModified: file.lastModified });
   } catch {
     return file;

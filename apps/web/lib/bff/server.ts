@@ -19,12 +19,18 @@ export const sessionLost = () => bffError(401, "Session expirée", "session_lost
 /**
  * Fichier stocké (photo, PDF) : l'API donne un lien temporaire signé (5 minutes) ; le BFF lit le fichier et le
  * renvoie lui-même, au lieu d'y rediriger le navigateur. L'adresse du stockage n'apparaît jamais (le lecteur de
- * médias affiche tout dans le site) et l'adresse du BFF, stable, peut être gardée par le navigateur.
- * Exception à la règle « jamais mise en cache HTTP » : un fichier ne change pas une fois envoyé, il est gardé
- * 5 minutes, en cache privé seulement (jamais par un intermédiaire), pour qu'un aller-retour dans le lecteur ne
- * le télécharge pas une seconde fois.
+ * médias affiche tout dans le site).
+ * `immutable` : seulement pour une adresse qui désigne un fichier précis par son identifiant (pièce jointe, photo
+ * d'intervention ou de message, document d'équipement) : ce fichier ne change jamais, il est gardé 5 minutes en
+ * cache privé (navigateur seulement), et un aller-retour dans le lecteur ne le télécharge pas une seconde fois.
+ * Exception à la règle « jamais mise en cache HTTP ». Les autres (photo de profil, photo d'accès : même adresse
+ * après un remplacement ; justificatifs : sensibles) restent sans cache.
  */
-export async function relayStoredFile(url: string, notFound: string): Promise<Response> {
+export async function relayStoredFile(
+  url: string,
+  notFound: string,
+  options: { immutable?: boolean } = {},
+): Promise<Response> {
   if (!/^https:\/\//.test(url)) return bffError(404, notFound, "not_found");
   let upstream: Response;
   try {
@@ -33,7 +39,10 @@ export async function relayStoredFile(url: string, notFound: string): Promise<Re
     return bffError(503, "Le fichier n'a pas pu être chargé. Réessayez dans un instant.", "unavailable");
   }
   if (!upstream.ok || !upstream.body) return bffError(404, notFound, "not_found");
-  const headers = new Headers({ "cache-control": "private, max-age=300", "x-content-type-options": "nosniff" });
+  const headers = new Headers({
+    "cache-control": options.immutable ? "private, max-age=300" : NO_STORE["cache-control"],
+    "x-content-type-options": "nosniff",
+  });
   for (const name of ["content-type", "content-length", "content-disposition"]) {
     const value = upstream.headers.get(name);
     if (value) headers.set(name, value);

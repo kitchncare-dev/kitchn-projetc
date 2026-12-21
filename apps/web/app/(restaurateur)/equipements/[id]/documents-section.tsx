@@ -47,11 +47,14 @@ export function DocumentsSection({
     if (!file) return;
     key.current ??= crypto.randomUUID();
     const sent = key.current;
-    const data = new FormData();
-    data.set("file", file);
-    data.set("kind", kind);
-    data.set("title", title);
-    run(() => addEquipmentDocument(equipmentId, data, sent), "Document ajouté", () => {
+    // Une photo est compressée dans l'action (l'indicateur d'envoi la couvre) ; un PDF part tel quel
+    run(async () => {
+      const data = new FormData();
+      data.set("file", await compressPhoto(file));
+      data.set("kind", kind);
+      data.set("title", title);
+      return addEquipmentDocument(equipmentId, data, sent);
+    }, "Document ajouté", () => {
       key.current = null;
       setAdding(false);
       setKind("");
@@ -131,9 +134,7 @@ export function DocumentsSection({
               aria-hidden="true"
               onChange={(event) => {
                 key.current = null;
-                const chosen = event.target.files?.[0] ?? null;
-                setFile(chosen);
-                if (chosen) void compressPhoto(chosen).then((ready) => setFile((current) => (current === chosen ? ready : current)));
+                setFile(event.target.files?.[0] ?? null);
               }}
             />
             <div className="flex min-w-0 items-center gap-3">
