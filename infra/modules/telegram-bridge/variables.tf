@@ -65,3 +65,8 @@ variable "sre_agent_service_account" {
   type        = string
   default     = ""
 }
+
+variable "artifact_repo_id" {
+  description = "Dépôt d'images de l'application : modifier le modèle de révision (worker, variables Redis) crée une révision, ce qui exige de lire son image"
+  type        = string
+}

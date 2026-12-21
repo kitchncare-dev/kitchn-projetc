@@ -304,6 +304,16 @@ resource "google_secret_manager_secret_iam_member" "bridge_adds_redis_auth" {
   member    = "serviceAccount:${google_service_account.bridge.email}"
 }
 
+# Lecture des images de l'application : sans elle, toute nouvelle révision (worker à 0 / 1 instance, raccordement
+# au nouveau Redis) est refusée (artifactregistry.repositories.downloadArtifacts)
+resource "google_artifact_registry_repository_iam_member" "bridge_reads_images" {
+  project    = var.project_id
+  location   = var.region
+  repository = var.artifact_repo_id
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${google_service_account.bridge.email}"
+}
+
 # Le compte de déploiement GitHub peut déployer le bridge avec son identité
 resource "google_service_account_iam_member" "deploy_acts_as_bridge" {
   service_account_id = google_service_account.bridge.name

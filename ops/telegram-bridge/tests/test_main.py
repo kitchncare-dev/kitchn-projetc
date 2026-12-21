@@ -508,3 +508,18 @@ def test_sre_blocked_approval_gives_buttons_back(sre, calls, monkeypatch):
     method, payload = calls["telegram"][-1]
     assert payload["text"].startswith("⛔ non exécutée")
     assert payload["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "sre:ok:Abc_def-123"
+
+
+def test_status_survives_one_unreadable_part(cloud, calls, monkeypatch):
+    real = main.gcp
+
+    def flaky(method, url, payload=None):
+        if "sqladmin" in url:
+            raise main.httpx.ReadTimeout("lent")
+        return real(method, url, payload)
+
+    monkeypatch.setattr(main, "gcp", flaky)
+    post(message("/etat"))
+    text = sent_texts(calls)[-1]
+    assert "❔ base : illisible (ReadTimeout)" in text
+    assert "🟢 my-api : accessible" in text and "🟢 Redis : READY" in text

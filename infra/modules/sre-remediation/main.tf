@@ -6,7 +6,8 @@
 # - rôle personnalisé minimal (lire et modifier un service, lire ses révisions), accordé SERVICE PAR SERVICE :
 #   aucun droit sur les autres services, la base, Redis, les secrets ou l'IAM ;
 # - agir au nom des comptes d'exécution des services (exigé par Cloud Run pour modifier leur modèle de révision) ;
-# - lire le réseau (exigé par Cloud Run pour un service relié au VPC, comme my-api).
+# - lire le réseau (exigé par Cloud Run pour un service relié au VPC, comme my-api) ;
+# - lire les images (exigé par Cloud Run pour créer une révision, par exemple en changeant le nombre d'instances).
 # Liste vide (ou compte vide) : aucun droit.
 # ---------------------------------------------------------------------------
 
@@ -28,6 +29,11 @@ variable "services" {
   type        = list(string)
   description = "Services Cloud Run modifiables (même liste que policies/permissions.yaml pour rollback / scale)"
   default     = ["my-api", "my-web-app"]
+}
+
+variable "artifact_repo_id" {
+  type        = string
+  description = "Dépôt d'images de l'application : changer le nombre d'instances crée une révision, qui exige de lire son image"
 }
 
 variable "runtime_service_accounts" {
@@ -75,4 +81,13 @@ resource "google_project_iam_member" "remediation_network_viewer" {
   project = var.project_id
   role    = "roles/compute.networkViewer"
   member  = local.member
+}
+
+resource "google_artifact_registry_repository_iam_member" "remediation_reads_images" {
+  count      = local.enabled ? 1 : 0
+  project    = var.project_id
+  location   = var.region
+  repository = var.artifact_repo_id
+  role       = "roles/artifactregistry.reader"
+  member     = local.member
 }
