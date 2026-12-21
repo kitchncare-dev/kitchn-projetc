@@ -72,11 +72,8 @@ export interface MaintenanceRepository {
 export interface BaselineRepository {
   readBaseline(service: string): Promise<CloudRunBaseline | null>;
   saveBaseline(baseline: CloudRunBaseline): Promise<void>;
-  /**
-   * Vrai si un incident est en cours (état FIRING) avec un événement depuis `since` : un incident dont la
-   * résolution s'est perdue ne bloque pas la capture indéfiniment. Erreur : l'appelant ne capture pas.
-   */
-  hasOpenIncident(since: Date): Promise<boolean>;
+  /** Vrai si un incident est en cours (état FIRING). Erreur : l'appelant ne crée pas de référence. */
+  hasOpenIncident(): Promise<boolean>;
 }
 
 export interface IncidentRepository extends DecisionRepository, ActionRepository, MaintenanceRepository, BaselineRepository {
@@ -129,10 +126,8 @@ export class InMemoryIncidentRepository implements IncidentRepository {
     return Promise.resolve();
   }
 
-  hasOpenIncident(since: Date): Promise<boolean> {
-    return Promise.resolve(
-      [...this.incidents.values()].some((i) => i.state === 'FIRING' && i.lastEventAt.getTime() >= since.getTime()),
-    );
+  hasOpenIncident(): Promise<boolean> {
+    return Promise.resolve([...this.incidents.values()].some((i) => i.state === 'FIRING'));
   }
 
   recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult> {

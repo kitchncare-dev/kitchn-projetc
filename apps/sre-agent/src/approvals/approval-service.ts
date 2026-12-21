@@ -204,7 +204,14 @@ function captureMessage(report: CaptureReport): string {
       : '⛔ Configuration non enregistrée : mode maintenance illisible.';
   }
   const lines = ['📌 Configuration de référence'];
-  for (const service of report.captured) lines.push(`✅ ${service} : enregistrée`);
+  for (const service of report.captured) {
+    const saved = report.saved[service];
+    lines.push(
+      saved
+        ? `✅ ${service} : ingress ${saved.ingress}, instances ${saved.minInstances} à ${saved.maxInstances}`
+        : `✅ ${service} : reconfirmée`,
+    );
+  }
   for (const [service, reason] of Object.entries(report.skipped)) lines.push(`⚠️ ${service} : non enregistrée (${reason})`);
   return lines.join('\n');
 }

@@ -28,7 +28,22 @@ const ACTION_LABELS: Record<string, string> = {
   scale_cloud_run: 'changement du nombre d’instances',
   cloud_sql_diagnostic: 'diagnostic Cloud SQL (lecture seule)',
   cloud_sql_scale: 'changement de taille de la base',
+  restore_cloud_run_config: 'retour à la dernière configuration validée',
 };
+
+const FIELD_LABELS: Record<string, string> = {
+  ingress: 'accès',
+  minInstances: 'instances minimum',
+  maxInstances: 'instances maximum',
+};
+
+const INGRESS_LABELS: Record<string, string> = {
+  INGRESS_TRAFFIC_ALL: 'public',
+  INGRESS_TRAFFIC_INTERNAL_ONLY: 'interne seulement',
+  INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER: 'interne et équilibreur de charge',
+};
+
+const show = (value: string | number) => (typeof value === 'string' ? (INGRESS_LABELS[value] ?? value) : String(value));
 
 const OUTCOME_LABELS: Record<string, string> = {
   allowed: 'autorisée',
@@ -66,6 +81,11 @@ export function diagnosisMessage(incident: IncidentRecord, record: DiagnosisReco
   const parameters = Object.entries(proposal.parameters ?? {});
   if (parameters.length > 0) lines.push(`Paramètres : ${parameters.map(([k, v]) => `${k} = ${String(v)}`).join(', ')}`);
 
+  if (decision.restore) {
+    const at = decision.restore.baselineCapturedAt.toLocaleString('fr-FR', { timeZone, dateStyle: 'short', timeStyle: 'short' });
+    lines.push(`Changement : ${decision.restore.changes.map((c) => `${FIELD_LABELS[c.field] ?? c.field} ${show(c.from)} → ${show(c.to)}`).join(' ; ')}`);
+    lines.push(`Référence du ${at} (${decision.restore.baselineBy === 'owner' ? 'validée par toi' : 'capture automatique'})`);
+  }
   lines.push(`Décision : ${OUTCOME_LABELS[decision.outcome] ?? decision.outcome} (${decision.rule ?? 'règle'} : ${decision.reason})`);
   if (decision.simulated) {
     lines.push(`Sans le blocage : ${OUTCOME_LABELS[decision.simulated.outcome] ?? decision.simulated.outcome} (${decision.simulated.reason})`);

@@ -260,10 +260,9 @@ export class FirestoreIncidentRepository implements IncidentRepository {
       .set({ ...baseline, capturedAt: Timestamp.fromDate(baseline.capturedAt) });
   }
 
-  async hasOpenIncident(since: Date): Promise<boolean> {
-    // Égalité seule (pas d'index composite) ; la date est filtrée en mémoire
-    const snap = await this.db.collection(INCIDENTS).where('state', '==', 'FIRING').limit(50).get();
-    return snap.docs.some((d) => toDate(d.data().lastEventAt).getTime() >= since.getTime());
+  async hasOpenIncident(): Promise<boolean> {
+    const snap = await this.db.collection(INCIDENTS).where('state', '==', 'FIRING').limit(1).get();
+    return !snap.empty;
   }
 
   async recordPolicyVersion(version: string, sources: Record<string, string>, at: Date): Promise<void> {

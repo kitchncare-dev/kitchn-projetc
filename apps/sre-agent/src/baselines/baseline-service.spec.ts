@@ -50,39 +50,40 @@ describe('Configuration de référence', () => {
     expect(repository.baselines.get('my-web-app')).toMatchObject({ ingress: 'INGRESS_TRAFFIC_ALL', minInstances: 0, maxInstances: 5, by: 'auto' });
   });
 
-  it('capture automatique : jamais en maintenance, maintenance illisible ou incident en cours', async () => {
+  it('capture automatique : jamais en maintenance ; sans référence, seulement sans incident en cours', async () => {
     const ctx = setup();
     ctx.repository.maintenance = true;
     expect((await ctx.service.captureAuto(now)).notAttempted).toBe('maintenance');
     ctx.repository.maintenance = null;
     expect((await ctx.service.captureAuto(now)).notAttempted).toBe('maintenance_unreadable');
     ctx.repository.maintenance = false;
-    ctx.repository.incidents.set('inc-1', { state: 'FIRING', lastEventAt: new Date('2026-12-21T05:00:00Z') } as never);
-    expect((await ctx.service.captureAuto(now)).notAttempted).toBe('incident_open');
-    // Un incident jamais résolu depuis plus de 24 h ne bloque plus la capture
-    ctx.repository.incidents.set('inc-1', { state: 'FIRING', lastEventAt: new Date('2026-12-19T05:00:00Z') } as never);
-    expect((await ctx.service.captureAuto(now)).captured).toEqual(['my-web-app']);
+    // Même un incident ancien, jamais résolu, empêche de créer une première référence
+    ctx.repository.incidents.set('inc-1', { state: 'FIRING', lastEventAt: new Date('2026-12-10T05:00:00Z') } as never);
+    expect((await ctx.service.captureAuto(now)).skipped['my-web-app']).toBe('incident_open');
+    expect(ctx.repository.baselines.size).toBe(0);
   });
 
-  it('la capture automatique ne remplace jamais une référence du propriétaire par une autre configuration', async () => {
-    const ctx = setup('INGRESS_TRAFFIC_INTERNAL_ONLY');
-    const owner = {
-      service: 'my-web-app',
-      ingress: 'INGRESS_TRAFFIC_ALL' as const,
-      minInstances: 0,
-      maxInstances: 5,
-      capturedAt: new Date('2026-12-20T00:00:00Z'),
-      by: 'owner' as const,
-    };
-    ctx.repository.baselines.set('my-web-app', owner);
-    expect((await ctx.service.captureAuto(now)).skipped['my-web-app']).toBe('differs_from_owner_baseline');
-    expect(ctx.repository.baselines.get('my-web-app')).toEqual(owner);
+  it('capture automatique : ne remplace jamais une référence par une configuration différente (panne qui dure)', async () => {
+    for (const by of ['auto', 'owner'] as const) {
+      const ctx = setup('INGRESS_TRAFFIC_INTERNAL_ONLY');
+      const previous = {
+        service: 'my-web-app',
+        ingress: 'INGRESS_TRAFFIC_ALL' as const,
+        minInstances: 0,
+        maxInstances: 5,
+        capturedAt: new Date('2026-12-20T00:00:00Z'),
+        by,
+      };
+      ctx.repository.baselines.set('my-web-app', previous);
+      expect((await ctx.service.captureAuto(now)).skipped['my-web-app']).toBe('differs_from_baseline');
+      expect(ctx.repository.baselines.get('my-web-app')).toEqual(previous);
 
-    // Service conforme : la référence du propriétaire est reconfirmée (date), elle reste la sienne
-    const same = setup();
-    same.repository.baselines.set('my-web-app', owner);
-    await same.service.captureAuto(now);
-    expect(same.repository.baselines.get('my-web-app')).toEqual({ ...owner, capturedAt: now });
+      // Service conforme : la référence est reconfirmée (date), avec son auteur d'origine
+      const same = setup();
+      same.repository.baselines.set('my-web-app', previous);
+      await same.service.captureAuto(now);
+      expect(same.repository.baselines.get('my-web-app')).toEqual({ ...previous, capturedAt: now });
+    }
   });
 
   it('capture du propriétaire (/valider) : remplace la référence, mais jamais en maintenance', async () => {
@@ -90,7 +91,10 @@ describe('Configuration de référence', () => {
     ctx.repository.maintenance = true;
     expect((await ctx.service.captureByOwner(now)).notAttempted).toBe('maintenance');
     ctx.repository.maintenance = false;
-    await ctx.service.captureByOwner(now);
+    // Le propriétaire peut fixer une nouvelle configuration, même pendant un incident
+    ctx.repository.incidents.set('inc-1', { state: 'FIRING' } as never);
+    const report = await ctx.service.captureByOwner(now);
+    expect(report.saved['my-web-app']).toEqual({ ingress: 'INGRESS_TRAFFIC_INTERNAL_ONLY', minInstances: 0, maxInstances: 5 });
     expect(ctx.repository.baselines.get('my-web-app')).toMatchObject({ ingress: 'INGRESS_TRAFFIC_INTERNAL_ONLY', by: 'owner' });
   });
 });

@@ -80,8 +80,14 @@ describe('Diagnoser', () => {
     repository.incidents.set(record.id, record);
     const logger = new MemoryLogger();
     const decider = new Decider(repoPolicies(), repository, logger, { env: 'dev', configLevel: 'L2', allowlist: DEFAULT_TARGETS }, now);
-    const diagnoser = new Diagnoser(model, collectors, repository, logger, options, decider, now);
+    const sent: string[] = [];
+    const notifier = { notify: (n: { text: string }) => (sent.push(n.text), Promise.resolve()) };
+    const diagnoser = new Diagnoser(model, collectors, repository, logger, { ...options, notifier }, decider, now);
     await diagnoser.diagnose(record);
+    // Le propriétaire voit le changement exact avant d'approuver
+    expect(sent[0]).toContain('Action proposée : retour à la dernière configuration validée sur my-api');
+    expect(sent[0]).toContain('Changement : accès interne seulement → public');
+    expect(sent[0]).toContain('(capture automatique)');
 
     const context = model.contexts[0] as DiagnosisContext;
     expect(context.components.find((c) => c.name === 'my-api')?.reference_config).toMatchObject({
