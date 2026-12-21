@@ -6,11 +6,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { Camera, MessageSquare, RotateCcw, X } from "lucide-react";
 import { cn } from "cn";
 
+import { MediaViewer } from "@/components/media/media-viewer";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { TextField } from "@/components/ui/field";
+import { mediaKind, type MediaItem } from "@/lib/media";
 import { bffGet, SessionLostError } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
+import { compressPhoto } from "@/lib/photo-compression";
 import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_PHOTO_MAX_BYTES,
@@ -232,6 +235,15 @@ function MessageList({
   onDiscard: (key: string) => void;
 }) {
   const scroller = useRef<HTMLOListElement>(null);
+  // Photo ouverte dans le lecteur, retenue par l'identifiant du message : la liste change pendant l'actualisation
+  const [openPhoto, setOpenPhoto] = useState<string | null>(null);
+  const photos = items.filter((message) => message.photo !== null);
+  const media: MediaItem[] = photos.map((message) => ({
+    src: photoHref(message.id),
+    kind: mediaKind(message.photo?.mime_type ?? "image/jpeg"),
+    name: `Photo de ${message.mine ? "vous" : message.author_first_name}, ${when(message.created_at)}`,
+  }));
+  const openIndex = openPhoto === null ? -1 : photos.findIndex((message) => message.id === openPhoto);
   const count = items.length + pending.length;
   const last = items.at(-1)?.id;
   // Un échec d'envoi ajoute un message sous la bulle : il doit rester visible
@@ -258,94 +270,102 @@ function MessageList({
     );
 
   return (
-    <ol
-      ref={scroller}
-      role="log"
-      aria-label="Messages"
-      aria-live="polite"
-      tabIndex={0}
-      onScroll={(event) => {
-        const element = event.currentTarget;
-        stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
-      }}
-      className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    >
-      {total > items.length ? (
-        <li className="text-center text-sm text-muted-foreground">
-          Seuls les {items.length} derniers messages sont affichés.
-        </li>
-      ) : null}
-      {items.map((message, index) => {
-        const ours = message.author_side === viewerSide;
-        const previous = items[index - 1];
-        const grouped =
-          previous !== undefined &&
-          previous.author_side === message.author_side &&
-          previous.author_first_name === message.author_first_name &&
-          new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() < 5 * 60_000;
-        return (
+    <>
+      <MediaViewer
+        items={media}
+        index={openIndex >= 0 ? openIndex : null}
+        onIndexChange={(index) => setOpenPhoto(photos[index]?.id ?? null)}
+        onClose={() => setOpenPhoto(null)}
+      />
+      <ol
+        ref={scroller}
+        role="log"
+        aria-label="Messages"
+        aria-live="polite"
+        tabIndex={0}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
+        }}
+        className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        {total > items.length ? (
+          <li className="text-center text-sm text-muted-foreground">
+            Seuls les {items.length} derniers messages sont affichés.
+          </li>
+        ) : null}
+        {items.map((message, index) => {
+          const ours = message.author_side === viewerSide;
+          const previous = items[index - 1];
+          const grouped =
+            previous !== undefined &&
+            previous.author_side === message.author_side &&
+            previous.author_first_name === message.author_first_name &&
+            new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() < 5 * 60_000;
+          return (
+            <Bubble
+              key={message.id}
+              ours={ours}
+              meta={grouped ? null : `${message.mine ? "Vous" : message.author_first_name} · ${when(message.created_at)}`}
+              body={message.body}
+              photo={
+                message.photo ? (
+                  <button
+                    type="button"
+                    onClick={() => setOpenPhoto(message.id)}
+                    aria-label={`Afficher en plein écran la photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                    className="block cursor-zoom-in overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Image
+                      src={photoHref(message.id)}
+                      alt={`Photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                      width={240}
+                      height={180}
+                      unoptimized
+                      loading="lazy"
+                      className="h-auto max-h-60 w-60 max-w-full bg-muted object-cover"
+                    />
+                  </button>
+                ) : null
+              }
+            />
+          );
+        })}
+        {pending.map((item) => (
           <Bubble
-            key={message.id}
-            ours={ours}
-            meta={grouped ? null : `${message.mine ? "Vous" : message.author_first_name} · ${when(message.created_at)}`}
-            body={message.body}
+            key={item.key}
+            ours
+            meta={item.status === "sending" ? "Envoi…" : null}
+            body={item.body || null}
+            dimmed={item.status === "sending"}
             photo={
-              message.photo ? (
-                <a
-                  href={photoHref(message.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  <Image
-                    src={photoHref(message.id)}
-                    alt={`Photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
-                    width={240}
-                    height={180}
-                    unoptimized
-                    loading="lazy"
-                    className="h-auto max-h-60 w-60 max-w-full bg-muted object-cover"
-                  />
-                </a>
+              item.photo ? (
+                <span className="flex items-center gap-2 text-sm">
+                  <Camera aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="truncate">{item.photo.name}</span>
+                </span>
+              ) : null
+            }
+            footer={
+              item.status === "failed" ? (
+                <div role="alert" className="flex flex-col items-end gap-1 text-sm">
+                  <p className="font-medium text-destructive">Non envoyé : {item.error}</p>
+                  <div className="flex gap-3">
+                    <Button variant="ghost" className="min-h-11" onPress={() => onDiscard(item.key)}>
+                      Supprimer
+                    </Button>
+                    <Button variant="outline" className="min-h-11" onPress={() => onRetry(item)}>
+                      <RotateCcw aria-hidden="true" data-icon="inline-start" />
+                      Réessayer
+                    </Button>
+                  </div>
+                </div>
               ) : null
             }
           />
-        );
-      })}
-      {pending.map((item) => (
-        <Bubble
-          key={item.key}
-          ours
-          meta={item.status === "sending" ? "Envoi…" : null}
-          body={item.body || null}
-          dimmed={item.status === "sending"}
-          photo={
-            item.photo ? (
-              <span className="flex items-center gap-2 text-sm">
-                <Camera aria-hidden="true" className="size-4 shrink-0" />
-                <span className="truncate">{item.photo.name}</span>
-              </span>
-            ) : null
-          }
-          footer={
-            item.status === "failed" ? (
-              <div role="alert" className="flex flex-col items-end gap-1 text-sm">
-                <p className="font-medium text-destructive">Non envoyé : {item.error}</p>
-                <div className="flex gap-3">
-                  <Button variant="ghost" className="min-h-11" onPress={() => onDiscard(item.key)}>
-                    Supprimer
-                  </Button>
-                  <Button variant="outline" className="min-h-11" onPress={() => onRetry(item)}>
-                    <RotateCcw aria-hidden="true" data-icon="inline-start" />
-                    Réessayer
-                  </Button>
-                </div>
-              </div>
-            ) : null
-          }
-        />
-      ))}
-    </ol>
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -467,7 +487,8 @@ function Composer({
           tabIndex={-1}
           aria-hidden="true"
           onChange={(event) => {
-            pick(event.target.files?.[0]);
+            const file = event.target.files?.[0];
+            if (file) void compressPhoto(file).then(pick);
             event.target.value = "";
           }}
         />

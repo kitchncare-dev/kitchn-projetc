@@ -20,6 +20,7 @@ import { formatCents } from "@/lib/quote";
 
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { REQUESTS_KEY, withoutRequest, type RequestsPage } from "@/lib/customer/requests";
+import { compressPhoto } from "@/lib/photo-compression";
 
 // Décisions sur la demande elle-même (R03) : envoi d'un brouillon, photo, hausse des frais, annulation.
 // Toutes confirmées en ligne (ADR 0013) ; les boutons restent visibles mais inactifs hors ligne.
@@ -88,7 +89,7 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
               aria-hidden="true"
               onChange={(event) => {
                 const file = event.target.files?.[0];
-                if (file) addPhoto(file);
+                if (file) void compressPhoto(file).then(addPhoto);
               }}
             />
             <Button

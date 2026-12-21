@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { ReceivedReviewBlock } from "@/components/reviews/received-review";
 import { fetchAssignmentReview } from "@/lib/technician/reviews-server";
 import type { ReceivedReview } from "@/lib/technician/reviews";
@@ -7,9 +6,10 @@ import { establishmentKindLabel } from "@/lib/customer/establishment-kinds";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Download, Handshake, Navigation, Paperclip, Phone, ReceiptText, Wrench } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Download, Handshake, Navigation, Phone, ReceiptText, Wrench } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
+import { MediaGallery, MediaPhoto } from "@/components/media/media-gallery";
 import { ConversationUnavailable } from "@/components/messages/conversation";
 import { ConversationSheet } from "@/components/messages/conversation-sheet";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
@@ -18,6 +18,7 @@ import { Panel } from "@/components/ui/panel";
 import { Sheet } from "@/components/ui/sheet";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { Intervention } from "@/lib/intervention";
+import { mediaKind } from "@/lib/media";
 import { fetchConversation, missionMessagesPath } from "@/lib/messages/server";
 import type { Conversation as ConversationData } from "@/lib/messages/types";
 import { getTechnicianContext } from "@/lib/technician/context";
@@ -379,44 +380,26 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
             </p>
           ) : null}
           {place.has_access_photo ? (
-            <a
-              href={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block self-start overflow-hidden rounded-xl border border-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              {/* Lien temporaire signé derrière la route BFF : pas d'optimisation d'image */}
-              <Image
-                src={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`}
-                alt="Photo jointe par le restaurant pour trouver le lieu"
-                width={384}
-                height={256}
-                unoptimized
-                className="max-h-64 w-full max-w-sm object-cover"
-              />
-              <span className="block px-3 py-2 text-sm font-medium">Photo pour trouver le lieu · Agrandir</span>
-            </a>
+            <MediaPhoto
+              item={{
+                src: `/bff/technicien/missions/${encodeURIComponent(assignment.id)}/photo-acces`,
+                kind: "image",
+                name: "Photo pour trouver le lieu",
+                alt: "Photo jointe par le restaurant pour trouver le lieu",
+              }}
+              caption="Photo pour trouver le lieu · Agrandir"
+            />
           ) : null}
         </Fold>
         <Fold title="Panne" detail={request.description}>
           <p className="whitespace-pre-line">{request.description}</p>
-          {request.attachments.length > 0 ? (
-            <ul className="flex flex-col">
-              {request.attachments.map((file) => (
-                <li key={file.id}>
-                  <a
-                    href={`/bff/technicien/missions/${encodeURIComponent(assignment.id)}/pieces/${encodeURIComponent(file.id)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <Paperclip aria-hidden="true" className="size-4" />
-                    {file.original_name}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <MediaGallery
+            items={request.attachments.map((file) => ({
+              src: `/bff/technicien/missions/${encodeURIComponent(assignment.id)}/pieces/${encodeURIComponent(file.id)}`,
+              kind: mediaKind(file.mime_type),
+              name: file.original_name,
+            }))}
+          />
           <EquipmentFacts equipment={request.equipment} />
         </Fold>
         {primary !== "travel" ? <Fold title="Trajet et arrivée">{travelBlock}</Fold> : null}

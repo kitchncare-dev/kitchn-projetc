@@ -34,6 +34,7 @@ import { DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES } from "@/lib/technician/documents"
 import { buttonVariants } from "@/components/ui/button-variants";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { cn } from "@/lib/utils";
+import { compressPhoto } from "@/lib/photo-compression";
 import { SearchRadar } from "@/components/customer/search-radar";
 
 export type EquipmentOption = {
@@ -395,11 +396,15 @@ function RequestForm({
     forgetNewEquipment();
   };
 
-  const addPhotos = (files: FileList | null) => {
+  const addPhotos = async (files: FileList | null) => {
     if (!files) return;
+    // Copie avant de vider le champ (qui vide aussi sa liste de fichiers) ; photos compressées une à une (mémoire)
+    const chosen = Array.from(files);
+    if (fileRef.current) fileRef.current.value = "";
     const accepted: File[] = [];
     const refused: string[] = [];
-    for (const file of Array.from(files)) {
+    for (const original of chosen) {
+      const file = await compressPhoto(original);
       if (file.size > DOCUMENT_MAX_BYTES) refused.push(`${file.name} dépasse 10 Mo`);
       else accepted.push(file);
     }
@@ -410,7 +415,6 @@ function RequestForm({
       else delete next.photos;
       return next;
     });
-    if (fileRef.current) fileRef.current.value = "";
   };
 
   const submit = () => {
@@ -857,7 +861,7 @@ function RequestForm({
               multiple
               accept={DOCUMENT_ACCEPT}
               className="peer sr-only"
-              onChange={(event) => addPhotos(event.target.files)}
+              onChange={(event) => void addPhotos(event.target.files)}
             />
             <label
               htmlFor={`${ids}-fichiers`}

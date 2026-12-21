@@ -1,10 +1,10 @@
-import { ImageIcon } from "lucide-react";
-
+import { MediaGallery } from "@/components/media/media-gallery";
 import { PHOTO_KIND_LABEL, quantityText, type Intervention, type PhotoKind } from "@/lib/intervention";
+import { mediaKind } from "@/lib/media";
 import { dateTimeFormat } from "@/lib/quote";
 
 // Compte rendu d'intervention en lecture (F16) : vu par le restaurateur (R03) et par le technicien une fois
-// l'intervention terminée (T13). Les photos s'ouvrent par la route BFF donnée (lien temporaire de l'API).
+// l'intervention terminée (T13). Les photos s'ouvrent dans le lecteur de médias, servies par la route BFF donnée.
 
 const at = (iso: string) => dateTimeFormat.format(new Date(iso));
 
@@ -22,21 +22,10 @@ export function PhotoLinks({
   return (
     <div>
       <h3 className="text-lg font-semibold">Photos {PHOTO_KIND_LABEL[kind].toLowerCase()}</h3>
-      <ul className="flex flex-col">
-        {photos.map((photo) => (
-          <li key={photo.id}>
-            <a
-              href={href(photo.id)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <ImageIcon aria-hidden="true" className="size-4" />
-              {photo.original_name}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <MediaGallery
+        className="mt-2"
+        items={photos.map((photo) => ({ src: href(photo.id), kind: mediaKind(photo.mime_type), name: photo.original_name }))}
+      />
     </div>
   );
 }

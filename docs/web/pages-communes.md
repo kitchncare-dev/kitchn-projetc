@@ -203,3 +203,19 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 | Supprimer les lues / Tout supprimer | filtre « Toutes », au moins une lue | en file : `DELETE /v1/me/notifications?read_only=true` (ou sans paramètre si tout est lu) | lignes retirées, toast |
 
 Prévu : préférences par canal (`/compte/notifications`, routes `GET` / `PUT /v1/me/notification-preferences`, API à faire).
+
+## Composants communs
+
+### Lecteur de médias et compression des photos (2026-12-21, demande du propriétaire)
+- **But** : ouvrir une photo ou un document joint **dans le site**, en plein écran, au lieu d'un nouvel onglet sur l'adresse du stockage. Sur le modèle du lecteur de Twitter.
+- **Statut** : fait (`apps/web/components/media/`, `apps/web/lib/media.ts`, `apps/web/lib/photo-compression.ts`).
+- **Où** : pièces jointes d'une demande (R03, T13), photos d'intervention (rapport R03/T13 et saisie T13, avec le bouton rond « Retirer » sur la vignette), photos des messages (F22), photo pour trouver le lieu (R21, T13), documents d'équipement (R12), justificatifs (A21).
+- **Affichage** : photos et vidéos en grille de vignettes carrées (3 colonnes sur mobile, 4 sur ordinateur), documents en lignes ; une image qui ne se charge pas (fichier expiré ou retiré) devient une vignette grise barrée.
+- **Lecteur** : fond sombre opaque (thème sombre quel que soit le thème choisi), nom du fichier et « n sur N » en haut, bouton Fermer.
+  - Mobile : glisser à gauche ou à droite pour changer de média, vers le bas pour fermer ; pincer ou toucher deux fois pour zoomer, puis glisser pour se déplacer (l'image ne sort jamais du cadre).
+  - Ordinateur : flèches du clavier, Échap, `+` et `-`, molette et pincement du pavé tactile (la page elle-même ne zoome pas), boutons Zoomer / Dézoomer, flèches Précédent / Suivant.
+  - PDF : affiché dans un cadre sur ordinateur ; sur téléphone (pas de PDF dans un cadre), bouton « Ouvrir le fichier » vers le lecteur du téléphone. Format non affichable (HEIC hors Safari…) : message et bouton « Ouvrir le fichier ».
+  - Les médias voisins sont chargés d'avance.
+- **Service des fichiers** : les routes `/bff/…` des fichiers ne redirigent plus vers le lien temporaire du stockage : elles lisent le fichier et le renvoient (`relayStoredFile`, `lib/bff/server.ts`), avec `cache-control: private, max-age=300`. L'adresse du stockage n'apparaît jamais et un aller-retour dans le lecteur ne retélécharge pas le fichier. C'est la seule exception à la règle « réponses du BFF jamais mises en cache » (ADR 0013) : un fichier envoyé ne change pas, et le cache reste privé (navigateur seulement).
+- **Compression avant l'envoi** (décision du propriétaire) : WebP qualité 0,9, plus grand côté ramené à 3000 px, dans le navigateur, avant l'aperçu et la file d'envoi. Jamais d'agrandissement ; image déjà petite (moins de 3000 px et moins de 1 Mo) envoyée telle quelle ; orientation de l'appareil photo appliquée ; métadonnées (position GPS comprise) non recopiées. Si le navigateur ne produit pas de WebP (certains Safari), JPEG qualité 0,9. Si la photo ne peut pas être décodée (HEIC hors Safari) ou si le résultat n'est pas plus léger, l'original part. Les PDF ne sont pas touchés. Appliquée à tous les champs d'envoi de photo **sauf les justificatifs du technicien**, gardés tels quels.
+- **Limite connue** : les vignettes chargent le fichier entier (pas de version réduite côté API) ; une miniature générée à l'envoi demanderait un changement de schéma.

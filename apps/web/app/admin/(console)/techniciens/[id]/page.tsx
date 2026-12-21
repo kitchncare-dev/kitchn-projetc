@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { AdminBackLink } from "@/components/admin/back-link";
+import { MediaLink } from "@/components/media/media-gallery";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/lib/admin/technicians";
 import { fetchTechnician, fetchTechnicianCoverage } from "@/lib/admin/technicians-server";
 import { safeId } from "@/lib/customer/equipment-server";
+import { mediaKind } from "@/lib/media";
 import { WEEKDAYS } from "@/lib/technician/coverage";
 
 import { DecisionPanel } from "./decision-panel";
@@ -111,14 +113,16 @@ async function DossierView({ params }: { params: Promise<{ id: string }> }) {
                       : ""}
                   </span>
                   {document.rejection_reason ? <span className="text-sm">Motif : {document.rejection_reason}</span> : null}
-                  <a
-                    href={`/bff/admin/justificatifs/${document.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center self-start text-sm font-medium underline underline-offset-4"
+                  <MediaLink
+                    item={{
+                      src: `/bff/admin/justificatifs/${encodeURIComponent(document.id)}`,
+                      kind: mediaKind(document.mime_type),
+                      name: document.original_name,
+                    }}
+                    className="inline-flex min-h-11 items-center self-start text-sm font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     {document.original_name} ({size(document.size_bytes)})
-                  </a>
+                  </MediaLink>
                 </div>
                 {canVerify ? (
                   <DocumentActions documentId={document.id} label={document.document_type_label} actions={document.allowed_actions} />

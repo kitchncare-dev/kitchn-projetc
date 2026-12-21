@@ -5,9 +5,11 @@ import { FileText } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
+import { MediaLink } from "@/components/media/media-gallery";
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card-list";
 import { cn } from "@/lib/utils";
+import { compressPhoto } from "@/lib/photo-compression";
 import { TextField } from "@/components/ui/field";
 import { addEquipmentDocument, removeEquipmentDocument } from "@/lib/customer/equipment-detail-actions";
 import {
@@ -16,6 +18,7 @@ import {
   type EquipmentDocument,
 } from "@/lib/customer/equipment-detail";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
+import { mediaKind } from "@/lib/media";
 
 // Photos et documents (R12, F08) : liste, téléchargement, ajout (un fichier par envoi), retrait.
 
@@ -65,10 +68,12 @@ export function DocumentsSection({
         <ul className={cn(cardClass, "divide-y divide-border py-1 sm:py-1")}>
           {documents.map((document) => (
             <li key={document.id} className="flex items-center justify-between gap-3 py-2">
-              <a
-                href={`/bff/equipements/${encodeURIComponent(equipmentId)}/documents/${encodeURIComponent(document.id)}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <MediaLink
+                item={{
+                  src: `/bff/equipements/${encodeURIComponent(equipmentId)}/documents/${encodeURIComponent(document.id)}`,
+                  kind: mediaKind(document.mime_type),
+                  name: document.title ?? document.original_name,
+                }}
                 className="flex min-h-11 min-w-0 items-center gap-3 rounded-md hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <FileText aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
@@ -78,7 +83,7 @@ export function DocumentsSection({
                     {DOCUMENT_KIND_LABEL[document.kind]} · {dateFormat.format(new Date(document.created_at))}
                   </span>
                 </span>
-              </a>
+              </MediaLink>
               {canRemove ? (
                 <Button
                   variant="ghost"
@@ -126,7 +131,9 @@ export function DocumentsSection({
               aria-hidden="true"
               onChange={(event) => {
                 key.current = null;
-                setFile(event.target.files?.[0] ?? null);
+                const chosen = event.target.files?.[0] ?? null;
+                setFile(chosen);
+                if (chosen) void compressPhoto(chosen).then((ready) => setFile((current) => (current === chosen ? ready : current)));
               }}
             />
             <div className="flex min-w-0 items-center gap-3">

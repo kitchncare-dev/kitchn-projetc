@@ -2,14 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { Camera, ImageIcon, LoaderCircle, Plus, X } from "lucide-react";
+import { Camera, LoaderCircle, Plus, X } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
+import { MediaThumbnail } from "@/components/media/media-gallery";
+import { MediaViewer } from "@/components/media/media-viewer";
 import { Button } from "@/components/ui/button";
 import { choiceCardClass } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { PHOTO_KIND_LABEL, type Intervention, type PhotoKind, type ReportInput } from "@/lib/intervention";
+import { mediaKind, type MediaItem } from "@/lib/media";
 import {
   addInterventionPhoto,
   closeWithReport,
@@ -22,6 +25,7 @@ import type { Assignment, ScheduledStart } from "@/lib/technician/offers";
 import { toast } from "@/components/ui/toaster";
 import { usePositionTracking } from "./position-tracking";
 import { START_CODE_HINT, START_CODE_PATTERN, StartCodeField, cleanStartCode } from "./start-code-field";
+import { compressPhoto } from "@/lib/photo-compression";
 
 // T13, intervention (F16) : démarrage, photos avant / après, compte rendu, fin ; ou clôture avec le seul rapport.
 // Tout se confirme en ligne (ADR 0013) : la fin prévient le client et déclenche le paiement. L'API décide.
@@ -388,8 +392,13 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
   const inputs = { BEFORE: useRef<HTMLInputElement>(null), AFTER: useRef<HTMLInputElement>(null) };
   const canAdd = intervention.allowed_actions.includes("add_photo");
   const canRemove = intervention.allowed_actions.includes("remove_photo");
-  const href = (photoId: string) =>
-    `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/photos/${encodeURIComponent(photoId)}`;
+  const [viewing, setViewing] = useState<{ kind: PhotoKind; index: number } | null>(null);
+  const mediaOf = (photo: Intervention["photos"][number]): MediaItem => ({
+    src: `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/photos/${encodeURIComponent(photo.id)}`,
+    kind: mediaKind(photo.mime_type),
+    name: photo.original_name,
+  });
+  const viewed = viewing ? intervention.photos.filter((photo) => photo.kind === viewing.kind).map(mediaOf) : [];
 
   function add(kind: PhotoKind, file: File) {
     const data = new FormData();
@@ -404,6 +413,12 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
 
   return (
     <div className="flex flex-col gap-6">
+      <MediaViewer
+        items={viewed}
+        index={viewing ? Math.min(viewing.index, viewed.length - 1) : null}
+        onIndexChange={(index) => setViewing((current) => (current ? { ...current, index } : current))}
+        onClose={() => setViewing(null)}
+      />
       {(["BEFORE", "AFTER"] as const).map((kind) => {
         const photos = intervention.photos.filter((photo) => photo.kind === kind);
         const title = `Photos ${PHOTO_KIND_LABEL[kind].toLowerCase()}`;
@@ -415,40 +430,32 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
                 {kind === "BEFORE" ? "L'état trouvé en arrivant." : "Le travail terminé."}
               </p>
             ) : (
-              <ul className="flex flex-col divide-y divide-border border-y border-border">
-                {photos.map((photo) => (
-                  <li
-                    key={photo.id}
-                    className="flex items-center justify-between gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-2"
-                  >
-                    <a
-                      href={href(photo.id)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      <ImageIcon aria-hidden="true" className="size-4 shrink-0" />
-                      <span className="truncate">{photo.original_name}</span>
-                    </a>
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {photos.map((photo, index) => (
+                  <li key={photo.id} className="relative motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95">
+                    <MediaThumbnail item={mediaOf(photo)} onOpen={() => setViewing({ kind, index })} />
                     {canRemove ? (
-                      <Button
-                        variant="ghost"
-                        size="touch"
-                        className="shrink-0 text-destructive"
-                        isDisabled={busy}
-                        onPress={() =>
-                          run(() => removeInterventionPhoto(assignmentId, photo.id), "Photo retirée")
-                        }
+                      <button
+                        type="button"
+                        aria-label={`Retirer ${photo.original_name}`}
+                        disabled={busy}
+                        onClick={() => run(() => removeInterventionPhoto(assignmentId, photo.id), "Photo retirée")}
+                        className="absolute top-1 right-1 flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
                       >
-                        Retirer
-                      </Button>
+                        <span className="flex size-8 items-center justify-center rounded-full bg-background/90 text-destructive shadow-md">
+                          <X aria-hidden="true" className="size-4" />
+                        </span>
+                      </button>
                     ) : null}
                   </li>
                 ))}
                 {pending && uploading?.kind === kind ? (
-                  <li role="status" className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
-                    <LoaderCircle aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
-                    <span className="truncate">Envoi de {uploading.name}…</span>
+                  <li
+                    role="status"
+                    aria-label={`Envoi de ${uploading.name}`}
+                    className="flex aspect-square items-center justify-center rounded-xl bg-muted text-muted-foreground"
+                  >
+                    <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />
                   </li>
                 ) : null}
               </ul>
@@ -465,7 +472,7 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
                   aria-hidden="true"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) add(kind, file);
+                    if (file) void compressPhoto(file).then((ready) => add(kind, ready));
                   }}
                 />
                 <Button

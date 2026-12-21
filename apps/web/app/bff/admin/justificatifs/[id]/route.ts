@@ -1,5 +1,5 @@
 import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
-import { NO_STORE, bffError, sessionLost } from "@/lib/bff/server";
+import { bffError, sessionLost, relayStoredFile } from "@/lib/bff/server";
 import { safeId } from "@/lib/customer/equipment-server";
 import { getFreshAccessToken } from "@/lib/session/cookies";
 
@@ -16,8 +16,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/bff/admi
     if (response.status === 401) return sessionLost();
     if (!response.ok) return bffError(404, "Document introuvable", "not_found");
     const { url } = (await response.json()) as { url: string };
-    if (!/^https:\/\//.test(url)) return bffError(404, "Document introuvable", "not_found");
-    return new Response(null, { status: 302, headers: { ...NO_STORE, location: url } });
+    return relayStoredFile(url, "Document introuvable");
   } catch (cause) {
     if (cause instanceof ApiUnavailableError) return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");
     throw cause;

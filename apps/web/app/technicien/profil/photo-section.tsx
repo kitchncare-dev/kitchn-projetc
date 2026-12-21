@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { removeTechnicianPhoto, setTechnicianPhoto } from "@/lib/technician/photo-actions";
+import { compressPhoto } from "@/lib/photo-compression";
 
 // Photo de profil du technicien : facultative ; les restaurateurs servis la voient sur leur demande (sinon vos
 // initiales). En ligne seulement.
@@ -44,7 +45,7 @@ export function PhotoSection({ firstName, lastName, hasPhoto }: { firstName: str
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file) upload(file);
+          if (file) void compressPhoto(file).then(upload);
         }}
       />
       <div className="flex flex-col gap-2 sm:flex-row">

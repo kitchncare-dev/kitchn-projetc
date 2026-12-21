@@ -1,12 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import { useRef, useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
+import { MediaPhoto } from "@/components/media/media-gallery";
 import { Button } from "@/components/ui/button";
 import { removeEstablishmentAccessPhoto, setEstablishmentAccessPhoto } from "@/lib/customer/establishment-actions";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
+import { compressPhoto } from "@/lib/photo-compression";
 
 // Photo d'accès (R21) : facultative, pour aider le technicien à trouver le lieu (entrée, accueil, porte de service).
 // En ligne seulement ; la photo figée dans une demande déjà envoyée reste visible du technicien.
@@ -37,22 +38,11 @@ export function AccessPhotoSection({
   return (
     <div className="flex flex-col gap-4">
       {hasPhoto ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block self-start overflow-hidden rounded-xl border border-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {/* Lien temporaire signé derrière la route BFF : pas d'optimisation d'image */}
-          <Image
-            src={href}
-            alt="Photo pour trouver le lieu"
-            width={384}
-            height={256}
-            unoptimized
-            className="max-h-64 w-full max-w-sm bg-muted object-cover"
-          />
-        </a>
+        <MediaPhoto
+          key={href}
+          item={{ src: href, kind: "image", name: "Photo pour trouver le lieu" }}
+          caption="Photo pour trouver le lieu · Agrandir"
+        />
       ) : (
         <p className="max-w-prose text-muted-foreground">
           {canUpdate
@@ -73,7 +63,7 @@ export function AccessPhotoSection({
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) upload(file);
+              if (file) void compressPhoto(file).then(upload);
             }}
           />
           <div className="flex flex-col gap-2 sm:flex-row">
