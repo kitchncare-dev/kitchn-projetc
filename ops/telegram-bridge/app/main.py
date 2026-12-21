@@ -477,38 +477,56 @@ def start_all(chat_id: int) -> None:
     run_later(task)
 
 
+def status_line(label: str, check) -> str:
+    """Une ligne de /etat ; une partie illisible (délai, erreur réseau) n'empêche pas les autres."""
+    try:
+        return check()
+    except Exception as error:  # on rapporte, on ne plante pas
+        log.exception("/etat : %s illisible", label)
+        return f"❔ {label} : illisible ({type(error).__name__}), réessaie /etat"
+
+
+def public_status(name: str) -> str:
+    response = gcp("GET", run_service_url(name))
+    if response.status_code != 200:
+        return f"❔ {name} : {google_error(response)}"
+    open_ = response.json().get("ingress", INGRESS_OPEN) == INGRESS_OPEN
+    return f"{'🟢' if open_ else '🔴'} {name} : {'accessible' if open_ else 'fermé'}"
+
+
+def worker_status() -> str:
+    response = gcp("GET", run_service_url(worker_service()))
+    if response.status_code != 200:
+        return f"❔ {worker_service()} : {google_error(response)}"
+    count = ((response.json().get("template") or {}).get("scaling") or {}).get("minInstanceCount", 0)
+    return f"{'🟢' if count else '🔴'} {worker_service()} : {count} instance(s) minimum"
+
+
+def database_status() -> str:
+    response = gcp("GET", sql_instance_url())
+    if response.status_code != 200:
+        return f"❔ base : {google_error(response)}"
+    instance = response.json()
+    policy = (instance.get("settings") or {}).get("activationPolicy", "?")
+    running = policy == "ALWAYS" and instance.get("state") == "RUNNABLE"
+    return f"{'🟢' if running else '🔴'} base : {instance.get('state', '?')} (activation {policy})"
+
+
+def redis_status() -> str:
+    state, _ = redis_state()
+    icon = "🟢" if state == "READY" else ("❔" if state.startswith("ERREUR") else "🔴")
+    return f"{icon} Redis : {'supprimé' if state == 'ABSENT' else state}"
+
+
 def status(chat_id: int) -> None:
     if not power_configured():
         send(chat_id, NOT_CONFIGURED)
         return
-    lines = []
-    for name in public_services():
-        response = gcp("GET", run_service_url(name))
-        if response.status_code != 200:
-            lines.append(f"❔ {name} : {google_error(response)}")
-            continue
-        open_ = response.json().get("ingress", INGRESS_OPEN) == INGRESS_OPEN
-        lines.append(f"{'🟢' if open_ else '🔴'} {name} : {'accessible' if open_ else 'fermé'}")
-    response = gcp("GET", run_service_url(worker_service()))
-    if response.status_code == 200:
-        count = ((response.json().get("template") or {}).get("scaling") or {}).get("minInstanceCount", 0)
-        lines.append(f"{'🟢' if count else '🔴'} {worker_service()} : {count} instance(s) minimum")
-    else:
-        lines.append(f"❔ {worker_service()} : {google_error(response)}")
-    response = gcp("GET", sql_instance_url())
-    if response.status_code == 200:
-        instance = response.json()
-        policy = (instance.get("settings") or {}).get("activationPolicy", "?")
-        running = policy == "ALWAYS" and instance.get("state") == "RUNNABLE"
-        lines.append(
-            f"{'🟢' if running else '🔴'} base : {instance.get('state', '?')} (activation {policy})"
-        )
-    else:
-        lines.append(f"❔ base : {google_error(response)}")
+    lines = [status_line(name, lambda n=name: public_status(n)) for name in public_services()]
+    lines.append(status_line(worker_service(), worker_status))
+    lines.append(status_line("base", database_status))
     if redis_managed():
-        state, _ = redis_state()
-        icon = "🟢" if state == "READY" else ("❔" if state.startswith("ERREUR") else "🔴")
-        lines.append(f"{icon} Redis : {'supprimé' if state == 'ABSENT' else state}")
+        lines.append(status_line("Redis", redis_status))
     send(chat_id, "État de l'environnement dev :\n" + "\n".join(lines))
 
 

@@ -53,6 +53,7 @@ module "telegram_bridge" {
   redis_instance_name  = module.app.redis_instance_name
   redis_create_spec    = module.app.redis_create_spec
   redis_auth_secret_id = module.app.redis_auth_secret_id
+  artifact_repo_id     = module.app.artifact_repo_id
   # Agent SRE (lot 5) : diagnostics envoyés sur Telegram, approbations transmises à l'agent
   sre_agent_url             = local.sre_agent_service_account == "" ? "" : data.google_cloud_run_v2_service.sre_agent[0].uri
   sre_agent_audience        = local.sre_agent_service_account == "" ? "" : "sre-agent-approvals-dev"
@@ -77,6 +78,7 @@ module "sre_remediation" {
   remediation_service_account = local.sre_agent_service_account == "" ? "" : "sre-remediation-sa@kitchn-aiops-dev-515310.iam.gserviceaccount.com"
   services                    = ["my-api", "my-web-app"]
   runtime_service_accounts    = [module.app.runtime_sa_email, module.app.web_runtime_sa_email]
+  artifact_repo_id            = module.app.artifact_repo_id
 }
 
 # Observabilité (ADR 0016) : tests de disponibilité, tableau de bord, alertes vers Telegram et e-mail.
