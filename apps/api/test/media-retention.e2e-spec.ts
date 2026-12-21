@@ -270,6 +270,30 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(storage.read(legacyKey)).toBeDefined();
     });
 
+    it('garde un média envoyé après la clôture, et un fichier aussi conservé ailleurs', async () => {
+      // Annulée il y a 8 jours, mais le média n'a que 2 jours : il garde ses 7 jours
+      const late = await requestWithPhoto(true);
+      await age(late.id, late.fileId, 8);
+      await owner.query(
+        "UPDATE app.files SET created_at = now() - interval '2 days' WHERE id = $1",
+        [late.fileId],
+      );
+      // Échu, mais aussi document d'équipement : jamais effacé
+      const shared = await requestWithPhoto(true);
+      await age(shared.id, shared.fileId, 8);
+      await owner.query(
+        `INSERT INTO app.equipment_documents (organization_id, equipment_id, file_id, kind, created_by)
+         SELECT f.organization_id, r.equipment_id, f.id, 'PHOTO', f.uploaded_by
+           FROM app.files f, app.service_requests r WHERE f.id = $1 AND r.id = $2`,
+        [shared.fileId, shared.id],
+      );
+      await retention.run();
+      for (const kept of [late, shared]) {
+        expect(await purgedAt(kept.fileId)).toBeNull();
+        expect(storage.read(kept.storageKey)).toBeDefined();
+      }
+    });
+
     it('les fonctions de rétention sont réservées : app_runtime ne lit pas la règle interne', async () => {
       const { rows } = await owner.query<{ allowed: boolean }>(
         `SELECT has_function_privilege('app_runtime', 'app.media_retention_candidates()', 'EXECUTE') AS allowed`,

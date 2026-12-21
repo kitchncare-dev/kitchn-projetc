@@ -7,7 +7,8 @@ function fakeStorage() {
   const getSignedUrl = vi
     .fn()
     .mockResolvedValue(['https://storage.example/signé']);
-  const file = vi.fn().mockReturnValue({ save, getSignedUrl });
+  const remove = vi.fn().mockResolvedValue([{}]);
+  const file = vi.fn().mockReturnValue({ save, getSignedUrl, delete: remove });
   const bucket = vi.fn().mockReturnValue({ file });
   return {
     storage: { bucket } as unknown as Storage,
@@ -15,10 +16,18 @@ function fakeStorage() {
     file,
     save,
     getSignedUrl,
+    remove,
   };
 }
 
 describe('GcsFileStorage', () => {
+  it('efface un objet (rétention, ADR 0025) ; un objet déjà absent n’est pas une erreur', async () => {
+    const fake = fakeStorage();
+    await new GcsFileStorage('b', fake.storage).delete('ephemeral/org/o/k');
+    expect(fake.file).toHaveBeenCalledWith('ephemeral/org/o/k');
+    expect(fake.remove).toHaveBeenCalledWith({ ignoreNotFound: true });
+  });
+
   it('crée l’objet sans jamais en remplacer un existant', async () => {
     const fake = fakeStorage();
     await new GcsFileStorage('kitchn-dev-515310-files', fake.storage).save(

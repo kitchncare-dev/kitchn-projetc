@@ -36,7 +36,9 @@ Contraintes existantes :
 3. **Droit d'effacement limité aux médias d'intervention.**
    - Les nouveaux médias d'intervention sont déposés sous le préfixe `ephemeral/org/{organisation}/{uuid}`. Les autres fichiers gardent `org/{organisation}/{uuid}`.
    - `sa-app-runtime` reçoit un rôle personnalisé qui contient **uniquement** `storage.objects.delete`, sous une condition IAM `resource.name.startsWith(".../objects/ephemeral/")`. Ni un justificatif ni un document d'équipement ne peuvent être effacés, même par erreur de code.
-   - Les médias d'intervention déposés **avant** ce changement (préfixe `org/`) ne peuvent pas être effacés par l'API. Ils sont marqués expirés à l'échéance et ne sont plus servis, mais l'objet reste dans le bucket. Un humain peut les effacer une fois, à la main.
+   - Les médias d'intervention déposés **avant** ce changement (préfixe `org/`) ne peuvent pas être effacés par l'API. Ils sont marqués expirés à l'échéance et ne sont plus servis, mais l'objet reste dans le bucket.
+   - Un humain peut effacer ces objets une fois, à la main, **à partir de la liste donnée par la base** : `SELECT storage_key FROM app.files WHERE purged_at IS NOT NULL AND storage_key NOT LIKE 'ephemeral/%'`.
+   - **Jamais par préfixe** : `org/` contient aussi les justificatifs, les documents d'équipement et les photos d'accès et de profil.
 
 4. **Sélection et marquage en base par deux fonctions `SECURITY DEFINER`**, sur le modèle de `app.purge_deleted_notifications()`, et non par un nouveau contexte système. Le traitement est étroit et ne contient aucune règle métier à faire évoluer côté TypeScript. Un contexte système donnerait au worker la lecture de toutes les demandes.
    - `app.media_retention_due(p_limit)` renvoie les fichiers arrivés à échéance : identifiant et clé de stockage, par lots.
@@ -56,7 +58,8 @@ Contraintes existantes :
 
 ## Conséquences
 
-- **Première exécution.** Elle efface, en une fois, les médias d'intervention de toutes les demandes clôturées ou annulées depuis plus de 7 jours. Le propriétaire en est prévenu avant la fusion.
+- **Première exécution.** Tous les fichiers existants ont une clé `org/` : la première nuit, **aucun objet n'est effacé**. Les médias d'intervention des demandes clôturées ou annulées depuis plus de 7 jours sont en revanche marqués expirés et ne sont plus servis. Leur place dans le bucket n'est libérée qu'en les effaçant à la main (point 3). Le propriétaire en est prévenu avant la fusion.
+- **Délai avant le premier effacement réel.** Il faut au moins 7 jours après le déploiement avant qu'un fichier `ephemeral/` arrive à échéance. Le Terraform doit être appliqué avant ; sinon les effacements échouent, sont journalisés et repris chaque nuit.
 - **Coût du filet de sécurité.** Le bucket garde un objet effacé 30 jours en suppression réversible (`soft_delete_policy`). Ce délai est facturé et protège aussi tous les autres fichiers. Il est donc conservé ; le propriétaire peut le réduire (7 jours au minimum).
 - **Application du Terraform.** Le Terraform (rôle personnalisé et liaison conditionnelle) est appliqué par un humain. Tant que ce n'est pas fait, l'effacement d'un objet `ephemeral/` échoue : les fiches ne sont pas marquées et les médias restent visibles. Rien n'est perdu.
 - **Vidéos.** Les vidéos à venir suivent la même règle, avec le même préfixe, ainsi que leurs miniatures et leurs versions converties.

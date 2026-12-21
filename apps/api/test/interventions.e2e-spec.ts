@@ -11,6 +11,7 @@ import { PrismaService } from '../src/core/database/prisma.service.js';
 import { AssignmentsService } from '../src/modules/dispatch/assignments.service.js';
 import { Geocoder } from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
+import { MediaRetentionService } from '../src/modules/files/media-retention.service.js';
 import { InterventionsService } from '../src/modules/interventions/interventions.service.js';
 import { QuotesService } from '../src/modules/quotes/quotes.service.js';
 import { enrollMfa } from './mfa-helper.js';
@@ -1377,6 +1378,54 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           "SELECT has_table_privilege('app_runtime', 'app.assignment_positions', 'DELETE') AS allowed",
         );
         expect(rows[0].allowed).toBe(false);
+      } finally {
+        await owner.end();
+      }
+    });
+
+    it('photos du compte rendu effacées 7 jours après la clôture (ADR 0025)', async () => {
+      const url = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      const owner = new pg.Client({ connectionString: url.toString() });
+      await owner.connect();
+      try {
+        const photos = (
+          (
+            await http()
+              .get(`/v1/service-requests/${immediate.requestId}/intervention`)
+              .set(client.auth)
+              .expect(200)
+          ).body as Intervention
+        ).photos;
+        expect(photos.length).toBeGreaterThan(0);
+        // Demande terminée (COMPLETED) depuis 8 jours, photos déposées avant
+        await owner.query(
+          "UPDATE app.service_request_status_history SET occurred_at = occurred_at - interval '8 days' WHERE service_request_id = $1",
+          [immediate.requestId],
+        );
+        await owner.query(
+          `UPDATE app.files SET created_at = created_at - interval '8 days'
+            WHERE id IN (SELECT file_id FROM app.intervention_photos WHERE intervention_id IN
+              (SELECT id FROM app.interventions WHERE service_request_id = $1))`,
+          [immediate.requestId],
+        );
+        await app.get(MediaRetentionService).run();
+        const after = (
+          (
+            await http()
+              .get(`/v1/service-requests/${immediate.requestId}/intervention`)
+              .set(client.auth)
+              .expect(200)
+          ).body as { photos: { id: string; expired: boolean }[] }
+        ).photos;
+        expect(after.every((photo) => photo.expired)).toBe(true);
+        const gone = await http()
+          .get(
+            `/v1/assignments/${immediate.assignmentId}/intervention/photos/${after[0]?.id}/download`,
+          )
+          .set(tech.auth)
+          .expect(410);
+        expect(code(gone)).toBe('media_expired');
       } finally {
         await owner.end();
       }

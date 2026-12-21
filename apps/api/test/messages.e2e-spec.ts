@@ -9,6 +9,7 @@ import { configureApp } from '../src/app.setup.js';
 import { requestContext } from '../src/core/database/request-context.js';
 import { PrismaService } from '../src/core/database/prisma.service.js';
 import { AssignmentsService } from '../src/modules/dispatch/assignments.service.js';
+import { MediaRetentionService } from '../src/modules/files/media-retention.service.js';
 import { Geocoder } from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
 import { enrollMfa } from './mfa-helper.js';
@@ -378,7 +379,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       author_first_name: string;
       mine: boolean;
       body: string | null;
-      photo: { original_name: string; mime_type: string } | null;
+      photo: { original_name: string; mime_type: string; expired: boolean } | null;
     };
     type Conversation = {
       open: boolean;
@@ -802,6 +803,56 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       await http()
         .get(`${technicianPath(ids.assignmentId)}/${photoId}/photo`)
         .set(tech.auth)
+        .expect(200);
+    });
+
+    it('photos effacées 7 jours après la clôture ; une photo envoyée après garde ses 7 jours (ADR 0025)', async () => {
+      // Photo envoyée après la clôture, aujourd'hui
+      const late = (
+        await http()
+          .post(customerPath(ids.requestId))
+          .set(client.auth)
+          .attach('file', PNG, { filename: 'apres-cloture.png' })
+          .expect(201)
+      ).body as Message;
+      const url = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      const owner = new pg.Client({ connectionString: url.toString() });
+      await owner.connect();
+      try {
+        // Clôture il y a 8 jours ; seules les photos envoyées avant la clôture vieillissent avec elle
+        await owner.query(
+          "UPDATE app.service_request_status_history SET occurred_at = occurred_at - interval '8 days' WHERE service_request_id = $1",
+          [ids.requestId],
+        );
+        await owner.query(
+          `UPDATE app.files SET created_at = created_at - interval '8 days'
+            WHERE id IN (SELECT file_id FROM app.service_request_messages
+                          WHERE service_request_id = $1 AND file_id IS NOT NULL AND id <> $2)`,
+          [ids.requestId, late.id],
+        );
+      } finally {
+        await owner.end();
+      }
+      await app.get(MediaRetentionService).run();
+
+      const view = await conversation(customerPath(ids.requestId), client);
+      const photos = view.items.filter((message) => message.photo);
+      expect(photos.length).toBeGreaterThanOrEqual(3);
+      for (const message of photos)
+        expect(message.photo?.expired).toBe(message.id !== late.id);
+      const old = photos.find((message) => message.id !== late.id)!;
+      expect(
+        code(
+          await http()
+            .get(`${technicianPath(ids.assignmentId)}/${old.id}/photo`)
+            .set(tech.auth)
+            .expect(410),
+        ),
+      ).toBe('media_expired');
+      await http()
+        .get(`${customerPath(ids.requestId)}/${late.id}/photo`)
+        .set(client.auth)
         .expect(200);
     });
   },
