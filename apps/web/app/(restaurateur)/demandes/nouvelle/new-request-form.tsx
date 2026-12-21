@@ -17,6 +17,7 @@ import { Camera, CloudUpload, ImageIcon, LoaderCircle, Send, Undo2, X } from "lu
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
+import { SearchField } from "@/components/ui/search-field";
 import { toast } from "@/components/ui/toaster";
 import { DRAFT_KIND, type DraftVariables } from "@/lib/customer/draft-outbox";
 import {
@@ -618,9 +619,8 @@ function RequestForm({
 
       <Section title="Équipement en panne">
         {here.length > EQUIPMENT_SEARCH_FROM ? (
-          <TextField
+          <SearchField
             label="Rechercher un équipement"
-            type="search"
             placeholder="Nom ou marque"
             value={equipmentQuery}
             onChange={setEquipmentQuery}

@@ -119,10 +119,15 @@
   --border: #3a362f;
   --input: #7d756a;
   --ring: #f2efea;
+  /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
+   * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
+   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
+   * palettes. */
   --chart-1: #d9784c;
-  --chart-2: #f2efea;
-  --chart-3: #aaa297;
-  --chart-4: #7d756a;
+  --chart-2: #338ced;
+  --chart-3: #26a092;
+  --chart-4: #9887ef;
   --chart-5: #3a362f;
   --sidebar: #24211d;
   --sidebar-foreground: #f2efea;
@@ -161,10 +166,15 @@
   --brand: #f2efea;
   --accent: #2e2a25;
   --ring: #f2efea;
-  --chart-1: #f2efea;
-  --chart-2: #b3ab9f;
-  --chart-3: #7d756a;
-  --chart-4: #4d473f;
+  /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
+   * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
+   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
+   * palettes. */
+  --chart-1: #d9784c;
+  --chart-2: #338ced;
+  --chart-3: #26a092;
+  --chart-4: #9887ef;
   --sidebar-primary: #f2efea;
   --sidebar-primary-foreground: #1c1a17;
   --sidebar-accent: #2e2a25;
@@ -225,10 +235,15 @@
   --border: #2e353c;
   --input: #76828c;
   --ring: #eef1f3;
-  --chart-1: #8db4cf;
-  --chart-2: #eef1f3;
-  --chart-3: #9aa5af;
-  --chart-4: #76828c;
+  /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
+   * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
+   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
+   * palettes. */
+  --chart-1: #d9784c;
+  --chart-2: #338ced;
+  --chart-3: #26a092;
+  --chart-4: #9887ef;
   --chart-5: #2e353c;
   --sidebar: #1c2126;
   --sidebar-foreground: #eef1f3;
