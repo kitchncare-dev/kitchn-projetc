@@ -1,0 +1,83 @@
+# Runbook rollback_cloud_run (ADR 0021) : 100 % du trafic vers une révision existante, sans redéploiement.
+# Lancé par sre-agent après approbation du propriétaire (L2). Tout est revérifié ici, sans faire confiance à
+# l'appelant : cible dans la liste (TARGETS), révision du même service, interrupteur général désactivé.
+# Une révision inexistante est refusée par Cloud Run lui-même (le PATCH échoue, le workflow aussi).
+# Identité : sre-orchestrator-sa ; la modification est faite avec un jeton court de sre-remediation-sa,
+# dont les droits se limitent aux services de la liste (infra/modules/sre-remediation).
+main:
+  params: [input]
+  steps:
+    - check:
+        assign:
+          - target: ${input.target}
+          - revision: ${input.parameters.revision}
+          - targets: ${text.split(sys.get_env("TARGETS"), ",")}
+    - check_target:
+        switch:
+          - condition: ${not(target in targets)}
+            raise: "cible_refusee"
+          - condition: ${not(text.match_regex(revision, "^" + target + "-[a-z0-9-]{1,50}$"))}
+            raise: "revision_refusee"
+    - kill_switch:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/kill_switch"}
+          auth:
+            type: OAuth2
+        result: switch_doc
+    - check_kill_switch:
+        # Seule la valeur booléenne false autorise ; absent ou autre : refus (comme l'agent)
+        switch:
+          - condition: ${map.get(switch_doc.body, ["fields", "enabled", "booleanValue"]) != false}
+            raise: "interrupteur_active"
+    - impersonate:
+        call: http.post
+        args:
+          url: ${"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + sys.get_env("REMEDIATION_SA") + ":generateAccessToken"}
+          auth:
+            type: OAuth2
+          body:
+            scope: ["https://www.googleapis.com/auth/cloud-platform"]
+            lifetime: "300s"
+        result: token
+    - prepare:
+        assign:
+          - headers:
+              Authorization: ${"Bearer " + token.body.accessToken}
+          - service_url: ${"https://run.googleapis.com/v2/projects/" + sys.get_env("APP_PROJECT") + "/locations/" + sys.get_env("APP_REGION") + "/services/" + target}
+    - shift_traffic:
+        call: http.request
+        args:
+          method: PATCH
+          url: ${service_url + "?updateMask=traffic"}
+          headers: ${headers}
+          body:
+            traffic:
+              - type: TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION
+                revision: ${revision}
+                percent: 100
+    - init_wait:
+        assign:
+          - attempts: 0
+    - wait:
+        call: sys.sleep
+        args:
+          seconds: 5
+    - read_service:
+        call: http.get
+        args:
+          url: ${service_url}
+          headers: ${headers}
+        result: service
+    - reconciled:
+        switch:
+          - condition: ${map.get(service.body, "reconciling") == true and attempts < 14}
+            assign:
+              - attempts: ${attempts + 1}
+            next: wait
+    - done:
+        return:
+          status: ${if(map.get(service.body, "reconciling") == true, "en_cours", "ok")}
+          target: ${target}
+          revision: ${revision}
+          traffic: ${map.get(service.body, "trafficStatuses")}

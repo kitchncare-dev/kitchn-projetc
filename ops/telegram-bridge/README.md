@@ -20,6 +20,10 @@ Toi (Telegram) ──► bot ──► telegram-bridge (Cloud Run) ──► iss
 | `/start_all` | Rallume l'environnement dev (la base met 2 à 5 minutes). |
 | `/etat` | Indique ce qui est allumé ou éteint. |
 | `/aide` | Rappel des commandes. |
+| *(automatique)* | **Diagnostics de l'agent SRE** (route `/sre/notify`) : diagnostic, action proposée, décision. Pour une action L2 (dev), boutons « ✅ Approuver » / « 🚫 Refuser » : le clic est transmis à l'agent, qui revérifie tout, exécute le workflow et répond par le résultat. |
+| `/sre_on` | Après confirmation, désactive l'interrupteur de l'agent SRE : les actions que tu approuves peuvent s'exécuter. |
+| `/sre_off` | Arrêt d'urgence de l'agent SRE : plus aucune action exécutée. |
+| `/sre_rearmer` | Réarme le disjoncteur de l'agent SRE après des échecs. |
 | *(automatique)* | Les **alertes Cloud Monitoring** du dev arrivent ici (route `/alert`, ADR 0016) : « 🚨 Alerte » avec la consigne de la règle et le lien vers l'incident, puis « ✅ Résolue ». |
 
 Tu reçois une notification au démarrage et à la fin de l'orchestrateur (PR, questions, échec, consommation), au verdict de la relecture IA, lors d'une republication (`agent-publish`) et à chaque déploiement en dev.
@@ -33,14 +37,16 @@ Pour ne rien laisser d'exposé (ni de facturé) quand tu ne travailles pas, par 
 | `my-api`, `my-web-app` | trafic **interne uniquement** : Internet reçoit une erreur, aucune instance ne démarre | accessibles |
 | `my-api-worker` | 0 instance (déjà fermé à Internet) | 1 instance |
 | Base Cloud SQL | **arrêtée** (seul le stockage est facturé) | démarrée (2 à 5 minutes) |
-| Redis (Memorystore) | reste allumé, sur le réseau privé (il ne peut pas être arrêté, seulement supprimé) | — |
+| Redis (Memorystore) | **supprimé** (il ne peut pas être arrêté) : le contenu des files est perdu, hormis ce que l'API a sauvegardé en base (ADR 0024). Acceptable en dev uniquement | recréé à l'identique (5 à 15 minutes), puis l'API et le worker sont raccordés au nouveau Redis |
 | `telegram-bridge` | reste allumé (protégé par le jeton secret et ton identifiant) : c'est lui qui rallume | — |
 
-- `/shutdown` ferme d'abord l'accès public, puis arrête le worker et la base ; `/start_all` démarre d'abord la base, puis le worker, puis rouvre l'accès. En cas d'échec partiel, le bot liste ce qui a réussi (✅) et échoué (⛔) : relance la commande.
+- `/shutdown` ferme d'abord l'accès public, puis arrête le worker, la base, et supprime Redis. `/start_all` démarre la base, recrée Redis, puis (en arrière-plan, le bot te prévient à la fin) raccorde l'API et le worker au nouveau Redis, rallume le worker et rouvre l'accès. En cas d'échec partiel, le bot liste ce qui a réussi (✅) et échoué (⛔), avec l'erreur exacte de Google (elle nomme la permission refusée) : relance la commande, chaque étape reprend où elle s'est arrêtée.
+- Redis neuf = nouvel hôte, nouveau mot de passe, nouveau certificat : le bridge ajoute une version au secret `redis-auth` (sans jamais afficher le mot de passe) et met à jour `REDIS_HOST`, `REDIS_PORT`, `REDIS_CA_CERT` de `my-api` et `my-api-worker` (nouvelle révision). Le prochain `terraform apply` relit la nouvelle instance et ne change rien d'autre qu'une version du secret au même contenu.
+- Les services ne sont modifiés que sur le champ voulu (`updateMask`) : accès public seul, ou modèle de révision pour le worker et les variables Redis.
 - Le nom avec tiret `/start-all` fonctionne aussi, mais Telegram ne le reconnaît pas comme commande (il ne sera pas cliquable) : préfère `/start_all`.
 - Pendant l'arrêt, **un déploiement est refusé** (`deploy.yml` s'arrête avec la marche à suivre) : envoie `/start_all`, attends que `/etat` soit tout vert, puis relance le workflow. La tâche planifiée du matin (alertes des justificatifs, F12) ne tourne pas tant que le worker est éteint.
 - Terraform ignore ces réglages (accès public, instances minimum du worker, activation de la base) : un `terraform apply` ne rallume ni n'éteint rien.
-- Droits du bridge (`infra/modules/telegram-bridge`) : `run.developer` sur ces 3 services seulement, droit d'agir au nom de leurs comptes de service (exigé par Cloud Run), et un rôle personnalisé limité à `cloudsql.instances.get` / `update`.
+- Droits du bridge (`infra/modules/telegram-bridge`) : `run.developer` sur ces 3 services seulement, droit d'agir au nom de leurs comptes de service (exigé par Cloud Run), un rôle personnalisé limité à `cloudsql.instances.get` / `update`, un autre limité à la suppression / création / lecture de Redis (et de son mot de passe), et l'ajout de versions au seul secret `redis-auth`. Le bridge garde son CPU en permanence (`cpu_idle = false`) pour terminer le rallumage après avoir répondu.
 - Facultatif : déclare les commandes à **@BotFather** (`/setcommands`) pour les voir dans le menu :
 ```
 shutdown - Éteindre l'environnement dev
@@ -56,6 +62,7 @@ aide - Rappel des commandes
 - Le jeton GitHub du bridge n'a que les droits **Issues** sur ce dépôt : il ne peut ni pousser du code ni fusionner.
 - Pour l'interrupteur, le bridge peut modifier `my-api`, `my-web-app` et `my-api-worker` (dont leur image) et arrêter la base : la protection du webhook (jeton secret + identifiant du propriétaire) protège donc aussi l'environnement dev.
 - Les secrets sont dans **Secret Manager** (projet dev), jamais dans le dépôt ni dans l'état Terraform. Exception : le mot de passe de la route `/alert` (`monitoring-alert-webhook-password`) est généré par Terraform, qui doit aussi le donner au canal de notification Cloud Monitoring.
+- `/sre/notify` n'accepte qu'un jeton d'identité Google du compte de l'agent (`sre-agent-sa`, audience `telegram-bridge-sre`), vérifié par le point `tokeninfo` de Google ; vers l'agent, le bridge présente un jeton d'identité de son compte (seul autorisé à appeler `/approvals` et `/control`). Le bridge ne décide rien : l'agent revérifie chaque approbation.
 - `/alert` n'accepte que l'authentification Basic `monitoring` + ce mot de passe (401 sinon, et toujours 401 si le secret manque) ; elle ne fait qu'envoyer un message au propriétaire.
 - Ce dossier est réservé aux humains : les agents n'ont pas le droit de le modifier.
 - Un message devient une consigne pour les agents : le résultat peut arriver en dev, **jamais en prod sans ton approbation**.

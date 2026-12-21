@@ -52,6 +52,15 @@ export interface ActionRecord {
   lockedUntil: Date;
   /** Un humain a approuvé ou confirmé cette action (L2). */
   humanConfirmed: boolean;
+  /** Paramètres validés de la proposition (transmis tels quels au workflow du runbook, lot 5). */
+  parameters?: Record<string, unknown>;
+  /**
+   * Jeton d'approbation (L2) : court et aléatoire, il relie le bouton Telegram à cette action seulement
+   * (ADR 0022). Il ne donne aucun droit : seul le pont Telegram, authentifié, peut le présenter.
+   */
+  approvalToken?: string | null;
+  /** Version des règles de la décision : une approbation est refusée si les règles ont changé depuis. */
+  policyVersion?: string;
 }
 
 export interface BreakerState {

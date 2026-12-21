@@ -1,17 +1,25 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
+import type { ApprovalService, ControlCommand } from './approvals/approval-service.js';
 import { handlePushMessage, type AlertHandlerDeps } from './ingestion/alert-handler.js';
 import type { PushVerifier } from './ingestion/push-auth.js';
 
 // Serveur HTTP minimal (pas de cadriciel) :
 //   GET  /health          {"status":"OK"} (sonde de démarrage de Cloud Run)
 //   POST /pubsub/alerts   messages poussés par l'abonnement sre-agent-sub (jeton OIDC obligatoire)
+//   POST /approvals       clic du propriétaire sur Telegram {token, approved} (jeton OIDC du pont Telegram)
+//   POST /control         commande du propriétaire {command} : interrupteur, disjoncteur (jeton OIDC du pont)
+// Sans pont configuré (approvals absent), les deux dernières routes répondent 404.
 
 const MAX_BODY_BYTES = 256 * 1024;
 
 export interface ServerDeps extends AlertHandlerDeps {
   verifier: PushVerifier;
+  approvals?: { service: ApprovalService; verifier: PushVerifier };
 }
+
+const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
+const COMMANDS: readonly ControlCommand[] = ['kill_switch_off', 'kill_switch_on', 'breaker_reset'];
 
 export function buildServer(deps: ServerDeps): Server {
   return createServer((req, res) => {
@@ -45,6 +53,30 @@ async function route(req: IncomingMessage, res: ServerResponse, deps: ServerDeps
     }
     const outcome = await handlePushMessage(body, deps);
     send(res, outcome === 'ack' ? 204 : 503);
+    return;
+  }
+
+  if (req.method === 'POST' && (path === '/approvals' || path === '/control') && deps.approvals) {
+    if (!(await deps.approvals.verifier.verify(req.headers.authorization))) {
+      deps.logger.log('WARNING', 'approval_unauthorized', { path });
+      send(res, 401);
+      return;
+    }
+    const body = (await readJson(req)) as { token?: unknown; approved?: unknown; command?: unknown } | undefined;
+    if (path === '/approvals') {
+      if (typeof body?.token !== 'string' || !TOKEN.test(body.token) || typeof body.approved !== 'boolean') {
+        send(res, 400);
+        return;
+      }
+      send(res, 200, await deps.approvals.service.answer(body.token, body.approved));
+      return;
+    }
+    const command = COMMANDS.find((c) => c === body?.command);
+    if (!command) {
+      send(res, 400);
+      return;
+    }
+    send(res, 200, { message: await deps.approvals.service.control(command) });
     return;
   }
 

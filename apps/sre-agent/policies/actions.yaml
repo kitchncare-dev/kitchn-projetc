@@ -25,7 +25,7 @@ runbooks:
   rollback_cloud_run:
     description: Renvoyer 100 % du trafic vers la révision précédente saine (sans redéploiement)
     kind: change
-    certified_level: L1
+    certified_level: L2 # validé par le propriétaire le 2026-12-20 (dev : approbation sur Telegram ; staging et prod restent L1 par leur environnement)
     requires_approval: false
     # Le dernier déploiement de l'API peut contenir une migration : l'agent ne sait pas encore le vérifier,
     # donc un humain confirme toujours le retour arrière de my-api (ADR 0021, préconditions).
@@ -37,7 +37,7 @@ runbooks:
   scale_cloud_run:
     description: Relever le nombre minimal ou maximal d'instances, dans des bornes fixes
     kind: change
-    certified_level: L1
+    certified_level: L2 # validé par le propriétaire le 2026-12-20 (dev : approbation sur Telegram ; staging et prod restent L1 par leur environnement)
     requires_approval: false
     diagnoses: [traffic_overload]
     severities: [critical, high]

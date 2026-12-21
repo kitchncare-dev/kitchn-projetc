@@ -22,3 +22,12 @@ output "wif_provider" {
 output "deploy_service_account" {
   value = local.github_enabled ? google_service_account.deploy[0].email : null
 }
+
+output "remediation_service_account" {
+  description = "Compte des actions correctives : ses droits sont posés dans le projet surveillé (module sre-remediation)"
+  value       = google_service_account.remediation.email
+}
+
+output "approval_audience" {
+  value = local.approval_audience
+}

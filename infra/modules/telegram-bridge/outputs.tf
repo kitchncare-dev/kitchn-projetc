@@ -11,3 +11,7 @@ output "alert_webhook_password" {
   value     = random_password.alert_webhook.result
   sensitive = true
 }
+
+output "service_account_email" {
+  value = google_service_account.bridge.email
+}

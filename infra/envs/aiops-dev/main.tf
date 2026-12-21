@@ -26,6 +26,13 @@ provider "google" {
   region  = "europe-west1"
 }
 
+# Pont Telegram du projet de dev (diagnostics envoyés au propriétaire, approbations)
+data "google_cloud_run_v2_service" "telegram_bridge" {
+  project  = "kitchn-dev-515310"
+  location = "europe-west9"
+  name     = "telegram-bridge"
+}
+
 # Numéro du projet de l'application surveillé (agent de notification Monitoring)
 data "google_project" "app_dev" {
   project_id = "kitchn-dev-515310"
@@ -53,6 +60,15 @@ module "sre_agent" {
   diagnosis_budget_ms = 90000
   cloud_sql_instances = ["monapp-dev-db"]
 
+  # Lot 5 : L2 en dev, validé par le propriétaire le 2026-12-20 : diagnostics sur Telegram, exécution par workflow
+  # seulement après « Approuver » sur Telegram (interrupteur désactivé par /sre_on). Revenir en observation :
+  # autonomy_level = "L1" (ou /sre_off, effet immédiat).
+  autonomy_level         = "L2"
+  bridge_url             = data.google_cloud_run_v2_service.telegram_bridge.uri
+  bridge_service_account = "sa-telegram-bridge@kitchn-dev-515310.iam.gserviceaccount.com"
+  remediation_project_id = data.google_project.app_dev.project_id
+  remediation_targets    = ["my-api", "my-web-app"]
+
   github_repo         = "kitchncare-dev/kitchn-projetc"
   github_subject_repo = "kitchncare-dev@359126054/kitchn-projetc@1465363100"
 }
@@ -74,4 +90,7 @@ output "wif_provider" {
 }
 output "deploy_service_account" {
   value = module.sre_agent.deploy_service_account
+}
+output "remediation_service_account" {
+  value = module.sre_agent.remediation_service_account
 }

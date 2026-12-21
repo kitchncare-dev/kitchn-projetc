@@ -45,3 +45,27 @@ output "web_app_url_for_emails" {
 output "redis_instance_name" {
   value = google_redis_instance.queues.name
 }
+
+# Configuration de l'instance Redis au format de l'API Memorystore (instances.create) : le pont Telegram la
+# recrée à l'identique au rallumage de l'environnement (/start_all), après l'avoir supprimée à l'arrêt.
+output "redis_create_spec" {
+  value = jsonencode({
+    displayName           = google_redis_instance.queues.display_name
+    tier                  = google_redis_instance.queues.tier
+    memorySizeGb          = google_redis_instance.queues.memory_size_gb
+    redisVersion          = google_redis_instance.queues.redis_version
+    authorizedNetwork     = google_compute_network.vpc.id
+    connectMode           = google_redis_instance.queues.connect_mode
+    authEnabled           = google_redis_instance.queues.auth_enabled
+    transitEncryptionMode = google_redis_instance.queues.transit_encryption_mode
+    redisConfigs          = google_redis_instance.queues.redis_configs
+    persistenceConfig = var.redis_rdb_snapshot_period == "" ? tomap({ persistenceMode = "DISABLED" }) : tomap({
+      persistenceMode   = "RDB"
+      rdbSnapshotPeriod = var.redis_rdb_snapshot_period
+    })
+  })
+}
+
+output "redis_auth_secret_id" {
+  value = google_secret_manager_secret.redis_auth.secret_id
+}

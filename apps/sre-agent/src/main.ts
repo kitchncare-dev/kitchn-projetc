@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 
 import { Firestore } from '@google-cloud/firestore';
 
+import { ApprovalService } from './approvals/approval-service.js';
+import { WorkflowExecutor } from './approvals/workflow-executor.js';
 import { loadConfig } from './config.js';
 import { GcpCollectors } from './diagnostics/collectors.js';
 import { Diagnoser } from './diagnostics/diagnoser.js';
@@ -9,6 +11,7 @@ import { GoogleGcpHttp } from './gcp/http.js';
 import { FirestoreIncidentRepository } from './incidents/firestore-repository.js';
 import { GooglePushVerifier } from './ingestion/push-auth.js';
 import { VertexGeminiModel } from './llm/vertex-gemini.js';
+import { BridgeNotifier, GoogleIdTokenPoster } from './notify/bridge-notifier.js';
 import { jsonLogger } from './observability/logger.js';
 import { installProcessGuards } from './observability/process-guards.js';
 import { Decider } from './policy/decider.js';
@@ -17,7 +20,8 @@ import { buildServer } from './server.js';
 
 // Point d'entrée du service Cloud Run sre-agent : réception et registre (lot 2), diagnostic par le modèle
 // (lot 3, si LLM_MODEL est renseigné ; contexte enrichi et outils d'enquête au lot 3 bis), décision par le moteur
-// de règles (lot 4). Aucune action exécutée.
+// de règles (lot 4), diagnostic et décision envoyés sur Telegram, exécution par workflow après approbation du
+// propriétaire (lot 5, niveau L2, si le pont Telegram est configuré).
 
 installProcessGuards(jsonLogger);
 const config = loadConfig();
@@ -38,6 +42,9 @@ const decider = new Decider(policies, repository, jsonLogger, {
   allowlist: targets,
 });
 const http = new GoogleGcpHttp();
+const notifier = config.bridge.url
+  ? new BridgeNotifier(config.bridge.url, new GoogleIdTokenPoster(config.bridge.audience), jsonLogger)
+  : undefined;
 const model = config.llm.model
   ? new VertexGeminiModel(http, {
       projectId: config.projectId,
@@ -58,7 +65,26 @@ const diagnoser = new Diagnoser(model, new GcpCollectors(http), repository, json
   lookbackMinutes: 300,
   maxToolCalls: 6,
   toolReserveMs: 15_000,
+  notifier,
 }, decider);
+
+// Approbations : seulement si le compte du pont et l'audience sont configurés (sinon routes fermées)
+const approvals =
+  config.bridge.serviceAccount && config.bridge.approvalAudience
+    ? {
+        verifier: new GooglePushVerifier(config.bridge.approvalAudience, config.bridge.serviceAccount),
+        service: new ApprovalService({
+          repository,
+          executor: new WorkflowExecutor(http, config.projectId, config.workflowsRegion),
+          logger: jsonLogger,
+          policyVersion: policies.version,
+          configLevel: config.autonomyLevel,
+          actionLockMinutes: policies.thresholds.limits.action_lock_minutes,
+          // Sous le délai de requête de Cloud Run (120 s) et celui du pont
+          executionDeadlineMs: 95_000,
+        }),
+      }
+    : undefined;
 
 const server = buildServer({
   repository,
@@ -66,12 +92,15 @@ const server = buildServer({
   logger: jsonLogger,
   monitoredProjects: config.monitoredProjects,
   diagnoser,
+  approvals,
 });
 
 server.listen(config.port, () => {
   jsonLogger.log('INFO', 'agent_started', {
     env: config.env,
     autonomyLevel: config.autonomyLevel,
+    notifications: notifier ? 'telegram' : 'désactivées',
+    approvals: approvals ? 'ouvertes' : 'fermées',
     monitoredProjects: config.monitoredProjects,
     model: model?.name ?? 'désactivé',
     policyVersion: policies.version,

@@ -3,6 +3,8 @@ import type { DiagnosisRecord, IncidentRepository } from '../incidents/repositor
 import { describeCatalogue, type TargetAllowlist } from '../llm/catalogue.js';
 import { validateProposal, type ModelProposal } from '../llm/schemas.js';
 import type { DiagnosisModel, ModelUsage } from '../llm/vertex-gemini.js';
+import type { Notifier } from '../notify/bridge-notifier.js';
+import { diagnosisMessage } from '../notify/messages.js';
 import type { Logger } from '../observability/logger.js';
 import type { Decider, Decision } from '../policy/decider.js';
 import type { ApplicationLog, MetricSeries, RequestLogGroup, Revision, SystemLog } from './collectors.js';
@@ -12,8 +14,9 @@ import { ComponentReader, FactStore, InvestigationTools, type ToolCallRecord } f
 import { findPersonalData } from './privacy.js';
 
 // Diagnostic d'un incident par le modèle (lot 3, enrichi au lot 3 bis). Le modèle PROPOSE ; le moteur de règles
-// (lot 4) DÉCIDE (refus, approbation requise ou autorisé) ; rien n'est exécuté avant le lot 5. La proposition et
-// la décision sont enregistrées dans Firestore (diagnostics/{id}) et dans les journaux.
+// (lot 4) DÉCIDE (refus, approbation requise ou autorisé) ; une action n'est exécutée qu'après approbation sur
+// Telegram (src/approvals, lot 5). La proposition et la décision sont enregistrées dans Firestore
+// (diagnostics/{id}) et dans les journaux, puis envoyées au propriétaire sur Telegram.
 // Toute erreur donne un statut, jamais une exception : l'incident est déjà enregistré et le message accusé.
 
 export interface DiagnoserOptions {
@@ -33,6 +36,8 @@ export interface DiagnoserOptions {
   maxToolCalls: number;
   /** Temps gardé pour la réponse finale : plus d'enquête en dessous. */
   toolReserveMs: number;
+  /** Envoi du diagnostic et de la décision au propriétaire (Telegram, par le pont). Absent : journaux seulement. */
+  notifier?: Notifier;
 }
 
 export interface ComponentContext {
@@ -292,6 +297,10 @@ export class Diagnoser {
       toolCalls: toolCalls.map((c) => `${c.tool}(${Object.values(c.args).join(',')}):${c.outcome}`),
       contextGaps,
       tokens: usage.totalTokens,
+    });
+    await this.options.notifier?.notify({
+      text: diagnosisMessage(incident, record),
+      approvalToken: decision.approval?.token,
     });
     return status;
   }

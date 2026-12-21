@@ -49,6 +49,34 @@ module "telegram_bridge" {
   # Interrupteur /shutdown, /start_all
   sql_instance_name          = module.app.db_instance_name
   app_service_account_emails = [module.app.runtime_sa_email, module.app.web_runtime_sa_email]
+  # Redis supprimé à l'arrêt, recréé au rallumage (dev uniquement, ADR 0024 : files sauvegardées en base)
+  redis_instance_name  = module.app.redis_instance_name
+  redis_create_spec    = module.app.redis_create_spec
+  redis_auth_secret_id = module.app.redis_auth_secret_id
+  # Agent SRE (lot 5) : diagnostics envoyés sur Telegram, approbations transmises à l'agent
+  sre_agent_url             = local.sre_agent_service_account == "" ? "" : data.google_cloud_run_v2_service.sre_agent[0].uri
+  sre_agent_audience        = local.sre_agent_service_account == "" ? "" : "sre-agent-approvals-dev"
+  sre_agent_service_account = local.sre_agent_service_account
+}
+
+# Adresse de l'agent SRE (projet AIOps de dev), pour le pont Telegram
+data "google_cloud_run_v2_service" "sre_agent" {
+  count    = local.sre_agent_service_account == "" ? 0 : 1
+  project  = "kitchn-aiops-dev-515310"
+  location = "europe-west1"
+  name     = "sre-agent"
+}
+
+# Actions correctives de l'agent SRE (lot 5, L2 validé par le propriétaire le 2026-12-20) : retour arrière et
+# instances de my-api et my-web-app seulement, par le compte sre-remediation-sa du projet AIOps.
+# Couper : remediation_service_account = "".
+module "sre_remediation" {
+  source                      = "../../modules/sre-remediation"
+  project_id                  = "kitchn-dev-515310"
+  region                      = "europe-west9"
+  remediation_service_account = local.sre_agent_service_account == "" ? "" : "sre-remediation-sa@kitchn-aiops-dev-515310.iam.gserviceaccount.com"
+  services                    = ["my-api", "my-web-app"]
+  runtime_service_accounts    = [module.app.runtime_sa_email, module.app.web_runtime_sa_email]
 }
 
 # Observabilité (ADR 0016) : tests de disponibilité, tableau de bord, alertes vers Telegram et e-mail.

@@ -38,7 +38,26 @@ export function diagnosisId(record: Pick<DiagnosisRecord, 'incidentId' | 'create
   return `${record.incidentId}-${record.createdAt.getTime()}`;
 }
 
-export interface IncidentRepository extends DecisionRepository {
+/** Changement d'état d'une action (lot 5). Le verrou de la cible suit `lockedUntil`. */
+export interface ActionPatch {
+  status: ActionRecord['status'];
+  humanConfirmed?: boolean;
+  lockedUntil?: Date;
+  /** Compte rendu court (raison du refus, résultat du workflow), sans donnée de personne. */
+  result?: string;
+  at: Date;
+}
+
+/** Actions et commandes humaines (approbation sur Telegram, interrupteur, disjoncteur), lot 5. */
+export interface ActionRepository {
+  findActionByToken(token: string): Promise<ActionRecord | null>;
+  /** Passe l'action de `from` à `patch.status`, dans une transaction. false : elle n'était plus dans l'état `from`. */
+  transitionAction(id: string, from: ActionRecord['status'], patch: ActionPatch): Promise<boolean>;
+  setKillSwitch(enabled: boolean, reason: string, at: Date): Promise<void>;
+  resetBreaker(at: Date): Promise<void>;
+}
+
+export interface IncidentRepository extends DecisionRepository, ActionRepository {
   recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult>;
   recordHeartbeat(messageId: string, at: Date): Promise<{ duplicate: boolean }>;
   /** Interrupteur général (ADR 0020). Document absent ou illisible : considéré comme ACTIVÉ. */
@@ -64,6 +83,7 @@ export class InMemoryIncidentRepository implements IncidentRepository {
   readonly usage = new Map<string, { calls: number; tokens: number }>();
   breaker: BreakerState | null = { open: false, resetAt: null };
   readonly actions = new Map<string, ActionRecord>();
+  readonly actionResults = new Map<string, string>();
   readonly policyVersions = new Map<string, Record<string, string>>();
 
   recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult> {
@@ -118,6 +138,33 @@ export class InMemoryIncidentRepository implements IncidentRepository {
 
   readBreaker(): Promise<BreakerState> {
     return Promise.resolve(this.breaker ?? { open: true, resetAt: null });
+  }
+
+  findActionByToken(token: string): Promise<ActionRecord | null> {
+    return Promise.resolve([...this.actions.values()].find((a) => a.approvalToken === token) ?? null);
+  }
+
+  transitionAction(id: string, from: ActionRecord['status'], patch: ActionPatch): Promise<boolean> {
+    const current = this.actions.get(id);
+    if (!current || current.status !== from) return Promise.resolve(false);
+    this.actions.set(id, {
+      ...current,
+      status: patch.status,
+      humanConfirmed: patch.humanConfirmed ?? current.humanConfirmed,
+      lockedUntil: patch.lockedUntil ?? current.lockedUntil,
+    });
+    this.actionResults.set(id, patch.result ?? '');
+    return Promise.resolve(true);
+  }
+
+  setKillSwitch(enabled: boolean, reason: string): Promise<void> {
+    this.killSwitch = { enabled, reason };
+    return Promise.resolve();
+  }
+
+  resetBreaker(at: Date): Promise<void> {
+    this.breaker = { open: false, resetAt: at };
+    return Promise.resolve();
   }
 
   openBreaker(): Promise<void> {

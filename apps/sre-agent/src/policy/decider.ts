@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import type { TargetAllowlist } from '../llm/catalogue.js';
 import type { ModelProposal } from '../llm/schemas.js';
 import type { Logger } from '../observability/logger.js';
@@ -14,7 +16,8 @@ import type { AutonomyLevel, PolicyEnvironment, PolicySet } from './policy.js';
 
 // Décision sur une proposition du modèle (lot 4) : lit l'interrupteur, le disjoncteur et l'historique des
 // actions, applique le moteur de règles, puis RÉSERVE l'action si elle est autorisée ou soumise à approbation.
-// Rien n'est exécuté : l'exécution par les workflows arrive au lot 5. Une erreur, quelle qu'elle soit = refus.
+// Rien n'est exécuté ici : une action « pending_approval » n'est exécutée qu'après l'approbation d'un humain sur
+// Telegram (src/approvals, lot 5). Une erreur, quelle qu'elle soit = refus.
 
 export interface Decision {
   outcome: Outcome;
@@ -26,6 +29,8 @@ export interface Decision {
   simulated: { outcome: Outcome; rule: RuleId | null; reason: string } | null;
   /** Action réservée (collection actions), si la décision en crée une. */
   actionId: string | null;
+  /** Approbation attendue (niveau L2) : jeton du bouton Telegram et échéance. */
+  approval?: { token: string; expiresAt: Date } | null;
 }
 
 export interface DecisionRepository {
@@ -106,6 +111,7 @@ export class Decider {
       const simulated = blockedUpstream ? summary(evaluate(input, this.policies, { simulate: true })) : null;
 
       let actionId: string | null = null;
+      let approval: Decision['approval'] = null;
       let decided: Evaluation = real;
       if (real.outcome === 'allowed' || real.outcome === 'needs_approval') {
         const target = proposal.target ?? '';
@@ -124,9 +130,13 @@ export class Decider {
                 60_000,
           ),
           humanConfirmed: false,
+          parameters: proposal.parameters,
+          approvalToken: real.outcome === 'needs_approval' ? randomBytes(9).toString('base64url') : null,
+          policyVersion: this.policies.version,
         };
         if (await this.repository.reserveAction(action)) {
           actionId = action.id;
+          if (action.approvalToken) approval = { token: action.approvalToken, expiresAt: action.lockedUntil };
         } else {
           decided = { ...real, outcome: 'refused', rule: 'in_progress', reason: 'reservation_conflict' };
         }
@@ -137,6 +147,7 @@ export class Decider {
         policyVersion: this.policies.version,
         simulated,
         actionId,
+        approval,
       };
     } catch (error) {
       this.logger.log('ERROR', 'decision_engine_error', {

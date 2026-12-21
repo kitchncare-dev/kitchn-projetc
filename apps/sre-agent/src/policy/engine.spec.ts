@@ -59,15 +59,18 @@ function action(overrides: Partial<ActionRecord> = {}): ActionRecord {
 const L3 = policiesAt('L3');
 
 describe('Moteur de règles', () => {
-  it('règles du dépôt : démarrage en L1, aucune action possible', () => {
+  it('règles du dépôt : jamais d\u2019exécution sans approbation (L2 au plus en dev, L1 ailleurs)', () => {
     const policies = repoPolicies();
     expect(policies.version).toMatch(/^[0-9a-f]{12}$/);
     expect(evaluate(input({ configLevel: 'L1' }), policies)).toMatchObject({
       outcome: 'refused',
       rule: 'autonomy_level',
     });
-    // Même avec une configuration L3, le fichier et la certification gardent L1
-    expect(evaluate(input(), policies)).toMatchObject({ outcome: 'refused', rule: 'autonomy_level', effectiveLevel: 'L1' });
+    // Même avec une configuration L3 : approbation requise en dev, refus en staging et en prod
+    expect(evaluate(input(), policies)).toMatchObject({ outcome: 'needs_approval', effectiveLevel: 'L2' });
+    for (const env of ['staging', 'prod'] as const) {
+      expect(evaluate(input({ env }), policies)).toMatchObject({ outcome: 'refused', rule: 'autonomy_level', effectiveLevel: 'L1' });
+    }
   });
 
   it('« none » et « escalate » ne demandent aucun contrôle, même interrupteur activé', () => {

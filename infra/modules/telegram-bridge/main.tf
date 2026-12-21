@@ -100,6 +100,15 @@ resource "google_cloud_run_v2_service" "bridge" {
       image = "us-docker.pkg.dev/cloudrun/container/hello"
       ports { container_port = 8080 }
 
+      # CPU alloué en permanence : /start_all attend Redis (5 à 15 minutes) après avoir répondu à Telegram
+      resources {
+        cpu_idle = false
+        limits = {
+          cpu    = "1"
+          memory = "512Mi"
+        }
+      }
+
       env {
         name  = "GITHUB_REPO"
         value = var.github_repo
@@ -116,6 +125,32 @@ resource "google_cloud_run_v2_service" "bridge" {
       env {
         name  = "SQL_INSTANCE"
         value = var.sql_instance_name
+      }
+      env {
+        name  = "REDIS_INSTANCE"
+        value = var.redis_instance_name
+      }
+      env {
+        name  = "REDIS_SPEC"
+        value = var.redis_create_spec
+      }
+      env {
+        name  = "REDIS_SECRET"
+        value = var.redis_auth_secret_id
+      }
+
+      # Agent SRE (lot 5) : diagnostics et approbations
+      env {
+        name  = "SRE_AGENT_URL"
+        value = var.sre_agent_url
+      }
+      env {
+        name  = "SRE_AGENT_AUDIENCE"
+        value = var.sre_agent_audience
+      }
+      env {
+        name  = "SRE_AGENT_SERVICE_ACCOUNT"
+        value = var.sre_agent_service_account
       }
 
       # Alertes Cloud Monitoring (route /alert, ADR 0016)
@@ -232,6 +267,41 @@ resource "google_project_iam_member" "bridge_switches_database" {
   project = var.project_id
   role    = google_project_iam_custom_role.bridge_database_switch.id
   member  = "serviceAccount:${google_service_account.bridge.email}"
+}
+
+# Redis : lire, supprimer, recréer l'instance et lire son mot de passe (pour le copier dans redis-auth).
+# Créer une instance en accès aux services privés demande aussi de lire le réseau (compute.networkViewer,
+# ci-dessus) et la connexion de service networking.
+resource "google_project_iam_custom_role" "bridge_redis_switch" {
+  count       = var.redis_instance_name == "" ? 0 : 1
+  project     = var.project_id
+  role_id     = "telegramBridgeRedisSwitch"
+  title       = "Interrupteur de Redis (telegram-bridge)"
+  description = "Supprimer et recréer l'instance Memorystore de l'environnement dev, lire son mot de passe"
+  permissions = [
+    "redis.instances.get",
+    "redis.instances.create",
+    "redis.instances.delete",
+    "redis.instances.getAuthString",
+    "redis.operations.get",
+    "servicenetworking.services.get",
+  ]
+}
+
+resource "google_project_iam_member" "bridge_switches_redis" {
+  count   = var.redis_instance_name == "" ? 0 : 1
+  project = var.project_id
+  role    = google_project_iam_custom_role.bridge_redis_switch[0].id
+  member  = "serviceAccount:${google_service_account.bridge.email}"
+}
+
+# Ajouter une version au secret redis-auth (nouveau mot de passe), sans pouvoir lire les anciennes
+resource "google_secret_manager_secret_iam_member" "bridge_adds_redis_auth" {
+  count     = var.redis_auth_secret_id == "" ? 0 : 1
+  project   = var.project_id
+  secret_id = var.redis_auth_secret_id
+  role      = "roles/secretmanager.secretVersionAdder"
+  member    = "serviceAccount:${google_service_account.bridge.email}"
 }
 
 # Le compte de déploiement GitHub peut déployer le bridge avec son identité
