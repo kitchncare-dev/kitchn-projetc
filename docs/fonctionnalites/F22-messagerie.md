@@ -17,6 +17,7 @@ Décisions du propriétaire (2026-12-09) :
 - **Jamais modifié ni supprimé** : ni par l'API (aucune route), ni en base (`app_runtime` n'a que `SELECT, INSERT`).
 
 Choix techniques provisoires (à confirmer par le propriétaire, `regles-a-valider.md`, R23) :
+- **Vidéos (2026-12-21, ADR 0026, proposée)** : 45 secondes, 500 Mo, **10 par conversation** (`409 too_many_videos`), avec un texte facultatif. Envoi direct au stockage (`POST …/messages/videos`, puis `…/videos/{fileId}/complete`) ; le message est créé tout de suite, la vidéo apparaît « en préparation » puis lisible quelques minutes plus tard (relecture de la conversation). Une vidéo préparée par un côté ne peut pas être envoyée par l'autre. Le champ `photo` du message porte `status`, `duration_ms` et `has_poster`.
 - 50 photos au plus par conversation (`409 too_many_photos`) ; 300 messages les plus récents renvoyés (`total` donne le nombre réel).
 - **Notification** au côté qui n'a pas écrit, dans le centre (F12, type `message.created`, sans e-mail) : au créateur de la demande pour un message du technicien, au technicien affecté pour un message du client. **Une seule notification par conversation et par destinataire toutes les 10 minutes** (clé de dédoublonnage), pour ne pas inonder le centre pendant un échange.
 - Pas de temps réel : la page relit la conversation **toutes les 5 secondes** tant qu'elle est visible et la conversation ouverte. Écart à l'ADR 0003 (Socket.IO prévu, pas encore en place : son câblage touche l'infrastructure, réservée aux humains) ; la relecture pourra être remplacée par un événement Socket.IO sans changer l'API.
@@ -58,6 +59,7 @@ Composants communs `apps/web/components/messages/conversation.tsx` (conversation
 - [x] Après la clôture : les deux côtés écrivent encore, le créateur de la demande est prévenu ; photos toujours lisibles (2026-12-10).
 - [x] Coordonnées refusées (lien, e-mail, téléphone, application de messagerie) des deux côtés ; montants, heures et références acceptés.
 - [x] Non lus : messages de l'autre côté seulement, remis à zéro par l'ouverture de la messagerie (pas par la lecture de la page), par personne ; lecture d'une autre organisation refusée, ni lue ni écrite en base pour un autre.
+- [x] Vidéos des deux côtés (2026-12-21) : en préparation, puis lisibles par l'autre organisation, aperçu ; tiers refusé.
 - [x] Écrans vérifiés à 360 px et 1 440 px (envoi, réponse relue, photo, échec et nouvel essai, hors ligne, lecture seule, vide).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées

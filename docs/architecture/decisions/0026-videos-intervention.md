@@ -53,6 +53,7 @@ Le dépôt se fait en trois temps :
   - Plusieurs exécutions simultanées ne se gênent pas.
 - **Lancement.** La fin d'envoi pose une tâche `video-launch` dans la file `maintenance` (dédoublonnée). Le worker appelle l'API Cloud Run (`jobs.run`, rôle `roles/run.jobsExecutor` sur ce seul job).
 - **Balayage.** Toutes les 5 minutes, le worker relance le job s'il reste une vidéo `PENDING` depuis plus de 2 minutes, ou `PROCESSING` dont le bail a expiré.
+- **Échec.** Une source illisible (ffmpeg ou ffprobe sortent en erreur : pas de piste vidéo, format déguisé) passe tout de suite en `FAILED`. Une erreur du job lui-même (programme absent, délai, mémoire, stockage) est passagère : la vidéo reste `PROCESSING` avec un bail de 2 minutes, puis est reprise (le balayage relance le job).
 - **Abandon.** Après 3 tentatives, la vidéo passe en `FAILED`.
 - **Accès à la base.** Le job n'a pas d'utilisateur : il passe par des fonctions `SECURITY DEFINER` (`app.video_claim`, `app.video_ready`, `app.video_failed`), comme la rétention (ADR 0025).
 - **Fin d'envoi.** Elle passe par `app.video_upload_received`, qui vérifie l'auteur. `app_runtime` ne reçoit toujours aucun droit `UPDATE` sur `files`.
