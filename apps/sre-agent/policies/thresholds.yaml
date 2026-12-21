@@ -8,6 +8,7 @@ limits:
   cooldown_minutes:
     rollback_cloud_run: 30
     scale_cloud_run: 30
+    restore_cloud_run_config: 30
     cloud_sql_scale: 120
   # Une action réservée mais jamais terminée libère sa cible au bout de ce délai
   action_lock_minutes: 30
@@ -27,6 +28,13 @@ rollback_cloud_run:
   regression_window_minutes: 120
   # La révision visée a servi au moins tant de minutes avant d'être remplacée
   min_healthy_minutes: 30
+
+restore_cloud_run_config:
+  # Une référence plus ancienne n'est plus utilisée (capture automatique toutes les 6 h hors incident et hors
+  # maintenance, ou /valider sur Telegram)
+  max_baseline_age_days: 14
+  # Une référence ne peut pas imposer plus d'instances minimales que scale_cloud_run (coût)
+  max_min_instances: 3
 
 circuit_breaker:
   # Après 3 échecs de remédiation en 6 h, plus aucune action jusqu'au réarmement par un humain

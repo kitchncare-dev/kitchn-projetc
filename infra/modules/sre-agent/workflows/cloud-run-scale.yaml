@@ -1,6 +1,6 @@
 # Runbook scale_cloud_run (ADR 0021) : relever le nombre minimal et/ou maximal d'instances, dans des bornes fixes
 # (MAX_MIN_INSTANCES, MAX_MAX_INSTANCES, reprises de policies/thresholds.yaml). Lancé par sre-agent après
-# approbation du propriétaire (L2). Tout est revérifié ici : cible, bornes, interrupteur général.
+# approbation du propriétaire (L2). Tout est revérifié ici : cible, bornes, interrupteur général, mode maintenance.
 # Identité : sre-orchestrator-sa ; modification avec un jeton court de sre-remediation-sa.
 main:
   params: [input]
@@ -32,6 +32,17 @@ main:
         switch:
           - condition: ${map.get(switch_doc.body, ["fields", "enabled", "booleanValue"]) != false}
             raise: "interrupteur_active"
+    - maintenance:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/maintenance"}
+          auth:
+            type: OAuth2
+        result: maintenance_doc
+    - check_maintenance:
+        switch:
+          - condition: ${map.get(maintenance_doc.body, ["fields", "active", "booleanValue"]) != false}
+            raise: "maintenance_active"
     - impersonate:
         call: http.post
         args:

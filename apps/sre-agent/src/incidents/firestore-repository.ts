@@ -1,5 +1,6 @@
 import { FieldValue, Firestore, Timestamp, type DocumentData } from '@google-cloud/firestore';
 
+import { INGRESS_VALUES, type CloudRunBaseline } from '../baselines/baseline.js';
 import type { NormalizedAlert } from '../ingestion/event-parser.js';
 import type { ActionRecord, BreakerState } from '../policy/engine.js';
 import { applyAlert, incidentId, type IncidentRecord } from './incident.js';
@@ -23,6 +24,8 @@ import {
 //   actions/{incident-runbook}  actions réservées par le moteur de règles (lot 4), exécutées au lot 5
 //   locks/{cible}           verrou d'une cible tant qu'une action n'est pas terminée
 //   policies/{version}      contenu des règles chargées (policies/*.yaml)
+//   control/maintenance     mode maintenance {active, by, updatedAt} : posé par /shutdown, levé par /start_all
+//   baselines/{service}     dernière configuration validée d'un service (ingress, min/max d'instances)
 
 const INCIDENTS = 'incidents';
 const MESSAGES = 'pubsub_messages';
@@ -32,6 +35,7 @@ const USAGE = 'usage';
 const ACTIONS = 'actions';
 const LOCKS = 'locks';
 const POLICIES = 'policies';
+const BASELINES = 'baselines';
 
 export class FirestoreIncidentRepository implements IncidentRepository {
   constructor(private readonly db: Firestore) {}
@@ -205,6 +209,60 @@ export class FirestoreIncidentRepository implements IncidentRepository {
       .collection('control')
       .doc('circuit_breaker')
       .set({ open: false, resetAt: Timestamp.fromDate(at), by: 'telegram' }, { merge: true });
+  }
+
+  async readMaintenance(): Promise<boolean | null> {
+    try {
+      const data = (await this.db.collection('control').doc('maintenance').get()).data();
+      // Document absent : pas de maintenance (Terraform le crée inactif)
+      if (!data) return false;
+      return data.active === true ? true : data.active === false ? false : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async setMaintenance(active: boolean, by: string, at: Date): Promise<void> {
+    await this.db
+      .collection('control')
+      .doc('maintenance')
+      .set({ active, by, updatedAt: Timestamp.fromDate(at) }, { merge: true });
+  }
+
+  async readBaseline(service: string): Promise<CloudRunBaseline | null> {
+    const data = (await this.db.collection(BASELINES).doc(service).get()).data();
+    if (!data) return null;
+    const ingress = INGRESS_VALUES.find((v) => v === data.ingress);
+    const { minInstances, maxInstances } = data;
+    // Une référence incomplète ou incohérente n'est jamais utilisée
+    if (
+      !ingress ||
+      !Number.isInteger(minInstances) ||
+      !Number.isInteger(maxInstances) ||
+      !(data.capturedAt instanceof Timestamp)
+    ) {
+      return null;
+    }
+    return {
+      service,
+      ingress,
+      minInstances: minInstances as number,
+      maxInstances: maxInstances as number,
+      capturedAt: data.capturedAt.toDate(),
+      by: data.by === 'owner' ? 'owner' : 'auto',
+    };
+  }
+
+  async saveBaseline(baseline: CloudRunBaseline): Promise<void> {
+    await this.db
+      .collection(BASELINES)
+      .doc(baseline.service)
+      .set({ ...baseline, capturedAt: Timestamp.fromDate(baseline.capturedAt) });
+  }
+
+  async hasOpenIncident(): Promise<boolean> {
+    const snap = await this.db.collection(INCIDENTS).where('state', '==', 'FIRING').limit(1).get();
+    return !snap.empty;
   }
 
   async recordPolicyVersion(version: string, sources: Record<string, string>, at: Date): Promise<void> {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { ToolDeclaration, ToolSession } from '../llm/vertex-gemini.js';
+import { settingsOf, type ServiceSettings } from '../baselines/baseline.js';
 import type { CloudSqlState, Collectors, Revision } from './collectors.js';
 import type { Component } from './components.js';
 import { findPersonalData } from './privacy.js';
@@ -14,6 +15,8 @@ import { findPersonalData } from './privacy.js';
 export class FactStore {
   readonly revisions = new Map<string, Revision[]>();
   readonly cloudSql = new Map<string, CloudSqlState>();
+  /** Réglages lus en direct (ingress, min/max d'instances) des services Cloud Run ; null si illisibles. */
+  readonly cloudRunSettings = new Map<string, ServiceSettings | null>();
 
   knownRevisions(): string[] {
     return [...this.revisions.values()].flat().map((r) => r.name);
@@ -35,8 +38,11 @@ export class ComponentReader {
   /** Configuration en direct du composant, champs choisis. */
   async config(c: Component, signal: AbortSignal): Promise<object> {
     switch (c.kind) {
-      case 'cloud_run_service':
-        return this.collectors.cloudRunConfig(this.target(c), signal);
+      case 'cloud_run_service': {
+        const config = await this.collectors.cloudRunConfig(this.target(c), signal);
+        this.facts.cloudRunSettings.set(c.name, settingsOf(config));
+        return config;
+      }
       case 'cloud_sql_instance': {
         const sql = await this.collectors.cloudSql(this.project, c.name, signal);
         this.facts.cloudSql.set(c.name, sql);

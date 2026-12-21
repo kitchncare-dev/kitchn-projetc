@@ -1,0 +1,181 @@
+# Runbook restore_cloud_run_config (ADR 0021, fiche du 2026-12-21) : remettre l'accès public (ingress) et le nombre
+# minimal et maximal d'instances d'un service à sa dernière configuration validée. Les valeurs viennent de la
+# référence enregistrée par l'agent (collection baselines), jamais du modèle. Lancé par sre-agent après
+# approbation du propriétaire (toujours exigée). Tout est revérifié ici : cible, valeurs, bornes, interrupteur
+# général, mode maintenance. Seuls les champs qui diffèrent sont modifiés.
+# Identité : sre-orchestrator-sa ; modification avec un jeton court de sre-remediation-sa.
+main:
+  params: [input]
+  steps:
+    - check:
+        assign:
+          - target: ${input.target}
+          - wanted_ingress: ${map.get(input.parameters, "ingress")}
+          - wanted_min: ${map.get(input.parameters, "min_instances")}
+          - wanted_max: ${map.get(input.parameters, "max_instances")}
+          - targets: ${text.split(sys.get_env("TARGETS"), ",")}
+          - ingress_values: ["INGRESS_TRAFFIC_ALL", "INGRESS_TRAFFIC_INTERNAL_ONLY", "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"]
+    - check_values:
+        switch:
+          - condition: ${not(target in targets)}
+            raise: "cible_refusee"
+          - condition: ${wanted_ingress == null or wanted_min == null or wanted_max == null}
+            raise: "reference_incomplete"
+          - condition: ${not(wanted_ingress in ingress_values)}
+            raise: "ingress_inconnu"
+          - condition: ${wanted_min < 0 or wanted_min > int(sys.get_env("MAX_MIN_INSTANCES"))}
+            raise: "min_instances_hors_bornes"
+          - condition: ${wanted_max < 1 or wanted_max > 100 or wanted_min > wanted_max}
+            raise: "max_instances_hors_bornes"
+    - kill_switch:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/kill_switch"}
+          auth:
+            type: OAuth2
+        result: switch_doc
+    - check_kill_switch:
+        switch:
+          - condition: ${map.get(switch_doc.body, ["fields", "enabled", "booleanValue"]) != false}
+            raise: "interrupteur_active"
+    - maintenance:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/maintenance"}
+          auth:
+            type: OAuth2
+        result: maintenance_doc
+    - check_maintenance:
+        switch:
+          - condition: ${map.get(maintenance_doc.body, ["fields", "active", "booleanValue"]) != false}
+            raise: "maintenance_active"
+    - impersonate:
+        call: http.post
+        args:
+          url: ${"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + sys.get_env("REMEDIATION_SA") + ":generateAccessToken"}
+          auth:
+            type: OAuth2
+          body:
+            scope: ["https://www.googleapis.com/auth/cloud-platform"]
+            lifetime: "300s"
+        result: token
+    - prepare:
+        assign:
+          - headers:
+              Authorization: ${"Bearer " + token.body.accessToken}
+          - service_url: ${"https://run.googleapis.com/v2/projects/" + sys.get_env("APP_PROJECT") + "/locations/" + sys.get_env("APP_REGION") + "/services/" + target}
+    - read_before:
+        call: http.get
+        args:
+          url: ${service_url}
+          headers: ${headers}
+        result: before
+    - current:
+        assign:
+          - template: ${before.body.template}
+          - scaling: ${map.get(template, "scaling")}
+          - old_ingress: ${map.get(before.body, "ingress")}
+    # Les expressions n'acceptent pas de dictionnaire littéral : valeur par défaut en YAML
+    - default_scaling:
+        switch:
+          - condition: ${scaling == null}
+            assign:
+              - scaling: {}
+    - current_counts:
+        assign:
+          - old_min: ${default(map.get(scaling, "minInstanceCount"), 0)}
+          - old_max: ${default(map.get(scaling, "maxInstanceCount"), 100)}
+          - changed: []
+          - settled: true
+    - restore_ingress:
+        switch:
+          - condition: ${old_ingress != wanted_ingress}
+            steps:
+              - patch_ingress:
+                  call: http.request
+                  args:
+                    method: PATCH
+                    url: ${service_url + "?updateMask=ingress"}
+                    headers: ${headers}
+                    body:
+                      ingress: ${wanted_ingress}
+              - note_ingress:
+                  assign:
+                    - changed: ${list.concat(changed, "ingress " + default(old_ingress, "?") + " -> " + wanted_ingress)}
+              - wait_ingress:
+                  call: wait_reconciled
+                  args:
+                    service_url: ${service_url}
+                    headers: ${headers}
+                  result: done_wait_ingress
+              - note_wait_ingress:
+                  assign:
+                    - settled: ${settled and done_wait_ingress}
+    - restore_scaling:
+        switch:
+          - condition: ${old_min != wanted_min or old_max != wanted_max}
+            steps:
+              # Relu après le changement d'accès : on part du modèle de révision le plus récent
+              - read_again:
+                  call: http.get
+                  args:
+                    url: ${service_url}
+                    headers: ${headers}
+                  result: latest
+              - apply_scaling:
+                  assign:
+                    - template: ${latest.body.template}
+                    - scaling.minInstanceCount: ${wanted_min}
+                    - scaling.maxInstanceCount: ${wanted_max}
+                    - template.scaling: ${scaling}
+              - patch_scaling:
+                  call: http.request
+                  args:
+                    method: PATCH
+                    url: ${service_url + "?updateMask=template"}
+                    headers: ${headers}
+                    body:
+                      template: ${template}
+              - note_scaling:
+                  assign:
+                    - changed: ${list.concat(changed, "instances " + string(old_min) + "-" + string(old_max) + " -> " + string(wanted_min) + "-" + string(wanted_max))}
+              - wait_scaling:
+                  call: wait_reconciled
+                  args:
+                    service_url: ${service_url}
+                    headers: ${headers}
+                  result: done_wait_scaling
+              - note_wait_scaling:
+                  assign:
+                    - settled: ${settled and done_wait_scaling}
+    - done:
+        return:
+          status: ${if(len(changed) == 0, "deja_conforme", if(settled, "ok", "en_cours"))}
+          target: ${target}
+          changed: ${changed}
+
+# Attend la fin de la réconciliation du service (au plus 70 s)
+wait_reconciled:
+  params: [service_url, headers]
+  steps:
+    - init:
+        assign:
+          - attempts: 0
+    - wait:
+        call: sys.sleep
+        args:
+          seconds: 5
+    - read_service:
+        call: http.get
+        args:
+          url: ${service_url}
+          headers: ${headers}
+        result: service
+    - reconciled:
+        switch:
+          - condition: ${map.get(service.body, "reconciling") == true and attempts < 14}
+            assign:
+              - attempts: ${attempts + 1}
+            next: wait
+    - finished:
+        return: ${map.get(service.body, "reconciling") != true}

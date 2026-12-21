@@ -6,8 +6,9 @@
 #                         court de sre-remediation-sa ;
 #   sre-remediation-sa    modifie les seuls services de la liste, dans le projet surveillé (module sre-remediation).
 #
-# Les workflows revérifient cible, paramètres et interrupteur : ils ne font pas confiance à l'agent. Le catalogue
-# est fermé : un workflow par runbook « change » certifié (rollback, scale), aucun paramètre libre.
+# Les workflows revérifient cible, paramètres, interrupteur et mode maintenance : ils ne font pas confiance à
+# l'agent. Le catalogue est fermé : un workflow par runbook « change » certifié (rollback, scale, restauration de
+# la configuration de référence), aucun paramètre libre.
 # ---------------------------------------------------------------------------
 
 locals {
@@ -27,6 +28,7 @@ resource "google_workflows_workflow" "runbooks" {
   for_each = local.execution_enabled ? {
     sre-cloud-run-rollback = "cloud-run-rollback.yaml"
     sre-cloud-run-scale    = "cloud-run-scale.yaml"
+    sre-cloud-run-restore  = "cloud-run-restore.yaml"
   } : {}
   project         = var.project_id
   name            = each.key
@@ -40,7 +42,7 @@ resource "google_workflows_workflow" "runbooks" {
     APP_PROJECT    = var.remediation_project_id
     APP_REGION     = var.app_region
     REMEDIATION_SA = google_service_account.remediation.email
-    # Bornes de policies/thresholds.yaml (scale_cloud_run)
+    # Bornes de policies/thresholds.yaml (scale_cloud_run, restore_cloud_run_config.max_min_instances)
     MAX_MIN_INSTANCES = "3"
     MAX_MAX_INSTANCES = "10"
   }
@@ -56,7 +58,7 @@ resource "google_project_iam_member" "agent_invokes_workflows" {
   member   = "serviceAccount:${google_service_account.agent.email}"
 }
 
-# Orchestrateur : lire l'interrupteur, écrire ses journaux
+# Orchestrateur : lire l'interrupteur et le mode maintenance, écrire ses journaux
 resource "google_project_iam_member" "orchestrator" {
   for_each = local.execution_enabled ? toset(["roles/datastore.viewer", "roles/logging.logWriter"]) : toset([])
   project  = var.project_id

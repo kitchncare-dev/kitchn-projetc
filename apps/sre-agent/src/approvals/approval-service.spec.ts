@@ -136,6 +136,28 @@ describe('Approbation sur Telegram (L2)', () => {
     expect(ctx.action()?.status).toBe('failed');
   });
 
+  it('mode maintenance actif ou illisible : bloquée, reste en attente', async () => {
+    const ctx = await setup();
+    ctx.repository.maintenance = true;
+    expect((await ctx.service.answer(ctx.token, true)).status).toBe('blocked');
+    ctx.repository.maintenance = null;
+    expect((await ctx.service.answer(ctx.token, true)).status).toBe('blocked');
+    expect(ctx.executor.executed).toHaveLength(0);
+    ctx.repository.maintenance = false;
+    expect((await ctx.service.answer(ctx.token, true)).status).toBe('executed');
+  });
+
+  it('commandes : maintenance et capture de la référence', async () => {
+    const { service, repository } = await setup();
+    expect(await service.control('maintenance_on')).toMatchObject({ maintenance: true });
+    expect(repository.maintenance).toBe(true);
+    expect(await service.control('maintenance_status')).toMatchObject({ maintenance: true });
+    await service.control('maintenance_off');
+    expect(repository.maintenance).toBe(false);
+    // Sans service de capture configuré : refus explicite
+    expect((await service.control('baseline_capture')).message).toContain('non configurée');
+  });
+
   it('commandes : interrupteur et disjoncteur', async () => {
     const { service, repository } = await setup();
     await service.control('kill_switch_on');

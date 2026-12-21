@@ -3,6 +3,9 @@ import { InMemoryIncidentRepository } from '../incidents/repository.js';
 import type { NormalizedAlert } from '../ingestion/event-parser.js';
 import { MemoryLogger } from '../observability/logger.js';
 import { fakeCloudRunConfig, fakeCollectors, FakeModel, okResponse, proposalText, testDecider, testDiagnoserOptions } from '../testing/fakes.js';
+import { DEFAULT_TARGETS } from '../llm/catalogue.js';
+import { Decider } from '../policy/decider.js';
+import { repoPolicies } from '../testing/fakes.js';
 import { Diagnoser, type DiagnoserOptions, type DiagnosisContext } from './diagnoser.js';
 
 const now = () => new Date('2026-12-19T10:06:00Z');
@@ -50,6 +53,53 @@ describe('Diagnoser', () => {
     expect(text).toContain('Sans le blocage : en attente de ton approbation');
     // Interrupteur activé : aucune approbation proposée
     expect(sent[0]?.approvalToken).toBeUndefined();
+  });
+
+  it('restauration : référence dans le contexte, paramètres de l\u2019action pris dans la référence, jamais du modèle', async () => {
+    const restore = proposalText({
+      diagnosis: 'configuration_error',
+      action: 'restore_cloud_run_config',
+      target: 'my-api',
+      parameters: {},
+    });
+    const model = new FakeModel([okResponse(restore)]);
+    const collectors = fakeCollectors({
+      cloudRunConfig: () => Promise.resolve(fakeCloudRunConfig({ ingress: 'INGRESS_TRAFFIC_INTERNAL_ONLY' })),
+    });
+    const repository = new InMemoryIncidentRepository();
+    repository.killSwitch = { enabled: false, reason: null };
+    repository.baselines.set('my-api', {
+      service: 'my-api',
+      ingress: 'INGRESS_TRAFFIC_ALL',
+      minInstances: 0,
+      maxInstances: 3,
+      capturedAt: new Date('2026-12-19T04:00:00Z'),
+      by: 'auto',
+    });
+    const { record } = applyAlert(null, alert, now());
+    repository.incidents.set(record.id, record);
+    const logger = new MemoryLogger();
+    const decider = new Decider(repoPolicies(), repository, logger, { env: 'dev', configLevel: 'L2', allowlist: DEFAULT_TARGETS }, now);
+    const sent: string[] = [];
+    const notifier = { notify: (n: { text: string }) => (sent.push(n.text), Promise.resolve()) };
+    const diagnoser = new Diagnoser(model, collectors, repository, logger, { ...options, notifier }, decider, now);
+    await diagnoser.diagnose(record);
+    // Le propriétaire voit le changement exact avant d'approuver
+    expect(sent[0]).toContain('Action proposée : retour à la dernière configuration validée sur my-api');
+    expect(sent[0]).toContain('Changement : accès interne seulement → public');
+    expect(sent[0]).toContain('(capture automatique)');
+
+    const context = model.contexts[0] as DiagnosisContext;
+    expect(context.components.find((c) => c.name === 'my-api')?.reference_config).toMatchObject({
+      ingress: 'INGRESS_TRAFFIC_ALL',
+      captured_by: 'auto',
+    });
+    expect(repository.diagnoses[0]?.decision).toMatchObject({ outcome: 'needs_approval', reason: 'runbook,level_L2' });
+    expect(repository.actions.get(`${record.id}-restore_cloud_run_config`)?.parameters).toEqual({
+      ingress: 'INGRESS_TRAFFIC_ALL',
+      min_instances: 0,
+      max_instances: 3,
+    });
   });
 
   it('prévient aussi quand il n\u2019y a pas de diagnostic', async () => {

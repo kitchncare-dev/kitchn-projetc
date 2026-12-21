@@ -297,7 +297,8 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 | Agent | Intégration du modèle et schémas de réponse | à faire |
 | Décision | Moteur de règles | code écrit (lot 4) |
 | Décision | Catalogue de runbooks | règles écrites (lot 4), workflows au lot 5 |
-| Exécution | Workflows Cloud Run | écrits (lot 5) : retour arrière et instances, après approbation Telegram ; à appliquer et tester en dev |
+| Exécution | Workflows Cloud Run | écrits (lot 5) : retour arrière, instances et restauration de la configuration de référence (2026-12-21, fiche ADR 0021 à valider), après approbation Telegram ; à appliquer et tester en dev |
+| Exécution | Mode maintenance | écrit (2026-12-21) : posé par `/shutdown`, levé par `/start_all` ; alertes sans diagnostic ni relais, aucune action |
 | Exécution | Notification et approbation sur Telegram | écrites (lot 5) : pont `/sre/notify`, agent `/approvals` et `/control` |
 | Exécution | Workflows Cloud SQL | à faire |
 | Observabilité | Registre Firestore | à faire |

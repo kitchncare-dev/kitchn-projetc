@@ -38,6 +38,7 @@ const outputSchema = z.discriminatedUnion('action', [
       })
       .refine((p) => p.min_instances !== undefined || p.max_instances !== undefined, 'aucun paramètre'),
   }),
+  z.strictObject({ ...common, action: z.literal('restore_cloud_run_config'), target: z.string(), parameters: z.strictObject({}) }),
   z.strictObject({ ...common, action: z.literal('cloud_sql_diagnostic'), target: z.string(), parameters: z.strictObject({}) }),
   z.strictObject({
     ...common,

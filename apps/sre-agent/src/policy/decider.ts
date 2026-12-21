@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
+import { driftFromBaseline, restoreParameters, type CloudRunBaseline, type ServiceSettings } from '../baselines/baseline.js';
 import type { TargetAllowlist } from '../llm/catalogue.js';
 import type { ModelProposal } from '../llm/schemas.js';
 import type { Logger } from '../observability/logger.js';
@@ -31,6 +32,14 @@ export interface Decision {
   actionId: string | null;
   /** Approbation attendue (niveau L2) : jeton du bouton Telegram et échéance. */
   approval?: { token: string; expiresAt: Date } | null;
+  /** Restauration réservée : écarts « actuel → référence », montrés au propriétaire avant son approbation. */
+  restore?: RestoreChange | null;
+}
+
+export interface RestoreChange {
+  changes: { field: keyof ServiceSettings; from: string | number; to: string | number }[];
+  baselineCapturedAt: Date;
+  baselineBy: CloudRunBaseline['by'];
 }
 
 export interface DecisionRepository {
@@ -112,6 +121,7 @@ export class Decider {
 
       let actionId: string | null = null;
       let approval: Decision['approval'] = null;
+      let restore: RestoreChange | null = null;
       let decided: Evaluation = real;
       if (real.outcome === 'allowed' || real.outcome === 'needs_approval') {
         const target = proposal.target ?? '';
@@ -130,13 +140,29 @@ export class Decider {
                 60_000,
           ),
           humanConfirmed: false,
-          parameters: proposal.parameters,
+          // Restauration : les valeurs sont celles de la référence enregistrée, jamais celles du modèle
+          parameters:
+            proposal.action === 'restore_cloud_run_config' && facts.baseline
+              ? restoreParameters(facts.baseline)
+              : proposal.parameters,
           approvalToken: real.outcome === 'needs_approval' ? randomBytes(9).toString('base64url') : null,
           policyVersion: this.policies.version,
         };
         if (await this.repository.reserveAction(action)) {
           actionId = action.id;
           if (action.approvalToken) approval = { token: action.approvalToken, expiresAt: action.lockedUntil };
+          if (proposal.action === 'restore_cloud_run_config' && facts.baseline && facts.currentSettings) {
+            const { baseline, currentSettings } = facts;
+            restore = {
+              changes: driftFromBaseline(currentSettings, baseline).map((field) => ({
+                field,
+                from: currentSettings[field],
+                to: baseline[field],
+              })),
+              baselineCapturedAt: baseline.capturedAt,
+              baselineBy: baseline.by,
+            };
+          }
         } else {
           decided = { ...real, outcome: 'refused', rule: 'in_progress', reason: 'reservation_conflict' };
         }
@@ -148,6 +174,7 @@ export class Decider {
         simulated,
         actionId,
         approval,
+        restore,
       };
     } catch (error) {
       this.logger.log('ERROR', 'decision_engine_error', {

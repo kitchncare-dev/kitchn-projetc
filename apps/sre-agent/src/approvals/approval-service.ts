@@ -1,4 +1,5 @@
-import type { ActionRepository } from '../incidents/repository.js';
+import type { BaselineService, CaptureReport } from '../baselines/baseline-service.js';
+import type { ActionRepository, MaintenanceRepository } from '../incidents/repository.js';
 import type { Logger } from '../observability/logger.js';
 import type { BreakerState } from '../policy/engine.js';
 import type { AutonomyLevel } from '../policy/policy.js';
@@ -11,7 +12,7 @@ import type { Executor } from './workflow-executor.js';
 // ni le disjoncteur, ni un changement de règles. Dans le doute : rien n'est exécuté.
 
 export interface ApprovalDeps {
-  repository: ActionRepository & {
+  repository: ActionRepository & MaintenanceRepository & {
     readKillSwitch(): Promise<{ enabled: boolean }>;
     readBreaker(): Promise<BreakerState>;
   };
@@ -23,6 +24,8 @@ export interface ApprovalDeps {
   actionLockMinutes: number;
   /** Attente maximale du workflow, sous le délai de la requête (Cloud Run : 120 s). */
   executionDeadlineMs: number;
+  /** Capture de la configuration de référence (/valider). Absent : commande refusée. */
+  baselines?: BaselineService;
   now?: () => Date;
 }
 
@@ -32,7 +35,22 @@ export interface ApprovalReply {
   message: string;
 }
 
-export type ControlCommand = 'kill_switch_off' | 'kill_switch_on' | 'breaker_reset';
+export const CONTROL_COMMANDS = [
+  'kill_switch_off',
+  'kill_switch_on',
+  'breaker_reset',
+  'maintenance_on',
+  'maintenance_off',
+  'maintenance_status',
+  'baseline_capture',
+] as const;
+export type ControlCommand = (typeof CONTROL_COMMANDS)[number];
+
+export interface ControlReply {
+  message: string;
+  /** maintenance_status : état lu (null : illisible). */
+  maintenance?: boolean | null;
+}
 
 export class ApprovalService {
   constructor(private readonly deps: ApprovalDeps) {}
@@ -81,7 +99,14 @@ export class ApprovalService {
       log('action_expired', { reason: 'policy_changed' });
       return { status: 'expired', message: `⌛ ${label} : les règles ont changé depuis la proposition, rien n'a été exécuté.` };
     }
-    const [killSwitch, breaker] = await Promise.all([repository.readKillSwitch(), repository.readBreaker()]);
+    const [killSwitch, breaker, maintenance] = await Promise.all([
+      repository.readKillSwitch(),
+      repository.readBreaker(),
+      repository.readMaintenance(),
+    ]);
+    if (maintenance !== false) {
+      return this.block(action.id, label, maintenance === null ? 'mode maintenance illisible' : 'mode maintenance actif (/start_all le lève)');
+    }
     if (killSwitch.enabled) {
       return this.block(action.id, label, "interrupteur général activé (/sre_on pour l'autoriser, puis clique à nouveau)");
     }
@@ -135,19 +160,34 @@ export class ApprovalService {
       : { status: 'failed', message: `❌ ${label} : échec du workflow.\n${result.detail}` };
   }
 
-  async control(command: ControlCommand): Promise<string> {
+  async control(command: ControlCommand): Promise<ControlReply> {
     const now = this.now();
-    this.deps.logger.log('WARNING', 'control_command', { command });
+    const { repository } = this.deps;
+    if (command !== 'maintenance_status') this.deps.logger.log('WARNING', 'control_command', { command });
     switch (command) {
       case 'kill_switch_off':
-        await this.deps.repository.setKillSwitch(false, 'désactivé depuis Telegram', now);
-        return "🟢 Interrupteur général désactivé : les actions approuvées peuvent s'exécuter. /sre_off pour tout bloquer.";
+        await repository.setKillSwitch(false, 'désactivé depuis Telegram', now);
+        return { message: "🟢 Interrupteur général désactivé : les actions approuvées peuvent s'exécuter. /sre_off pour tout bloquer." };
       case 'kill_switch_on':
-        await this.deps.repository.setKillSwitch(true, 'activé depuis Telegram', now);
-        return '🛑 Interrupteur général activé : plus aucune action ne sera exécutée.';
+        await repository.setKillSwitch(true, 'activé depuis Telegram', now);
+        return { message: '🛑 Interrupteur général activé : plus aucune action ne sera exécutée.' };
       case 'breaker_reset':
-        await this.deps.repository.resetBreaker(now);
-        return '🔁 Disjoncteur réarmé : les échecs passés ne comptent plus.';
+        await repository.resetBreaker(now);
+        return { message: '🔁 Disjoncteur réarmé : les échecs passés ne comptent plus.' };
+      case 'maintenance_on':
+        await repository.setMaintenance(true, 'telegram', now);
+        return { message: '🔧 Mode maintenance : alertes enregistrées sans diagnostic, aucune action.', maintenance: true };
+      case 'maintenance_off':
+        await repository.setMaintenance(false, 'telegram', now);
+        return { message: '🔧 Fin du mode maintenance : diagnostics et actions reprennent.', maintenance: false };
+      case 'maintenance_status': {
+        const maintenance = await repository.readMaintenance();
+        return { message: maintenance === null ? 'Mode maintenance illisible' : `Mode maintenance : ${maintenance ? 'actif' : 'inactif'}`, maintenance };
+      }
+      case 'baseline_capture': {
+        if (!this.deps.baselines) return { message: '⛔ Capture de la configuration de référence non configurée.' };
+        return { message: captureMessage(await this.deps.baselines.captureByOwner(now)) };
+      }
     }
   }
 
@@ -155,4 +195,23 @@ export class ApprovalService {
     this.deps.logger.log('WARNING', 'action_blocked', { actionId, why });
     return { status: 'blocked', message: `⛔ ${label} : non exécutée, ${why}. Elle reste en attente jusqu'à son échéance.` };
   }
+}
+
+function captureMessage(report: CaptureReport): string {
+  if (report.notAttempted) {
+    return report.notAttempted === 'maintenance'
+      ? "⛔ Configuration non enregistrée : mode maintenance actif. Lance /start_all d'abord."
+      : '⛔ Configuration non enregistrée : mode maintenance illisible.';
+  }
+  const lines = ['📌 Configuration de référence'];
+  for (const service of report.captured) {
+    const saved = report.saved[service];
+    lines.push(
+      saved
+        ? `✅ ${service} : ingress ${saved.ingress}, instances ${saved.minInstances} à ${saved.maxInstances}`
+        : `✅ ${service} : reconfirmée`,
+    );
+  }
+  for (const [service, reason] of Object.entries(report.skipped)) lines.push(`⚠️ ${service} : non enregistrée (${reason})`);
+  return lines.join('\n');
 }
