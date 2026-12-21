@@ -56,7 +56,15 @@ main:
     - new_scaling:
         assign:
           - template: ${before.body.template}
-          - scaling: ${default(map.get(template, "scaling"), {})}
+          - scaling: ${map.get(template, "scaling")}
+    # Les expressions n'acceptent pas de dictionnaire littéral : valeur par défaut en YAML
+    - default_scaling:
+        switch:
+          - condition: ${scaling == null}
+            assign:
+              - scaling: {}
+    - new_counts:
+        assign:
           - new_min: ${default(wanted_min, default(map.get(scaling, "minInstanceCount"), 0))}
           - new_max: ${default(wanted_max, default(map.get(scaling, "maxInstanceCount"), 100))}
     - check_order:
