@@ -1,7 +1,7 @@
 # 0025 : Rétention courte des médias d'intervention
 
 - **Date** : 2026-12-21
-- **Statut** : proposée. Le principe et les durées ont été décidés par le propriétaire le 2026-12-21. La mise en œuvre (droit de suppression, fonctions SQL) est à relire avec la migration `media_retention`.
+- **Statut** : acceptée (validée par le propriétaire le 2026-12-21 : principe, durées et mise en œuvre). La migration `media_retention` reste relue par un humain dans la PR.
 - **Précise** : `0008-stockage-fichiers-cloud-storage.md` (stockage en ajout seul), `0006-acces-base-moindre-privilege.md`, `0007-row-level-security.md`, `0011-contexte-systeme-dispatch.md`.
 
 ## Contexte

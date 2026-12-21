@@ -10,9 +10,20 @@ import { requestContext } from '../src/core/database/request-context.js';
 import { PrismaService } from '../src/core/database/prisma.service.js';
 import { AssignmentsService } from '../src/modules/dispatch/assignments.service.js';
 import { MediaRetentionService } from '../src/modules/files/media-retention.service.js';
+import { VideoConversionService } from '../src/modules/files/video-conversion.service.js';
+import {
+  MemoryVideoSourceStorage,
+  VideoSourceStorage,
+} from '../src/modules/files/video-source-storage.js';
 import { Geocoder } from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
 import { enrollMfa } from './mfa-helper.js';
+import {
+  FAKE_VIDEO,
+  HAS_FFMPEG,
+  sampleVideo,
+  sendVideo,
+} from './video-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; auth: Auth };
@@ -379,7 +390,13 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       author_first_name: string;
       mine: boolean;
       body: string | null;
-      photo: { original_name: string; mime_type: string; expired: boolean } | null;
+      photo: {
+        original_name: string;
+        mime_type: string;
+        expired: boolean;
+        status: string;
+        has_poster: boolean;
+      } | null;
     };
     type Conversation = {
       open: boolean;
@@ -698,6 +715,86 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         ).rejects.toThrow(/row-level security/);
       });
     });
+
+    it('vidéos des deux côtés : en préparation, puis lues par l’autre organisation (ADR 0026)', async () => {
+      const video = await assignedRequest('Four vidéos');
+      const sources = app.get(VideoSourceStorage) as MemoryVideoSourceStorage;
+      const data = HAS_FFMPEG ? sampleVideo() : FAKE_VIDEO;
+      const fromTech = await sendVideo(
+        http,
+        sources,
+        technicianPath(video.assignmentId),
+        tech.auth,
+        data,
+        { body: 'Voici le bruit du compresseur' },
+      );
+      expect(fromTech.complete.status).toBe(201);
+      const message = fromTech.complete.body as Message;
+      expect(message.body).toBe('Voici le bruit du compresseur');
+      expect(message.photo).toMatchObject({
+        mime_type: 'video/mp4',
+        status: 'PENDING',
+        has_poster: false,
+      });
+      const fromClient = await sendVideo(
+        http,
+        sources,
+        customerPath(video.requestId),
+        client.auth,
+        data,
+      );
+      expect(fromClient.complete.status).toBe(201);
+      // Une vidéo préparée par un côté ne se termine pas par l'autre
+      const prepared = await http()
+        .post(`${customerPath(video.requestId)}/videos`)
+        .set(client.auth)
+        .send({
+          file_name: 'x.mov',
+          content_type: 'video/quicktime',
+          size_bytes: 100,
+        })
+        .expect(201);
+      await http()
+        .post(
+          `${technicianPath(video.assignmentId)}/videos/${(prepared.body as { upload_id: string }).upload_id}/complete`,
+        )
+        .set(tech.auth)
+        .send({})
+        .expect(404);
+      // Un tiers ne prépare rien
+      await http()
+        .post(`${technicianPath(video.assignmentId)}/videos`)
+        .set(rival.auth)
+        .send({
+          file_name: 'x.mov',
+          content_type: 'video/quicktime',
+          size_bytes: 100,
+        })
+        .expect(404);
+
+      if (!HAS_FFMPEG) return;
+      await app.get(VideoConversionService).runAll();
+      const view = await conversation(customerPath(video.requestId), client);
+      const received = view.items.find((item) => item.id === message.id);
+      expect(received?.photo).toMatchObject({
+        status: 'READY',
+        has_poster: true,
+      });
+      await http()
+        .get(`${customerPath(video.requestId)}/${message.id}/photo`)
+        .set(client.auth)
+        .expect(200);
+      await http()
+        .get(
+          `${customerPath(video.requestId)}/${message.id}/photo?variant=poster`,
+        )
+        .set(client.auth)
+        .expect(200);
+      await http()
+        .get(`${technicianPath(video.assignmentId)}/${message.id}/photo`)
+        .set(rival.auth)
+        .expect(404);
+    }, 120_000);
 
     it('jamais modifié ni supprimé', async () => {
       await asUser(client.id, async () => {

@@ -18,6 +18,8 @@ export interface MediaRetentionReport {
 interface DueFile {
   file_id: string;
   storage_key: string;
+  /** Image d'aperçu d'une vidéo (ADR 0026), effacée avec elle */
+  poster_storage_key: string | null;
 }
 
 /**
@@ -37,11 +39,15 @@ export class MediaRetentionService {
   ) {}
 
   async run(): Promise<MediaRetentionReport> {
-    const report: MediaRetentionReport = { purged: 0, legacyKept: 0, failed: 0 };
+    const report: MediaRetentionReport = {
+      purged: 0,
+      legacyKept: 0,
+      failed: 0,
+    };
     const failedIds = new Set<string>();
     for (let batch = 0; batch < MEDIA_RETENTION_MAX_BATCHES; batch += 1) {
       const due = await this.prisma.client.$queryRaw<DueFile[]>`
-        SELECT file_id, storage_key FROM app.media_retention_due(${MEDIA_RETENTION_BATCH + failedIds.size}::integer)`;
+        SELECT file_id, storage_key, poster_storage_key FROM app.media_retention_due(${MEDIA_RETENTION_BATCH + failedIds.size}::integer)`;
       // Les fichiers en échec dans cette exécution reviennent en tête : on les saute
       const todo = due.filter((row) => !failedIds.has(row.file_id));
       if (todo.length === 0) break;
@@ -55,6 +61,8 @@ export class MediaRetentionService {
         }
         try {
           await this.storage.delete(row.storage_key);
+          if (row.poster_storage_key)
+            await this.storage.delete(row.poster_storage_key);
           done.push(row.file_id);
           report.purged += 1;
         } catch (error) {

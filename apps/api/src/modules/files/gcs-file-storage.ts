@@ -29,9 +29,11 @@ export class GcsFileStorage extends FileStorage {
 
   async signedReadUrl(
     key: string,
-    options: { fileName: string; contentType: string },
+    options: { fileName: string; contentType: string; ttlMs?: number },
   ): Promise<SignedUrl> {
-    const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_MS);
+    const expiresAt = new Date(
+      Date.now() + (options.ttlMs ?? SIGNED_URL_TTL_MS),
+    );
     const [url] = await this.bucket.file(key).getSignedUrl({
       version: 'v4',
       action: 'read',
@@ -40,6 +42,19 @@ export class GcsFileStorage extends FileStorage {
       responseType: options.contentType,
     });
     return { url, expiresAt };
+  }
+
+  async saveFromPath(
+    key: string,
+    path: string,
+    contentType: string,
+  ): Promise<void> {
+    await this.bucket.upload(path, {
+      destination: key,
+      contentType,
+      resumable: true,
+      metadata: { cacheControl: 'private, max-age=0, no-store' },
+    });
   }
 
   async delete(key: string): Promise<void> {

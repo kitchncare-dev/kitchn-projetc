@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import {
   FileStorage,
   SIGNED_URL_TTL_MS,
@@ -18,10 +19,20 @@ export class MemoryFileStorage extends FileStorage {
     return Promise.resolve();
   }
 
-  signedReadUrl(key: string): Promise<SignedUrl> {
+  async saveFromPath(
+    key: string,
+    path: string,
+    contentType: string,
+  ): Promise<void> {
+    this.objects.set(key, { data: await readFile(path), contentType });
+  }
+
+  signedReadUrl(key: string, options?: { ttlMs?: number }): Promise<SignedUrl> {
     if (!this.objects.has(key))
       return Promise.reject(new Error(`Objet absent : ${key}`));
-    const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_MS);
+    const expiresAt = new Date(
+      Date.now() + (options?.ttlMs ?? SIGNED_URL_TTL_MS),
+    );
     return Promise.resolve({
       url: `memory://files/${key}?expires=${expiresAt.getTime()}`,
       expiresAt,

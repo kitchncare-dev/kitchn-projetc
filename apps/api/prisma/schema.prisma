@@ -753,6 +753,18 @@ enum FileScanStatus {
   @@map("file_scan_status")
 }
 
+/// État d'un fichier (ADR 0026) : READY pour tout fichier déposé directement ; une vidéo passe par UPLOADING (envoi
+/// direct au stockage), PENDING (reçue, en attente du job), PROCESSING (en conversion), puis READY ou FAILED.
+enum FileMediaStatus {
+  UPLOADING
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+
+  @@map("file_media_status")
+}
+
 /// Bibliothèque d'équipements d'un établissement (site physique). Même organisation que l'établissement
 /// (clé étrangère composite).
 model Library {
@@ -850,20 +862,27 @@ model EquipmentEvent {
 
 /// Fichier stocké dans le bucket privé (ADR 0008). Le contenu n'est jamais en base ; nom aléatoire dans le bucket.
 model File {
-  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String         @map("organization_id") @db.Uuid
-  storageKey     String         @unique @map("storage_key") @db.VarChar(300)
-  originalName   String         @map("original_name") @db.VarChar(255)
-  mimeType       String         @map("mime_type") @db.VarChar(100)
-  sizeBytes      Int            @map("size_bytes")
-  sha256         String         @db.Char(64)
-  uploadedById   String         @map("uploaded_by") @db.Uuid
-  scanStatus     FileScanStatus @default(NOT_SCANNED) @map("scan_status")
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String          @map("organization_id") @db.Uuid
+  storageKey       String          @unique @map("storage_key") @db.VarChar(300)
+  originalName     String          @map("original_name") @db.VarChar(255)
+  mimeType         String          @map("mime_type") @db.VarChar(100)
+  sizeBytes        Int             @map("size_bytes")
+  /// Connue à la fin de la conversion pour une vidéo (ADR 0026), toujours présente sinon
+  sha256           String?         @db.Char(64)
+  uploadedById     String          @map("uploaded_by") @db.Uuid
+  scanStatus       FileScanStatus  @default(NOT_SCANNED) @map("scan_status")
+  mediaStatus      FileMediaStatus @default(READY) @map("media_status")
+  /// Vidéo convertie (ADR 0026) : durée, dimensions et image d'aperçu (même bucket, même rétention)
+  durationMs       Int?            @map("duration_ms")
+  width            Int?
+  height           Int?
+  posterStorageKey String?         @map("poster_storage_key") @db.VarChar(320)
   /// Média d'intervention effacé du stockage à l'échéance de sa rétention (ADR 0025) : la fiche reste (trace des
   /// litiges), le contenu n'est plus servi (410 `media_expired`)
-  purgedAt       DateTime?      @map("purged_at") @db.Timestamptz(6)
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  purgedAt         DateTime?       @map("purged_at") @db.Timestamptz(6)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization             Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   uploadedBy               User                      @relation("FileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
@@ -874,11 +893,28 @@ model File {
   serviceRequestMessage    ServiceRequestMessage?
   establishmentAccessPhoto Establishment[]           @relation("EstablishmentAccessPhoto")
   technicianProfilePhoto   TechnicianProfile[]       @relation("TechnicianProfilePhoto")
+  videoConversion          VideoConversion?
 
   @@unique([id, organizationId])
   @@index([organizationId])
   @@index([uploadedById])
   @@map("files")
+}
+
+/// Conversion d'une vidéo par le job my-api-video (ADR 0026) : source dans le bucket des sources, tentatives, bail.
+/// Table technique lue et écrite seulement par des fonctions SECURITY DEFINER : aucun droit pour app_runtime.
+model VideoConversion {
+  fileId        String    @id @map("file_id") @db.Uuid
+  sourceKey     String    @map("source_key") @db.VarChar(300)
+  attempts      Int       @default(0)
+  leaseUntil    DateTime? @map("lease_until") @db.Timestamptz(6)
+  failureReason String?   @map("failure_reason") @db.VarChar(300)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@map("video_conversions")
 }
 
 /// Document d'un équipement : photo, plaque signalétique (n° de série), garantie, facture, notice… Archivage logique.

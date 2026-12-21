@@ -4,7 +4,21 @@ import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Assignment, Prisma } from '../../generated/prisma/client.js';
 import { AssignmentsService } from '../dispatch/assignments.service.js';
 import { detectFileType } from '../files/file-type.js';
-import { FilesService, type UploadedFileData } from '../files/files.service.js';
+import type { Tx } from '../../core/database/transaction.js';
+import type {
+  PrepareVideoDto,
+  VideoUploadDto,
+} from '../files/dto/video.dto.js';
+import {
+  FilesService,
+  MEDIA_STATE_SELECT,
+  mediaState,
+  type UploadedFileData,
+} from '../files/files.service.js';
+import {
+  MAX_CONVERSATION_VIDEOS,
+  VIDEO_MAX_DURATION_S,
+} from '../files/video-config.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { OrganizationAccess } from '../organizations/organization-access.service.js';
 import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
@@ -29,7 +43,7 @@ const MESSAGE_INCLUDE = {
       originalName: true,
       mimeType: true,
       sizeBytes: true,
-      purgedAt: true,
+      ...MEDIA_STATE_SELECT,
     },
   },
 } satisfies Prisma.ServiceRequestMessageInclude;
@@ -107,7 +121,41 @@ export class MessagesService {
     const assignment =
       await this.assignments.openConversationForRequest(serviceRequestId);
     if (!assignment) throw CONVERSATION_CLOSED();
-    const row = await this.create(assignment, 'CUSTOMER', userId, body, upload);
+    const row = await this.create(assignment, 'CUSTOMER', userId, body, {
+      upload,
+    });
+    await this.notify(assignment.technicianUserId, userId, row, {
+      link: `/technicien/affectations/${assignment.id}#conversation`,
+    });
+    return toDto(row, userId);
+  }
+
+  /** Vidéo d'un membre de l'organisation cliente (ADR 0026) : prépare l'envoi direct au stockage. */
+  async prepareVideoAsCustomer(
+    serviceRequestId: string,
+    userId: string,
+    input: PrepareVideoDto,
+  ): Promise<VideoUploadDto> {
+    const assignment =
+      await this.assignments.openConversationForRequest(serviceRequestId);
+    if (!assignment) throw CONVERSATION_CLOSED();
+    return this.prepareVideo(assignment, 'CUSTOMER', userId, input);
+  }
+
+  /** Fin d'envoi d'une vidéo du côté client : le message est créé, la vidéo part en conversion. */
+  async sendVideoAsCustomer(
+    serviceRequestId: string,
+    userId: string,
+    fileId: string,
+    body: string | null | undefined,
+  ): Promise<MessageDto> {
+    const assignment =
+      await this.assignments.openConversationForRequest(serviceRequestId);
+    if (!assignment) throw CONVERSATION_CLOSED();
+    const row = await this.create(assignment, 'CUSTOMER', userId, body, {
+      videoFileId: fileId,
+    });
+    await this.files.launchVideoConversion('message');
     await this.notify(assignment.technicianUserId, userId, row, {
       link: `/technicien/affectations/${assignment.id}#conversation`,
     });
@@ -141,24 +189,56 @@ export class MessagesService {
   ): Promise<MessageDto> {
     const assignment = await this.assignments.find(assignmentId);
     if (!isOpen(assignment)) throw CONVERSATION_CLOSED();
-    // Après la clôture, la demande n'est plus lisible par le technicien : seul son créateur l'est
+    const recipientId = await this.technicianRecipient(assignment);
+    const row = await this.create(assignment, 'TECHNICIAN', userId, body, {
+      upload,
+    });
+    await this.notify(recipientId, userId, row, {
+      link: `/demandes/${assignment.serviceRequestId}#conversation`,
+    });
+    return toDto(row, userId);
+  }
+
+  /** Vidéo d'un membre de l'organisation du technicien (ADR 0026) : prépare l'envoi direct au stockage. */
+  async prepareVideoAsTechnician(
+    assignmentId: string,
+    userId: string,
+    input: PrepareVideoDto,
+  ): Promise<VideoUploadDto> {
+    const assignment = await this.assignments.find(assignmentId);
+    if (!isOpen(assignment)) throw CONVERSATION_CLOSED();
+    return this.prepareVideo(assignment, 'TECHNICIAN', userId, input);
+  }
+
+  /** Fin d'envoi d'une vidéo du côté technicien : le message est créé, la vidéo part en conversion. */
+  async sendVideoAsTechnician(
+    assignmentId: string,
+    userId: string,
+    fileId: string,
+    body: string | null | undefined,
+  ): Promise<MessageDto> {
+    const assignment = await this.assignments.find(assignmentId);
+    if (!isOpen(assignment)) throw CONVERSATION_CLOSED();
+    const recipientId = await this.technicianRecipient(assignment);
+    const row = await this.create(assignment, 'TECHNICIAN', userId, body, {
+      videoFileId: fileId,
+    });
+    await this.files.launchVideoConversion('message');
+    await this.notify(recipientId, userId, row, {
+      link: `/demandes/${assignment.serviceRequestId}#conversation`,
+    });
+    return toDto(row, userId);
+  }
+
+  /** Destinataire côté client : après la clôture, la demande n'est plus lisible par le technicien, son créateur l'est. */
+  private async technicianRecipient(assignment: Assignment): Promise<string> {
     const recipientId =
       assignment.status === 'ACTIVE'
         ? (await this.requests.findAssigned([assignment.serviceRequestId]))[0]
             ?.createdById
         : await this.assignments.completedRequestCreator(assignment.id);
     if (!recipientId) throw OUT_OF_SCOPE('assignment');
-    const row = await this.create(
-      assignment,
-      'TECHNICIAN',
-      userId,
-      body,
-      upload,
-    );
-    await this.notify(recipientId, userId, row, {
-      link: `/demandes/${assignment.serviceRequestId}#conversation`,
-    });
-    return toDto(row, userId);
+    return recipientId;
   }
 
   // ------------------------------------------------------------------ commun
@@ -203,13 +283,14 @@ export class MessagesService {
   async photoLink(
     where: Where,
     messageId: string,
+    variant?: 'poster',
   ): Promise<{ url: string; expires_at: string }> {
     const message = await this.prisma.client.serviceRequestMessage.findFirst({
       where: { id: messageId, ...where, fileId: { not: null } },
       select: { fileId: true },
     });
     if (!message?.fileId) throw PHOTO_NOT_FOUND();
-    const link = await this.files.signedUrl(message.fileId);
+    const link = await this.files.signedUrl(message.fileId, { variant });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
@@ -260,15 +341,65 @@ export class MessagesService {
     };
   }
 
+  /** Organisation propriétaire des fichiers d'un côté de la conversation. */
+  private ownerOrganization(assignment: Assignment, side: MessageSide): string {
+    return side === 'CUSTOMER'
+      ? assignment.organizationId
+      : assignment.technicianOrganizationId;
+  }
+
+  private async prepareVideo(
+    assignment: Assignment,
+    side: MessageSide,
+    userId: string,
+    input: PrepareVideoDto,
+  ): Promise<VideoUploadDto> {
+    this.files.assertVideoEnabled();
+    const { file, uploadUrl } = await this.prisma.client.$transaction(
+      async (tx) => {
+        await this.assertVideoRoom(tx, assignment.id);
+        return this.files.prepareVideo(
+          tx,
+          this.ownerOrganization(assignment, side),
+          userId,
+          {
+            fileName: input.file_name,
+            contentType: input.content_type,
+            sizeBytes: input.size_bytes,
+          },
+        );
+      },
+    );
+    return {
+      upload_id: file.id,
+      upload_url: uploadUrl,
+      max_duration_s: VIDEO_MAX_DURATION_S,
+    };
+  }
+
+  /** 10 vidéos au plus par conversation (ADR 0026), en plus de la limite des photos. */
+  private async assertVideoRoom(tx: Tx, assignmentId: string): Promise<void> {
+    const videos = await tx.serviceRequestMessage.count({
+      where: { assignmentId, file: { mimeType: 'video/mp4' } },
+    });
+    if (videos >= MAX_CONVERSATION_VIDEOS)
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        `${MAX_CONVERSATION_VIDEOS} vidéos au plus par conversation`,
+        'too_many_videos',
+      );
+  }
+
   private async create(
     assignment: Assignment,
     side: MessageSide,
     userId: string,
     body: string | null | undefined,
-    upload: UploadedFileData | undefined,
+    media: { upload?: UploadedFileData; videoFileId?: string },
   ): Promise<MessageRow> {
+    const { upload, videoFileId } = media;
     const text = body?.trim() || null;
-    const hasFile = Boolean(upload);
+    const hasFile = Boolean(upload) || Boolean(videoFileId);
     if (!text && !hasFile)
       throw invalid('Écrivez un message ou joignez une photo', 'message_empty');
     const contact = text ? contactDetailsIn(text) : null;
@@ -289,10 +420,7 @@ export class MessagesService {
       where: { id: userId },
       select: { firstName: true },
     });
-    const ownerOrganizationId =
-      side === 'CUSTOMER'
-        ? assignment.organizationId
-        : assignment.technicianOrganizationId;
+    const ownerOrganizationId = this.ownerOrganization(assignment, side);
     try {
       return await this.prisma.client.$transaction(async (tx) => {
         let fileId: string | null = null;
@@ -306,11 +434,28 @@ export class MessagesService {
               `${MAX_MESSAGE_PHOTOS} photos au plus par conversation`,
               'too_many_photos',
             );
-          fileId = (
-            await this.files.store(tx, ownerOrganizationId, userId, upload, {
-              ephemeral: true,
-            })
-          ).id;
+          if (videoFileId) {
+            await this.assertVideoRoom(tx, assignment.id);
+            const video = await this.files.receiveVideo(
+              tx,
+              videoFileId,
+              userId,
+            );
+            // Préparée pour ce côté de la conversation seulement
+            if (video.organizationId !== ownerOrganizationId)
+              throw new ApiException(
+                HttpStatus.NOT_FOUND,
+                'Vidéo introuvable',
+                'video_not_found',
+              );
+            fileId = video.id;
+          } else {
+            fileId = (
+              await this.files.store(tx, ownerOrganizationId, userId, upload, {
+                ephemeral: true,
+              })
+            ).id;
+          }
         }
         return tx.serviceRequestMessage.create({
           data: {
@@ -387,6 +532,7 @@ function toDto(row: MessageRow, userId: string): MessageDto {
           mime_type: row.file.mimeType,
           size_bytes: row.file.sizeBytes,
           expired: row.file.purgedAt !== null,
+          ...mediaState(row.file),
         }
       : null,
     created_at: row.createdAt.toISOString(),

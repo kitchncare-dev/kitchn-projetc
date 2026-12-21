@@ -14,6 +14,7 @@ import {
   resolveRedisOptions,
 } from '../../core/queue/redis-config.js';
 import { MediaRetentionService } from '../files/media-retention.service.js';
+import { VideoConversionService } from '../files/video-conversion.service.js';
 import { MailOutboxSweeper } from '../mail/mail-outbox.sweeper.js';
 import { DocumentAlertsService } from './document-alerts.service.js';
 import { NotificationsService } from './notifications.service.js';
@@ -33,6 +34,9 @@ export const MAIL_OUTBOX_PURGE_CRON = '40 3 * * *';
 /** Effacement quotidien des médias d'intervention arrivés à échéance (ADR 0025) : 3 h 50, heure de Paris. */
 export const MEDIA_RETENTION_JOB = 'media-retention';
 export const MEDIA_RETENTION_CRON = '50 3 * * *';
+/** Vidéos en souffrance (ADR 0026) : relance du job de conversion si un lancement s'est perdu, toutes les 5 minutes. */
+export const VIDEO_SWEEP_JOB = 'video-sweep';
+export const VIDEO_SWEEP_EVERY_MS = 5 * 60_000;
 
 /**
  * Tâches planifiées (service my-api-worker, ADR 0010) : planificateur BullMQ (une seule exécution par échéance,
@@ -52,6 +56,7 @@ export class MaintenanceProcessor
     private readonly notifications: NotificationsService,
     private readonly mailOutbox: MailOutboxSweeper,
     private readonly mediaRetention: MediaRetentionService,
+    private readonly videos: VideoConversionService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -105,6 +110,11 @@ export class MaintenanceProcessor
             removeOnFail: 100,
           },
         },
+        {
+          id: VIDEO_SWEEP_JOB,
+          repeat: { every: VIDEO_SWEEP_EVERY_MS },
+          opts: { removeOnComplete: true, removeOnFail: 100 },
+        },
       ],
       this.logger,
     );
@@ -121,6 +131,7 @@ export class MaintenanceProcessor
         if (job.name === MAIL_OUTBOX_SWEEP_JOB) return this.mailOutbox.sweep();
         if (job.name === MAIL_OUTBOX_PURGE_JOB) return this.mailOutbox.purge();
         if (job.name === MEDIA_RETENTION_JOB) return this.mediaRetention.run();
+        if (job.name === VIDEO_SWEEP_JOB) return this.videos.sweep();
         this.logger.warn(`Tâche inconnue ignorée : ${job.name}`);
         return undefined;
       },

@@ -340,12 +340,14 @@ export class AssignmentsService implements OnModuleInit {
   async attachmentLink(
     id: string,
     attachmentId: string,
+    variant?: 'poster',
   ): Promise<RequestDownloadLinkDto> {
     const assignment = await this.find(id);
     if (assignment.status !== 'ACTIVE') throw OUT_OF_SCOPE('assignment');
     return this.requests.attachmentLink(
       assignment.serviceRequestId,
       attachmentId,
+      variant,
     );
   }
 
