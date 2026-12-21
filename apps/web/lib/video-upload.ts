@@ -78,21 +78,36 @@ function putVideo(url: string, file: File, onProgress: (ratio: number) => void, 
   });
 }
 
+/**
+ * Vidéos déjà déposées dont la fin d'envoi n'a pas abouti, par clé d'idempotence : un nouvel essai reprend
+ * la même fiche (même chemin, donc même clé valable) sans renvoyer le fichier.
+ */
+const deposited = new Map<string, string>();
+
 /** Envoi complet d'une vidéo : préparation, dépôt (progression de 0 à 1), fin d'envoi. */
 export async function uploadVideo<T>(
   target: VideoTarget,
   file: File,
   options: { body?: string | null; key: string; onProgress?: (ratio: number) => void; signal?: AbortSignal },
 ): Promise<{ ok: true; result: T } | ActionFailure> {
-  const prepared = await prepareVideoUpload(target, { name: file.name, type: file.type, size: file.size });
-  if (!prepared.ok) return { ...prepared, message: `${file.name} : ${prepared.message}` };
-  const sent = await putVideo(prepared.uploadUrl, file, options.onProgress ?? (() => undefined), options.signal);
-  if (!sent)
-    return {
-      ok: false,
-      kind: "unavailable",
-      message: `${file.name} n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez.`,
-    };
+  let uploadId = deposited.get(options.key);
+  if (!uploadId) {
+    const prepared = await prepareVideoUpload(target, { name: file.name, type: file.type, size: file.size });
+    if (!prepared.ok) return { ...prepared, message: `${file.name} : ${prepared.message}` };
+    const sent = await putVideo(prepared.uploadUrl, file, options.onProgress ?? (() => undefined), options.signal);
+    if (!sent)
+      return {
+        ok: false,
+        kind: "unavailable",
+        message: `${file.name} n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez.`,
+      };
+    uploadId = prepared.uploadId;
+    deposited.set(options.key, uploadId);
+  }
   options.onProgress?.(1);
-  return completeVideoUpload<T>(target, prepared.uploadId, options.body ?? null, options.key);
+  const completed = await completeVideoUpload<T>(target, uploadId, options.body ?? null, options.key);
+  // Réussite, ou refus définitif (vidéo absente, déjà reçue, limite) : le prochain essai repart de zéro.
+  // Panne passagère ou session perdue : la vidéo déposée est gardée pour le nouvel essai.
+  if (completed.ok || completed.kind === "conflict" || completed.kind === "rejected") deposited.delete(options.key);
+  return completed;
 }

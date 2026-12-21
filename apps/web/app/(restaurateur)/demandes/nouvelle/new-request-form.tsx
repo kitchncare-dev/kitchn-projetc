@@ -553,7 +553,10 @@ function RequestForm({
         if (!uploaded.ok) {
           setProgress("");
           setErrors({ videos: uploaded.message });
-          setMessage(`${uploaded.message} Retirez cette vidéo ou réessayez.`);
+          // Panne passagère : le message dit déjà de réessayer ; refus : la vidéo est à retirer ou à remplacer
+          setMessage(
+            uploaded.kind === "unavailable" ? uploaded.message : `${uploaded.message} Retirez cette vidéo ou réessayez.`,
+          );
           return;
         }
         created.current.photos.add(video);
