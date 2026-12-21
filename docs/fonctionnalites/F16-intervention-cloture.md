@@ -27,6 +27,8 @@ Décisions du propriétaire du 2026-12-08 :
 ## Données concernées
 Migrations `f16_statuses`, `f16_reminders` (colonnes `reminders_sent`, `last_reminder_at`, politique du contexte système sur `interventions`) (valeurs `COMPLETED` des statuts de demande et d'affectation, seules : une valeur d'énumération ajoutée ne sert pas dans la même transaction) et `f16_interventions` : tables `quote_start_codes` (inutilisée depuis le 2026-12-09, suppression à valider), `interventions`, `intervention_photos`, colonne `equipment_history_entries.intervention_id`, index « une demande ouverte par équipement » recréé (clôture exclue). Migration `start_codes` (2026-12-09) : table `assignment_start_codes`, colonnes `assignments.arrival_method`, `start_on_site_since`, `start_presence_confirmed_at`, `interventions.start_method`, fonction `app.check_assignment_start_code`. Détail : `../architecture/modele-donnees.md`. Contexte système `interventions` : `../architecture/decisions/0014-contexte-systeme-interventions.md`.
 
+- **Rétention (2026-12-21, ADR 0025)** : les photos avant et après sont effacées du stockage 7 jours après la clôture ou l'annulation de la demande (ou 7 jours après leur envoi s'il est plus tardif) ; la fiche reste, le téléchargement répond 410 `media_expired` et l'API renvoie `expired: true`. Tâche `media-retention` du worker, chaque nuit.
+
 ## Routes API
 | Méthode | Route | Rôle | Statut |
 |---|---|---|---|

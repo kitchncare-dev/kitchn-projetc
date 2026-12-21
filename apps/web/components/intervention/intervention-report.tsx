@@ -24,7 +24,12 @@ export function PhotoLinks({
       <h3 className="text-lg font-semibold">Photos {PHOTO_KIND_LABEL[kind].toLowerCase()}</h3>
       <MediaGallery
         className="mt-2"
-        items={photos.map((photo) => ({ src: href(photo.id), kind: mediaKind(photo.mime_type), name: photo.original_name }))}
+        items={photos.map((photo) => ({
+          src: href(photo.id),
+          kind: mediaKind(photo.mime_type),
+          name: photo.original_name,
+          expired: photo.expired,
+        }))}
       />
     </div>
   );

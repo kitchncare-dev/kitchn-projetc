@@ -5,7 +5,7 @@ import NextImage from "next/image";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 
-import type { MediaItem } from "@/lib/media";
+import { EXPIRED_MEDIA_MESSAGE, type MediaItem } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 // Lecteur plein écran des pièces jointes (demande du propriétaire, 2026-12-21), sur le modèle de celui de Twitter :
@@ -104,7 +104,7 @@ function Viewer({
   // Médias voisins chargés d'avance : le passage au suivant est immédiat (le BFF les laisse en cache 5 minutes)
   useEffect(() => {
     for (const neighbour of [items[index - 1], items[index + 1]]) {
-      if (neighbour?.kind === "image") {
+      if (neighbour?.kind === "image" && !neighbour.expired) {
         const image = new Image();
         image.src = neighbour.src;
       }
@@ -340,6 +340,7 @@ function Viewer({
 
 function Media({ item, pictureRef }: { item: MediaItem; pictureRef: RefObject<HTMLImageElement | null> }) {
   const [failed, setFailed] = useState(false);
+  if (item.expired) return <Unavailable item={item} message={EXPIRED_MEDIA_MESSAGE} link={false} />;
   if (failed) return <Unavailable item={item} message="Ce fichier n'a pas pu être affiché ici." />;
   switch (item.kind) {
     case "image":
@@ -383,19 +384,21 @@ function Media({ item, pictureRef }: { item: MediaItem; pictureRef: RefObject<HT
   }
 }
 
-function Unavailable({ item, message }: { item: MediaItem; message: string }) {
+function Unavailable({ item, message, link = true }: { item: MediaItem; message: string; link?: boolean }) {
   return (
     <div className="flex max-w-xs flex-col items-center gap-4 px-6 text-center">
       <FileText aria-hidden="true" className="size-10 text-muted-foreground" />
       <p>{message}</p>
-      <a
-        href={item.src}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex min-h-11 items-center rounded-full bg-muted px-5 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        Ouvrir le fichier
-      </a>
+      {link ? (
+        <a
+          href={item.src}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center rounded-full bg-muted px-5 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          Ouvrir le fichier
+        </a>
+      ) : null}
     </div>
   );
 }

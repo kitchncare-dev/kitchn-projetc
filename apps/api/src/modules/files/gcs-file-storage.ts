@@ -41,4 +41,8 @@ export class GcsFileStorage extends FileStorage {
     });
     return { url, expiresAt };
   }
+
+  async delete(key: string): Promise<void> {
+    await this.bucket.file(key).delete({ ignoreNotFound: true });
+  }
 }

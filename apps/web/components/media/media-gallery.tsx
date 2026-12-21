@@ -1,22 +1,25 @@
 "use client";
 
-import { FileText, ImageOff, Paperclip, Play } from "lucide-react";
+import { FileText, FileX, ImageOff, Paperclip, Play } from "lucide-react";
 import NextImage from "next/image";
 import { useState, type ReactNode } from "react";
 
-import type { MediaItem } from "@/lib/media";
+import { EXPIRED_MEDIA_MESSAGE, type MediaItem } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 import { MediaViewer } from "./media-viewer";
 
 // Pièces jointes d'un écran : vignettes des photos et vidéos (grille), puis les documents (lignes). Un clic ouvre
-// le lecteur plein écran sur ce média ; on passe aux autres sans le fermer.
+// le lecteur plein écran sur ce média ; on passe aux autres sans le fermer. Un média expiré (rétention, ADR 0025)
+// reste à sa place, inerte, sans requête, et n'entre pas dans le lecteur.
 
 export function MediaGallery({ items, className }: { items: MediaItem[]; className?: string }) {
   const [open, setOpen] = useState<number | null>(null);
   if (items.length === 0) return null;
-  const visual = items.map((item, index) => ({ item, index })).filter(({ item }) => item.kind === "image" || item.kind === "video");
-  const files = items.map((item, index) => ({ item, index })).filter(({ item }) => item.kind !== "image" && item.kind !== "video");
+  const viewable = items.filter((item) => !item.expired);
+  const entries = items.map((item) => ({ item, index: viewable.indexOf(item) }));
+  const visual = entries.filter(({ item }) => item.kind === "image" || item.kind === "video");
+  const files = entries.filter(({ item }) => item.kind !== "image" && item.kind !== "video");
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {visual.length > 0 ? (
@@ -32,23 +35,31 @@ export function MediaGallery({ items, className }: { items: MediaItem[]; classNa
         <ul className="flex flex-col">
           {files.map(({ item, index }) => (
             <li key={item.src}>
-              <button
-                type="button"
-                onClick={() => setOpen(index)}
-                className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                {item.kind === "pdf" ? (
-                  <FileText aria-hidden="true" className="size-4 shrink-0" />
-                ) : (
-                  <Paperclip aria-hidden="true" className="size-4 shrink-0" />
-                )}
-                <span className="truncate">{item.name}</span>
-              </button>
+              {item.expired ? (
+                <span className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm text-muted-foreground">
+                  <FileX aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="truncate">{item.name}</span>
+                  <span className="shrink-0">· expiré</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setOpen(index)}
+                  className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {item.kind === "pdf" ? (
+                    <FileText aria-hidden="true" className="size-4 shrink-0" />
+                  ) : (
+                    <Paperclip aria-hidden="true" className="size-4 shrink-0" />
+                  )}
+                  <span className="truncate">{item.name}</span>
+                </button>
+              )}
             </li>
           ))}
         </ul>
       ) : null}
-      <MediaViewer items={items} index={open} onIndexChange={setOpen} onClose={() => setOpen(null)} />
+      <MediaViewer items={viewable} index={open} onIndexChange={setOpen} onClose={() => setOpen(null)} />
     </div>
   );
 }
@@ -121,6 +132,7 @@ export function MediaThumbnail({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  if (item.expired) return <ExpiredTile item={item} className={className} />;
   return (
     <button
       type="button"
@@ -164,5 +176,23 @@ export function MediaThumbnail({
         />
       )}
     </button>
+  );
+}
+
+/** Emplacement d'une photo ou d'une vidéo effacée à l'échéance de sa rétention (ADR 0025) : inerte, sans requête. */
+export function ExpiredTile({ item, className }: { item: MediaItem; className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={`${item.name} : ${EXPIRED_MEDIA_MESSAGE}`}
+      title={EXPIRED_MEDIA_MESSAGE}
+      className={cn(
+        "flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl bg-muted px-2 text-center text-sm text-muted-foreground",
+        className,
+      )}
+    >
+      <ImageOff aria-hidden="true" className="size-5" />
+      Média expiré
+    </span>
   );
 }

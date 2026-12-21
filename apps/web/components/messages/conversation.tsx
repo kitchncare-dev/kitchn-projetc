@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { Camera, LoaderCircle, MessageSquare, RotateCcw, X } from "lucide-react";
 import { cn } from "cn";
 
+import { ExpiredTile } from "@/components/media/media-gallery";
 import { MediaViewer } from "@/components/media/media-viewer";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
@@ -237,7 +238,8 @@ function MessageList({
   const scroller = useRef<HTMLOListElement>(null);
   // Photo ouverte dans le lecteur, retenue par l'identifiant du message : la liste change pendant l'actualisation
   const [openPhoto, setOpenPhoto] = useState<string | null>(null);
-  const photos = items.filter((message) => message.photo !== null);
+  // Photos encore disponibles ; une photo effacée par la rétention (ADR 0025) reste à sa place, inerte
+  const photos = items.filter((message) => message.photo !== null && !message.photo.expired);
   const media: MediaItem[] = photos.map((message) => ({
     src: photoHref(message.id),
     kind: mediaKind(message.photo?.mime_type ?? "image/jpeg"),
@@ -309,7 +311,12 @@ function MessageList({
               meta={grouped ? null : `${message.mine ? "Vous" : message.author_first_name} · ${when(message.created_at)}`}
               body={message.body}
               photo={
-                message.photo ? (
+                message.photo?.expired ? (
+                  <ExpiredTile
+                    item={{ src: photoHref(message.id), kind: "image", name: "Photo", expired: true }}
+                    className="w-40"
+                  />
+                ) : message.photo ? (
                   <button
                     type="button"
                     onClick={() => setOpenPhoto(message.id)}

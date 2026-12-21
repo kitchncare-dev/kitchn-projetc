@@ -28,6 +28,11 @@ export class MemoryFileStorage extends FileStorage {
     });
   }
 
+  delete(key: string): Promise<void> {
+    this.objects.delete(key);
+    return Promise.resolve();
+  }
+
   /** Contenu d'un objet (tests). */
   read(key: string): Buffer | undefined {
     return this.objects.get(key)?.data;

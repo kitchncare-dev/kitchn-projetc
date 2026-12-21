@@ -503,6 +503,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
                   src: `/bff/demandes/${encodeURIComponent(request.id)}/pieces/${encodeURIComponent(file.id)}`,
                   kind: mediaKind(file.mime_type),
                   name: file.original_name,
+                  expired: file.expired,
                 }))}
               />
               <p className="text-sm text-muted-foreground">

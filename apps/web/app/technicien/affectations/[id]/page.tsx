@@ -398,6 +398,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
               src: `/bff/technicien/missions/${encodeURIComponent(assignment.id)}/pieces/${encodeURIComponent(file.id)}`,
               kind: mediaKind(file.mime_type),
               name: file.original_name,
+              expired: file.expired,
             }))}
           />
           <EquipmentFacts equipment={request.equipment} />

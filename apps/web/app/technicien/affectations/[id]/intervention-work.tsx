@@ -397,6 +397,7 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
     src: `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/photos/${encodeURIComponent(photo.id)}`,
     kind: mediaKind(photo.mime_type),
     name: photo.original_name,
+    expired: photo.expired,
   });
   const viewed = viewing ? intervention.photos.filter((photo) => photo.kind === viewing.kind).map(mediaOf) : [];
 

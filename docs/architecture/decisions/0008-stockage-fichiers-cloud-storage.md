@@ -13,7 +13,7 @@ Contraintes : tout tourne sur Google Cloud (Cloud Run, Cloud SQL) ; le navigateu
 ### Où
 - **Cloud Storage**, un bucket **privé** par environnement : `<projet>-files` (`kitchn-dev-515310-files`, `kitchn-prod-515310-files`), région `europe-west9` (Paris), comme l'API et la base.
 - Accès uniforme par IAM (pas d'ACL par objet), **prévention de l'accès public imposée**, suppression douce de 30 jours (filet en cas d'erreur).
-- Seul le compte de l'API (`sa-app-runtime`) y accède : **créer et lire**, sans supprimer ni remplacer (ajout seul, comme en base, ADR 0006). Variable `FILES_BUCKET` sur `my-api`.
+- Seul le compte de l'API (`sa-app-runtime`) y accède : **créer et lire**, sans supprimer ni remplacer (ajout seul, comme en base, ADR 0006). Variable `FILES_BUCKET` sur `my-api`. Exception précisée par l'ADR 0025 (2026-12-21) : suppression des seuls médias d'intervention (préfixe `ephemeral/`, condition IAM) à l'échéance de leur rétention.
 
 ### Comment
 - **Envoi** : navigateur → front (BFF) → API → bucket. L'API vérifie les droits, la **taille** (10 Mo au plus par fichier) et le **type réel** du fichier (signature des premiers octets, pas l'extension ni l'en-tête envoyé) : JPEG, PNG, WebP, HEIC et PDF. Pas d'envoi direct du navigateur vers le bucket : pas de règle CORS à ouvrir, et aucun fichier n'entre sans contrôle de l'API.

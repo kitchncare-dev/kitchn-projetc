@@ -174,7 +174,7 @@ export type Assignment = {
     /** Ce que perçoit le technicien pour le déplacement */
     technician_fee_cents: number | null;
     currency: string;
-    attachments: { id: string; original_name: string; mime_type: string; size_bytes: number }[];
+    attachments: { id: string; original_name: string; mime_type: string; size_bytes: number; expired: boolean }[];
   };
   allowed_actions: string[];
 };

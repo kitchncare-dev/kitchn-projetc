@@ -384,6 +384,7 @@ export class ServiceRequestsService {
         request.organizationId,
         userId,
         upload,
+        { ephemeral: true },
       );
       return tx.serviceRequestAttachment.create({
         data: {

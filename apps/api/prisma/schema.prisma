@@ -859,6 +859,9 @@ model File {
   sha256         String         @db.Char(64)
   uploadedById   String         @map("uploaded_by") @db.Uuid
   scanStatus     FileScanStatus @default(NOT_SCANNED) @map("scan_status")
+  /// Média d'intervention effacé du stockage à l'échéance de sa rétention (ADR 0025) : la fiche reste (trace des
+  /// litiges), le contenu n'est plus servi (410 `media_expired`)
+  purgedAt       DateTime?      @map("purged_at") @db.Timestamptz(6)
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

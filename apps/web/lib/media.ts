@@ -10,7 +10,11 @@ export interface MediaItem {
   name: string;
   /** Texte alternatif d'une image. */
   alt?: string;
+  /** Effacé 7 jours après la clôture de la demande (rétention, ADR 0025) : affiché comme tel, jamais demandé. */
+  expired?: boolean;
 }
+
+export const EXPIRED_MEDIA_MESSAGE = "Média effacé 7 jours après la clôture de la demande.";
 
 /**
  * Nature d'un fichier d'après son type MIME. HEIC/HEIF comptent comme des images : Safari les affiche ; ailleurs,

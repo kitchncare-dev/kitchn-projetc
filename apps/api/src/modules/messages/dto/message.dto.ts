@@ -41,6 +41,8 @@ export class MessagePhotoDto {
   @ApiProperty() original_name!: string;
   @ApiProperty() mime_type!: string;
   @ApiProperty() size_bytes!: number;
+  /** Média effacé à l'échéance de sa rétention (ADR 0025) : le téléchargement répond 410 `media_expired` */
+  @ApiProperty() expired!: boolean;
 }
 
 export class MessageDto {

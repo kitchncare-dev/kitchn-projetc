@@ -10,7 +10,7 @@ export type Message = {
   author_first_name: string;
   mine: boolean;
   body: string | null;
-  photo: { original_name: string; mime_type: string; size_bytes: number } | null;
+  photo: { original_name: string; mime_type: string; size_bytes: number; expired: boolean } | null;
   created_at: string;
 };
 

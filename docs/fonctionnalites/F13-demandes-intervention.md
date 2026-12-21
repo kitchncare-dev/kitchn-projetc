@@ -45,6 +45,8 @@ Un membre d'une organisation cliente signale une panne ou demande une interventi
 ## Données concernées
 Tables `service_requests`, `service_request_attachments`, `service_request_status_history` (migration `f13_service_requests`), `travel_fee_settings` et colonnes de frais de `service_requests` (migration `f13b_travel_fees`) ; lecture de `establishments`, `equipment`, `files`. Voir `../architecture/modele-donnees.md`.
 
+- **Rétention (2026-12-21, ADR 0025)** : les pièces jointes sont effacées du stockage 7 jours après la clôture ou l'annulation de la demande (ou 7 jours après leur envoi s'il est plus tardif) ; la fiche reste, le téléchargement répond 410 `media_expired` et l'API renvoie `expired: true`. Tâche `media-retention` du worker, chaque nuit.
+
 ## Routes API
 | Méthode | Route | Accès | Statut |
 |---|---|---|---|

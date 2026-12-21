@@ -42,7 +42,14 @@ const INTERVENTION_INCLUDE = {
     where: { archivedAt: null },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
-      file: { select: { originalName: true, mimeType: true, sizeBytes: true } },
+      file: {
+        select: {
+          originalName: true,
+          mimeType: true,
+          sizeBytes: true,
+          purgedAt: true,
+        },
+      },
     },
   },
 } satisfies Prisma.InterventionInclude;
@@ -330,6 +337,7 @@ export class InterventionsService {
         intervention.technicianOrganizationId,
         userId,
         upload,
+        { ephemeral: true },
       );
       await tx.interventionPhoto.create({
         data: {
@@ -668,6 +676,7 @@ function toDto(row: InterventionRow, isTechnician: boolean): InterventionDto {
       original_name: photo.file.originalName,
       mime_type: photo.file.mimeType,
       size_bytes: photo.file.sizeBytes,
+      expired: photo.file.purgedAt !== null,
       created_at: photo.createdAt.toISOString(),
     })),
     allowed_actions: isTechnician

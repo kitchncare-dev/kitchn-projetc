@@ -24,7 +24,14 @@ import {
 export const MESSAGE_SEND = 'message.send';
 
 const MESSAGE_INCLUDE = {
-  file: { select: { originalName: true, mimeType: true, sizeBytes: true } },
+  file: {
+    select: {
+      originalName: true,
+      mimeType: true,
+      sizeBytes: true,
+      purgedAt: true,
+    },
+  },
 } satisfies Prisma.ServiceRequestMessageInclude;
 type MessageRow = Prisma.ServiceRequestMessageGetPayload<{
   include: typeof MESSAGE_INCLUDE;
@@ -300,7 +307,9 @@ export class MessagesService {
               'too_many_photos',
             );
           fileId = (
-            await this.files.store(tx, ownerOrganizationId, userId, upload)
+            await this.files.store(tx, ownerOrganizationId, userId, upload, {
+              ephemeral: true,
+            })
           ).id;
         }
         return tx.serviceRequestMessage.create({
@@ -377,6 +386,7 @@ function toDto(row: MessageRow, userId: string): MessageDto {
           original_name: row.file.originalName,
           mime_type: row.file.mimeType,
           size_bytes: row.file.sizeBytes,
+          expired: row.file.purgedAt !== null,
         }
       : null,
     created_at: row.createdAt.toISOString(),

@@ -9,7 +9,7 @@ export type ServiceRequestDetail = ServiceRequestSummary & {
   created_by: { id: string; first_name: string; last_name: string };
   cancelled_at: string | null;
   cancel_reason: string | null;
-  attachments: { id: string; original_name: string; mime_type: string; size_bytes: number; created_at: string }[];
+  attachments: { id: string; original_name: string; mime_type: string; size_bytes: number; expired: boolean; created_at: string }[];
   travel_fee_cents: number | null;
   currency: string | null;
   price_increase: {

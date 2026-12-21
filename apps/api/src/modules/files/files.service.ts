@@ -4,7 +4,7 @@ import { PrismaService } from '../../core/database/prisma.service.js';
 import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { File } from '../../generated/prisma/client.js';
-import { FileStorage, type SignedUrl } from './file-storage.js';
+import { EPHEMERAL_PREFIX, FileStorage, type SignedUrl } from './file-storage.js';
 import {
   ACCEPTED_TYPES,
   cleanFileName,
@@ -36,6 +36,7 @@ export class FilesService {
     organizationId: string,
     uploadedById: string,
     upload: UploadedFileData | undefined,
+    options: { ephemeral?: boolean } = {},
   ): Promise<File> {
     if (!upload || upload.size === 0 || upload.buffer.length === 0) {
       throw new ApiException(
@@ -59,7 +60,8 @@ export class FilesService {
         'unsupported_file_type',
       );
     }
-    const storageKey = `org/${organizationId}/${randomUUID()}`;
+    // Média d'intervention (pièce jointe, photo de message ou du compte rendu) : préfixe effaçable (ADR 0025)
+    const storageKey = `${options.ephemeral ? EPHEMERAL_PREFIX : ''}org/${organizationId}/${randomUUID()}`;
     // Dépôt d'abord : si l'enregistrement échoue ensuite, il ne reste qu'un objet orphelin (jamais une fiche sans contenu)
     await this.storage.save(storageKey, upload.buffer, mimeType);
     return tx.file.create({
@@ -88,6 +90,13 @@ export class FilesService {
         HttpStatus.NOT_FOUND,
         'Fichier introuvable',
         'file_not_found',
+      );
+    }
+    if (file.purgedAt) {
+      throw new ApiException(
+        HttpStatus.GONE,
+        'Média expiré : il a été effacé 7 jours après la clôture de la demande',
+        'media_expired',
       );
     }
     return this.storage.signedReadUrl(file.storageKey, {

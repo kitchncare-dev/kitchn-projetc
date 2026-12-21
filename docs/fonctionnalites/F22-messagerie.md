@@ -26,6 +26,8 @@ Choix techniques provisoires (à confirmer par le propriétaire, `regles-a-valid
 ## Données concernées
 Tables `service_request_messages`, `message_reads` (dernière lecture) et fonction `app.message_file_ids()` (`../architecture/modele-donnees.md`, F22) ; fichiers (`files`) de l'organisation de l'auteur ; notifications (`notifications`).
 
+- **Rétention (2026-12-21, ADR 0025)** : les photos des messages sont effacées du stockage 7 jours après la clôture ou l'annulation de la demande (ou 7 jours après leur envoi s'il est plus tardif) ; la fiche reste, le téléchargement répond 410 `media_expired` et l'API renvoie `expired: true`. Tâche `media-retention` du worker, chaque nuit.
+
 ## Routes API
 | Méthode | Route | Rôle | Statut |
 |---|---|---|---|
