@@ -24,6 +24,9 @@ Toi (Telegram) ──► bot ──► telegram-bridge (Cloud Run) ──► iss
 | `/sre_on` | Après confirmation, désactive l'interrupteur de l'agent SRE : les actions que tu approuves peuvent s'exécuter. |
 | `/sre_off` | Arrêt d'urgence de l'agent SRE : plus aucune action exécutée. |
 | `/sre_rearmer` | Réarme le disjoncteur de l'agent SRE après des échecs. |
+| `/valider` | Après confirmation, enregistre la configuration actuelle de `my-api` et `my-web-app` (accès public, nombre d'instances) comme **référence** : l'agent pourra proposer d'y revenir (runbook `restore_cloud_run_config`, toujours avec ton approbation). Refusé en mode maintenance. |
+| `/sre_fin_maintenance` | Lève le mode maintenance de l'agent si `/start_all` n'a pas pu le faire. |
+| *(automatique)* | **Mode maintenance** : `/shutdown` le pose sur l'agent SRE **avant** d'éteindre (alertes enregistrées, ni diagnostiquées ni relayées ici, aucune action) ; `/start_all` le lève quand tout est rallumé. Agent injoignable : l'arrêt continue, et les alertes sont relayées comme avant. |
 | *(automatique)* | Les **alertes Cloud Monitoring** du dev arrivent ici (route `/alert`, ADR 0016) : « 🚨 Alerte » avec la consigne de la règle et le lien vers l'incident, puis « ✅ Résolue ». |
 
 Tu reçois une notification au démarrage et à la fin de l'orchestrateur (PR, questions, échec, consommation), au verdict de la relecture IA, lors d'une republication (`agent-publish`) et à chaque déploiement en dev.

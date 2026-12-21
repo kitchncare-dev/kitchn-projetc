@@ -55,7 +55,9 @@ HELP_TEXT = (
     "Agent SRE (diagnostics et actions, dev) :\n"
     "• /sre_on : autoriser l'exécution des actions que tu approuves (interrupteur désactivé)\n"
     "• /sre_off : arrêt d'urgence, plus aucune action exécutée\n"
-    "• /sre_rearmer : réarmer le disjoncteur après des échecs\n\n"
+    "• /sre_rearmer : réarmer le disjoncteur après des échecs\n"
+    "• /valider : enregistrer la configuration actuelle de l'API et du front comme référence (restauration)\n"
+    "• /sre_fin_maintenance : lever le mode maintenance si /start_all n'a pas pu le faire\n\n"
     "• /aide : ce message"
 )
 
@@ -423,13 +425,17 @@ def shutdown(chat_id: int) -> None:
     if not power_configured():
         send(chat_id, NOT_CONFIGURED)
         return
-    # D'abord fermer l'accès public, puis arrêter ce qui tourne derrière
+    # Agent SRE en maintenance d'abord : les alertes provoquées par l'arrêt ne sont ni diagnostiquées ni relayées
+    note = agent_maintenance(True)
+    # Puis fermer l'accès public, et arrêter ce qui tourne derrière
     lines = [set_ingress(name, INGRESS_CLOSED) for name in public_services()]
     lines.append(set_min_instances(worker_service(), 0))
     lines.append(set_database("NEVER"))
     if redis_managed():
         lines.append(delete_redis())
     footer = "/start_all pour tout rallumer." if redis_managed() else "Redis reste allumé (privé). /start_all pour tout rallumer."
+    if note:
+        footer = f"{note}\n{footer}"
     report(chat_id, "🌙 Environnement dev éteint.", "⚠️ Arrêt incomplet (relance /shutdown) :", lines, footer)
 
 
@@ -443,12 +449,20 @@ def finish_start(chat_id: int, lines: list[str]) -> None:
         lines = lines + ["✅ Redis prêt"] + reconnect_redis(instance)
     lines.append(set_min_instances(worker_service(), 1))
     lines += [set_ingress(name, INGRESS_OPEN) for name in public_services()]
+    footer = "La base met 2 à 5 minutes à redémarrer : /etat pour suivre."
+    # Fin de la maintenance seulement si tout est rallumé (sinon les alertes restent muettes)
+    if all(line.startswith("✅") for line in lines):
+        note = agent_maintenance(False)
+    else:
+        note = "🔧 Agent SRE : mode maintenance maintenu tant que le rallumage est incomplet." if sre_configured() else None
+    if note:
+        footer = f"{footer}\n{note}"
     report(
         chat_id,
         "☀️ Environnement dev rallumé.",
         "⚠️ Rallumage incomplet (relance /start_all) :",
         lines,
-        "La base met 2 à 5 minutes à redémarrer : /etat pour suivre.",
+        footer,
     )
 
 
@@ -612,7 +626,7 @@ def handle_callback(callback: dict) -> None:
         decision, _, token = value.partition(":")
         if decision in ("ok", "no") and SRE_TOKEN.match(token):
             sre_answer(chat_id, callback["message"].get("message_id"), token, decision == "ok")
-    elif action == "sreon" and value == "kill_switch_off":
+    elif action == "sreon" and value in SRE_CONFIRMED:
         send_control(chat_id, value)
     elif action == "sreon" and value == "cancel":
         send(chat_id, "Annulé : rien n'a changé.")
@@ -678,6 +692,10 @@ async def alert(request: Request, authorization: str = Header(default="")) -> di
     if owner is None:
         log.warning("Alerte reçue mais propriétaire non configuré : %s", incident.get("policy_name"))
         return {"ok": True}
+    # Mode maintenance (/shutdown) : alertes attendues, non relayées. Agent injoignable : on relaie.
+    if agent_in_maintenance():
+        log.info("Alerte non relayée (maintenance) : %s", incident.get("policy_name"))
+        return {"ok": True, "relayed": False}
     send(owner, format_alert(incident))
     return {"ok": True}
 
@@ -694,6 +712,14 @@ SRE_COMMANDS = {
     "/sre_on": ("kill_switch_off", "Autoriser l'exécution des actions approuvées ?"),
     "/sre_off": ("kill_switch_on", None),
     "/sre_rearmer": ("breaker_reset", None),
+    "/valider": ("baseline_capture", "Enregistrer la configuration actuelle de l'API et du front comme référence ?"),
+    "/sre_fin_maintenance": ("maintenance_off", None),
+}
+# Commandes qui passent par un bouton de confirmation (sreon:<commande>)
+SRE_CONFIRMED = {action for action, confirmation in SRE_COMMANDS.values() if confirmation}
+CONFIRMATION_NOTES = {
+    "kill_switch_off": " Chaque action restera soumise à ton approbation.",
+    "baseline_capture": " L'agent pourra proposer d'y revenir si la configuration s'en écarte (avec ton approbation).",
 }
 
 
@@ -720,12 +746,12 @@ def identity_token(audience: str) -> str:
     return response.text
 
 
-def call_agent(path: str, payload: dict) -> tuple[int, dict]:
+def call_agent(path: str, payload: dict, timeout: float = 130) -> tuple[int, dict]:
     response = httpx.post(
         f"{setting('SRE_AGENT_URL').rstrip('/')}{path}",
         json=payload,
         headers={"Authorization": f"Bearer {identity_token(setting('SRE_AGENT_AUDIENCE'))}"},
-        timeout=130,
+        timeout=timeout,
     )
     try:
         body = response.json() if response.content else {}
@@ -782,7 +808,7 @@ def sre_command(chat_id: int, command: str) -> None:
         return
     action, confirmation = SRE_COMMANDS[command]
     if confirmation:
-        send(chat_id, confirmation + " Chaque action restera soumise à ton approbation.", [[
+        send(chat_id, confirmation + CONFIRMATION_NOTES.get(action, ""), [[
             {"text": "Oui", "callback_data": f"sreon:{action}"},
             {"text": "Annuler", "callback_data": "sreon:cancel"},
         ]])
@@ -797,6 +823,34 @@ def send_control(chat_id: int, action: str) -> None:
     except Exception:
         log.exception("Erreur pendant la commande SRE")
         send(chat_id, "⛔ Agent injoignable (voir les journaux du bridge).")
+
+
+def agent_maintenance(active: bool) -> str | None:
+    """Pose ou lève le mode maintenance de l'agent. Jamais bloquant ; None si l'agent n'est pas configuré."""
+    if not sre_configured():
+        return None
+    try:
+        code, _ = call_agent("/control", {"command": "maintenance_on" if active else "maintenance_off"}, timeout=20)
+    except Exception:
+        log.exception("Mode maintenance de l'agent SRE")
+        code = 0
+    if code == 200:
+        return ("🔧 Agent SRE en maintenance : alertes ni diagnostiquées ni relayées." if active
+                else "🔧 Agent SRE : fin de la maintenance, diagnostics repris.")
+    return ("⚠️ Agent SRE injoignable : mode maintenance non activé, des alertes peuvent arriver." if active
+            else "⚠️ Agent SRE injoignable : mode maintenance non levé (/sre_fin_maintenance).")
+
+
+def agent_in_maintenance() -> bool:
+    """Vrai seulement si l'agent répond que la maintenance est active (injoignable : faux, on relaie)."""
+    if not sre_configured():
+        return False
+    try:
+        code, body = call_agent("/control", {"command": "maintenance_status"}, timeout=10)
+    except Exception:
+        log.exception("Lecture du mode maintenance de l'agent SRE")
+        return False
+    return code == 200 and body.get("maintenance") is True
 
 
 @app.post("/sre/notify")

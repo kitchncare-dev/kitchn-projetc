@@ -160,6 +160,40 @@ describe('Moteur de règles', () => {
     expect(evaluate(sql('db-custom-2-7680'), L3)).toMatchObject({ outcome: 'needs_approval', reason: 'runbook' });
   });
 
+  it('8. restauration : référence présente, récente, différente de l\u2019état actuel, dans les bornes', () => {
+    const baseline = {
+      service: 'my-web-app',
+      ingress: 'INGRESS_TRAFFIC_ALL' as const,
+      minInstances: 0,
+      maxInstances: 10,
+      capturedAt: new Date('2026-12-19T04:00:00Z'),
+      by: 'auto' as const,
+    };
+    const drifted = { ingress: 'INGRESS_TRAFFIC_INTERNAL_ONLY' as const, minInstances: 0, maxInstances: 10 };
+    const restore = (facts: Partial<EngineInput['facts']>) =>
+      input({
+        proposal: proposal({ diagnosis: 'configuration_error', action: 'restore_cloud_run_config', target: 'my-web-app', parameters: {} }),
+        facts: { revisions, cloudSql: null, ...facts },
+      });
+    expect(evaluate(restore({ baseline: null, currentSettings: drifted }), L3).reason).toBe('no_baseline');
+    expect(evaluate(restore({ baseline, currentSettings: null }), L3).reason).toBe('current_config_unknown');
+    expect(evaluate(restore({ baseline, currentSettings: { ...drifted, ingress: 'INGRESS_TRAFFIC_ALL' } }), L3).reason).toBe('already_at_baseline');
+    expect(
+      evaluate(restore({ baseline: { ...baseline, capturedAt: new Date('2026-11-01T00:00:00Z') }, currentSettings: drifted }), L3).reason,
+    ).toBe('baseline_too_old');
+    expect(evaluate(restore({ baseline: { ...baseline, minInstances: 8 }, currentSettings: drifted }), L3).reason).toBe(
+      'baseline_min_instances_above_limit',
+    );
+    // Toujours soumise à approbation, même en L3
+    expect(evaluate(restore({ baseline, currentSettings: drifted }), L3)).toMatchObject({ outcome: 'needs_approval', reason: 'runbook' });
+    // Diagnostic non prévu (surcharge) : refus
+    const overload = input({
+      proposal: proposal({ diagnosis: 'traffic_overload', action: 'restore_cloud_run_config', target: 'my-web-app', parameters: {} }),
+      facts: { revisions, cloudSql: null, baseline, currentSettings: drifted },
+    });
+    expect(evaluate(overload, L3).reason).toBe('diagnosis_not_covered');
+  });
+
   it('9. délai de carence et limites de fréquence', () => {
     const recent = action({ target: 'my-api', runbook: 'scale_cloud_run', createdAt: new Date(now.getTime() - 10 * 60_000) });
     expect(evaluate(input({ history: [recent] }), L3).rule).toBe('cooldown');

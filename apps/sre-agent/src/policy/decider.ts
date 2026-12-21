@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
+import { restoreParameters } from '../baselines/baseline.js';
 import type { TargetAllowlist } from '../llm/catalogue.js';
 import type { ModelProposal } from '../llm/schemas.js';
 import type { Logger } from '../observability/logger.js';
@@ -130,7 +131,11 @@ export class Decider {
                 60_000,
           ),
           humanConfirmed: false,
-          parameters: proposal.parameters,
+          // Restauration : les valeurs sont celles de la référence enregistrée, jamais celles du modèle
+          parameters:
+            proposal.action === 'restore_cloud_run_config' && facts.baseline
+              ? restoreParameters(facts.baseline)
+              : proposal.parameters,
           approvalToken: real.outcome === 'needs_approval' ? randomBytes(9).toString('base64url') : null,
           policyVersion: this.policies.version,
         };

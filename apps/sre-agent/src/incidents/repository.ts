@@ -1,3 +1,4 @@
+import type { CloudRunBaseline } from '../baselines/baseline.js';
 import type { ToolCallRecord } from '../diagnostics/investigation.js';
 import type { NormalizedAlert } from '../ingestion/event-parser.js';
 import type { ModelProposal } from '../llm/schemas.js';
@@ -57,7 +58,28 @@ export interface ActionRepository {
   resetBreaker(at: Date): Promise<void>;
 }
 
-export interface IncidentRepository extends DecisionRepository, ActionRepository {
+/**
+ * Mode maintenance (control/maintenance) : posé par /shutdown, levé par /start_all. Pendant la maintenance,
+ * les alertes sont enregistrées sans diagnostic et aucune action ne s'exécute.
+ * null : lecture impossible (l'appelant décide prudemment : pas d'exécution, mais l'alerte est diagnostiquée).
+ */
+export interface MaintenanceRepository {
+  readMaintenance(): Promise<boolean | null>;
+  setMaintenance(active: boolean, by: string, at: Date): Promise<void>;
+}
+
+/** Dernières configurations validées des services (collection baselines), pour restore_cloud_run_config. */
+export interface BaselineRepository {
+  readBaseline(service: string): Promise<CloudRunBaseline | null>;
+  saveBaseline(baseline: CloudRunBaseline): Promise<void>;
+  /**
+   * Vrai si un incident est en cours (état FIRING) avec un événement depuis `since` : un incident dont la
+   * résolution s'est perdue ne bloque pas la capture indéfiniment. Erreur : l'appelant ne capture pas.
+   */
+  hasOpenIncident(since: Date): Promise<boolean>;
+}
+
+export interface IncidentRepository extends DecisionRepository, ActionRepository, MaintenanceRepository, BaselineRepository {
   recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult>;
   recordHeartbeat(messageId: string, at: Date): Promise<{ duplicate: boolean }>;
   /** Interrupteur général (ADR 0020). Document absent ou illisible : considéré comme ACTIVÉ. */
@@ -85,6 +107,33 @@ export class InMemoryIncidentRepository implements IncidentRepository {
   readonly actions = new Map<string, ActionRecord>();
   readonly actionResults = new Map<string, string>();
   readonly policyVersions = new Map<string, Record<string, string>>();
+  /** null : document illisible. */
+  maintenance: boolean | null = false;
+  readonly baselines = new Map<string, CloudRunBaseline>();
+
+  readMaintenance(): Promise<boolean | null> {
+    return Promise.resolve(this.maintenance);
+  }
+
+  setMaintenance(active: boolean): Promise<void> {
+    this.maintenance = active;
+    return Promise.resolve();
+  }
+
+  readBaseline(service: string): Promise<CloudRunBaseline | null> {
+    return Promise.resolve(this.baselines.get(service) ?? null);
+  }
+
+  saveBaseline(baseline: CloudRunBaseline): Promise<void> {
+    this.baselines.set(baseline.service, baseline);
+    return Promise.resolve();
+  }
+
+  hasOpenIncident(since: Date): Promise<boolean> {
+    return Promise.resolve(
+      [...this.incidents.values()].some((i) => i.state === 'FIRING' && i.lastEventAt.getTime() >= since.getTime()),
+    );
+  }
 
   recordAlert(alert: NormalizedAlert, messageId: string, now: Date): Promise<RecordResult> {
     if (this.processedMessages.has(messageId)) return Promise.resolve({ duplicate: true });

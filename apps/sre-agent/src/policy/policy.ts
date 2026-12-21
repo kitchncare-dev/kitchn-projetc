@@ -77,6 +77,10 @@ const thresholdsSchema = z.strictObject({
     max_failures: positiveInt,
     window_minutes: positiveInt,
   }),
+  restore_cloud_run_config: z.strictObject({
+    max_baseline_age_days: positiveInt,
+    max_min_instances: z.number().int().min(0),
+  }),
   approval: z.strictObject({
     ttl_minutes: positiveInt,
   }),

@@ -9,6 +9,7 @@ import type { ActionRecord } from '../policy/engine.js';
 export const WORKFLOWS: Partial<Record<RunbookId, string>> = {
   rollback_cloud_run: 'sre-cloud-run-rollback',
   scale_cloud_run: 'sre-cloud-run-scale',
+  restore_cloud_run_config: 'sre-cloud-run-restore',
 };
 
 export interface ExecutionResult {

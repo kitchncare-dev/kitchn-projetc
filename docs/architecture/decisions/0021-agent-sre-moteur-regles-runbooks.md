@@ -44,6 +44,7 @@ Chaque runbook décrit : identifiant ; description ; services concernés ; droit
 | `scale_cloud_run` | Relever le minimum ou le maximum d'instances, dans des bornes fixes, avec retour automatique après la fenêtre | `my-api`, `my-web-app` | automatique sous limites |
 | `cloud_sql_diagnostic` | CPU, mémoire, disque, connexions, état, opérations en cours (API d'administration, **sans connexion à la base**) | instance de l'environnement | automatique (lecture) |
 | `cloud_sql_scale` | Changer le palier de l'instance | instance de l'environnement | **approbation humaine** (redémarrage de l'instance, coût) |
+| `restore_cloud_run_config` | Remettre l'accès public (ingress) et le nombre d'instances à la **dernière configuration validée** (fiche ci-dessous, 2026-12-21) | `my-api`, `my-web-app` | **approbation humaine**, toujours |
 | `feature_flag_disable` | Couper une fonctionnalité | — | **reporté** : le projet n'a pas de mécanisme de feature flags |
 | `escalate` | Pas d'action : prévenir un humain avec le diagnostic | — | toujours permis |
 
@@ -62,6 +63,26 @@ Cas d'incidents et réponse attendue :
 | Saturation Cloud SQL | `cloud_sql_scale` | approbation |
 | Incident de droits (IAM) | diagnostic seulement | humain |
 | Worker arrêté, migration échouée | diagnostic seulement | humain |
+| Configuration d'un service modifiée (accès coupé, instances) | `restore_cloud_run_config` | approbation |
+
+### Fiche du runbook `restore_cloud_run_config` (proposée le 2026-12-21, à valider par le propriétaire)
+Demandée par le propriétaire : « un runbook pour restaurer la dernière configuration validée comme OK ». Elle évite d'escalader un incident dont la cause est identifiée (exemple réel : accès de `my-web-app` resté en `INTERNAL_ONLY`).
+
+| Rubrique | Contenu |
+|---|---|
+| Identifiant | `restore_cloud_run_config` ; workflow `sre-cloud-run-restore` |
+| Description | Remet `ingress`, `minInstanceCount` et `maxInstanceCount` d'un service à sa configuration de référence. Rien d'autre (image, variables, révision, compte) n'est touché. |
+| Services | `my-api`, `my-web-app` (`permissions.yaml`, liste `TARGETS` du workflow). Jamais le worker. |
+| Droits | `sre-remediation-sa` : rôle `sreRemediationCloudRun` déjà accordé (`run.services.get` / `update`) ; aucun droit nouveau. |
+| Paramètres | **Aucun du modèle** (`parameters: {}`, schéma strict). Les valeurs transmises au workflow sont celles de la référence enregistrée, relue par l'agent au moment de décider. |
+| Référence | Collection `baselines/{service}` : `ingress`, `minInstances`, `maxInstances`, `capturedAt`, `by`. Capture automatique au battement (toutes les 6 h) **hors maintenance et sans incident en cours depuis 24 h** ; capture du propriétaire par `/valider` sur Telegram. La capture automatique ne remplace jamais une référence du propriétaire par une configuration différente : elle la reconfirme seulement si le service y est conforme. |
+| Préconditions | Référence présente et de moins de 14 jours ; configuration en direct lue ; au moins un champ s'en écarte ; `minInstances` de la référence ≤ 3 (même borne que `scale_cloud_run`). Diagnostic `configuration_error`, gravité critique, haute ou moyenne, confiance ≥ 0,8. |
+| Limites | Carence 30 min par cible ; limites communes (1 action par cible et par heure, 6 par jour). Workflow : `ingress` dans la liste des trois valeurs de Cloud Run, minimum 0 à 3, maximum 1 à 100, minimum ≤ maximum. |
+| Délai, relances | Une exécution ; attente de la réconciliation 70 s au plus par changement ; pas de relance automatique (le propriétaire peut réapprouver une nouvelle proposition). |
+| Arrêt | Interrupteur général activé, mode maintenance actif ou illisible, disjoncteur ouvert, cible ou valeur hors liste : refus avant toute modification. |
+| Vérification | Le workflow relit le service et rend les champs changés (`ingress A -> B`, `instances x-y -> z-t`) ; le résultat est enregistré sur l'action et envoyé sur Telegram. |
+| Retour arrière | La configuration précédente figure dans le compte rendu ; le propriétaire la remet à la main ou par `/shutdown` / `/start_all`. |
+| Autonomie | `certified_level: L2` et `requires_approval: true` : **toujours** approuvé sur Telegram, même si un niveau L3 était un jour accordé. Staging et prod restent en L1 par leur environnement. |
 
 ### Outils d'enquête du modèle (lecture seule, 2026-12-20)
 Pendant le diagnostic, le modèle peut **lire** davantage sur l'état des composants par l'appel de fonctions de Gemini (`src/diagnostics/investigation.ts`). Ce ne sont pas des runbooks : aucun n'écrit, et ils ne passent pas par le moteur de règles.
@@ -81,7 +102,7 @@ Garde-fous :
 - Ajouter un outil ou un composant = une PR relue sur `src/diagnostics/investigation.ts` ou `policies/components.yaml`, et le droit de lecture correspondant (`infra/modules/observability/sre-agent.tf`).
 
 ### Workflows (Cloud Workflows)
-Un workflow par runbook qui agit : `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-sql-diagnostic`, `sre-cloud-sql-scale`.
+Un workflow par runbook qui agit : `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-run-restore` (2026-12-21), `sre-cloud-sql-diagnostic`, `sre-cloud-sql-scale`. Chacun refuse d'agir si l'interrupteur général est activé ou si le **mode maintenance** (`control/maintenance`, posé par `/shutdown`) est actif.
 - Entrée unique : `{ runbook_id, incident_id, target, parameters }`. Le workflow **revérifie** les paramètres, l'interrupteur, les préconditions et la liste des cibles, exécute par les connecteurs Google Cloud, contrôle le résultat, écrit l'exécution (collection `runbook_executions`) et rend un statut.
 - **Jamais** d'expression, de commande ou d'URL libre en entrée.
 

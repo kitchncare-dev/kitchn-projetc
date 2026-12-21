@@ -438,11 +438,21 @@ def sre(calls, monkeypatch):
         claims = state["tokens"].get((params or {}).get("id_token"))
         return FakeResponse(200, claims) if claims else FakeResponse(400)
 
-    def fake_call_agent(path, payload):
+    state["maintenance"] = False
+    state["down"] = False
+
+    def fake_call_agent(path, payload, timeout=130):
+        if state["down"]:
+            raise main.httpx.ConnectError("injoignable")
         state["agent"].append((path, payload))
         if path == "/approvals":
             return 200, {"status": "executed", "message": "✅ rollback_cloud_run sur my-web-app : exécutée."}
-        return 200, {"message": f"commande {payload['command']}"}
+        command = payload["command"]
+        if command in ("maintenance_on", "maintenance_off"):
+            state["maintenance"] = command == "maintenance_on"
+        if command == "maintenance_status":
+            return 200, {"message": "état", "maintenance": state["maintenance"]}
+        return 200, {"message": f"commande {command}"}
 
     monkeypatch.setattr(main.httpx, "get", fake_get)
     monkeypatch.setattr(main, "call_agent", fake_call_agent)
@@ -502,7 +512,7 @@ def test_sre_commands(sre, calls):
 
 
 def test_sre_blocked_approval_gives_buttons_back(sre, calls, monkeypatch):
-    monkeypatch.setattr(main, "call_agent", lambda path, payload: (200, {
+    monkeypatch.setattr(main, "call_agent", lambda path, payload, timeout=130: (200, {
         "status": "blocked", "message": "⛔ non exécutée, interrupteur général activé"}))
     press("sre:ok:Abc_def-123")
     method, payload = calls["telegram"][-1]
@@ -523,3 +533,65 @@ def test_status_survives_one_unreadable_part(cloud, calls, monkeypatch):
     text = sent_texts(calls)[-1]
     assert "❔ base : illisible (ReadTimeout)" in text
     assert "🟢 my-api : accessible" in text and "🟢 Redis : READY" in text
+
+
+def agent_commands(sre):
+    return [p.get("command") for path, p in sre["agent"] if path == "/control"]
+
+
+def test_shutdown_puts_agent_in_maintenance_first(cloud, sre, calls, monkeypatch):
+    monkeypatch.setenv("ALERT_WEBHOOK_PASSWORD", ALERT_PASSWORD)
+    press("power:off")
+    assert agent_commands(sre) == ["maintenance_on"]
+    assert sre["maintenance"] is True
+    assert "Agent SRE en maintenance" in sent_texts(calls)[-1]
+    # Pendant la maintenance, les alertes ne sont pas relayées
+    response = client.post("/alert", json=incident(), headers={"Authorization": basic("monitoring", ALERT_PASSWORD)})
+    assert response.json() == {"ok": True, "relayed": False}
+
+
+def test_start_all_ends_maintenance_only_when_everything_is_back(cloud, sre, calls):
+    press("power:off")
+    cloud["refuse"].add("my-web-app")
+    post(message("/start_all"))
+    assert sre["maintenance"] is True
+    assert "maintenu" in sent_texts(calls)[-1]
+    cloud["refuse"].clear()
+    post(message("/start_all"))
+    assert sre["maintenance"] is False
+    assert "fin de la maintenance" in sent_texts(calls)[-1]
+
+
+def test_shutdown_works_even_if_agent_unreachable(cloud, sre, calls):
+    sre["down"] = True
+    press("power:off")
+    assert cloud["sql"]["settings"]["activationPolicy"] == "NEVER"
+    text = sent_texts(calls)[-1]
+    assert text.startswith("🌙 Environnement dev éteint.")
+    assert "mode maintenance non activé" in text
+
+
+def test_alert_relayed_when_agent_unreachable_or_not_in_maintenance(sre, calls, monkeypatch):
+    monkeypatch.setenv("ALERT_WEBHOOK_PASSWORD", ALERT_PASSWORD)
+    headers = {"Authorization": basic("monitoring", ALERT_PASSWORD)}
+    client.post("/alert", json=incident(), headers=headers)
+    assert sent_texts(calls)[-1].startswith("🚨 Alerte")
+    sre["maintenance"] = True
+    sre["down"] = True
+    calls["telegram"].clear()
+    client.post("/alert", json=incident(), headers=headers)
+    assert sent_texts(calls)[-1].startswith("🚨 Alerte")
+
+
+def test_validate_reference_asks_confirmation(sre, calls):
+    post(message("/valider"))
+    assert agent_commands(sre) == []
+    payload = [p for m, p in calls["telegram"] if m == "sendMessage"][-1]
+    assert payload["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "sreon:baseline_capture"
+    press("sreon:baseline_capture")
+    assert agent_commands(sre) == ["baseline_capture"]
+    post(message("/sre_fin_maintenance"))
+    assert agent_commands(sre)[-1] == "maintenance_off"
+    # Une commande non confirmable ne passe jamais par un bouton
+    press("sreon:breaker_reset")
+    assert agent_commands(sre)[-1] == "maintenance_off"

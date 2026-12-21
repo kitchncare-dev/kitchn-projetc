@@ -1,4 +1,5 @@
 import type { CloudSqlState, Revision } from '../diagnostics/collectors.js';
+import { driftFromBaseline, type CloudRunBaseline, type ServiceSettings } from '../baselines/baseline.js';
 import { allowedTargets, type RunbookId, type TargetAllowlist } from '../llm/catalogue.js';
 import type { ModelProposal } from '../llm/schemas.js';
 import { lowestLevel, type AutonomyLevel, type PolicyEnvironment, type PolicySet } from './policy.js';
@@ -73,6 +74,9 @@ export interface BreakerState {
 export interface Facts {
   revisions: Revision[];
   cloudSql: CloudSqlState | null;
+  /** restore_cloud_run_config : réglages lus en direct sur la cible, et sa dernière configuration validée. */
+  currentSettings?: ServiceSettings | null;
+  baseline?: CloudRunBaseline | null;
 }
 
 export interface EngineInput {
@@ -246,6 +250,16 @@ function checkPreconditions(
   const fail = (error: string) => ({ error, approval: null });
 
   switch (proposal.action) {
+    case 'restore_cloud_run_config': {
+      // Une référence doit exister, être assez récente, et la configuration actuelle s'en écarter
+      if (!facts.baseline) return fail('no_baseline');
+      if (!facts.currentSettings) return fail('current_config_unknown');
+      const ageDays = (input.now.getTime() - facts.baseline.capturedAt.getTime()) / (24 * 60 * MINUTE);
+      if (ageDays > t.restore_cloud_run_config.max_baseline_age_days) return fail('baseline_too_old');
+      if (driftFromBaseline(facts.currentSettings, facts.baseline).length === 0) return fail('already_at_baseline');
+      if (facts.baseline.minInstances > t.restore_cloud_run_config.max_min_instances) return fail('baseline_min_instances_above_limit');
+      return ok();
+    }
     case 'rollback_cloud_run': {
       const revisions = facts.revisions.filter((r) => r.createdAt !== null);
       if (revisions.length < 2) return fail('revisions_unknown');

@@ -7,6 +7,7 @@ export const RUNBOOK_IDS = [
   'scale_cloud_run',
   'cloud_sql_diagnostic',
   'cloud_sql_scale',
+  'restore_cloud_run_config',
 ] as const;
 
 export type RunbookId = (typeof RUNBOOK_IDS)[number];
@@ -49,6 +50,7 @@ export function allowedTargets(action: ActionId, targets: TargetAllowlist): read
       return [...targets.cloudRunServices, ...targets.readOnlyCloudRunServices];
     case 'rollback_cloud_run':
     case 'scale_cloud_run':
+    case 'restore_cloud_run_config':
       return targets.cloudRunServices;
     case 'cloud_sql_diagnostic':
     case 'cloud_sql_scale':
@@ -91,6 +93,14 @@ export function describeCatalogue(targets: TargetAllowlist): object[] {
       purpose: 'Changer le palier de l\u2019instance. Toujours soumis à approbation humaine.',
       targets: allowedTargets('cloud_sql_scale', targets),
       parameters: { tier: 'palier Cloud SQL, par exemple db-g1-small' },
+    },
+    {
+      id: 'restore_cloud_run_config',
+      purpose:
+        'Remettre l\u2019accès public (ingress) et le nombre d\u2019instances d\u2019un service à sa dernière configuration validée ' +
+        '(reference_config dans le contexte). Aucun paramètre : les valeurs sont celles de la référence enregistrée.',
+      targets: allowedTargets('restore_cloud_run_config', targets),
+      parameters: {},
     },
     { id: 'none', purpose: 'Aucune action utile (incident passager ou déjà résolu).', targets: [], parameters: {} },
     { id: 'escalate', purpose: 'Prévenir un humain avec le diagnostic.', targets: [], parameters: {} },

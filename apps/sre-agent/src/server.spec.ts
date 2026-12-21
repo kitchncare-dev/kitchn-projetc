@@ -5,6 +5,7 @@ import type { PushVerifier } from './ingestion/push-auth.js';
 import { MemoryLogger } from './observability/logger.js';
 import { Diagnoser } from './diagnostics/diagnoser.js';
 import type { ApprovalService } from './approvals/approval-service.js';
+import { BaselineService } from './baselines/baseline-service.js';
 import { buildServer } from './server.js';
 import { fakeCollectors, FakeModel, okResponse, testDecider, testDiagnoserOptions } from './testing/fakes.js';
 import { monitoringIncident, pushEnvelope } from './testing/messages.js';
@@ -14,12 +15,22 @@ const acceptToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer
 const approvalService = {
   answer: (token: string, approved: boolean) =>
     Promise.resolve({ status: approved ? 'executed' : 'rejected', message: `réponse ${token}` }),
-  control: (command: string) => Promise.resolve(`commande ${command}`),
+  control: (command: string) => Promise.resolve({ message: `commande ${command}` }),
 } as unknown as ApprovalService;
 const bridgeToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer jeton-du-pont') };
 
-async function start(repository = new InMemoryIncidentRepository(), model?: FakeModel) {
+async function start(repository = new InMemoryIncidentRepository(), model?: FakeModel, withBaselines = false) {
   const logger = new MemoryLogger();
+  const baselines = withBaselines
+    ? new BaselineService({
+        repository,
+        collectors: fakeCollectors(),
+        logger,
+        project: 'kitchn-dev-515310',
+        region: 'europe-west9',
+        services: ['my-api'],
+      })
+    : undefined;
   const diagnoser = model
     ? new Diagnoser(model, fakeCollectors(), repository, logger, testDiagnoserOptions(), testDecider(repository, logger, () => new Date()))
     : undefined;
@@ -29,6 +40,7 @@ async function start(repository = new InMemoryIncidentRepository(), model?: Fake
     verifier: acceptToken,
     monitoredProjects: ['kitchn-dev-515310'],
     diagnoser,
+    baselines,
     approvals: { service: approvalService, verifier: bridgeToken },
     now: () => new Date('2026-12-19T12:00:00Z'),
   });
@@ -70,6 +82,7 @@ describe('serveur sre-agent', () => {
     expect((await call('/approvals', { token: 'x', approved: true })).status).toBe(400);
     expect((await call('/approvals', { token: 'abcdefgh12', approved: 'oui' })).status).toBe(400);
     expect(await (await call('/control', { command: 'breaker_reset' })).json()).toEqual({ message: 'commande breaker_reset' });
+    expect((await call('/control', { command: 'maintenance_status' })).status).toBe(200);
     expect((await call('/control', { command: 'rm -rf' })).status).toBe(400);
   });
 
@@ -120,6 +133,17 @@ describe('serveur sre-agent', () => {
     expect(ctx.logger.events()).toContain('heartbeat_recorded');
   });
 
+  it('au battement, capture la configuration de référence (une fois par battement)', async () => {
+    const repository = new InMemoryIncidentRepository();
+    ctx = await start(repository, undefined, true);
+    const beat = pushEnvelope({ kind: 'heartbeat' }, { attributes: { kind: 'heartbeat' }, messageId: 'hb-2' });
+    expect((await ctx.post(beat)).status).toBe(204);
+    expect(repository.baselines.get('my-api')).toMatchObject({ ingress: 'INGRESS_TRAFFIC_ALL', by: 'auto' });
+    repository.baselines.clear();
+    await ctx.post(beat);
+    expect(repository.baselines.size).toBe(0);
+  });
+
   it("diagnostique à l'ouverture, pas à la fermeture ni sur un doublon", async () => {
     const model = new FakeModel([okResponse(), okResponse()]);
     ctx = await start(new InMemoryIncidentRepository(), model);
@@ -130,6 +154,17 @@ describe('serveur sre-agent', () => {
     expect((await ctx.post(closed)).status).toBe(204);
     expect(model.contexts).toHaveLength(1);
     expect(ctx.repository.diagnoses).toHaveLength(1);
+  });
+
+  it('mode maintenance : alerte enregistrée, sans diagnostic', async () => {
+    const model = new FakeModel([okResponse()]);
+    const repository = new InMemoryIncidentRepository();
+    repository.maintenance = true;
+    ctx = await start(repository, model);
+    expect((await ctx.post(pushEnvelope(monitoringIncident(), { messageId: 'm-1' }))).status).toBe(204);
+    expect(repository.incidents.size).toBe(1);
+    expect(model.contexts).toHaveLength(0);
+    expect(ctx.logger.events()).toContain('diagnosis_skipped_maintenance');
   });
 
   it('accuse le message même si le modèle est en panne', async () => {

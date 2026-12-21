@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Firestore } from '@google-cloud/firestore';
 
 import { ApprovalService } from './approvals/approval-service.js';
+import { BaselineService } from './baselines/baseline-service.js';
 import { WorkflowExecutor } from './approvals/workflow-executor.js';
 import { loadConfig } from './config.js';
 import { GcpCollectors } from './diagnostics/collectors.js';
@@ -53,7 +54,18 @@ const model = config.llm.model
       maxOutputTokens: config.llm.maxOutputTokens,
     })
   : null;
-const diagnoser = new Diagnoser(model, new GcpCollectors(http), repository, jsonLogger, {
+const collectors = new GcpCollectors(http);
+// Configuration de référence des services (restore_cloud_run_config) : le premier projet surveillé est celui
+// de l'application
+const baselines = new BaselineService({
+  repository,
+  collectors,
+  logger: jsonLogger,
+  project: config.monitoredProjects[0] ?? '',
+  region: config.appRegion,
+  services: config.cloudRunServices,
+});
+const diagnoser = new Diagnoser(model, collectors, repository, jsonLogger, {
   env: config.env,
   appRegion: config.appRegion,
   targets,
@@ -82,6 +94,7 @@ const approvals =
           actionLockMinutes: policies.thresholds.limits.action_lock_minutes,
           // Sous le délai de requête de Cloud Run (120 s) et celui du pont
           executionDeadlineMs: 95_000,
+          baselines,
         }),
       }
     : undefined;
@@ -92,6 +105,7 @@ const server = buildServer({
   logger: jsonLogger,
   monitoredProjects: config.monitoredProjects,
   diagnoser,
+  baselines,
   approvals,
 });
 

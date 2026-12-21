@@ -32,3 +32,21 @@ resource "google_firestore_document" "kill_switch" {
     ignore_changes = [fields]
   }
 }
+
+# Mode maintenance : posé par /shutdown (pont Telegram), levé par /start_all quand tout est rallumé. Pendant la
+# maintenance, les alertes sont enregistrées sans diagnostic et aucune action ne s'exécute (agent et workflows).
+# Créé inactif ; un document absent fait échouer les workflows (refus), d'où sa création ici.
+resource "google_firestore_document" "maintenance" {
+  project     = var.project_id
+  database    = google_firestore_database.registry.name
+  collection  = "control"
+  document_id = "maintenance"
+  fields = jsonencode({
+    active = { booleanValue = false }
+    by     = { stringValue = "terraform" }
+  })
+
+  lifecycle {
+    ignore_changes = [fields]
+  }
+}

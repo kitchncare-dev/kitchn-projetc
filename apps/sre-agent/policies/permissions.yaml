@@ -11,6 +11,7 @@ environments:
       cloud_run_diagnostic: [my-api, my-web-app, my-api-worker]
       rollback_cloud_run: [my-api, my-web-app]
       scale_cloud_run: [my-api, my-web-app]
+      restore_cloud_run_config: [my-api, my-web-app]
       cloud_sql_diagnostic: [monapp-dev-db]
       cloud_sql_scale: [monapp-dev-db]
 
@@ -20,6 +21,7 @@ environments:
       cloud_run_diagnostic: [my-api, my-web-app, my-api-worker]
       rollback_cloud_run: [my-api, my-web-app]
       scale_cloud_run: [my-api, my-web-app]
+      restore_cloud_run_config: [my-api, my-web-app]
       cloud_sql_diagnostic: [monapp-staging-db]
       cloud_sql_scale: [monapp-staging-db]
 
@@ -29,5 +31,6 @@ environments:
       cloud_run_diagnostic: [my-api, my-web-app, my-api-worker]
       rollback_cloud_run: [my-api, my-web-app]
       scale_cloud_run: [my-api, my-web-app]
+      restore_cloud_run_config: [my-api, my-web-app]
       cloud_sql_diagnostic: [monapp-prod-db]
       cloud_sql_scale: [monapp-prod-db]

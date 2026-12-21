@@ -52,6 +52,16 @@ export interface ComponentContext {
   system_logs?: SystemLog[];
   /** Erreurs de l'application, texte masqué (ADR 0019, décision du 2026-12-20). */
   application_errors?: ApplicationLog[];
+  /** Dernière configuration validée du service (restore_cloud_run_config) ; null : aucune enregistrée. */
+  reference_config?: ReferenceConfig | null;
+}
+
+export interface ReferenceConfig {
+  ingress: string;
+  min_instances: number;
+  max_instances: number;
+  captured_at: string;
+  captured_by: 'auto' | 'owner';
 }
 
 export interface DiagnosisContext {
@@ -129,9 +139,18 @@ export class Diagnoser {
         // Les révisions lues par un outil sont connues autant que celles du contexte initial
         const result = validateProposal(response.text, this.options.targets, facts.knownRevisions());
         if (result.valid) {
+          const target = result.proposal.target;
+          const restoring = result.proposal.action === 'restore_cloud_run_config' && target !== null;
           const decision = await this.decider.decide(incident, result.proposal, {
-            revisions: (result.proposal.target ? facts.revisions.get(result.proposal.target) : undefined) ?? [],
-            cloudSql: (result.proposal.target ? facts.cloudSql.get(result.proposal.target) : undefined) ?? null,
+            revisions: (target ? facts.revisions.get(target) : undefined) ?? [],
+            cloudSql: (target ? facts.cloudSql.get(target) : undefined) ?? null,
+            // Référence relue au moment de décider (jamais celle du contexte envoyé au modèle) ; erreur : aucune
+            ...(restoring
+              ? {
+                  currentSettings: facts.cloudRunSettings.get(target) ?? null,
+                  baseline: await this.repository.readBaseline(target).catch(() => null),
+                }
+              : {}),
           });
           return this.finish(incident, started, 'done', result.proposal, 'ok', usage, context.context_gaps, tools.calls, decision);
         }
@@ -182,23 +201,27 @@ export class Diagnoser {
           if (c.kind !== 'cloud_run_service') {
             return { ...base, config: (await settle(c, 'config', () => reader.config(c, signal))) ?? null };
           }
+          const reference = () => settle(c, 'reference_config', () => this.referenceConfig(c.name));
           if (c.role === 'dependency') {
-            const [config, revisions] = await Promise.all([
+            const [config, revisions, referenceConfig] = await Promise.all([
               settle(c, 'config', () => reader.config(c, signal)),
               settle(c, 'revisions', () => reader.revisions(c, signal)),
+              reference(),
             ]);
-            return { ...base, config: config ?? null, revisions: revisions ?? [] };
+            return { ...base, config: config ?? null, revisions: revisions ?? [], reference_config: referenceConfig ?? null };
           }
-          const [config, revisions, counts, logs, errors] = await Promise.all([
+          const [config, revisions, counts, logs, errors, referenceConfig] = await Promise.all([
             settle(c, 'config', () => reader.config(c, signal)),
             settle(c, 'revisions', () => reader.revisions(c, signal)),
             settle(c, 'monitoring', () => reader.requestCounts(c, since, until, signal)),
             settle(c, 'logging', () => reader.logs(c, since, signal)),
             settle(c, 'application_logs', () => reader.applicationLogs(c, since, signal)),
+            reference(),
           ]);
           return {
             ...base,
             config: config ?? null,
+            reference_config: referenceConfig ?? null,
             revisions: revisions ?? [],
             request_counts: counts ?? [],
             request_logs: logs?.requests ?? [],
@@ -240,6 +263,18 @@ export class Diagnoser {
       })),
       available_runbooks: describeCatalogue(this.options.targets),
       context_gaps: gaps,
+    };
+  }
+
+  private async referenceConfig(service: string): Promise<ReferenceConfig | null> {
+    const baseline = await this.repository.readBaseline(service);
+    if (!baseline) return null;
+    return {
+      ingress: baseline.ingress,
+      min_instances: baseline.minInstances,
+      max_instances: baseline.maxInstances,
+      captured_at: baseline.capturedAt.toISOString(),
+      captured_by: baseline.by,
     };
   }
 

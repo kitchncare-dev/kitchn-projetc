@@ -1,11 +1,12 @@
+import type { BaselineService } from '../baselines/baseline-service.js';
 import type { Diagnoser } from '../diagnostics/diagnoser.js';
 import type { IncidentRepository } from '../incidents/repository.js';
 import type { Logger } from '../observability/logger.js';
 import { parsePushMessage } from './event-parser.js';
 
 // Traitement d'un message de sre-alerts : lire, enregistrer, journaliser (lot 2), puis, à l'ouverture ou à la
-// réouverture d'un incident, demander un diagnostic au modèle (lot 3). Aucune action : la décision est
-// « observation seulement » (niveau L1, ADR 0022).
+// réouverture d'un incident, demander un diagnostic au modèle (lot 3), sauf en mode maintenance. Au battement,
+// capturer la configuration de référence des services (restore_cloud_run_config).
 //
 // Réponse attendue par Pub/Sub :
 //   'ack'   : message traité, ou illisible (inutile de le rejouer) ;
@@ -19,6 +20,8 @@ export interface AlertHandlerDeps {
   monitoredProjects: readonly string[];
   /** Absent : pas de diagnostic (lot 2 seul). */
   diagnoser?: Diagnoser;
+  /** Capture automatique de la configuration de référence au battement. Absent : pas de capture. */
+  baselines?: BaselineService;
   now?: () => Date;
 }
 
@@ -44,6 +47,16 @@ export async function handlePushMessage(body: unknown, deps: AlertHandlerDeps): 
       deps.logger.log('INFO', duplicate ? 'message_duplicate' : 'heartbeat_recorded', {
         messageId: parsed.messageId,
       });
+      // Capture de la référence : jamais bloquante pour l'accusé (un battement n'est pas rejoué pour ça)
+      if (!duplicate && deps.baselines) {
+        try {
+          await deps.baselines.captureAuto(parsed.occurredAt);
+        } catch (error) {
+          deps.logger.log('WARNING', 'baseline_capture_failed', {
+            error: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
+          });
+        }
+      }
       return 'ack';
     }
 
@@ -78,6 +91,13 @@ export async function handlePushMessage(body: unknown, deps: AlertHandlerDeps): 
     // Lot 3 : diagnostic à l'ouverture ou à la réouverture seulement. Un échec n'empêche jamais l'accusé :
     // l'incident est déjà enregistré, rejouer le message ne servirait à rien.
     if (deps.diagnoser && (result.transition === 'opened' || result.transition === 'reopened')) {
+      // Mode maintenance (/shutdown) : services éteints exprès, l'alerte est enregistrée sans diagnostic ni
+      // message. Illisible : on diagnostique (aucune action ne s'exécute sans maintenance lisible et levée).
+      const maintenance = await deps.repository.readMaintenance();
+      if (maintenance === true) {
+        deps.logger.log('INFO', 'diagnosis_skipped_maintenance', { incidentId: result.incidentId });
+        return 'ack';
+      }
       try {
         await deps.diagnoser.diagnose(result.record);
       } catch (error) {
