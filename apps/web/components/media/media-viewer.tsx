@@ -363,6 +363,7 @@ function Media({ item, pictureRef }: { item: MediaItem; pictureRef: RefObject<HT
       return (
         <video
           src={item.src}
+          poster={item.poster}
           controls
           playsInline
           preload="metadata"

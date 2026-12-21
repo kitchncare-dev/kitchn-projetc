@@ -1,22 +1,30 @@
 "use client";
 
-import { FileText, FileX, ImageOff, Paperclip, Play } from "lucide-react";
+import { FileText, FileX, ImageOff, LoaderCircle, Paperclip, Play, VideoOff } from "lucide-react";
 import NextImage from "next/image";
 import { useState, type ReactNode } from "react";
 
-import { EXPIRED_MEDIA_MESSAGE, type MediaItem } from "@/lib/media";
+import {
+  EXPIRED_MEDIA_MESSAGE,
+  FAILED_VIDEO_MESSAGE,
+  PROCESSING_VIDEO_MESSAGE,
+  formatDuration,
+  isViewable,
+  type MediaItem,
+} from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 import { MediaViewer } from "./media-viewer";
 
 // Pièces jointes d'un écran : vignettes des photos et vidéos (grille), puis les documents (lignes). Un clic ouvre
 // le lecteur plein écran sur ce média ; on passe aux autres sans le fermer. Un média expiré (rétention, ADR 0025)
-// reste à sa place, inerte, sans requête, et n'entre pas dans le lecteur.
+// reste à sa place, inerte, sans requête, et n'entre pas dans le lecteur ; de même une vidéo en préparation ou
+// illisible (ADR 0026).
 
 export function MediaGallery({ items, className }: { items: MediaItem[]; className?: string }) {
   const [open, setOpen] = useState<number | null>(null);
   if (items.length === 0) return null;
-  const viewable = items.filter((item) => !item.expired);
+  const viewable = items.filter(isViewable);
   const entries = items.map((item) => ({ item, index: viewable.indexOf(item) }));
   const visual = entries.filter(({ item }) => item.kind === "image" || item.kind === "video");
   const files = entries.filter(({ item }) => item.kind !== "image" && item.kind !== "video");
@@ -133,6 +141,7 @@ export function MediaThumbnail({
 }) {
   const [failed, setFailed] = useState(false);
   if (item.expired) return <ExpiredTile item={item} className={className} />;
+  if (item.state) return <PendingVideoTile item={item} className={className} />;
   return (
     <button
       type="button"
@@ -149,19 +158,38 @@ export function MediaThumbnail({
         </span>
       ) : item.kind === "video" ? (
         <>
-          <video
-            src={`${item.src}#t=0.1`}
-            muted
-            playsInline
-            preload="metadata"
-            onError={() => setFailed(true)}
-            className="size-full object-cover"
-          />
+          {item.poster ? (
+            // Aperçu JPEG produit à la conversion : la vignette ne télécharge rien de la vidéo
+            <NextImage
+              src={item.poster}
+              alt=""
+              width={320}
+              height={320}
+              unoptimized
+              loading="lazy"
+              onError={() => setFailed(true)}
+              className="size-full object-cover"
+            />
+          ) : (
+            <video
+              src={`${item.src}#t=0.1`}
+              muted
+              playsInline
+              preload="metadata"
+              onError={() => setFailed(true)}
+              className="size-full object-cover"
+            />
+          )}
           <span className="absolute inset-0 flex items-center justify-center">
             <span className="flex size-11 items-center justify-center rounded-full bg-background/80 text-foreground">
               <Play aria-hidden="true" className="size-5 translate-x-px" />
             </span>
           </span>
+          {item.durationMs ? (
+            <span className="absolute right-1.5 bottom-1.5 rounded-full bg-background/80 px-2 text-sm font-medium tabular-nums">
+              {formatDuration(item.durationMs)}
+            </span>
+          ) : null}
         </>
       ) : (
         <NextImage
@@ -193,6 +221,30 @@ export function ExpiredTile({ item, className }: { item: MediaItem; className?: 
     >
       <ImageOff aria-hidden="true" className="size-5" />
       Média expiré
+    </span>
+  );
+}
+
+/** Vidéo pas encore lisible (ADR 0026) : en préparation (conversion de quelques minutes) ou illisible. Inerte. */
+export function PendingVideoTile({ item, className }: { item: MediaItem; className?: string }) {
+  const failed = item.state === "failed";
+  const message = failed ? FAILED_VIDEO_MESSAGE : PROCESSING_VIDEO_MESSAGE;
+  return (
+    <span
+      role="img"
+      aria-label={`${item.name} : ${message}`}
+      title={message}
+      className={cn(
+        "flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl bg-muted px-2 text-center text-sm text-muted-foreground",
+        className,
+      )}
+    >
+      {failed ? (
+        <VideoOff aria-hidden="true" className="size-5" />
+      ) : (
+        <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />
+      )}
+      {failed ? "Vidéo illisible" : "Vidéo en préparation"}
     </span>
   );
 }

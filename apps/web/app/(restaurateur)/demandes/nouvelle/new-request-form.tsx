@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CloudUpload, ImageIcon, LoaderCircle, Send, Undo2, X } from "lucide-react";
+import { Camera, CloudUpload, ImageIcon, LoaderCircle, Send, Undo2, Video, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
@@ -35,6 +35,8 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { cn } from "@/lib/utils";
 import { compressPhoto } from "@/lib/photo-compression";
+import { videoCapabilities } from "@/lib/video-actions";
+import { checkVideo, uploadVideo, VIDEO_ACCEPT, type VideoCapabilities } from "@/lib/video-upload";
 import { SearchRadar } from "@/components/customer/search-radar";
 
 export type EquipmentOption = {
@@ -63,6 +65,8 @@ export type DraftPrefill = {
 
 const OTHER = "autre";
 const MAX_PHOTOS = 10;
+/** Vidéos par demande (ADR 0026) : comptent aussi dans les 10 pièces jointes. */
+const MAX_VIDEOS = 3;
 
 const URGENCIES: { value: Urgency; label: string; hint: string }[] = [
   { value: "URGENT", label: "Urgente", hint: "Le service est bloqué : un technicien au plus vite." },
@@ -237,6 +241,10 @@ function RequestForm({
   const [scheduledFor, setScheduledFor] = useState(() => draft?.scheduledFor ?? tomorrowNine());
   const [bounds] = useState(scheduleBounds);
   const [photos, setPhotos] = useState<File[]>([]);
+  // Vidéos (ADR 0026) : seulement si l'API les accepte, envoyées en ligne après les photos
+  const [videos, setVideos] = useState<File[]>([]);
+  const [videoCaps, setVideoCaps] = useState<VideoCapabilities | null>(null);
+  const videoRef = useRef<HTMLInputElement>(null);
   // Photos en cours de compression : l'envoi attend, sinon elles partiraient sans être jointes
   const [preparing, setPreparing] = useState(0);
   const [fee, setFee] = useState<{ key: string; cents: number | null } | null>(null);
@@ -257,6 +265,7 @@ function RequestForm({
   const created = useRef<{ equipmentId: string | null; requestId: string | null; photos: Set<File> }>({
     equipmentId: null,
     requestId: draft?.id ?? null,
+    // Photos et vidéos déjà jointes au brouillon
     photos: new Set(),
   });
   // Clés Idempotency-Key, stables d'un essai à l'autre (une réponse perdue ne crée pas de doublon) ;
@@ -276,6 +285,16 @@ function RequestForm({
     map.set(photo, key);
     return key;
   };
+  useEffect(() => {
+    if (offline || videoCaps) return;
+    let active = true;
+    void videoCapabilities().then((capabilities) => {
+      if (active && capabilities?.enabled) setVideoCaps(capabilities);
+    });
+    return () => {
+      active = false;
+    };
+  }, [offline, videoCaps]);
   /** L'équipement express précédent n'est plus le bon : le prochain sera une autre création, avec une autre clé. */
   const forgetNewEquipment = () => {
     created.current.equipmentId = null;
@@ -415,11 +434,39 @@ function RequestForm({
     } finally {
       setPreparing((count) => count - chosen.length);
     }
-    setPhotos((current) => [...current, ...accepted].slice(0, Math.max(0, maxPhotos)));
+    setPhotos((current) => [...current, ...accepted].slice(0, Math.max(0, maxPhotos - videos.length)));
     setErrors((current) => {
       const next = { ...current };
       if (refused.length) next.photos = `${refused.join(", ")} : choisissez une photo moins lourde.`;
       else delete next.photos;
+      return next;
+    });
+  };
+
+  /** Vidéos choisies : format, taille et durée (45 s) vérifiés tout de suite, avant l'envoi. */
+  const addVideos = async (files: FileList | null) => {
+    if (!files || !videoCaps) return;
+    const chosen = Array.from(files);
+    if (videoRef.current) videoRef.current.value = "";
+    const accepted: File[] = [];
+    const refused: string[] = [];
+    setPreparing((count) => count + chosen.length);
+    try {
+      for (const file of chosen) {
+        const problem = await checkVideo(file, videoCaps);
+        if (problem) refused.push(problem);
+        else accepted.push(file);
+      }
+    } finally {
+      setPreparing((count) => count - chosen.length);
+    }
+    setVideos((current) =>
+      [...current, ...accepted].slice(0, Math.max(0, Math.min(MAX_VIDEOS, maxPhotos - photos.length))),
+    );
+    setErrors((current) => {
+      const next = { ...current };
+      if (refused.length) next.videos = refused.join(" ");
+      else delete next.videos;
       return next;
     });
   };
@@ -440,6 +487,14 @@ function RequestForm({
     }
     setMessage("");
     if (offline) {
+      // Une vidéo ne se garde pas sur l'appareil (trop lourde) : elle part seulement en ligne
+      if (videos.some((video) => !created.current.photos.has(video))) {
+        setErrors({ videos: "Les vidéos s'envoient seulement en ligne." });
+        setMessage(
+          "Hors ligne : retirez les vidéos pour garder la demande sur l'appareil, ou attendez le retour du réseau.",
+        );
+        return;
+      }
       void keepDraft();
       return;
     }
@@ -481,6 +536,27 @@ function RequestForm({
           return;
         }
         created.current.photos.add(photo);
+      }
+
+      const pendingVideos = videos.filter((video) => !created.current.photos.has(video));
+      for (const [index, video] of pendingVideos.entries()) {
+        const step = pendingVideos.length > 1 ? ` ${index + 1} sur ${pendingVideos.length}` : "";
+        setProgress(`Envoi de la vidéo${step}`);
+        const uploaded = await uploadVideo(
+          { kind: "request", id: prepared.requestId },
+          video,
+          {
+            key: photoKey(video),
+            onProgress: (ratio) => setProgress(`Envoi de la vidéo${step} : ${Math.round(ratio * 100)} %`),
+          },
+        );
+        if (!uploaded.ok) {
+          setProgress("");
+          setErrors({ videos: uploaded.message });
+          setMessage(`${uploaded.message} Retirez cette vidéo ou réessayez.`);
+          return;
+        }
+        created.current.photos.add(video);
       }
 
       setProgress("");
@@ -831,9 +907,10 @@ function RequestForm({
         ) : null}
       </Section>
 
-      <Section title="Photos">
+      <Section title={videoCaps ? "Photos et vidéos" : "Photos"}>
         <p className="-mt-2 text-sm text-muted-foreground">
-          Facultatif : la plaque signalétique, le message d&apos;erreur.
+          Facultatif : la plaque signalétique, le message d&apos;erreur
+          {videoCaps ? `, une vidéo du bruit ou de la fuite (${videoCaps.maxDurationS} secondes au plus)` : ""}.
         </p>
         {photos.length > 0 ? (
           <ul className="flex flex-col gap-2">
@@ -860,7 +937,33 @@ function RequestForm({
             ))}
           </ul>
         ) : null}
-        {photos.length < maxPhotos ? (
+        {videos.length > 0 ? (
+          <ul className="flex flex-col gap-2">
+            {videos.map((video, index) => (
+              <li
+                key={`${video.name}-${index}`}
+                className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95"
+              >
+                <span className="flex min-w-0 items-center gap-2 text-sm">
+                  <Video aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{video.name}</span>
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={`Retirer ${video.name}`}
+                  isDisabled={sending}
+                  onPress={() => setVideos((current) => current.filter((item) => item !== video))}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="flex flex-wrap gap-3">
+        {photos.length + videos.length < maxPhotos ? (
           <div>
             <input
               ref={fileRef}
@@ -885,13 +988,44 @@ function RequestForm({
             </label>
           </div>
         ) : null}
+        {videoCaps && videos.length < MAX_VIDEOS && photos.length + videos.length < maxPhotos ? (
+          <div>
+            <input
+              ref={videoRef}
+              id={`${ids}-videos`}
+              type="file"
+              multiple
+              accept={VIDEO_ACCEPT}
+              disabled={offline}
+              className="peer sr-only"
+              onChange={(event) => void addVideos(event.target.files)}
+            />
+            <label
+              htmlFor={`${ids}-videos`}
+              aria-disabled={offline}
+              className={buttonVariants({
+                variant: "outline",
+                size: "touch",
+                className: cn(
+                  "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+                  offline && "pointer-events-none opacity-50",
+                ),
+              })}
+            >
+              <Video aria-hidden="true" className="size-4" />
+              Ajouter une vidéo
+            </label>
+          </div>
+        ) : null}
+        </div>
         {preparing > 0 ? (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
-            Préparation {preparing > 1 ? "des photos" : "de la photo"}…
+            Préparation…
           </p>
         ) : null}
         {errors.photos ? <p className="text-sm text-destructive">{errors.photos}</p> : null}
+        {errors.videos ? <p className="text-sm text-destructive">{errors.videos}</p> : null}
       </Section>
       </fieldset>
 

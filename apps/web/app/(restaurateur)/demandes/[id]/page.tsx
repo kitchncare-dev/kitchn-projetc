@@ -33,7 +33,7 @@ import {
 import { sendRequestMessage } from "@/lib/customer/message-actions";
 import { requestTimeline } from "@/lib/customer/request-timeline";
 import { URGENCY_LABEL } from "@/lib/customer/requests";
-import { mediaKind } from "@/lib/media";
+import { storedMediaItem } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
 import { LINE_KIND_LABEL, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
@@ -480,6 +480,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
               counterpart={technician ?? "le technicien"}
               href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
               send={sendRequestMessage.bind(null, request.id)}
+              videoTarget={{ kind: "request-messages", id: request.id }}
             />
           </li>
         ) : withTechnician && conversation === undefined ? (
@@ -499,12 +500,12 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
             <div className="flex flex-col gap-4 pb-5 pl-10">
               <p className="whitespace-pre-line">{request.description}</p>
               <MediaGallery
-                items={request.attachments.map((file) => ({
-                  src: `/bff/demandes/${encodeURIComponent(request.id)}/pieces/${encodeURIComponent(file.id)}`,
-                  kind: mediaKind(file.mime_type),
-                  name: file.original_name,
-                  expired: file.expired,
-                }))}
+                items={request.attachments.map((file) =>
+                  storedMediaItem(
+                    `/bff/demandes/${encodeURIComponent(request.id)}/pieces/${encodeURIComponent(file.id)}`,
+                    file,
+                  ),
+                )}
               />
               <p className="text-sm text-muted-foreground">
                 {request.submitted_at ? "Envoyée" : "Créée"} le {at(request.submitted_at ?? request.created_at)} par{" "}

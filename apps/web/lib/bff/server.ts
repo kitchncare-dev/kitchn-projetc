@@ -50,6 +50,40 @@ export async function relayStoredFile(
   return new Response(upstream.body, { status: 200, headers });
 }
 
+/**
+ * Média d'une demande ou d'un message (photo, document, vidéo et son aperçu) : lien temporaire demandé à l'API
+ * (`apiPath`, chemin de téléchargement déjà vérifié), puis :
+ * - vidéo (`?video=1`, ADR 0026) : redirection vers le lien signé (une heure). Le lecteur vidéo du navigateur lit par
+ *   plages (avance rapide) directement au stockage ; relayer 100 Mo par le BFF serait lent et coûteux. L'adresse
+ *   n'apparaît pas à l'écran (attribut src d'une balise vidéo) ;
+ * - aperçu d'une vidéo (`?variant=poster`), photo, document : relayé par le BFF (voir relayStoredFile).
+ * Vidéo encore en conversion ou en échec : 409, que l'écran présente sans requête suivante.
+ */
+export async function storedMediaResponse(
+  request: Request,
+  apiPath: string,
+  accessToken: string,
+  apiFetchFn: (path: string, init: { accessToken: string }) => Promise<Response>,
+  notFound: string,
+): Promise<Response> {
+  const query = new URL(request.url).searchParams;
+  const poster = query.get("variant") === "poster";
+  const response = await apiFetchFn(poster ? `${apiPath}?variant=poster` : apiPath, { accessToken });
+  if (response.status === 401) return sessionLost();
+  if (response.status === 409) return bffError(409, "Vidéo en préparation ou illisible", "media_unavailable");
+  if (response.status === 410) return bffError(410, "Média effacé", "media_expired");
+  if (!response.ok) return bffError(404, notFound, "not_found");
+  const { url } = (await response.json()) as { url: string };
+  if (query.get("video") === "1" && !poster) {
+    if (!/^https:\/\//.test(url)) return bffError(404, notFound, "not_found");
+    return new Response(null, {
+      status: 302,
+      headers: { location: url, "cache-control": "private, max-age=300", "referrer-policy": "no-referrer" },
+    });
+  }
+  return relayStoredFile(url, notFound, { immutable: true });
+}
+
 /** Données en JSON ; un fichier déjà produit par l'API (export CSV) est relayé tel quel, sans être lu en mémoire. */
 function relay(data: unknown): Response {
   if (!(data instanceof Response)) return Response.json(data, { headers: NO_STORE });

@@ -18,7 +18,7 @@ import { Panel } from "@/components/ui/panel";
 import { Sheet } from "@/components/ui/sheet";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { Intervention } from "@/lib/intervention";
-import { mediaKind } from "@/lib/media";
+import { storedMediaItem } from "@/lib/media";
 import { fetchConversation, missionMessagesPath } from "@/lib/messages/server";
 import type { Conversation as ConversationData } from "@/lib/messages/types";
 import { getTechnicianContext } from "@/lib/technician/context";
@@ -394,12 +394,12 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         <Fold title="Panne" detail={request.description}>
           <p className="whitespace-pre-line">{request.description}</p>
           <MediaGallery
-            items={request.attachments.map((file) => ({
-              src: `/bff/technicien/missions/${encodeURIComponent(assignment.id)}/pieces/${encodeURIComponent(file.id)}`,
-              kind: mediaKind(file.mime_type),
-              name: file.original_name,
-              expired: file.expired,
-            }))}
+            items={request.attachments.map((file) =>
+              storedMediaItem(
+                `/bff/technicien/missions/${encodeURIComponent(assignment.id)}/pieces/${encodeURIComponent(file.id)}`,
+                file,
+              ),
+            )}
           />
           <EquipmentFacts equipment={request.equipment} />
         </Fold>
@@ -458,6 +458,7 @@ function MissionConversationRow({
         counterpart={counterpart}
         href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
         send={sendMissionMessage.bind(null, assignmentId)}
+        videoTarget={{ kind: "mission-messages", id: assignmentId }}
       />
     </li>
   );
