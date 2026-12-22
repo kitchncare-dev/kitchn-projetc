@@ -271,7 +271,8 @@ resource "google_project_iam_member" "bridge_switches_database" {
 
 # Redis : lire, supprimer, recréer l'instance et lire son mot de passe (pour le copier dans redis-auth).
 # Créer une instance en accès aux services privés demande aussi de lire le réseau (compute.networkViewer,
-# ci-dessus) et la connexion de service networking.
+# ci-dessus) et la connexion de service networking. L'instance est créée avec un mot de passe (authEnabled) :
+# Memorystore exige alors aussi redis.instances.updateAuth, sinon la création répond 403.
 resource "google_project_iam_custom_role" "bridge_redis_switch" {
   count       = var.redis_instance_name == "" ? 0 : 1
   project     = var.project_id
@@ -283,6 +284,7 @@ resource "google_project_iam_custom_role" "bridge_redis_switch" {
     "redis.instances.create",
     "redis.instances.delete",
     "redis.instances.getAuthString",
+    "redis.instances.updateAuth",
     "redis.operations.get",
     "servicenetworking.services.get",
   ]
