@@ -1,5 +1,3 @@
--- This is an empty migration.
-
 -- Vidéos (ADR 0026, amendement du 2026-12-22) : au plus p_max_active conversions en cours en même temps, pour
 -- maîtriser le coût et les quotas lors d'un pic. Au-delà, la vidéo attend dans la file : une exécution en cours la
 -- prendra en finissant la sienne (elle enchaîne jusqu'à épuisement), sinon le balayage du worker relance le job.

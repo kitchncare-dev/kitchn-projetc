@@ -773,7 +773,8 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(404);
 
       if (!HAS_FFMPEG) return;
-      await app.get(VideoConversionService).runAll();
+      // Plafond levé : d'autres fichiers e2e partagent la file (voir videos.e2e-spec.ts)
+      await app.get(VideoConversionService).runAll({}, 1000);
       const view = await conversation(customerPath(video.requestId), client);
       const received = view.items.find((item) => item.id === message.id);
       expect(received?.photo).toMatchObject({
