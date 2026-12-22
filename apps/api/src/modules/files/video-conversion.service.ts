@@ -83,12 +83,17 @@ export class VideoConversionService {
     return report;
   }
 
-  /** Balayage du worker (toutes les 5 minutes) : relance le job s'il reste des vidéos en souffrance. */
+  /**
+   * Balayage du worker (toutes les 5 minutes) : relance le job s'il reste des vidéos en souffrance, avec autant
+   * d'exécutions que de places (au plus {@link VIDEO_MAX_ACTIVE}) ; une exécution de trop s'arrête aussitôt.
+   */
   async sweep(): Promise<number> {
     const [row] = await this.prisma.client.$queryRaw<{ waiting: number }[]>`
       SELECT app.video_sweep() AS waiting`;
     const waiting = row?.waiting ?? 0;
-    if (waiting > 0) await this.launcher.launch('sweep');
+    for (let run = 0; run < Math.min(waiting, VIDEO_MAX_ACTIVE); run += 1) {
+      await this.launcher.launch('sweep');
+    }
     return waiting;
   }
 

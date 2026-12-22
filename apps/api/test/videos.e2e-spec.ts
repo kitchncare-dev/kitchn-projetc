@@ -103,6 +103,13 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
     ).rows[0];
 
   /**
+   * Plafond levé pour les tests qui ne portent pas sur lui : les fichiers e2e tournent en parallèle sur la même
+   * file, et des vidéos d'autres fichiers peuvent y occuper des places (sans ffmpeg, une erreur passagère garde
+   * la sienne 2 minutes).
+   */
+  const UNCAPPED = 1000;
+
+  /**
    * Retire de la file les vidéos qu'un test n'a pas fait convertir : les fichiers e2e tournent en parallèle sur la
    * même file, chacun avec sa propre réserve de sources en mémoire ; une vidéo laissée en attente serait prise par
    * un autre fichier (« source absente ») et occuperait une des 3 places de conversion.
@@ -258,7 +265,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
       .send({});
     expect(again.status).toBe(409);
 
-    await conversion.runAll();
+    await conversion.runAll({}, UNCAPPED);
     const row = await fileRow(uploadId);
     if (!HAS_FFMPEG) {
       // Sans ffmpeg : erreur passagère du job, la vidéo attend une reprise
@@ -315,7 +322,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
         Buffer.from('#EXTM3U\n#EXTINF:1,\nfile:///etc/passwd\n'),
       );
       expect(complete.status).toBe(201);
-      await conversion.runAll();
+      await conversion.runAll({}, UNCAPPED);
       expect((await fileRow(uploadId))?.media_status).toBe('FAILED');
       const res = await http()
         .get(
@@ -348,21 +355,21 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
           [uploadId],
         )
       ).rows[0]?.attempts;
-    await conversion.runAll(tools);
+    await conversion.runAll(tools, UNCAPPED);
     expect(await attempts()).toBe(1);
     expect((await fileRow(uploadId))?.media_status).toBe('PROCESSING');
     // Pas de nouvelle tentative avant la fin du délai, même si le job repasse
-    await conversion.runAll(tools);
+    await conversion.runAll(tools, UNCAPPED);
     expect(await attempts()).toBe(1);
     for (let attempt = 2; attempt <= 3; attempt += 1) {
       await expireLease(uploadId);
-      await conversion.runAll(tools);
+      await conversion.runAll(tools, UNCAPPED);
       expect(await attempts()).toBe(attempt);
     }
     expect((await fileRow(uploadId))?.media_status).toBe('FAILED');
     // Plus jamais reprise
     await expireLease(uploadId);
-    await conversion.runAll(tools);
+    await conversion.runAll(tools, UNCAPPED);
     expect(await attempts()).toBe(3);
   });
 
@@ -450,13 +457,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
       account.auth,
       FAKE_VIDEO,
     );
-    // Les fichiers e2e tournent en parallèle sur la même base : tout se passe dans une transaction annulée à la fin,
-    // qui prend d'abord le verrou des prises (les autres exécutions attendent) et lit une image fixe de la base.
+    // Les fichiers e2e tournent en parallèle sur la même base : le verrou des prises est pris avant la transaction
+    // (les autres exécutions attendent), puis tout se passe dans une transaction annulée, sur une image fixe.
+    await owner.query("SELECT pg_advisory_lock(hashtext('app.video_claim'))");
     await owner.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     try {
-      await owner.query(
-        "SELECT pg_advisory_xact_lock(hashtext('app.video_claim'))",
-      );
       await owner.query(
         `UPDATE app.files SET media_status = 'PENDING' WHERE id = $1`,
         [waiting.uploadId],
@@ -503,6 +508,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
       expect(await claim(busy + 1)).toBe(0);
     } finally {
       await owner.query('ROLLBACK');
+      await owner.query(
+        "SELECT pg_advisory_unlock(hashtext('app.video_claim'))",
+      );
       await leaveQueue([waiting.uploadId, running.uploadId]);
     }
   });
