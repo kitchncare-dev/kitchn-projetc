@@ -42,6 +42,9 @@ describe('parsePushMessage', () => {
   it('reconnaît le battement par attribut ou par contenu', () => {
     expect(parsePushMessage(pushEnvelope({}, { attributes: { kind: 'heartbeat' } })).kind).toBe('heartbeat');
     expect(parsePushMessage(pushEnvelope({ kind: 'heartbeat' })).kind).toBe('heartbeat');
+    // Top de vérification (Cloud Scheduler, toutes les 5 min)
+    expect(parsePushMessage(pushEnvelope({}, { attributes: { kind: 'verify' } })).kind).toBe('verify');
+    expect(parsePushMessage(pushEnvelope({ kind: 'verify' })).kind).toBe('verify');
   });
 
   it('refuse sans planter : enveloppe, données, format, état inconnus', () => {

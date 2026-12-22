@@ -46,6 +46,9 @@ export interface ActionPatch {
   lockedUntil?: Date;
   /** Compte rendu court (raison du refus, résultat du workflow), sans donnée de personne. */
   result?: string;
+  executionName?: string;
+  finishedAt?: Date;
+  reopenCountAtFinish?: number | null;
   at: Date;
 }
 
@@ -54,6 +57,12 @@ export interface ActionRepository {
   findActionByToken(token: string): Promise<ActionRecord | null>;
   /** Passe l'action de `from` à `patch.status`, dans une transaction. false : elle n'était plus dans l'état `from`. */
   transitionAction(id: string, from: ActionRecord['status'], patch: ActionPatch): Promise<boolean>;
+  /** Actions dans l'un de ces statuts (vérification après action : `running`, `verifying`). */
+  actionsByStatus(statuses: readonly ActionRecord['status'][]): Promise<ActionRecord[]>;
+  /** Incident enregistré, ou null s'il est inconnu. */
+  readIncident(id: string): Promise<IncidentRecord | null>;
+  /** Incidents en cours (état FIRING), au plus 50 : rechute ouverte sous un nouvel identifiant par Monitoring. */
+  firingIncidents(): Promise<IncidentRecord[]>;
   setKillSwitch(enabled: boolean, reason: string, at: Date): Promise<void>;
   resetBreaker(at: Date): Promise<void>;
 }
@@ -196,9 +205,24 @@ export class InMemoryIncidentRepository implements IncidentRepository {
       status: patch.status,
       humanConfirmed: patch.humanConfirmed ?? current.humanConfirmed,
       lockedUntil: patch.lockedUntil ?? current.lockedUntil,
+      executionName: patch.executionName ?? current.executionName,
+      finishedAt: patch.finishedAt ?? current.finishedAt,
+      reopenCountAtFinish: patch.reopenCountAtFinish === undefined ? current.reopenCountAtFinish : patch.reopenCountAtFinish,
     });
     this.actionResults.set(id, patch.result ?? '');
     return Promise.resolve(true);
+  }
+
+  actionsByStatus(statuses: readonly ActionRecord['status'][]): Promise<ActionRecord[]> {
+    return Promise.resolve([...this.actions.values()].filter((a) => statuses.includes(a.status)));
+  }
+
+  readIncident(id: string): Promise<IncidentRecord | null> {
+    return Promise.resolve(this.incidents.get(id) ?? null);
+  }
+
+  firingIncidents(): Promise<IncidentRecord[]> {
+    return Promise.resolve([...this.incidents.values()].filter((i) => i.state === 'FIRING'));
   }
 
   setKillSwitch(enabled: boolean, reason: string): Promise<void> {

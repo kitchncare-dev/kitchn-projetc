@@ -206,8 +206,8 @@ control/kill_switch
 Firestore est le **registre opérationnel** des incidents, pas une mémoire conversationnelle.
 
 - [ ] Enregistrer diagnostics, actions, versions des règles.
-- [ ] Vérification après action : métriques, tests de disponibilité (`/dbup`, `/api/health`), journaux, comparaison aux seuils de rétablissement, **fenêtre de stabilisation** sans rechute.
-- [ ] Échec de remédiation détecté, boucles empêchées, escalade humaine (Telegram).
+- [x] *(code : `apps/sre-agent/src/verification/`, 2026-12-22, testé ; à appliquer en dev : job `sre-verify`)* Vérification après action : changement en place sur la cible, incident résolu sans réouverture pendant la **fenêtre de stabilisation**, part de 5xx sous le seuil (tests de disponibilité lus à travers l'état de l'incident). Règles : ADR 0021, « Vérification après action » ; seuils : `policies/thresholds.yaml`, bloc `verification`.
+- [x] *(même lot)* Échec de remédiation détecté (`verification_failed`, compté par le disjoncteur), aucune nouvelle action automatique, escalade humaine (Telegram).
 - [ ] Tableau de bord de l'agent : incidents traités, temps de diagnostic, temps de rétablissement, taux de réussite, actions refusées par le moteur, coût du modèle, erreurs du worker et des workflows.
 
 Livrable : historique complet et preuve du rétablissement.
@@ -302,7 +302,7 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 | Exécution | Notification et approbation sur Telegram | écrites (lot 5) : pont `/sre/notify`, agent `/approvals` et `/control` |
 | Exécution | Workflows Cloud SQL | à faire |
 | Observabilité | Registre Firestore | à faire |
-| Observabilité | Vérification après action | à faire |
+| Observabilité | Vérification après action | écrite (2026-12-22) : top `sre-verify` toutes les 5 min, verdict par le code (changement en place, incident stable 10 min, 5xx sous 5 %), rechute détectée même sous un nouvel incident, échéance 60 min, escalade Telegram ; à appliquer et tester en dev |
 | Observabilité | Tableau de bord de l'agent | à faire |
 | Validation | Tests hors production | à faire |
 | Production | Premières remédiations (L2 puis L3) | à faire |

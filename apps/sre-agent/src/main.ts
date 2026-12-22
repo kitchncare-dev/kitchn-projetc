@@ -18,6 +18,7 @@ import { installProcessGuards } from './observability/process-guards.js';
 import { Decider } from './policy/decider.js';
 import { loadPolicies } from './policy/policy.js';
 import { buildServer } from './server.js';
+import { VerificationService } from './verification/verifier.js';
 
 // Point d'entrée du service Cloud Run sre-agent : réception et registre (lot 2), diagnostic par le modèle
 // (lot 3, si LLM_MODEL est renseigné ; contexte enrichi et outils d'enquête au lot 3 bis), décision par le moteur
@@ -80,6 +81,19 @@ const diagnoser = new Diagnoser(model, collectors, repository, jsonLogger, {
   notifier,
 }, decider);
 
+const executor = new WorkflowExecutor(http, config.projectId, config.workflowsRegion);
+// Vérification après action (top de Cloud Scheduler toutes les 5 min, et battement) : lecture seule
+const verification = new VerificationService({
+  repository,
+  executor,
+  collectors,
+  logger: jsonLogger,
+  notifier,
+  thresholds: policies.thresholds.verification,
+  project: config.monitoredProjects[0] ?? '',
+  region: config.appRegion,
+});
+
 // Approbations : seulement si le compte du pont et l'audience sont configurés (sinon routes fermées)
 const approvals =
   config.bridge.serviceAccount && config.bridge.approvalAudience
@@ -87,7 +101,7 @@ const approvals =
         verifier: new GooglePushVerifier(config.bridge.approvalAudience, config.bridge.serviceAccount),
         service: new ApprovalService({
           repository,
-          executor: new WorkflowExecutor(http, config.projectId, config.workflowsRegion),
+          executor,
           logger: jsonLogger,
           policyVersion: policies.version,
           configLevel: config.autonomyLevel,
@@ -95,6 +109,7 @@ const approvals =
           // Sous le délai de requête de Cloud Run (120 s) et celui du pont
           executionDeadlineMs: 95_000,
           baselines,
+          verification: policies.thresholds.verification,
         }),
       }
     : undefined;
@@ -106,6 +121,7 @@ const server = buildServer({
   monitoredProjects: config.monitoredProjects,
   diagnoser,
   baselines,
+  verification,
   approvals,
 });
 

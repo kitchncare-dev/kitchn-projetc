@@ -3,6 +3,7 @@ import type { ActionRepository, MaintenanceRepository } from '../incidents/repos
 import type { Logger } from '../observability/logger.js';
 import type { BreakerState } from '../policy/engine.js';
 import type { AutonomyLevel } from '../policy/policy.js';
+import { verificationPatch, type VerificationThresholds } from '../verification/verifier.js';
 import type { Executor } from './workflow-executor.js';
 
 // Approbation d'une action L2 sur Telegram (ADR 0022) et commandes humaines de l'agent (lot 5).
@@ -26,6 +27,8 @@ export interface ApprovalDeps {
   executionDeadlineMs: number;
   /** Capture de la configuration de référence (/valider). Absent : commande refusée. */
   baselines?: BaselineService;
+  /** Vérification après action : un workflow réussi passe en `verifying` (src/verification). */
+  verification: VerificationThresholds;
   now?: () => Date;
 }
 
@@ -130,7 +133,16 @@ export class ApprovalService {
 
     let result;
     try {
-      result = await this.deps.executor.execute(action, this.deps.executionDeadlineMs);
+      // Nom de l'exécution enregistré dès son lancement : le balayage de vérification la retrouve si l'agent
+      // s'arrête avant la fin ou si le délai d'attente est dépassé
+      result = await this.deps.executor.execute(action, this.deps.executionDeadlineMs, async (executionName) => {
+        // Échec d'écriture : journalisé, jamais bloquant (sans nom, le balayage tranchera à l'expiration du verrou)
+        await repository
+          .transitionAction(action.id, 'running', { status: 'running', executionName, at: this.now() })
+          .catch((error: unknown) =>
+            log('execution_name_not_saved', { error: error instanceof Error ? error.message.slice(0, 200) : 'unknown' }),
+          );
+      });
     } catch (error) {
       result = { state: 'failed' as const, detail: error instanceof Error ? error.message.slice(0, 200) : 'error' };
     }
@@ -138,15 +150,16 @@ export class ApprovalService {
       log('action_still_running', { detail: result.detail });
       return {
         status: 'running',
-        message: `⏳ ${label} : approuvée, workflow lancé, toujours en cours (${result.detail}). Vérifie dans la console Workflows.`,
+        message: `⏳ ${label} : approuvée, workflow lancé, toujours en cours (${result.detail}). L'agent relira son issue et le vérifiera ; message à suivre.`,
       };
     }
     const finished = this.now();
-    await repository.transitionAction(action.id, 'running', {
-      status: result.state,
-      result: result.detail,
-      at: finished,
-    });
+    // Workflow réussi : rien n'est encore prouvé, la vérification décidera (succeeded ou verification_failed)
+    const patch =
+      result.state === 'succeeded'
+        ? verificationPatch(finished, await repository.readIncident(action.incidentId).catch(() => null), this.deps.verification, result.detail)
+        : { status: result.state, result: result.detail, at: finished };
+    await repository.transitionAction(action.id, 'running', patch);
     logger.log(result.state === 'succeeded' ? 'INFO' : 'ERROR', 'action_executed', {
       actionId: action.id,
       incidentId: action.incidentId,
@@ -155,8 +168,15 @@ export class ApprovalService {
       state: result.state,
       detail: result.detail,
     });
+    const v = this.deps.verification;
     return result.state === 'succeeded'
-      ? { status: 'executed', message: `✅ ${label} : exécutée.\n${result.detail}` }
+      ? {
+          status: 'executed',
+          message:
+            `✅ ${label} : exécutée.\n${result.detail}\n` +
+            `🔎 Vérification en cours : verdict d'ici ${v.deadline_minutes} min au plus (changement en place, incident ` +
+            `résolu et stable ${v.stabilisation_minutes} min, erreurs 5xx sous ${Math.round(v.max_error_ratio * 100)} %).`,
+        }
       : { status: 'failed', message: `❌ ${label} : échec du workflow.\n${result.detail}` };
   }
 

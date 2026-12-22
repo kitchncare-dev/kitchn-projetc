@@ -63,6 +63,22 @@ describe('Configuration de référence', () => {
     expect(ctx.repository.baselines.size).toBe(0);
   });
 
+  it('capture automatique : jamais pendant qu’une action est en cours ou en vérification', async () => {
+    const { service, repository } = setup();
+    repository.actions.set('a1', {
+      id: 'a1',
+      incidentId: 'inc-1',
+      runbook: 'scale_cloud_run',
+      target: 'my-web-app',
+      status: 'verifying',
+      createdAt: now,
+      lockedUntil: new Date(now.getTime() + 45 * 60_000),
+      humanConfirmed: true,
+    });
+    expect(await service.captureAuto(now)).toMatchObject({ notAttempted: 'action_in_verification' });
+    expect(await repository.readBaseline('my-web-app')).toBeNull();
+  });
+
   it('capture automatique : ne remplace jamais une référence par une configuration différente (panne qui dure)', async () => {
     for (const by of ['auto', 'owner'] as const) {
       const ctx = setup('INGRESS_TRAFFIC_INTERNAL_ONLY');

@@ -56,4 +56,34 @@ describe('WorkflowExecutor', () => {
     const executor = new WorkflowExecutor(http([{ state: 'ACTIVE' }]), 'p', 'r', () => Promise.resolve(), () => (t += 4_000));
     expect((await executor.execute(action, 10_000)).state).toBe('running');
   });
+
+  it('enregistre le nom de l’exécution dès son lancement, et relit son état au balayage', async () => {
+    const fake = http([{ state: 'SUCCEEDED', result: '"ok"', endTime: '2026-12-22T10:00:00Z' }]);
+    const executor = new WorkflowExecutor(fake, 'aiops', 'europe-west1', () => Promise.resolve());
+    const names: string[] = [];
+    await executor.execute(action, 10_000, (name) => {
+      names.push(name);
+      return Promise.resolve();
+    });
+    expect(names).toEqual(['projects/p/locations/r/workflows/w/executions/e1']);
+    const signal = AbortSignal.timeout(1_000);
+    expect(await executor.status('projects/aiops/locations/europe-west1/workflows/sre-cloud-run-scale/executions/e1', signal)).toEqual({
+      state: 'succeeded',
+      detail: '"ok"',
+      endedAt: new Date('2026-12-22T10:00:00Z'),
+    });
+    // Nom relu dans le registre : jamais une URL libre ni un autre workflow que sre-*
+    expect((await executor.status('https://exemple.test/x', signal)).detail).toBe('execution_name_invalid');
+    expect((await executor.status('projects/p/locations/r/workflows/autre/executions/e1', signal)).state).toBe('failed');
+  });
+
+  it('workflow lancé puis erreur (enregistrement du nom, lecture) : « en cours », jamais « échec »', async () => {
+    const fake = http([{ state: 'SUCCEEDED' }]);
+    const executor = new WorkflowExecutor(fake, 'aiops', 'europe-west1', () => Promise.resolve());
+    const failingSave = () => Promise.reject(new Error('Firestore indisponible'));
+    expect((await executor.execute(action, 10_000, failingSave)).state).toBe('running');
+    const unreadable = { ...fake, get: () => Promise.reject(new Error('503')) };
+    const second = new WorkflowExecutor(unreadable, 'aiops', 'europe-west1', () => Promise.resolve());
+    expect((await second.execute(action, 10_000)).state).toBe('running');
+  });
 });

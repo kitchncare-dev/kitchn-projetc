@@ -46,3 +46,22 @@ circuit_breaker:
 approval:
   # Une approbation (L2) expire au bout de ce délai
   ttl_minutes: 15
+
+verification:
+  # Vérification après action (src/verification) : verdict calculé par le code, jamais par le modèle. La cible
+  # reste verrouillée jusqu'à l'échéance (aucune autre action sur elle pendant la vérification).
+  # Attente après la fin du workflow avant tout verdict : retard des métriques et fermeture des alertes
+  # (alerte 5xx calculée sur 5 min, test de disponibilité toutes les 1 à 5 min)
+  settle_minutes: 5
+  # L'incident doit être résolu, sans réouverture, depuis au moins tant de minutes
+  stabilisation_minutes: 10
+  # Sans preuve de rétablissement à cette échéance (après la fin du workflow) : échec de vérification, le
+  # propriétaire est prévenu ; aucune autre action automatique, le disjoncteur compte l'échec. 60 min : sans
+  # trafic après l'action, l'alerte 5xx ne se referme que par auto_close (30 min) ; il faut encore la
+  # stabilisation (10 min) et le délai des métriques et du top (5 + 5 min)
+  deadline_minutes: 60
+  # Part de réponses 5xx de la cible depuis l'action au-delà de laquelle le rétablissement n'est pas prouvé
+  # (même seuil que l'alerte « Erreurs serveur de l'API »)
+  max_error_ratio: 0.05
+  # En dessous de tant de requêtes, le taux d'erreur ne prouve rien : l'état de l'incident décide seul
+  min_requests: 20

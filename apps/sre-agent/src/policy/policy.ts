@@ -84,6 +84,17 @@ const thresholdsSchema = z.strictObject({
   approval: z.strictObject({
     ttl_minutes: positiveInt,
   }),
+  verification: z
+    .strictObject({
+      settle_minutes: positiveInt,
+      stabilisation_minutes: positiveInt,
+      deadline_minutes: positiveInt,
+      max_error_ratio: z.number().gt(0).max(0.5),
+      min_requests: positiveInt,
+    })
+    .refine((v) => v.settle_minutes + v.stabilisation_minutes < v.deadline_minutes, {
+      message: 'settle_minutes + stabilisation_minutes doit rester sous deadline_minutes',
+    }),
 });
 
 export type RunbookPolicy = z.infer<typeof runbookSchema>;

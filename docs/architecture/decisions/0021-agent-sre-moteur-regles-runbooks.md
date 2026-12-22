@@ -106,6 +106,18 @@ Un workflow par runbook qui agit : `sre-cloud-run-rollback`, `sre-cloud-run-scal
 - Entrée unique : `{ runbook_id, incident_id, target, parameters }`. Le workflow **revérifie** les paramètres, l'interrupteur, les préconditions et la liste des cibles, exécute par les connecteurs Google Cloud, contrôle le résultat, écrit l'exécution (collection `runbook_executions`) et rend un statut.
 - **Jamais** d'expression, de commande ou d'URL libre en entrée.
 
+### Vérification après action (2026-12-22, `apps/sre-agent/src/verification/`)
+Un workflow réussi ne prouve pas le rétablissement : l'action passe en `verifying`, et c'est le code de l'agent (jamais le modèle) qui rend le verdict.
+- **Déclenchement** : top Cloud Scheduler `sre-verify` toutes les 5 min (`kind = "verify"` sur `sre-alerts`), et au battement par sécurité. Sans action à vérifier : une lecture Firestore, aucune écriture.
+- **Preuves**, toutes exigées :
+  1. le changement est en place sur la cible : révision demandée à 100 % du trafic (retour arrière), nombre d'instances demandé (instances), aucun écart avec la référence (restauration) ;
+  2. l'incident d'origine est résolu, **sans réouverture** depuis la fin du workflow, depuis au moins `stabilisation_minutes`, et aucun autre incident de la même alerte ou de la même cible n'est en cours (Monitoring ouvre un nouvel incident quand une condition refermée se redéclenche : ouvert après l'action, c'est une rechute) ;
+  3. la part de réponses 5xx de la cible depuis l'action reste sous `max_error_ratio` ; sous `min_requests` requêtes, cette preuve est neutre (l'absence de trafic ne prouve rien, l'incident décide). Seuls comptent les points de mesure entièrement postérieurs à `settle_minutes` (jamais d'erreur d'avant l'action).
+- **Délais** (`policies/thresholds.yaml`, bloc `verification`) : pas de verdict avant `settle_minutes` (5) ; stabilisation 10 min ; échéance `deadline_minutes` (60) après la fin du workflow (sans trafic, l'alerte 5xx ne se referme que par `auto_close`, 30 min). La cible reste verrouillée jusqu'au verdict (aucune autre action sur elle).
+- **Verdicts** : `succeeded` (propriétaire prévenu) ; `verification_failed` aussitôt si le changement est absent ou si l'incident se rouvre, sinon à l'échéance (incident toujours ouvert, erreurs élevées, preuves illisibles) : propriétaire prévenu sur Telegram, **aucune autre action automatique**, l'échec compte pour le disjoncteur. En mode maintenance, la vérification est suspendue et l'action finit `unverified` (comptée dans les limites, pas comme un échec). L'interrupteur général ne l'arrête pas : elle ne fait que lire.
+- **Reprise** : le nom de l'exécution est enregistré dès son lancement ; une action restée `running` (agent arrêté, délai d'attente dépassé) est relue au top suivant. Une erreur après le lancement (enregistrement du nom, lecture de l'état) ne vaut jamais échec : l'action reste `running` et le balayage tranche. Sans exécution connue ou lisible une fois le verrou expiré : `failed`, propriétaire prévenu.
+- Chaque passage d'état est atomique (une seule transition gagne, un seul message) ; la capture automatique de la configuration de référence attend qu'aucune action ne soit `running` ou `verifying`.
+
 ## Conséquences
 - Le catalogue est la surface d'action de l'agent : l'élargir = une PR relue sur `policies/` et le workflow correspondant, puis la certification (ADR 0022).
 - Tests obligatoires du moteur : chaque règle a un cas de refus ; proposition hors catalogue, cible inconnue, paramètre hors bornes, JSON invalide, carence non écoulée, interrupteur coupé.
