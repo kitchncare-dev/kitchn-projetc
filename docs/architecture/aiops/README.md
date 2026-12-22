@@ -51,21 +51,21 @@ Vérification après action : Monitoring, tests de disponibilité, journaux, his
 Pas de Kubernetes, pas de service hors Google Cloud, pas de backend supplémentaire.
 
 ## 3. Questions à trancher par le propriétaire avant le lot 1
-1. ~~Stack~~ : **acceptée le 2026-12-19** (ADR 0018, 0019 et recommandations de robustesse), en **TypeScript**. ADR 0020 à 0022 (droits, moteur de règles, autonomie) : à valider.
+1. ~~Stack~~ : **acceptée le 2026-12-19** (ADR 0018, 0019 et recommandations de robustesse), en **TypeScript**. ADR 0020 à 0022 (droits, moteur de règles, autonomie) : validés par le propriétaire (« je valide ADR 20 et 21 et 22 »).
 2. ~~Projet~~ : **tranché le 2026-12-19**, un projet par environnement ; dev sert aux tests des workflows et des Jobs, puis l'agent de dev reste inactif (ADR 0018).
-3. **Dépôt** : avec TypeScript, recommandé `apps/sre-agent/` dans ce dépôt (CI et règles communes). À confirmer.
+3. ~~Dépôt~~ : **tranché**, `apps/sre-agent/` dans ce dépôt (CI et règles communes), en place depuis le lot 1.
 4. ~~Environnement de test des remédiations~~ : **tranché le 2026-12-19**, pas de staging permanent ; dev sert de préproduction, et un **staging temporaire** se crée en quelques clics pour les runbooks que dev ne peut pas tester (PITR, migrations sur gros volume), puis se met en veille ou se supprime (ADR 0023, mise en œuvre proposée).
 5. ~~Région du modèle~~ : **tranché le 2026-12-19**, hors UE accepté si aucune donnée d'utilisateur n'est envoyée : métriques et journaux des composants seulement, par liste blanche de champs (ADR 0019).
 6. ~~Facturation du modèle~~ : **tranché le 2026-12-19**, **Gemini sur Vertex AI** jusqu'au lancement (payé par le crédit d'essai de Google Cloud), bascule vers Claude un peu avant le lancement, avec un compte de facturation payant (ADR 0019). Plafond par jour dans l'agent.
-7. **Règles du dépôt** : mise à jour de `CLAUDE.md` (nouveau dossier `apps/sre-agent`, commandes, place de l'agent SRE par rapport aux interdits), réservée à l'humain. Rien n'est acté.
+7. ~~Règles du dépôt~~ : **fait** avec l'accord du propriétaire : section « Agent SRE » de `CLAUDE.md` (dossier, commandes, interdits). Ligne `privacy.ts` mise à jour le 2026-12-22 pour inscrire l'exception du texte d'erreurs masqué (décision du 2026-12-20, ADR 0019).
 
 ## 4. Phases
 
 ### Phase 0 : fondations Google Cloud et gouvernance (P0, prérequis)
-- [ ] Créer le projet AIOps.
+- [x] Créer le projet AIOps (`kitchn-aiops-dev-515310` pour dev).
 - [ ] Définir les environnements (dev, staging temporaire de l'ADR 0023, prod) et ce que chacun surveille.
 - [x] Régions : agent en `europe-west1`, Firestore en `eur3` (ADR 0018, robustesse) ; modèle : selon disponibilité. *(Terraform écrit, non appliqué)*
-- [ ] Vérifier la disponibilité du modèle Gemini retenu dans une région européenne de Vertex AI, et la couverture du crédit d'essai (ADR 0019).
+- [x] Vérifier la disponibilité du modèle Gemini en Europe (2026-12-20) : aucun Gemini servi en Europe pour ce projet ; point d'accès **global** accepté pour le dev seulement, modèle `gemini-3.8-flash` (ADR 0019).
 - [ ] Avant le lancement : compte de facturation payant, Claude activé dans Model Garden, quotas demandés, tests de l'agent rejoués avec Claude.
 - [x] *(Terraform écrit, non appliqué : `infra/modules/sre-agent/main.tf`)* Activer les API : `run`, `pubsub`, `workflows`, `aiplatform`, `firestore`, `monitoring`, `logging`, `secretmanager`, `cloudbuild`, `artifactregistry` (`*.googleapis.com`).
 - [ ] Demander les quotas Vertex AI.
@@ -139,7 +139,7 @@ Lot 3 bis : contexte enrichi et enquête (2026-12-20, après le premier diagnost
 - [x] *(Terraform écrit)* Budget du diagnostic porté à 90 s en dev (`diagnosis_budget_ms`).
 - [ ] *(humain)* Appliquer Terraform (`infra/envs/dev` pour le droit Redis, `infra/envs/aiops-dev` pour le budget), puis rejouer une alerte de test et lire `diagnosis_recorded` (`toolCalls`, `contextGaps`). Le format de l'appel de fonctions de Gemini (signatures de raisonnement renvoyées telles quelles, mode `NONE` pour la réponse finale) n'est pas encore vérifié par un appel réel.
 
-Reste pour clore le lot 3 (humain) : choisir l'identifiant du modèle Gemini et le tarif (voir « Questions ouvertes ») ; appliquer Terraform ; vérifier le premier appel réel (le format de requête a été relu dans les types du SDK `@google/genai`, pas par un appel) ; la remise des diagnostics sur Telegram passe par `ops/` (réservé à l'humain).
+Lot 3 clos : modèle `gemini-3.8-flash` (point d'accès global, dev) choisi et appliqué, diagnostics reçus sur Telegram. Modèle de la prod : Gemini jusqu'au lancement, puis Claude sur Vertex AI (ADR 0019) ; la région du point d'accès de la prod se décide avec cette bascule. Historique : restait alors à vérifier le premier appel réel (le format de requête a été relu dans les types du SDK `@google/genai`, pas par un appel) ; la remise des diagnostics sur Telegram passe par `ops/` (réservé à l'humain).
 
 Entrée du modèle :
 ```json
