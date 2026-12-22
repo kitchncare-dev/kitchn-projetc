@@ -27,12 +27,18 @@ Les couleurs sont définies **une seule fois**, comme variables CSS dans `apps/w
 |---|---|---|---|---|
 | Fond | `--background` | `#F7F5F1` (blanc cassé chaud) | `#1C1A17` | Fond de page |
 | Texte | `--foreground` | `#1C1A17` | `#F2EFEA` | Texte principal |
-| Principal | `--primary` | `#B4532A` (cuivre), texte blanc | `#D9784C`, texte `#1C1A17` | Action principale, une seule par écran ; liens ; échéances (compte à rebours) |
+| Principal | `--primary` | `#B4532A` (cuivre), texte blanc | `#F2EFEA` (blanc cassé), texte `#1C1A17` | Action principale, une seule par écran ; liens ; échéances (compte à rebours) |
+| Marque | `--brand` | `#B4532A` (= `--primary`) | `#D9784C` (cuivre) | En sombre, seul porteur du cuivre : points de la carte, point de la pastille d'une action attendue, lignes d'alerte (2026-12-18) |
 | Secondaire | `--secondary` | `#EEEAE3` | `#2E2A25` | Actions secondaires |
 | Atténué | `--muted` / `--muted-foreground` | `#EEEAE3` / `#645D53` | `#2E2A25` / `#AAA297` | Fonds discrets / textes d'aide et métadonnées |
-| Accent | `--accent` | `#F2E6DC` (cuivre très clair) | `#3A2A20` | Survol, sélection |
+| Accent | `--accent` | `#F2E6DC` (cuivre très clair) | `#2E2A25` | Survol, sélection |
 | Danger | `--destructive` | `#B42318` | `#F08A7E` | Suppression, erreurs |
 | Bordure | `--border` / `--input` | `#E3DED6` / `#8A8276` | `#3A362F` / `#7D756A` | Filets séparateurs / contours de champs (contraste ≥ 3:1) |
+| Graphiques | `--chart-1` à `--chart-5` | tons de la palette (cuivre, encre, gris) | `#D9784C`, `#338CED`, `#26A092`, `#9887EF`, `#3A362F` | Séries et parts des graphiques uniquement (voir l'exception ci-dessous) |
+
+**Thème sombre (décision du propriétaire du 2026-12-18)** : noir et blanc. Boutons, liens et sélection passent au blanc cassé (`--primary`) ; le cuivre ne reste que dans `--brand`, sur quelques objets et lignes. Pastilles « Urgente », « Annulée », « Aucun technicien disponible » en gris avec seulement le point coloré.
+
+**Exception des graphiques en sombre (décision du propriétaire du 2026-12-21)** : en sombre, les tons de la palette se confondaient ; les graphiques prennent les quatre teintes de `--chart-1` à `--chart-4`, validées sur le fond des cartes (`#24211D`) : contraste ≥ 3:1, parts voisines distinguables pour les daltoniens, parts toujours légendées et chiffrées. Mêmes valeurs dans toutes les palettes. Cette exception ne vaut **que** pour les tracés de données (courbes, barres, parts) : jamais pour un bouton, un texte, un fond ou une icône.
 
 ### Palettes au choix (2026-12-09)
 Trois palettes, une seule couleur d'accent chacune, définies dans `globals.css` (`:root[data-palette=…]`) et listées dans `lib/theme/palettes.ts` : **Cuivre** (par défaut), **Encre** (action principale en encre), **Inox** (gris acier et bleu froid). La console (`/admin/apparence`) permet de les essayer sur son navigateur. Une nouvelle palette suit les mêmes rôles que le tableau ci-dessus, contrastes vérifiés (texte ≥ 4,5:1, contours de champs ≥ 3:1).
@@ -138,7 +144,7 @@ Chaque écran ou bloc qui charge des données gère et affiche **les quatre éta
 - Faux contenus : lorem ipsum, chiffres inventés (« +10 000 utilisateurs »), faux témoignages, faux logos.
 - Texte en anglais dans l'interface.
 - Composants shadcn laissés dans leur style par défaut sans passer par le thème.
-- Deuxième couleur d'accent (bleu, vert, orange…) en dehors des rôles de la section 1.
+- Deuxième couleur d'accent (bleu, vert, orange…) en dehors des rôles de la section 1 (seule exception : les tracés des graphiques en sombre, section 1).
 - Bouton rectangulaire (hors exception de la section 1, « Forme »), conteneur en pilule, ombre sur une carte ordinaire.
 - Titres ou sur-titres en capitales espacées.
 

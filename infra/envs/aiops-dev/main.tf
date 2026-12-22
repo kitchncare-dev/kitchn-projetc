@@ -52,7 +52,8 @@ module "sre_agent" {
   # Lot 3 : diagnostic par Gemini (ADR 0019). Aucun Gemini n'est servi en Europe pour ce projet (essai du
   # 2026-12-20 sur europe-west1, europe-west4, europe-west9 et eu) : point d'accès GLOBAL, accepté par le
   # propriétaire pour le dev seulement (métriques et journaux de composants de dev, sans donnée de personne).
-  # La prod n'est pas décidée. Couper le diagnostic : llm_model = "".
+  # Prod (ADR 0019, décision du 2026-12-19) : Gemini jusqu'au lancement, puis Claude sur Vertex AI ; la région du
+  # point d'accès de la prod se décide avec cette bascule. Couper le diagnostic : llm_model = "".
   llm_model           = "gemini-3.8-flash"
   llm_location        = "global"
   # Lot 3 bis : l'enquête du modèle (jusqu'à 6 lectures) allonge le diagnostic ; 90 s restent sous le délai
