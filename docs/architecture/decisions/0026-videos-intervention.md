@@ -1,11 +1,11 @@
 # 0026 : Vidéos des demandes et de la messagerie
 
 - **Date** : 2026-12-21
-- **Statut** : proposée.
+- **Statut** : acceptée le 2026-12-22 par le propriétaire, avec l'amendement « 3 conversions en même temps au plus » (section 2).
   - Décidé par le propriétaire le 2026-12-21 : vidéos de 45 secondes au plus, en 1080p, à la meilleure qualité possible.
   - Où : dans « Nouvelle demande » et dans la messagerie, pas dans le compte rendu.
   - Comment : conversion par un Cloud Run Job avec ffmpeg, et mise à jour de son image dans `deploy.yml` (autorisée).
-  - Reste à valider : le nouveau bucket des sources et la taille maximale d'une source (500 Mo).
+  - Validés le 2026-12-22 avec l'ADR : le bucket des sources et la taille maximale d'une source (500 Mo).
 - **Précise** :
   - `0008-stockage-fichiers-cloud-storage.md` (bucket des fichiers) ;
   - `0025-retention-medias-intervention.md` (les vidéos sont des médias d'intervention) ;
@@ -51,6 +51,11 @@ Le dépôt se fait en trois temps :
 - **Fonctionnement.** Une exécution **prend elle-même** les vidéos en attente (`FOR UPDATE SKIP LOCKED`, bail de 20 minutes), les convertit une à une, puis s'arrête.
   - Aucun argument n'est passé : il suffit du droit de lancer le job, sans celui d'en modifier les paramètres.
   - Plusieurs exécutions simultanées ne se gênent pas.
+- **Au plus 3 conversions en même temps** (amendement du 2026-12-22), toutes exécutions confondues, pour maîtriser le coût et les quotas lors d'un pic.
+  - Contrôle dans la base, au moment de la prise (`app.video_claim(bail, 3)`, un verrou sérialise les prises) : une exécution lancée alors que 3 conversions sont en cours s'arrête aussitôt, sans rien prendre.
+  - La vidéo attend dans la file : une exécution en cours la prend en finissant la sienne (elle enchaîne jusqu'à épuisement), sinon le balayage relance le job. Lors d'un pic, l'attente ajoute une à deux minutes.
+  - Compte comme « en cours » une vidéo `PROCESSING` dont le bail court encore : une erreur passagère garde sa place pendant ses 2 minutes d'attente, une exécution arrêtée la garde jusqu'à la fin de son bail.
+  - **Pas de report aux heures creuses** : la conversion tourne sur des machines à part (elle ne ralentit ni l'API, ni le worker, ni la messagerie), Cloud Run coûte le même prix à toute heure, et une panne urgente a besoin de sa vidéo tout de suite. Les traitements sans urgence (purge des médias, sauvegardes) restent la nuit.
 - **Lancement.** La fin d'envoi pose une tâche `video-launch` dans la file `maintenance` (dédoublonnée). Le worker appelle l'API Cloud Run (`jobs.run`, rôle `roles/run.jobsExecutor` sur ce seul job).
 - **Balayage.** Toutes les 5 minutes, le worker relance le job s'il reste une vidéo `PENDING` depuis plus de 2 minutes, ou `PROCESSING` dont le bail a expiré.
 - **Échec.** Une source illisible (ffmpeg ou ffprobe sortent en erreur : pas de piste vidéo, format déguisé) passe tout de suite en `FAILED`. Une erreur du job lui-même (programme absent, délai, mémoire, stockage) est passagère : la vidéo reste `PROCESSING` avec un bail de 2 minutes, puis est reprise (le balayage relance le job).
