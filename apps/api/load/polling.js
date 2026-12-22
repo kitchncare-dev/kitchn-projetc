@@ -94,8 +94,12 @@ export function setup() {
   // La messagerie n'existe qu'avec un technicien affecté (sinon 409) : comme le front, on ne la relit qu'alors
   const detail = get(customer, `/v1/service-requests/${requestId}`, '/v1/service-requests/{id}');
   if (detail.status !== 200) fail(`Demande ${requestId} illisible (HTTP ${detail.status}).`);
-  const withMessages = Boolean(detail.json('assignment'));
-  if (!withMessages) console.warn('Demande sans technicien affecté : messagerie non relue pendant ce test.');
+  // Cadence du front selon la phase (search-radar.tsx) : 4 s pendant la recherche, 10 s ensuite ; devis relu
+  // une fois le technicien arrivé
+  const assignment = detail.json('assignment');
+  const withMessages = Boolean(assignment);
+  const withQuote = Boolean(assignment && assignment.arrived_at);
+  if (!withMessages) console.warn('Demande en recherche (sans technicien) : état toutes les 4 s, sans messagerie.');
   const technician = TECHS > 0 ? login('K6_TECH_EMAIL', 'K6_TECH_PASSWORD') : null;
   let draftId = null;
   if (WRITE) {
@@ -110,7 +114,7 @@ export function setup() {
     }
     draftId = created.json('id');
   }
-  return { customer, technician, orgId: org.id, requestId, withMessages, draftId, startedAt: Date.now() };
+  return { customer, technician, orgId: org.id, requestId, withMessages, withQuote, draftId, startedAt: Date.now() };
 }
 
 function guard(data) {
@@ -131,23 +135,30 @@ function record(res) {
 }
 
 /**
- * Une minute d'un restaurateur sur le suivi d'une demande (R03) avec la messagerie ouverte, comme le front :
- * état toutes les 4 s (recherche en cours), messages toutes les 5 s, liste des demandes toutes les 10 s,
- * non-lus de la messagerie toutes les 15 s, cloche toutes les 60 s.
+ * Une minute d'un restaurateur sur le suivi d'une demande (R03), comme le front :
+ * - demande en recherche : état toutes les 4 s ;
+ * - technicien affecté : état toutes les 10 s (plus le devis une fois le technicien arrivé), messagerie ouverte
+ *   toutes les 5 s, pastille des non-lus toutes les 15 s (toute la conversation dans les deux cas, comme
+ *   aujourd'hui) ;
+ * - cloche toutes les 60 s.
+ * Les rendus complets de la page (`router.refresh()` quand l'état change) ne sont pas simulés.
  */
 export function customerScreen(data) {
   guard(data);
   const t = data.customer;
   const id = data.requestId;
-  const offset = Math.floor(Math.random() * 4); // désynchronise les écrans
+  const every = data.withMessages ? 10 : 4;
+  const offset = Math.floor(Math.random() * 15); // désynchronise les écrans
   for (let s = 0; s < 60; s += 1) {
     const tick = s + offset;
-    if (tick % 4 === 0) record(get(t, `/v1/service-requests/${id}`, '/v1/service-requests/{id}'));
-    if (data.withMessages && tick % 5 === 0) record(get(t, `/v1/service-requests/${id}/messages`, '/v1/service-requests/{id}/messages'));
-    if (tick % 10 === 0) {
-      record(get(t, `/v1/organizations/${data.orgId}/service-requests?phase=ACTIVE&limit=20`, '/v1/organizations/{id}/service-requests'));
+    if (tick % every === 0) {
+      record(get(t, `/v1/service-requests/${id}`, '/v1/service-requests/{id}'));
+      if (data.withQuote) record(get(t, `/v1/service-requests/${id}/quote`, '/v1/service-requests/{id}/quote'));
     }
-    if (data.withMessages && tick % 15 === 0) record(get(t, `/v1/service-requests/${id}/messages`, '/v1/service-requests/{id}/messages (pastille)'));
+    if (data.withMessages && tick % 5 === 0) record(get(t, `/v1/service-requests/${id}/messages`, '/v1/service-requests/{id}/messages'));
+    if (data.withMessages && tick % 15 === 0) {
+      record(get(t, `/v1/service-requests/${id}/messages`, '/v1/service-requests/{id}/messages (pastille)'));
+    }
     if (s === 0) record(get(t, '/v1/me/notifications/unread-count', '/v1/me/notifications/unread-count'));
     sleep(1);
   }

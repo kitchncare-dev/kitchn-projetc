@@ -16,16 +16,21 @@ Scripts : `apps/api/load/` (mode d'emploi : `apps/api/load/README.md`). Décisio
 - **Comptes de test** : un restaurateur avec une demande en cours (idéalement avec un technicien affecté, pour la messagerie), un technicien, un équipement sans demande en cours pour les écritures. Jamais un compte réel.
 - **Données** : le test d'écriture modifie un brouillon puis le supprime ; le test vidéo crée des brouillons, envoie des vidéos (stockage, minutes de job de conversion) puis supprime les brouillons. Les vidéos sont effacées par la rétention (ADR 0025).
 - **Point de départ** : noter l'état de dev (révisions en service, nombre d'instances, `/etat` sur Telegram).
+- **Adresse de la cible** : vérifier que l'adresse de dev écrite dans `apps/api/load/lib/config.js` (`my-api-300788231817.europe-west9.run.app`) est bien celle affichée pour `my-api` dans la console Cloud Run du **projet dev**. Sinon, la corriger par une PR avant tout essai : cette liste est la seule barrière contre la prod.
 
 ## Paliers conseillés (`polling.js`)
 | Essai | `K6_USERS` | `K6_TECHS` | Requêtes par seconde, environ | But |
 |---|---|---|---|---|
-| 1 | 10 | 5 | 6,5 | Fumée : tout répond en 2xx |
-| 2 | 30 | 10 | 19 | Usage d'un lancement régional |
-| 3 | 60 | 20 | 39 | Limite attendue de dev (3 instances, 15 connexions) |
-| 4 | 100 | 30 | 64 | Point de rupture, seulement si l'essai 3 est sain |
+| 1 | 10 | 5 | 4 | Fumée : tout répond en 2xx |
+| 2 | 30 | 10 | 12 | Usage d'un lancement régional |
+| 3 | 60 | 20 | 25 | Limite attendue de dev (3 instances, 15 connexions) |
+| 4 | 100 | 30 | 40 | Point de rupture, seulement si l'essai 3 est sain |
 
-Entre deux essais : 5 min de pause (les instances redescendent, les alertes se referment). Un restaurateur sur le suivi d'une demande avec la messagerie ouverte émet environ 0,6 requête par seconde ; un technicien sur l'accueil, environ 0,05.
+Requêtes par seconde pour une demande avec technicien affecté. Un restaurateur sur le suivi, messagerie ouverte, émet 23 requêtes par minute (29 une fois le technicien arrivé, avec le devis) ; pendant la recherche, 16. Un technicien sur l'accueil en émet 4. Entre deux essais : 5 min de pause (les instances redescendent, les alertes se referment).
+
+Limites du test :
+- il appelle l'API directement : le BFF (`my-web-app`) et les rendus complets de page (`router.refresh()`, 8 à 13 appels à chaque changement d'état) ne sont pas mesurés ;
+- tous les utilisateurs virtuels partagent un compte et une demande : les mêmes lignes, toujours en cache dans la base, rendent la lecture plus rapide qu'en réalité.
 
 ## Pendant le test
 Console Google Cloud, projet dev :

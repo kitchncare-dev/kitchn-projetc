@@ -8,7 +8,8 @@ import { fail } from 'k6';
 export const BASE_URL = (__ENV.K6_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
 
 // Cibles permises : l'API locale et l'API de DEV. Jamais la prod. Le numéro est celui du projet dev
-// (URL par défaut de Cloud Run : my-api-<numéro du projet>.<région>.run.app) ; à confirmer par le propriétaire.
+// (URL par défaut de Cloud Run : my-api-<numéro du projet>.<région>.run.app). À CONFIRMER dans la console Cloud
+// Run du projet dev avant le premier essai distant (docs/architecture/tests-de-charge.md, « Avant le test »).
 const ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'my-api-300788231817.europe-west9.run.app'];
 const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
 
