@@ -20,6 +20,11 @@ import {
 
 /** Bail d'une vidéo prise par une exécution : au-delà, une autre exécution peut la reprendre. */
 export const VIDEO_LEASE_SECONDS = 20 * 60;
+/**
+ * Conversions en cours en même temps, toutes exécutions confondues (ADR 0026, amendement du 2026-12-22) : au-delà,
+ * la vidéo attend qu'une exécution en cours la prenne (coût et quotas maîtrisés lors d'un pic).
+ */
+export const VIDEO_MAX_ACTIVE = 3;
 /** Une exécution ne prend plus de vidéo après ce délai (le job est arrêté à 15 minutes). */
 const RUN_BUDGET_MS = 10 * 60 * 1000;
 
@@ -39,7 +44,8 @@ export interface VideoRunReport {
 
 /**
  * Job de conversion des vidéos (ADR 0026, Cloud Run Job my-api-video, APP_PROCESS=video) : prend les vidéos en
- * attente une à une (`app.video_claim`, sans conflit entre exécutions), les convertit, dépose la vidéo et son
+ * attente une à une (`app.video_claim`, sans conflit entre exécutions, {@link VIDEO_MAX_ACTIVE} conversions en cours au
+ * plus), les convertit, dépose la vidéo et son
  * aperçu dans le bucket des fichiers, puis marque la fiche prête (`app.video_ready`) ou en échec
  * (`app.video_failed` : définitif si la source est en cause, sinon reprise 2 minutes plus tard, 3 tentatives en tout).
  */
@@ -54,15 +60,19 @@ export class VideoConversionService {
     private readonly launcher: VideoLauncher,
   ) {}
 
-  /** Convertit les vidéos en attente jusqu'à épuisement (ou fin du budget de temps). */
+  /**
+   * Convertit les vidéos en attente jusqu'à épuisement (ou fin du budget de temps). S'arrête aussitôt si
+   * `maxActive` conversions sont déjà en cours ailleurs : l'une d'elles prendra la suite.
+   */
   async runAll(
     tools: { ffmpeg?: string; ffprobe?: string } = {},
+    maxActive = VIDEO_MAX_ACTIVE,
   ): Promise<VideoRunReport> {
     const report: VideoRunReport = { ready: 0, failed: 0, retried: 0 };
     const started = Date.now();
     while (Date.now() - started < RUN_BUDGET_MS) {
       const [claimed] = await this.prisma.client.$queryRaw<Claimed[]>`
-        SELECT * FROM app.video_claim(${VIDEO_LEASE_SECONDS}::integer)`;
+        SELECT * FROM app.video_claim(${VIDEO_LEASE_SECONDS}::integer, ${maxActive}::integer)`;
       if (!claimed) break;
       const outcome = await this.convert(claimed, tools);
       report[outcome] += 1;

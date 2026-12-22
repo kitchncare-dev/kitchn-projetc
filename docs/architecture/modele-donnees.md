@@ -385,7 +385,7 @@ ADR `decisions/0026-videos-intervention.md` (proposée). Une vidéo est une lign
 - Contrôles : taille 10 Mo au plus, sauf une vidéo (500 Mo) ; seul un MP4 peut ne pas être `READY` ; une vidéo prête a durée, largeur et hauteur.
 - `video_conversions` (file de conversion) : `file_id` (clé), `source_key` (objet du bucket de dépôt), `attempts` (0 à 3), `lease_until`, `failure_reason`, `created_at`, `updated_at`. Aucun droit pour `app_runtime` : tout passe par des fonctions `SECURITY DEFINER` (exécutables par `app_runtime`) :
   - `app.video_upload_received(file, taille, source)` : `UPLOADING` → `PENDING` (l'auteur seulement), crée la ligne de conversion ;
-  - `app.video_claim(bail)` : la vidéo en attente la plus ancienne (ou au bail expiré), `FOR UPDATE SKIP LOCKED`, tentative + 1, `PROCESSING` ;
+  - `app.video_claim(bail, plafond)` : rien si `plafond` conversions sont déjà en cours (bail non expiré ; 3 dans le job, ADR 0026), sinon la vidéo en attente la plus ancienne (ou au bail expiré), `FOR UPDATE SKIP LOCKED`, tentative + 1, `PROCESSING`. Les prises sont sérialisées par un verrou consultatif. `app.video_claim(bail)`, sans plafond, reste pour la version précédente de l'application, à retirer ensuite ;
   - `app.video_ready(…)` : `READY` avec taille, empreinte, durée, dimensions et aperçu ;
   - `app.video_failed(file, raison, définitif)` : `FAILED` (source illisible ou 3e tentative), sinon reprise dans 2 minutes (`RETRY`) ;
   - `app.video_sweep()` : passe en échec les vidéos épuisées, compte celles qui attendent (balayage du worker toutes les 5 minutes, tâche `video-sweep`).
