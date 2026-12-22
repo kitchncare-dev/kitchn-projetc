@@ -1,5 +1,5 @@
 import type { Collectors } from '../diagnostics/collectors.js';
-import type { BaselineRepository, MaintenanceRepository } from '../incidents/repository.js';
+import type { ActionRepository, BaselineRepository, MaintenanceRepository } from '../incidents/repository.js';
 import type { Logger } from '../observability/logger.js';
 import { driftFromBaseline, settingsOf, type CloudRunBaseline, type ServiceSettings } from './baseline.js';
 
@@ -22,7 +22,7 @@ export interface CaptureReport {
 }
 
 export interface BaselineServiceDeps {
-  repository: BaselineRepository & MaintenanceRepository;
+  repository: BaselineRepository & MaintenanceRepository & Pick<ActionRepository, 'actionsByStatus'>;
   collectors: Pick<Collectors, 'cloudRunConfig'>;
   logger: Logger;
   /** Projet et région de l'application (services surveillés). */
@@ -47,6 +47,10 @@ export class BaselineService {
   async captureAuto(now: Date): Promise<CaptureReport> {
     const maintenance = await this.deps.repository.readMaintenance();
     if (maintenance !== false) return this.notAttempted('auto', maintenance === null ? 'maintenance_unreadable' : 'maintenance');
+    // Une action en cours ou pas encore vérifiée : sa configuration n'est pas prouvée, elle ne devient pas la référence
+    if ((await this.deps.repository.actionsByStatus(['running', 'verifying'])).length > 0) {
+      return this.notAttempted('auto', 'action_in_verification');
+    }
     return this.capture('auto', now);
   }
 

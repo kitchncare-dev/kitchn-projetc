@@ -7,6 +7,7 @@ import { Diagnoser } from './diagnostics/diagnoser.js';
 import type { ApprovalService } from './approvals/approval-service.js';
 import { BaselineService } from './baselines/baseline-service.js';
 import { buildServer } from './server.js';
+import type { VerificationService } from './verification/verifier.js';
 import { fakeCollectors, FakeModel, okResponse, testDecider, testDiagnoserOptions } from './testing/fakes.js';
 import { monitoringIncident, pushEnvelope } from './testing/messages.js';
 
@@ -19,7 +20,12 @@ const approvalService = {
 } as unknown as ApprovalService;
 const bridgeToken: PushVerifier = { verify: (h) => Promise.resolve(h === 'Bearer jeton-du-pont') };
 
-async function start(repository = new InMemoryIncidentRepository(), model?: FakeModel, withBaselines = false) {
+async function start(
+  repository = new InMemoryIncidentRepository(),
+  model?: FakeModel,
+  withBaselines = false,
+  verification?: VerificationService,
+) {
   const logger = new MemoryLogger();
   const baselines = withBaselines
     ? new BaselineService({
@@ -41,6 +47,7 @@ async function start(repository = new InMemoryIncidentRepository(), model?: Fake
     monitoredProjects: ['kitchn-dev-515310'],
     diagnoser,
     baselines,
+    verification,
     approvals: { service: approvalService, verifier: bridgeToken },
     now: () => new Date('2026-12-19T12:00:00Z'),
   });
@@ -142,6 +149,25 @@ describe('serveur sre-agent', () => {
     repository.baselines.clear();
     await ctx.post(beat);
     expect(repository.baselines.size).toBe(0);
+  });
+
+  it('top de vérification et battement : balayage des actions ; une erreur est journalisée, le message accusé', async () => {
+    let sweeps = 0;
+    let broken = false;
+    const verification = {
+      sweep: () => {
+        sweeps += 1;
+        return broken ? Promise.reject(new Error('Firestore indisponible')) : Promise.resolve({ checked: 1, succeeded: 0, failed: 0 });
+      },
+    } as unknown as VerificationService;
+    ctx = await start(new InMemoryIncidentRepository(), undefined, false, verification);
+    expect((await ctx.post(pushEnvelope({}, { attributes: { kind: 'verify' }, messageId: 'v-1' }))).status).toBe(204);
+    expect(await ctx.post(pushEnvelope({ kind: 'heartbeat' }, { attributes: { kind: 'heartbeat' }, messageId: 'hb-3' }))).toHaveProperty('status', 204);
+    expect(sweeps).toBe(2);
+    expect(ctx.logger.events()).toContain('verification_sweep');
+    broken = true;
+    expect((await ctx.post(pushEnvelope({}, { attributes: { kind: 'verify' }, messageId: 'v-2' }))).status).toBe(204);
+    expect(ctx.logger.events()).toContain('verification_sweep_failed');
   });
 
   it("diagnostique à l'ouverture, pas à la fermeture ni sur un doublon", async () => {

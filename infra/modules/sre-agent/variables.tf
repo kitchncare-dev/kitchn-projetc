@@ -55,6 +55,12 @@ variable "heartbeat_schedule" {
   default     = "17 */6 * * *"
 }
 
+variable "verify_schedule" {
+  type        = string
+  description = "Top de vérification après action publié sur sre-alerts (cron, fuseau Europe/Paris), toutes les 5 min"
+  default     = "*/5 * * * *"
+}
+
 variable "github_repo" {
   type        = string
   description = "Dépôt autorisé à déployer l'image de l'agent (Workload Identity Federation). Vide : pas d'accès GitHub."

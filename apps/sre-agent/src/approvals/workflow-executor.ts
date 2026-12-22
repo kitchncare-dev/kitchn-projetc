@@ -17,19 +17,30 @@ export interface ExecutionResult {
   state: 'succeeded' | 'failed' | 'running';
   /** Compte rendu court du workflow (pas de donnée de personne : noms de services, révisions, nombres). */
   detail: string;
+  /** Fin de l'exécution, si le workflow l'indique (reprise par le balayage). */
+  endedAt?: Date;
 }
 
 export interface Executor {
   canExecute(runbook: RunbookId): boolean;
-  execute(action: ActionRecord, deadlineMs: number): Promise<ExecutionResult>;
+  /**
+   * Lance le workflow et attend sa fin jusqu'au délai. `onStarted` reçoit le nom de l'exécution dès sa création,
+   * pour l'enregistrer : si l'agent s'arrête avant la fin, le balayage de vérification la retrouve.
+   */
+  execute(action: ActionRecord, deadlineMs: number, onStarted?: (executionName: string) => Promise<void>): Promise<ExecutionResult>;
+  /** État d'une exécution déjà lancée (balayage). */
+  status(executionName: string, signal: AbortSignal): Promise<ExecutionResult>;
 }
 
 interface Execution {
   name?: string;
   state?: string;
   result?: string;
+  endTime?: string;
   error?: { payload?: string; context?: string };
 }
+
+const EXECUTION_NAME = /^projects\/[a-z0-9-]+\/locations\/[a-z0-9-]+\/workflows\/sre-[a-z0-9-]+\/executions\/[A-Za-z0-9_-]+$/;
 
 export class WorkflowExecutor implements Executor {
   constructor(
@@ -44,7 +55,11 @@ export class WorkflowExecutor implements Executor {
     return WORKFLOWS[runbook] !== undefined;
   }
 
-  async execute(action: ActionRecord, deadlineMs: number): Promise<ExecutionResult> {
+  async execute(
+    action: ActionRecord,
+    deadlineMs: number,
+    onStarted?: (executionName: string) => Promise<void>,
+  ): Promise<ExecutionResult> {
     const workflow = WORKFLOWS[action.runbook];
     if (!workflow) return { state: 'failed', detail: 'runbook_without_workflow' };
     const deadline = this.now() + deadlineMs;
@@ -61,12 +76,36 @@ export class WorkflowExecutor implements Executor {
       signal,
     )) as Execution;
     const name = execution.name ?? '';
-    while (execution.state === 'ACTIVE' || execution.state === 'QUEUED' || execution.state === undefined) {
-      if (this.now() >= deadline || !name) return { state: 'running', detail: `execution_${name.split('/').pop() ?? '?'}` };
-      await this.sleep(3_000);
-      execution = (await this.http.get(`https://workflowexecutions.googleapis.com/v1/${name}`, signal)) as Execution;
+    const pending = { state: 'running' as const, detail: `execution_${name.split('/').pop() ?? '?'}` };
+    // Workflow lancé : une erreur ensuite (enregistrement du nom, lecture de l'état) ne prouve pas un échec. On
+    // rend « en cours » : le balayage de vérification relira l'exécution et tranchera.
+    try {
+      if (name && onStarted) await onStarted(name);
+      while (execution.state === 'ACTIVE' || execution.state === 'QUEUED' || execution.state === undefined) {
+        if (this.now() >= deadline || !name) return pending;
+        await this.sleep(3_000);
+        execution = (await this.http.get(`https://workflowexecutions.googleapis.com/v1/${name}`, signal)) as Execution;
+      }
+    } catch {
+      return { ...pending, detail: `${pending.detail}_unread` };
     }
-    if (execution.state === 'SUCCEEDED') return { state: 'succeeded', detail: (execution.result ?? '').slice(0, 400) };
-    return { state: 'failed', detail: `${execution.state ?? '?'} ${execution.error?.payload ?? ''}`.slice(0, 400) };
+    return outcome(execution);
   }
+
+  async status(executionName: string, signal: AbortSignal): Promise<ExecutionResult> {
+    // Nom relu dans Firestore : seul un nom d'exécution d'un workflow sre-* est interrogé
+    if (!EXECUTION_NAME.test(executionName)) return { state: 'failed', detail: 'execution_name_invalid' };
+    const execution = (await this.http.get(`https://workflowexecutions.googleapis.com/v1/${executionName}`, signal)) as Execution;
+    if (execution.state === 'ACTIVE' || execution.state === 'QUEUED' || execution.state === undefined) {
+      return { state: 'running', detail: `execution_${executionName.split('/').pop() ?? '?'}` };
+    }
+    return outcome(execution);
+  }
+}
+
+function outcome(execution: Execution): ExecutionResult {
+  const ended = execution.endTime ? new Date(execution.endTime) : undefined;
+  const endedAt = ended && Number.isFinite(ended.getTime()) ? ended : undefined;
+  if (execution.state === 'SUCCEEDED') return { state: 'succeeded', detail: (execution.result ?? '').slice(0, 400), endedAt };
+  return { state: 'failed', detail: `${execution.state ?? '?'} ${execution.error?.payload ?? ''}`.slice(0, 400), endedAt };
 }

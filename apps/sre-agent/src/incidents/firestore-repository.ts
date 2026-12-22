@@ -168,6 +168,23 @@ export class FirestoreIncidentRepository implements IncidentRepository {
     });
   }
 
+  async actionsByStatus(statuses: readonly ActionRecord['status'][]): Promise<ActionRecord[]> {
+    if (statuses.length === 0) return [];
+    const snap = await this.db.collection(ACTIONS).where('status', 'in', [...statuses]).get();
+    return snap.docs.map((d) => actionFromDocument(d.id, d.data()));
+  }
+
+  async readIncident(id: string): Promise<IncidentRecord | null> {
+    const snap = await this.db.collection(INCIDENTS).doc(id).get();
+    const data = snap.data();
+    return data ? fromDocument(data) : null;
+  }
+
+  async firingIncidents(): Promise<IncidentRecord[]> {
+    const snap = await this.db.collection(INCIDENTS).where('state', '==', 'FIRING').limit(50).get();
+    return snap.docs.map((d) => fromDocument(d.data()));
+  }
+
   async findActionByToken(token: string): Promise<ActionRecord | null> {
     const snap = await this.db.collection(ACTIONS).where('approvalToken', '==', token).limit(1).get();
     const doc = snap.docs[0];
@@ -187,6 +204,9 @@ export class FirestoreIncidentRepository implements IncidentRepository {
         ...(patch.humanConfirmed === undefined ? {} : { humanConfirmed: patch.humanConfirmed }),
         ...(patch.lockedUntil ? { lockedUntil: Timestamp.fromDate(patch.lockedUntil) } : {}),
         ...(patch.result === undefined ? {} : { result: patch.result.slice(0, 500) }),
+        ...(patch.executionName === undefined ? {} : { executionName: patch.executionName }),
+        ...(patch.finishedAt === undefined ? {} : { finishedAt: Timestamp.fromDate(patch.finishedAt) }),
+        ...(patch.reopenCountAtFinish === undefined ? {} : { reopenCountAtFinish: patch.reopenCountAtFinish }),
         [`history.${patch.status}`]: Timestamp.fromDate(patch.at),
       });
       // Le verrou de la cible suit l'action qui le détient (jamais celui d'une autre action)
@@ -288,6 +308,9 @@ function actionFromDocument(id: string, d: DocumentData): ActionRecord {
     parameters: typeof d.parameters === 'object' && d.parameters !== null ? (d.parameters as Record<string, unknown>) : {},
     approvalToken: typeof d.approvalToken === 'string' ? d.approvalToken : null,
     policyVersion: typeof d.policyVersion === 'string' ? d.policyVersion : undefined,
+    executionName: typeof d.executionName === 'string' ? d.executionName : null,
+    finishedAt: d.finishedAt instanceof Timestamp ? d.finishedAt.toDate() : null,
+    reopenCountAtFinish: typeof d.reopenCountAtFinish === 'number' ? d.reopenCountAtFinish : null,
   };
 }
 

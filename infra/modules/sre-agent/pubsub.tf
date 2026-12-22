@@ -102,3 +102,23 @@ resource "google_cloud_scheduler_job" "heartbeat" {
 
   depends_on = [google_project_service.apis]
 }
+
+# Top de vérification après action (ADR 0021, plan AIOps phase 6) : toutes les 5 min, l'agent relit les actions
+# exécutées (`running`, `verifying`) et rend son verdict. Sans action à vérifier, une seule lecture Firestore.
+# Ordre de déploiement : l'image qui connaît `kind = "verify"` d'abord (deploy-sre-agent.yml), puis ce job ; une
+# image plus ancienne accuserait le message en le journalisant comme illisible.
+resource "google_cloud_scheduler_job" "verify" {
+  project   = var.project_id
+  region    = var.region
+  name      = "sre-verify"
+  schedule  = var.verify_schedule
+  time_zone = "Europe/Paris"
+
+  pubsub_target {
+    topic_name = google_pubsub_topic.alerts.id
+    data       = base64encode(jsonencode({ kind = "verify", source = "cloud-scheduler" }))
+    attributes = { kind = "verify" }
+  }
+
+  depends_on = [google_project_service.apis]
+}

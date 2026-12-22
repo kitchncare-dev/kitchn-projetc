@@ -26,18 +26,26 @@ export type RuleId =
   | 'approval'
   | 'engine_error';
 
-/** Statuts d'une action réservée (collection actions). Les workflows (lot 5) les feront avancer. */
+/**
+ * Statuts d'une action réservée (collection actions). Après le workflow : `verifying` jusqu'au verdict de la
+ * vérification (src/verification), puis `succeeded` (rétablissement prouvé), `verification_failed` (pas de preuve
+ * à l'échéance) ou `unverified` (vérification impossible : mode maintenance ; compte dans les limites, pas comme un
+ * échec).
+ */
 export type ActionStatus =
   | 'pending_approval'
   | 'reserved'
   | 'running'
+  | 'verifying'
   | 'succeeded'
   | 'failed'
   | 'verification_failed'
+  | 'unverified'
   | 'rejected'
   | 'expired';
 
-export const ACTIVE_STATUSES: readonly ActionStatus[] = ['pending_approval', 'reserved', 'running'];
+/** Une action active garde le verrou de sa cible (jusqu'à `lockedUntil`) : pas d'autre action pendant la vérification. */
+export const ACTIVE_STATUSES: readonly ActionStatus[] = ['pending_approval', 'reserved', 'running', 'verifying'];
 export const FAILED_STATUSES: readonly ActionStatus[] = ['failed', 'verification_failed'];
 /** Statuts qui n'ont rien changé : ils ne comptent ni dans les limites ni dans la carence. */
 const NEUTRAL_STATUSES: readonly ActionStatus[] = ['rejected', 'expired'];
@@ -62,6 +70,12 @@ export interface ActionRecord {
   approvalToken?: string | null;
   /** Version des règles de la décision : une approbation est refusée si les règles ont changé depuis. */
   policyVersion?: string;
+  /** Exécution Cloud Workflows, enregistrée dès son lancement (reprise par le balayage si l'agent s'arrête). */
+  executionName?: string | null;
+  /** Fin du workflow : point de départ de la vérification. */
+  finishedAt?: Date | null;
+  /** Réouvertures de l'incident à la fin du workflow : une réouverture de plus pendant la vérification est une rechute. */
+  reopenCountAtFinish?: number | null;
 }
 
 export interface BreakerState {

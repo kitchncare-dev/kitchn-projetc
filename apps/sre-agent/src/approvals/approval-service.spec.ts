@@ -20,8 +20,12 @@ class FakeExecutor implements Executor {
   canExecute(runbook: ActionRecord['runbook']): boolean {
     return WORKFLOWS[runbook] !== undefined;
   }
-  execute(action: ActionRecord): Promise<ExecutionResult> {
+  async execute(action: ActionRecord, _deadlineMs: number, onStarted?: (name: string) => Promise<void>): Promise<ExecutionResult> {
     this.executed.push(action);
+    await onStarted?.('projects/aiops/locations/europe-west1/workflows/sre-cloud-run-rollback/executions/e1');
+    return this.result;
+  }
+  status(): Promise<ExecutionResult> {
     return Promise.resolve(this.result);
   }
 }
@@ -49,6 +53,7 @@ async function setup(overrides: Partial<ApprovalDeps> = {}, clickAt = new Date('
     configLevel: 'L2',
     actionLockMinutes: 30,
     executionDeadlineMs: 1_000,
+    verification: policies.thresholds.verification,
     now: () => clickAt,
     ...overrides,
   });
@@ -77,7 +82,15 @@ describe('Approbation sur Telegram (L2)', () => {
     const first = await service.answer(token, true);
     expect(first.status).toBe('executed');
     expect(first.message).toContain('rollback_cloud_run sur my-web-app');
-    expect(action()).toMatchObject({ status: 'succeeded', humanConfirmed: true });
+    expect(first.message).toContain('Vérification en cours');
+    // Workflow réussi : rien n'est prouvé, la vérification décidera ; la cible reste verrouillée jusqu'à l'échéance
+    expect(action()).toMatchObject({
+      status: 'verifying',
+      humanConfirmed: true,
+      executionName: 'projects/aiops/locations/europe-west1/workflows/sre-cloud-run-rollback/executions/e1',
+      finishedAt: new Date('2026-12-19T10:10:00Z'),
+      lockedUntil: new Date('2026-12-19T11:10:00Z'),
+    });
     expect(executor.executed).toHaveLength(1);
 
     expect((await service.answer(token, true)).status).toBe('already_handled');

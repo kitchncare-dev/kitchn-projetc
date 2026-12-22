@@ -2,8 +2,10 @@ import { z } from 'zod';
 
 // Lecture d'un message poussé par Pub/Sub sur sre-alerts.
 //
-// Deux sortes de messages :
+// Trois sortes de messages :
 // - le battement de Cloud Scheduler (toutes les 6 h) (attribut ou champ `kind = "heartbeat"`) ;
+// - le top de vérification de Cloud Scheduler (toutes les 5 min) (attribut ou champ `kind = "verify"`) : balayage
+//   des actions à vérifier (src/verification) ;
 // - une alerte Cloud Monitoring (canal de notification Pub/Sub).
 //
 // Le format exact des alertes Monitoring n'a pas pu être relu dans la documentation de Google depuis
@@ -97,6 +99,7 @@ export interface NormalizedAlert {
 
 export type ParsedMessage =
   | { kind: 'heartbeat'; messageId: string; occurredAt: Date }
+  | { kind: 'verify'; messageId: string; occurredAt: Date }
   | { kind: 'alert'; messageId: string; alert: NormalizedAlert }
   | { kind: 'invalid'; messageId: string | null; reason: string; incidentKeys?: string[] };
 
@@ -110,11 +113,17 @@ export function parsePushMessage(body: unknown, now: Date = new Date()): ParsedM
   if (message.attributes?.kind === 'heartbeat') {
     return { kind: 'heartbeat', messageId, occurredAt: publishedAt };
   }
+  if (message.attributes?.kind === 'verify') {
+    return { kind: 'verify', messageId, occurredAt: publishedAt };
+  }
 
   const json = decodeData(message.data);
   if (json === undefined) return { kind: 'invalid', messageId, reason: 'data_not_json' };
   if (isRecord(json) && json.kind === 'heartbeat') {
     return { kind: 'heartbeat', messageId, occurredAt: publishedAt };
+  }
+  if (isRecord(json) && json.kind === 'verify') {
+    return { kind: 'verify', messageId, occurredAt: publishedAt };
   }
 
   // Noms des champs reçus (jamais leurs valeurs) : de quoi corriger la lecture si le format diffère
