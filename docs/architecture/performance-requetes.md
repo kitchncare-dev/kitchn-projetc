@@ -39,6 +39,8 @@ Ces règles s'appliquent à toute nouvelle page. Exemple de référence : les fi
 
 ## Pistes non encore appliquées
 
+- Relevés périodiques du front (empreinte, messagerie, pastilles) : proposition chiffrée dans `allegement-releves-proposition.md`, à choisir avec l'ADR 0027 (temps réel).
+
 - Index en base adaptés aux lectures paginées par mois (à mesurer avant d'ajouter).
 - Pagination par curseur (`after_id`) plutôt que par `offset` pour les très longues listes.
 - Compression HTTP et en-têtes `ETag` sur les lectures, si Cloud Run ou le BFF ne les ajoutent pas déjà.
