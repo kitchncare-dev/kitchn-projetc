@@ -5,3 +5,6 @@ src/generated
 *.tsbuildinfo
 .env
 .env.*
+
+# Tests de charge k6 : lancés à la main, jamais dans l’image
+load

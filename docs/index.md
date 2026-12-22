@@ -17,6 +17,8 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | Comprendre la base de données | `architecture/modele-donnees.md` |
 | Comprendre les droits et l'isolation des organisations | `architecture/securite.md` |
 | Connaître les chantiers techniques à venir | `architecture/chantiers-techniques.md` |
+| Lancer un test de charge (k6, dev) | `architecture/tests-de-charge.md` (scripts : `apps/api/load/`) |
+| Réagir à une alerte (fiches pour l'humain) | `architecture/procedures-incident.md` |
 | Savoir pourquoi un choix technique a été fait | `architecture/decisions/` (ADR) |
 | Agent SRE (AIOps) : plan, phases, MVP | `architecture/aiops/README.md` |
 
