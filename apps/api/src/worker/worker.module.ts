@@ -3,6 +3,7 @@ import { DatabaseModule } from '../core/database/database.module.js';
 import { IdempotencyModule } from '../core/idempotency/idempotency.module.js';
 import { DispatchModule } from '../modules/dispatch/dispatch.module.js';
 import { DispatchProcessor } from '../modules/dispatch/dispatch.processor.js';
+import { FilesModule } from '../modules/files/files.module.js';
 import { MailProcessor } from '../modules/mail/mail.processor.js';
 import { MailModule } from '../modules/mail/mail.module.js';
 import { MaintenanceProcessor } from '../modules/notifications/maintenance.processor.js';
@@ -16,7 +17,7 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
  * Processus worker (service Cloud Run my-api-worker, ADR 0010) : même image que l'API, lancé par
  * `node dist/main.js` avec APP_PROCESS=worker (src/worker.ts, sans route HTTP métier). Il traite les files Redis :
  * - « mail » : envoi des e-mails par SendGrid ;
- * - « maintenance » : tâches planifiées (alertes des justificatifs chaque matin) ;
+ * - « maintenance » : tâches planifiées (alertes des justificatifs chaque matin, purges, rétention des médias) ;
  * - « dispatch » : avancement des vagues de diffusion des demandes, chaque minute (F14, ADR 0011) ;
  * - « quotes » : délais des devis (choix du restaurateur, planification), chaque minute (F15, ADR 0012) ;
  * - « interventions » : relance du technicien toutes les 3 h tant que l'intervention n'est pas terminée (F16, R22).
@@ -29,6 +30,7 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
     IdempotencyModule,
     MailModule,
     NotificationsModule,
+    FilesModule,
     DispatchModule,
     QuotesModule,
     InterventionsModule,

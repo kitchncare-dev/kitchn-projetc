@@ -186,7 +186,7 @@ Permissions déléguées à un membre en plus de son rôle. Clé primaire (`memb
 `id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `event_type` (enum `equipment_event_type` : `CREATED`, `UPDATED`, `MOVED`, `ARCHIVED`, `RESTORED`, `DOCUMENT_ADDED`, `DOCUMENT_ARCHIVED`, `HISTORY_ENTRY_ADDED`, `HISTORY_ENTRY_WITHDRAWN` (F09)), `actor_user_id` (sans clé étrangère, comme l'audit), `details jsonb`, `occurred_at`, `created_at`, `updated_at`. Ajout seul.
 
 #### `files`
-`id`, `organization_id` → `organizations`, `storage_key` (unique : `org/<organisation>/<uuid>` dans le bucket privé, ADR 0008), `original_name` (`varchar(255)`, nettoyé), `mime_type`, `size_bytes` (1 octet à 10 Mo, `CHECK`), `sha256` (`CHECK` hexadécimal), `uploaded_by` → `users`, `scan_status` (enum `file_scan_status` : `NOT_SCANNED` par défaut, `CLEAN`, `INFECTED`), `created_at`, `updated_at`. Ajout seul.
+`id`, `organization_id` → `organizations`, `storage_key` (unique : `org/<organisation>/<uuid>` dans le bucket privé, ADR 0008), `original_name` (`varchar(255)`, nettoyé), `mime_type`, `size_bytes` (1 octet à 10 Mo, `CHECK`), `sha256` (`CHECK` hexadécimal), `uploaded_by` → `users`, `scan_status` (enum `file_scan_status` : `NOT_SCANNED` par défaut, `CLEAN`, `INFECTED`), `purged_at` (nullable, rétention des médias d'intervention, migration `media_retention`), `created_at`, `updated_at`. Ajout seul. Les médias d'intervention (pièces jointes, photos des messages et du compte rendu) déposés depuis le 2026-12-21 ont une clé `ephemeral/org/<organisation>/<uuid>` (ADR 0025). Vidéos (migration `videos`, ADR 0026) : `media_status`, `duration_ms`, `width`, `height`, `poster_storage_key`, voir « Vidéos d'intervention ».
 
 #### `equipment_documents`
 `id`, `organization_id`, `equipment_id` (clé composite → `equipment`), `file_id` (clé composite → `files`, unique), `kind` (enum `equipment_document_kind` : `PHOTO`, `SERIAL_PLATE`, `WARRANTY`, `INVOICE`, `MANUAL`, `OTHER`), `title` (`varchar(150)`, nullable), `archived_at`, `created_by` → `users`, `created_at`, `updated_at`.
@@ -369,6 +369,28 @@ ADR `decisions/0024-durabilite-files-redis.md`, couche 1c.
 - `outbound_emails` : chaque e-mail est écrit ici avant d'entrer dans la file Redis `mail` (la tâche ne porte que l'`id`). Colonnes : `category`, `payload` (destinataire et contenu **chiffrés**, AES-256-GCM, clé `MAIL_OUTBOX_KEY`, identifiant de la ligne lié au chiffré), `status` (enum `outbound_email_status` : `PENDING`, `SENT`, `FAILED`), `attempts`, `next_attempt_at` (essai attendu ; au-delà de 5 minutes de retard, le balayage `mail-outbox-sweep` remet l'e-mail en file), `sent_at`, `last_error` (sans adresse ni contenu), `created_at`, `updated_at`. Index `(status, next_attempt_at)`.
 - Contrôles : un e-mail terminé n'a plus de contenu (`status = 'PENDING' OR payload IS NULL`), `sent_at` présent si et seulement si `SENT`, `attempts >= 0`.
 - Table technique sans organisation : **pas de RLS**. Droits `app_runtime` : `SELECT, INSERT, UPDATE`, jamais `DELETE`. Fonction `app.purge_outbound_emails()` (`SECURITY DEFINER`, exécutable par `app_runtime`) : efface les e-mails terminés depuis plus de 7 jours ; appelée chaque nuit par la tâche `mail-outbox-purge` du worker.
+
+### Rétention des médias d'intervention (migration `media_retention`, 2026-12-21)
+ADR `decisions/0025-retention-medias-intervention.md`, décision du propriétaire du 2026-12-21.
+- `files.purged_at` (`timestamptz`, nullable) : objet effacé du stockage à l'échéance ; la fiche reste (trace des litiges), le téléchargement répond 410 `media_expired`, les DTO portent `expired: true`.
+- Échéance : `greatest(clôture, files.created_at) + 7 jours`. Clôture : dernière entrée de `service_request_status_history` vers le statut courant, s'il est `COMPLETED` ou `CANCELLED` (à défaut `cancelled_at`). Médias concernés : `service_request_attachments` (retirées comprises), `intervention_photos`, photos de `service_request_messages`. Jamais un fichier aussi référencé par `equipment_documents`, `technician_documents`, `establishments.access_photo_file_id` ou `technician_profiles.photo_file_id`.
+- `app.media_retention_candidates()` : règle interne (non exécutable par `app_runtime`).
+- `app.media_retention_due(p_limit)` (`SECURITY DEFINER`, exécutable par `app_runtime`) : lot des fichiers échus (identifiant, clé), les plus anciens d'abord, 1 000 au plus.
+- `app.mark_media_purged(p_file_ids uuid[])` (`SECURITY DEFINER`, exécutable par `app_runtime`) : pose `purged_at` sur ceux qui sont toujours échus, renvoie le nombre marqué.
+- Tâche `media-retention` du worker, chaque nuit à 3 h 50 (Paris) : efface l'objet (préfixe `ephemeral/` seulement, droit IAM conditionnel), puis marque la fiche ; un échec laisse la fiche intacte. Les médias plus anciens (clé `org/…`) sont marqués expirés sans effacement de l'objet.
+
+### Vidéos d'intervention (migration `videos`, 2026-12-21)
+ADR `decisions/0026-videos-intervention.md` (proposée). Une vidéo est une ligne de `files` (`mime_type = 'video/mp4'` une fois convertie), rattachée comme une photo : pièce jointe d'un brouillon (`service_request_attachments`) ou message (`service_request_messages.file_id`).
+- `files.media_status` (enum `file_media_status` : `UPLOADING`, `PENDING`, `PROCESSING`, `READY` par défaut, `FAILED`) ; `duration_ms`, `width`, `height`, `poster_storage_key` (image d'aperçu JPEG, `<storage_key>.poster.jpg`) ; `sha256` nullable tant qu'une vidéo n'est pas convertie.
+- Contrôles : taille 10 Mo au plus, sauf une vidéo (500 Mo) ; seul un MP4 peut ne pas être `READY` ; une vidéo prête a durée, largeur et hauteur.
+- `video_conversions` (file de conversion) : `file_id` (clé), `source_key` (objet du bucket de dépôt), `attempts` (0 à 3), `lease_until`, `failure_reason`, `created_at`, `updated_at`. Aucun droit pour `app_runtime` : tout passe par des fonctions `SECURITY DEFINER` (exécutables par `app_runtime`) :
+  - `app.video_upload_received(file, taille, source)` : `UPLOADING` → `PENDING` (l'auteur seulement), crée la ligne de conversion ;
+  - `app.video_claim(bail)` : la vidéo en attente la plus ancienne (ou au bail expiré), `FOR UPDATE SKIP LOCKED`, tentative + 1, `PROCESSING` ;
+  - `app.video_ready(…)` : `READY` avec taille, empreinte, durée, dimensions et aperçu ;
+  - `app.video_failed(file, raison, définitif)` : `FAILED` (source illisible ou 3e tentative), sinon reprise dans 2 minutes (`RETRY`) ;
+  - `app.video_sweep()` : passe en échec les vidéos épuisées, compte celles qui attendent (balayage du worker toutes les 5 minutes, tâche `video-sweep`).
+- Index partiel `files_media_pending_idx` (vidéos `PENDING` ou `PROCESSING`).
+- Rétention (ADR 0025) : `app.media_retention_due` renvoie aussi `poster_storage_key` ; la vidéo et son aperçu partent ensemble.
 
 ### Transversal (migration `idempotency_keys`)
 En-tête `Idempotency-Key` : `api.md`, section « Idempotence et concurrence ».

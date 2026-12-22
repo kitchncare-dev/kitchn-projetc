@@ -198,8 +198,11 @@ Règles de mise à jour :
 | F13 | POST | `/v1/establishments/{id}/service-requests` | Créer une demande en brouillon (un équipement de l'établissement, urgence `URGENT` / `NORMAL` / `SCHEDULED` + date et heure, description) (`Idempotency-Key`) | request.create | OK | Yes |
 | F13 | PATCH | `/v1/service-requests/{id}` | Modifier un brouillon | request.create | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/attachments` | Joindre une photo ou un document à un brouillon (10 au plus) (`Idempotency-Key`) | request.create | OK | Yes |
-| F13 | GET | `/v1/service-requests/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe | request.read | OK | Yes |
+| F13 | GET | `/v1/service-requests/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe (410 `media_expired` après la rétention, ADR 0025 ; vidéo : lien d'une heure, `?variant=poster` pour l'aperçu, 409 `media_processing` / `media_failed`) | request.read | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/attachments/{attachmentId}/remove` | Retirer une pièce jointe d'un brouillon | request.create | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/videos` | Préparer une vidéo jointe à un brouillon (45 s, 500 Mo, 3 au plus et dans les 10 pièces jointes) : session de dépôt direct au stockage (ADR 0026) ; 503 `video_unavailable` si non configuré (`Idempotency-Key`) | request.create | OK | Yes |
+| F13 | POST | `/v1/service-requests/{id}/videos/{fileId}/complete` | Fin d'envoi : pièce jointe créée (`status: PENDING`), conversion lancée ; 409 `video_not_uploaded` / `video_already_received` (`Idempotency-Key`) | request.create | OK | Yes |
+| F13 | GET | `/v1/me/media-capabilities` | Vidéos disponibles ou non, durée et taille maximales, formats acceptés | connecté | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/submit` | Envoyer la demande : figée (copies de l'équipement et de l'établissement, frais de déplacement) et diffusée aux techniciens (F14) (`Idempotency-Key`) | request.create | OK | Yes |
 | F13 | GET | `/v1/organizations/{id}/service-requests` | Lister les demandes des établissements accessibles (filtres : statut, `phase` `ACTIVE` (en cours, du plus récent envoi) ou `CLOSED` (terminées et annulées, de la plus récente clôture, avec `closed_at`), urgence, établissement, équipement, dates) | request.read | OK | Yes |
 | F23 | GET | `/v1/organizations/{id}/reviewable-requests` | Demandes terminées que l'utilisateur a créées et peut encore noter, avec la date limite (bouton « Noter » de R01) | request.read | OK | Yes |
@@ -227,7 +230,7 @@ Règles de mise à jour :
 | F06 | PUT | `/v1/admin/appearance` | Changer la palette du site pour tous les visiteurs (`cuivre`, `encre` ou `inox` ; nouvelle version, auditée) | admin:appearance.manage | OK | Yes |
 | F14 | GET | `/v1/me/assignments` | Ses affectations en cours (demande complète, départ, arrivée) | connecté | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}` | Détail d'une affectation : adresse, contact, équipement, pièces jointes, arrivée | assignment.read | OK | Yes |
-| F14 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe de la demande affectée | assignment.read | OK | Yes |
+| F14 | GET | `/v1/assignments/{id}/attachments/{attachmentId}/download` | Lien temporaire vers une pièce jointe de la demande affectée (410 `media_expired` après la rétention ; `?variant=poster` pour l'aperçu d'une vidéo) | assignment.read | OK | Yes |
 | F14 | GET | `/v1/assignments/{id}/access-photo` | Lien temporaire vers la photo d'accès figée dans la demande (`place.has_access_photo`) | assignment.read | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/start-travel` | Le technicien part vers l'établissement, position facultative ; heure d'arrivée prévue calculée (R24), restaurateur prévenu | assignment.update | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/confirm-on-the-way` | Réponse à « Êtes-vous toujours en route ? » (position facultative) : nouvelle heure prévue, restaurateur prévenu du retard (R24) | assignment.update | OK | Yes |
@@ -262,11 +265,11 @@ Règles de mise à jour :
 | F16 | PUT | `/v1/assignments/{id}/intervention/report` | Compte rendu : travaux faits, remise en service, remarque, pièces remplacées (jusqu'à la fin) | intervention.update | OK | Yes |
 | F16 | POST | `/v1/assignments/{id}/intervention/photos` | Ajouter une photo avant / après (image, 10 Mo, 20 au plus, `Idempotency-Key`) | intervention.update | OK | Yes |
 | F16 | POST | `/v1/assignments/{id}/intervention/photos/{photoId}/remove` | Retirer une photo avant la fin | intervention.update | OK | Yes |
-| F16 | GET | `/v1/assignments/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo | assignment.read | OK | Yes |
+| F16 | GET | `/v1/assignments/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo (410 `media_expired` après la rétention) | assignment.read | OK | Yes |
 | F16 | POST | `/v1/assignments/{id}/intervention/complete` | Fin : demande clôturée sans validation, entrée vérifiée de l'historique, restaurateur prévenu (`Idempotency-Key`, audité) | intervention.update | OK | Yes |
 | F16 | POST | `/v1/assignments/{id}/close` | Clôturer avec le seul rapport : sans devis, ou devis refusé ou expiré (`Idempotency-Key`, audité) | intervention.update | OK | Yes |
 | F16 | GET | `/v1/service-requests/{id}/intervention` | Intervention de la demande (restaurateur) | intervention.read | OK | Yes |
-| F16 | GET | `/v1/service-requests/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo (restaurateur) | intervention.read | OK | Yes |
+| F16 | GET | `/v1/service-requests/{id}/intervention/photos/{photoId}/download` | Lien temporaire vers une photo (restaurateur ; 410 `media_expired` après la rétention) | intervention.read | OK | Yes |
 | F16 | POST | `/v1/quotes/{id}/renew-start-code` | Nouveau code de démarrage d'une intervention planifiée (compatibilité ; voir `…/start-code/renew`) | quote.approve | OK | Yes |
 | F16 | GET | `/v1/me/interventions` | Historique : ses missions terminées (résumé de la demande sans contact ni consignes, type de lieu, issue, date de clôture), paginé | connecté | OK | Yes |
 | F16 | GET | `/v1/me/interventions/{id}` | Une de ses missions terminées (id de l'affectation) | connecté | OK | Yes |
@@ -317,10 +320,14 @@ Règles de mise à jour :
 | **F22 Messagerie** | | | | | | |
 | F22 | GET | `/v1/service-requests/{id}/messages` | Conversation de la demande (restaurateur) : ouverte ou en lecture seule, `allowed_actions`, 300 derniers messages | request.read | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté, aussi après la clôture : texte (2 000 caractères), photo, ou les deux ; coordonnées refusées (`422 message_contact_details`) ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |
-| F22 | GET | `/v1/service-requests/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | request.read | OK | Yes |
+| F22 | GET | `/v1/service-requests/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo ou la vidéo d'un message (410 `media_expired` après la rétention ; `?variant=poster` : aperçu d'une vidéo) | request.read | OK | Yes |
+| F22 | POST | `/v1/service-requests/{id}/messages/videos` | Préparer une vidéo (45 s, 500 Mo, 10 par conversation) : session de dépôt direct (ADR 0026) (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | POST | `/v1/service-requests/{id}/messages/videos/{fileId}/complete` | Fin d'envoi : message créé (texte facultatif), vidéo convertie en quelques minutes (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), toujours ouverte après la clôture | assignment.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur, aussi après la clôture ; coordonnées refusées (`Idempotency-Key`) | message.send | OK | Yes |
-| F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo d'un message | assignment.read | OK | Yes |
+| F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo ou la vidéo d'un message (410 `media_expired` après la rétention ; `?variant=poster`) | assignment.read | OK | Yes |
+| F22 | POST | `/v1/assignments/{id}/messages/videos` | Préparer une vidéo (technicien) (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | POST | `/v1/assignments/{id}/messages/videos/{fileId}/complete` | Fin d'envoi d'une vidéo (technicien) (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages/read` | Conversation lue (messagerie ouverte à l'écran) : remet `unread_count` à zéro | request.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages/read` | Conversation lue par le technicien (messagerie ouverte à l'écran) | assignment.read | OK | Yes |
 | F23 | GET | `/v1/service-requests/{id}/review` | Avis sur l'intervention (null s'il n'est pas donné), échéance `deadline` et `allowed_actions` (`review`) | request.read | OK | Yes |

@@ -191,6 +191,9 @@ def cloud(calls, monkeypatch):
                 state["redis_steps"] = 1
                 return FakeResponse(200, {"name": "operations/2"})
             if method == "POST":
+                if state.get("refuse_redis_create"):
+                    return FakeResponse(403, {"error": {"status": "PERMISSION_DENIED",
+                                                        "message": "Permission 'redis.instances.updateAuth' denied"}})
                 if redis is not None:
                     return FakeResponse(409)
                 state["created_spec"] = payload
@@ -287,6 +290,21 @@ def test_start_all_recreates_redis_and_reconnects_api(cloud, calls):
     patches = [url.split("?")[0].rsplit("/", 1)[1] for m, url, _ in cloud["calls"] if m == "PATCH"]
     assert patches[0] == "monapp-dev-db"
     assert patches[-2:] == ["my-api", "my-web-app"]
+
+
+def test_start_all_keeps_services_closed_when_redis_creation_is_refused(cloud, calls):
+    press("power:off")
+    cloud["refuse_redis_create"] = True
+    post(message("/start_all"))
+    # La base repart, mais rien n'est ouvert sans Redis (l'API pointerait vers une instance absente)
+    assert cloud["sql"]["settings"]["activationPolicy"] == "ALWAYS"
+    assert cloud["my-api"]["ingress"] == "INGRESS_TRAFFIC_INTERNAL_ONLY"
+    assert cloud["my-web-app"]["ingress"] == "INGRESS_TRAFFIC_INTERNAL_ONLY"
+    assert cloud["my-api-worker"]["template"]["scaling"]["minInstanceCount"] == 0
+    last = sent_texts(calls)[-1]
+    assert last.startswith("⚠️ Rallumage incomplet :")
+    assert "redis.instances.updateAuth" in last
+    assert "⏸ my-api, my-web-app, my-api-worker : restent fermés tant que Redis n'est pas prêt" in last
 
 
 def test_start_all_when_redis_still_there_changes_nothing_on_redis(cloud, calls):

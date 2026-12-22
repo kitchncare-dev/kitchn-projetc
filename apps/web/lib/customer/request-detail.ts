@@ -1,6 +1,7 @@
 // Suivi d'une demande (R03) : types de la fiche renvoyée par l'API et libellés du restaurateur.
 // L'API décide de tout (statuts, délais, montants, actions permises) ; rien n'est déduit ici.
 
+import type { StoredMedia } from "@/lib/media";
 import type { Quote } from "@/lib/quote";
 import type { ServiceRequestSummary } from "@/lib/customer/requests";
 
@@ -9,7 +10,7 @@ export type ServiceRequestDetail = ServiceRequestSummary & {
   created_by: { id: string; first_name: string; last_name: string };
   cancelled_at: string | null;
   cancel_reason: string | null;
-  attachments: { id: string; original_name: string; mime_type: string; size_bytes: number; created_at: string }[];
+  attachments: ({ id: string; size_bytes: number; created_at: string } & StoredMedia)[];
   travel_fee_cents: number | null;
   currency: string | null;
   price_increase: {

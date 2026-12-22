@@ -1,6 +1,8 @@
 // Messagerie liée à une demande (F22) : formes renvoyées par l'API, communes au restaurateur (R03) et au
 // technicien (T13). L'API décide si la conversation est ouverte et qui peut écrire (allowed_actions).
 
+import type { StoredMedia } from "@/lib/media";
+
 export type MessageSide = "CUSTOMER" | "TECHNICIAN";
 
 export type Message = {
@@ -10,7 +12,7 @@ export type Message = {
   author_first_name: string;
   mine: boolean;
   body: string | null;
-  photo: { original_name: string; mime_type: string; size_bytes: number } | null;
+  photo: ({ size_bytes: number } & StoredMedia) | null;
   created_at: string;
 };
 

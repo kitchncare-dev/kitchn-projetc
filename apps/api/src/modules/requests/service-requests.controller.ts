@@ -23,6 +23,11 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import {
+  MediaDownloadQueryDto,
+  PrepareVideoDto,
+  VideoUploadDto,
+} from '../files/dto/video.dto.js';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
 import { toPage } from '../../core/pagination/pagination.js';
 import { MAX_FILE_BYTES } from '../files/file-type.js';
@@ -180,8 +185,41 @@ export class ServiceRequestsController {
   download(
     @Param('id', UUID_PARAM) id: string,
     @Param('attachmentId', UUID_PARAM) attachmentId: string,
+    @Query() query: MediaDownloadQueryDto,
   ): Promise<RequestDownloadLinkDto> {
-    return this.requests.attachmentLink(id, attachmentId);
+    return this.requests.attachmentLink(id, attachmentId, query.variant);
+  }
+
+  @Post('service-requests/:id/videos')
+  @Idempotent()
+  @RequireOrganizationPermission(REQUEST_CREATE, 'service_request')
+  @ApiOperation({
+    summary:
+      'Préparer une vidéo jointe à un brouillon (45 s, 500 Mo, 3 au plus) : session de dépôt direct (ADR 0026)',
+  })
+  @ApiCreatedResponse({ type: VideoUploadDto })
+  prepareVideo(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Body() body: PrepareVideoDto,
+  ): Promise<VideoUploadDto> {
+    return this.requests.prepareVideo(id, auth.userId, body);
+  }
+
+  @Post('service-requests/:id/videos/:fileId/complete')
+  @Idempotent()
+  @RequireOrganizationPermission(REQUEST_CREATE, 'service_request')
+  @ApiOperation({
+    summary:
+      'Fin d’envoi d’une vidéo : pièce jointe créée, vidéo convertie en quelques minutes (statut PENDING puis READY)',
+  })
+  @ApiCreatedResponse({ type: ServiceRequestAttachmentDto })
+  completeVideo(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Param('fileId', UUID_PARAM) fileId: string,
+  ): Promise<ServiceRequestAttachmentDto> {
+    return this.requests.completeVideo(id, fileId, auth.userId);
   }
 
   @Post('service-requests/:id/attachments/:attachmentId/remove')

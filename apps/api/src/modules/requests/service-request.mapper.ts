@@ -1,4 +1,5 @@
 import type { Prisma } from '../../generated/prisma/client.js';
+import { MEDIA_STATE_SELECT, mediaState } from '../files/files.service.js';
 import type {
   ServiceRequestAttachmentDto,
   ServiceRequestDto,
@@ -65,7 +66,14 @@ export const DETAIL_INCLUDE = {
   attachments: {
     where: { archivedAt: null },
     include: {
-      file: { select: { originalName: true, mimeType: true, sizeBytes: true } },
+      file: {
+        select: {
+          originalName: true,
+          mimeType: true,
+          sizeBytes: true,
+          ...MEDIA_STATE_SELECT,
+        },
+      },
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   },
@@ -213,6 +221,8 @@ export function toAttachmentDto(
     original_name: attachment.file.originalName,
     mime_type: attachment.file.mimeType,
     size_bytes: attachment.file.sizeBytes,
+    expired: attachment.file.purgedAt !== null,
+    ...mediaState(attachment.file),
     created_at: attachment.createdAt.toISOString(),
   };
 }

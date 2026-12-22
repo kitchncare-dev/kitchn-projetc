@@ -9,6 +9,8 @@ export type InterventionPhoto = {
   original_name: string;
   mime_type: string;
   size_bytes: number;
+  /** Effacée 7 jours après la clôture de la demande (ADR 0025) */
+  expired: boolean;
   created_at: string;
 };
 

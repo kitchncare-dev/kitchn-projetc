@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ClipboardList, FileText, Paperclip, ReceiptText, UserRound, Wrench } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, FileText, ReceiptText, UserRound, Wrench } from "lucide-react";
 
 import { InterventionReport } from "@/components/intervention/intervention-report";
+import { MediaGallery } from "@/components/media/media-gallery";
 import { ConversationUnavailable } from "@/components/messages/conversation";
 import { ConversationSheet } from "@/components/messages/conversation-sheet";
 import { SearchProgress } from "@/components/customer/search-progress";
@@ -32,6 +33,7 @@ import {
 import { sendRequestMessage } from "@/lib/customer/message-actions";
 import { requestTimeline } from "@/lib/customer/request-timeline";
 import { URGENCY_LABEL } from "@/lib/customer/requests";
+import { storedMediaItem } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
 import { LINE_KIND_LABEL, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
@@ -478,6 +480,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
               counterpart={technician ?? "le technicien"}
               href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
               send={sendRequestMessage.bind(null, request.id)}
+              videoTarget={{ kind: "request-messages", id: request.id }}
             />
           </li>
         ) : withTechnician && conversation === undefined ? (
@@ -496,23 +499,14 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
             </summary>
             <div className="flex flex-col gap-4 pb-5 pl-10">
               <p className="whitespace-pre-line">{request.description}</p>
-              {request.attachments.length > 0 ? (
-                <ul className="flex flex-col">
-                  {request.attachments.map((file) => (
-                    <li key={file.id}>
-                      <a
-                        href={`/bff/demandes/${encodeURIComponent(request.id)}/pieces/${encodeURIComponent(file.id)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      >
-                        <Paperclip aria-hidden="true" className="size-4" />
-                        {file.original_name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <MediaGallery
+                items={request.attachments.map((file) =>
+                  storedMediaItem(
+                    `/bff/demandes/${encodeURIComponent(request.id)}/pieces/${encodeURIComponent(file.id)}`,
+                    file,
+                  ),
+                )}
+              />
               <p className="text-sm text-muted-foreground">
                 {request.submitted_at ? "Envoyée" : "Créée"} le {at(request.submitted_at ?? request.created_at)} par{" "}
                 {request.created_by.first_name}

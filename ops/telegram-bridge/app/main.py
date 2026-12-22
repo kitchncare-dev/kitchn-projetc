@@ -444,7 +444,9 @@ def finish_start(chat_id: int, lines: list[str]) -> None:
     if redis_managed():
         error, instance = wait_redis_ready()
         if error:
-            report(chat_id, "", "⚠️ Rallumage incomplet :", lines + [error], "Relance /start_all : il reprend où il s'est arrêté.")
+            waiting = f"⏸ {', '.join([*public_services(), worker_service()])} : restent fermés tant que Redis n'est pas prêt"
+            report(chat_id, "", "⚠️ Rallumage incomplet :", lines + [error, waiting],
+                   "Relance /start_all : il reprend où il s'est arrêté.")
             return
         lines = lines + ["✅ Redis prêt"] + reconnect_redis(instance)
     lines.append(set_min_instances(worker_service(), 1))

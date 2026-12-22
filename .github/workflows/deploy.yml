@@ -103,6 +103,7 @@ jobs:
       WEB_SERVICE: my-web-app
       WORKER_SERVICE: my-api-worker # files Redis et tâches planifiées (F12, ADR 0010) : même image que l'API
       MIGRATE_JOB: my-api-migrate # Cloud Run Job créé par Terraform : applique les migrations de la base
+      VIDEO_JOB: my-api-video     # Cloud Run Job créé par Terraform : conversion des vidéos (ADR 0026), même image
       DEPLOY_API: ${{ needs.changes.outputs.api }}
       DEPLOY_WEB: ${{ needs.changes.outputs.web }}
 
@@ -226,6 +227,18 @@ jobs:
             --image "$API_IMAGE" \
             --project "$PROJECT_ID" --region "$REGION"
           gcloud run services update-traffic "$WORKER_SERVICE" --to-latest \
+            --project "$PROJECT_ID" --region "$REGION"
+
+      # Le job de conversion des vidéos est lancé par l'API et le worker : il prend la même image qu'eux.
+      # Tant que Terraform ne l'a pas créé, les vidéos restent désactivées et l'étape est sautée.
+      - name: Mettre à jour le job des vidéos
+        if: env.DEPLOY_API == 'true'
+        run: |
+          if ! gcloud run jobs describe "$VIDEO_JOB" --project "$PROJECT_ID" --region "$REGION" >/dev/null 2>&1; then
+            echo "::notice::Le Cloud Run Job $VIDEO_JOB n'existe pas encore (Terraform à appliquer) : étape sautée."
+            exit 0
+          fi
+          gcloud run jobs update "$VIDEO_JOB" --image "$API_IMAGE" \
             --project "$PROJECT_ID" --region "$REGION"
 
       # ---------------- Puis le front ----------------

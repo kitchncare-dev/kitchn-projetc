@@ -1,3 +1,4 @@
+import { MEDIA_STATUSES } from '../../files/dto/video.dto.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -244,6 +245,15 @@ export class ServiceRequestAttachmentDto {
   @ApiProperty() original_name!: string;
   @ApiProperty() mime_type!: string;
   @ApiProperty() size_bytes!: number;
+  /** Média effacé à l'échéance de sa rétention (ADR 0025) : le téléchargement répond 410 `media_expired` */
+  @ApiProperty() expired!: boolean;
+  /** État du média (ADR 0026) : une vidéo passe par PENDING et PROCESSING avant READY, ou FAILED */
+  @ApiProperty({ enum: MEDIA_STATUSES })
+  status!: (typeof MEDIA_STATUSES)[number];
+  /** Durée d'une vidéo convertie, en millisecondes */
+  @ApiProperty({ nullable: true, type: Number }) duration_ms!: number | null;
+  /** Image d'aperçu disponible (`download?variant=poster`) */
+  @ApiProperty() has_poster!: boolean;
   @ApiProperty({ format: 'date-time' }) created_at!: string;
 }
 

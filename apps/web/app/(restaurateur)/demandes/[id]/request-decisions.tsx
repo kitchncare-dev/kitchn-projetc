@@ -20,6 +20,7 @@ import { formatCents } from "@/lib/quote";
 
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { REQUESTS_KEY, withoutRequest, type RequestsPage } from "@/lib/customer/requests";
+import { compressPhoto } from "@/lib/photo-compression";
 
 // Décisions sur la demande elle-même (R03) : envoi d'un brouillon, photo, hausse des frais, annulation.
 // Toutes confirmées en ligne (ADR 0013) ; les boutons restent visibles mais inactifs hors ligne.
@@ -58,10 +59,13 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
 
   function addPhoto(file: File) {
     setAction("photo");
-    const data = new FormData();
-    data.set("file", file);
     const key = crypto.randomUUID();
-    run(() => uploadRequestPhoto(requestId, data, key), "Photo ajoutée", () => {
+    // Compression dans l'action : l'indicateur d'envoi la couvre
+    run(async () => {
+      const data = new FormData();
+      data.set("file", await compressPhoto(file));
+      return uploadRequestPhoto(requestId, data, key);
+    }, "Photo ajoutée", () => {
       if (fileInput.current) fileInput.current.value = "";
     });
   }

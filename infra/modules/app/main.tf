@@ -282,6 +282,15 @@ resource "google_cloud_run_v2_service" "my_api" {
         name  = "FILES_BUCKET"
         value = google_storage_bucket.files.name
       }
+      # Vidéos (videos.tf, ADR 0026) : sessions de dépôt et lancement du job de conversion
+      env {
+        name  = "VIDEO_UPLOADS_BUCKET"
+        value = google_storage_bucket.video_uploads.name
+      }
+      env {
+        name  = "VIDEO_JOB"
+        value = local.video_job_name
+      }
       env {
         name = "MFA_ENCRYPTION_KEY"
         value_source {

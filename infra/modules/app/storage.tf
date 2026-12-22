@@ -41,7 +41,7 @@ resource "google_storage_bucket" "files" {
   depends_on = [google_project_service.storage]
 }
 
-# Droits de l'API sur le bucket : créer et lire. Ni suppression ni remplacement (ajout seul, comme en base,
+# Droits de l'API sur le bucket : créer et lire. Ni remplacement ni suppression (ajout seul, comme en base,
 # ADR 0006) : les fichiers ont des noms aléatoires, une nouvelle version = un nouvel objet.
 resource "google_storage_bucket_iam_member" "runtime_creates_files" {
   bucket = google_storage_bucket.files.name
@@ -53,6 +53,31 @@ resource "google_storage_bucket_iam_member" "runtime_reads_files" {
   bucket = google_storage_bucket.files.name
   role   = "roles/storage.objectViewer"
   member = "serviceAccount:${google_service_account.runtime.email}"
+}
+
+# Seule exception à l'ajout seul (ADR 0025) : le worker efface les médias d'intervention (pièces jointes, photos
+# des messages et du compte rendu) 7 jours après la clôture de leur demande. Rôle limité à la suppression, et
+# condition IAM sur le préfixe `ephemeral/` : justificatifs, documents d'équipement, photos d'accès et de profil
+# (préfixe `org/`) restent impossibles à effacer pour l'application. Le filet de suppression réversible (30 jours)
+# s'applique aussi à ces effacements.
+resource "google_project_iam_custom_role" "media_retention" {
+  project     = var.project_id
+  role_id     = "appMediaRetentionDelete"
+  title       = "Effacement des médias d'intervention (rétention)"
+  description = "Effacer un objet du bucket des fichiers ; lié avec une condition sur le préfixe ephemeral/ (ADR 0025)"
+  permissions = ["storage.objects.delete"]
+}
+
+resource "google_storage_bucket_iam_member" "runtime_deletes_ephemeral_media" {
+  bucket = google_storage_bucket.files.name
+  role   = google_project_iam_custom_role.media_retention.id
+  member = "serviceAccount:${google_service_account.runtime.email}"
+
+  condition {
+    title       = "medias-ephemeres-seulement"
+    description = "Médias d'intervention seulement (préfixe ephemeral/, ADR 0025)"
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.files.name}/objects/ephemeral/\")"
+  }
 }
 
 # L'API signe les URLs de téléchargement avec sa propre identité (iam.serviceAccounts.signBlob sur elle-même)

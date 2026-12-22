@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
-import { NO_STORE, bffError, sessionLost } from "@/lib/bff/server";
+import { NO_STORE, bffError, sessionLost, storedMediaResponse } from "@/lib/bff/server";
 import { GENERIC, SESSION_LOST, failureOf, idempotency } from "@/lib/customer/action-failure";
 import { safeId } from "@/lib/customer/equipment-server";
 import type { Conversation, Message, SendResult } from "@/lib/messages/types";
@@ -80,20 +80,20 @@ export async function conversationResponse(path: (id: string) => string, id: str
   }
 }
 
-/** Gestionnaire GET /bff/…/messages/{messageId}/photo : renvoi vers le lien temporaire (5 minutes) de l'API. */
-export async function messagePhotoResponse(path: (id: string) => string, id: string, messageId: string) {
+/** Gestionnaire GET /bff/…/messages/{messageId} : photo ou vidéo du message (et son aperçu), voir storedMediaResponse. */
+export async function messagePhotoResponse(
+  request: Request,
+  path: (id: string) => string,
+  id: string,
+  messageId: string,
+) {
   const safe = safeId(id);
   const safeMessage = safeId(messageId);
   if (!safe || !safeMessage) return bffError(404, "Photo introuvable", "not_found");
   try {
     const accessToken = await getFreshAccessToken();
     if (!accessToken) return sessionLost();
-    const response = await apiFetch(`${path(safe)}/${safeMessage}/photo`, { accessToken });
-    if (response.status === 401) return sessionLost();
-    if (!response.ok) return bffError(404, "Photo introuvable", "not_found");
-    const { url } = (await response.json()) as { url: string };
-    if (!/^https:\/\//.test(url)) return bffError(404, "Photo introuvable", "not_found");
-    return new Response(null, { status: 302, headers: { ...NO_STORE, location: url } });
+    return await storedMediaResponse(request, `${path(safe)}/${safeMessage}/photo`, accessToken, apiFetch, "Photo introuvable");
   } catch (cause) {
     if (cause instanceof ApiUnavailableError)
       return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");

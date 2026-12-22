@@ -3,14 +3,18 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Camera, MessageSquare, RotateCcw, X } from "lucide-react";
+import { Camera, LoaderCircle, MessageSquare, Play, RotateCcw, Video, X } from "lucide-react";
 import { cn } from "cn";
 
+import { ExpiredTile, PendingVideoTile } from "@/components/media/media-gallery";
+import { MediaViewer } from "@/components/media/media-viewer";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { TextField } from "@/components/ui/field";
+import { formatDuration, isViewable, storedMediaItem, type MediaItem } from "@/lib/media";
 import { bffGet, SessionLostError } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
+import { compressPhoto } from "@/lib/photo-compression";
 import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_PHOTO_MAX_BYTES,
@@ -19,12 +23,16 @@ import {
   type MessageSide,
   type SendResult,
 } from "@/lib/messages/types";
+import { videoCapabilities } from "@/lib/video-actions";
+import { checkVideo, uploadVideo, VIDEO_ACCEPT, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
 
 // Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). La conversation est
 // relue toutes les 5 secondes tant que la page est visible et la conversation ouverte (pas de temps réel : ADR 0003
 // prévoit Socket.IO plus tard). Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
 // (ADR 0013). Le message apparaît tout de suite, marqué « Envoi… », puis « Non envoyé » avec Réessayer en cas
 // d'échec. L'API décide si l'on peut écrire (allowed_actions) ; un message n'est jamais modifié.
+// Vidéo (ADR 0026, 45 s) : déposée directement au stockage avec sa progression, puis convertie en quelques minutes ;
+// la relecture périodique fait passer la bulle de « Vidéo en préparation » à la vidéo lisible.
 
 const POLL_MS = 5_000;
 const COUNTER_FROM = MESSAGE_MAX_LENGTH - 200;
@@ -43,6 +51,9 @@ type Pending = {
   key: string;
   body: string;
   photo: File | null;
+  video: File | null;
+  /** Part de la vidéo déjà déposée, de 0 à 1. */
+  progress?: number;
   status: "sending" | "failed";
   error?: string;
 };
@@ -60,15 +71,29 @@ export type ConversationProps = {
   send: (formData: FormData, key: string) => Promise<SendResult>;
   /** Messagerie à l'écran (plein écran) : les messages reçus sont lus ; appelé après chaque lecture enregistrée. */
   onRead?: () => void;
+  /** Conversation où l'on peut envoyer une vidéo (ADR 0026) ; sans elle, photos seulement. */
+  videoTarget?: VideoTarget;
 };
 
-export function Conversation({ initial, viewerSide, counterpart, href, send, onRead }: ConversationProps) {
+export function Conversation({ initial, viewerSide, counterpart, href, send, onRead, videoTarget }: ConversationProps) {
   const photoHref = (messageId: string) => `${href}/${encodeURIComponent(messageId)}`;
   const [data, setData] = useState(initial);
   const [pending, setPending] = useState<Pending[]>([]);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const offline = useIsOffline();
   const canSend = data.allowed_actions.includes("send_message");
+  // Vidéos disponibles (bucket et job configurés) : demandé une fois, en ligne, si l'on peut écrire
+  const [videos, setVideos] = useState<VideoCapabilities | null>(null);
+  useEffect(() => {
+    if (!canSend || !videoTarget || offline || videos) return;
+    let active = true;
+    void videoCapabilities().then((capabilities) => {
+      if (active && capabilities?.enabled) setVideos(capabilities);
+    });
+    return () => {
+      active = false;
+    };
+  }, [canSend, videoTarget, offline, videos]);
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -119,13 +144,27 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
   }, [href, received, offline, onRead]);
 
   async function deliver(item: Pending) {
-    setPending((list) => list.map((p) => (p.key === item.key ? { ...item, status: "sending", error: undefined } : p)));
-    const form = new FormData();
-    if (item.body) form.set("body", item.body);
-    if (item.photo) form.set("file", item.photo, item.photo.name);
+    setPending((list) =>
+      list.map((p) => (p.key === item.key ? { ...item, status: "sending", progress: 0, error: undefined } : p)),
+    );
     let result: SendResult;
     try {
-      result = await send(form, item.key);
+      if (item.video && videoTarget) {
+        const uploaded = await uploadVideo<Message>(videoTarget, item.video, {
+          body: item.body,
+          key: item.key,
+          onProgress: (ratio) =>
+            setPending((list) => list.map((p) => (p.key === item.key ? { ...p, progress: ratio } : p))),
+        });
+        result = uploaded.ok
+          ? { ok: true, message: uploaded.result }
+          : { ok: false, kind: uploaded.kind, message: uploaded.message };
+      } else {
+        const form = new FormData();
+        if (item.body) form.set("body", item.body);
+        if (item.photo) form.set("file", item.photo, item.photo.name);
+        result = await send(form, item.key);
+      }
     } catch {
       result = { ok: false, kind: "unavailable", message: "Le message n'est pas parti. Vérifiez la connexion, puis réessayez." };
     }
@@ -180,8 +219,9 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
         <Composer
           offline={offline}
           counterpart={counterpart}
-          onSend={(body, photo) => {
-            const item: Pending = { key: crypto.randomUUID(), body, photo, status: "sending" };
+          videos={videos}
+          onSend={(body, photo, video) => {
+            const item: Pending = { key: crypto.randomUUID(), body, photo, video, status: "sending" };
             setPending((list) => [...list, item]);
             void deliver(item);
           }}
@@ -232,6 +272,25 @@ function MessageList({
   onDiscard: (key: string) => void;
 }) {
   const scroller = useRef<HTMLOListElement>(null);
+  // Photo ouverte dans le lecteur, retenue par l'identifiant du message : la liste change pendant l'actualisation
+  const [openPhoto, setOpenPhoto] = useState<string | null>(null);
+  // Photos et vidéos lisibles ; un média effacé par la rétention (ADR 0025), une vidéo en préparation ou illisible
+  // (ADR 0026) restent à leur place, inertes
+  const mediaOf = (message: Message): MediaItem | null =>
+    message.photo
+      ? storedMediaItem(
+          photoHref(message.id),
+          message.photo,
+          `${message.photo.mime_type.startsWith("video/") ? "Vidéo" : "Photo"} de ${message.mine ? "vous" : message.author_first_name}, ${when(message.created_at)}`,
+        )
+      : null;
+  const entries = items.flatMap((message) => {
+    const item = mediaOf(message);
+    return item && isViewable(item) ? [{ message, item }] : [];
+  });
+  const photos = entries.map((entry) => entry.message);
+  const media: MediaItem[] = entries.map((entry) => entry.item);
+  const openIndex = openPhoto === null ? -1 : photos.findIndex((message) => message.id === openPhoto);
   const count = items.length + pending.length;
   const last = items.at(-1)?.id;
   // Un échec d'envoi ajoute un message sous la bulle : il doit rester visible
@@ -258,94 +317,123 @@ function MessageList({
     );
 
   return (
-    <ol
-      ref={scroller}
-      role="log"
-      aria-label="Messages"
-      aria-live="polite"
-      tabIndex={0}
-      onScroll={(event) => {
-        const element = event.currentTarget;
-        stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
-      }}
-      className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    >
-      {total > items.length ? (
-        <li className="text-center text-sm text-muted-foreground">
-          Seuls les {items.length} derniers messages sont affichés.
-        </li>
-      ) : null}
-      {items.map((message, index) => {
-        const ours = message.author_side === viewerSide;
-        const previous = items[index - 1];
-        const grouped =
-          previous !== undefined &&
-          previous.author_side === message.author_side &&
-          previous.author_first_name === message.author_first_name &&
-          new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() < 5 * 60_000;
-        return (
-          <Bubble
-            key={message.id}
-            ours={ours}
-            meta={grouped ? null : `${message.mine ? "Vous" : message.author_first_name} · ${when(message.created_at)}`}
-            body={message.body}
-            photo={
-              message.photo ? (
-                <a
-                  href={photoHref(message.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  <Image
-                    src={photoHref(message.id)}
-                    alt={`Photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
-                    width={240}
-                    height={180}
-                    unoptimized
-                    loading="lazy"
-                    className="h-auto max-h-60 w-60 max-w-full bg-muted object-cover"
+    <>
+      <MediaViewer
+        items={media}
+        index={openIndex >= 0 ? openIndex : null}
+        onIndexChange={(index) => setOpenPhoto(photos[index]?.id ?? null)}
+        onClose={() => setOpenPhoto(null)}
+      />
+      <ol
+        ref={scroller}
+        role="log"
+        aria-label="Messages"
+        aria-live="polite"
+        tabIndex={0}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
+        }}
+        className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        {total > items.length ? (
+          <li className="text-center text-sm text-muted-foreground">
+            Seuls les {items.length} derniers messages sont affichés.
+          </li>
+        ) : null}
+        {items.map((message, index) => {
+          const ours = message.author_side === viewerSide;
+          const previous = items[index - 1];
+          const grouped =
+            previous !== undefined &&
+            previous.author_side === message.author_side &&
+            previous.author_first_name === message.author_first_name &&
+            new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() < 5 * 60_000;
+          return (
+            <Bubble
+              key={message.id}
+              ours={ours}
+              meta={grouped ? null : `${message.mine ? "Vous" : message.author_first_name} · ${when(message.created_at)}`}
+              body={message.body}
+              photo={
+                message.photo?.expired ? (
+                  <ExpiredTile
+                    item={{ src: photoHref(message.id), kind: "image", name: "Photo", expired: true }}
+                    className="w-40"
                   />
-                </a>
+                ) : message.photo && mediaOf(message)?.state ? (
+                  <PendingVideoTile item={mediaOf(message) as MediaItem} className="w-40" />
+                ) : message.photo && mediaOf(message)?.kind === "video" ? (
+                  <VideoBubble
+                    item={mediaOf(message) as MediaItem}
+                    label={`Lire en plein écran la vidéo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                    onOpen={() => setOpenPhoto(message.id)}
+                  />
+                ) : message.photo ? (
+                  <button
+                    type="button"
+                    onClick={() => setOpenPhoto(message.id)}
+                    aria-label={`Afficher en plein écran la photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                    className="block cursor-zoom-in overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Image
+                      src={photoHref(message.id)}
+                      alt={`Photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                      width={240}
+                      height={180}
+                      unoptimized
+                      loading="lazy"
+                      className="h-auto max-h-60 w-60 max-w-full bg-muted object-cover"
+                    />
+                  </button>
+                ) : null
+              }
+            />
+          );
+        })}
+        {pending.map((item) => (
+          <Bubble
+            key={item.key}
+            ours
+            meta={item.status === "sending" ? "Envoi…" : null}
+            body={item.body || null}
+            dimmed={item.status === "sending"}
+            photo={
+              item.photo ? (
+                <span className="flex items-center gap-2 text-sm">
+                  <Camera aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="truncate">{item.photo.name}</span>
+                </span>
+              ) : item.video ? (
+                <span className="flex items-center gap-2 text-sm tabular-nums">
+                  <Video aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="truncate">{item.video.name}</span>
+                  {item.status === "sending" ? (
+                    <span className="shrink-0">· {Math.round((item.progress ?? 0) * 100)} %</span>
+                  ) : null}
+                </span>
+              ) : null
+            }
+            footer={
+              item.status === "failed" ? (
+                <div role="alert" className="flex flex-col items-end gap-1 text-sm">
+                  <p className="font-medium text-destructive">Non envoyé : {item.error}</p>
+                  <div className="flex gap-3">
+                    <Button variant="ghost" className="min-h-11" onPress={() => onDiscard(item.key)}>
+                      Supprimer
+                    </Button>
+                    <Button variant="outline" className="min-h-11" onPress={() => onRetry(item)}>
+                      <RotateCcw aria-hidden="true" data-icon="inline-start" />
+                      Réessayer
+                    </Button>
+                  </div>
+                </div>
               ) : null
             }
           />
-        );
-      })}
-      {pending.map((item) => (
-        <Bubble
-          key={item.key}
-          ours
-          meta={item.status === "sending" ? "Envoi…" : null}
-          body={item.body || null}
-          dimmed={item.status === "sending"}
-          photo={
-            item.photo ? (
-              <span className="flex items-center gap-2 text-sm">
-                <Camera aria-hidden="true" className="size-4 shrink-0" />
-                <span className="truncate">{item.photo.name}</span>
-              </span>
-            ) : null
-          }
-          footer={
-            item.status === "failed" ? (
-              <div role="alert" className="flex flex-col items-end gap-1 text-sm">
-                <p className="font-medium text-destructive">Non envoyé : {item.error}</p>
-                <div className="flex gap-3">
-                  <Button variant="ghost" className="min-h-11" onPress={() => onDiscard(item.key)}>
-                    Supprimer
-                  </Button>
-                  <Button variant="outline" className="min-h-11" onPress={() => onRetry(item)}>
-                    <RotateCcw aria-hidden="true" data-icon="inline-start" />
-                    Réessayer
-                  </Button>
-                </div>
-              </div>
-            ) : null
-          }
-        />
-      ))}
-    </ol>
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -382,32 +470,89 @@ function Bubble({
   );
 }
 
+/** Vidéo lisible dans une bulle : aperçu, bouton lecture et durée ; le clic l'ouvre dans le lecteur plein écran. */
+function VideoBubble({ item, label, onOpen }: { item: MediaItem; label: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={label}
+      className="relative block w-60 max-w-full cursor-pointer overflow-hidden rounded-md bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      {item.poster ? (
+        <Image
+          src={item.poster}
+          alt=""
+          width={240}
+          height={180}
+          unoptimized
+          loading="lazy"
+          className="h-auto max-h-60 w-60 max-w-full object-cover"
+        />
+      ) : (
+        <span className="block h-36 w-60 max-w-full" />
+      )}
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span className="flex size-11 items-center justify-center rounded-full bg-background/80 text-foreground">
+          <Play aria-hidden="true" className="size-5 translate-x-px" />
+        </span>
+      </span>
+      {item.durationMs ? (
+        <span className="absolute right-1.5 bottom-1.5 rounded-full bg-background/80 px-2 text-sm font-medium text-foreground tabular-nums">
+          {formatDuration(item.durationMs)}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 function Composer({
   offline,
   counterpart,
+  videos,
   onSend,
 }: {
   offline: boolean;
   counterpart: string;
-  onSend: (body: string, photo: File | null) => void;
+  /** Vidéos disponibles (sinon, pas de bouton « Vidéo »). */
+  videos: VideoCapabilities | null;
+  onSend: (body: string, photo: File | null, video: File | null) => void;
 }) {
   const [body, setBody] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+  // Photo en cours de compression : l'envoi attend, sinon le message partirait sans elle
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const empty = body.trim() === "" && !photo;
+  const empty = body.trim() === "" && !photo && !video;
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
-    if (empty || offline) return;
+    if (empty || offline || preparing) return;
     if (body.length > MESSAGE_MAX_LENGTH) {
       setError(`${MESSAGE_MAX_LENGTH} caractères au plus.`);
       return;
     }
-    onSend(body.trim(), photo);
+    onSend(body.trim(), photo, video);
     setBody("");
     setPhoto(null);
+    setVideo(null);
     setError(null);
+  }
+
+  /** Vidéo choisie : format, taille et durée (45 s) vérifiés avant l'envoi. */
+  async function pickVideo(file: File | undefined) {
+    if (!file || !videos) return;
+    setPreparing(true);
+    try {
+      const refused = await checkVideo(file, videos);
+      setError(refused);
+      setVideo(refused ? null : file);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function pick(file: File | undefined) {
@@ -444,6 +589,21 @@ function Composer({
           body.length >= COUNTER_FROM ? `${body.length} / ${MESSAGE_MAX_LENGTH} caractères` : undefined
         }
       />
+      {preparing ? (
+        <p role="status" className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+          Préparation…
+        </p>
+      ) : null}
+      {video ? (
+        <p className="flex min-h-11 items-center gap-2 self-start rounded-full bg-muted py-1 pr-1 pl-4 text-sm">
+          <Video aria-hidden="true" className="size-4 shrink-0" />
+          <span className="max-w-48 truncate">{video.name}</span>
+          <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer la vidéo" onPress={() => setVideo(null)}>
+            <X aria-hidden="true" />
+          </Button>
+        </p>
+      ) : null}
       {photo ? (
         <p className="flex min-h-11 items-center gap-2 self-start rounded-full bg-muted py-1 pr-1 pl-4 text-sm">
           <Camera aria-hidden="true" className="size-4 shrink-0" />
@@ -467,15 +627,53 @@ function Composer({
           tabIndex={-1}
           aria-hidden="true"
           onChange={(event) => {
-            pick(event.target.files?.[0]);
+            const file = event.target.files?.[0];
             event.target.value = "";
+            if (!file) return;
+            setPreparing(true);
+            void compressPhoto(file)
+              .then(pick)
+              .finally(() => setPreparing(false));
           }}
         />
-        <Button variant="outline" size="touch" onPress={() => input.current?.click()} isDisabled={Boolean(photo)}>
-          <Camera aria-hidden="true" data-icon="inline-start" />
-          Photo
-        </Button>
-        <Button type="submit" size="touch" isDisabled={empty || offline}>
+        {videos ? (
+          <input
+            ref={videoInput}
+            type="file"
+            accept={VIDEO_ACCEPT}
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              void pickVideo(file);
+            }}
+          />
+        ) : null}
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="touch"
+            onPress={() => input.current?.click()}
+            isDisabled={Boolean(photo) || Boolean(video) || preparing}
+          >
+            <Camera aria-hidden="true" data-icon="inline-start" />
+            Photo
+          </Button>
+          {videos ? (
+            <Button
+              variant="outline"
+              size="touch"
+              onPress={() => videoInput.current?.click()}
+              isDisabled={Boolean(photo) || Boolean(video) || preparing || offline}
+            >
+              <Video aria-hidden="true" data-icon="inline-start" />
+              Vidéo
+            </Button>
+          ) : null}
+        </div>
+        <Button type="submit" size="touch" isDisabled={empty || offline || preparing}>
           Envoyer
         </Button>
       </div>

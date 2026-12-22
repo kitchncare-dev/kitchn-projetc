@@ -1,6 +1,7 @@
 // Propositions (T10, T11, F14) et missions (T12, T13) du technicien : types et clés partagés entre le serveur et le
 // navigateur. Les montants arrivent en centimes ; aucun calcul de prix n'est fait ici.
 
+import type { StoredMedia } from "@/lib/media";
 import type { Urgency } from "@/lib/customer/requests";
 import { dateTimeFormat, type Quote } from "@/lib/quote";
 
@@ -174,7 +175,7 @@ export type Assignment = {
     /** Ce que perçoit le technicien pour le déplacement */
     technician_fee_cents: number | null;
     currency: string;
-    attachments: { id: string; original_name: string; mime_type: string; size_bytes: number }[];
+    attachments: ({ id: string; size_bytes: number } & StoredMedia)[];
   };
   allowed_actions: string[];
 };

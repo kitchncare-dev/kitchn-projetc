@@ -13,6 +13,14 @@ import { EquipmentService } from '../equipment/equipment.service.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import type { TravelFeeQuote } from '../pricing/travel-fee.js';
 import { FilesService, type UploadedFileData } from '../files/files.service.js';
+import type {
+  PrepareVideoDto,
+  VideoUploadDto,
+} from '../files/dto/video.dto.js';
+import {
+  MAX_REQUEST_VIDEOS,
+  VIDEO_MAX_DURATION_S,
+} from '../files/video-config.js';
 import {
   NotificationsService,
   type NotificationInput,
@@ -384,6 +392,7 @@ export class ServiceRequestsService {
         request.organizationId,
         userId,
         upload,
+        { ephemeral: true },
       );
       return tx.serviceRequestAttachment.create({
         data: {
@@ -396,6 +405,84 @@ export class ServiceRequestsService {
       });
     });
     return toAttachmentDto(attachment);
+  }
+
+  /**
+   * Vidéo jointe à un brouillon (ADR 0026), étape 1 : session de dépôt direct au stockage. Compte dans les
+   * 10 pièces jointes, 3 vidéos au plus.
+   */
+  async prepareVideo(
+    id: string,
+    userId: string,
+    input: PrepareVideoDto,
+  ): Promise<VideoUploadDto> {
+    this.files.assertVideoEnabled();
+    const request = await this.find(id);
+    if (request.status !== 'DRAFT') throw NOT_EDITABLE();
+    this.assertAttachmentRoom(request.attachments, true);
+    const { file, uploadUrl } = await this.prisma.client.$transaction((tx) =>
+      this.files.prepareVideo(tx, request.organizationId, userId, {
+        fileName: input.file_name,
+        contentType: input.content_type,
+        sizeBytes: input.size_bytes,
+      }),
+    );
+    return {
+      upload_id: file.id,
+      upload_url: uploadUrl,
+      max_duration_s: VIDEO_MAX_DURATION_S,
+    };
+  }
+
+  /** Vidéo jointe à un brouillon, étape 2 : la source est reçue, la pièce jointe créée, la conversion demandée. */
+  async completeVideo(
+    id: string,
+    fileId: string,
+    userId: string,
+  ): Promise<ServiceRequestAttachmentDto> {
+    const request = await this.find(id);
+    if (request.status !== 'DRAFT') throw NOT_EDITABLE();
+    this.assertAttachmentRoom(request.attachments, true);
+    const attachment = await this.prisma.client.$transaction(async (tx) => {
+      const file = await this.files.receiveVideo(tx, fileId, userId);
+      if (file.organizationId !== request.organizationId)
+        throw new ApiException(
+          HttpStatus.NOT_FOUND,
+          'Vidéo introuvable',
+          'video_not_found',
+        );
+      return tx.serviceRequestAttachment.create({
+        data: {
+          organizationId: request.organizationId,
+          serviceRequestId: id,
+          fileId: file.id,
+          createdById: userId,
+        },
+        include: DETAIL_INCLUDE.attachments.include,
+      });
+    });
+    await this.files.launchVideoConversion('attachment');
+    return toAttachmentDto(attachment);
+  }
+
+  private assertAttachmentRoom(
+    attachments: { file: { mimeType: string } }[],
+    video: boolean,
+  ): void {
+    if (attachments.length >= MAX_ATTACHMENTS)
+      throw conflict(
+        `Une demande compte au plus ${MAX_ATTACHMENTS} photos ou documents`,
+        'attachment_limit_reached',
+      );
+    if (
+      video &&
+      attachments.filter((a) => a.file.mimeType === 'video/mp4').length >=
+        MAX_REQUEST_VIDEOS
+    )
+      throw conflict(
+        `Une demande compte au plus ${MAX_REQUEST_VIDEOS} vidéos`,
+        'too_many_videos',
+      );
   }
 
   /** Retrait d'une pièce jointe d'un brouillon (le fichier est conservé). */
@@ -414,6 +501,7 @@ export class ServiceRequestsService {
   async attachmentLink(
     id: string,
     attachmentId: string,
+    variant?: 'poster',
   ): Promise<RequestDownloadLinkDto> {
     const attachment =
       await this.prisma.client.serviceRequestAttachment.findFirst({
@@ -421,7 +509,7 @@ export class ServiceRequestsService {
         select: { fileId: true },
       });
     if (!attachment) throw ATTACHMENT_NOT_FOUND();
-    const link = await this.files.signedUrl(attachment.fileId);
+    const link = await this.files.signedUrl(attachment.fileId, { variant });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 

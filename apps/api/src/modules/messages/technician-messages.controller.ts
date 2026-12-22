@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
   HttpCode,
@@ -24,6 +25,11 @@ import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
 import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 import { ASSIGNMENT_READ } from '../dispatch/assignments.controller.js';
 import { MAX_FILE_BYTES } from '../files/file-type.js';
+import {
+  MediaDownloadQueryDto,
+  PrepareVideoDto,
+  VideoUploadDto,
+} from '../files/dto/video.dto.js';
 import type { UploadedFileData } from '../files/files.service.js';
 import type { OrganizationAccess } from '../organizations/organization-access.service.js';
 import {
@@ -131,7 +137,50 @@ export class TechnicianMessagesController {
   photo(
     @Param('id', UUID_PARAM) id: string,
     @Param('messageId', UUID_PARAM) messageId: string,
+    @Query() query: MediaDownloadQueryDto,
   ): Promise<RequestDownloadLinkDto> {
-    return this.messages.photoLink({ assignmentId: id }, messageId);
+    return this.messages.photoLink(
+      { assignmentId: id },
+      messageId,
+      query.variant,
+    );
+  }
+
+  @Post('videos')
+  @Idempotent()
+  @RequireOrganizationPermission(MESSAGE_SEND, 'assignment')
+  @ApiOperation({
+    summary:
+      'Préparer l’envoi d’une vidéo (45 s, 500 Mo au plus) : session de dépôt direct au stockage (ADR 0026)',
+  })
+  @ApiCreatedResponse({ type: VideoUploadDto })
+  prepareVideo(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Body() body: PrepareVideoDto,
+  ): Promise<VideoUploadDto> {
+    return this.messages.prepareVideoAsTechnician(id, auth.userId, body);
+  }
+
+  @Post('videos/:fileId/complete')
+  @Idempotent()
+  @RequireOrganizationPermission(MESSAGE_SEND, 'assignment')
+  @ApiOperation({
+    summary:
+      'Fin d’envoi d’une vidéo : le message est créé (texte facultatif), la vidéo est convertie en quelques minutes',
+  })
+  @ApiCreatedResponse({ type: MessageDto })
+  sendVideo(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Param('fileId', UUID_PARAM) fileId: string,
+    @Body() body: SendMessageDto,
+  ): Promise<MessageDto> {
+    return this.messages.sendVideoAsTechnician(
+      id,
+      auth.userId,
+      fileId,
+      body.body,
+    );
   }
 }

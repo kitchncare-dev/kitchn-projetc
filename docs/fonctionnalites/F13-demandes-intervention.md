@@ -45,6 +45,9 @@ Un membre d'une organisation cliente signale une panne ou demande une interventi
 ## Données concernées
 Tables `service_requests`, `service_request_attachments`, `service_request_status_history` (migration `f13_service_requests`), `travel_fee_settings` et colonnes de frais de `service_requests` (migration `f13b_travel_fees`) ; lecture de `establishments`, `equipment`, `files`. Voir `../architecture/modele-donnees.md`.
 
+- **Vidéos (2026-12-21, ADR 0026, proposée)** : 45 secondes au plus (au-delà, la conversion coupe), 500 Mo, **3 par demande** (`409 too_many_videos`) et dans les 10 pièces jointes ; brouillon seulement. Envoi en deux temps : `POST …/videos` ouvre une session de dépôt direct au stockage (Cloud Run limite une requête à 32 Mio), le navigateur y dépose la vidéo, puis `POST …/videos/{fileId}/complete` crée la pièce jointe (`status: PENDING`). Le job `my-api-video` la convertit (MP4 H.264, meilleure qualité possible, 1080p au plus, HDR ramené en SDR, sans métadonnées) et produit une image d'aperçu ; la pièce jointe passe à `READY` (`duration_ms`, `has_poster`) ou `FAILED` (source illisible, ou 3 essais). Sans bucket ni job configurés, `video_unavailable` (503) et l'écran cache le bouton (`GET /v1/me/media-capabilities`).
+- **Rétention (2026-12-21, ADR 0025)** : les pièces jointes sont effacées du stockage 7 jours après la clôture ou l'annulation de la demande (ou 7 jours après leur envoi s'il est plus tardif) ; la fiche reste, le téléchargement répond 410 `media_expired` et l'API renvoie `expired: true`. Tâche `media-retention` du worker, chaque nuit.
+
 ## Routes API
 | Méthode | Route | Accès | Statut |
 |---|---|---|---|
@@ -78,6 +81,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la création du brouillo
 - [x] Brouillon sur un équipement de l'établissement ; équipement d'un autre établissement, archivé ou d'une autre organisation refusé.
 - [x] Urgence `URGENT` / `NORMAL` / `SCHEDULED` ; date et heure futures exigées pour une demande planifiée (API et contrainte `CHECK`).
 - [x] Photos et documents sur un brouillon (type réel, taille, nombre), lien temporaire, retrait.
+- [x] Vidéos sur un brouillon (2026-12-21) : préparation, dépôt, fin d'envoi, conversion réelle par ffmpeg (portrait, sans son, plus de 45 s, HDR, liste de lecture déguisée refusée), reprise après une erreur passagère, 3 essais au plus, 3 vidéos au plus, cloisonnement.
 - [x] Envoi : demande figée avec copies de l'équipement et de l'établissement ; une modification ultérieure de la fiche ne change pas la copie.
 - [x] Annulation d'un brouillon ou d'une demande envoyée, historique des statuts, notifications.
 - [x] Membre limité à un établissement ; isolation des organisations vérifiée par l'API et en base avec le rôle de l'API.

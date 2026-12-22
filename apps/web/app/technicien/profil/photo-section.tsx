@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { removeTechnicianPhoto, setTechnicianPhoto } from "@/lib/technician/photo-actions";
+import { compressPhoto } from "@/lib/photo-compression";
 
 // Photo de profil du technicien : facultative ; les restaurateurs servis la voient sur leur demande (sinon vos
 // initiales). En ligne seulement.
@@ -18,9 +19,12 @@ export function PhotoSection({ firstName, lastName, hasPhoto }: { firstName: str
   const [version, setVersion] = useState(0);
 
   function upload(file: File) {
-    const data = new FormData();
-    data.set("file", file);
-    run(() => setTechnicianPhoto(data), hasPhoto ? "Photo remplacée" : "Photo ajoutée", () => setVersion((current) => current + 1));
+    // Compression dans l'action : l'indicateur d'envoi la couvre
+    run(async () => {
+      const data = new FormData();
+      data.set("file", await compressPhoto(file));
+      return setTechnicianPhoto(data);
+    }, hasPhoto ? "Photo remplacée" : "Photo ajoutée", () => setVersion((current) => current + 1));
   }
 
   return (

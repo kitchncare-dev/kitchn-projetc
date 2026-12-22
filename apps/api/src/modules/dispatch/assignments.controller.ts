@@ -15,6 +15,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { MediaDownloadQueryDto } from '../files/dto/video.dto.js';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
 import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import {
@@ -109,8 +110,9 @@ export class AssignmentsController {
   download(
     @Param('id', UUID_PARAM) id: string,
     @Param('attachmentId', UUID_PARAM) attachmentId: string,
+    @Query() query: MediaDownloadQueryDto,
   ): Promise<RequestDownloadLinkDto> {
-    return this.assignments.attachmentLink(id, attachmentId);
+    return this.assignments.attachmentLink(id, attachmentId, query.variant);
   }
 
   @Get('assignments/:id/access-photo')
