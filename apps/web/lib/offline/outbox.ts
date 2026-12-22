@@ -62,6 +62,8 @@ export function registerOutboxHandler(kind: string, handler: OutboxHandler) {
 
 // Miroir en mémoire de la file, pour l'affichage (useSyncExternalStore).
 let snapshot: OutboxItem[] = [];
+// Rendu serveur et hydratation : toujours le même tableau vide (un nouveau à chaque appel ferait boucler React)
+const SERVER_SNAPSHOT: OutboxItem[] = [];
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -76,7 +78,7 @@ export const outboxStore = {
     return () => listeners.delete(listener);
   },
   getSnapshot: () => snapshot,
-  getServerSnapshot: (): OutboxItem[] => [],
+  getServerSnapshot: (): OutboxItem[] => SERVER_SNAPSHOT,
 };
 
 async function save(item: OutboxItem) {
