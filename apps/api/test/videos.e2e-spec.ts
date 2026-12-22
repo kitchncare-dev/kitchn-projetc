@@ -102,6 +102,25 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
       )
     ).rows[0];
 
+  /**
+   * Plafond levé pour les tests qui ne portent pas sur lui : les fichiers e2e tournent en parallèle sur la même
+   * file, et des vidéos d'autres fichiers peuvent y occuper des places (sans ffmpeg, une erreur passagère garde
+   * la sienne 2 minutes).
+   */
+  const UNCAPPED = 1000;
+
+  /**
+   * Retire de la file les vidéos qu'un test n'a pas fait convertir : les fichiers e2e tournent en parallèle sur la
+   * même file, chacun avec sa propre réserve de sources en mémoire ; une vidéo laissée en attente serait prise par
+   * un autre fichier (« source absente ») et occuperait une des 3 places de conversion.
+   */
+  const leaveQueue = (fileIds: string[]) =>
+    owner.query(
+      `UPDATE app.files SET media_status = 'FAILED'
+        WHERE id = ANY($1::uuid[]) AND media_status IN ('PENDING', 'PROCESSING')`,
+      [fileIds],
+    );
+
   /** Fin du délai avant reprise d'une vidéo (bail de 2 minutes après une erreur passagère). */
   const expireLease = (fileId: string) =>
     owner.query(
@@ -246,7 +265,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
       .send({});
     expect(again.status).toBe(409);
 
-    await conversion.runAll();
+    await conversion.runAll({}, UNCAPPED);
     const row = await fileRow(uploadId);
     if (!HAS_FFMPEG) {
       // Sans ffmpeg : erreur passagère du job, la vidéo attend une reprise
@@ -303,7 +322,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
         Buffer.from('#EXTM3U\n#EXTINF:1,\nfile:///etc/passwd\n'),
       );
       expect(complete.status).toBe(201);
-      await conversion.runAll();
+      await conversion.runAll({}, UNCAPPED);
       expect((await fileRow(uploadId))?.media_status).toBe('FAILED');
       const res = await http()
         .get(
@@ -336,34 +355,36 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
           [uploadId],
         )
       ).rows[0]?.attempts;
-    await conversion.runAll(tools);
+    await conversion.runAll(tools, UNCAPPED);
     expect(await attempts()).toBe(1);
     expect((await fileRow(uploadId))?.media_status).toBe('PROCESSING');
     // Pas de nouvelle tentative avant la fin du délai, même si le job repasse
-    await conversion.runAll(tools);
+    await conversion.runAll(tools, UNCAPPED);
     expect(await attempts()).toBe(1);
     for (let attempt = 2; attempt <= 3; attempt += 1) {
       await expireLease(uploadId);
-      await conversion.runAll(tools);
+      await conversion.runAll(tools, UNCAPPED);
       expect(await attempts()).toBe(attempt);
     }
     expect((await fileRow(uploadId))?.media_status).toBe('FAILED');
     // Plus jamais reprise
     await expireLease(uploadId);
-    await conversion.runAll(tools);
+    await conversion.runAll(tools, UNCAPPED);
     expect(await attempts()).toBe(3);
   });
 
   it('3 vidéos au plus par demande, brouillon seulement', async () => {
     const id = await draft();
+    const sent: string[] = [];
     for (let index = 0; index < 3; index += 1) {
-      const { complete } = await sendVideo(
+      const { complete, uploadId } = await sendVideo(
         http,
         sources,
         `/v1/service-requests/${id}`,
         account.auth,
         FAKE_VIDEO,
       );
+      sent.push(uploadId);
       expect(complete.status).toBe(201);
     }
     const fourth = await http()
@@ -376,6 +397,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
       })
       .expect(409);
     expect(code(fourth)).toBe('too_many_videos');
+    await leaveQueue(sent);
   });
 
   it('cloisonnement : une autre organisation ne prépare ni ne termine l’envoi', async () => {
@@ -416,6 +438,80 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Vidéos (e2e)', () => {
       ).rejects.toThrow(/permission denied/);
     } finally {
       await runtime.end();
+    }
+  });
+
+  it('3 conversions en cours au plus : au-delà, la vidéo attend dans la file', async () => {
+    const id = await draft();
+    const waiting = await sendVideo(
+      http,
+      sources,
+      `/v1/service-requests/${id}`,
+      account.auth,
+      FAKE_VIDEO,
+    );
+    const running = await sendVideo(
+      http,
+      sources,
+      `/v1/service-requests/${id}`,
+      account.auth,
+      FAKE_VIDEO,
+    );
+    // Les fichiers e2e tournent en parallèle sur la même base : le verrou des prises est pris avant la transaction
+    // (les autres exécutions attendent), puis tout se passe dans une transaction annulée, sur une image fixe.
+    await owner.query("SELECT pg_advisory_lock(hashtext('app.video_claim'))");
+    await owner.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    try {
+      await owner.query(
+        `UPDATE app.files SET media_status = 'PENDING' WHERE id = $1`,
+        [waiting.uploadId],
+      );
+      await owner.query(
+        `UPDATE app.video_conversions SET attempts = 0, lease_until = NULL WHERE file_id = $1`,
+        [waiting.uploadId],
+      );
+      // Une conversion en cours (exécution simulée)
+      await owner.query(
+        `UPDATE app.files SET media_status = 'PROCESSING' WHERE id = $1`,
+        [running.uploadId],
+      );
+      await owner.query(
+        `UPDATE app.video_conversions SET lease_until = now() + interval '10 minutes' WHERE file_id = $1`,
+        [running.uploadId],
+      );
+      const busy =
+        (
+          await owner.query<{ n: number }>(
+            `SELECT count(*)::integer AS n FROM app.files f
+               JOIN app.video_conversions c ON c.file_id = f.id
+              WHERE f.media_status = 'PROCESSING' AND f.purged_at IS NULL AND c.lease_until >= now()`,
+          )
+        ).rows[0]?.n ?? 0;
+      expect(busy).toBeGreaterThanOrEqual(1);
+      const claim = async (maxActive: number) =>
+        (
+          await owner.query(
+            'SELECT file_id FROM app.video_claim($1::integer, $2::integer)',
+            [1200, maxActive],
+          )
+        ).rowCount;
+
+      // Plafond atteint : rien n'est pris, la vidéo attend
+      expect(await claim(busy)).toBe(0);
+      const attempts = await owner.query<{ attempts: number }>(
+        'SELECT attempts FROM app.video_conversions WHERE file_id = $1',
+        [waiting.uploadId],
+      );
+      expect(attempts.rows[0]?.attempts).toBe(0);
+      // Une place libre : une seule vidéo prise, puis le plafond est de nouveau atteint
+      expect(await claim(busy + 1)).toBe(1);
+      expect(await claim(busy + 1)).toBe(0);
+    } finally {
+      await owner.query('ROLLBACK');
+      await owner.query(
+        "SELECT pg_advisory_unlock(hashtext('app.video_claim'))",
+      );
+      await leaveQueue([waiting.uploadId, running.uploadId]);
     }
   });
 });

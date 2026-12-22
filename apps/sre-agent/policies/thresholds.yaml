@@ -19,7 +19,9 @@ scale_cloud_run:
   max_max_instances: 10
 
 cloud_sql_scale:
-  # Paliers permis, du plus petit au plus grand : on ne fait que monter, d'un ou deux crans
+  # Paliers permis, du plus petit au plus grand : on ne fait que monter, d'un ou deux crans. Noms vérifiés le
+  # 2026-12-22 (Cloud SQL PostgreSQL, édition Enterprise) : dev et prod en db-f1-micro aujourd'hui ; la prod passe
+  # en db-custom-1-3840 avec la haute disponibilité au lancement (décision du 2026-12-17 : PITR seul maintenant).
   tiers: [db-f1-micro, db-g1-small, db-custom-1-3840, db-custom-2-7680]
   max_steps_up: 2
 
