@@ -6,10 +6,11 @@ import { OfflineBanner } from "@/components/offline/offline-banner";
 import { ServiceWorker } from "@/components/offline/service-worker";
 import { TopBar } from "@/components/space/top-bar";
 import { EmailVerificationBanner } from "@/components/site/email-verification-banner";
+import { currentEstablishment } from "@/lib/customer/current-establishment";
 import type { UnreadCount } from "@/lib/customer/notifications";
 import { fetchUnreadCount } from "@/lib/customer/notifications-server";
 import { OfflineProvider } from "@/lib/offline/provider";
-import { getSessionContext } from "@/lib/session/context";
+import { getSessionContext, type MyOrganization, type SessionContext } from "@/lib/session/context";
 import { CHOOSE_SPACE, WELCOME, spaceAccess } from "@/lib/session/spaces";
 
 // Espace restaurateur (docs/web/espaces.md, docs/web/pages-restaurateur.md). La session est renouvelée avant,
@@ -26,6 +27,16 @@ async function unreadCount(accessToken: string): Promise<UnreadCount | null> {
   }
 }
 
+/** Établissements du menu du profil ; aucun si l'API ne répond pas (la page reste utilisable). */
+async function establishmentChoice(session: SessionContext, organization: MyOrganization) {
+  try {
+    const { establishments, current } = await currentEstablishment(session, organization);
+    return { items: establishments.map(({ id, name }) => ({ id, name })), currentId: current?.id ?? null };
+  } catch {
+    return { items: [], currentId: null };
+  }
+}
+
 async function CustomerSpace({ children }: { children: ReactNode }) {
   const session = await getSessionContext();
   if (!session) redirect(`/connexion?suite=${encodeURIComponent(HOME)}`);
@@ -39,6 +50,10 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
     notFound();
   }
   const { organization } = access;
+  const [unread, choice] = await Promise.all([
+    unreadCount(session.accessToken),
+    establishmentChoice(session, organization),
+  ]);
 
   return (
     <OfflineProvider ownerId={session.me.id}>
@@ -49,10 +64,12 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         email={session.me.email}
         organization={organization.trade_name ?? organization.legal_name}
         ownerId={session.me.id}
-        unreadCount={await unreadCount(session.accessToken)}
+        unreadCount={unread}
         nav={<SpaceNav placement="top" />}
         canSwitchSpace={session.organizations.length > 1}
         organizationLinks
+        establishments={choice.items}
+        currentEstablishmentId={choice.currentId}
         adminLink={session.platform.roles.length > 0}
       />
       <OfflineBanner />

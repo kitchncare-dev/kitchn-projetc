@@ -10,6 +10,7 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   return bffRead("equipment.read", (session, organization) =>
     fetchEquipmentPage(session.accessToken, organization.id, {
+      establishmentId: params.get("etablissement") ?? undefined,
       libraryId: params.get("bibliotheque") ?? undefined,
       archived: params.get("archives") === "1",
       q: parseSearch(params.get("q")),

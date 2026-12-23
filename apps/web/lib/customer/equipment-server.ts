@@ -24,6 +24,8 @@ export async function fetchEquipmentPage(
     limit: String(EQUIPMENT_PAGE_SIZE),
     offset: String((filters.page - 1) * EQUIPMENT_PAGE_SIZE),
   });
+  const establishmentId = safeId(filters.establishmentId);
+  if (establishmentId) query.set("establishment_id", establishmentId);
   const libraryId = safeId(filters.libraryId);
   if (libraryId) query.set("library_id", libraryId);
   if (filters.archived) query.set("include_archived", "true");

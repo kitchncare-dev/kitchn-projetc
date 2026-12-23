@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, LoaderCircle } from "lucide-react";
+import { FileText, LoaderCircle, X } from "lucide-react";
 
 import { DocumentRow } from "@/components/technician/document-row";
 import { Button } from "@/components/ui/button";
@@ -32,17 +32,19 @@ export function UploadRow({
   );
 }
 
-export function RemoveDocument({ id }: { id: string }) {
+/** Croix d'un justificatif déposé : il est retiré, un autre fichier peut être choisi à la place. */
+export function RemoveDocument({ id, name }: { id: string; name: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   return (
-    <div className="flex flex-col gap-2">
+    <>
       <Button
         type="button"
         variant="ghost"
-        size="lg"
-        className="min-h-11 self-start text-base"
+        size="icon-lg"
+        className="size-11 shrink-0"
+        aria-label={`Retirer ${name}`}
         isDisabled={pending}
         onPress={() =>
           startTransition(async () => {
@@ -51,15 +53,16 @@ export function RemoveDocument({ id }: { id: string }) {
             else setError(result.message);
           })
         }
-       isPending={pending}>
-        {pending ? "Retrait…" : "Retirer"}
+        isPending={pending}
+      >
+        <X aria-hidden="true" />
       </Button>
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="w-full text-sm text-destructive">
           {error}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }
 

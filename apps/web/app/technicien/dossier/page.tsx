@@ -181,9 +181,9 @@ async function Dossier() {
                 return (
                   <li
                     key={document.id}
-                    className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-wrap items-center justify-between gap-3"
                   >
-                    <p className="flex min-w-0 items-start gap-3">
+                    <p className="flex min-w-0 flex-1 items-start gap-3">
                       <Icon
                         aria-hidden="true"
                         className={
@@ -211,7 +211,7 @@ async function Dossier() {
                       </span>
                     </p>
                     {document.allowed_actions.includes("archive") ? (
-                      <RemoveDocument id={document.id} />
+                      <RemoveDocument id={document.id} name={document.original_name} />
                     ) : null}
                   </li>
                 );

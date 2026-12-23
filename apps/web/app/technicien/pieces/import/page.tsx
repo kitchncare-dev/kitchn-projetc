@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import { TeamUnavailable } from "@/components/technician/team-unavailable";
-import { fetchOwnSpareParts, fetchSparePartIntegration } from "@/lib/spare-parts/server";
+import { fetchPickup } from "@/lib/spare-parts/pickup-server";
+import { fetchSparePartIntegration } from "@/lib/spare-parts/server";
 import { sellsSpareParts } from "@/lib/spare-parts/types";
 import { getTechnicianContext } from "@/lib/technician/context";
 
@@ -34,25 +35,17 @@ async function Import() {
     syncEndpoint(),
   ]);
   if (!integration) return <TeamUnavailable what="L'import de vos pièces" />;
-  // Sans réglages enregistrés, on propose le lieu et le contact de la dernière pièce saisie
-  const last = integration.settings
-    ? undefined
-    : (await fetchOwnSpareParts(session.accessToken, organization.id, { limit: 1 }))?.items[0];
+  // Sans réglages enregistrés, on propose le lieu et le contact habituels (dernière pièce, sinon l'adresse du service)
+  const defaults = integration.settings ?? {
+    ...(await fetchPickup(session, organization)).defaults,
+    default_condition: "USED" as const,
+  };
   return (
     <ImportView
       organizationId={organization.id}
       integration={integration}
       endpoint={endpoint}
-      defaults={
-        integration.settings ?? {
-          address_line1: last?.address_line1 ?? "",
-          postal_code: last?.postal_code ?? "",
-          city: last?.city ?? "",
-          contact_name: last?.contact_name ?? `${session.me.first_name} ${session.me.last_name}`,
-          contact_phone: last?.contact_phone ?? "",
-          default_condition: "USED",
-        }
-      }
+      defaults={defaults}
     />
   );
 }

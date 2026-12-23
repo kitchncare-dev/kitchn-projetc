@@ -65,20 +65,19 @@ function matches(item: EquipmentSummary, q: string) {
 export function EquipmentList({
   organizationId,
   ownerId,
+  establishmentId,
   libraryId,
   archived,
   initial,
   canManage,
-  showPlace,
 }: {
   organizationId: string;
   ownerId: string;
+  establishmentId: string | undefined;
   libraryId: string | undefined;
   archived: boolean;
   initial: EquipmentPage;
   canManage: boolean;
-  /** Plusieurs établissements : chaque ligne dit où se trouve l'équipement. */
-  showPlace: boolean;
 }) {
   const offline = useIsOffline();
   const client = useQueryClient();
@@ -96,8 +95,8 @@ export function EquipmentList({
     return () => clearTimeout(timer);
   }, [search]);
 
-  const filters: EquipmentFilters = { libraryId, archived, q, page };
-  const base: EquipmentFilters = { libraryId, archived, q: "", page: 1 };
+  const filters: EquipmentFilters = { establishmentId, libraryId, archived, q, page };
+  const base: EquipmentFilters = { establishmentId, libraryId, archived, q: "", page: 1 };
   const isBase = q === "" && page === 1;
   const query = useQuery({
     queryKey: equipmentKey(organizationId, filters),
@@ -264,7 +263,6 @@ export function EquipmentList({
                 key={item.id}
                 item={item}
                 archived={archivedNow}
-                showPlace={showPlace}
                 onRestore={
                   canManage && archivedNow && (item.allowed_actions.includes("restore") || item.archived_at === null)
                     ? () => void toggleArchive(item, false)
@@ -299,17 +297,15 @@ export function EquipmentList({
 function EquipmentRow({
   item,
   archived,
-  showPlace,
   onRestore,
 }: {
   item: EquipmentSummary;
   archived: boolean;
-  showPlace: boolean;
   onRestore?: () => void;
 }) {
   const detail = equipmentDetail(item);
-  // Une seule ligne d'informations : type, modèle, lieu (l'établissement seulement s'il y en a plusieurs).
-  const meta = [THERMAL_LABEL[item.thermal_class], detail, showPlace ? `${item.establishment.name} · ${item.library.name}` : item.library.name]
+  // Une seule ligne d'informations : type, modèle, bibliothèque (la liste est celle d'un seul établissement).
+  const meta = [THERMAL_LABEL[item.thermal_class], detail, item.library.name]
     .filter(Boolean)
     .join(" · ");
   const Icon = item.thermal_class === "COLD" ? Snowflake : Flame;

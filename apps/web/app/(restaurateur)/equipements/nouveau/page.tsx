@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { SwitchToEstablishment } from "@/components/space/establishment-switch";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { apiFetch } from "@/lib/api/server";
+import { currentEstablishment } from "@/lib/customer/current-establishment";
 import { fetchLibraries } from "@/lib/customer/equipment-server";
 import type { ThermalClass } from "@/lib/customer/equipment";
 import { getSessionContext } from "@/lib/session/context";
@@ -12,11 +14,10 @@ import { customerOrganization } from "@/lib/session/organizations";
 import { NewEquipmentForm } from "./new-equipment-form";
 
 // R11 : ajouter un équipement (docs/web/pages-restaurateur.md, F08). Le plus de choix possible est prérempli :
-// établissement et bibliothèque uniques (ou celle de `?bibliotheque=`), quantité 1. L'API reste juge de tout.
+// établissement courant (menu du profil), bibliothèque unique (ou celle de `?bibliotheque=`), quantité 1. L'API reste juge de tout.
 
 export const metadata: Metadata = { title: "Ajouter un équipement" };
 
-type Establishment = { id: string; name: string; archived_at: string | null };
 type CatalogType = { id: string; name: string; thermal_class: ThermalClass };
 
 const first = (value: string | string[] | undefined) =>
@@ -42,19 +43,16 @@ async function Form({
   }
 
   const auth = { accessToken: session.accessToken };
-  const [establishmentsResponse, libraries, typesResponse] = await Promise.all([
-    apiFetch(`/v1/organizations/${encodeURIComponent(organization.id)}/establishments?limit=100`, auth),
+  const [{ establishments, current }, libraries, typesResponse] = await Promise.all([
+    currentEstablishment(session, organization),
     fetchLibraries(session.accessToken, organization.id),
     apiFetch("/v1/catalog/equipment-types?limit=100", auth),
   ]);
-  if (!establishmentsResponse.ok || !libraries) throw new Error("Formulaire indisponible");
-  const establishments = ((await establishmentsResponse.json()) as { items: Establishment[] }).items.filter(
-    (item) => !item.archived_at,
-  );
+  if (!libraries) throw new Error("Formulaire indisponible");
   // Le catalogue ne sert qu'aux suggestions : la page reste utilisable sans lui (« Autre »).
   const catalog = typesResponse.ok ? ((await typesResponse.json()) as { items: CatalogType[] }).items : [];
 
-  if (establishments.length === 0) {
+  if (!current) {
     return (
       <div className="border-y border-border py-8">
         <h2 className="text-xl font-semibold">Aucun établissement</h2>
@@ -74,22 +72,24 @@ async function Form({
 
   const params = await searchParams;
   const asked = libraries.find((library) => library.id === first(params.bibliotheque));
-  const initialEstablishmentId =
-    asked?.establishment_id ??
-    establishments.find((item) => libraries.some((library) => library.establishment_id === item.id))?.id ??
-    establishments[0].id;
+  if (asked && asked.establishment_id !== current.id)
+    return (
+      <SwitchToEstablishment
+        establishment={{ id: asked.establishment_id, name: asked.establishment_name }}
+        href={`/equipements/nouveau?bibliotheque=${encodeURIComponent(asked.id)}`}
+      />
+    );
 
   return (
     <NewEquipmentForm
+      key={current.id}
       ownerId={session.me.id}
-      establishments={establishments.map(({ id, name }) => ({ id, name }))}
-      libraries={libraries.map(({ id, name, establishment_id }) => ({
-        id,
-        name,
-        establishmentId: establishment_id,
-      }))}
+      establishment={{ id: current.id, name: current.name }}
+      severalEstablishments={establishments.length > 1}
+      libraries={libraries
+        .filter((library) => library.establishment_id === current.id)
+        .map(({ id, name }) => ({ id, name }))}
       catalog={catalog.map(({ id, name, thermal_class }) => ({ id, name, thermalClass: thermal_class }))}
-      initialEstablishmentId={initialEstablishmentId}
       initialLibraryId={asked?.id ?? null}
       canCreateLibrary={permissions.has("library.manage")}
     />

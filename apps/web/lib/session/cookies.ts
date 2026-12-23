@@ -13,6 +13,9 @@ export const REFRESH_COOKIE = "kitchn_refresh";
 /** Organisation active (docs/web/espaces.md) : un identifiant, revérifié à chaque requête contre `GET /v1/me/organizations`. */
 export const ACTIVE_ORG_COOKIE = "kitchn_org";
 
+/** Établissement sur lequel travaille le restaurateur : une préférence, revérifiée contre la liste de l'API. */
+export const ACTIVE_ESTABLISHMENT_COOKIE = "kitchn_establishment";
+
 /** Durée de vie absolue d'une session côté API (ADR 0004). */
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
@@ -60,6 +63,14 @@ export async function storeActiveOrganization(organizationId: string) {
   });
 }
 
+/** Cookie de l'établissement courant ; posé seulement par une action serveur (menu du profil). */
+export async function storeActiveEstablishment(establishmentId: string) {
+  (await cookies()).set(ACTIVE_ESTABLISHMENT_COOKIE, establishmentId, {
+    ...COOKIE_BASE,
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  });
+}
+
 /** Ferme la session côté navigateur (déconnexion, session refusée par l'API). Action serveur uniquement. */
 export async function clearSessionCookies() {
   const store = await cookies();
@@ -67,6 +78,7 @@ export async function clearSessionCookies() {
   store.delete(REFRESH_COOKIE);
   // La personne suivante sur cet appareil ne doit pas hériter de l'espace choisi.
   store.delete(ACTIVE_ORG_COOKIE);
+  store.delete(ACTIVE_ESTABLISHMENT_COOKIE);
 }
 
 /**

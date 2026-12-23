@@ -28,7 +28,12 @@ export type SparePart = {
   updated_at: string;
 };
 
-export type SparePartsPage = { items: SparePart[]; total: number };
+export type SparePartsPage = {
+  items: SparePart[];
+  total: number;
+  /** Point de départ des distances ; null : inconnu, pas de tri par distance. */
+  distance_from: "ESTABLISHMENT" | "SERVICE_AREA" | "DEPOT" | null;
+};
 
 export type SparePartContact = {
   seller_name: string;
@@ -81,6 +86,27 @@ export type SparePartImportReport = {
   rejected: number;
   errors: { line: number; external_ref: string | null; message: string }[];
   changes: { line: number; external_ref: string; name: string; action: "create" | "update" | "ignore"; quantity: number }[];
+};
+
+/** Lieu de retrait proposé à la saisie d'une pièce, avec le contact à appeler s'il est connu. */
+export type PickupPlace = {
+  id: string;
+  label: string;
+  address_line1: string;
+  postal_code: string;
+  city: string;
+  contact_name: string;
+  contact_phone: string;
+};
+export type PickupValues = Omit<PickupPlace, "id" | "label">;
+
+/** Même adresse, à la casse et aux espaces près. */
+export const samePlace = (
+  a: Pick<PickupPlace, "address_line1" | "postal_code" | "city">,
+  b: Pick<PickupPlace, "address_line1" | "postal_code" | "city">,
+) => {
+  const key = (p: typeof a) => `${p.address_line1} ${p.postal_code} ${p.city}`.toLowerCase().replace(/[\s,]+/g, " ").trim();
+  return key(a) === key(b);
 };
 
 /** Saisie d'une pièce (formulaire) : le prix est en euros, converti en centimes par l'action. */

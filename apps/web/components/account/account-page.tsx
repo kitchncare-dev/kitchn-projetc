@@ -59,9 +59,9 @@ async function AccountView({ secondFactorHref }: { secondFactorHref?: string }) 
 
       <Section id="display-title" title="Affichage">
         <p className="max-w-prose text-muted-foreground">
-          Thème de tout le site sur cet appareil. « Automatique » suit le réglage de votre téléphone ou de votre ordinateur.
+          Thème de tout le site sur cet appareil. « Auto » suit le réglage de votre téléphone ou de votre ordinateur.
         </p>
-        <ColorSchemeSwitch className="sm:max-w-md" />
+        <ColorSchemeSwitch className="max-w-xs" />
       </Section>
 
       <Section id="password-title" title="Mot de passe">

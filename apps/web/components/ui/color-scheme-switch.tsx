@@ -1,15 +1,15 @@
 "use client";
 
-import { Monitor, Moon, Sun } from "lucide-react";
+import { MoonStar, Sun } from "lucide-react";
 
 import { COLOR_SCHEMES, saveColorScheme, type ColorScheme } from "@/lib/theme/color-scheme";
 import { useColorSchemeChoice } from "@/lib/theme/use-color-scheme";
 import { cn } from "@/lib/utils";
 
-// Sélecteur à onglets du thème (kitchn-design : pilules côte à côte dans un fond `bg-muted`) : clair, sombre,
-// automatique (réglage de l'appareil). Appliqué tout de suite, gardé sur l'appareil.
+// Sélecteur à onglets du thème (kitchn-design : pilules côte à côte dans un fond `bg-muted`) : soleil, lune étoilée,
+// « Auto » (réglage de l'appareil, par défaut) ; les libellés complets sont lus par les lecteurs d'écran. Appliqué tout de suite, gardé sur l'appareil.
 
-const ICONS: Record<ColorScheme, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
+const ICONS: Record<ColorScheme, typeof Sun | null> = { light: Sun, dark: MoonStar, system: null };
 
 export function ColorSchemeSwitch({ className }: { className?: string }) {
   const choice = useColorSchemeChoice();
@@ -23,14 +23,15 @@ export function ColorSchemeSwitch({ className }: { className?: string }) {
             key={value}
             type="button"
             aria-pressed={checked}
+            aria-label={label}
+            title={label}
             onClick={() => saveColorScheme(value)}
             className={cn(
               "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               checked ? "bg-background text-foreground " : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <Icon aria-hidden="true" className="size-4" />
-            {label}
+            {Icon ? <Icon aria-hidden="true" className="size-5" /> : <span aria-hidden="true">Auto</span>}
           </button>
         );
       })}

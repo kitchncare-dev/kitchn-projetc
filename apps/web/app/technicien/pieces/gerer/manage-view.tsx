@@ -6,7 +6,8 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { ActionNotes } from "@/components/customer/action-notes";
-import { AddressField } from "@/components/ui/address-field";
+import { LiveSearch } from "@/components/spare-parts/live-search";
+import { PickupFields } from "@/components/spare-parts/pickup-fields";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { ChoiceCard } from "@/components/ui/choice-card";
@@ -26,6 +27,8 @@ import {
   CONDITION_LABEL,
   centsToInput,
   type OwnSparePart,
+  type PickupPlace,
+  type PickupValues,
   type SparePartCondition,
   type SparePartInput,
 } from "@/lib/spare-parts/types";
@@ -35,9 +38,7 @@ import {
 
 const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 
-type Defaults = Pick<SparePartInput, "contact_name" | "contact_phone" | "address_line1" | "postal_code" | "city">;
-
-const blank = (defaults: Defaults): SparePartInput => ({
+const blank = (defaults: PickupValues): SparePartInput => ({
   name: "",
   reference: "",
   brand: "",
@@ -66,6 +67,7 @@ const fromPart = (part: OwnSparePart): SparePartInput => ({
 function PartForm({
   organizationId,
   partId,
+  places,
   initial,
   submitLabel,
   primary,
@@ -74,10 +76,11 @@ function PartForm({
 }: {
   organizationId: string;
   partId: string | null;
+  places: PickupPlace[];
   initial: SparePartInput;
   submitLabel: string;
   primary: boolean;
-  onDone: () => void;
+  onDone: (values: SparePartInput) => void;
   onCancel?: () => void;
 }) {
   const offline = useIsOffline();
@@ -108,7 +111,7 @@ function PartForm({
       }
       key.current = crypto.randomUUID();
       toast({ title: partId ? "Pièce modifiée" : "Pièce proposée" });
-      onDone();
+      onDone(values);
     });
   }
 
@@ -180,55 +183,18 @@ function PartForm({
         errorMessage={fields.description}
         description="État, compatibilité, conditions de retrait."
       />
-      <AddressField
-        label="Lieu de retrait"
-        value={values.address_line1}
-        onChange={set("address_line1")}
-        onPick={(suggestion) => {
-          setValues((current) => ({
+      <PickupFields
+        places={places}
+        values={values}
+        errors={fields}
+        onChange={(next) => {
+          setValues((current) => ({ ...current, ...next }));
+          setFields((current) => ({
             ...current,
-            address_line1: suggestion.address_line1,
-            postal_code: suggestion.postal_code,
-            city: suggestion.city,
+            ...Object.fromEntries(Object.keys(next).map((field) => [field, undefined])),
           }));
-          setFields({});
         }}
-        errorMessage={fields.address_line1}
-        description="Seule la ville est montrée dans la recherche ; l'adresse l'est avec les coordonnées."
-        isRequired
       />
-      <div className="grid grid-cols-[8rem_1fr] gap-4">
-        <TextField
-          label="Code postal"
-          isRequired
-          inputMode="numeric"
-          maxLength={5}
-          value={values.postal_code}
-          onChange={set("postal_code")}
-          errorMessage={fields.postal_code}
-        />
-        <TextField label="Ville" isRequired maxLength={100} value={values.city} onChange={set("city")} errorMessage={fields.city} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Personne à appeler"
-          isRequired
-          maxLength={100}
-          value={values.contact_name}
-          onChange={set("contact_name")}
-          errorMessage={fields.contact_name}
-        />
-        <TextField
-          label="Téléphone"
-          isRequired
-          type="tel"
-          inputMode="tel"
-          maxLength={30}
-          value={values.contact_phone}
-          onChange={set("contact_phone")}
-          errorMessage={fields.contact_phone}
-        />
-      </div>
       <div className="flex flex-wrap gap-3">
         <Button
           type="submit"
@@ -250,7 +216,15 @@ function PartForm({
   );
 }
 
-function PartRow({ organizationId, part }: { organizationId: string; part: OwnSparePart }) {
+function PartRow({
+  organizationId,
+  places,
+  part,
+}: {
+  organizationId: string;
+  places: PickupPlace[];
+  part: OwnSparePart;
+}) {
   const router = useRouter();
   const offline = useIsOffline();
   const [pending, startTransition] = useTransition();
@@ -279,6 +253,7 @@ function PartRow({ organizationId, part }: { organizationId: string; part: OwnSp
         <PartForm
           organizationId={organizationId}
           partId={part.id}
+          places={places}
           initial={fromPart(part)}
           submitLabel="Enregistrer"
           primary={false}
@@ -419,6 +394,7 @@ export function ManageView({
   total,
   query,
   visible,
+  places,
   defaults,
 }: {
   organizationId: string;
@@ -426,12 +402,67 @@ export function ManageView({
   total: number;
   query: { q: string; page: number };
   visible: boolean;
-  defaults: Defaults;
+  /** Lieux de retrait connus : un choix à partir de deux. */
+  places: PickupPlace[];
+  defaults: PickupValues;
 }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const router = useRouter();
-  // Remis à zéro après chaque pièce proposée (nouvelle saisie, coordonnées gardées)
+  // Remis à zéro après chaque pièce proposée : nouvelle saisie, lieu et contact de la précédente
   const [formKey, setFormKey] = useState(0);
+  const [kept, setKept] = useState<PickupValues | null>(null);
+
+  const list = (
+    <>
+      {parts.length === 0 ? (
+        query.q ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-muted-foreground">Aucune de vos pièces ne correspond à « {query.q} ».</p>
+            <Link href={BASE} className={buttonVariants({ variant: "ghost", className: "self-start" })}>
+              Voir toutes mes pièces
+            </Link>
+          </div>
+        ) : (
+          <p className="text-muted-foreground">
+            Aucune pièce pour l&apos;instant. Proposez ci-dessous une pièce de votre stock, ou importez votre fichier :
+            les techniciens qui la cherchent vous appelleront.
+          </p>
+        )
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {total} pièce{total > 1 ? "s" : ""}
+          </p>
+          <ul className="divide-y divide-border border-y border-border">
+            {parts.map((part) => (
+              <PartRow key={part.id} organizationId={organizationId} places={places} part={part} />
+            ))}
+          </ul>
+        </>
+      )}
+      {pages > 1 ? (
+        <nav aria-label="Pages" className="flex items-center justify-between gap-2">
+          {query.page > 1 ? (
+            <Link href={pageHref(query.q, query.page - 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
+              Précédente
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-sm text-muted-foreground tabular-nums">
+            Page {query.page} sur {pages}
+          </span>
+          {query.page < pages ? (
+            <Link href={pageHref(query.q, query.page + 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
+              Suivante
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      ) : null}
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -444,68 +475,12 @@ export function ManageView({
 
       <Panel id="parts-title" title="Pièces proposées">
         {total > PAGE_SIZE || query.q ? (
-          <form action={BASE} role="search" className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <TextField
-              label="Chercher dans mes pièces"
-              type="search"
-              name="q"
-              defaultValue={query.q}
-              maxLength={100}
-              placeholder="Nom, marque, référence"
-              className="sm:flex-1"
-            />
-            <Button type="submit" variant="outline" size="touch">
-              Rechercher
-            </Button>
-          </form>
-        ) : null}
-        {parts.length === 0 ? (
-          query.q ? (
-            <div className="flex flex-col gap-3">
-              <p className="text-muted-foreground">Aucune de vos pièces ne correspond à « {query.q} ».</p>
-              <Link href={BASE} className={buttonVariants({ variant: "ghost", className: "self-start" })}>
-                Voir toutes mes pièces
-              </Link>
-            </div>
-          ) : (
-            <p className="text-muted-foreground">
-              Aucune pièce pour l&apos;instant. Proposez ci-dessous une pièce de votre stock, ou importez votre fichier :
-              les techniciens qui la cherchent vous appelleront.
-            </p>
-          )
+          <LiveSearch q={query.q} label="Chercher dans mes pièces">
+            {list}
+          </LiveSearch>
         ) : (
-          <>
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {total} pièce{total > 1 ? "s" : ""}
-            </p>
-            <ul className="divide-y divide-border border-y border-border">
-              {parts.map((part) => (
-                <PartRow key={part.id} organizationId={organizationId} part={part} />
-              ))}
-            </ul>
-          </>
+          list
         )}
-        {pages > 1 ? (
-          <nav aria-label="Pages" className="flex items-center justify-between gap-2">
-            {query.page > 1 ? (
-              <Link href={pageHref(query.q, query.page - 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
-                Précédente
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span className="text-sm text-muted-foreground tabular-nums">
-              Page {query.page} sur {pages}
-            </span>
-            {query.page < pages ? (
-              <Link href={pageHref(query.q, query.page + 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
-                Suivante
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        ) : null}
       </Panel>
 
       <Panel id="new-part-title" title="Proposer une pièce">
@@ -513,10 +488,12 @@ export function ManageView({
           key={formKey}
           organizationId={organizationId}
           partId={null}
-          initial={blank(defaults)}
+          places={places}
+          initial={blank(kept ?? defaults)}
           submitLabel="Proposer la pièce"
           primary
-          onDone={() => {
+          onDone={({ address_line1, postal_code, city, contact_name, contact_phone }) => {
+            setKept({ address_line1, postal_code, city, contact_name, contact_phone });
             setFormKey((current) => current + 1);
             router.refresh();
           }}

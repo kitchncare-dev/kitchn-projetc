@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ApiUnavailableError } from "@/lib/api/server";
 import {
   ACCESS_COOKIE,
+  ACTIVE_ESTABLISHMENT_COOKIE,
   ACTIVE_ORG_COOKIE,
   REFRESH_COOKIE,
   requestNewTokens,
@@ -56,6 +57,7 @@ export async function proxy(request: NextRequest) {
       response.cookies.delete(ACCESS_COOKIE);
       response.cookies.delete(REFRESH_COOKIE);
       response.cookies.delete(ACTIVE_ORG_COOKIE);
+      response.cookies.delete(ACTIVE_ESTABLISHMENT_COOKIE);
       return response;
     }
     accessToken = renewed.accessToken;
