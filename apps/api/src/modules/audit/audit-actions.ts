@@ -47,6 +47,11 @@ export const AuditAction = {
   SparePartCreated: 'spare_part.created',
   SparePartUpdated: 'spare_part.updated',
   SparePartWithdrawn: 'spare_part.withdrawn',
+  /** Import ou synchronisation des pièces (F31, R28) : réglages, jeton créé ou révoqué, pièces importées */
+  SparePartImportSettingsUpdated: 'spare_part_integration.updated',
+  SparePartSyncTokenCreated: 'spare_part_integration.token_created',
+  SparePartSyncTokenRevoked: 'spare_part_integration.token_revoked',
+  SparePartsImported: 'spare_part.imported',
   TechnicianDocumentAccepted: 'technician_document.accepted',
   TechnicianDocumentRejected: 'technician_document.rejected',
   TechnicianDocumentTypeCreated: 'technician_document_type.created',
@@ -119,6 +124,7 @@ export const AuditResource = {
   Intervention: 'intervention',
   ReviewReport: 'review_report',
   SparePart: 'spare_part',
+  SparePartIntegration: 'spare_part_integration',
 } as const;
 
 export type AuditResourceType =

@@ -1,4 +1,9 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsIn,
@@ -134,7 +139,17 @@ export class CreateSparePartDto {
   contact_phone!: string;
 }
 
-export class UpdateSparePartDto extends PartialType(CreateSparePartDto) {}
+/** Modification : une pièce peut passer à 0 (épuisée, plus visible des autres). */
+export class UpdateSparePartDto extends PartialType(
+  OmitType(CreateSparePartDto, ['quantity'] as const),
+) {
+  @ApiPropertyOptional({ minimum: 0, maximum: 100000 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  quantity?: number;
+}
 
 export class SearchSparePartsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
@@ -245,8 +260,15 @@ export class OwnSparePartDto {
   })
   located!: boolean;
   @ApiProperty({
+    nullable: true,
+    type: String,
     description:
-      'Visible des autres utilisateurs (dossier du CHR accepté, organisation active)',
+      'Référence de la pièce dans le logiciel de stock du CHR (import ou synchronisation)',
+  })
+  external_ref!: string | null;
+  @ApiProperty({
+    description:
+      'Visible des autres utilisateurs (dossier du CHR accepté, organisation active, quantité non nulle)',
   })
   visible!: boolean;
   @ApiProperty({ enum: OWN_SPARE_PART_ACTIONS, isArray: true })

@@ -412,6 +412,12 @@ Règles de mise à jour :
 | F31 | POST | `/v1/organizations/{id}/spare-parts/{partId}/withdraw` | Retirer une pièce : elle disparaît pour tous (204) | spare_part.manage | OK | Yes |
 | F31 | PUT | `/v1/organizations/{id}/spare-parts/{partId}/photo` | Déposer ou remplacer la photo (une image, sinon 422 `unsupported_file_type`) | spare_part.manage | OK | Yes |
 | F31 | DELETE | `/v1/organizations/{id}/spare-parts/{partId}/photo` | Retirer la photo | spare_part.manage | OK | Yes |
+| F31 | GET | `/v1/organizations/{id}/spare-parts/integration` | Réglages de l'import (lieu de retrait, contact, état par défaut ; `null` si absents), jeton de synchronisation sans sa valeur (4 derniers caractères, création, dernier envoi), `max_items_per_call` | spare_part.manage | OK | Yes |
+| F31 | PUT | `/v1/organizations/{id}/spare-parts/integration` | Enregistrer le lieu de retrait, le contact et l'état donnés aux pièces créées par un import (adresse géolocalisée si possible ; 422 `unsupported_territory`) | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/organizations/{id}/spare-parts/integration/token` | Créer le jeton de synchronisation (remplace le précédent), montré une seule fois (201 ; 409 `import_settings_required`) | spare_part.manage | OK | Yes |
+| F31 | DELETE | `/v1/organizations/{id}/spare-parts/integration/token` | Révoquer le jeton (204) | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/organizations/{id}/spare-parts/import` | Importer un fichier CSV (`file`, 2 Mo, 2 000 lignes ; `?dry_run=true` pour l'aperçu) : création, ou quantité et prix d'une pièce déjà présente ; rapport (`created`, `updated`, `unchanged`, `ignored`, `rejected`, `errors`, `changes`) ; 409 `import_settings_required`, 422 `unsupported_file_type`, `missing_columns`, `empty_file`, `too_many_rows` | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/spare-parts/sync` | Synchronisation appelée par le logiciel de stock du CHR (`Authorization: Bearer kitchn_sp_…`) : `items` (200 au plus, 100 Ko), `dry_run` ; même règle et même rapport que l'import ; 401 `invalid_sync_token`, 403 `organization_suspended`, 413 `payload_too_large`, 429 au-delà de 30 appels par minute. Relayée par le front à `POST /api/pieces/synchronisation` | jeton de synchronisation | OK | Yes |
 
 Les applications mobiles réutilisent toutes les routes ci-dessus ; seules les routes propres au push leur sont ajoutées.
 

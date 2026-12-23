@@ -58,9 +58,14 @@ export default function ManagePartsPage() {
           Les pièces de votre stock que vous pouvez céder. Les techniciens les trouvent et vous appellent : rien
           n&apos;est réservé ni payé sur la plateforme.
         </p>
-        <Link href="/technicien/pieces" className="mt-4 inline-block font-medium text-primary underline underline-offset-4">
-          Chercher une pièce
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+          <Link href="/technicien/pieces/import" className="font-medium text-primary underline underline-offset-4">
+            Importer un fichier ou synchroniser
+          </Link>
+          <Link href="/technicien/pieces" className="font-medium text-primary underline underline-offset-4">
+            Chercher une pièce
+          </Link>
+        </div>
         <div className="mt-8">
           <Suspense fallback={<ManageSkeleton />}>
             <Manage />

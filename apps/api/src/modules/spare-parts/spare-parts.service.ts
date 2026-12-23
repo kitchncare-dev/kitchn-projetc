@@ -299,14 +299,14 @@ export class SparePartsService {
     const [ranked, [counted]] = await Promise.all([
       this.prisma.client.$queryRaw<{ id: string; distance_m: number | null }[]>`
         ${this.rankedSelect(userId)}
-        WHERE s.status = 'AVAILABLE'
+        WHERE s.status = 'AVAILABLE' AND s.quantity > 0
           AND s.organization_id IN (SELECT organization_id FROM app.spare_part_sellers())
           ${where}
         ORDER BY distance_m ASC NULLS LAST, s.updated_at DESC, s.id DESC
         LIMIT ${take} OFFSET ${skip}`,
       this.prisma.client.$queryRaw<{ total: number }[]>`
         SELECT count(*)::int AS total FROM app.spare_parts s
-        WHERE s.status = 'AVAILABLE'
+        WHERE s.status = 'AVAILABLE' AND s.quantity > 0
           AND s.organization_id IN (SELECT organization_id FROM app.spare_part_sellers())
           ${where}`,
     ]);
@@ -321,7 +321,7 @@ export class SparePartsService {
       { id: string; distance_m: number | null }[]
     >`
       ${this.rankedSelect(userId)}
-      WHERE s.id = ${partId}::uuid AND s.status = 'AVAILABLE'
+      WHERE s.id = ${partId}::uuid AND s.status = 'AVAILABLE' AND s.quantity > 0
         AND s.organization_id IN (SELECT organization_id FROM app.spare_part_sellers())`;
     const [item] = await this.loadPublic(ranked);
     if (!item) throw NOT_FOUND();
@@ -348,7 +348,7 @@ export class SparePartsService {
    */
   async photoLink(partId: string): Promise<DownloadLinkDto> {
     const part = await this.prisma.client.sparePart.findFirst({
-      where: { id: partId, status: 'AVAILABLE' },
+      where: { id: partId, status: 'AVAILABLE', quantity: { gt: 0 } },
       select: { photoFileId: true },
     });
     if (!part) throw NOT_FOUND();
@@ -365,7 +365,7 @@ export class SparePartsService {
   // --- Interne ----------------------------------------------------------------------------------------------------
 
   /** Seul le service technique d'un CHR propose des pièces (décision du 2026-12-23). */
-  private assertSeller(access: OrganizationAccess): void {
+  assertSeller(access: OrganizationAccess): void {
     if (
       access.organization.type !== 'TECHNICIAN' ||
       access.organization.technicianStructure !== 'CHR'
@@ -377,7 +377,8 @@ export class SparePartsService {
       );
   }
 
-  private department(postalCode: string): string {
+  /** Département du lieu de retrait (métropole seulement). */
+  department(postalCode: string): string {
     const code = departmentFromPostalCode(postalCode);
     if (!code)
       throw unprocessable(
@@ -401,7 +402,7 @@ export class SparePartsService {
   }
 
   /** Position du lieu de retrait ; sans elle, la pièce est enregistrée mais pas triée par distance. */
-  private async locate(place: {
+  async locate(place: {
     address_line1: string;
     postal_code: string;
     city: string;
@@ -420,7 +421,7 @@ export class SparePartsService {
     }
   }
 
-  private async isVisibleSeller(organizationId: string): Promise<boolean> {
+  async isVisibleSeller(organizationId: string): Promise<boolean> {
     return (await this.sellerNames([organizationId])).has(organizationId);
   }
 
@@ -511,7 +512,7 @@ export class SparePartsService {
   private async findPublished(partId: string) {
     const [row] = await this.prisma.client.$queryRaw<{ id: string }[]>`
       SELECT s.id FROM app.spare_parts s
-      WHERE s.id = ${partId}::uuid AND s.status = 'AVAILABLE'
+      WHERE s.id = ${partId}::uuid AND s.status = 'AVAILABLE' AND s.quantity > 0
         AND s.organization_id IN (SELECT organization_id FROM app.spare_part_sellers())`;
     if (!row) throw NOT_FOUND();
     return this.prisma.client.sparePart.findUniqueOrThrow({
@@ -569,8 +570,10 @@ export class SparePartsService {
       city: row.city,
       contact_name: row.contactName,
       contact_phone: row.contactPhone,
+      external_ref: row.externalRef,
       located: row.latitude !== null,
-      visible,
+      // Une pièce épuisée (quantité 0, après un import) reste dans « Mes pièces » sans être publiée
+      visible: visible && row.quantity > 0,
       allowed_actions: OWN_SPARE_PART_ACTIONS.filter(
         (action) => action !== 'remove_photo' || row.photoFileId !== null,
       ),

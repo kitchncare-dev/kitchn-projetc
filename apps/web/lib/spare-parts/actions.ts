@@ -73,14 +73,16 @@ export async function saveSparePart(
       field: "price",
       fields: { price: "Un montant en euros, par exemple 45 ou 45,50." },
     };
+  // Une pièce existante peut passer à 0 (épuisée, plus visible) ; une nouvelle en compte une au moins
   const quantity = Number(input.quantity);
-  if (!Number.isInteger(quantity) || quantity < 1)
+  const minimum = partId ? 0 : 1;
+  if (input.quantity.trim() === "" || !Number.isInteger(quantity) || quantity < minimum)
     return {
       ok: false,
       kind: "rejected",
-      message: "Quantité : un nombre entier, 1 au moins.",
+      message: `Quantité : un nombre entier, ${minimum} au moins.`,
       field: "quantity",
-      fields: { quantity: "Un nombre entier, 1 au moins." },
+      fields: { quantity: `Un nombre entier, ${minimum} au moins.` },
     };
   const body = JSON.stringify({
     name: input.name.trim(),

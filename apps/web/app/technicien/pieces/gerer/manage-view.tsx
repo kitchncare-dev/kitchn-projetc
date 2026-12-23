@@ -310,12 +310,19 @@ function PartRow({ organizationId, part }: { organizationId: string; part: OwnSp
             ) : null}
           </div>
           <p className="text-sm text-muted-foreground tabular-nums">
-            {[part.brand, part.reference ? `Réf. ${part.reference}` : null, `${part.quantity} en stock`, part.city]
+            {[
+              part.brand,
+              part.reference ? `Réf. ${part.reference}` : null,
+              part.external_ref ? `Réf. interne ${part.external_ref}` : null,
+              part.quantity > 0 ? `${part.quantity} en stock` : null,
+              part.city,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </p>
           <div className="mt-1 flex flex-wrap gap-2">
             <StatusPill>{CONDITION_LABEL[part.condition]}</StatusPill>
+            {part.quantity === 0 ? <StatusPill tone="action">Épuisée, non visible</StatusPill> : null}
             {!part.located ? <StatusPill tone="action">Adresse non localisée</StatusPill> : null}
           </div>
         </div>

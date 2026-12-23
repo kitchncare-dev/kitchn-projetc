@@ -7,12 +7,31 @@ import {
   OrganizationSparePartsController,
   SparePartsController,
 } from './spare-parts.controller.js';
+import {
+  OrganizationSparePartsSyncController,
+  SparePartsSyncController,
+} from './spare-parts-sync.controller.js';
+import { SparePartsSyncService } from './spare-parts-sync.service.js';
 import { SparePartsService } from './spare-parts.service.js';
+import {
+  SparePartSyncThrottlerGuard,
+  SparePartSyncTokenGuard,
+} from './sync/sync-token.guard.js';
 
 /** Pièces détachées proposées par les services techniques de CHR (F31). */
 @Module({
   imports: [AuditModule, FilesModule, GeocodingModule, OrganizationsModule],
-  controllers: [OrganizationSparePartsController, SparePartsController],
-  providers: [SparePartsService],
+  controllers: [
+    OrganizationSparePartsController,
+    OrganizationSparePartsSyncController,
+    SparePartsController,
+    SparePartsSyncController,
+  ],
+  providers: [
+    SparePartsService,
+    SparePartsSyncService,
+    SparePartSyncTokenGuard,
+    SparePartSyncThrottlerGuard,
+  ],
 })
 export class SparePartsModule {}

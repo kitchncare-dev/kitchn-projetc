@@ -1,6 +1,6 @@
 # F31 : Pièces détachées proposées par les CHR
 
-- **Statut** : faite (2026-12-23, recherche, coordonnées et gestion des pièces ; place de marché à venir)
+- **Statut** : faite (2026-12-23, recherche, coordonnées, gestion, import CSV et route de synchronisation ; synchronisation automatique et place de marché à venir)
 - **Issue(s)** : aucune (demande du propriétaire du 2026-12-23, sur la branche des équipes techniciennes)
 - **Dépend de** : F04, F07, F08 (fichiers), F10 (structure `CHR`, dossier accepté), F11 (zone d'intervention, pour la distance)
 - **Utilisée par / prévue pour** : une future place de marché des pièces (réservation, paiement, commission : F17 et un ADR de paiement avant tout code)
@@ -13,14 +13,27 @@ Décisions du propriétaire du 2026-12-23 (R27) :
 - **Qui propose** : le service technique d'un CHR, c'est-à-dire une organisation technicienne de structure `CHR`, par son propriétaire (permission `spare_part.manage`). Une société de réparation, un indépendant ou un restaurant client ne propose pas de pièces (409 `spare_parts_chr_only`).
 - **Qui voit** : tout utilisateur connecté (techniciens et restaurateurs), jamais un visiteur anonyme (401). Les pièces d'un CHR ne sont visibles des autres qu'une fois son dossier technicien **accepté**, l'organisation active et non archivée ; une suspension les masque aussitôt (photo et coordonnées comprises). Le CHR peut les préparer avant (`visible: false`).
 - **Ce qu'on obtient** : les coordonnées (personne à appeler, téléphone, lieu de retrait). La liste et le détail ne montrent que la ville, le département et le nom du CHR ; le téléphone et l'adresse ne sont lus qu'à la demande (`/contact`).
-- **Pièce** : nom (obligatoire), marque, référence, type d'équipement du catalogue (facultatifs), état (`NEW` neuve, `USED` occasion), quantité (1 à 100 000), **prix indicatif facultatif** en centimes (rien n'est payé sur la plateforme), description (2 000 caractères), photo facultative (une image), lieu de retrait (adresse en France métropolitaine, géolocalisée si possible), personne et téléphone à appeler.
+- **Pièce** : nom (obligatoire), marque, référence, type d'équipement du catalogue (facultatifs), état (`NEW` neuve, `USED` occasion), quantité (1 à 100 000 à la saisie, 0 possible ensuite : épuisée), **prix indicatif facultatif** en centimes (rien n'est payé sur la plateforme), description (2 000 caractères), photo facultative (une image), lieu de retrait (adresse en France métropolitaine, géolocalisée si possible), personne et téléphone à appeler.
 - **Recherche** : texte dans le nom, la marque, la description, ou la référence comparée sans espaces, tirets ni casse (« TH 55-20 » trouve « th5520 ») ; filtres par type d'équipement et par département. Ordre : distance depuis la zone d'intervention du technicien (point de départ), puis les plus récentes ; un restaurateur, ou une pièce dont l'adresse n'a pas été localisée, n'a pas de distance.
 - **Photo** : visible de tous pour une pièce publiée ; le CHR voit aussi celle des pièces qu'il prépare avant l'acceptation de son dossier.
 - **Retrait** : le CHR retire une pièce partie (vendue, utilisée) ; elle disparaît pour tous. Pas de suppression : la ligne reste (`WITHDRAWN`, `withdrawn_at`).
+- **Quantité 0** : une pièce épuisée reste dans « Mes pièces » mais n'est plus visible des autres (recherche, détail, coordonnées, photo) jusqu'à son retour en stock. Une nouvelle pièce saisie à la main en compte une au moins ; la modification accepte 0.
+- **Import et synchronisation** (R28, décisions du propriétaire du 2026-12-23) : le CHR envoie ses pièces, on ne va jamais les lire chez lui.
+  - Deux entrées pour la même règle : un **fichier CSV** déposé dans « Mes pièces » (2 Mo, 2 000 lignes), ou la **route de synchronisation** appelée par son logiciel de stock ou un outil d'automatisation (Zapier, Make…) avec un **jeton** (200 pièces et 100 Ko par appel, 30 appels par minute et par jeton : envoyer un gros stock par lots).
+  - Chaque pièce porte une **référence interne** (`external_ref`, unique par CHR) qui la relie au logiciel.
+  - **Aucune pièce n'est retirée par un import** : une pièce absente du fichier reste telle quelle ; une quantité de 0 la rend seulement invisible.
+  - Une pièce **déjà présente ne reçoit que sa quantité et son prix** (le prix seulement si la colonne existe ; une case vide l'efface). Nom, description, état, photo, lieu et contact ne sont jamais écrasés.
+  - Une **nouvelle** pièce prend le nom, la référence, la marque, l'état et la description du fichier ; le **lieu de retrait, le contact et l'état par défaut** viennent des réglages de l'import (à enregistrer d'abord : 409 `import_settings_required`).
+  - Les pièces **saisies à la main** (sans référence interne) ne sont jamais touchées ; une pièce **retirée à la main** n'est pas remise en ligne (comptée « ignorée »).
+  - Erreurs **ligne par ligne**, les autres lignes passent ; une référence en double est refusée sur toutes ses lignes ; une nouvelle pièce sans nom est refusée. **Aperçu** (`dry_run`) avant l'import dans l'écran. Une ligne inchangée n'est pas réécrite (l'ordre « récentes d'abord » ne bouge pas).
+  - Fichier : séparateur `;`, `,` ou tabulation, UTF-8 ou Windows-1252 (export d'Excel en français), virgule décimale, en-têtes reconnus en français ou en anglais (modèle téléchargeable). Un classeur `.xlsx` est refusé (422 `unsupported_file_type`) : l'enregistrer en CSV.
+  - **Jeton** : un seul par CHR, créé par le propriétaire, **montré une seule fois** (seule son empreinte SHA-256 est gardée, avec ses 4 derniers caractères) ; le remplacer invalide l'ancien ; révocable. Il vaut son créateur, dont les droits sont revérifiés à chaque appel (compte actif, membre avec `spare_part.manage`, organisation non suspendue : 403 `organization_suspended`) ; l'organisation vient du jeton, jamais du corps. Il n'ouvre aucune autre route, et la session d'un utilisateur n'ouvre pas la synchronisation (401 `invalid_sync_token`).
+  - **Plus tard** : aller lire nous-mêmes le stock dans le logiciel du CHR (MaintainX, DIMO Maint…) demande de conserver ses clés d'accès chiffrées : ADR et stockage de secrets (KMS) à valider par le propriétaire avant tout code.
 - **Hors ligne** (ADR 0013) : la recherche et les coordonnées demandent le réseau ; proposer, modifier ou retirer une pièce se confirme en ligne, rien ne part en file (la pièce est aussitôt visible des autres).
 
 ## Données concernées
 `app.spare_parts` (migration `spare_parts`) : voir `../architecture/modele-donnees.md`. Fonctions `app.spare_part_sellers()` et `app.visible_spare_part_photo_file_ids()` (`SECURITY DEFINER`), politiques RLS `spare_parts_member`, `spare_parts_published`, `files_spare_part_photo`. Journal : `spare_part.created`, `spare_part.updated`, `spare_part.withdrawn`.
+Import et synchronisation (migration `spare_part_sync`) : colonne `spare_parts.external_ref`, table `app.spare_part_integrations` (réglages et empreinte du jeton), fonction `app.spare_part_integration_by_token()` (`SECURITY DEFINER`), politique `spare_part_integrations_member`. Journal : `spare_part.imported` (un par import, avec les comptes), `spare_part_integration.updated`, `spare_part_integration.token_created`, `spare_part_integration.token_revoked` (jamais la valeur du jeton).
 
 ## Routes API
 | Méthode | Route | Rôle | Statut |
@@ -34,6 +47,10 @@ Décisions du propriétaire du 2026-12-23 (R27) :
 | PATCH | `/v1/organizations/{id}/spare-parts/{partId}` | spare_part.manage | faite |
 | POST | `/v1/organizations/{id}/spare-parts/{partId}/withdraw` | spare_part.manage | faite |
 | PUT, DELETE | `/v1/organizations/{id}/spare-parts/{partId}/photo` | spare_part.manage | faite |
+| GET, PUT | `/v1/organizations/{id}/spare-parts/integration` | spare_part.manage | faite |
+| POST, DELETE | `/v1/organizations/{id}/spare-parts/integration/token` | spare_part.manage | faite |
+| POST | `/v1/organizations/{id}/spare-parts/import` | spare_part.manage | faite |
+| POST | `/v1/spare-parts/sync` | jeton de synchronisation | faite |
 
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
@@ -42,6 +59,8 @@ Décisions du propriétaire du 2026-12-23 (R27) :
 | Pièces détachées (restaurateur) | `/pieces` (lien depuis l'accueil) | oui |
 | Mes pièces (propriétaire d'un service technique de CHR) : proposer, modifier, photo, retirer | `/technicien/pieces/gerer` (depuis Profil) | oui |
 | Photo d'une pièce (BFF) | `/bff/pieces/{id}/photo` | sans objet |
+| Importer mes pièces : lieu et contact par défaut, fichier CSV (modèle, aperçu, import), jeton de synchronisation (créer, copier une fois, remplacer, révoquer) | `/technicien/pieces/import` (depuis Mes pièces) | oui |
+| Point de synchronisation public (relais du BFF vers l'API, qui reste cachée) | `POST /api/pieces/synchronisation` | sans objet |
 
 Le type d'équipement (catalogue) est accepté par l'API, à la saisie comme en filtre de recherche, mais **pas encore proposé dans les écrans** (à ajouter avec un sélecteur du catalogue).
 
@@ -51,6 +70,8 @@ Le type d'équipement (catalogue) est accepté par l'API, à la saisie comme en 
 - [x] Référence trouvée sans espaces ni tirets ; filtres par type et département ; la plus proche d'abord.
 - [x] Pièces d'un CHR non accepté invisibles ; suspension : pièces, photo et coordonnées masquées, puis rétablies.
 - [x] Photo : une image seulement ; une autre organisation ne modifie pas la pièce (404) ; pièce retirée : 404 partout.
+- [x] Import CSV : réglages exigés, aperçu sans effet, création, réimport sans écriture, quantité et prix seuls mis à jour, quantité 0 invisible, pièce retirée ignorée, erreurs ligne par ligne, `.xlsx` refusé (`test/spare-parts-sync.e2e-spec.ts`, `csv-import.spec.ts`).
+- [x] Jeton : montré une fois, refusé sur les autres routes, session refusée sur la synchronisation, remplacé ou révoqué : invalide ; créateur suspendu : 401 ; organisation suspendue : 403 ; un autre CHR n'atteint pas les pièces du premier ; corps de plus de 100 Ko : 413.
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **Place de marché** (plus tard) : réservation d'une quantité, paiement et commission demandent un ADR de paiement validé (ADR 0003 : prestataire non choisi) et les règles de F17 ; `price_cents` est aujourd'hui indicatif. Garder la ligne retirée (`WITHDRAWN`) plutôt que la supprimer servira l'historique des ventes.

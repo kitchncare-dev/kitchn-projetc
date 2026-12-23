@@ -45,9 +45,39 @@ export type OwnSparePart = Omit<SparePart, "place" | "distance_km" | "seller_nam
   city: string;
   contact_name: string;
   contact_phone: string;
+  /** Référence dans le logiciel de stock du CHR (pièce importée) */
+  external_ref: string | null;
   located: boolean;
   visible: boolean;
   allowed_actions: string[];
+};
+
+/** Valeurs données aux pièces créées par un import (lieu de retrait, contact, état). */
+export type SparePartImportSettings = {
+  address_line1: string;
+  postal_code: string;
+  city: string;
+  contact_name: string;
+  contact_phone: string;
+  default_condition: SparePartCondition;
+};
+
+/** Import et synchronisation : réglages et jeton (sans sa valeur, montrée une seule fois à la création). */
+export type SparePartIntegration = {
+  settings: (SparePartImportSettings & { located: boolean }) | null;
+  token: { hint: string; created_at: string; last_used_at: string | null } | null;
+  max_items_per_call: number;
+};
+
+export type SparePartImportReport = {
+  dry_run: boolean;
+  created: number;
+  updated: number;
+  unchanged: number;
+  ignored: number;
+  rejected: number;
+  errors: { line: number; external_ref: string | null; message: string }[];
+  changes: { line: number; external_ref: string; name: string; action: "create" | "update" | "ignore"; quantity: number }[];
 };
 
 /** Saisie d'une pièce (formulaire) : le prix est en euros, converti en centimes par l'action. */
