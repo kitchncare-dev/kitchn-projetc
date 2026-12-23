@@ -40,7 +40,7 @@ Chaque runbook décrit : identifiant ; description ; services concernés ; droit
 | Runbook | Description | Cibles | Mode proposé |
 |---|---|---|---|
 | `cloud_run_diagnostic` | Révisions, répartition du trafic, instances, erreurs et latence récentes, journaux d'erreur | `my-api`, `my-web-app`, `my-api-worker` | automatique (lecture) |
-| `rollback_cloud_run` | Renvoyer 100 % du trafic vers la **révision précédente saine** (pas de reconstruction ni de redéploiement) | `my-api`, `my-web-app` | automatique sous conditions |
+| `rollback_cloud_run` | Renvoyer 100 % du trafic vers la **révision précédente saine** (pas de reconstruction ni de redéploiement) | `my-api`, `my-web-app` ; `my-api-worker` en dev seulement, toujours avec approbation (2026-12-23) | automatique sous conditions |
 | `scale_cloud_run` | Relever le minimum ou le maximum d'instances, dans des bornes fixes, avec retour automatique après la fenêtre | `my-api`, `my-web-app` | automatique sous limites |
 | `cloud_sql_diagnostic` | CPU, mémoire, disque, connexions, état, opérations en cours (API d'administration, **sans connexion à la base**) | instance de l'environnement | automatique (lecture) |
 | `cloud_sql_scale` | Changer le palier de l'instance | instance de l'environnement | **approbation humaine** (redémarrage de l'instance, coût) |
@@ -52,7 +52,8 @@ Préconditions propres à `rollback_cloud_run` :
 - la hausse d'erreurs commence **après** la mise en service de la révision actuelle (fenêtre fixée en configuration) ;
 - la révision précédente a servi du trafic sans alerte pendant une durée minimale ;
 - **migrations** : le dernier déploiement de `my-api` ne contient pas de migration, ou la règle « ajouter avant de supprimer » (`CLAUDE.md`) garantit que la révision précédente fonctionne sur le schéma actuel. Si un doute existe (migration de suppression, de renommage), le runbook exige une approbation ;
-- jamais deux retours arrière de suite sur un même service sans humain.
+- jamais deux retours arrière de suite sur un même service sans humain ;
+- une révision qui n'a jamais reçu de trafic (échec au démarrage pendant le déploiement) ne se ramène pas en arrière : la révision saine sert déjà, la proposition est refusée (`revision_is_current`). Il faut corriger et redéployer.
 
 Cas d'incidents et réponse attendue :
 | Incident | Action | Mode |
@@ -62,7 +63,7 @@ Cas d'incidents et réponse attendue :
 | Problème Cloud SQL | `cloud_sql_diagnostic` | automatique |
 | Saturation Cloud SQL | `cloud_sql_scale` | approbation |
 | Incident de droits (IAM) | diagnostic seulement | humain |
-| Worker arrêté, migration échouée | diagnostic seulement | humain |
+| Worker arrêté, migration échouée | diagnostic seulement (en dev, `rollback_cloud_run` si la cause est une régression de déploiement du worker) | humain |
 | Configuration d'un service modifiée (accès coupé, instances) | `restore_cloud_run_config` | approbation |
 
 ### Fiche du runbook `restore_cloud_run_config` (proposée le 2026-12-21, à valider par le propriétaire)

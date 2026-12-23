@@ -95,7 +95,8 @@ Livrable : matrice IAM validée et testée.
 | Métriques, alertes (projets surveillés) | lecture | — | lecture (vérification) |
 | Journaux (projets surveillés) | lecture | — | — |
 | Services Cloud Run `my-api`, `my-web-app` | lecture | — | bascule du trafic, capacité |
-| Service `my-api-worker`, Job `my-api-migrate` | lecture | — | — |
+| Service `my-api-worker` | lecture | — | bascule du trafic, en dev seulement (2026-12-23, Terraform à appliquer) |
+| Job `my-api-migrate` | lecture | — | — |
 | Instance Cloud SQL | lecture des métadonnées | — | changement de palier (si `cloud_sql_scale` accepté) |
 | Vertex AI (projet AIOps) | appel du modèle | — | — |
 | Firestore (projet AIOps) | lecture, écriture | écriture des exécutions | — |

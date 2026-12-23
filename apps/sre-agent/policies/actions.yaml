@@ -28,8 +28,9 @@ runbooks:
     certified_level: L2 # validé par le propriétaire le 2026-12-20 (dev : approbation sur Telegram ; staging et prod restent L1 par leur environnement)
     requires_approval: false
     # Le dernier déploiement de l'API peut contenir une migration : l'agent ne sait pas encore le vérifier,
-    # donc un humain confirme toujours le retour arrière de my-api (ADR 0021, préconditions).
-    approval_targets: [my-api]
+    # donc un humain confirme toujours le retour arrière de my-api (ADR 0021, préconditions). Le worker utilise
+    # la même image et la même base : même règle.
+    approval_targets: [my-api, my-api-worker]
     diagnoses: [deployment_regression]
     severities: [critical, high]
     min_confidence: 0.85
