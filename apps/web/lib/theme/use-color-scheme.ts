@@ -14,7 +14,7 @@ export function useDarkMode(): boolean {
   return useSyncExternalStore(subscribe, isDarkApplied, () => false);
 }
 
-/** Choix enregistré sur l'appareil (clair, sombre, automatique) ; côté serveur : clair. */
+/** Choix enregistré sur l'appareil (clair, sombre, automatique) ; côté serveur : automatique, le choix par défaut. */
 export function useColorSchemeChoice(): ColorScheme {
-  return useSyncExternalStore(subscribe, readColorScheme, () => "light");
+  return useSyncExternalStore(subscribe, readColorScheme, () => "system");
 }

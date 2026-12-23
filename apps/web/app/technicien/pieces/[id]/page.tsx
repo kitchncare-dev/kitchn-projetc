@@ -14,7 +14,7 @@ import { CONDITION_LABEL } from "@/lib/spare-parts/types";
 import { getTechnicianContext } from "@/lib/technician/context";
 
 // Fiche d'une pièce détachée (F31, onglet « Pièces » du technicien) : photo, caractéristiques, lieu de retrait.
-// Le retour garde la recherche d'où l'on vient (`?q=`, `?departement=`, `?page=`).
+// Le retour garde la recherche d'où l'on vient (`?q=`, `?tri=`, `?page=`).
 
 export const metadata: Metadata = { title: "Pièce détachée" };
 

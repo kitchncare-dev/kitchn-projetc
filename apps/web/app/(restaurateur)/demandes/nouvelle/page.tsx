@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { apiFetch } from "@/lib/api/server";
+import { currentEstablishment } from "@/lib/customer/current-establishment";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
@@ -143,6 +144,8 @@ async function Form({
   const asked = equipment.find(
     (item) => item.id === (draft?.equipmentId ?? first(params.equipement)),
   );
+  // Établissement courant (menu du profil) présélectionné ; la personne peut en choisir un autre
+  const { current } = await currentEstablishment(session, organization);
   const options: EquipmentOption[] = equipment.map((item) => ({
     id: item.id,
     name: item.display_name,
@@ -166,7 +169,7 @@ async function Form({
         name,
         thermalClass: thermal_class,
       }))}
-      initialEstablishmentId={asked?.establishment.id ?? establishments[0].id}
+      initialEstablishmentId={asked?.establishment.id ?? current?.id ?? establishments[0].id}
       initialEquipmentId={asked?.id ?? null}
       draft={draft}
       ownerId={session.me.id}

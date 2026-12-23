@@ -151,6 +151,17 @@ export class UpdateSparePartDto extends PartialType(
   quantity?: number;
 }
 
+export const SPARE_PART_SORTS = ['NEAREST', 'RECENT'] as const;
+export type SparePartSort = (typeof SPARE_PART_SORTS)[number];
+
+/** D'où est mesurée la distance : établissement demandé, zone d'intervention, ou dépôt du CHR (dernière pièce). */
+export const SPARE_PART_ORIGINS = [
+  'ESTABLISHMENT',
+  'SERVICE_AREA',
+  'DEPOT',
+] as const;
+export type SparePartOrigin = (typeof SPARE_PART_ORIGINS)[number];
+
 export class SearchSparePartsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
     maxLength: 100,
@@ -173,6 +184,25 @@ export class SearchSparePartsQueryDto extends PaginationQueryDto {
   @Transform(trim)
   @Matches(/^(\d{2}|2A|2B)$/i)
   department?: string;
+
+  @ApiPropertyOptional({
+    enum: SPARE_PART_SORTS,
+    default: 'NEAREST',
+    description:
+      'NEAREST : la plus proche d’abord (les plus récentes sans point de départ) ; RECENT : la plus récente d’abord',
+  })
+  @IsOptional()
+  @IsIn(SPARE_PART_SORTS)
+  sort?: SparePartSort;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Établissement d’où mesurer la distance (restaurateur) ; 404 s’il n’y a pas accès',
+  })
+  @IsOptional()
+  @IsUUID()
+  from_establishment_id?: string;
 }
 
 /** Mes pièces : pagination et recherche dans son propre stock (nom, marque, référence, référence interne). */
@@ -215,7 +245,7 @@ export class SparePartDto {
     nullable: true,
     type: Number,
     description:
-      'Distance en km depuis la zone d’intervention du technicien (null sans zone ou adresse non localisée)',
+      'Distance en km jusqu’au lieu de retrait (null sans point de départ ou adresse non localisée)',
   })
   distance_km!: number | null;
   @ApiProperty({ description: 'Nom du CHR qui propose la pièce' })
@@ -226,6 +256,13 @@ export class SparePartDto {
 export class SparePartsPageDto {
   @ApiProperty({ type: [SparePartDto] }) items!: SparePartDto[];
   @ApiProperty() total!: number;
+  @ApiProperty({
+    enum: SPARE_PART_ORIGINS,
+    nullable: true,
+    description:
+      'Point de départ des distances ; null : aucun connu, le tri par distance n’est pas possible',
+  })
+  distance_from!: SparePartOrigin | null;
 }
 
 /** Coordonnées pour obtenir la pièce (appel, retrait). */

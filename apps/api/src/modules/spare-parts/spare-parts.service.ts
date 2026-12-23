@@ -12,7 +12,10 @@ import {
   GeocodingUnavailableError,
   type GeoPoint,
 } from '../geocoding/geocoder.js';
-import type { OrganizationAccess } from '../organizations/organization-access.service.js';
+import {
+  OrganizationAccessService,
+  type OrganizationAccess,
+} from '../organizations/organization-access.service.js';
 import { departmentFromPostalCode } from '../technicians/departments.js';
 import type { DownloadLinkDto } from '../technicians/dto/technician.dto.js';
 import {
@@ -24,6 +27,7 @@ import {
   type SearchSparePartsQueryDto,
   type SparePartContactDto,
   type SparePartDto,
+  type SparePartOrigin,
   type SparePartsPageDto,
   type UpdateSparePartDto,
 } from './dto/spare-part.dto.js';
@@ -31,6 +35,9 @@ import {
 const PART_INCLUDE = {
   equipmentType: { select: { id: true, name: true } },
 } as const;
+
+/** Point de départ des distances. */
+type Origin = GeoPoint & { from: SparePartOrigin };
 
 type PartRow = Prisma.SparePartGetPayload<{ include: typeof PART_INCLUDE }>;
 
@@ -63,6 +70,7 @@ export class SparePartsService {
     private readonly audit: AuditService,
     private readonly files: FilesService,
     private readonly geocoder: Geocoder,
+    private readonly access: OrganizationAccessService,
   ) {}
 
   // --- Gestion par le CHR ---------------------------------------------------------------------------------------
@@ -317,8 +325,8 @@ export class SparePartsService {
   // --- Recherche par tout utilisateur connecté ------------------------------------------------------------------
 
   /**
-   * Pièces disponibles des CHR acceptés. Un technicien les voit de la plus proche à la plus lointaine depuis sa
-   * zone d'intervention ; sans zone, ou pour une adresse non localisée, les plus récentes d'abord.
+   * Pièces disponibles des CHR acceptés, de la plus proche à la plus lointaine du point de départ (voir `origin`),
+   * ou les plus récentes d'abord (`sort=RECENT`, sans point de départ, adresse non localisée).
    */
   async search(
     userId: string,
@@ -326,13 +334,18 @@ export class SparePartsService {
   ): Promise<SparePartsPageDto> {
     const { take, skip } = toPage(query);
     const where = this.searchFilter(query);
+    const origin = await this.origin(userId, query.from_establishment_id);
+    const order =
+      query.sort === 'RECENT'
+        ? Prisma.empty
+        : Prisma.sql`distance_m ASC NULLS LAST,`;
     const [ranked, [counted]] = await Promise.all([
       this.prisma.client.$queryRaw<{ id: string; distance_m: number | null }[]>`
-        ${this.rankedSelect(userId)}
+        ${this.rankedSelect(origin)}
         WHERE s.status = 'AVAILABLE' AND s.quantity > 0
           AND s.organization_id IN (SELECT organization_id FROM app.spare_part_sellers())
           ${where}
-        ORDER BY distance_m ASC NULLS LAST, s.updated_at DESC, s.id DESC
+        ORDER BY ${order} s.updated_at DESC, s.id DESC
         LIMIT ${take} OFFSET ${skip}`,
       this.prisma.client.$queryRaw<{ total: number }[]>`
         SELECT count(*)::int AS total FROM app.spare_parts s
@@ -343,14 +356,16 @@ export class SparePartsService {
     return {
       items: await this.loadPublic(ranked),
       total: counted?.total ?? 0,
+      distance_from: origin?.from ?? null,
     };
   }
 
   async get(userId: string, partId: string): Promise<SparePartDto> {
+    const origin = await this.origin(userId);
     const ranked = await this.prisma.client.$queryRaw<
       { id: string; distance_m: number | null }[]
     >`
-      ${this.rankedSelect(userId)}
+      ${this.rankedSelect(origin)}
       WHERE s.id = ${partId}::uuid AND s.status = 'AVAILABLE' AND s.quantity > 0
         AND s.organization_id IN (SELECT organization_id FROM app.spare_part_sellers())`;
     const [item] = await this.loadPublic(ranked);
@@ -467,22 +482,74 @@ export class SparePartsService {
     return new Map(rows.map((row) => [row.organization_id, row.name]));
   }
 
-  /** Identifiant et distance (m) depuis la zone d'intervention de l'utilisateur, s'il est technicien. */
-  private rankedSelect(userId: string): Prisma.Sql {
+  /**
+   * Point de départ des distances : l'établissement demandé (restaurateur, s'il y a accès) ; sinon la zone
+   * d'intervention du technicien ; sinon, pour un CHR sans zone, son dépôt : le lieu de retrait de sa dernière pièce.
+   */
+  private async origin(
+    userId: string,
+    establishmentId?: string,
+  ): Promise<Origin | null> {
+    if (establishmentId) {
+      await this.assertEstablishment(userId, establishmentId);
+      const [place] = await this.prisma.client.$queryRaw<GeoPoint[]>`
+        SELECT app.ST_Y(location::app.geometry) AS latitude, app.ST_X(location::app.geometry) AS longitude
+        FROM app.establishments WHERE id = ${establishmentId}::uuid AND location IS NOT NULL`;
+      return place ? { ...place, from: 'ESTABLISHMENT' } : null;
+    }
+    const [area] = await this.prisma.client.$queryRaw<GeoPoint[]>`
+      SELECT app.ST_Y(a.location::app.geometry) AS latitude, app.ST_X(a.location::app.geometry) AS longitude
+      FROM app.technician_service_areas a
+      JOIN app.technician_profiles p ON p.id = a.technician_profile_id
+      WHERE p.user_id = ${userId}::uuid AND p.left_team_at IS NULL AND a.location IS NOT NULL
+      LIMIT 1`;
+    if (area) return { ...area, from: 'SERVICE_AREA' };
+    const depot = await this.prisma.client.sparePart.findFirst({
+      where: {
+        latitude: { not: null },
+        longitude: { not: null },
+        organization: { memberships: { some: { userId, revokedAt: null } } },
+      },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      select: { latitude: true, longitude: true },
+    });
+    if (depot?.latitude == null || depot.longitude == null) return null;
+    return {
+      latitude: depot.latitude,
+      longitude: depot.longitude,
+      from: 'DEPOT',
+    };
+  }
+
+  /** 404 pour un établissement inexistant, d'une autre organisation ou non attribué au membre. */
+  private async assertEstablishment(userId: string, id: string): Promise<void> {
+    const organizationId = await this.access.organizationOfEstablishment(id);
+    const access = organizationId
+      ? await this.access.resolve(userId, organizationId)
+      : null;
+    if (
+      !access?.permissions.has('establishment.read') ||
+      !(await this.access.canAccessEstablishment(access, userId, id))
+    )
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'Établissement introuvable',
+        'not_found',
+      );
+  }
+
+  /** Identifiant et distance (m) depuis le point de départ, s'il est connu. */
+  private rankedSelect(origin: Origin | null): Prisma.Sql {
+    if (!origin)
+      return Prisma.sql`SELECT s.id, NULL::float8 AS distance_m FROM app.spare_parts s`;
     return Prisma.sql`
-      WITH origin AS (
-        SELECT a.location FROM app.technician_service_areas a
-        JOIN app.technician_profiles p ON p.id = a.technician_profile_id
-        WHERE p.user_id = ${userId}::uuid AND p.left_team_at IS NULL
-        LIMIT 1
-      )
       SELECT s.id,
-        CASE WHEN s.latitude IS NULL OR o.location IS NULL THEN NULL
+        CASE WHEN s.latitude IS NULL THEN NULL
           ELSE app.ST_Distance(
-            app.ST_SetSRID(app.ST_MakePoint(s.longitude, s.latitude), 4326)::app.geography, o.location)
+            app.ST_SetSRID(app.ST_MakePoint(s.longitude, s.latitude), 4326)::app.geography,
+            app.ST_SetSRID(app.ST_MakePoint(${origin.longitude}::float8, ${origin.latitude}::float8), 4326)::app.geography)
         END AS distance_m
-      FROM app.spare_parts s
-      LEFT JOIN origin o ON true`;
+      FROM app.spare_parts s`;
   }
 
   private searchFilter(query: SearchSparePartsQueryDto): Prisma.Sql {

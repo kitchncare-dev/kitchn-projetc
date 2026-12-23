@@ -9,14 +9,15 @@ export const SPARE_PARTS_PAGE_SIZE = 20;
 
 export async function searchSpareParts(
   accessToken: string,
-  query: { q?: string; department?: string; page: number },
+  query: { q?: string; nearest: boolean; fromEstablishmentId?: string; page: number },
 ): Promise<SparePartsPage | null> {
   const params = new URLSearchParams({
     limit: String(SPARE_PARTS_PAGE_SIZE),
     offset: String((query.page - 1) * SPARE_PARTS_PAGE_SIZE),
+    sort: query.nearest ? "NEAREST" : "RECENT",
   });
   if (query.q) params.set("q", query.q);
-  if (query.department) params.set("department", query.department);
+  if (query.fromEstablishmentId) params.set("from_establishment_id", query.fromEstablishmentId);
   try {
     const response = await apiFetch(`/v1/spare-parts?${params.toString()}`, { accessToken });
     return response.ok ? ((await response.json()) as SparePartsPage) : null;

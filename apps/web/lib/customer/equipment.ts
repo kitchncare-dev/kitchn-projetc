@@ -39,6 +39,8 @@ export type Library = {
 };
 
 export type EquipmentFilters = {
+  /** Établissement courant (menu du profil) ; absent : aucun établissement accessible. */
+  establishmentId: string | undefined;
   libraryId: string | undefined;
   archived: boolean;
   q: string;
@@ -50,7 +52,7 @@ export const THERMAL_LABEL: Record<ThermalClass, string> = { HOT: "Chaud", COLD:
 /** Toutes les listes commencent par EQUIPMENT_KEY (relues ensemble après un ajout ou un archivage). */
 export const EQUIPMENT_KEY = "equipment";
 export const equipmentKey = (organizationId: string, filters: EquipmentFilters) =>
-  [EQUIPMENT_KEY, organizationId, filters.libraryId ?? "all", filters.archived, filters.q, filters.page] as const;
+  [EQUIPMENT_KEY, organizationId, filters.establishmentId ?? "all", filters.libraryId ?? "all", filters.archived, filters.q, filters.page] as const;
 
 export const catalogTypeKey = (typeId: string) => ["catalog-type", typeId] as const;
 export const brandSuggestionsKey = (typeId: string | null, q: string) => ["catalog-brands", typeId ?? "all", q] as const;
@@ -68,6 +70,7 @@ export function parseSearch(value: string | null | undefined): string {
 /** Adresse de la route /bff de la liste (l'organisation vient de la session, jamais du navigateur). */
 export function equipmentBffPath(filters: EquipmentFilters): string {
   const params = new URLSearchParams();
+  if (filters.establishmentId) params.set("etablissement", filters.establishmentId);
   if (filters.libraryId) params.set("bibliotheque", filters.libraryId);
   if (filters.archived) params.set("archives", "1");
   if (filters.q) params.set("q", filters.q);

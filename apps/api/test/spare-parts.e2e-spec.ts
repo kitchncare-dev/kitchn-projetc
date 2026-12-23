@@ -167,7 +167,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Pièces détachées (e2e)', () =
         .query({ limit: 100, ...query })
         .set(auth)
         .expect(200)
-    ).body as { items: Part[]; total: number };
+    ).body as {
+      items: Part[];
+      total: number;
+      distance_from: string | null;
+    };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -429,6 +433,49 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Pièces détachées (e2e)', () =
       (p) => p.id,
     );
     expect(ids.indexOf(partId)).toBeLessThan(ids.indexOf(far.id));
+    // Les plus récentes d'abord, à la demande : la distance reste affichée
+    const recent = await search(tech.auth, { q: 'thermostat', sort: 'RECENT' });
+    const recentIds = recent.items.map((p) => p.id);
+    expect(recentIds.indexOf(far.id)).toBeLessThan(recentIds.indexOf(partId));
+    expect(recent.distance_from).toBe('SERVICE_AREA');
+    await http()
+      .get('/v1/spare-parts')
+      .query({ sort: 'CHEAPEST' })
+      .set(tech.auth)
+      .expect(422);
+
+    // Un CHR sans zone : depuis son dépôt (lieu de retrait de sa dernière pièce, ici Rambouillet)
+    const fromDepot = await search(chr.auth, { q: 'thermostat' });
+    expect(fromDepot.distance_from).toBe('DEPOT');
+    const depotIds = fromDepot.items.map((p) => p.id);
+    expect(depotIds.indexOf(far.id)).toBeLessThan(depotIds.indexOf(partId));
+
+    // Un restaurateur : depuis son établissement, jamais celui d'une autre organisation
+    const establishment = (
+      await http()
+        .post(`/v1/organizations/${customerOrgId}/establishments`)
+        .set(customer.auth)
+        .send({
+          name: 'Le Rambolitain',
+          address_line1: '3 rue Chasles',
+          postal_code: postal.rambouillet,
+          city: 'Rambouillet',
+        })
+        .expect(201)
+    ).body as { id: string };
+    const near = await search(customer.auth, {
+      q: 'thermostat',
+      from_establishment_id: establishment.id,
+    });
+    expect(near.distance_from).toBe('ESTABLISHMENT');
+    const nearIds = near.items.map((p) => p.id);
+    expect(nearIds.indexOf(far.id)).toBeLessThan(nearIds.indexOf(partId));
+    for (const id of [establishment.id, randomUUID()])
+      await http()
+        .get('/v1/spare-parts')
+        .query({ from_establishment_id: id })
+        .set(tech.auth)
+        .expect(404);
     await http()
       .post(`/v1/organizations/${chrOrgId}/spare-parts/${far.id}/withdraw`)
       .set(chr.auth)

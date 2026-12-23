@@ -22,6 +22,7 @@ export function SearchField({
   placeholder,
   description,
   showLabel = false,
+  alwaysOpen = false,
   className,
   value,
   defaultValue,
@@ -32,6 +33,8 @@ export function SearchField({
   placeholder?: string;
   description?: string;
   showLabel?: boolean;
+  /** Barre toujours dépliée : chercher est la raison d'être de la page. */
+  alwaysOpen?: boolean;
   className?: string;
 }) {
   const [text, setText] = useState(value ?? defaultValue ?? "");
@@ -40,7 +43,7 @@ export function SearchField({
   const toggleRef = useRef<HTMLButtonElement>(null);
   const current = value ?? text;
   // Une recherche remplie (y compris une valeur imposée de l'extérieur) reste toujours dépliée
-  const open = unfolded || current !== "";
+  const open = alwaysOpen || unfolded || current !== "";
 
   const collapse = (refocus: boolean) => {
     setUnfolded(false);
@@ -48,7 +51,7 @@ export function SearchField({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape" && current === "") collapse(true);
+    if (event.key === "Escape" && current === "" && !alwaysOpen) collapse(true);
   };
 
   return (
@@ -88,6 +91,7 @@ export function SearchField({
           />
           <InputPrimitive
             ref={inputRef}
+            enterKeyHint="search"
             placeholder={placeholder ?? label}
             onKeyDown={onKeyDown}
             // Ouverte au focus : effacer le texte ne la replie pas sous le curseur

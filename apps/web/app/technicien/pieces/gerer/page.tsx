@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { Plus } from "lucide-react";
 
+import { PartsTabs } from "@/components/spare-parts/parts-tabs";
 import { TeamUnavailable } from "@/components/technician/team-unavailable";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { fetchPickup } from "@/lib/spare-parts/pickup-server";
 import { fetchOwnSpareParts } from "@/lib/spare-parts/server";
 import { sellsSpareParts } from "@/lib/spare-parts/types";
 import { getTechnicianContext } from "@/lib/technician/context";
@@ -26,14 +30,11 @@ async function Manage({ searchParams }: { searchParams: PageProps<"/technicien/p
   const q = one(params.q).trim().slice(0, 100);
   const parsed = Number.parseInt(one(params.page), 10);
   const page = Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, 500) : 1;
-  const own = await fetchOwnSpareParts(session.accessToken, organization.id, { q: q || undefined, page });
+  const [own, pickup] = await Promise.all([
+    fetchOwnSpareParts(session.accessToken, organization.id, { q: q || undefined, page }),
+    fetchPickup(session, organization),
+  ]);
   if (!own) return <TeamUnavailable what="Vos pièces" />;
-  // Coordonnées et lieu de retrait repris de la dernière pièce : on les ressaisit rarement
-  const last =
-    own.items[0] ??
-    (q || page > 1
-      ? (await fetchOwnSpareParts(session.accessToken, organization.id, { limit: 1 }))?.items[0]
-      : undefined);
   return (
     <ManageView
       organizationId={organization.id}
@@ -41,13 +42,8 @@ async function Manage({ searchParams }: { searchParams: PageProps<"/technicien/p
       total={own.total}
       query={{ q, page }}
       visible={own.visible}
-      defaults={{
-        contact_name: last?.contact_name ?? `${session.me.first_name} ${session.me.last_name}`,
-        contact_phone: last?.contact_phone ?? "",
-        address_line1: last?.address_line1 ?? "",
-        postal_code: last?.postal_code ?? "",
-        city: last?.city ?? "",
-      }}
+      places={pickup.places}
+      defaults={pickup.defaults}
     />
   );
 }
@@ -64,21 +60,25 @@ function ManageSkeleton() {
 export default function ManagePartsPage({ searchParams }: PageProps<"/technicien/pieces/gerer">) {
   return (
     <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
-      <div className="mx-auto w-full max-w-2xl">
-        <h1 className="text-3xl font-semibold tracking-tight">Mes pièces</h1>
-        <p className="mt-2 max-w-prose text-muted-foreground">
-          Les pièces de votre stock que vous pouvez céder. Les techniciens les trouvent et vous appellent : rien
-          n&apos;est réservé ni payé sur la plateforme.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
-          <Link href="/technicien/pieces/import" className="font-medium text-primary underline underline-offset-4">
-            Importer un fichier ou synchroniser
-          </Link>
-          <Link href="/technicien/pieces" className="font-medium text-primary underline underline-offset-4">
-            Chercher une pièce
-          </Link>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Pièces détachées</h1>
+          <p className="mt-2 max-w-prose text-muted-foreground">
+            Les pièces de votre stock que vous pouvez céder. Les techniciens les trouvent et vous appellent : rien
+            n&apos;est réservé ni payé sur la plateforme.
+          </p>
         </div>
-        <div className="mt-8">
+        <PartsTabs current="manage" />
+        <div className="flex w-full max-w-2xl flex-col gap-6">
+          <div className="flex flex-wrap gap-3">
+            <a href="#new-part-title" className={buttonVariants({ variant: "outline", size: "touch" })}>
+              <Plus aria-hidden="true" data-icon="inline-start" />
+              Ajouter une pièce
+            </a>
+            <Link href="/technicien/pieces/import" className={buttonVariants({ variant: "ghost", size: "touch" })}>
+              Importer un fichier
+            </Link>
+          </div>
           <Suspense fallback={<ManageSkeleton />}>
             <Manage searchParams={searchParams} />
           </Suspense>

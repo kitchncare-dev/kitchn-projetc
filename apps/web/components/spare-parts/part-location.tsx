@@ -38,7 +38,7 @@ export function PartLocation({ part }: { part: SparePart }) {
             <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>
               {part.place.city} ({part.place.department_code})
-              {part.distance_km !== null ? `, à ${km.format(part.distance_km)} km de votre zone` : ""} · chez{" "}
+              {part.distance_km !== null ? `, à ${km.format(part.distance_km)} km de vous` : ""} · chez{" "}
               {part.seller_name}
             </span>
           </p>

@@ -402,7 +402,7 @@ Règles de mise à jour :
 | F30 | POST | `/v1/me/push-devices` | Enregistrer un appareil pour les notifications push | connecté | TODO | TODO |
 | F30 | DELETE | `/v1/me/push-devices/{id}` | Retirer un appareil | connecté | TODO | TODO |
 | **F31 Pièces détachées** | | | | | | |
-| F31 | GET | `/v1/spare-parts` | Chercher une pièce (`q` : nom, marque, description, référence sans espaces ni tirets ; `equipment_type_id`, `department` ; pagination) : pièces disponibles des CHR acceptés, les plus proches de la zone du technicien d'abord ; sans téléphone ni adresse | connecté | OK | Yes |
+| F31 | GET | `/v1/spare-parts` | Chercher une pièce (`q` : nom, marque, description, référence sans espaces ni tirets ; `equipment_type_id`, `department` ; `sort` : `NEAREST` par défaut ou `RECENT` ; `from_establishment_id` : distances depuis cet établissement, 404 s'il n'est pas accessible ; pagination) : pièces disponibles des CHR acceptés, sans téléphone ni adresse ; `distance_from` dit d'où les distances sont mesurées (`ESTABLISHMENT`, `SERVICE_AREA`, `DEPOT`, ou `null`) | connecté | OK | Yes |
 | F31 | GET | `/v1/spare-parts/{id}` | Détail d'une pièce, sans les coordonnées (404 `spare_part_not_found` si retirée ou CHR non visible) | connecté | OK | Yes |
 | F31 | GET | `/v1/spare-parts/{id}/contact` | Coordonnées : CHR, personne à appeler, téléphone, lieu de retrait et sa position (`latitude`, `longitude`, null si non localisé) pour la carte et « Y aller » | connecté | OK | Yes |
 | F31 | GET | `/v1/spare-parts/{id}/photo` | Lien temporaire (5 minutes) vers la photo d'une pièce publiée, ou d'une pièce de son organisation même avant l'acceptation du dossier (404 `spare_part_photo_not_found`) | connecté | OK | Yes |

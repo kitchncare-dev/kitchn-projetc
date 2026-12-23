@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftRight, Building2, LogOut, ShieldCheck, Store, UserRound } from "lucide-react";
 
+import { EstablishmentSwitch, type EstablishmentOption } from "@/components/space/establishment-switch";
 import { LogoutForm } from "@/components/site/logout-form";
 import { Avatar } from "@/components/ui/avatar";
 import { ColorSchemeSwitch } from "@/components/ui/color-scheme-switch";
@@ -18,6 +19,8 @@ export function ProfileMenu({
   canSwitchSpace = false,
   organizationLinks = false,
   adminLink = false,
+  establishments = [],
+  currentEstablishmentId = null,
 }: {
   firstName: string;
   lastName: string;
@@ -31,8 +34,13 @@ export function ProfileMenu({
   organizationLinks?: boolean;
   /** Équipe de la plateforme : lien vers l'administration. */
   adminLink?: boolean;
+  /** Restaurateur : ses établissements ; à partir de deux, le menu permet d'en changer. */
+  establishments?: EstablishmentOption[];
+  currentEstablishmentId?: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const several = establishments.length > 1;
+  const establishment = several ? establishments.find((item) => item.id === currentEstablishmentId) : undefined;
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -70,7 +78,7 @@ export function ProfileMenu({
       >
         <Avatar firstName={firstName} lastName={lastName} />
         <span aria-hidden="true" className="min-w-0">
-          <span className="block truncate font-medium">{organization}</span>
+          <span className="block truncate font-medium">{establishment?.name ?? organization}</span>
           <span className="block truncate text-sm text-muted-foreground">
             {firstName} {lastName}
           </span>
@@ -79,7 +87,7 @@ export function ProfileMenu({
       {open ? (
         <div
           id={panelId}
-          className="absolute top-full left-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md"
+          className="absolute top-full left-0 z-20 mt-2 w-80 max-h-[calc(100dvh-10rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md"
         >
           <div className="px-3 py-2">
             <p className="font-medium">
@@ -87,6 +95,16 @@ export function ProfileMenu({
             </p>
             <p className="truncate text-sm text-muted-foreground">{email}</p>
           </div>
+          {several ? (
+            <EstablishmentSwitch
+              establishments={establishments}
+              currentId={currentEstablishmentId}
+              onDone={() => {
+                setOpen(false);
+                buttonRef.current?.focus();
+              }}
+            />
+          ) : null}
           <div className="border-t border-border px-1 py-2">
             <ColorSchemeSwitch />
           </div>

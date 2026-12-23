@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { UnreadCount } from "@/lib/customer/notifications";
 
+import type { EstablishmentOption } from "./establishment-switch";
 import { ProfileMenu } from "./profile-menu";
 
 /**
@@ -23,6 +24,8 @@ export function TopBar({
   canSwitchSpace = false,
   organizationLinks = false,
   adminLink = false,
+  establishments,
+  currentEstablishmentId,
 }: {
   firstName: string;
   lastName: string;
@@ -41,6 +44,9 @@ export function TopBar({
   organizationLinks?: boolean;
   /** Équipe de la plateforme : « Administration » dans le menu du profil. */
   adminLink?: boolean;
+  /** Restaurateur : établissements et établissement courant (menu du profil). */
+  establishments?: EstablishmentOption[];
+  currentEstablishmentId?: string | null;
 }) {
   return (
     <header className="border-b border-border">
@@ -61,6 +67,8 @@ export function TopBar({
             canSwitchSpace={canSwitchSpace}
             organizationLinks={organizationLinks}
             adminLink={adminLink}
+            establishments={establishments}
+            currentEstablishmentId={currentEstablishmentId}
           />
         </div>
         {nav}

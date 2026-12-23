@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, CloudUpload, Minus, Plus } from "lucide-react";
+import { Camera, ChevronDown, CloudUpload, ImageIcon, LoaderCircle, Minus, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { choiceCardClass } from "@/components/ui/choice-card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/field";
@@ -17,24 +18,28 @@ import {
   catalogTypeKey,
   type ThermalClass,
 } from "@/lib/customer/equipment";
+import { addEquipmentDocument } from "@/lib/customer/equipment-detail-actions";
 import {
   createEquipment,
   type AttributeValue,
   type EquipmentFields,
   type NewEquipmentInput,
 } from "@/lib/customer/equipment-actions";
-import { EQUIPMENT_CREATE_KIND } from "@/lib/customer/equipment-outbox";
+import { EQUIPMENT_CREATE_KIND, type EquipmentCreateVariables } from "@/lib/customer/equipment-outbox";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import { enqueue } from "@/lib/offline/outbox";
+import { pendingFiles } from "@/lib/offline/storage";
+import { compressPhoto } from "@/lib/photo-compression";
+import { DOCUMENT_MAX_BYTES } from "@/lib/technician/documents";
 import { cn } from "@/lib/utils";
 
 // Formulaire R11 (ADR 0013 : action « en file »). En ligne, l'ajout part tout de suite et les refus de l'API
 // s'affichent sous les champs ; hors ligne (ou service indisponible), il est gardé sur l'appareil et part au
-// retour du réseau, avec la même clé Idempotency-Key : jamais de doublon.
+// retour du réseau, avec la même clé Idempotency-Key : jamais de doublon. La photo facultative (demande du
+// propriétaire, 2026-12-23) est jointe à la fiche juste après l'ajout, ou gardée avec lui dans la file.
 
 type Option = { id: string; name: string };
-type LibraryOption = Option & { establishmentId: string };
 type CatalogOption = Option & { thermalClass: ThermalClass };
 
 type TypeAttribute = {
@@ -113,18 +118,21 @@ function formField(apiField: string | undefined): string {
 
 export function NewEquipmentForm({
   ownerId,
-  establishments,
+  establishment,
+  severalEstablishments,
   libraries,
   catalog,
-  initialEstablishmentId,
   initialLibraryId,
   canCreateLibrary,
 }: {
   ownerId: string;
-  establishments: Option[];
-  libraries: LibraryOption[];
+  /** Établissement courant : l'équipement y est ajouté. */
+  establishment: Option;
+  /** Plusieurs établissements : le formulaire rappelle lequel reçoit l'équipement. */
+  severalEstablishments: boolean;
+  /** Bibliothèques de cet établissement. */
+  libraries: Option[];
   catalog: CatalogOption[];
-  initialEstablishmentId: string;
   initialLibraryId: string | null;
   canCreateLibrary: boolean;
 }) {
@@ -134,8 +142,7 @@ export function NewEquipmentForm({
   const [sending, startSending] = useTransition();
   const key = useRef<string | null>(null);
 
-  const [establishmentId, setEstablishmentId] = useState(initialEstablishmentId);
-  const here = libraries.filter((library) => library.establishmentId === establishmentId);
+  const here = libraries;
   const [chosenLibrary, setChosenLibrary] = useState<string | null>(initialLibraryId);
   const libraryId = here.find((library) => library.id === chosenLibrary)?.id ?? here[0]?.id ?? null;
 
@@ -151,6 +158,10 @@ export function NewEquipmentForm({
   const [model, setModel] = useState("");
   const [serial, setSerial] = useState("");
   const [location, setLocation] = useState("");
+  // Photo (un seul appareil) : compressée au choix, jointe après l'ajout
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const errorRef = useRef<HTMLParagraphElement>(null);
   const [queued, setQueued] = useState<string | null>(null);
@@ -211,6 +222,22 @@ export function NewEquipmentForm({
   const brandSuggestions = (brands.data?.items ?? [])
     .filter((brand) => brand.name.toLocaleLowerCase("fr") !== brandName.trim().toLocaleLowerCase("fr"))
     .slice(0, 5);
+
+  async function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    clear("photo");
+    if (file.type && !file.type.startsWith("image/"))
+      return setErrors((current) => ({ ...current, photo: "Choisissez une photo (JPEG, PNG, WebP ou HEIC)." }));
+    setPreparing(true);
+    try {
+      const compressed = await compressPhoto(file);
+      if (compressed.size > DOCUMENT_MAX_BYTES)
+        setErrors((current) => ({ ...current, photo: "Cette photo dépasse 10 Mo : choisissez-en une moins lourde." }));
+      else setPhoto(compressed);
+    } finally {
+      setPreparing(false);
+    }
+  }
 
   const needsLibrary = libraryId === null;
   const blocked = needsLibrary && !canCreateLibrary;
@@ -276,6 +303,7 @@ export function NewEquipmentForm({
     setModel("");
     setSerial("");
     setLocation("");
+    setPhoto(null);
     setErrors({});
   }
 
@@ -286,11 +314,14 @@ export function NewEquipmentForm({
    */
   async function queue(input: NewEquipmentInput, stay: boolean) {
     const label = quantity > 1 ? `${typeName.trim()} (${quantity})` : name.trim() || typeName.trim();
-    await enqueue<NewEquipmentInput>({
+    const attached = quantity === 1 ? photo : null;
+    const fileId = attached ? crypto.randomUUID() : null;
+    if (attached && fileId) await pendingFiles.put(fileId, attached);
+    await enqueue<EquipmentCreateVariables>({
       kind: EQUIPMENT_CREATE_KIND,
       ownerId,
-      variables: input,
-      fileIds: [],
+      variables: attached && fileId ? { ...input, photo: { fileId, name: attached.name, type: attached.type } } : input,
+      fileIds: fileId ? [fileId] : [],
       label,
     });
     toast({
@@ -307,12 +338,12 @@ export function NewEquipmentForm({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (sending || blocked) return;
+    if (sending || blocked || preparing) return;
     const found = validate();
     if (Object.keys(found).length > 0) return showErrors(found);
     key.current ??= crypto.randomUUID();
     const input: NewEquipmentInput = {
-      establishmentId,
+      establishmentId: establishment.id,
       libraryId,
       quantity,
       fields: fields(),
@@ -323,6 +354,16 @@ export function NewEquipmentForm({
     startSending(async () => {
       const result = await createEquipment(input);
       if (result.ok) {
+        if (photo && quantity === 1) {
+          const data = new FormData();
+          data.set("file", photo, photo.name);
+          data.set("kind", "PHOTO");
+          const added = await addEquipmentDocument(result.ids[0], data, `${input.key}:photo`);
+          // Service indisponible : la file reprend l'ajout avec la même clé (sans doublon), puis joint la photo
+          if (!added.ok && added.kind === "unavailable") return void queue(input, false);
+          if (!added.ok)
+            toast({ tone: "info", title: "Équipement ajouté sans sa photo", description: `${added.message} Ajoutez-la depuis sa fiche.` });
+        }
         await client.invalidateQueries({ queryKey: [EQUIPMENT_KEY] });
         router.push(
           quantity > 1
@@ -440,24 +481,15 @@ export function NewEquipmentForm({
       ) : null}
 
       <fieldset disabled={sending} className="contents">
-        {establishments.length > 1 || here.length > 1 || needsLibrary ? (
+        {severalEstablishments || here.length > 1 || needsLibrary ? (
           <Section title="Où se trouve-t-il ?">
-            {establishments.length > 1 ? (
-              <ul aria-label="Établissement" className="flex flex-col gap-2">
-                {establishments.map((item) => (
-                  <ChoiceRow
-                    key={item.id}
-                    name="establishment"
-                    checked={item.id === establishmentId}
-                    onChange={() => {
-                      setEstablishmentId(item.id);
-                      setChosenLibrary(null);
-                    }}
-                  >
-                    {item.name}
-                  </ChoiceRow>
-                ))}
-              </ul>
+            {severalEstablishments ? (
+              <p>
+                <span className="font-medium">{establishment.name}</span>
+                <span className="block text-sm text-muted-foreground">
+                  Pour l&apos;ajouter ailleurs, changez d&apos;établissement depuis votre profil.
+                </span>
+              </p>
             ) : null}
             {here.length > 1 ? (
               <>
@@ -620,6 +652,75 @@ export function NewEquipmentForm({
           </p>
         </Section>
 
+        <Section title="Photo">
+          <p className="-mt-2 text-sm text-muted-foreground">
+            {quantity > 1
+              ? "Une fiche par appareil : ajoutez les photos ensuite, sur chaque fiche."
+              : "Facultatif : l'appareil, ou sa plaque signalétique."}
+          </p>
+          {quantity === 1 && photo ? (
+            <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4">
+              <span className="flex min-w-0 items-center gap-2 text-sm">
+                <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                <span className="truncate">{photo.name}</span>
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                className="size-11 shrink-0"
+                aria-label={`Retirer ${photo.name}`}
+                isDisabled={sending}
+                onPress={() => {
+                  setPhoto(null);
+                  requestAnimationFrame(() => photoInput.current?.focus());
+                }}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+          ) : null}
+          {quantity === 1 && !photo ? (
+            <div>
+              <input
+                ref={photoInput}
+                id="equipment-photo"
+                type="file"
+                accept="image/*"
+                disabled={preparing}
+                aria-describedby={errors.photo ? "equipment-photo-error" : undefined}
+                className="peer sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  void choosePhoto(file);
+                }}
+              />
+              <label
+                htmlFor="equipment-photo"
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "touch",
+                  className:
+                    "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+                })}
+              >
+                {preparing ? (
+                  <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+                ) : (
+                  <Camera aria-hidden="true" className="size-4" />
+                )}
+                {preparing ? "Préparation…" : "Ajouter une photo"}
+              </label>
+            </div>
+          ) : null}
+          {errors.photo ? (
+            <p id="equipment-photo-error" role="alert" className="text-sm text-destructive">
+              {errors.photo}
+            </p>
+          ) : null}
+        </Section>
+
         <section className="flex flex-col gap-4">
           <button
             type="button"
@@ -703,7 +804,7 @@ export function NewEquipmentForm({
       </fieldset>
 
       <div className="flex flex-col gap-3 sm:flex-row-reverse sm:justify-start">
-        <Button type="submit" size="touch" isDisabled={sending || blocked} className="w-full sm:w-auto" isPending={sending}>
+        <Button type="submit" size="touch" isDisabled={sending || blocked || preparing} className="w-full sm:w-auto" isPending={sending}>
           {sending ? "Ajout en cours" : quantity > 1 ? `Ajouter (${quantity})` : "Ajouter"}
         </Button>
         <Button type="button" variant="outline" size="touch" className="w-full sm:w-auto" onPress={() => router.push("/equipements")}>

@@ -28,7 +28,7 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 ### T02 `/technicien/dossier` : mon dossier (F10)
 - **Pièces facultatives repliées (2026-12-18, audit mobile)** : celles déjà déposées restent visibles ; les autres sont derrière « Ajouter une pièce facultative (N) » (≈ 1 000 px de moins sur téléphone).
 - **Statut** : faite (`apps/web/app/technicien/dossier/`), **accueil de l'espace** tant que les propositions (T10) n'existent pas (`/technicien` y redirige). Le premier dépôt peut aussi se faire à la fin de `/inscription/technicien` (P03), dont l'écran final mène ici (« Voir mon dossier »).
-- **Écran** : état du dossier (titre et explication par statut, date d'envoi, message de l'administration s'il y en a un) ; pièces exigées puis facultatives : fichiers déposés avec leur état (en attente, accepté, accepté mais expire bientôt, refusé avec motif, expiré, date d'expiration), formulaire de dépôt pour une pièce absente, refusée, expirée ou qui expire bientôt (si `upload_document`) ; « Envoyer mon dossier » après les pièces ; « Votre entreprise » en lecture.
+- **Écran** : état du dossier (titre et explication par statut, date d'envoi, message de l'administration s'il y en a un) ; pièces exigées puis facultatives : fichiers déposés avec leur état (en attente, accepté, accepté mais expire bientôt, refusé avec motif, expiré, date d'expiration), dépôt dès le choix du fichier, sans bouton « Déposer » (demande du propriétaire, 2026-12-23 ; date d'expiration demandée d'abord si elle est exigée, le fichier part quand les deux sont là), pour une pièce absente, refusée, expirée ou qui expire bientôt (si `upload_document`) ; « Envoyer mon dossier » après les pièces ; « Votre entreprise » en lecture.
 - **États** : squelette pendant le chargement ; erreur « Service indisponible » avec « Réessayer » (`app/technicien/error.tsx`) ; après chaque dépôt, retrait ou envoi, la page est relue depuis l'API.
 - **Non fait** : « Enregistrer » (modification des informations, `PATCH`) et « Télécharger » ; étapes graphiques du statut.
 - **Données** : `GET /v1/me/technician-profile` (statut, motifs, `missing_requirements`, `allowed_actions`, justificatifs avec leurs propres `allowed_actions`), `GET /v1/technician-document-types` (justificatifs exigés ou facultatifs).
@@ -37,9 +37,9 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 | Bouton | Affiché si (`allowed_actions`) | Action | Ensuite |
 |---|---|---|---|
 | Enregistrer (identité, adresse, présentation) | `update` | `PATCH /v1/me/technician-profile` | confirmation |
-| Déposer un justificatif | `upload_document` | type, fichier, date d'expiration si demandée ; `POST /v1/me/technician-profile/documents` | justificatif listé « en attente » |
+| Choisir un fichier (dépôt immédiat) | `upload_document` | type, fichier, date d'expiration si demandée ; `POST /v1/me/technician-profile/documents` | justificatif listé « en attente » |
 | Télécharger (par justificatif) | toujours | `GET /v1/me/technician-profile/documents/{id}/download` | fichier |
-| Retirer (par justificatif) | justificatif : `archive` | `POST /v1/me/technician-profile/documents/{id}/archive` | justificatif retiré |
+| Croix « Retirer » (par justificatif) | justificatif : `archive` | `POST /v1/me/technician-profile/documents/{id}/archive` | justificatif retiré |
 | Envoyer mon dossier | `submit` | `POST /v1/me/technician-profile/submit` | statut « envoyé » ; détail des pièces manquantes si refusé (`incomplete_profile`) |
 
 ### Mes avis `/technicien/avis` (F23, 2026-12-10)
