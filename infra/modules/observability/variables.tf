@@ -150,3 +150,21 @@ variable "sweep_heartbeat_absence" {
   description = "Durée sans balayage d'une minute avant l'alerte"
   default     = "600s"
 }
+
+# ---------------- Antivirus des fichiers (ADR 0028) ----------------
+
+variable "enable_file_scanner_alerts" {
+  type        = bool
+  description = "Alertes de l'antivirus (même valeur que file_scanner_enabled du module app)"
+  default     = false
+}
+
+variable "file_scanner_service" {
+  type    = string
+  default = "file-scanner"
+}
+
+variable "file_scanner_signatures_job" {
+  type    = string
+  default = "file-scanner-signatures"
+}

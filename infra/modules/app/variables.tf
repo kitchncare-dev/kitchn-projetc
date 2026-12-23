@@ -46,3 +46,20 @@ variable "redis_memory_size_gb" {
   type    = number
   default = 1
 }
+
+
+# ---------------- Antivirus des fichiers (ADR 0028) ----------------
+
+# true : l'API et le worker reçoivent FILE_SCANNER_URL ; les PDF et photos HEIC non analysés sont alors cachés aux
+# autres organisations, et la mise à jour des signatures est planifiée. À passer à true seulement après un déploiement
+# réussi de file-scanner (apps/file-scanner/README.md).
+variable "file_scanner_enabled" {
+  type    = bool
+  default = false
+}
+
+# Cloud Scheduler peut appeler un job d'une autre région : celle de l'agent SRE, où il est déjà utilisé.
+variable "scheduler_region" {
+  type    = string
+  default = "europe-west1"
+}

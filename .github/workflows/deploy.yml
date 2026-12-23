@@ -16,6 +16,10 @@ on:
         description: "Déployer le front (my-web-app)"
         type: boolean
         default: true
+      scanner:
+        description: "Déployer l'antivirus (file-scanner) et mettre à jour ses signatures"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-${{ github.ref_name }}
@@ -38,6 +42,7 @@ jobs:
     outputs:
       api: ${{ steps.filter.outputs.api }}
       web: ${{ steps.filter.outputs.web }}
+      scanner: ${{ steps.filter.outputs.scanner }}
 
     steps:
       - uses: actions/checkout@v4
@@ -51,32 +56,38 @@ jobs:
           BEFORE: ${{ github.event.before }}
           INPUT_API: ${{ inputs.api }}
           INPUT_WEB: ${{ inputs.web }}
+          INPUT_SCANNER: ${{ inputs.scanner }}
         run: |
           api=false
           web=false
+          scanner=false
 
           if [ "$EVENT" = "workflow_dispatch" ]; then
             echo "Lancement manuel : on suit les cases cochées."
             api="$INPUT_API"
             web="$INPUT_WEB"
+            scanner="$INPUT_SCANNER"
           elif ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             # Premier push de la branche, ou historique réécrit : on ne sait pas comparer
             echo "Commit précédent introuvable : on déploie tout par sécurité."
             api=true
             web=true
+            scanner=true
           else
             CHANGED=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
             echo "Fichiers modifiés :"
             echo "$CHANGED"
             if echo "$CHANGED" | grep -q '^apps/api/'; then api=true; fi
             if echo "$CHANGED" | grep -q '^apps/web/'; then web=true; fi
+            if echo "$CHANGED" | grep -q '^apps/file-scanner/'; then scanner=true; fi
             # Une modification de ce workflow redéploie tout, pour le tester en entier
-            if echo "$CHANGED" | grep -q '^\.github/workflows/deploy\.yml$'; then api=true; web=true; fi
+            if echo "$CHANGED" | grep -q '^\.github/workflows/deploy\.yml$'; then api=true; web=true; scanner=true; fi
           fi
 
           echo "api=$api" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "### À déployer : API = $api, Web = $web" >> "$GITHUB_STEP_SUMMARY"
+          echo "scanner=$scanner" >> "$GITHUB_OUTPUT"
+          echo "### À déployer : API = $api, Web = $web, Antivirus = $scanner" >> "$GITHUB_STEP_SUMMARY"
 
   # ------------------------------------------------------------------
   # Déploiement : sauté si rien à déployer (pas de demande d'approbation en prod)
@@ -300,4 +311,92 @@ jobs:
           bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
           text: "${{ job.status == 'success' && '🚀 Déploiement dev réussi' || '❌ Déploiement dev échoué (retour arrière automatique)' }} — API : ${{ env.DEPLOY_API == 'true' && 'déployée' || 'inchangée' }}, web : ${{ env.DEPLOY_WEB == 'true' && 'déployé' || 'inchangé' }}\n${{ github.event.head_commit.message || 'lancement manuel' }}"
+          buttons: '[[{"text":"Voir l’exécution","url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}]]'
+
+  # ------------------------------------------------------------------
+  # Antivirus des fichiers (ADR 0028) : service file-scanner et job des signatures, même image.
+  # À part de l'API et du front : un échec ici n'annule pas leur déploiement, et inversement. En panne, les PDF
+  # attendent leur analyse ; le reste du site fonctionne.
+  # ------------------------------------------------------------------
+  deploy-file-scanner:
+    name: deploy-file-scanner
+    needs: changes
+    if: needs.changes.outputs.scanner == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    environment: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      REPOSITORY: app
+      SCANNER_SERVICE: file-scanner           # créés par Terraform (infra/modules/app/file-scanner.tf)
+      SIGNATURES_JOB: file-scanner-signatures
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authentification Google Cloud (sans clé)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # Tant que Terraform n'a pas créé le service, l'antivirus reste inactif et les étapes suivantes sont sautées.
+      - name: Vérifier que Terraform a créé l'antivirus
+        id: infra
+        run: |
+          services=$(gcloud run services list --project "$PROJECT_ID" --region "$REGION" --format='value(metadata.name)')
+          if echo "$services" | grep -qx "$SCANNER_SERVICE"; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Le service $SCANNER_SERVICE n'existe pas encore (Terraform à appliquer) : déploiement sauté."
+          fi
+
+      - name: Construire et publier l'image
+        if: steps.infra.outputs.ready == 'true'
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/file-scanner:$GITHUB_SHA"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" apps/file-scanner
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      # D'abord les signatures : sans elles, le service refuse de démarrer.
+      - name: Mettre à jour les signatures
+        if: steps.infra.outputs.ready == 'true'
+        run: |
+          gcloud run jobs update "$SIGNATURES_JOB" --image "$IMAGE" \
+            --project "$PROJECT_ID" --region "$REGION"
+          if ! gcloud run jobs execute "$SIGNATURES_JOB" --wait \
+                 --project "$PROJECT_ID" --region "$REGION"; then
+            echo "::error::La mise à jour des signatures a échoué : voir Cloud Run > Jobs > $SIGNATURES_JOB > Journaux. Le service n'a pas été modifié."
+            exit 1
+          fi
+
+      # Service privé, sans contrôle par curl : Cloud Run ne bascule que si la nouvelle révision démarre, donc si
+      # ClamAV a chargé ses signatures. Sinon l'ancienne révision reste en place.
+      - name: Déployer le service
+        if: steps.infra.outputs.ready == 'true'
+        run: |
+          gcloud run services update "$SCANNER_SERVICE" --image "$IMAGE" \
+            --project "$PROJECT_ID" --region "$REGION"
+          gcloud run services update-traffic "$SCANNER_SERVICE" --to-latest \
+            --project "$PROJECT_ID" --region "$REGION"
+          echo "### Antivirus déployé : $IMAGE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notification Telegram
+        if: always() && github.ref_name == 'dev' && (steps.infra.outputs.ready == 'true' || job.status != 'success')
+        uses: ./.github/actions/telegram-notify
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          text: "${{ job.status == 'success' && '🛡 Antivirus dev déployé' || '❌ Déploiement de l’antivirus dev échoué' }}"
           buttons: '[[{"text":"Voir l’exécution","url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}]]'

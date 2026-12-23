@@ -63,6 +63,14 @@ resource "google_service_account_iam_member" "act_as_web_runtime" {
   member             = "serviceAccount:${google_service_account.deploy.email}"
 }
 
+# Même droit pour les identités de l'antivirus (service file-scanner et job des signatures, ADR 0028)
+resource "google_service_account_iam_member" "act_as_extra_runtime" {
+  for_each           = var.extra_runtime_sa_emails
+  service_account_id = "projects/${var.project_id}/serviceAccounts/${each.value}"
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.deploy.email}"
+}
+
 resource "google_artifact_registry_repository_iam_member" "push" {
   project    = var.project_id
   location   = var.region

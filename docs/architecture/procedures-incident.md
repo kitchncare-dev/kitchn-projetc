@@ -68,6 +68,6 @@ Repères : service `file-scanner`, appelé par `my-api-worker` après chaque dé
 **Stabiliser**
 - Service qui ne démarre pas : bucket des signatures vide (lancer le job) ou mémoire insuffisante. Le balayage reprend seul les fichiers en attente.
 - Un seul fichier en échec répété : trop gros une fois décompressé. Demander une autre version au déposant.
-- Panne longue : retirer `FILE_SCANNER_URL` rouvre les fichiers **sans analyse**. C'est une décision du propriétaire, pas un geste d'urgence.
+- Panne longue : `file_scanner_enabled = false` (Terraform) rouvre les fichiers **sans analyse**. C'est une décision du propriétaire, pas un geste d'urgence.
 
 **Fichier infecté** : il est déjà bloqué pour tous et le déposant est prévenu. Lire la trace `file.infected` du journal d'audit ; plusieurs fichiers d'un même compte : le suspendre.
