@@ -406,7 +406,7 @@ Règles de mise à jour :
 | F31 | GET | `/v1/spare-parts/{id}` | Détail d'une pièce, sans les coordonnées (404 `spare_part_not_found` si retirée ou CHR non visible) | connecté | OK | Yes |
 | F31 | GET | `/v1/spare-parts/{id}/contact` | Coordonnées : CHR, personne à appeler, téléphone, lieu de retrait | connecté | OK | Yes |
 | F31 | GET | `/v1/spare-parts/{id}/photo` | Lien temporaire (5 minutes) vers la photo d'une pièce publiée, ou d'une pièce de son organisation même avant l'acceptation du dossier (404 `spare_part_photo_not_found`) | connecté | OK | Yes |
-| F31 | GET | `/v1/organizations/{id}/spare-parts` | Pièces disponibles du service technique, avec `visible` (dossier accepté) et `allowed_actions` (409 `spare_parts_chr_only` hors CHR) | spare_part.manage | OK | Yes |
+| F31 | GET | `/v1/organizations/{id}/spare-parts` | Pièces disponibles du service technique, paginées (`limit`, `offset`, `total`) et filtrées par `q` (nom, marque, référence, référence interne), avec `external_ref`, `visible` par pièce (quantité non nulle), avec `visible` (dossier accepté) et `allowed_actions` (409 `spare_parts_chr_only` hors CHR) | spare_part.manage | OK | Yes |
 | F31 | POST | `/v1/organizations/{id}/spare-parts` | Proposer une pièce (422 `unsupported_territory`, `equipment_type_not_found` ; adresse géolocalisée si possible) (`Idempotency-Key`) | spare_part.manage | OK | Yes |
 | F31 | PATCH | `/v1/organizations/{id}/spare-parts/{partId}` | Modifier une pièce disponible (adresse relocalisée si elle change) | spare_part.manage | OK | Yes |
 | F31 | POST | `/v1/organizations/{id}/spare-parts/{partId}/withdraw` | Retirer une pièce : elle disparaît pour tous (204) | spare_part.manage | OK | Yes |

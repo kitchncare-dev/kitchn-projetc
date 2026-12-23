@@ -15,19 +15,31 @@ import { ManageView } from "./manage-view";
 
 export const metadata: Metadata = { title: "Mes pièces" };
 
-async function Manage() {
+const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+
+async function Manage({ searchParams }: { searchParams: PageProps<"/technicien/pieces/gerer">["searchParams"] }) {
   const context = await getTechnicianContext();
   if (!context) return null; // le layout a déjà redirigé
   const { session, organization } = context;
   if (!sellsSpareParts(organization)) notFound();
-  const own = await fetchOwnSpareParts(session.accessToken, organization.id);
+  const params = await searchParams;
+  const q = one(params.q).trim().slice(0, 100);
+  const parsed = Number.parseInt(one(params.page), 10);
+  const page = Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, 500) : 1;
+  const own = await fetchOwnSpareParts(session.accessToken, organization.id, { q: q || undefined, page });
   if (!own) return <TeamUnavailable what="Vos pièces" />;
   // Coordonnées et lieu de retrait repris de la dernière pièce : on les ressaisit rarement
-  const last = own.items[0];
+  const last =
+    own.items[0] ??
+    (q || page > 1
+      ? (await fetchOwnSpareParts(session.accessToken, organization.id, { limit: 1 }))?.items[0]
+      : undefined);
   return (
     <ManageView
       organizationId={organization.id}
       parts={own.items}
+      total={own.total}
+      query={{ q, page }}
       visible={own.visible}
       defaults={{
         contact_name: last?.contact_name ?? `${session.me.first_name} ${session.me.last_name}`,
@@ -49,7 +61,7 @@ function ManageSkeleton() {
   );
 }
 
-export default function ManagePartsPage() {
+export default function ManagePartsPage({ searchParams }: PageProps<"/technicien/pieces/gerer">) {
   return (
     <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
       <div className="mx-auto w-full max-w-2xl">
@@ -68,7 +80,7 @@ export default function ManagePartsPage() {
         </div>
         <div className="mt-8">
           <Suspense fallback={<ManageSkeleton />}>
-            <Manage />
+            <Manage searchParams={searchParams} />
           </Suspense>
         </div>
       </div>

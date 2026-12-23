@@ -372,7 +372,8 @@ function SyncToken({
   const offline = useIsOffline();
   const [pending, startTransition] = useTransition();
   const [created, setCreated] = useState<string | null>(null);
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  // Confirmation en ligne avant de couper l'envoi en cours : révoquer, ou remplacer un jeton existant
+  const [confirm, setConfirm] = useState<"revoke" | "replace" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   function create() {
@@ -384,6 +385,7 @@ function SyncToken({
         return;
       }
       setCreated(result.value.token);
+      setConfirm(null);
       router.refresh();
     });
   }
@@ -397,7 +399,7 @@ function SyncToken({
         return;
       }
       setCreated(null);
-      setConfirmRevoke(false);
+      setConfirm(null);
       toast({ title: "Jeton révoqué", description: "Votre logiciel ne peut plus envoyer de pièces." });
       router.refresh();
     });
@@ -444,25 +446,39 @@ function SyncToken({
         ) : null}
         {!ready ? (
           <p className="text-muted-foreground">Enregistrez d&apos;abord le lieu de retrait et le contact ci-dessus.</p>
-        ) : confirmRevoke ? (
+        ) : confirm ? (
           <div className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4">
-            <p>Révoquer le jeton ? Votre logiciel ne pourra plus envoyer de pièces ; vos pièces restent en ligne.</p>
+            <p>
+              {confirm === "revoke"
+                ? "Révoquer le jeton ? Votre logiciel ne pourra plus envoyer de pièces ; vos pièces restent en ligne."
+                : "Remplacer le jeton ? L'actuel cesse aussitôt de fonctionner : il faudra donner le nouveau à votre logiciel."}
+            </p>
             <div className="flex flex-wrap gap-3">
-              <Button variant="destructive" isDisabled={offline || pending} isPending={pending} onPress={revoke}>
-                Révoquer
+              <Button
+                variant="destructive"
+                isDisabled={offline || pending}
+                isPending={pending}
+                onPress={confirm === "revoke" ? revoke : create}
+              >
+                {confirm === "revoke" ? "Révoquer" : "Remplacer"}
               </Button>
-              <Button variant="ghost" onPress={() => setConfirmRevoke(false)}>
+              <Button variant="ghost" onPress={() => setConfirm(null)}>
                 Annuler
               </Button>
             </div>
           </div>
         ) : (
           <div className="flex flex-wrap gap-3">
-            <Button variant="outline" isDisabled={offline || pending} isPending={pending} onPress={create}>
+            <Button
+              variant="outline"
+              isDisabled={offline || pending}
+              isPending={pending}
+              onPress={token ? () => setConfirm("replace") : create}
+            >
               {token ? "Remplacer le jeton" : "Créer un jeton"}
             </Button>
             {token ? (
-              <Button variant="ghost" className="text-destructive" isDisabled={offline || pending} onPress={() => setConfirmRevoke(true)}>
+              <Button variant="ghost" className="text-destructive" isDisabled={offline || pending} onPress={() => setConfirm("revoke")}>
                 Révoquer
               </Button>
             ) : null}

@@ -25,13 +25,22 @@ export async function searchSpareParts(
   }
 }
 
+export type OwnSparePartsPage = { items: OwnSparePart[]; total: number; visible: boolean };
+
+/** Mes pièces, paginées (20 par page) et filtrées par `q` (nom, marque, référence, référence interne). */
 export async function fetchOwnSpareParts(
   accessToken: string,
   organizationId: string,
-): Promise<{ items: OwnSparePart[]; visible: boolean } | null> {
+  query: { q?: string; page?: number; limit?: number } = {},
+): Promise<OwnSparePartsPage | null> {
+  const limit = query.limit ?? SPARE_PARTS_PAGE_SIZE;
+  const params = new URLSearchParams({ limit: String(limit), offset: String(((query.page ?? 1) - 1) * limit) });
+  if (query.q) params.set("q", query.q);
   try {
-    const response = await apiFetch(`/v1/organizations/${organizationId}/spare-parts`, { accessToken });
-    return response.ok ? ((await response.json()) as { items: OwnSparePart[]; visible: boolean }) : null;
+    const response = await apiFetch(`/v1/organizations/${organizationId}/spare-parts?${params.toString()}`, {
+      accessToken,
+    });
+    return response.ok ? ((await response.json()) as OwnSparePartsPage) : null;
   } catch {
     return null;
   }

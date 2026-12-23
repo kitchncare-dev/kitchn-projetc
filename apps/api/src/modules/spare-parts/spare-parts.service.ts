@@ -18,6 +18,7 @@ import type { DownloadLinkDto } from '../technicians/dto/technician.dto.js';
 import {
   OWN_SPARE_PART_ACTIONS,
   type CreateSparePartDto,
+  type ListOwnSparePartsQueryDto,
   type OwnSparePartDto,
   type OwnSparePartsDto,
   type SearchSparePartsQueryDto,
@@ -66,17 +67,45 @@ export class SparePartsService {
 
   // --- Gestion par le CHR ---------------------------------------------------------------------------------------
 
-  async listOwn(access: OrganizationAccess): Promise<OwnSparePartsDto> {
+  async listOwn(
+    access: OrganizationAccess,
+    query: ListOwnSparePartsQueryDto = {},
+  ): Promise<OwnSparePartsDto> {
     this.assertSeller(access);
-    const [rows, visible] = await Promise.all([
+    const { take, skip } = toPage(query);
+    const text = query.q
+      ? { contains: query.q, mode: 'insensitive' as const }
+      : undefined;
+    const where: Prisma.SparePartWhereInput = {
+      organizationId: access.organization.id,
+      status: 'AVAILABLE',
+      ...(text
+        ? {
+            OR: [
+              { name: text },
+              { brand: text },
+              { reference: text },
+              { externalRef: text },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total, visible] = await Promise.all([
       this.prisma.client.sparePart.findMany({
-        where: { organizationId: access.organization.id, status: 'AVAILABLE' },
+        where,
         include: PART_INCLUDE,
         orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take,
+        skip,
       }),
+      this.prisma.client.sparePart.count({ where }),
       this.isVisibleSeller(access.organization.id),
     ]);
-    return { items: rows.map((row) => this.toOwnDto(row, visible)), visible };
+    return {
+      items: rows.map((row) => this.toOwnDto(row, visible)),
+      total,
+      visible,
+    };
   }
 
   async create(

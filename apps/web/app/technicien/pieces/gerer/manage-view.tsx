@@ -1,12 +1,14 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { AddressField } from "@/components/ui/address-field";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
 import { Panel } from "@/components/ui/panel";
@@ -353,6 +355,12 @@ function PartRow({ organizationId, part }: { organizationId: string; part: OwnSp
       {mode === "withdraw" ? (
         <div className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4">
           <p>Retirer « {part.name} » ? Elle ne sera plus visible. Pour la proposer de nouveau, il faudra la ressaisir.</p>
+          {part.external_ref ? (
+            <p className="text-sm text-muted-foreground">
+              Pièce importée : vos imports et votre logiciel ne pourront plus la remettre en ligne. Pour une rupture de
+              stock passagère, mettez plutôt sa quantité à 0.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-3">
             <Button
               variant="destructive"
@@ -394,17 +402,33 @@ function PartRow({ organizationId, part }: { organizationId: string; part: OwnSp
   );
 }
 
+const PAGE_SIZE = 20;
+const BASE = "/technicien/pieces/gerer";
+
+function pageHref(q: string, page: number) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (page > 1) params.set("page", String(page));
+  const search = params.toString();
+  return search ? `${BASE}?${search}` : BASE;
+}
+
 export function ManageView({
   organizationId,
   parts,
+  total,
+  query,
   visible,
   defaults,
 }: {
   organizationId: string;
   parts: OwnSparePart[];
+  total: number;
+  query: { q: string; page: number };
   visible: boolean;
   defaults: Defaults;
 }) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const router = useRouter();
   // Remis à zéro après chaque pièce proposée (nouvelle saisie, coordonnées gardées)
   const [formKey, setFormKey] = useState(0);
@@ -419,18 +443,69 @@ export function ManageView({
       ) : null}
 
       <Panel id="parts-title" title="Pièces proposées">
+        {total > PAGE_SIZE || query.q ? (
+          <form action={BASE} role="search" className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <TextField
+              label="Chercher dans mes pièces"
+              type="search"
+              name="q"
+              defaultValue={query.q}
+              maxLength={100}
+              placeholder="Nom, marque, référence"
+              className="sm:flex-1"
+            />
+            <Button type="submit" variant="outline" size="touch">
+              Rechercher
+            </Button>
+          </form>
+        ) : null}
         {parts.length === 0 ? (
-          <p className="text-muted-foreground">
-            Aucune pièce pour l&apos;instant. Proposez ci-dessous une pièce de votre stock : les techniciens qui la cherchent
-            vous appelleront.
-          </p>
+          query.q ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-muted-foreground">Aucune de vos pièces ne correspond à « {query.q} ».</p>
+              <Link href={BASE} className={buttonVariants({ variant: "ghost", className: "self-start" })}>
+                Voir toutes mes pièces
+              </Link>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">
+              Aucune pièce pour l&apos;instant. Proposez ci-dessous une pièce de votre stock, ou importez votre fichier :
+              les techniciens qui la cherchent vous appelleront.
+            </p>
+          )
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {parts.map((part) => (
-              <PartRow key={part.id} organizationId={organizationId} part={part} />
-            ))}
-          </ul>
+          <>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {total} pièce{total > 1 ? "s" : ""}
+            </p>
+            <ul className="divide-y divide-border border-y border-border">
+              {parts.map((part) => (
+                <PartRow key={part.id} organizationId={organizationId} part={part} />
+              ))}
+            </ul>
+          </>
         )}
+        {pages > 1 ? (
+          <nav aria-label="Pages" className="flex items-center justify-between gap-2">
+            {query.page > 1 ? (
+              <Link href={pageHref(query.q, query.page - 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
+                Précédente
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="text-sm text-muted-foreground tabular-nums">
+              Page {query.page} sur {pages}
+            </span>
+            {query.page < pages ? (
+              <Link href={pageHref(query.q, query.page + 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
+                Suivante
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        ) : null}
       </Panel>
 
       <Panel id="new-part-title" title="Proposer une pièce">

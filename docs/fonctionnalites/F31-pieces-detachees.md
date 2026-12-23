@@ -57,9 +57,9 @@ Import et synchronisation (migration `spare_part_sync`) : colonne `spare_parts.e
 |---|---|---|
 | Pièces détachées (technicien) : recherche, distance, « Voir les coordonnées », appel | `/technicien/pieces` (depuis Profil) | oui |
 | Pièces détachées (restaurateur) | `/pieces` (lien depuis l'accueil) | oui |
-| Mes pièces (propriétaire d'un service technique de CHR) : proposer, modifier, photo, retirer | `/technicien/pieces/gerer` (depuis Profil) | oui |
+| Mes pièces (propriétaire d'un service technique de CHR) : proposer, modifier, photo, retirer ; 20 par page, recherche dans son stock au-delà de 20 pièces ; « Épuisée, non visible » à quantité 0 ; retirer une pièce importée prévient qu'aucun import ne la remettra en ligne | `/technicien/pieces/gerer` (depuis Profil) | oui |
 | Photo d'une pièce (BFF) | `/bff/pieces/{id}/photo` | sans objet |
-| Importer mes pièces : lieu et contact par défaut, fichier CSV (modèle, aperçu, import), jeton de synchronisation (créer, copier une fois, remplacer, révoquer) | `/technicien/pieces/import` (depuis Mes pièces) | oui |
+| Importer mes pièces : lieu et contact par défaut, fichier CSV (modèle, aperçu, import), jeton de synchronisation (créer, copier une fois, remplacer ou révoquer après confirmation) | `/technicien/pieces/import` (depuis Mes pièces) | oui |
 | Point de synchronisation public (relais du BFF vers l'API, qui reste cachée) | `POST /api/pieces/synchronisation` | sans objet |
 
 Le type d'équipement (catalogue) est accepté par l'API, à la saisie comme en filtre de recherche, mais **pas encore proposé dans les écrans** (à ajouter avec un sélecteur du catalogue).
@@ -70,6 +70,7 @@ Le type d'équipement (catalogue) est accepté par l'API, à la saisie comme en 
 - [x] Référence trouvée sans espaces ni tirets ; filtres par type et département ; la plus proche d'abord.
 - [x] Pièces d'un CHR non accepté invisibles ; suspension : pièces, photo et coordonnées masquées, puis rétablies.
 - [x] Photo : une image seulement ; une autre organisation ne modifie pas la pièce (404) ; pièce retirée : 404 partout.
+- [x] Import de 2 000 lignes puis de leurs 2 000 nouvelles quantités en moins d'une seconde chacun (local) ; « Mes pièces » paginées et cherchables.
 - [x] Import CSV : réglages exigés, aperçu sans effet, création, réimport sans écriture, quantité et prix seuls mis à jour, quantité 0 invisible, pièce retirée ignorée, erreurs ligne par ligne, `.xlsx` refusé (`test/spare-parts-sync.e2e-spec.ts`, `csv-import.spec.ts`).
 - [x] Jeton : montré une fois, refusé sur les autres routes, session refusée sur la synchronisation, remplacé ou révoqué : invalide ; créateur suspendu : 401 ; organisation suspendue : 403 ; un autre CHR n'atteint pas les pièces du premier ; corps de plus de 100 Ko : 413.
 

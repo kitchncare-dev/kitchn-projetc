@@ -29,14 +29,15 @@ async function Import() {
   if (!context) return null; // le layout a déjà redirigé
   const { session, organization } = context;
   if (!sellsSpareParts(organization)) notFound();
-  const [integration, own, endpoint] = await Promise.all([
+  const [integration, endpoint] = await Promise.all([
     fetchSparePartIntegration(session.accessToken, organization.id),
-    fetchOwnSpareParts(session.accessToken, organization.id),
     syncEndpoint(),
   ]);
   if (!integration) return <TeamUnavailable what="L'import de vos pièces" />;
   // Sans réglages enregistrés, on propose le lieu et le contact de la dernière pièce saisie
-  const last = own?.items[0];
+  const last = integration.settings
+    ? undefined
+    : (await fetchOwnSpareParts(session.accessToken, organization.id, { limit: 1 }))?.items[0];
   return (
     <ImportView
       organizationId={organization.id}

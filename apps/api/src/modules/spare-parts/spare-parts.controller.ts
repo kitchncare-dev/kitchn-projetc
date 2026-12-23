@@ -42,6 +42,7 @@ import {
 import { DownloadLinkDto } from '../technicians/dto/technician.dto.js';
 import {
   CreateSparePartDto,
+  ListOwnSparePartsQueryDto,
   OwnSparePartDto,
   OwnSparePartsDto,
   SearchSparePartsQueryDto,
@@ -76,8 +77,9 @@ export class OrganizationSparePartsController {
   @ApiOkResponse({ type: OwnSparePartsDto })
   list(
     @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Query() query: ListOwnSparePartsQueryDto,
   ): Promise<OwnSparePartsDto> {
-    return this.parts.listOwn(access);
+    return this.parts.listOwn(access, query);
   }
 
   @Post()

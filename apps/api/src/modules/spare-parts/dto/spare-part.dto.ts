@@ -175,6 +175,16 @@ export class SearchSparePartsQueryDto extends PaginationQueryDto {
   department?: string;
 }
 
+/** Mes pièces : pagination et recherche dans son propre stock (nom, marque, référence, référence interne). */
+export class ListOwnSparePartsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
 export class SparePartTypeDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
@@ -278,6 +288,8 @@ export class OwnSparePartDto {
 
 export class OwnSparePartsDto {
   @ApiProperty({ type: [OwnSparePartDto] }) items!: OwnSparePartDto[];
+  @ApiProperty({ description: 'Nombre total de pièces disponibles (selon q)' })
+  total!: number;
   @ApiProperty({
     description: 'Les pièces sont visibles des autres (dossier accepté)',
   })

@@ -178,6 +178,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         (
           await http()
             .get(`/v1/organizations/${orgId}/spare-parts`)
+            .query({ limit: 100 })
             .set(auth)
             .expect(200)
         ).body as { items: OwnPart[] }
@@ -338,12 +339,15 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .get(`/v1/spare-parts/${a1.id}/contact`)
         .set(tech.auth)
         .expect(404);
-      // Le CHR remet la pièce en stock à la main
+      // Retour en stock (à la main ici) : de nouveau visible
       await http()
         .patch(`/v1/organizations/${chrOrgId}/spare-parts/${a1.id}`)
         .set(chr.auth)
-        .send({ quantity: 0 })
+        .send({ quantity: 2 })
         .expect(200);
+      expect(
+        (await found(tech.auth, `Thermostat ${marker}`)).map((p) => p.id),
+      ).toEqual([a1.id]);
 
       // Pièce retirée à la main : l'import la laisse retirée
       await http()
@@ -392,6 +396,57 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         ),
       ).toBe('missing_columns');
     });
+
+    it('import de 2 000 lignes, puis toutes les quantités changées', async () => {
+      const lines = (quantity: (index: number) => number) =>
+        'ref_interne;nom;marque;quantite;prix\n' +
+        Array.from(
+          { length: 2000 },
+          (_, index) =>
+            `BULK-${index};Pièce ${index} ${marker};Marque ${index % 7};${quantity(index)};${index % 50},90`,
+        ).join('\n');
+      const started = Date.now();
+      expect(
+        (
+          await importCsv(
+            chr.auth,
+            chrOrgId,
+            lines(() => 1),
+          ).expect(200)
+        ).body as Report,
+      ).toMatchObject({ created: 2000, rejected: 0 });
+      expect(
+        (
+          await importCsv(
+            chr.auth,
+            chrOrgId,
+            lines((i) => (i % 5) + 2),
+          ).expect(200)
+        ).body as Report,
+      ).toMatchObject({ created: 0, updated: 2000, rejected: 0 });
+      expect(Date.now() - started).toBeLessThan(20_000);
+      // Mes pièces : paginées, avec une recherche dans son stock (référence interne comprise)
+      const page = (
+        await http()
+          .get(`/v1/organizations/${chrOrgId}/spare-parts`)
+          .query({ q: 'bulk-1999' })
+          .set(chr.auth)
+          .expect(200)
+      ).body as { items: OwnPart[]; total: number };
+      expect(page.total).toBe(1);
+      expect(page.items[0]).toMatchObject({
+        external_ref: 'BULK-1999',
+        quantity: 6,
+      });
+      const first = (
+        await http()
+          .get(`/v1/organizations/${chrOrgId}/spare-parts`)
+          .set(chr.auth)
+          .expect(200)
+      ).body as { items: OwnPart[]; total: number };
+      expect(first.items).toHaveLength(20);
+      expect(first.total).toBeGreaterThanOrEqual(2000);
+    }, 60_000);
 
     it('jeton de synchronisation : montré une fois, valable sur la seule route de synchronisation', async () => {
       expect(

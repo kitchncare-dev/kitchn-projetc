@@ -61,10 +61,6 @@ const ALIASES: Record<Column, string[]> = {
   description: ['description', 'commentaire', 'remarque', 'notes'],
 };
 
-/** Modèle proposé au téléchargement (en-têtes et un exemple). */
-export const CSV_TEMPLATE_HEADER =
-  'ref_interne;nom;reference;marque;etat;quantite;prix;description';
-
 export function decodeCsv(buffer: Buffer): string {
   if (
     buffer.length >= 4 &&
