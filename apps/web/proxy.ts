@@ -44,7 +44,7 @@ export async function proxy(request: NextRequest) {
   let renewed: Parameters<typeof sessionCookies>[0] | null = null;
   if (!accessToken && refreshToken) {
     try {
-      renewed = await requestNewTokens(refreshToken);
+      renewed = await requestNewTokens(refreshToken, request.headers);
     } catch (error) {
       // API indisponible : la session est gardée. L'accueil public s'affiche ; un espace affiche son erreur.
       if (error instanceof ApiUnavailableError) return NextResponse.next();

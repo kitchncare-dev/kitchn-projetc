@@ -1,5 +1,8 @@
 "use server";
 
+import { headers } from "next/headers";
+
+import { browserHeaders } from "@/lib/api/browser-headers";
 import {
   ApiUnavailableError,
   apiFetch,
@@ -160,6 +163,7 @@ export async function signupTechnician(
       }
       const response = await apiFetch("/v1/auth/register", {
         method: "POST",
+        headers: browserHeaders(await headers()),
         body: JSON.stringify({
           email: values.email,
           password: values.password,

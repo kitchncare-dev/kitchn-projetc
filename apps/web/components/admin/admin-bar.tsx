@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ProfileMenu } from "@/components/space/profile-menu";
 
-/** En-tête de l'administration : profil (« Mon compte » mène au second facteur) et retour à son espace. */
+/** En-tête de l'administration : profil (« Mon compte », thème, déconnexion) et retour à son espace. */
 export function AdminBar({
   firstName,
   lastName,
@@ -25,7 +25,7 @@ export function AdminBar({
       </a>
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <div className="min-w-0">
-          <ProfileMenu firstName={firstName} lastName={lastName} email={email} organization="Administration" accountHref="/admin/securite" />
+          <ProfileMenu firstName={firstName} lastName={lastName} email={email} organization="Administration" accountHref="/admin/compte" />
         </div>
         {hasSpace ? (
           <Link

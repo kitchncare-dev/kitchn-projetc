@@ -1,8 +1,9 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { browserHeaders } from "@/lib/api/browser-headers";
 import { ApiUnavailableError, apiFetch, readApiError } from "@/lib/api/server";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { ACTIVE_ORG_COOKIE, storeSessionTokens } from "@/lib/session/cookies";
@@ -51,6 +52,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   try {
     response = await apiFetch("/v1/auth/login", {
       method: "POST",
+      headers: browserHeaders(await headers()),
       body: JSON.stringify({ email, password, device: { type: "WEB" } }),
     });
   } catch (error) {
