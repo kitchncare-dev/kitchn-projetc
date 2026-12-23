@@ -10,11 +10,15 @@ import { isNoticeHidden } from "@/lib/notices/server";
 import { getCoverage, getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
 import { OFFER_TABS, parseOfferStatus, parsePage } from "@/lib/technician/offers";
 import { fetchMissionMap, fetchOffersPage } from "@/lib/technician/offers-server";
+import { managesTeam } from "@/lib/technician/team";
+import { fetchTeamOffers } from "@/lib/technician/team-server";
+import { TeamOffers } from "@/components/technician/team-offers";
 
 import { OffersList } from "./offers-list";
 import { OnlineNote } from "./online-note";
 
-// T10 : propositions reçues (F14). L'accueil (T00, /technicien) en montre le nombre.
+// T10 : propositions reçues (F14). L'accueil (T00, /technicien) en montre le nombre. Responsable d'une équipe (R14) :
+// les demandes reçues par ses techniciens, pour choisir qui intervient.
 
 export const metadata: Metadata = { title: "Propositions" };
 
@@ -23,18 +27,20 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 async function Offers({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const context = await getTechnicianContext();
   if (!context) return null;
-  const { session } = context;
+  const { session, organization } = context;
   const coverage = await getCoverage(session.accessToken);
   if (coverage && !coverage.readiness.can_operate) return <NotOperating what="recevoir des propositions" />;
 
   const params = await searchParams;
   const status = parseOfferStatus(first(params.statut));
   const page = parsePage(first(params.page));
-  const [initial, online, map] = await Promise.all([
+  const team = status === "PENDING" && managesTeam(organization);
+  const [initial, online, map, teamOffers] = await Promise.all([
     fetchOffersPage(session.accessToken, status, page),
     getOnlineStatus(session.accessToken),
     // Carte en complément : en cas d'erreur, le navigateur la relit
     status === "PENDING" ? fetchMissionMap(session.accessToken, null).catch(() => null) : null,
+    team ? fetchTeamOffers(session.accessToken, organization.id) : null,
   ]);
   if (!initial) return null;
 
@@ -49,6 +55,7 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
         </DismissibleNotice>
       ) : null}
       {status === "PENDING" ? <OnlineNote initial={online} /> : null}
+      {teamOffers ? <TeamOffers items={teamOffers} /> : null}
       <FilterChips
         label="Filtrer par statut"
         items={OFFER_TABS.map((tab) => ({

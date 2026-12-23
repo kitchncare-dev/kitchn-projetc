@@ -5,12 +5,16 @@ import { FilterChips } from "@/components/ui/filter-chips";
 import { getTechnicianContext } from "@/lib/technician/context";
 import { parsePage } from "@/lib/technician/offers";
 import { fetchAssignments, fetchMissionHistory } from "@/lib/technician/offers-server";
+import { managesTeam } from "@/lib/technician/team";
+import { fetchTeamAssignments } from "@/lib/technician/team-server";
+import { TeamMissions } from "@/components/technician/team-missions";
 
 import { HistoryList } from "./history-list";
 import { MissionsList } from "./missions-list";
 
 // T12 : missions du technicien. Onglet « En cours » (affectations actives, F14, cache client) et onglet
-// « Historique » (missions terminées, F16) : une mission clôturée reste consultable.
+// « Historique » (missions terminées, F16) : une mission clôturée reste consultable. Responsable d'une équipe (R14) :
+// les missions de ses techniciens, réaffectables avant le départ.
 
 export const metadata: Metadata = { title: "Missions" };
 
@@ -23,9 +27,17 @@ async function Missions({ history, page }: { history: boolean; page: number }) {
     if (!data) return null;
     return <HistoryList page={page} data={data} />;
   }
-  const initial = await fetchAssignments(token);
+  const [initial, team] = await Promise.all([
+    fetchAssignments(token),
+    managesTeam(context.organization) ? fetchTeamAssignments(token, context.organization.id) : null,
+  ]);
   if (!initial) return null;
-  return <MissionsList ownerId={context.session.me.id} initial={initial} />;
+  return (
+    <>
+      <MissionsList ownerId={context.session.me.id} initial={initial} />
+      {team ? <TeamMissions items={team} /> : null}
+    </>
+  );
 }
 
 function MissionsSkeleton() {

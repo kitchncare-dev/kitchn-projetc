@@ -45,7 +45,7 @@ Règles de mise à jour :
 | F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe (réponse identique si le compte n'existe pas ; lien envoyé par e-mail, F12) | public | OK | Yes |
 | F02 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe (jeton reçu par e-mail) | public | OK | Yes |
 | F02 | POST | `/v1/me/password` | Changer son mot de passe (ancien mot de passe exigé) | connecté | OK | Yes |
-| F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) | connecté | OK | Yes |
+| F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) ; `provisional_account` : mot de passe provisoire à changer, seules quelques routes sont permises (403 `password_change_required` ailleurs) | connecté | OK | Yes |
 | F02 | PATCH | `/v1/me` | Modifier son profil (nom, téléphone) | connecté | OK | Yes |
 | F02 | GET | `/v1/legal-documents/current` | Versions en vigueur des CGU et de la politique de confidentialité | public | OK | Yes |
 | F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | OK | Yes |
@@ -146,7 +146,11 @@ Règles de mise à jour :
 | F09 | POST | `/v1/equipment/{id}/history/{entryId}/withdraw` | Retirer une déclaration erronée (motif conservé ; une entrée vérifiée ne se retire pas) | equipment.manage | OK | Yes |
 | **F10 Inscription et validation des techniciens** | | | | | | |
 | F10 | GET | `/v1/technician-document-types` | Types de justificatifs demandés | connecté | OK | Yes |
-| F10 | POST | `/v1/me/technician-profile` | S'inscrire comme technicien indépendant (SIRET obligatoire) : organisation + dossier en brouillon | connecté | OK | Yes |
+| F10 | POST | `/v1/me/technician-profile` | S'inscrire comme technicien (SIRET obligatoire ; `structure` : `INDEPENDENT` par défaut, `COMPANY`, `CHR`) : organisation + dossier en brouillon | connecté | OK | Yes |
+| F10 | GET | `/v1/organizations/{id}/technicians` | Équipe (société, CHR) : techniciens, en ligne, missions en cours, compte provisoire | technician.manage | OK | Yes |
+| F10 | POST | `/v1/organizations/{id}/technicians` | Ajouter un technicien : crée son compte, mot de passe provisoire renvoyé une seule fois (409 `email_taken`, `independent_technician_single_member`) ; sans `Idempotency-Key` | technician.manage | OK | Yes |
+| F10 | POST | `/v1/organizations/{id}/technicians/{profileId}/temporary-password` | Nouveau mot de passe provisoire, tant qu'il n'a pas été changé ; ferme ses sessions (409 `password_already_chosen`) | technician.manage | OK | Yes |
+| F10 | POST | `/v1/organizations/{id}/technicians/{profileId}/remove` | Retirer un technicien sans mission en cours (409 `technician_has_active_mission`) ; appartenance et sessions fermées | technician.manage | OK | Yes |
 | F10 | GET | `/v1/me/technician-profile` | Son dossier, son statut, ce qui manque pour le soumettre | connecté | OK | Yes |
 | F10 | PATCH | `/v1/me/technician-profile` | Modifier son dossier (brouillon ou complément demandé) | connecté | OK | Yes |
 | F10 | PUT | `/v1/me/technician-profile/photo` | Déposer ou remplacer sa photo de profil (image seulement, sinon 422 `unsupported_file_type`) | connecté | OK | Yes |
@@ -216,7 +220,10 @@ Règles de mise à jour :
 | F14 | GET | `/v1/me/mission-map?latitude=&longitude=&zone=` | Carte du technicien : propositions en attente et missions en cours à leur position exacte, montant perçu (`technician_fee_cents`), point de départ (`start`), `in_zone` (dans le rayon de la zone autour de `zone_center` : la position donnée, ou le point de départ si `zone=START` ou sans position ; autre valeur : 422), distance depuis la position donnée (les deux ou aucune, sinon 400 `position_incomplete`) ou le point de départ de la zone ; rayon de la zone ; 404 sans dossier technicien | connecté | OK | Yes |
 | F14 | GET | `/v1/me/offers?status=` | Ses propositions (en attente par défaut), en ligne ou hors ligne ; acceptée : `assignment_id` (fiche de mission) | connecté | OK | Yes |
 | F14 | GET | `/v1/offers/{id}` | Détail d'une proposition (ville seulement ; adresse et contact après acceptation) | offer.read | OK | Yes |
-| F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) (`Idempotency-Key`) | offer.respond | OK | Yes |
+| F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) (`Idempotency-Key`) ; le responsable d'une équipe accepte ainsi pour un de ses techniciens (R14) | offer.respond (le technicien) ou technician.manage | OK | Yes |
+| F14 | GET | `/v1/organizations/{id}/team-offers` | Demandes en attente proposées à l'équipe, une par demande, avec leurs destinataires (R14) | technician.manage | OK | Yes |
+| F14 | GET | `/v1/organizations/{id}/team-assignments` | Missions en cours de l'équipe, avec les collègues vers qui les réaffecter (R14) | technician.manage | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/reassign` | Confier la mission à un collègue qui a reçu la demande, avant le départ (409 `assignment_not_reassignable`, `technician_not_offered`, `technician_offline`) | technician.manage | OK | Yes |
 | F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/accept` | Accepter la relance plus chère (urgence sans technicien) : recherche relancée en zone A | request.create | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/decline` | Refuser la relance plus chère | request.create | OK | Yes |

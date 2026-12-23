@@ -13,6 +13,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ChoiceCard } from "@/components/ui/choice-card";
 import { AddressField } from "@/components/ui/address-field";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 
@@ -29,9 +30,11 @@ import {
   BIO_MAX_LENGTH,
   FIELD_MESSAGES,
   STEP_OF_FIELD,
+  STRUCTURES,
   TECHNICIAN_STEPS,
   validators,
   type TechnicianField,
+  type Structure,
   type TechnicianStep,
   type TechnicianValues,
 } from "./fields";
@@ -88,6 +91,7 @@ export function TechnicianSignupForm({
       : emptyValues,
   );
   const [errors, setErrors] = useState<Errors>({});
+  const [structure, setStructure] = useState<Structure>("INDEPENDENT");
   const [seenState, setSeenState] = useState(state);
   const formRef = useRef<HTMLFormElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -262,12 +266,24 @@ export function TechnicianSignupForm({
           />
         </FieldSet>
 
-        {/* Étape 2 : l'entreprise du technicien indépendant (organisation technicienne et dossier) */}
+        {/* Étape 2 : l'entreprise (indépendant, société de réparation ou CHR) : organisation technicienne et dossier */}
         <FieldSet hidden={step !== 2} disabled={pending}>
           <FieldLegend className="sr-only">Votre entreprise</FieldLegend>
-          <p className="-mt-2 text-muted-foreground">
-            Vous vous inscrivez en indépendant.
-          </p>
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 font-medium">Vous êtes</legend>
+            {STRUCTURES.map((option) => (
+              <ChoiceCard
+                key={option.value}
+                name="structure"
+                value={option.value}
+                checked={structure === option.value}
+                onChange={(value) => setStructure(value as Structure)}
+              >
+                <span className="block">{option.label}</span>
+                <span className="block text-sm font-normal text-muted-foreground">{option.help}</span>
+              </ChoiceCard>
+            ))}
+          </fieldset>
           <TextField
             label="SIRET"
             name="siret"
@@ -286,7 +302,11 @@ export function TechnicianSignupForm({
             value={values.legal_name}
             onChange={set("legal_name")}
             errorMessage={errors.legal_name}
-            description="Pour une entreprise individuelle ou une micro-entreprise : vos prénom et nom."
+            description={
+              structure === "INDEPENDENT"
+                ? "Pour une entreprise individuelle ou une micro-entreprise : vos prénom et nom."
+                : "Celle qui figure sur le Kbis de la société ou de l'établissement."
+            }
           />
           <TextField
             label="Nom commercial"

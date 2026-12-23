@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { getSessionContext } from "@/lib/session/context";
 import { SPACE_LABELS, roleLabel } from "@/lib/session/labels";
-import { CHOOSE_SPACE, WELCOME } from "@/lib/session/spaces";
+import { CHOOSE_SPACE, FIRST_PASSWORD, WELCOME } from "@/lib/session/spaces";
 
 import { SpaceList, type SpaceRow } from "./space-list";
 
@@ -24,6 +24,7 @@ async function Spaces({ searchParams }: { searchParams: SearchParams }) {
   const suite = typeof raw === "string" ? safeNextPath(raw, "") : "";
   const here = suite ? `${CHOOSE_SPACE}?suite=${encodeURIComponent(suite)}` : CHOOSE_SPACE;
 
+  if (session.me.provisional_account) redirect(`${FIRST_PASSWORD}?suite=${encodeURIComponent(here)}`);
   // Documents légaux à accepter, ou aucune organisation : premiers pas d'abord.
   if (session.me.pending_legal_document_ids.length > 0)
     redirect(`${WELCOME}?suite=${encodeURIComponent(here)}`);

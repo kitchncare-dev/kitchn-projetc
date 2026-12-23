@@ -14,6 +14,8 @@ export const SPACE_HOME: Record<OrganizationType, string> = {
 
 export const WELCOME = "/bienvenue";
 export const CHOOSE_SPACE = "/choisir-un-espace";
+/** Premier mot de passe d'un technicien ajouté par son équipe : avant toute autre page (R14). */
+export const FIRST_PASSWORD = "/premier-mot-de-passe";
 
 /** Identifiant du cookie s'il désigne encore une organisation de la personne, sinon `null` (cookie ignoré). */
 export function validActiveId(

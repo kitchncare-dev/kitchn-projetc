@@ -42,6 +42,28 @@ export type TechnicianValues = Record<
 
 export const BIO_MAX_LENGTH = 2000;
 
+/** Structure de l'organisation technicienne (R14) : un indépendant travaille seul ; une société ou un CHR ont une équipe. */
+export const STRUCTURES = [
+  {
+    value: "INDEPENDENT",
+    label: "Indépendant",
+    help: "Vous intervenez seul, sous votre SIRET.",
+  },
+  {
+    value: "COMPANY",
+    label: "Société de réparation",
+    help: "Vous ajoutez ensuite vos techniciens, chacun avec son compte.",
+  },
+  {
+    value: "CHR",
+    label: "Service technique d'un CHR",
+    help: "L'équipe technique d'un hôtel, d'un restaurant ou d'un groupe, qui prend aussi des missions.",
+  },
+] as const;
+export type Structure = (typeof STRUCTURES)[number]["value"];
+export const isStructure = (value: string): value is Structure =>
+  STRUCTURES.some((structure) => structure.value === value);
+
 export const FIELD_MESSAGES: Record<TechnicianField, string> = {
   first_name: ACCOUNT_MESSAGES.first_name,
   last_name: ACCOUNT_MESSAGES.last_name,

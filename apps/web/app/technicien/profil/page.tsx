@@ -6,6 +6,7 @@ import { ChevronRight, Circle, CircleCheck } from "lucide-react";
 import { apiFetch } from "@/lib/api/server";
 import { WEEKDAYS } from "@/lib/technician/coverage";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
+import { managesTeam } from "@/lib/technician/team";
 import { cn } from "@/lib/utils";
 import { Panel } from "@/components/ui/panel";
 
@@ -54,7 +55,7 @@ function Row({ href, title, detail, todo }: { href: string; title: string; detai
 async function Profile() {
   const context = await getTechnicianContext();
   if (!context) return null; // le layout a déjà redirigé
-  const { session } = context;
+  const { session, organization } = context;
   const [coverage, profileResponse] = await Promise.all([
     getCoverage(session.accessToken),
     apiFetch("/v1/me/technician-profile", { accessToken: session.accessToken }),
@@ -63,6 +64,7 @@ async function Profile() {
   const profile = (await profileResponse.json()) as {
     verification_status: string;
     has_photo?: boolean;
+    team_member?: boolean;
     missing_requirements: { field: string; message: string }[];
   };
   const { readiness, skills, service_area: area, availability, upcoming_time_off: timeOff } = coverage;
@@ -114,12 +116,22 @@ async function Profile() {
             href="/technicien/dossier"
             title="Mon dossier"
             detail={
-              profile.missing_requirements.length > 0 && profile.verification_status !== "ACCEPTED"
+              profile.team_member
+                ? `Celui de votre société · ${DOSSIER[profile.verification_status] ?? profile.verification_status}`
+                : profile.missing_requirements.length > 0 && profile.verification_status !== "ACCEPTED"
                 ? `${DOSSIER[profile.verification_status] ?? profile.verification_status} · ${profile.missing_requirements.length} élément${profile.missing_requirements.length > 1 ? "s" : ""} à fournir`
                 : (DOSSIER[profile.verification_status] ?? profile.verification_status)
             }
-            todo={!readiness.can_operate}
+            todo={!readiness.can_operate && !profile.team_member}
           />
+          {managesTeam(organization) ? (
+            <Row
+              href="/technicien/equipe"
+              title="Mon équipe"
+              detail="Vos techniciens, leurs comptes"
+              todo={false}
+            />
+          ) : null}
           <Row
             href="/technicien/competences"
             title="Compétences"
