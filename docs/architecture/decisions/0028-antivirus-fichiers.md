@@ -1,7 +1,7 @@
 # 0028 : Analyse des fichiers déposés (antivirus)
 
 - **Date** : 2026-12-23
-- **Statut** : **acceptée** par le propriétaire le 2026-12-23, avec les trois choix proposés (section « Choix du propriétaire »). Lot 1 (photos) fait. Lot 2 (PDF et HEIC) : code fait, **inactif** tant que le service n'est pas déployé (`apps/file-scanner/README.md`, « Mise en service »).
+- **Statut** : **acceptée** par le propriétaire le 2026-12-23, avec les trois choix proposés (section « Choix du propriétaire »). Lot 1 (photos) fait. Lot 2 (PDF et HEIC) : code et Terraform écrits, **inactif** tant que le service n'est pas déployé (`apps/file-scanner/README.md`, « Mise en service »).
 - **Précise** : `0008-stockage-fichiers-cloud-storage.md` (ligne « Antivirus », reportée), `0026-videos-intervention.md`.
 
 ## Contexte

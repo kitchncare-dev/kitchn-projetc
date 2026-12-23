@@ -19,7 +19,7 @@ jobs:
   # ==========================================
   # QUELLES PARTIES ONT CHANGÉ ?
   # ==========================================
-  # Compare la PR à sa branche cible et dit si l'API, le front et/ou l'agent SRE sont touchés.
+  # Compare la PR à sa branche cible et dit si l'API, le front, l'agent SRE et/ou l'antivirus sont touchés.
   # Une modification de ce fichier (ci.yml) relance tout, pour tester la CI elle-même.
 
   changes:
@@ -31,6 +31,7 @@ jobs:
       api: ${{ steps.filter.outputs.api }}
       web: ${{ steps.filter.outputs.web }}
       sre: ${{ steps.filter.outputs.sre }}
+      scanner: ${{ steps.filter.outputs.scanner }}
 
     steps:
       # Sur une PR, GitHub prépare un commit de fusion "PR + branche cible".
@@ -49,17 +50,20 @@ jobs:
           api=false
           web=false
           sre=false
+          scanner=false
           # Fusion dans dev : tout est vérifié, quelles que soient les parties modifiées
-          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; sre=true; fi
+          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; sre=true; scanner=true; fi
           if echo "$CHANGED" | grep -q '^apps/api/'; then api=true; fi
           if echo "$CHANGED" | grep -q '^apps/web/'; then web=true; fi
           if echo "$CHANGED" | grep -q '^apps/sre-agent/'; then sre=true; fi
-          if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; sre=true; fi
+          if echo "$CHANGED" | grep -q '^apps/file-scanner/'; then scanner=true; fi
+          if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; sre=true; scanner=true; fi
 
           echo "api=$api" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "sre=$sre" >> "$GITHUB_OUTPUT"
-          echo "### Parties testées : API = $api, Web = $web, Agent SRE = $sre" >> "$GITHUB_STEP_SUMMARY"
+          echo "scanner=$scanner" >> "$GITHUB_OUTPUT"
+          echo "### Parties testées : API = $api, Web = $web, Agent SRE = $sre, Antivirus = $scanner" >> "$GITHUB_STEP_SUMMARY"
 
 
   # ==========================================
@@ -273,6 +277,45 @@ jobs:
 
 
   # ==========================================
+  # ANTIVIRUS (lint + tests + image Docker où ClamAV analyse vraiment)
+  # ==========================================
+
+  file-scanner:
+    name: ci-file-scanner
+    needs: changes
+    if: needs.changes.outputs.scanner == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: apps/file-scanner
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/file-scanner/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+
+      # ClamAV de l'image, avec une signature d'essai : ni Google Cloud ni téléchargement des vraies signatures.
+      - name: Construire et tester l'image de l'antivirus
+        run: |
+          docker build -t file-scanner-ci .
+          docker run --rm --memory 1g \
+            -v "$PWD/scripts/image-check.mjs:/app/image-check.mjs:ro" \
+            file-scanner-ci node image-check.mjs
+          docker run --rm --entrypoint freshclam file-scanner-ci --version
+
+
+  # ==========================================
   # SECURITY (toujours lancé)
   # ==========================================
 
@@ -300,7 +343,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, api, web, sre-agent, security]
+    needs: [changes, api, web, sre-agent, file-scanner, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

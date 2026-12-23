@@ -9,3 +9,9 @@ variable "github_subject_repo" {
   type        = string
   description = "Partie du sub OIDC entre 'repo:' et ':environment:', ex. org@ID/repo@ID"
 }
+# Clés fixes (et non une liste) : les adresses ne sont pas connues au premier plan Terraform.
+variable "extra_runtime_sa_emails" {
+  type        = map(string)
+  description = "Autres comptes de service des images déployées par GitHub (antivirus, ADR 0028)"
+  default     = {}
+}

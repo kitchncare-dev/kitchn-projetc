@@ -15,6 +15,12 @@ provider "google" {
   region  = "europe-west9"
 }
 
+locals {
+  # Antivirus des fichiers (ADR 0028) : passer à true APRÈS le premier déploiement réussi de file-scanner
+  # (apps/file-scanner/README.md, « Mise en service »). false = les PDF restent visibles sans analyse, comme avant.
+  file_scanner_enabled = false
+}
+
 module "app" {
   source        = "../../modules/app"
   project_id    = "kitchn-prod-515310"
@@ -23,6 +29,7 @@ module "app" {
   db_tier       = "db-f1-micro"
   min_instances = 1
   max_instances = 3
+  file_scanner_enabled = local.file_scanner_enabled
 }
 
 # Observabilité (ADR 0016). Pour l'instant, la prod sert à éprouver les mesures et les scénarios
@@ -42,6 +49,9 @@ module "observability" {
   uptime_period  = "900s"
   uptime_regions = ["EUROPE", "USA_VIRGINIA", "USA_OREGON"]
   uptime_checks  = ["db", "web"]
+
+  # Antivirus (ADR 0028)
+  enable_file_scanner_alerts = local.file_scanner_enabled
 }
 
 module "github_deploy" {
@@ -54,6 +64,7 @@ module "github_deploy" {
   runtime_sa_email = module.app.runtime_sa_email
   web_runtime_sa_email = module.app.web_runtime_sa_email
   artifact_repo_id = module.app.artifact_repo_id
+  extra_runtime_sa_emails = module.app.file_scanner_sa_emails
 }
 
 output "wif_provider" {

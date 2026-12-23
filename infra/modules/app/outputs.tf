@@ -69,3 +69,11 @@ output "redis_create_spec" {
 output "redis_auth_secret_id" {
   value = google_secret_manager_secret.redis_auth.secret_id
 }
+
+# Comptes de l'antivirus (ADR 0028), que le compte de déploiement doit pouvoir utiliser pour publier leur image
+output "file_scanner_sa_emails" {
+  value = {
+    service    = google_service_account.file_scanner.email
+    signatures = google_service_account.file_scanner_signatures.email
+  }
+}

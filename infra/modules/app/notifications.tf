@@ -194,6 +194,14 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
           }
         }
       }
+      # Antivirus (file-scanner.tf, ADR 0028) : absente tant qu'il n'est pas en service
+      dynamic "env" {
+        for_each = var.file_scanner_enabled ? [google_cloud_run_v2_service.file_scanner.uri] : []
+        content {
+          name  = "FILE_SCANNER_URL"
+          value = env.value
+        }
+      }
     }
   }
 

@@ -15,21 +15,17 @@ Décision : `docs/architecture/decisions/0028-antivirus-fichiers.md`. Service Cl
 | `APP_PROCESS` | absente | `signatures` |
 
 ## Mise en service (humain)
-À faire dans cet ordre, dev d'abord. Tant que l'étape 5 n'est pas faite, rien ne change pour les utilisateurs.
+Infrastructure : `infra/modules/app/file-scanner.tf` ; alertes : `infra/modules/observability/file-scanner.tf` ; déploiement : tâche `deploy-file-scanner` de `deploy.yml`. Dev d'abord, prod ensuite, dans cet ordre :
 
-1. **Terraform** (`infra/modules/app`) :
-   - bucket privé des signatures ;
-   - deux comptes de service, sans accès à la base ni aux secrets : celui du service (`roles/storage.objectViewer` sur le bucket des fichiers et sur celui des signatures) et celui du job (`roles/storage.objectUser` sur celui des signatures) ;
-   - service `file-scanner` : accès authentifié, 1 processeur, 4 Gio, 0 instance au moins et 1 au plus, 2 requêtes à la fois, délai de 180 s, sonde de démarrage TCP de 240 s au plus ;
-   - job `file-scanner-signatures` : 1 processeur, 4 Gio, délai de 15 min, accès à Internet (`database.clamav.net`), lancé par Cloud Scheduler toutes les 6 h ;
-   - `roles/run.invoker` sur `file-scanner` pour le compte de `my-api-worker`, et rien pour `allUsers`.
-2. **`deploy.yml`** : construire `apps/file-scanner` et déployer l'image sur le service et le job. Le premier déploiement du service échoue si le bucket des signatures est vide : déployer le job d'abord.
-3. **`ci.yml`** : lint, tests et construction de l'image (`docker build -t file-scanner apps/file-scanner`).
-4. Lancer une fois le job, puis déployer le service et vérifier `file-scanner prêt en … s` dans ses journaux.
-5. Poser `FILE_SCANNER_URL` (adresse https du service, sans chemin) sur `my-api` **et** `my-api-worker`. Les PDF déjà déposés sont alors cachés aux autres organisations jusqu'à leur analyse, faite par le premier balayage.
-6. **Alertes** sur les journaux `file_scan_late`, `file_infected`, `clamav_signatures_stale` et sur l'échec du job.
+1. **Appliquer Terraform** avec `file_scanner_enabled = false` (valeur du dépôt). Le plan doit **ajouter** des ressources (comptes, bucket, service, job, planification en pause, droits) et ne rien détruire ni remplacer.
+2. **Déployer l'image** : GitHub > Actions > deploy > Run workflow, cocher seulement l'antivirus. La tâche lance d'abord le job des signatures, puis déploie le service.
+3. **Vérifier** les journaux de `file-scanner` : `file-scanner prêt en … s`, bien en dessous de 230 s (au-delà, il ne démarre pas).
+4. **Activer** sans attendre : `file_scanner_enabled = true` dans `infra/envs/<env>/main.tf`, par une PR, puis appliquer. `my-api` et `my-api-worker` reçoivent `FILE_SCANNER_URL`, la mise à jour des signatures est planifiée (toutes les 6 h) et les alertes sont créées. Les PDF déjà déposés sont alors cachés aux autres organisations jusqu'à leur analyse par les premiers balayages.
+5. **Essayer** : déposer un PDF ordinaire et vérifier qu'il devient visible pour une autre organisation en quelques minutes.
 
-Retour arrière : retirer `FILE_SCANNER_URL` des deux services. Un fichier déjà jugé infecté reste bloqué.
+Si une alerte n'est pas créée au premier passage (« Cannot find metric »), la métrique vient de naître : réappliquer dix minutes plus tard.
+
+Retour arrière : `file_scanner_enabled = false`, puis appliquer. Les PDF redeviennent visibles sans analyse ; un fichier déjà jugé infecté reste bloqué. À la réactivation, refaire l'étape 2 (signatures périmées).
 
 ## Commandes
 ```bash
