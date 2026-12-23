@@ -95,7 +95,7 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la création d'une bibli
 - [x] Aucune donnée visible ni modifiable depuis une autre organisation (API et RLS).
 - [ ] Écrans.
 - [x] Réécriture des photos au dépôt, sans position GPS (ADR 0028, lot 1).
-- [ ] Antivirus des PDF et des photos HEIC (ADR 0028, lot 2).
+- [ ] Antivirus des PDF et des photos HEIC (ADR 0028) : codé, à mettre en service (`apps/file-scanner/README.md`).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F09 (faite) : historique technique dans une table dédiée, `equipment_history_entries` (`F09-historique-technique.md`).

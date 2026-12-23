@@ -185,10 +185,12 @@ export class InterventionsService {
   ): Promise<{ url: string; expires_at: string }> {
     const photo = await this.prisma.client.interventionPhoto.findFirst({
       where: { id: photoId, archivedAt: null, intervention: where },
-      select: { fileId: true },
+      select: { fileId: true, technicianOrganizationId: true },
     });
     if (!photo) throw PHOTO_NOT_FOUND();
-    const link = await this.files.signedUrl(photo.fileId);
+    const link = await this.files.signedUrl(photo.fileId, {
+      reader: 'assignmentId' in where ? photo.technicianOrganizationId : null,
+    });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 

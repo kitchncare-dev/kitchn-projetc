@@ -390,7 +390,7 @@ export class SparePartsService {
         'Aucune photo pour cette pièce',
         'spare_part_photo_not_found',
       );
-    const link = await this.files.signedUrl(part.photoFileId);
+    const link = await this.files.signedUrl(part.photoFileId, { reader: null });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 

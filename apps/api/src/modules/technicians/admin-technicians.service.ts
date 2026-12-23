@@ -371,7 +371,7 @@ export class AdminTechniciansService {
       select: { fileId: true },
     });
     if (!document) throw DOCUMENT_NOT_FOUND();
-    const link = await this.files.signedUrl(document.fileId);
+    const link = await this.files.signedUrl(document.fileId, { reader: null });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 

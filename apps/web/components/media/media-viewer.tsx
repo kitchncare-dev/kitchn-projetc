@@ -340,7 +340,11 @@ function Viewer({
 
 function Media({ item, pictureRef }: { item: MediaItem; pictureRef: RefObject<HTMLImageElement | null> }) {
   const [failed, setFailed] = useState(false);
+  // Un PDF s'ouvre dans un cadre, qui afficherait la réponse brute d'un refus : on demande d'abord
+  const refusal = useRefusal(item.src, !item.expired && (item.kind === "pdf" || failed));
   if (item.expired) return <Unavailable item={item} message={EXPIRED_MEDIA_MESSAGE} link={false} />;
+  if (refusal.message) return <Unavailable item={item} message={refusal.message} link={false} />;
+  if (item.kind === "pdf" && refusal.checking) return <p role="status">Chargement du document…</p>;
   if (failed) return <Unavailable item={item} message="Ce fichier n'a pas pu être affiché ici." />;
   switch (item.kind) {
     case "image":
@@ -383,6 +387,29 @@ function Media({ item, pictureRef }: { item: MediaItem; pictureRef: RefObject<HT
     default:
       return <Unavailable item={item} message="Ce format ne peut pas être affiché ici." />;
   }
+}
+
+/** Raison donnée par le BFF quand il refuse un fichier (antivirus, effacé, introuvable) ; sinon rien. */
+function useRefusal(src: string, enabled: boolean): { checking: boolean; message: string | null } {
+  const [answer, setAnswer] = useState<{ src: string; message: string | null } | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    void (async () => {
+      let message: string | null = null;
+      try {
+        const response = await fetch(src, { signal: controller.signal });
+        if (response.ok) await response.body?.cancel();
+        else message = ((await response.json()) as { detail?: string }).detail ?? null;
+      } catch {
+        // Hors ligne ou réponse illisible : l'affichage habituel prend la suite
+      }
+      if (!controller.signal.aborted) setAnswer({ src, message });
+    })();
+    return () => controller.abort();
+  }, [src, enabled]);
+  const current = answer?.src === src ? answer : null;
+  return { checking: enabled && !current, message: current?.message ?? null };
 }
 
 function Unavailable({ item, message, link = true }: { item: MediaItem; message: string; link?: boolean }) {

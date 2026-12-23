@@ -10,6 +10,8 @@ export const DISPATCH_QUEUE = 'dispatch';
 export const QUOTES_QUEUE = 'quotes';
 /** File des interventions (F16) : relance du technicien toutes les 3 h tant que l'intervention n'est pas terminée. */
 export const INTERVENTIONS_QUEUE = 'interventions';
+/** File des fichiers : analyse antivirus après un dépôt, et balayage toutes les 5 minutes (ADR 0028). */
+export const FILES_QUEUE = 'files';
 
 /**
  * Connexion à Redis (Memorystore, ADR 0010) : REDIS_HOST, REDIS_PORT, REDIS_AUTH (mot de passe AUTH) et

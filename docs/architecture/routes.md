@@ -23,6 +23,8 @@ Règles de mise à jour :
 - Une route ajoutée, renommée ou supprimée est reportée ici dans la même PR (et dans la fiche de sa fonctionnalité).
 - Ce catalogue est la liste de référence ; le détail des entrées, sorties et règles de chaque route est dans la fiche `F<XX>-*.md`.
 
+> **Téléchargement d'un fichier** (toutes les routes `…/download` et `…/photo`, ADR 0028) : 409 `file_scan_pending` tant que l'antivirus n'a pas analysé un PDF ou une photo HEIC déposé par une autre organisation (seulement si `FILE_SCANNER_URL` est posée) ; 410 `file_infected` s'il est infecté. **Dépôt** d'une photo : 422 `unreadable_photo` si elle est illisible ou dépasse 50 mégapixels.
+
 ## Routes
 
 | F | Méthode | Route | Rôle | Accès | Schéma | Implémentée |

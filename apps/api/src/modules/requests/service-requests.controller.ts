@@ -187,7 +187,10 @@ export class ServiceRequestsController {
     @Param('attachmentId', UUID_PARAM) attachmentId: string,
     @Query() query: MediaDownloadQueryDto,
   ): Promise<RequestDownloadLinkDto> {
-    return this.requests.attachmentLink(id, attachmentId, query.variant);
+    return this.requests.attachmentLink(id, attachmentId, {
+      side: 'customer',
+      variant: query.variant,
+    });
   }
 
   @Post('service-requests/:id/videos')

@@ -1,7 +1,7 @@
 # 0028 : Analyse des fichiers déposés (antivirus)
 
 - **Date** : 2026-12-23
-- **Statut** : **acceptée** par le propriétaire le 2026-12-23, avec les trois choix proposés (section « Choix du propriétaire »). Lot 1 (photos) fait ; lot 2 (PDF et HEIC) à faire.
+- **Statut** : **acceptée** par le propriétaire le 2026-12-23, avec les trois choix proposés (section « Choix du propriétaire »). Lot 1 (photos) fait. Lot 2 (PDF et HEIC) : code fait, **inactif** tant que le service n'est pas déployé (`apps/file-scanner/README.md`, « Mise en service »).
 - **Précise** : `0008-stockage-fichiers-cloud-storage.md` (ligne « Antivirus », reportée), `0026-videos-intervention.md`.
 
 ## Contexte
@@ -44,7 +44,8 @@ Le risque n'est pas le même selon le type :
 
 ### 2. PDF et photos HEIC : analysés par ClamAV
 - **Service Cloud Run privé** `file-scanner`, image à part (ClamAV et un petit serveur), 1 processeur et 4 Gio, dimensionnement de départ du guide de Google. Son compte de service lit seulement le bucket des fichiers et celui des signatures ; il n'a accès ni à la base ni aux secrets.
-- **Appel** : après le dépôt, une tâche BullMQ du worker demande l'analyse, puis enregistre le verdict par une fonction `SECURITY DEFINER` (`app_runtime` garde `SELECT, INSERT` sur `files`). Un balayage reprend les oubliés.
+- **Verdict** : seule la réponse exacte de ClamAV « OK » vaut « sain ». Analyse trop longue, contenu décompressé trop gros (25 Mo par élément, 200 Mo en tout) : erreur, le PDF reste en attente et l'alerte `file_scan_late` part au bout d'une heure. Un tel fichier demande une décision humaine.
+- **Appel** : après le dépôt, une tâche BullMQ (file `files`) du worker demande l'analyse, puis enregistre le verdict par une fonction `SECURITY DEFINER` (`app_runtime` garde `SELECT, INSERT` sur `files`). Un balayage toutes les 5 minutes reprend les oubliés.
 - **Signatures** : copie dans un bucket, rafraîchie par une tâche planifiée ; télécharger depuis Cloud Run à chaque démarrage risque d'être bloqué par ClamAV (adresses partagées). Alerte si la copie a plus de 48 h.
 
 ### 3. Lecture : fermée par défaut
@@ -54,8 +55,8 @@ Le risque n'est pas le même selon le type :
 | `CLEAN` | lisible | lisible |
 | `INFECTED` | refusé, 410 `file_infected` | refusé |
 
-- Le contrôle est placé dans `FilesService.signedUrl`, seul point de sortie des fichiers : il connaîtra le côté du lecteur.
-- Fichier infecté : jamais servi, déposant prévenu, administration alertée, trace dans `audit_logs`. Il n'est pas supprimé (ADR 0008).
+- Le contrôle est placé dans `FilesService.signedUrl`, seul point de sortie des fichiers : chaque appelant lui donne l'organisation du lecteur (`reader`).
+- Fichier infecté : jamais servi, déposant prévenu (notification et e-mail), trace `file.infected` dans le journal de l'administration, journal `file_infected` pour l'alerte. Il n'est pas supprimé (ADR 0008).
 - **Service en panne** : les PDF restent en attente et une alerte part. On n'ouvre jamais un PDF non analysé.
 - **Fichiers existants** : les PDF sont repris par le balayage. Les photos déjà déposées restent servies telles quelles.
 
@@ -68,7 +69,7 @@ Sans l'adresse du service (`FILE_SCANNER_URL`), le comportement actuel est gard�
 
 ## Conséquences
 - **Coût** : réglé par le nombre minimal d'instances. À 0, presque rien, mais la première analyse attend le chargement des signatures (de l'ordre d'une minute, à mesurer). À 1, une machine reste allumée : environ 33 $ par mois et par environnement au repos (1 processeur et 4 Gio à 0,0000025 $ l'unité par seconde, tarif de Paris facturé à la requête), plus le temps d'analyse. Proposition : **0 partout au lancement**, un PDF pouvant attendre.
-- **Limite** : un antivirus ne détecte pas tout. Un PDF piégé inconnu ou un lien d'hameçonnage peut passer.
+- **Limite** : un antivirus ne détecte pas tout. Un PDF piégé inconnu, un lien d'hameçonnage ou un PDF protégé par mot de passe (contenu illisible pour ClamAV) peut passer.
 - Une image réencodée perd un peu de qualité et l'original n'est pas gardé.
 
 ## Choix du propriétaire (2026-12-23)

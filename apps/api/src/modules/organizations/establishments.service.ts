@@ -248,7 +248,9 @@ export class EstablishmentsService {
         'access_photo_not_found',
       );
     }
-    return this.files.signedUrl(establishment.accessPhotoFileId);
+    return this.files.signedUrl(establishment.accessPhotoFileId, {
+      reader: establishment.organizationId,
+    });
   }
 
   /** Position de l'adresse (F11, recherche des techniciens F14) ; null : à localiser plus tard. */

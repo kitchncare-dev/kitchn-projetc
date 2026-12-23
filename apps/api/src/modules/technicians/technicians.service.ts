@@ -277,7 +277,9 @@ export class TechniciansService {
   ): Promise<DownloadLinkDto> {
     const profile = await this.requireOwn(userId);
     const document = this.ownDocument(profile, documentId);
-    const link = await this.files.signedUrl(document.fileId);
+    const link = await this.files.signedUrl(document.fileId, {
+      reader: profile.organizationId,
+    });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
@@ -336,7 +338,9 @@ export class TechniciansService {
         'technician_photo_not_found',
       );
     }
-    const link = await this.files.signedUrl(profile.photoFileId);
+    const link = await this.files.signedUrl(profile.photoFileId, {
+      reader: profile.organizationId,
+    });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 

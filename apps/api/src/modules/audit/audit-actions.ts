@@ -96,6 +96,8 @@ export const AuditAction = {
   EstablishmentMembersUpdated: 'establishment.members_updated',
   /** Signalement d'avis traité par l'administration (F23) : avis conservé ou commentaire masqué */
   ReviewReportResolved: 'review_report.resolved',
+  /** Fichier déposé jugé infecté par l'antivirus (ADR 0028), par le worker */
+  FileInfected: 'file.infected',
 } as const;
 
 export type AuditActionCode = (typeof AuditAction)[keyof typeof AuditAction];
@@ -125,6 +127,7 @@ export const AuditResource = {
   ReviewReport: 'review_report',
   SparePart: 'spare_part',
   SparePartIntegration: 'spare_part_integration',
+  File: 'file',
 } as const;
 
 export type AuditResourceType =

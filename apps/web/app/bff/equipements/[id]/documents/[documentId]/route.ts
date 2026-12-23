@@ -1,5 +1,5 @@
 import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
-import { bffError, sessionLost, relayStoredFile } from "@/lib/bff/server";
+import { bffError, fileRefusal, sessionLost, relayStoredFile } from "@/lib/bff/server";
 import { safeId } from "@/lib/customer/equipment-server";
 import { getFreshAccessToken } from "@/lib/session/cookies";
 
@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/bff/equi
       { accessToken },
     );
     if (response.status === 401) return sessionLost();
-    if (!response.ok) return bffError(404, "Document introuvable", "not_found");
+    if (!response.ok) return fileRefusal(response, "Document introuvable");
     const { url } = (await response.json()) as { url: string };
     return relayStoredFile(url, "Document introuvable", { immutable: true });
   } catch (cause) {

@@ -347,7 +347,7 @@ export class AssignmentsService implements OnModuleInit {
     return this.requests.attachmentLink(
       assignment.serviceRequestId,
       attachmentId,
-      variant,
+      { side: 'technician', variant },
     );
   }
 
