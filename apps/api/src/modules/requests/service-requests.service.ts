@@ -386,12 +386,13 @@ export class ServiceRequestsService {
         `Une demande compte au plus ${MAX_ATTACHMENTS} photos ou documents`,
         'attachment_limit_reached',
       );
+    const prepared = await this.files.prepare(upload);
     const attachment = await this.prisma.client.$transaction(async (tx) => {
       const file = await this.files.store(
         tx,
         request.organizationId,
         userId,
-        upload,
+        prepared,
         { ephemeral: true },
       );
       return tx.serviceRequestAttachment.create({

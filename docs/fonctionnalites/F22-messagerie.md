@@ -1,6 +1,6 @@
 # F22 : Messagerie liée à une demande
 
-- **Statut** : en cours (API et écrans R03, T13 faits ; analyse antivirus des photos et accès administratif pour les litiges à faire)
+- **Statut** : en cours (API et écrans R03, T13 faits ; analyse antivirus des photos HEIC (ADR 0028, lot 2) et accès administratif pour les litiges à faire)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-09)
 - **Dépend de** : F14 (affectation), F12 (notifications), F08 (fichiers)
 - **Utilisée par / prévue pour** : F24 (litiges : l'administration lira la conversation d'une demande contestée, avec motif et audit)
@@ -65,5 +65,5 @@ Composants communs `apps/web/components/messages/conversation.tsx` (conversation
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **F24** : route d'administration `GET /v1/admin/service-requests/{id}/messages` (motif, audit), lecture dans un contexte système ou par une politique RLS dédiée aux administrateurs ; rien n'est à changer dans la table.
 - **Non lus** : le compteur pourra s'afficher sur les listes (R01, T12) et l'accueil, à partir de `unread_count`.
-- **Antivirus** (ADR 0008) : les photos sont partagées entre organisations, comme celles de F16 ; l'analyse reste à faire.
+- **Antivirus** (ADR 0008) : les photos sont partagées entre organisations, comme celles de F16 ; photos réécrites au dépôt (ADR 0028, lot 1, 2026-12-23) ; HEIC : lot 2.
 - **Temps réel** : quand Socket.IO sera en place, émettre un événement à chaque message et supprimer la relecture périodique.

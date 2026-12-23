@@ -13,6 +13,7 @@ import { Geocoder } from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
 import { QuotesService } from '../src/modules/quotes/quotes.service.js';
 import { enrollMfa } from './mfa-helper.js';
+import { PNG } from './photo-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; auth: Auth };
@@ -67,10 +68,6 @@ type Quote = {
 };
 
 const PDF = Buffer.from('%PDF-1.7\n% justificatif\n');
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.from('photo de la panne'),
-]);
 
 function randomSiret(): string {
   const digits = [
@@ -621,8 +618,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         'withdraw',
       ]);
       // R24 : arrivée prévue dès le départ (trajet estimé + marge d'au moins 15 min)
-      const expected = (started.body as { lateness: { expected_arrival_at: string } })
-        .lateness.expected_arrival_at;
+      const expected = (
+        started.body as { lateness: { expected_arrival_at: string } }
+      ).lateness.expected_arrival_at;
       expect(new Date(expected).getTime()).toBeGreaterThanOrEqual(
         Date.now() + 14 * 60_000,
       );
@@ -1399,13 +1397,17 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(mission.lateness.late_since).not.toBeNull();
       expect(mission.lateness.reply_before).not.toBeNull();
       expect(mission.allowed_actions).toContain('confirm_on_the_way');
-      expect(await notifications(tech, 'assignment.late_check')).toHaveLength(1);
+      expect(await notifications(tech, 'assignment.late_check')).toHaveLength(
+        1,
+      );
       seen = await clientRequest(requestId);
       expect(seen.allowed_actions).toContain('cancel');
       expect(seen.assignment?.late_since).not.toBeNull();
       // Passage suivant dans le délai de réponse : rien de plus
       await assignmentsService.watchArrivals();
-      expect(await notifications(tech, 'assignment.late_check')).toHaveLength(1);
+      expect(await notifications(tech, 'assignment.late_check')).toHaveLength(
+        1,
+      );
 
       // Le technicien répond : nouvelle arrivée prévue, l'annulation sans frais reste possible
       const confirmed = (

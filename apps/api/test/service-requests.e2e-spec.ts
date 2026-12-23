@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { PNG } from './photo-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; email: string; auth: Auth };
@@ -35,11 +36,6 @@ type HistoryEntry = {
   actor_user_id: string | null;
   reason: string | null;
 };
-
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.from('photo de la panne'),
-]);
 
 const inDays = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString();

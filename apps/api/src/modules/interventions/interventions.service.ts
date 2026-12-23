@@ -323,6 +323,7 @@ export class InterventionsService {
         'Seules les photos sont acceptées : JPEG, PNG, WebP ou HEIC',
         'unsupported_file_type',
       );
+    const prepared = await this.files.prepare(upload);
     await this.prisma.client.$transaction(async (tx) => {
       const count = await tx.interventionPhoto.count({
         where: { interventionId: intervention.id, archivedAt: null },
@@ -336,7 +337,7 @@ export class InterventionsService {
         tx,
         intervention.technicianOrganizationId,
         userId,
-        upload,
+        prepared,
         { ephemeral: true },
       );
       await tx.interventionPhoto.create({

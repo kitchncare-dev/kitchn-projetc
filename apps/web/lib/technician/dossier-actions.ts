@@ -54,6 +54,11 @@ const UPLOAD_ERRORS: Record<
     message:
       "Format non accepté : envoyez une photo (JPEG, PNG, WebP, HEIC) ou un PDF.",
   },
+  unreadable_photo: {
+    field: "file",
+    message:
+      "Cette photo est illisible ou trop grande. Reprenez-la, ou envoyez un PDF.",
+  },
   expiry_date_required: {
     field: "expires_on",
     message: "Indiquez la date d'expiration inscrite sur le document.",

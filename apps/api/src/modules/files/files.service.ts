@@ -15,7 +15,9 @@ import {
   cleanFileName,
   detectFileType,
   MAX_FILE_BYTES,
+  type AcceptedMimeType,
 } from './file-type.js';
+import { isDecodablePhoto, sanitizePhoto } from './photo-sanitizer.js';
 import {
   VIDEO_MAX_DURATION_S,
   VIDEO_MAX_SOURCE_BYTES,
@@ -72,6 +74,19 @@ export interface UploadedFileData {
   buffer: Buffer;
   originalname: string;
   size: number;
+}
+
+/** Contenu contrôlé par `FilesService.prepare`, seul moyen d'en obtenir un : `store` n'accepte rien d'autre. */
+export class PreparedFile {
+  /** Rend le type nominal : un objet de même forme n'est pas accepté. */
+  private readonly prepared = true;
+
+  constructor(
+    readonly data: Buffer,
+    readonly mimeType: AcceptedMimeType,
+    readonly name: string,
+    readonly scanStatus: 'NOT_SCANNED' | 'CLEAN',
+  ) {}
 }
 
 /**
@@ -200,14 +215,11 @@ export class FilesService {
     return this.launcher.launch(reason);
   }
 
-  /** Contrôle et dépose le contenu, puis enregistre la fiche dans la transaction de l'appelant. */
-  async store(
-    tx: Tx,
-    organizationId: string,
-    uploadedById: string,
-    upload: UploadedFileData | undefined,
-    options: { ephemeral?: boolean } = {},
-  ): Promise<File> {
+  /**
+   * Contrôle le contenu reçu et réécrit les photos (ADR 0028). À appeler **avant** la transaction : le décodage
+   * d'une photo prend du temps processeur et attend son tour.
+   */
+  async prepare(upload: UploadedFileData | undefined): Promise<PreparedFile> {
     if (!upload || upload.size === 0 || upload.buffer.length === 0) {
       throw new ApiException(
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -222,30 +234,50 @@ export class FilesService {
         'file_too_large',
       );
     }
-    const mimeType = detectFileType(upload.buffer);
-    if (!mimeType) {
+    const type = detectFileType(upload.buffer);
+    if (!type) {
       throw new ApiException(
         HttpStatus.UNPROCESSABLE_ENTITY,
         'Type de fichier non accepté : JPEG, PNG, WebP, HEIC ou PDF',
         'unsupported_file_type',
       );
     }
+    const name = cleanFileName(upload.originalname, ACCEPTED_TYPES[type]);
+    if (!isDecodablePhoto(type))
+      return new PreparedFile(upload.buffer, type, name, 'NOT_SCANNED');
+    const photo = await sanitizePhoto(upload.buffer, type);
+    return new PreparedFile(
+      photo.data,
+      photo.mimeType,
+      photo.mimeType === type
+        ? name
+        : `${name.replace(/\.[^.]{1,5}$/, '')}.${ACCEPTED_TYPES[photo.mimeType]}`,
+      'CLEAN',
+    );
+  }
+
+  /** Dépose un contenu préparé ({@link prepare}), puis enregistre la fiche dans la transaction de l'appelant. */
+  async store(
+    tx: Tx,
+    organizationId: string,
+    uploadedById: string,
+    file: PreparedFile,
+    options: { ephemeral?: boolean } = {},
+  ): Promise<File> {
     // Média d'intervention (pièce jointe, photo de message ou du compte rendu) : préfixe effaçable (ADR 0025)
     const storageKey = `${options.ephemeral ? EPHEMERAL_PREFIX : ''}org/${organizationId}/${randomUUID()}`;
     // Dépôt d'abord : si l'enregistrement échoue ensuite, il ne reste qu'un objet orphelin (jamais une fiche sans contenu)
-    await this.storage.save(storageKey, upload.buffer, mimeType);
+    await this.storage.save(storageKey, file.data, file.mimeType);
     return tx.file.create({
       data: {
         organizationId,
         storageKey,
-        originalName: cleanFileName(
-          upload.originalname,
-          ACCEPTED_TYPES[mimeType],
-        ),
-        mimeType,
-        sizeBytes: upload.buffer.length,
-        sha256: createHash('sha256').update(upload.buffer).digest('hex'),
+        originalName: file.name,
+        mimeType: file.mimeType,
+        sizeBytes: file.data.length,
+        sha256: createHash('sha256').update(file.data).digest('hex'),
         uploadedById,
+        scanStatus: file.scanStatus,
       },
     });
   }

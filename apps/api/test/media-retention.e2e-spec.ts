@@ -9,15 +9,12 @@ import { configureApp } from '../src/app.setup.js';
 import { FileStorage } from '../src/modules/files/file-storage.js';
 import { MediaRetentionService } from '../src/modules/files/media-retention.service.js';
 import { MemoryFileStorage } from '../src/modules/files/memory-file-storage.js';
+import { PNG } from './photo-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; auth: Auth };
 type Attachment = { id: string; expired: boolean };
 
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.from('photo de la panne'),
-]);
 const code = (res: request.Response) => (res.body as { code: string }).code;
 
 /**
@@ -98,7 +95,12 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       );
       const file = rows[0];
       if (!file) throw new Error('fichier introuvable');
-      return { id, attachmentId, fileId: file.id, storageKey: file.storage_key };
+      return {
+        id,
+        attachmentId,
+        fileId: file.id,
+        storageKey: file.storage_key,
+      };
     }
 
     /** Recule la clôture et l'envoi du média de `days` jours. */
@@ -259,10 +261,10 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       const media = await requestWithPhoto(true);
       const legacyKey = media.storageKey.replace(/^ephemeral\//, '');
       await storage.save(legacyKey, PNG, 'image/png');
-      await owner.query(
-        'UPDATE app.files SET storage_key = $2 WHERE id = $1',
-        [media.fileId, legacyKey],
-      );
+      await owner.query('UPDATE app.files SET storage_key = $2 WHERE id = $1', [
+        media.fileId,
+        legacyKey,
+      ]);
       await age(media.id, media.fileId, 8);
       const report = await retention.run();
       expect(report.legacyKept).toBeGreaterThanOrEqual(1);

@@ -209,12 +209,13 @@ export class EstablishmentsService {
         );
       }
     }
+    const prepared = await this.files.prepare(upload);
     return this.prisma.client.$transaction(async (tx) => {
       const file = await this.files.store(
         tx,
         establishment.organizationId,
         userId,
-        upload,
+        prepared,
       );
       // Mise à jour scalaire : passer par la relation composite toucherait aussi organization_id
       await tx.establishment.updateMany({

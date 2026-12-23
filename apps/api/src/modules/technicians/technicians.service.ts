@@ -221,12 +221,13 @@ export class TechniciansService {
         'expiry_date_required',
       );
     }
+    const prepared = await this.files.prepare(upload);
     const documentId = await this.prisma.client.$transaction(async (tx) => {
       const file = await this.files.store(
         tx,
         profile.organizationId,
         userId,
-        upload,
+        prepared,
       );
       const created = await tx.technicianDocument.create({
         data: {
@@ -297,12 +298,13 @@ export class TechniciansService {
         );
       }
     }
+    const prepared = await this.files.prepare(upload);
     await this.prisma.client.$transaction(async (tx) => {
       const file = await this.files.store(
         tx,
         profile.organizationId,
         userId,
-        upload,
+        prepared,
       );
       // Mise à jour scalaire : passer par la relation composite toucherait aussi organization_id
       await tx.technicianProfile.updateMany({

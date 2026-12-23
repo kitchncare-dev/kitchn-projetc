@@ -24,7 +24,7 @@ Contraintes : tout tourne sur Google Cloud (Cloud Run, Cloud SQL) ; le navigateu
 - **Local, tests et CI** : sans `FILES_BUCKET`, un stockage en mémoire est utilisé (même interface), comme pour les clés de `JWT_SECRET` ; il est **refusé** sur Cloud Run (`ENV` = `dev` ou `prod`).
 
 ### Reporté
-- **Antivirus** : `scan_status` vaut `NOT_SCANNED` ; une analyse (Cloud Run Job ou service dédié) sera ajoutée avant l'ouverture des fichiers entre organisations (F10, F16).
+- **Antivirus** : `scan_status` vaut `NOT_SCANNED` ; une analyse (Cloud Run Job ou service dédié) sera ajoutée avant l'ouverture des fichiers entre organisations (F10, F16). Proposition : `0028-antivirus-fichiers.md`.
 - **Traitement des images** (miniatures, conversion HEIC, retrait des métadonnées EXIF dont la position GPS) : à décider avec le front ; les photos sont servies telles qu'envoyées.
 - **Conservation** : un fichier suit la durée de vie de l'objet qui le porte ; pas de purge tant que la politique RGPD par donnée n'est pas fixée.
 

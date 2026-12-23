@@ -8,15 +8,10 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { requestFingerprint } from '../src/core/idempotency/idempotency.js';
 import { runtimeDatabaseUrl } from './runtime-url.js';
+import { OTHER_PNG, PNG } from './photo-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; auth: Auth };
-
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.from('photo de la panne'),
-]);
-const OTHER_PNG = Buffer.concat([PNG, Buffer.from(' (autre angle)')]);
 
 const code = (res: request.Response) => (res.body as { code: string }).code;
 const idOf = (res: request.Response) => (res.body as { id: string }).id;
