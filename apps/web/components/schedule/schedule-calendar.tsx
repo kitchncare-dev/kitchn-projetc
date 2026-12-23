@@ -16,13 +16,16 @@ import {
   type SchedulePage,
   type ScheduleSide,
 } from "@/lib/schedule/types";
+import { blocksOn } from "@/lib/technician/time-off";
 import { cn } from "@/lib/utils";
 
+import { DayAvailability } from "./day-availability";
 import { ScheduleCard } from "./schedule-card";
 import { useSchedule } from "./use-schedule";
 
 // Calendrier du planning (F21) : grille du mois en tuiles (lundi en premier), un point par rendez-vous (trois au
 // plus). Un clic sur un jour ouvre une tuile par-dessus le calendrier, depuis le jour cliqué, avec ses rendez-vous ;
+// technicien : un point gris signale un créneau bloqué, une tuile grisée une journée bloquée (day-availability.tsx) ;
 // elle couvre au moins le calendrier et s'allonge vers le bas si la liste est longue. Échap ou la croix la
 // referment et rendent le focus au jour. Sous le calendrier, les rendez-vous du mois, jour par jour.
 // Mouvements coupés si l'appareil le demande (prefers-reduced-motion).
@@ -91,6 +94,7 @@ export function ScheduleCalendar({
   }, [open]);
 
   const items = query.data?.items ?? [];
+  const availability = query.data?.availability;
   const byDay = new Map(groupByDay(items));
   const prefix = `${month.year}-${pad(month.month)}`;
   const daysInMonth = new Date(Date.UTC(month.year, month.month, 0)).getUTCDate();
@@ -216,6 +220,9 @@ export function ScheduleCalendar({
                   }
                   const key = `${prefix}-${pad(day)}`;
                   const list = byDay.get(key) ?? [];
+                  const blocks = availability ? blocksOn(key, availability.time_off) : [];
+                  const dayOff = blocks.some((block) => block.allDay);
+                  const blocked = dayOff ? ", indisponible" : blocks.length > 0 ? ", en partie indisponible" : "";
                   const isOpen = open === key;
                   const isToday = key === today;
                   const name = longDayFormat.format(noon(key));
@@ -232,14 +239,18 @@ export function ScheduleCalendar({
                           }}
                           type="button"
                           aria-haspopup="dialog"
-                          aria-label={`${name}${isToday ? ", aujourd'hui" : ""}, ${plural(list.length).toLowerCase()}`}
+                          aria-label={`${name}${isToday ? ", aujourd'hui" : ""}, ${plural(list.length).toLowerCase()}${blocked}`}
                           onClick={() => openDay(key)}
                           whileTap={reduceMotion ? undefined : { scale: 0.96 }}
                           className={cn(
-                            "group relative block size-full min-h-11 rounded-lg border bg-card transition-colors duration-150 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                            "group relative block size-full min-h-11 rounded-lg border transition-colors duration-150 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                            dayOff ? "bg-muted" : "bg-card",
                             isToday ? "border-foreground" : "border-border",
                           )}
                         >
+                          {blocks.length > 0 ? (
+                            <span aria-hidden="true" className="absolute top-1.5 left-1.5 size-1.5 rounded-full bg-muted-foreground" />
+                          ) : null}
                           {list.length > 0 ? (
                             <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex gap-0.5">
                               {list.slice(0, MAX_DOTS).map((item) => (
@@ -305,7 +316,7 @@ export function ScheduleCalendar({
               <p className="mt-4 mb-2 text-sm font-medium text-muted-foreground">{plural(openItems.length)}</p>
 
               {openItems.length === 0 ? (
-                <p className="grid flex-1 place-items-center rounded-lg bg-muted px-4 text-center text-muted-foreground">
+                <p className="grid min-h-20 flex-1 place-items-center rounded-lg bg-muted px-4 text-center text-muted-foreground">
                   Rien de planifié ce jour-là.
                 </p>
               ) : (
@@ -317,10 +328,27 @@ export function ScheduleCalendar({
                   </CardList>
                 </div>
               )}
+
+              {availability ? (
+                <DayAvailability key={open} day={open} ownerId={ownerId} availability={availability} appointments={openItems} />
+              ) : null}
             </motion.div>
           ) : null}
         </AnimatePresence>
       </div>
+
+      {availability ? (
+        <p className="text-sm text-muted-foreground">
+          <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-brand align-middle" />
+          Rendez-vous
+          <span aria-hidden="true" className="mr-1.5 ml-4 inline-block size-1.5 rounded-full bg-muted-foreground align-middle" />
+          Créneau bloqué
+        </p>
+      ) : availability === null ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Vos créneaux bloqués ne sont pas affichés : le chargement a échoué.
+        </p>
+      ) : null}
 
       <section aria-label="Rendez-vous du mois" className="flex flex-col gap-6">
         {monthDays.length === 0 ? (

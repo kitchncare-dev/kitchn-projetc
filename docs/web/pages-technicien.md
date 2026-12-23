@@ -71,7 +71,7 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 
 ### T05 `/technicien/disponibilites` : horaires et absences (F11)
 - **Données** : coverage (horaires), `GET /v1/me/technician-profile/time-off` (absences à venir ; `include_past` pour l'historique).
-- **Statut** : faite (`apps/web/app/technicien/disponibilites/`). Interrupteur général, « À toute heure » ou horaires fixes (du lundi au vendredi, 8 h à 18 h proposés la première fois, plusieurs plages par jour). Absences saisies en journées entières, heure de Paris (fin envoyée à minuit du lendemain) ; « Annuler » dans la confirmation après un retrait recrée l'absence. L'historique (`include_past`) n'est pas affiché.
+- **Statut** : faite (`apps/web/app/technicien/disponibilites/`). Interrupteur général, « À toute heure » ou horaires fixes (du lundi au vendredi, 8 h à 18 h proposés la première fois, plusieurs plages par jour). Absences saisies en journées entières, heure de Paris (fin envoyée à minuit du lendemain) ; « Annuler » dans la confirmation après un retrait recrée l'absence. Un créneau de quelques heures bloqué depuis le calendrier (T14) y figure avec ses heures. L'historique (`include_past`) n'est pas affiché.
 
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
@@ -100,7 +100,13 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 
 ### T14 `/technicien/planning` : calendrier (F21)
 - **Statut** : faite (2026-12-10, `apps/web/app/technicien/planning/`), même composant que R05 : grille du mois en tuiles, toucher un jour ouvre une tuile avec ses rendez-vous (2026-12-19, voir R05), liste du mois dessous ; chaque rendez-vous mène à la mission (T13). Lisible hors ligne (cache `schedule`).
-- **Données** : `GET /v1/me/schedule`.
+- **Disponibilité** (2026-12-23, `components/schedule/day-availability.tsx`) : point gris en haut à gauche d'un jour qui a un créneau bloqué, tuile grisée si toute la journée l'est, légende sous la grille. La tuile du jour montre les horaires habituels et les créneaux bloqués. Confirmé en ligne ; hors ligne, lecture seule. Jours passés : rien à bloquer.
+- **Données** : `GET /v1/me/schedule`, `GET /v1/me/technician-profile/coverage` (si elle échoue, les rendez-vous restent affichés et une phrase le dit).
+
+| Bouton | Affiché si | Action | Ensuite |
+|---|---|---|---|
+| Bloquer un créneau | `update`, jour présent ou à venir, pas déjà bloqué en entier | toute la journée ou début et fin, motif facultatif ; `POST /v1/me/technician-profile/time-off` | créneau affiché ; les rendez-vous déjà pris sont maintenus |
+| Libérer (par créneau) | `update`, jour présent ou à venir | `POST …/time-off/{id}/cancel` | créneau retiré, « Annuler » dans la confirmation |
 
 ### T10 `/technicien/propositions` : propositions reçues (F14)
 - **Audit mobile (2026-12-18)** : la **liste passe avant la carte** ; « Autour de vous » est repliée derrière « Afficher la carte » (nombre de points indiqué), pour ne plus pousser une liste vide hors de l'écran. Sans fond de carte (hors ligne, tuiles injoignables), aplat clair neutre au lieu du rectangle noir. Boutons de zoom remis à 44 px (la feuille de MapLibre les ramenait à 29 px).
@@ -183,7 +189,7 @@ Géolocalisation refusée ou indisponible : message invitant à l'autoriser ou �
 
 **Retard et désistement (R24, 2026-12-15)** (`travel-tracker.tsx`) : « Je pars » envoie la position du moment si le navigateur la donne en 5 s (`{ position }`, sinon `{}`) ; ligne « Arrivée prévue vers HH:MM » (« retard signalé au client » une fois l'heure dépassée). Question de l'API (`confirm_on_the_way`) : bloc `role="alert"` à filet cuivre à gauche, « Êtes-vous toujours en route ? », heure limite (`lateness.reply_before`) et bouton principal « Je suis toujours en route » (`POST /v1/assignments/{id}/confirm-on-the-way`, avec la position si possible), confirmé en ligne. « Me désister » (`withdraw`, bouton discret en rouge sous le trajet) : confirmation (« La demande est proposée aussitôt aux autres techniciens. Aucun frais de déplacement ne vous est dû. »), `POST /v1/assignments/{id}/withdraw`, retour à la liste des missions.
 
-Prévu : messagerie (F22), agenda (F21), liste des interventions terminées (faite le 2026-12-10, onglet « Historique » de T12).
+Prévu : messagerie (F22), liste des interventions terminées (faite le 2026-12-10, onglet « Historique » de T12).
 
 ### T20 `/technicien/finances` : finances (F17)
 - **Statut** : faite (2026-12-17), avant le paiement. Recettes du mois : bascule « Perçu » (déplacement moins la commission, devis en entier) / « Payé par le client » ; détail HT et TVA des réparations ; écart avec le mois précédent ; mêmes trois onglets que R40 (Résumé avec camembert, Opérations paginées par l'API, Historique paginé, chacun lu à l'ouverture de son onglet) ; opérations (vers T13) ; export CSV produit par l'API, avec la colonne « Perçu ». Accès depuis le profil. Lisible hors ligne pour les mois déjà ouverts.
