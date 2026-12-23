@@ -11,6 +11,7 @@ import { Diagnoser } from './diagnostics/diagnoser.js';
 import { GoogleGcpHttp } from './gcp/http.js';
 import { FirestoreIncidentRepository } from './incidents/firestore-repository.js';
 import { GooglePushVerifier } from './ingestion/push-auth.js';
+import { rollbackOnlyServices } from './llm/catalogue.js';
 import { VertexGeminiModel } from './llm/vertex-gemini.js';
 import { BridgeNotifier, GoogleIdTokenPoster } from './notify/bridge-notifier.js';
 import { jsonLogger } from './observability/logger.js';
@@ -36,6 +37,7 @@ const repository = new FirestoreIncidentRepository(
 const targets = {
   cloudRunServices: config.cloudRunServices,
   readOnlyCloudRunServices: ['my-api-worker'],
+  rollbackOnlyCloudRunServices: rollbackOnlyServices(config.env),
   cloudSqlInstances: config.cloudSqlInstances,
 };
 const decider = new Decider(policies, repository, jsonLogger, {

@@ -1,4 +1,4 @@
-import { DEFAULT_TARGETS } from '../llm/catalogue.js';
+import { allowedTargets, DEFAULT_TARGETS, rollbackOnlyServices } from '../llm/catalogue.js';
 import { validateProposal, type ModelProposal } from '../llm/schemas.js';
 import { proposalText, repoPolicies } from '../testing/fakes.js';
 import { evaluate, type ActionRecord, type EngineInput } from './engine.js';
@@ -57,6 +57,63 @@ function action(overrides: Partial<ActionRecord> = {}): ActionRecord {
 }
 
 const L3 = policiesAt('L3');
+
+describe('Retour arrière du worker (dev seulement, ADR 0020)', () => {
+  const workerRevisions = [
+    { name: 'my-api-worker-00043-xyz', createdAt: '2026-12-19T09:55:00Z', trafficPercent: 100, ready: true },
+    { name: 'my-api-worker-00042-abc', createdAt: '2026-12-18T16:00:00Z', trafficPercent: 0, ready: true },
+  ];
+  const allowlistOf = (env: string) => ({ ...DEFAULT_TARGETS, rollbackOnlyCloudRunServices: rollbackOnlyServices(env) });
+  const validated = validateProposal(
+    proposalText({ target: 'my-api-worker', parameters: { revision: 'my-api-worker-00042-abc' } }),
+    allowlistOf('dev'),
+    workerRevisions.map((r) => r.name),
+  );
+  if (!validated.valid) throw new Error(`proposition de test invalide : ${validated.reason}`);
+  const rollback = validated.proposal;
+  const workerInput = (env: 'dev' | 'staging' | 'prod', overrides: Partial<EngineInput> = {}) =>
+    input({ env, proposal: rollback, allowlist: allowlistOf(env), facts: { revisions: workerRevisions, cloudSql: null }, ...overrides });
+
+  it('exige toujours une approbation en dev, même au niveau L3', () => {
+    expect(evaluate(workerInput('dev'), repoPolicies())).toMatchObject({ outcome: 'needs_approval', effectiveLevel: 'L2' });
+    expect(evaluate(workerInput('dev'), L3).outcome).toBe('needs_approval');
+  });
+
+  it('refuse la cible en staging et en prod, même si leur niveau montait', () => {
+    const policies = policiesAt('L3');
+    for (const env of ['staging', 'prod'] as const) {
+      const environment = policies.environments[env];
+      if (environment) environment.autonomy_level = 'L3';
+      expect(evaluate(workerInput(env), policies)).toMatchObject({ outcome: 'refused', rule: 'target' });
+    }
+  });
+
+  it('refuse la cible si une seule des deux listes l\u2019autorise', () => {
+    expect(evaluate(workerInput('dev', { allowlist: DEFAULT_TARGETS }), L3).rule).toBe('target');
+    const policies = policiesAt('L3');
+    const dev = policies.environments.dev;
+    if (dev) dev.runbooks.rollback_cloud_run = ['my-api', 'my-web-app'];
+    expect(evaluate(workerInput('dev'), policies).rule).toBe('target');
+  });
+
+  it('n\u2019ouvre ni le nombre d\u2019instances ni la configuration du worker', () => {
+    for (const action of ['scale_cloud_run', 'restore_cloud_run_config'] as const) {
+      expect(allowedTargets(action, allowlistOf('dev'))).not.toContain('my-api-worker');
+      expect(repoPolicies().environments.dev?.runbooks[action]).not.toContain('my-api-worker');
+    }
+  });
+
+  it('révision ratée qui n\u2019a jamais reçu de trafic : rien à ramener en arrière', () => {
+    const revisions = [
+      { name: 'my-api-worker-00043-xyz', createdAt: '2026-12-19T09:55:00Z', trafficPercent: 0, ready: false },
+      { name: 'my-api-worker-00042-abc', createdAt: '2026-12-18T16:00:00Z', trafficPercent: 100, ready: true },
+    ];
+    expect(evaluate(workerInput('dev', { facts: { revisions, cloudSql: null } }), L3)).toMatchObject({
+      outcome: 'refused',
+      reason: 'revision_is_current',
+    });
+  });
+});
 
 describe('Moteur de règles', () => {
   it('règles du dépôt : jamais d\u2019exécution sans approbation (L2 au plus en dev, L1 ailleurs)', () => {

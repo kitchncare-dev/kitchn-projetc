@@ -9,7 +9,8 @@ environments:
     autonomy_level: L2
     runbooks:
       cloud_run_diagnostic: [my-api, my-web-app, my-api-worker]
-      rollback_cloud_run: [my-api, my-web-app]
+      # my-api-worker : retour arrière seulement, en dev seulement, validé par le propriétaire le 2026-12-23
+      rollback_cloud_run: [my-api, my-web-app, my-api-worker]
       scale_cloud_run: [my-api, my-web-app]
       restore_cloud_run_config: [my-api, my-web-app]
       cloud_sql_diagnostic: [monapp-dev-db]

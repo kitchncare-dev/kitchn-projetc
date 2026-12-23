@@ -95,7 +95,8 @@ Livrable : matrice IAM validée et testée.
 | Métriques, alertes (projets surveillés) | lecture | — | lecture (vérification) |
 | Journaux (projets surveillés) | lecture | — | — |
 | Services Cloud Run `my-api`, `my-web-app` | lecture | — | bascule du trafic, capacité |
-| Service `my-api-worker`, Job `my-api-migrate` | lecture | — | — |
+| Service `my-api-worker` | lecture | — | bascule du trafic, en dev seulement (2026-12-23, Terraform à appliquer) |
+| Job `my-api-migrate` | lecture | — | — |
 | Instance Cloud SQL | lecture des métadonnées | — | changement de palier (si `cloud_sql_scale` accepté) |
 | Vertex AI (projet AIOps) | appel du modèle | — | — |
 | Firestore (projet AIOps) | lecture, écriture | écriture des exécutions | — |
@@ -285,23 +286,23 @@ Voir l'ADR 0022 (audit à 100 %, rien hors catalogue, rejeu sans double action, 
 | Domaine | Tâche | État |
 |---|---|---|
 | Décisions | Valider les ADR 0018 à 0022 et les questions de la section 3 | fait (2026-12-19 et 2026-12-20) |
-| Fondations | Préparer le projet AIOps | à faire |
-| Fondations | Activer les API et choisir les régions | à faire |
-| Fondations | Configurer Vertex AI (Gemini, puis Claude Opus 5.5 au lancement) | à faire |
-| Sécurité | Créer les comptes de service et rôles IAM | à faire |
-| Sécurité | Interrupteur général et audit | à faire |
-| Alertes | Sujets et abonnement Pub/Sub | à faire |
-| Alertes | Consommateur d'alertes | à faire |
-| Agent | Worker TypeScript | à faire |
-| Agent | Collecteurs Monitoring et Logging (avec masquage) | à faire |
-| Agent | Intégration du modèle et schémas de réponse | à faire |
-| Décision | Moteur de règles | code écrit (lot 4) |
-| Décision | Catalogue de runbooks | règles écrites (lot 4), workflows au lot 5 |
+| Fondations | Préparer le projet AIOps | fait en dev (lot 1, `kitchn-aiops-dev-515310`) |
+| Fondations | Activer les API et choisir les régions | fait en dev (lot 1) |
+| Fondations | Configurer Vertex AI (Gemini, puis Claude Opus 5.5 au lancement) | Gemini fait en dev (lot 3) ; Claude à faire avant le lancement |
+| Sécurité | Créer les comptes de service et rôles IAM | fait en dev pour les lots 1 à 4 (lecture seule) |
+| Sécurité | Interrupteur général et audit | interrupteur lu par le moteur de règles (lot 4) ; bascule depuis Telegram et journaux d'audit Cloud à faire |
+| Alertes | Sujets et abonnement Pub/Sub | fait en dev (lot 2) |
+| Alertes | Consommateur d'alertes | fait en dev (lot 2) |
+| Agent | Worker TypeScript | fait en dev (lot 3) |
+| Agent | Collecteurs Monitoring et Logging (avec masquage) | fait en dev (lots 3 et 3 bis) |
+| Agent | Intégration du modèle et schémas de réponse | fait en dev (lot 3) |
+| Décision | Moteur de règles | fait en dev (lot 4) |
+| Décision | Catalogue de runbooks | règles faites en dev (lot 4) ; workflows : voir « Exécution » |
 | Exécution | Workflows Cloud Run | écrits (lot 5) : retour arrière, instances et restauration de la configuration de référence (2026-12-21, fiche ADR 0021 à valider), après approbation Telegram ; à appliquer et tester en dev |
 | Exécution | Mode maintenance | écrit (2026-12-21) : posé par `/shutdown`, levé par `/start_all` ; alertes sans diagnostic ni relais, aucune action |
 | Exécution | Notification et approbation sur Telegram | écrites (lot 5) : pont `/sre/notify`, agent `/approvals` et `/control` |
 | Exécution | Workflows Cloud SQL | à faire |
-| Observabilité | Registre Firestore | à faire |
+| Observabilité | Registre Firestore | fait en dev (incidents, diagnostics et décisions, lots 2 à 4) |
 | Observabilité | Vérification après action | écrite (2026-12-22) : top `sre-verify` toutes les 5 min, verdict par le code (changement en place, incident stable 10 min, 5xx sous 5 %), rechute détectée même sous un nouvel incident, échéance 60 min, escalade Telegram ; à appliquer et tester en dev |
 | Observabilité | Tableau de bord de l'agent | à faire |
 | Validation | Tests hors production | à faire |

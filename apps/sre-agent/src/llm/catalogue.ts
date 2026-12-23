@@ -33,22 +33,34 @@ export const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
 /** Cibles autorisées par runbook, pour un environnement (noms des services et de l'instance de base). */
 export interface TargetAllowlist {
   cloudRunServices: readonly string[];
-  /** Le worker n'est permis que pour la lecture (ADR 0020 : 1 instance par conception, hors actions). */
+  /** Services lus par le diagnostic, sans action permise (sauf ceux de `rollbackOnlyCloudRunServices`). */
   readOnlyCloudRunServices: readonly string[];
+  /** Services permis pour le seul retour arrière : ni nombre d'instances, ni configuration (ADR 0020). */
+  rollbackOnlyCloudRunServices: readonly string[];
   cloudSqlInstances: readonly string[];
 }
 
 export const DEFAULT_TARGETS: TargetAllowlist = {
   cloudRunServices: ['my-api', 'my-web-app'],
   readOnlyCloudRunServices: ['my-api-worker'],
+  rollbackOnlyCloudRunServices: [],
   cloudSqlInstances: [],
 };
+
+/**
+ * Le worker (1 instance par conception) peut être ramené à sa révision précédente en dev seulement
+ * (décision du propriétaire du 2026-12-23, ADR 0020). Double permissions.yaml : les deux doivent l'autoriser.
+ */
+export function rollbackOnlyServices(env: string): readonly string[] {
+  return env === 'dev' ? ['my-api-worker'] : [];
+}
 
 export function allowedTargets(action: ActionId, targets: TargetAllowlist): readonly string[] {
   switch (action) {
     case 'cloud_run_diagnostic':
       return [...targets.cloudRunServices, ...targets.readOnlyCloudRunServices];
     case 'rollback_cloud_run':
+      return [...targets.cloudRunServices, ...targets.rollbackOnlyCloudRunServices];
     case 'scale_cloud_run':
     case 'restore_cloud_run_config':
       return targets.cloudRunServices;
