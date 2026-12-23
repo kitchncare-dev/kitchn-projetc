@@ -5,7 +5,7 @@
 ## Session et renouvellement (codé)
 - `proxy.ts` (nom de l'ancien `middleware` dans cette version de Next.js) s'applique à `/`, aux pages de l'espace restaurateur (`/accueil`, `/demandes/...`, `/equipements/...`, `/notifications`, `/compte/...`), à `/technicien/...`, à `/bienvenue/...` et à `/choisir-un-espace`, **sauf aux préchargements de liens** : l'API révoque toute la session si un même refresh token est présenté deux fois, et des préchargements simultanés le feraient.
 - Jeton d'accès expiré (10 min) mais refresh token présent : `POST /v1/auth/refresh`, nouveaux cookies posés sur la réponse et transmis à la page dans la requête. Les pages et `layout.tsx` ne peuvent pas réécrire les cookies ; elles lisent seulement.
-- Refresh refusé (400, 401) : les deux cookies (et `kitchn_org`) sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
+- Refresh refusé (400, 401) : les deux cookies (et `kitchn_org`, `kitchn_establishment`) sont effacés ; `/` affiche l'accueil public, un espace renvoie à `/connexion?suite=…`.
 - API indisponible ou limite de débit pendant le renouvellement (5xx, 429, réseau) : les cookies sont **gardés** ; `/` affiche l'accueil public, un espace affiche sa page « Service indisponible » avec « Réessayer ».
 - `/` avec session : `GET /v1/me/organizations`, puis la règle de l'organisation active (ci-dessous, `lib/session/space-home.ts`) : accueil de son espace (`/technicien` ou `/accueil`), `/choisir-un-espace` s'il faut choisir, `/bienvenue` sans organisation. La connexion sans adresse de retour applique la même règle.
 - Les liens vers `/` ne sont pas préchargés (`prefetch={false}`) : le préchargement ne passe pas par `proxy.ts` et afficherait l'accueil public à une personne connectée.
@@ -17,7 +17,7 @@
   | `app/global-error.tsx` | erreur de la mise en page racine : remplace tout le document, charge ses propres styles, polices et thème (palette par défaut) | four qui fume | « Le four a surchauffé » | Réessayer, Retour à l'accueil |
   | `app/(restaurateur)/error.tsx`, `app/technicien/error.tsx` | API injoignable dans un espace | machine à café « Hors service », clé posée à côté | « Même nos machines ont besoin d'un technicien » / « Pour une fois, c'est nous qui sommes en panne » (Service indisponible) ; demandes ou informations conservées | Réessayer |
 - Les vraies réponses 502, 503 et 504 (service Cloud Run arrêté, en démarrage ou saturé) sont produites par l'infrastructure de Google **avant** Next.js : ces pages ne s'y affichent pas. Les personnaliser demande un équilibreur de charge HTTPS devant Cloud Run, avec des réponses d'erreur personnalisées servies depuis un bucket (travail d'infrastructure, réservé à un humain).
-- « Se déconnecter » : action serveur, `POST /v1/auth/logout`, cookies effacés (session et `kitchn_org` : la personne suivante sur l'appareil n'hérite pas de l'espace choisi), retour à `/`.
+- « Se déconnecter » : action serveur, `POST /v1/auth/logout`, cookies effacés (session, `kitchn_org` et `kitchn_establishment` : la personne suivante sur l'appareil n'hérite pas de l'espace choisi), retour à `/`.
 - **S'appuie sur** : `../architecture/decisions/0004-authentification-sessions.md` (BFF, cookies `HttpOnly`), `../architecture/securite.md` (rôles et permissions).
 
 ## Principe
@@ -54,6 +54,12 @@ Un utilisateur peut appartenir à plusieurs organisations (par exemple un géran
 - choix par défaut, dans l'ordre : le cookie s'il est valide ; sinon la seule organisation ; sinon la page `/choisir-un-espace` ; sans aucune organisation, la page `/bienvenue`.
 - **codé** (2026-12-07) : le cookie est lu et revérifié une fois par requête par le contexte de session (`activeOrganizationId`) ; il est posé par « Ouvrir » (`/choisir-un-espace`) et « Rejoindre » (`/bienvenue`), effacé à la déconnexion. Règles dans `lib/session/spaces.ts` (`homeOf`, `spaceAccess`).
 - dans un espace, l'organisation affichée est l'organisation active si elle est du type de l'espace, sinon la **seule** organisation de ce type (sans poser le cookie ni afficher de bandeau pour l'instant : `layout.tsx` ne peut pas écrire de cookie) ; s'il y en a plusieurs, `/choisir-un-espace?suite=<accueil de l'espace>`. Les routes `/bff` et les actions serveur suivent la même règle (`customerOrganization`, `getTechnicianContext`) et ne prennent jamais une organisation au hasard.
+
+### Établissement courant (restaurateur)
+Demande du propriétaire du 2026-12-23 : un restaurateur qui a plusieurs établissements travaille sur un seul à la fois, pour éviter toute confusion. **Codé** le 2026-12-23 (`lib/customer/current-establishment.ts`).
+- Le menu du profil liste ses établissements, le courant coché ; un clic se place sur un autre (en ligne seulement). L'en-tête affiche son nom à la place de celui de l'organisation. Avec un seul établissement, rien ne change à l'écran.
+- Cookie `kitchn_establishment` (`HttpOnly`, `Secure`, `SameSite=Lax`), posé seulement par l'action serveur `switchEstablishment` après lecture de l'établissement dans l'API ; c'est une préférence, jamais une autorisation : un identifiant absent de la liste renvoyée par l'API est ignoré. Par défaut, le premier de la liste.
+- S'applique à « Équipements » (R10, R11) et aux distances des pièces détachées ; présélectionne l'établissement d'une nouvelle demande (R02). Demandes et finances restent celles de toute l'organisation. Limite : 100 établissements dans la liste.
 
 **L'espace découle du type de l'organisation active** : `CUSTOMER` → espace restaurateur, `TECHNICIAN` → espace technicien. L'espace d'administration est indépendant de l'organisation active : il s'ouvre depuis le menu du compte quand `platform` n'est pas vide.
 

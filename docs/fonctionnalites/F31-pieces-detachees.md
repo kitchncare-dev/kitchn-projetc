@@ -6,7 +6,7 @@
 - **Utilisée par / prévue pour** : une future place de marché des pièces (réservation, paiement, commission : F17 et un ADR de paiement avant tout code)
 
 ## Objectif
-Un technicien trouve vite une pièce dont il a besoin : le service technique d'un CHR (hôtel, groupe de restaurants) propose les pièces de son stock, et tout utilisateur connecté les cherche par nom, marque ou référence, les plus proches de sa zone d'abord. « Voir les coordonnées » donne le contact à appeler ; ni réservation ni paiement sur la plateforme pour l'instant.
+Un technicien trouve vite une pièce dont il a besoin : le service technique d'un CHR (hôtel, groupe de restaurants) propose les pièces de son stock, et tout utilisateur connecté les cherche par nom, marque ou référence, avec un filtre « Les plus proches de moi ». « Voir les coordonnées » donne le contact à appeler ; ni réservation ni paiement sur la plateforme pour l'instant.
 
 ## Règles métier
 Décisions du propriétaire du 2026-12-23 (R27) :
@@ -14,7 +14,8 @@ Décisions du propriétaire du 2026-12-23 (R27) :
 - **Qui voit** : tout utilisateur connecté (techniciens et restaurateurs), jamais un visiteur anonyme (401). Les pièces d'un CHR ne sont visibles des autres qu'une fois son dossier technicien **accepté**, l'organisation active et non archivée ; une suspension les masque aussitôt (photo et coordonnées comprises). Le CHR peut les préparer avant (`visible: false`).
 - **Ce qu'on obtient** : les coordonnées (personne à appeler, téléphone, lieu de retrait). La liste et le détail ne montrent que la ville, le département et le nom du CHR ; le téléphone et l'adresse ne sont lus qu'à la demande (`/contact`).
 - **Pièce** : nom (obligatoire), marque, référence, type d'équipement du catalogue (facultatifs), état (`NEW` neuve, `USED` occasion), quantité (1 à 100 000 à la saisie, 0 possible ensuite : épuisée), **prix indicatif facultatif** en centimes (rien n'est payé sur la plateforme), description (2 000 caractères), photo facultative (une image), lieu de retrait (adresse en France métropolitaine, géolocalisée si possible), personne et téléphone à appeler.
-- **Recherche** : texte dans le nom, la marque, la description, ou la référence comparée sans espaces, tirets ni casse (« TH 55-20 » trouve « th5520 ») ; filtres par type d'équipement et par département. Ordre : distance depuis la zone d'intervention du technicien (point de départ), puis les plus récentes ; un restaurateur, ou une pièce dont l'adresse n'a pas été localisée, n'a pas de distance.
+- **Recherche** : texte dans le nom, la marque, la description, ou la référence comparée sans espaces, tirets ni casse (« TH 55-20 » trouve « th5520 ») ; filtres par type d'équipement et par département. Tri `sort` : `NEAREST` (défaut de l'API) ou `RECENT`. À l'écran, les plus récentes d'abord et le filtre « Les plus proches de moi » (demande du propriétaire, 2026-12-23).
+- **Distance** : jusqu'au lieu de retrait de la pièce, depuis, dans l'ordre : l'établissement demandé (`from_establishment_id`, l'établissement courant du restaurateur), le point de départ de la zone d'intervention du technicien, le dépôt du CHR (lieu de retrait de sa dernière pièce localisée). `distance_from` dit lequel ; `null` si aucun n'est connu : ni distance, ni filtre à l'écran. Une pièce dont l'adresse n'a pas été localisée n'a pas de distance et passe en dernier.
 - **Photo** : visible de tous pour une pièce publiée ; le CHR voit aussi celle des pièces qu'il prépare avant l'acceptation de son dossier.
 - **Retrait** : le CHR retire une pièce partie (vendue, utilisée) ; elle disparaît pour tous. Pas de suppression : la ligne reste (`WITHDRAWN`, `withdrawn_at`).
 - **Quantité 0** : une pièce épuisée reste dans « Mes pièces » mais n'est plus visible des autres (recherche, détail, coordonnées, photo) jusqu'à son retour en stock. Une nouvelle pièce saisie à la main en compte une au moins ; la modification accepte 0.
@@ -29,6 +30,7 @@ Décisions du propriétaire du 2026-12-23 (R27) :
   - Fichier : séparateur `;`, `,` ou tabulation, UTF-8 ou Windows-1252 (export d'Excel en français), virgule décimale, en-têtes reconnus en français ou en anglais (modèle téléchargeable). Un classeur `.xlsx` est refusé (422 `unsupported_file_type`) : l'enregistrer en CSV.
   - **Jeton** : un seul par CHR, créé par le propriétaire, **montré une seule fois** (seule son empreinte SHA-256 est gardée, avec ses 4 derniers caractères) ; le remplacer invalide l'ancien ; révocable. Il vaut son créateur, dont les droits sont revérifiés à chaque appel (compte actif, membre avec `spare_part.manage`, organisation non suspendue : 403 `organization_suspended`) ; l'organisation vient du jeton, jamais du corps. Il n'ouvre aucune autre route, et la session d'un utilisateur n'ouvre pas la synchronisation (401 `invalid_sync_token`).
   - **Plus tard** : aller lire nous-mêmes le stock dans le logiciel du CHR (MaintainX, DIMO Maint…) demande de conserver ses clés d'accès chiffrées : ADR et stockage de secrets (KMS) à valider par le propriétaire avant tout code.
+- **Lieu de retrait et contact préremplis** (demande du propriétaire, 2026-12-23) : rien à ressaisir d'une pièce à l'autre. Lieux proposés, sans doublon d'adresse : l'adresse du service technique, les établissements des organisations clientes de la même personne, le lieu des imports, celui de la dernière pièce. Par défaut : celui de la dernière pièce, sinon des imports, sinon le premier lieu. Une seule adresse : elle est affichée avec « Modifier » ; plusieurs : un choix. Téléphone : celui de la dernière pièce, des imports, de l'établissement, sinon du compte.
 - **Hors ligne** (ADR 0013) : la recherche et les coordonnées demandent le réseau ; proposer, modifier ou retirer une pièce se confirme en ligne, rien ne part en file (la pièce est aussitôt visible des autres).
 
 ## Données concernées
@@ -55,10 +57,10 @@ Import et synchronisation (migration `spare_part_sync`) : colonne `spare_parts.e
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Pièces détachées (technicien) : recherche, vignettes avec photo (prix, nom, état, stock, ville, distance), les plus proches d'abord | `/technicien/pieces` (onglet « Pièces » de la navigation) | oui |
+| Pièces détachées (technicien) : recherche au fil de la frappe (300 ms, ou tout de suite avec la touche Rechercher du clavier ; ni bouton ni département), vignettes avec photo (prix, nom, état, stock, ville, distance), filtre « Les plus proches de moi » (`?tri=proche`) ; pour un CHR, deux onglets « Trouver une pièce » et « Gérer mes pièces » | `/technicien/pieces` (onglet « Pièces » de la navigation) | oui |
 | Fiche d'une pièce (technicien) : photo, caractéristiques, description ; « Voir le lieu et le contact » puis adresse, carte du lieu (OpenFreeMap, ADR 0015), « Y aller » (application de navigation de l'appareil) et « Appeler » ; le retour garde la recherche | `/technicien/pieces/{id}` | oui |
-| Pièces détachées (restaurateur) : en lignes, « Voir les coordonnées » | `/pieces` (lien depuis l'accueil) | oui |
-| Mes pièces (propriétaire d'un service technique de CHR) : proposer, modifier, photo, retirer ; 20 par page, recherche dans son stock au-delà de 20 pièces ; « Épuisée, non visible » à quantité 0 ; retirer une pièce importée prévient qu'aucun import ne la remettra en ligne | `/technicien/pieces/gerer` (depuis Profil) | oui |
+| Pièces détachées (restaurateur) : même recherche, distances depuis l'établissement courant, en lignes, « Voir les coordonnées » | `/pieces` (lien depuis l'accueil) | oui |
+| Mes pièces (propriétaire d'un service technique de CHR) : proposer (« Ajouter une pièce », lieu et contact préremplis), modifier, photo, retirer ; 20 par page, recherche dans son stock au-delà de 20 pièces ; « Épuisée, non visible » à quantité 0 ; retirer une pièce importée prévient qu'aucun import ne la remettra en ligne | `/technicien/pieces/gerer` (onglet « Gérer mes pièces », ou depuis Profil) | oui |
 | Photo d'une pièce (BFF) | `/bff/pieces/{id}/photo` | sans objet |
 | Importer mes pièces : lieu et contact par défaut, fichier CSV (modèle, aperçu, import), jeton de synchronisation (créer, copier une fois, remplacer ou révoquer après confirmation) | `/technicien/pieces/import` (depuis Mes pièces) | oui |
 | Point de synchronisation public (relais du BFF vers l'API, qui reste cachée) | `POST /api/pieces/synchronisation` | sans objet |
@@ -68,7 +70,7 @@ Le type d'équipement (catalogue) est accepté par l'API, à la saisie comme en 
 ## Critères d'acceptation
 - [x] Seul le propriétaire d'un service technique de CHR propose une pièce ; une société, un indépendant ou un restaurant reçoit 409 ou 403 (`test/spare-parts.e2e-spec.ts`).
 - [x] Un autre technicien et un restaurateur la trouvent ; le technicien voit la distance ; ni téléphone ni adresse dans la liste et le détail ; les coordonnées à part ; 401 sans connexion.
-- [x] Référence trouvée sans espaces ni tirets ; filtres par type et département ; la plus proche d'abord.
+- [x] Référence trouvée sans espaces ni tirets ; filtres par type et département ; la plus proche d'abord, ou la plus récente (`sort=RECENT`) ; distance depuis la zone, le dépôt ou un établissement accessible (404 sinon).
 - [x] Les coordonnées donnent la position du lieu de retrait (carte et « Y aller » de la fiche technicien).
 - [x] Pièces d'un CHR non accepté invisibles ; suspension : pièces, photo et coordonnées masquées, puis rétablies.
 - [x] Photo : une image seulement ; une autre organisation ne modifie pas la pièce (404) ; pièce retirée : 404 partout.
