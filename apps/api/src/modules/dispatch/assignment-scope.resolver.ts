@@ -18,12 +18,13 @@ export class AssignmentScopeResolver implements OnModuleInit {
     this.access.registerScopeResolver('assignment', async (id) => {
       const assignment = await this.prisma.client.assignment.findUnique({
         where: { id },
-        select: { technicianOrganizationId: true },
+        select: { technicianOrganizationId: true, technicianUserId: true },
       });
       return assignment
         ? {
             organizationId: assignment.technicianOrganizationId,
             establishmentId: null,
+            technicianUserId: assignment.technicianUserId,
           }
         : null;
     });

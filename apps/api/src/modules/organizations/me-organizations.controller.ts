@@ -7,7 +7,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
-import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
+import {
+  AllowedWithTemporaryPassword,
+  AuthenticatedOnly,
+} from '../../core/auth/permissions.decorator.js';
 import {
   PaginationQueryDto,
   toPage,
@@ -52,6 +55,7 @@ export class MeOrganizationsController {
     );
   }
 
+  @AllowedWithTemporaryPassword()
   @Get('me/organizations')
   @ApiOperation({
     summary: 'Ses organisations, avec son rôle et ses permissions dans chacune',
@@ -86,6 +90,7 @@ export class MeOrganizationsController {
     return this.invitations.listPendingForUser(auth.userId);
   }
 
+  @AllowedWithTemporaryPassword()
   @Get('me/permissions')
   @ApiOperation({
     summary: 'Ses rôles et permissions : plateforme et par organisation',

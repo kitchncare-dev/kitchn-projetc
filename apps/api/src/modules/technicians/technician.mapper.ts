@@ -1,4 +1,5 @@
 import { formatDate } from '../../core/dates/dates.js';
+import type { PrismaService } from '../../core/database/prisma.service.js';
 import type {
   Prisma,
   TechnicianDocumentType,
@@ -149,4 +150,20 @@ export function complianceOf(
       profile.verificationStatus === 'ACCEPTED' &&
       compliance.status !== 'BLOCKED',
   };
+}
+
+/**
+ * Dossier qui fait foi pour un technicien (R14) : le sien, ou, pour un technicien d'équipe (société, CHR), celui de
+ * son organisation (profil du propriétaire), dont il partage les justificatifs et la conformité.
+ */
+export async function dossierOf(
+  prisma: PrismaService,
+  profile: ProfileRow,
+): Promise<ProfileRow> {
+  if (!profile.teamMember) return profile;
+  const dossier = await prisma.client.technicianProfile.findFirst({
+    where: { organizationId: profile.organizationId, teamMember: false },
+    include: PROFILE_INCLUDE,
+  });
+  return dossier ?? profile;
 }

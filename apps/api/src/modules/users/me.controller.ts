@@ -6,7 +6,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
-import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
+import {
+  AllowedWithTemporaryPassword,
+  AuthenticatedOnly,
+} from '../../core/auth/permissions.decorator.js';
 import { LegalService } from '../legal/legal.service.js';
 import { MeDto, UserDto } from './dto/user.dto.js';
 import { UpdateMeDto } from './dto/update-me.dto.js';
@@ -22,6 +25,7 @@ export class MeController {
     private readonly legal: LegalService,
   ) {}
 
+  @AllowedWithTemporaryPassword()
   @Get()
   @ApiOperation({ summary: 'Son profil et les documents légaux à accepter' })
   @ApiOkResponse({ type: MeDto })

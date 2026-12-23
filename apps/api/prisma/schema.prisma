@@ -49,6 +49,8 @@ model User {
   lastName           String     @map("last_name") @db.VarChar(100)
   phone              String?    @db.VarChar(30)
   status             UserStatus @default(ACTIVE)
+  /// Compte créé par une société avec un mot de passe provisoire : à changer avant tout autre usage
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
   suspendedAt        DateTime?  @map("suspended_at") @db.Timestamptz(6)
   suspensionReason   String?    @map("suspension_reason")
   /// MFA TOTP (F06) : secret chiffré (AES-256-GCM, clé MFA_ENCRYPTION_KEY), jamais en clair.
@@ -317,7 +319,8 @@ model Organization {
   type                OrganizationType
   legalName           String               @map("legal_name") @db.VarChar(200)
   tradeName           String?              @map("trade_name") @db.VarChar(200)
-  siret               String?              @unique @db.VarChar(14)
+  /// Unique par type : une même entreprise peut être cliente et technicienne (un CHR et son service technique)
+  siret               String?              @db.VarChar(14)
   legalForm           String?              @map("legal_form") @db.VarChar(50)
   addressLine1        String?              @map("address_line1") @db.VarChar(200)
   addressLine2        String?              @map("address_line2") @db.VarChar(200)
@@ -344,6 +347,7 @@ model Organization {
   messageReads        MessageRead[]
   favoriteTechnicians FavoriteTechnician[]
 
+  @@unique([siret, type])
   @@index([createdById])
   @@map("organizations")
 }
@@ -1013,6 +1017,8 @@ model EquipmentHistoryEntry {
 enum TechnicianStructure {
   INDEPENDENT
   COMPANY
+  /// Service technique d'un CHR (hôtel, chaîne) : une équipe, comme une société de réparation
+  CHR
 
   @@map("technician_structure")
 }
@@ -1062,6 +1068,11 @@ model TechnicianProfile {
   offlineUntil       DateTime?                    @map("offline_until") @db.Timestamptz(6)
   /// Photo de profil facultative (fichier de l'organisation du technicien), montrée aux restaurateurs servis
   photoFileId        String?                      @map("photo_file_id") @db.Uuid
+  /// Technicien d'une équipe (société, CHR) créé par son propriétaire : pas de dossier propre, son statut suit
+  /// celui du dossier de l'organisation (profil du propriétaire)
+  teamMember         Boolean                      @default(false) @map("team_member")
+  /// Retiré de l'équipe : plus de propositions, hors des décisions en cascade (distinct d'une suspension)
+  leftTeamAt         DateTime?                    @map("left_team_at") @db.Timestamptz(6)
   createdAt          DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

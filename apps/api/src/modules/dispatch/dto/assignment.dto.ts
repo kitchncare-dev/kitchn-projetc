@@ -4,6 +4,7 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsUUID,
   Max,
   Min,
   ValidateNested,
@@ -214,4 +215,37 @@ export class AssignmentDto {
 export class AssignmentListDto {
   @ApiProperty({ type: [AssignmentDto] }) items!: AssignmentDto[];
   @ApiProperty() total!: number;
+}
+
+/** Technicien de l'équipe vers qui une mission peut être réaffectée (vue de celui qui gère l'équipe, R14). */
+export class TeamTechnicianRefDto {
+  @ApiProperty({ format: 'uuid' }) technician_profile_id!: string;
+  @ApiProperty() first_name!: string;
+  @ApiProperty() last_name!: string;
+  @ApiProperty() online!: boolean;
+}
+
+/** Mission d'un technicien de l'équipe, avec qui la fait et vers qui la réaffecter. */
+export class TeamAssignmentDto extends AssignmentDto {
+  @ApiProperty({ type: TeamTechnicianRefDto })
+  technician!: TeamTechnicianRefDto;
+  @ApiProperty({
+    type: [TeamTechnicianRefDto],
+    description:
+      'Collègues qui ont reçu cette demande sans la décliner : réaffectation possible avant le départ du technicien',
+  })
+  reassign_candidates!: TeamTechnicianRefDto[];
+}
+
+export class TeamAssignmentsDto {
+  @ApiProperty({ type: [TeamAssignmentDto] }) items!: TeamAssignmentDto[];
+}
+
+export class ReassignAssignmentDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Profil du technicien de l’équipe qui reprend la mission',
+  })
+  @IsUUID()
+  technician_profile_id!: string;
 }

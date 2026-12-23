@@ -39,6 +39,10 @@ export const AuditAction = {
   TechnicianRefused: 'technician.refused',
   TechnicianSuspended: 'technician.suspended',
   TechnicianReinstated: 'technician.reinstated',
+  /** Équipe technicienne (R14) : technicien ajouté, nouveau mot de passe provisoire, technicien retiré */
+  TeamTechnicianAdded: 'team_technician.added',
+  TeamTechnicianPasswordReset: 'team_technician.password_reset',
+  TeamTechnicianRemoved: 'team_technician.removed',
   TechnicianDocumentAccepted: 'technician_document.accepted',
   TechnicianDocumentRejected: 'technician_document.rejected',
   TechnicianDocumentTypeCreated: 'technician_document_type.created',
@@ -51,6 +55,8 @@ export const AuditAction = {
   AppearanceSettingsUpdated: 'appearance_settings.updated',
   /** Affectation d'une demande au technicien qui l'accepte (F14) */
   AssignmentCreated: 'assignment.created',
+  /** Mission confiée à un autre technicien de l'équipe avant son départ (R14) */
+  AssignmentReassigned: 'assignment.reassigned',
   /** Arrivée sur place acquise : le déplacement est dû (F14, R01, R05) */
   AssignmentArrived: 'assignment.arrived',
   /** Fin anticipée d'une affectation (R24) : désistement, absence constatée, annulation du restaurateur */

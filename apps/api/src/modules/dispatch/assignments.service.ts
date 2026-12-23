@@ -1167,6 +1167,14 @@ export class AssignmentsService implements OnModuleInit {
     return request;
   }
 
+  /** Affectations décrites pour un utilisateur (actions vides s'il n'en est pas le technicien) : vue de l'équipe. */
+  describe(
+    assignments: Assignment[],
+    userId: string,
+  ): Promise<AssignmentDto[]> {
+    return this.toDtos(assignments, userId);
+  }
+
   private async toDtos(
     assignments: Assignment[],
     userId: string,

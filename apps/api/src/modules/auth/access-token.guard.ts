@@ -8,6 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { AuthenticatedRequest } from '../../core/auth/auth-context.js';
 import {
+  ALLOWED_WITH_TEMPORARY_PASSWORD_KEY,
   AUTHENTICATED_ONLY_KEY,
   REQUIRED_ORGANIZATION_PERMISSION_KEY,
   REQUIRED_PERMISSION_KEY,
@@ -77,6 +78,20 @@ export class AccessTokenGuard implements CanActivate {
     // Utilisateur de la requête pour la base de données (Row-Level Security, ADR 0007)
     const store = requestContext.getStore();
     if (store) store.userId = payload.sub;
+    // Mot de passe provisoire (compte créé par une société) : à changer avant tout autre usage
+    if (
+      session.mustChangePassword &&
+      !this.reflector.getAllAndOverride<boolean>(
+        ALLOWED_WITH_TEMPORARY_PASSWORD_KEY,
+        targets,
+      )
+    ) {
+      throw new ApiException(
+        HttpStatus.FORBIDDEN,
+        'Choisissez votre mot de passe avant de continuer',
+        'password_change_required',
+      );
+    }
 
     const permission = this.reflector.getAllAndOverride<string | undefined>(
       REQUIRED_PERMISSION_KEY,

@@ -2,6 +2,15 @@ import { SetMetadata } from '@nestjs/common';
 
 export const REQUIRED_PERMISSION_KEY = 'requiredPermission';
 export const AUTHENTICATED_ONLY_KEY = 'authenticatedOnly';
+export const ALLOWED_WITH_TEMPORARY_PASSWORD_KEY =
+  'allowedWithTemporaryPassword';
+
+/**
+ * Route permise à un compte dont le mot de passe est provisoire (créé par une société, R14) : le compte ne fait
+ * rien d'autre que changer son mot de passe, lire son profil, accepter les documents légaux et se déconnecter.
+ */
+export const AllowedWithTemporaryPassword = (): MethodDecorator &
+  ClassDecorator => SetMetadata(ALLOWED_WITH_TEMPORARY_PASSWORD_KEY, true);
 
 /**
  * Route réservée aux utilisateurs ayant la permission donnée (docs/architecture/securite.md).

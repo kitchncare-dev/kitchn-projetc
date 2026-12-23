@@ -20,6 +20,7 @@ import type {
 } from './dto/coverage.dto.js';
 import {
   complianceOf,
+  dossierOf,
   PROFILE_INCLUDE,
   startOfToday,
   type ProfileRow,
@@ -633,7 +634,11 @@ export class TechnicianCoverageService {
         is_active: skill.equipmentType!.isActive,
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-    const canOperate = complianceOf(profile, types, startOfToday()).can_operate;
+    const canOperate = complianceOf(
+      await dossierOf(this.prisma, profile),
+      types,
+      startOfToday(),
+    ).can_operate;
     const hasSkills = skills.length > 0;
     const editable =
       own &&

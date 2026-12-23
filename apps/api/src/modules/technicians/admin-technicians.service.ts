@@ -104,7 +104,9 @@ export class AdminTechniciansService {
     const contains = q
       ? { contains: q, mode: 'insensitive' as const }
       : undefined;
+    // Dossiers seulement : les techniciens d'une équipe suivent celui de leur organisation (R14)
     const where: Prisma.TechnicianProfileWhereInput = {
+      teamMember: false,
       verificationStatus: query.status,
       OR: q
         ? [
@@ -177,6 +179,7 @@ export class AdminTechniciansService {
       bio: profile.bio,
       phone: profile.phone,
       has_photo: profile.photoFileId !== null,
+      team_member: profile.teamMember,
       verification_status: profile.verificationStatus,
       submitted_at: profile.submittedAt?.toISOString() ?? null,
       decided_at: profile.decidedAt?.toISOString() ?? null,
@@ -212,6 +215,13 @@ export class AdminTechniciansService {
     reason?: string,
   ): Promise<AdminTechnicianProfileDto> {
     const profile = await this.find(id);
+    // Un technicien d'équipe n'a pas de dossier propre : la décision se prend sur celui de son organisation
+    if (profile.teamMember)
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        'Ce technicien fait partie d’une équipe : décider sur le dossier de son organisation',
+        'team_member_profile_managed',
+      );
     const to = nextStatus(profile.verificationStatus, action);
     if (action === 'accept' || action === 'reinstate') {
       const missing = missingRequirements(
@@ -249,6 +259,25 @@ export class AdminTechniciansService {
           'Le dossier a changé entre-temps',
           'invalid_transition',
         );
+      // Équipe (société, CHR) : ses techniciens suivent la décision prise sur le dossier de l'organisation
+      if (!profile.teamMember)
+        await tx.technicianProfile.updateMany({
+          where: {
+            organizationId: profile.organizationId,
+            teamMember: true,
+            leftTeamAt: null,
+          },
+          data: {
+            verificationStatus: to,
+            ...(isDecision
+              ? {
+                  decidedAt: now,
+                  decidedById: actorId,
+                  decisionReason: reason ?? null,
+                }
+              : {}),
+          },
+        });
       if (action === 'accept') {
         await tx.technicianDocument.updateMany({
           where: {

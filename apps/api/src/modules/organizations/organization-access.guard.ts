@@ -8,6 +8,7 @@ import {
 import {
   OrganizationAccessService,
   OUT_OF_SCOPE,
+  TEAM_MANAGE,
   UUID_PATTERN,
   type OrganizationAccess,
 } from './organization-access.service.js';
@@ -57,6 +58,14 @@ export class OrganizationAccessGuard implements CanActivate {
         request.auth.userId,
         scope.establishmentId,
       ))
+    ) {
+      throw OUT_OF_SCOPE(requirement.source);
+    }
+    // Équipe technicienne : la proposition ou la mission d'un collègue reste invisible (sauf gestion de l'équipe)
+    if (
+      scope.technicianUserId &&
+      scope.technicianUserId !== request.auth.userId &&
+      !access.permissions.has(TEAM_MANAGE)
     ) {
       throw OUT_OF_SCOPE(requirement.source);
     }

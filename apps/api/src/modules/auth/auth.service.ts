@@ -264,10 +264,13 @@ export class AuthService {
     }));
   }
 
-  /** Ferme toutes les sessions d'un compte (suspension par l'administration) ; renvoie le nombre de jetons révoqués. */
+  /**
+   * Ferme toutes les sessions d'un compte (suspension par l'administration ; retrait d'une équipe technicienne ou
+   * nouveau mot de passe provisoire, R14) ; renvoie le nombre de jetons révoqués.
+   */
   async revokeAllSessions(
     userId: string,
-    reason: 'account_suspended',
+    reason: 'account_suspended' | 'left_team' | 'temporary_password_reset',
     tx: Tx,
   ): Promise<number> {
     const { count } = await tx.authSession.updateMany({
@@ -348,7 +351,11 @@ export class AuthService {
   async getActiveSession(
     userId: string,
     sessionId: string,
-  ): Promise<{ mfaEnabled: boolean; mfaVerified: boolean } | null> {
+  ): Promise<{
+    mfaEnabled: boolean;
+    mfaVerified: boolean;
+    mustChangePassword: boolean;
+  } | null> {
     const session = await this.prisma.client.authSession.findFirst({
       where: {
         tokenFamilyId: sessionId,
@@ -358,12 +365,16 @@ export class AuthService {
         absoluteExpiresAt: { gt: new Date() },
         user: { status: 'ACTIVE' },
       },
-      select: { mfaVerifiedAt: true, user: { select: { mfaEnabledAt: true } } },
+      select: {
+        mfaVerifiedAt: true,
+        user: { select: { mfaEnabledAt: true, mustChangePassword: true } },
+      },
     });
     if (!session) return null;
     return {
       mfaEnabled: session.user.mfaEnabledAt !== null,
       mfaVerified: session.mfaVerifiedAt !== null,
+      mustChangePassword: session.user.mustChangePassword,
     };
   }
 

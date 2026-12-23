@@ -23,6 +23,9 @@ import { MissionMapService } from './mission-map.service.js';
  * Diffusion des demandes (F14) : vagues par zone, propositions aux techniciens, affectation au premier qui
  * accepte, relance plus chère ; affectations (départ, arrivée sur place). La tâche périodique (DispatchProcessor) est déclarée par le worker.
  */
+import { TeamDispatchController } from './team-dispatch.controller.js';
+import { TeamDispatchService } from './team-dispatch.service.js';
+
 @Module({
   imports: [
     AuditModule,
@@ -38,6 +41,7 @@ import { MissionMapService } from './mission-map.service.js';
     AdminDispatchController,
     StartCodesController,
     MissionMapController,
+    TeamDispatchController,
   ],
   providers: [
     AssignmentsService,
@@ -48,6 +52,7 @@ import { MissionMapService } from './mission-map.service.js';
     OfferScopeResolver,
     StartCodesService,
     MissionMapService,
+    TeamDispatchService,
   ],
   exports: [DispatchService, AssignmentsService, StartCodesService],
 })
