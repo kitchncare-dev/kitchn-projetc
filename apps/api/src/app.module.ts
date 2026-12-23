@@ -11,6 +11,7 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AppearanceModule } from './modules/appearance/appearance.module.js';
 import { TechniciansModule } from './modules/technicians/technicians.module.js';
+import { TechnicianTeamModule } from './modules/technicians/technician-team.module.js';
 import { EquipmentModule } from './modules/equipment/equipment.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -54,6 +55,7 @@ import { UsersModule } from './modules/users/users.module.js';
     CatalogModule,
     EquipmentModule,
     TechniciansModule,
+    TechnicianTeamModule,
     NotificationsModule,
     PricingModule,
     RequestsModule,
