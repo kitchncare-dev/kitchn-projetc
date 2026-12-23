@@ -1,7 +1,7 @@
 # 0028 : Analyse des fichiers déposés (antivirus)
 
 - **Date** : 2026-12-23
-- **Statut** : **proposée**, en attente du choix du propriétaire (section « À décider »). Aucun code n'est écrit avant.
+- **Statut** : **acceptée** par le propriétaire le 2026-12-23, avec les trois choix proposés (section « Choix du propriétaire »). Lot 1 (photos) fait ; lot 2 (PDF et HEIC) à faire.
 - **Précise** : `0008-stockage-fichiers-cloud-storage.md` (ligne « Antivirus », reportée), `0026-videos-intervention.md`.
 
 ## Contexte
@@ -30,17 +30,19 @@ Le risque n'est pas le même selon le type :
 | B. Service externe par API (VirusTotal) | plusieurs moteurs, rien à héberger | l'API publique est interdite en usage commercial et les fichiers envoyés sont partagés avec des tiers : **exclu** pour des Kbis et des photos de clients. L'offre privée est payante et reste un sous-traitant de plus |
 | C. Réencodage seul, sans antivirus | immédiat, efface la position GPS | ne traite pas les PDF |
 
-## Décision proposée
+## Décision
 
 **ClamAV hébergé chez nous pour les PDF, réencodage immédiat pour les photos.** Les vidéos ne changent pas.
 
 ### 1. Photos : réencodées par l'API au dépôt
 - L'image est décodée puis réécrite : seul le résultat est enregistré. Un contenu caché après l'image et les métadonnées (GPS, appareil) disparaissent ; l'orientation est appliquée.
 - Pas d'attente dans la messagerie ni dans le compte rendu. `scan_status` passe à `CLEAN`.
-- Image illisible : refusée. Nombre de pixels limité avant décodage, pour ne pas saturer la mémoire de l'API.
-- **À vérifier avant de coder** : la bibliothèque (`sharp` pressentie, nouvelle dépendance) et le HEIC, que sa version courante ne décode sans doute pas. Repli : une photo HEIC suit le circuit des PDF.
+- Image illisible : refusée, 422 `unreadable_photo`. 50 mégapixels au plus avant décodage, et une seule photo décodée à la fois par instance : 290 Mo mesurés pour le processus au pire cas.
+- Plus grand côté ramené à 3000 px, comme le fait déjà le navigateur.
+- **Bibliothèque** : `sharp` (licence Apache 2.0, binaires fournis par npm, sans script d'installation). Une photo de 12 mégapixels prend environ 0,2 s.
+- **HEIC** (iPhone) : `sharp` ne sait pas le décoder (vérifié, version 0.35.6). Le navigateur le convertit quand il le peut (Safari) ; sinon la photo suit le circuit des PDF.
 
-### 2. PDF : analysés par ClamAV
+### 2. PDF et photos HEIC : analysés par ClamAV
 - **Service Cloud Run privé** `file-scanner`, image à part (ClamAV et un petit serveur), 1 processeur et 4 Gio, dimensionnement de départ du guide de Google. Son compte de service lit seulement le bucket des fichiers et celui des signatures ; il n'a accès ni à la base ni aux secrets.
 - **Appel** : après le dépôt, une tâche BullMQ du worker demande l'analyse, puis enregistre le verdict par une fonction `SECURITY DEFINER` (`app_runtime` garde `SELECT, INSERT` sur `files`). Un balayage reprend les oubliés.
 - **Signatures** : copie dans un bucket, rafraîchie par une tâche planifiée ; télécharger depuis Cloud Run à chaque démarrage risque d'être bloqué par ClamAV (adresses partagées). Alerte si la copie a plus de 48 h.
@@ -69,10 +71,10 @@ Sans l'adresse du service (`FILE_SCANNER_URL`), le comportement actuel est gard�
 - **Limite** : un antivirus ne détecte pas tout. Un PDF piégé inconnu ou un lien d'hameçonnage peut passer.
 - Une image réencodée perd un peu de qualité et l'original n'est pas gardé.
 
-## À décider
-1. **Le service** : ClamAV hébergé chez nous (proposé), ou un prestataire à étudier.
-2. **Le périmètre** : ClamAV pour les PDF et réencodage des photos (proposé), ou ClamAV pour tous les fichiers. Dans ce second cas, chaque photo de la messagerie attend son analyse et une instance doit rester allumée.
-3. **L'attente** : un PDF non analysé est caché aux autres (proposé), ou montré avec un avertissement.
+## Choix du propriétaire (2026-12-23)
+1. **Service** : ClamAV hébergé chez nous.
+2. **Périmètre** : ClamAV pour les PDF, réécriture des photos.
+3. **Attente** : un PDF non analysé est caché aux autres.
 
 ## Sources
 - [Google : analyser les fichiers déposés sur Cloud Storage](https://docs.cloud.google.com/architecture/automate-malware-scanning-for-documents-uploaded-to-cloud-storage) et [son déploiement](https://docs.cloud.google.com/architecture/automate-malware-scanning-for-documents-uploaded-to-cloud-storage/deployment)

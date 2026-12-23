@@ -94,7 +94,8 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la création d'une bibli
 - [x] Gestion réservée aux propriétaires, délégable à un membre ; employé en lecture seule sur ses sites.
 - [x] Aucune donnée visible ni modifiable depuis une autre organisation (API et RLS).
 - [ ] Écrans.
-- [ ] Antivirus des fichiers et traitement des images (ADR 0008, reporté).
+- [x] Réécriture des photos au dépôt, sans position GPS (ADR 0028, lot 1).
+- [ ] Antivirus des PDF et des photos HEIC (ADR 0028, lot 2).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - F09 (faite) : historique technique dans une table dédiée, `equipment_history_entries` (`F09-historique-technique.md`).

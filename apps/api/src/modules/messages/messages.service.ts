@@ -421,6 +421,8 @@ export class MessagesService {
       select: { firstName: true },
     });
     const ownerOrganizationId = this.ownerOrganization(assignment, side);
+    const prepared =
+      upload && !videoFileId ? await this.files.prepare(upload) : null;
     try {
       return await this.prisma.client.$transaction(async (tx) => {
         let fileId: string | null = null;
@@ -449,11 +451,17 @@ export class MessagesService {
                 'video_not_found',
               );
             fileId = video.id;
-          } else {
+          } else if (prepared) {
             fileId = (
-              await this.files.store(tx, ownerOrganizationId, userId, upload, {
-                ephemeral: true,
-              })
+              await this.files.store(
+                tx,
+                ownerOrganizationId,
+                userId,
+                prepared,
+                {
+                  ephemeral: true,
+                },
+              )
             ).id;
           }
         }

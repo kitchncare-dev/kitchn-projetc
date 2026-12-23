@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { PNG } from './photo-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; email: string; auth: Auth };
@@ -18,10 +19,6 @@ type Document = {
   archived_at: string | null;
 };
 
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.from('contenu de test'),
-]);
 const PDF = Buffer.from('%PDF-1.7\n% garantie de test\n');
 
 /** Photos et documents des équipements (F08, ADR 0008), stockage en mémoire en test. Ignoré sans base. */

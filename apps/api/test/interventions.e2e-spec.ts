@@ -15,6 +15,7 @@ import { MediaRetentionService } from '../src/modules/files/media-retention.serv
 import { InterventionsService } from '../src/modules/interventions/interventions.service.js';
 import { QuotesService } from '../src/modules/quotes/quotes.service.js';
 import { enrollMfa } from './mfa-helper.js';
+import { PNG } from './photo-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; auth: Auth };
@@ -69,10 +70,6 @@ type Quote = {
 };
 
 const PDF = Buffer.from('%PDF-1.7\n% justificatif\n');
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.from('photo de la panne'),
-]);
 
 function randomSiret(): string {
   const digits = [

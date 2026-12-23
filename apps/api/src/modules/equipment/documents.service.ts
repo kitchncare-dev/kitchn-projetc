@@ -72,12 +72,13 @@ export class EquipmentDocumentsService {
         'equipment_archived',
       );
     }
+    const prepared = await this.files.prepare(upload);
     const document = await this.prisma.client.$transaction(async (tx) => {
       const file = await this.files.store(
         tx,
         equipment.organizationId,
         userId,
-        upload,
+        prepared,
       );
       const created = await tx.equipmentDocument.create({
         data: {

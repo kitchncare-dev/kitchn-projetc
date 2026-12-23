@@ -55,7 +55,7 @@ Un ADR est écrit **avant** la fonctionnalité qui en a besoin ; un agent ne cho
 | Redis | F12, F14 | **Memorystore for Redis** BASIC 1 Go, IP privée, AUTH + TLS (décidé : `0010-notifications-sendgrid-redis.md`) | Taille pour F14 |
 | Workers BullMQ | F12, F14 | Service Cloud Run `my-api-worker`, CPU toujours alloué, une instance (décidé : `0010`) | Nombre d'instances avec F14 |
 | Socket.IO | F14 | Sur `my-api` avec affinité de session + adaptateur Redis | Limite de durée des connexions Cloud Run (60 min) |
-| Stockage de fichiers | F08, F09, F10 | **Cloud Storage**, bucket privé, URLs signées courtes (décidé : `0008-stockage-fichiers-cloud-storage.md`) | Antivirus |
+| Stockage de fichiers | F08, F09, F10 | **Cloud Storage**, bucket privé, URLs signées courtes (décidé : `0008-stockage-fichiers-cloud-storage.md`) | Antivirus (décidé : `0028-antivirus-fichiers.md`) |
 | Cartographie | F11, F14 | **Google Maps Geocoding** + PostGIS (décidé : `0009-geocodage-google-maps.md`) ; fond de carte **OpenFreeMap + MapLibre GL** (décidé : `0015-fond-de-carte-openfreemap.md`) | Temps de trajet (F14) |
 | Email / SMS / push | F02, F12 | E-mail : **SendGrid** (décidé : `0010`) | SMS, push |
 | Paiement | F17 | Stripe Connect à étudier | Modèle économique (`../../fonctionnalites/regles-a-valider.md`) |

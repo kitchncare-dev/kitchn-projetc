@@ -275,12 +275,13 @@ export class SparePartsService {
           'unsupported_file_type',
         );
     }
+    const prepared = await this.files.prepare(upload);
     await this.prisma.client.$transaction(async (tx) => {
       const file = await this.files.store(
         tx,
         access.organization.id,
         userId,
-        upload,
+        prepared,
       );
       const { count } = await tx.sparePart.updateMany({
         where: {
