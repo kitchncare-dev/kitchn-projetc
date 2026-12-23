@@ -86,7 +86,7 @@ Points à trancher par le propriétaire avant ce temps, car ils touchent aux rè
 ## Conséquences
 - Aucune modification du code applicatif au premier temps ; aucune nouvelle dépendance npm.
 - Coût : métriques natives gratuites ; uptime checks, métriques de journaux et conditions d'alerte dans les quotas gratuits ou pour quelques euros par mois à ce volume (à vérifier sur la page de tarification de Cloud Monitoring avant application).
-- Limite connue : l'API écrit des journaux texte (logger NestJS par défaut), la gravité est déduite du flux (`stderr` = erreur). Des journaux JSON structurés (gravité, identifiant de requête) amélioreraient les alertes : chantier séparé.
+- Limite connue : l'API écrit des journaux texte (logger NestJS par défaut), la gravité devait être déduite du flux (`stderr` = erreur). **Corrigé le 2026-12-23** : d'après la documentation de Google, un texte simple n'a pas de gravité ; la métrique `app_error_logs` (`severity>=ERROR`) ne compterait donc pas les erreurs de l'API et du worker (à confirmer dans Logs Explorer, puis à corriger dans Terraform par un humain). Des journaux JSON structurés (gravité, identifiant de requête) amélioreraient les alertes : chantier séparé.
 - Deuxième temps prévu : **métriques métier** (taille et âge de la file BullMQ, délais de traitement des tâches, délais de diffusion, devis expirés) en métriques personnalisées (OpenTelemetry ou Managed Service for Prometheus), dans un nouvel ADR.
 
 ## Mise à jour du 2026-12-17 : fréquence des tests et production

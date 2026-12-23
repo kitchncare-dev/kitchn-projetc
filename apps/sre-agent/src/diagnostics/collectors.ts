@@ -488,7 +488,9 @@ export class GcpCollectors implements Collectors {
       t,
       since,
       [
-        'severity>=WARNING',
+        // Cloud Run ne donne pas de gravité à un texte simple (DEFAULT) : l'API et le worker écrivent leurs erreurs
+        // et leurs arrêts au démarrage sur stderr, sans gravité. Filtrer sur la seule gravité les cacherait.
+        `(severity>=WARNING OR logName="projects/${t.project}/logs/run.googleapis.com%2Fstderr")`,
         `NOT logName="projects/${t.project}/logs/run.googleapis.com%2Frequests"`,
         `NOT logName="projects/${t.project}/logs/run.googleapis.com%2Fvarlog%2Fsystem"`,
       ].join(' AND '),

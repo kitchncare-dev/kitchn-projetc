@@ -167,6 +167,23 @@ describe('Collecteurs : erreurs de l\u2019application', () => {
     expect(findPersonalData(JSON.stringify(logs))).toBeNull();
   });
 
+  it('lit aussi stderr sans gravité : l\u2019erreur qui empêche un service de démarrer', async () => {
+    const filters: string[] = [];
+    const http = {
+      post: async (_url: string, body: { filter: string }) => {
+        filters.push(body.filter);
+        return { entries: [{ timestamp: '2026-12-23T10:00:00Z', textPayload: 'Error: JWT_SECRET est obligatoire' }] };
+      },
+    } as unknown as GcpHttp;
+    const target = { project: 'kitchn-dev-515310', location: 'europe-west9', service: 'my-api-worker' };
+    const logs = await new GcpCollectors(http).applicationLogs(target, new Date('2026-12-23T09:00:00Z'), signal);
+    expect(filters).toHaveLength(1);
+    expect(filters[0]).toContain(
+      'AND (severity>=WARNING OR logName="projects/kitchn-dev-515310/logs/run.googleapis.com%2Fstderr") AND NOT logName=',
+    );
+    expect(logs).toEqual([{ lastAt: '2026-12-23T10:00:00Z', severity: 'DEFAULT', text: 'Error: JWT_SECRET est obligatoire', count: 1 }]);
+  });
+
   it('garde au plus 50 groupes', () => {
     const entries = Array.from({ length: 80 }, (_, i) => ({ severity: 'ERROR', textPayload: `Erreur numéro ${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}` }));
     expect(groupApplicationLogs(entries)).toHaveLength(50);
