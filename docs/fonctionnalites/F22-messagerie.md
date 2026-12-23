@@ -65,5 +65,5 @@ Composants communs `apps/web/components/messages/conversation.tsx` (conversation
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **F24** : route d'administration `GET /v1/admin/service-requests/{id}/messages` (motif, audit), lecture dans un contexte système ou par une politique RLS dédiée aux administrateurs ; rien n'est à changer dans la table.
 - **Non lus** : le compteur pourra s'afficher sur les listes (R01, T12) et l'accueil, à partir de `unread_count`.
-- **Antivirus** (ADR 0008) : les photos sont partagées entre organisations, comme celles de F16 ; l'analyse reste à faire.
+- **Antivirus** (ADR 0008) : les photos sont partagées entre organisations, comme celles de F16 ; l'analyse reste à faire (choix proposé dans l'ADR 0028).
 - **Temps réel** : quand Socket.IO sera en place, émettre un événement à chaque message et supprimer la relecture périodique.

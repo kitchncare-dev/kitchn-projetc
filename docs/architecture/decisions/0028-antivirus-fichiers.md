@@ -1,0 +1,82 @@
+# 0028 : Analyse des fichiers déposés (antivirus)
+
+- **Date** : 2026-12-23
+- **Statut** : **proposée**, en attente du choix du propriétaire (section « À décider »). Aucun code n'est écrit avant.
+- **Précise** : `0008-stockage-fichiers-cloud-storage.md` (ligne « Antivirus », reportée), `0026-videos-intervention.md`.
+
+## Contexte
+
+Les fichiers passent d'une organisation à l'autre : un technicien ouvre la pièce jointe d'un restaurateur, un restaurateur ouvre les photos d'un technicien, l'administration ouvre des justificatifs. Aucun n'est analysé : `files.scan_status` vaut toujours `NOT_SCANNED` et rien ne le lit.
+
+Ce qui protège déjà :
+
+- le type réel est contrôlé par les premiers octets (JPEG, PNG, WebP, HEIC, PDF), 10 Mo au plus ;
+- le stockage est privé, servi par un lien court et avec le type enregistré ;
+- les **vidéos** sont converties par ffmpeg : le fichier d'origine n'est jamais servi (ADR 0026).
+
+Le risque n'est pas le même selon le type :
+
+| Type | Où | Risque |
+|---|---|---|
+| PDF | pièces jointes d'une demande, justificatifs, documents d'équipement | **le plus élevé** : un PDF peut porter un script, un lien ou un fichier joint, et s'ouvre dans un logiciel de bureau |
+| Photo | partout, dont la messagerie (F22) et le compte rendu (F16) | faible : il faut une faille du décodeur d'images. Mais une photo garde la **position GPS** et l'appareil si le navigateur ne l'a pas recompressée (contournable) |
+| Vidéo | demandes, messagerie | déjà réencodée |
+
+## Options pour le service
+
+| Option | Avantages | Inconvénients |
+|---|---|---|
+| **A. ClamAV hébergé chez nous** (Cloud Run) | libre et gratuit ; les fichiers restent dans notre projet, à Paris ; schéma documenté par Google | 3 à 4 Gio de mémoire ; signatures à tenir à jour ; détecte surtout les menaces connues |
+| B. Service externe par API (VirusTotal) | plusieurs moteurs, rien à héberger | l'API publique est interdite en usage commercial et les fichiers envoyés sont partagés avec des tiers : **exclu** pour des Kbis et des photos de clients. L'offre privée est payante et reste un sous-traitant de plus |
+| C. Réencodage seul, sans antivirus | immédiat, efface la position GPS | ne traite pas les PDF |
+
+## Décision proposée
+
+**ClamAV hébergé chez nous pour les PDF, réencodage immédiat pour les photos.** Les vidéos ne changent pas.
+
+### 1. Photos : réencodées par l'API au dépôt
+- L'image est décodée puis réécrite : seul le résultat est enregistré. Un contenu caché après l'image et les métadonnées (GPS, appareil) disparaissent ; l'orientation est appliquée.
+- Pas d'attente dans la messagerie ni dans le compte rendu. `scan_status` passe à `CLEAN`.
+- Image illisible : refusée. Nombre de pixels limité avant décodage, pour ne pas saturer la mémoire de l'API.
+- **À vérifier avant de coder** : la bibliothèque (`sharp` pressentie, nouvelle dépendance) et le HEIC, que sa version courante ne décode sans doute pas. Repli : une photo HEIC suit le circuit des PDF.
+
+### 2. PDF : analysés par ClamAV
+- **Service Cloud Run privé** `file-scanner`, image à part (ClamAV et un petit serveur), 1 processeur et 4 Gio, dimensionnement de départ du guide de Google. Son compte de service lit seulement le bucket des fichiers et celui des signatures ; il n'a accès ni à la base ni aux secrets.
+- **Appel** : après le dépôt, une tâche BullMQ du worker demande l'analyse, puis enregistre le verdict par une fonction `SECURITY DEFINER` (`app_runtime` garde `SELECT, INSERT` sur `files`). Un balayage reprend les oubliés.
+- **Signatures** : copie dans un bucket, rafraîchie par une tâche planifiée ; télécharger depuis Cloud Run à chaque démarrage risque d'être bloqué par ClamAV (adresses partagées). Alerte si la copie a plus de 48 h.
+
+### 3. Lecture : fermée par défaut
+| État | Organisation qui a déposé | Autres organisations et administration |
+|---|---|---|
+| `NOT_SCANNED` | lisible | refusé, 409 `file_scan_pending` : « Analyse en cours » |
+| `CLEAN` | lisible | lisible |
+| `INFECTED` | refusé, 410 `file_infected` | refusé |
+
+- Le contrôle est placé dans `FilesService.signedUrl`, seul point de sortie des fichiers : il connaîtra le côté du lecteur.
+- Fichier infecté : jamais servi, déposant prévenu, administration alertée, trace dans `audit_logs`. Il n'est pas supprimé (ADR 0008).
+- **Service en panne** : les PDF restent en attente et une alerte part. On n'ouvre jamais un PDF non analysé.
+- **Fichiers existants** : les PDF sont repris par le balayage. Les photos déjà déposées restent servies telles quelles.
+
+### 4. Mise en service progressive
+Sans l'adresse du service (`FILE_SCANNER_URL`), le comportement actuel est gardé. Le code peut être fusionné avant le Terraform.
+
+## Répartition
+- **Agents** : API, worker, migration (relue par un humain), écrans, image du service, tests avec le fichier de test EICAR.
+- **Humain** : Terraform (service, bucket des signatures, tâche planifiée, comptes), étape de `deploy.yml`, alertes.
+
+## Conséquences
+- **Coût** : réglé par le nombre minimal d'instances. À 0, presque rien, mais la première analyse attend le chargement des signatures (de l'ordre d'une minute, à mesurer). À 1, une machine de 4 Gio tourne en permanence : à chiffrer sur la grille de Google pour Paris. Proposition : **0 partout au lancement**, un PDF pouvant attendre.
+- **Limite** : un antivirus ne détecte pas tout. Un PDF piégé inconnu ou un lien d'hameçonnage peut passer.
+- Une image réencodée perd un peu de qualité et l'original n'est pas gardé.
+
+## À décider
+1. **Le service** : ClamAV hébergé chez nous (proposé), ou un prestataire à étudier.
+2. **Le périmètre** : ClamAV pour les PDF et réencodage des photos (proposé), ou ClamAV pour tous les fichiers. Dans ce second cas, chaque photo de la messagerie attend son analyse et une instance doit rester allumée.
+3. **L'attente** : un PDF non analysé est caché aux autres (proposé), ou montré avec un avertissement.
+
+## Sources
+- [Google : analyser les fichiers déposés sur Cloud Storage](https://docs.cloud.google.com/architecture/automate-malware-scanning-for-documents-uploaded-to-cloud-storage) et [son déploiement](https://docs.cloud.google.com/architecture/automate-malware-scanning-for-documents-uploaded-to-cloud-storage/deployment)
+- [ClamAV : documentation](https://docs.clamav.net)
+- [VirusTotal : API publique et privée](https://docs.virustotal.com/reference/public-vs-premium-api), [conditions d'utilisation](https://docs.virustotal.com/docs/terms-of-service)
+
+Consultées par résultats de recherche le 2026-12-23 : relire les pages avant de fixer mémoire et coût.
