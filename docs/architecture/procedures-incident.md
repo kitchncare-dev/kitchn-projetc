@@ -59,3 +59,15 @@ Repères : 3 conversions en parallèle au plus, job `my-api-video`, balayage par
 - File longue mais saine : attendre ; relever le plafond de 3 est une décision (ADR 0026, coût), pas un geste d'urgence.
 
 **Corriger** : taille ou délai du job (Terraform, `infra/modules/app/videos.tf`), plafond de conversions (ADR 0026 amendé), selon les mesures.
+
+## 6. Antivirus en panne ou fichier infecté (ADR 0028)
+Repères : service `file-scanner`, appelé par `my-api-worker` après chaque dépôt et toutes les 5 minutes ; job `file-scanner-signatures`. En panne, les PDF et les photos HEIC restent cachés aux autres organisations (« Analyse antivirus en cours ») ; le reste du site fonctionne.
+
+**Constater** : journaux du worker `file_scan_failed`, `file_scan_late` (plus d'une heure d'attente), `file_infected` ; journaux de `file-scanner` (`scan_failed`, `clamav_signatures_stale`) ; dernière exécution du job.
+
+**Stabiliser**
+- Service qui ne démarre pas : bucket des signatures vide (lancer le job) ou mémoire insuffisante. Le balayage reprend seul les fichiers en attente.
+- Un seul fichier en échec répété : trop gros une fois décompressé. Demander une autre version au déposant.
+- Panne longue : retirer `FILE_SCANNER_URL` rouvre les fichiers **sans analyse**. C'est une décision du propriétaire, pas un geste d'urgence.
+
+**Fichier infecté** : il est déjà bloqué pour tous et le déposant est prévenu. Lire la trace `file.infected` du journal d'audit ; plusieurs fichiers d'un même compte : le suspendre.

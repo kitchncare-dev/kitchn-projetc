@@ -104,7 +104,9 @@ export class EquipmentDocumentsService {
   /** Lien temporaire vers le fichier (droits vérifiés par la garde : document d'un équipement accessible). */
   async downloadLink(documentId: string): Promise<DownloadLinkDto> {
     const document = await this.get(documentId);
-    const link = await this.files.signedUrl(document.fileId);
+    const link = await this.files.signedUrl(document.fileId, {
+      reader: document.organizationId,
+    });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 

@@ -24,7 +24,7 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 | `architecture/allegement-releves-proposition.md` | Proposition (à choisir) : alléger les relevés périodiques du front, coût par écran, trois paquets ; liée à l'ADR 0027 (temps réel, proposée) | Humain |
 | `architecture/performance-requetes.md` | Règles pour alléger les requêtes et les données envoyées (pages, agrégats, chargement à la demande, cache) | Humain, agents |
 | `architecture/tests-de-charge.md` | Tests de charge k6 en dev : procédure (agent SRE, paliers, relevés), scripts dans `apps/api/load/` | Humain |
-| `architecture/procedures-incident.md` | Fiches d'incident pour l'humain : lenteur, 5xx, connexions de la base, 429, file vidéo | Humain |
+| `architecture/procedures-incident.md` | Fiches d'incident pour l'humain : lenteur, 5xx, connexions de la base, 429, file vidéo, antivirus | Humain |
 | `architecture/chantiers-techniques.md` | Chantiers d'infrastructure et de socle à venir (hors carte des fonctionnalités) | Humain, agents |
 | `architecture/cartes/` | Cartes visuelles : chaîne complète, infrastructure, déploiement, supervision, agent SRE | Humain, agents |
 | `architecture/aiops/README.md` | Agent SRE (AIOps) : feuille de route, phases, MVP et suivi (chantier T03) | Humain, agents |

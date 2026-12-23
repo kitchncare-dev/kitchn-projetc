@@ -107,7 +107,9 @@ export class ClientTechniciansService {
         'technician_photo_not_found',
       );
     }
-    const link = await this.files.signedUrl(row.photo_file_id);
+    const link = await this.files.signedUrl(row.photo_file_id, {
+      reader: null,
+    });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 

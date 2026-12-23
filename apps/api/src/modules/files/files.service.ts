@@ -17,6 +17,8 @@ import {
   MAX_FILE_BYTES,
   type AcceptedMimeType,
 } from './file-type.js';
+import { FileScanFeature, SCANNED_TYPES } from './file-scan-config.js';
+import { FileScanQueue } from './file-scan-queue.js';
 import { isDecodablePhoto, sanitizePhoto } from './photo-sanitizer.js';
 import {
   VIDEO_MAX_DURATION_S,
@@ -101,6 +103,8 @@ export class FilesService {
     private readonly video: VideoFeature,
     private readonly sources: VideoSourceStorage,
     private readonly launcher: VideoLauncher,
+    private readonly scan: FileScanFeature,
+    private readonly scanQueue: FileScanQueue,
   ) {}
 
   /** Vidéos disponibles (bucket des sources et job connus, ou hors de Cloud Run) : ADR 0026. */
@@ -268,6 +272,7 @@ export class FilesService {
     const storageKey = `${options.ephemeral ? EPHEMERAL_PREFIX : ''}org/${organizationId}/${randomUUID()}`;
     // Dépôt d'abord : si l'enregistrement échoue ensuite, il ne reste qu'un objet orphelin (jamais une fiche sans contenu)
     await this.storage.save(storageKey, file.data, file.mimeType);
+    if (file.scanStatus === 'NOT_SCANNED') this.scanQueue.request();
     return tx.file.create({
       data: {
         organizationId,
@@ -285,10 +290,13 @@ export class FilesService {
   /**
    * Lien de lecture de quelques minutes (une heure pour une vidéo, ADR 0026), ou de l'image d'aperçu d'une vidéo
    * (`variant: 'poster'`). Les droits ont été vérifiés par l'appelant.
+   *
+   * `reader` : organisation du lecteur, ou null si elle peut être différente de celle du déposant (autre partie,
+   * administration). Un fichier pas encore analysé n'est lisible que par l'organisation qui l'a déposé (ADR 0028).
    */
   async signedUrl(
     fileId: string,
-    options: { variant?: 'poster' } = {},
+    options: { reader: string | null; variant?: 'poster' },
   ): Promise<SignedUrl> {
     const file = await this.prisma.client.file.findUnique({
       where: { id: fileId },
@@ -307,6 +315,23 @@ export class FilesService {
         'media_expired',
       );
     }
+    if (file.scanStatus === 'INFECTED')
+      throw new ApiException(
+        HttpStatus.GONE,
+        "Fichier bloqué par l'antivirus : il ne peut pas être ouvert",
+        'file_infected',
+      );
+    if (
+      this.scan.enabled &&
+      file.scanStatus === 'NOT_SCANNED' &&
+      SCANNED_TYPES.has(file.mimeType) &&
+      options.reader !== file.organizationId
+    )
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        'Analyse antivirus en cours : le fichier sera visible dans quelques minutes',
+        'file_scan_pending',
+      );
     if (file.mediaStatus === 'FAILED')
       throw new ApiException(
         HttpStatus.CONFLICT,

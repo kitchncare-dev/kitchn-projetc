@@ -51,6 +51,29 @@ export async function relayStoredFile(
 }
 
 /**
+ * Fichier que l'API refuse de donner. L'antivirus (ADR 0028) a sa réponse, que le lecteur de médias affiche : analyse
+ * en cours (409) ou fichier bloqué (410). Tout autre refus est « introuvable », sans dire pourquoi.
+ */
+export async function fileRefusal(response: Response, notFound: string): Promise<Response> {
+  const code = await errorCode(response);
+  if (code === "file_scan_pending")
+    return bffError(409, "Analyse antivirus en cours : ce fichier sera visible dans quelques minutes.", code);
+  if (code === "file_infected")
+    return bffError(410, "Ce fichier a été bloqué par l'antivirus : il ne peut pas être ouvert.", code);
+  if (response.status === 409) return bffError(409, "Vidéo en préparation ou illisible", "media_unavailable");
+  if (response.status === 410) return bffError(410, "Média effacé", "media_expired");
+  return bffError(404, notFound, "not_found");
+}
+
+async function errorCode(response: Response): Promise<string | null> {
+  try {
+    return ((await response.json()) as { code?: string } | null)?.code ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Média d'une demande ou d'un message (photo, document, vidéo et son aperçu) : lien temporaire demandé à l'API
  * (`apiPath`, chemin de téléchargement déjà vérifié), puis :
  * - vidéo (`?video=1`, ADR 0026) : redirection vers le lien signé (une heure). Le lecteur vidéo du navigateur lit par
@@ -70,9 +93,7 @@ export async function storedMediaResponse(
   const poster = query.get("variant") === "poster";
   const response = await apiFetchFn(poster ? `${apiPath}?variant=poster` : apiPath, { accessToken });
   if (response.status === 401) return sessionLost();
-  if (response.status === 409) return bffError(409, "Vidéo en préparation ou illisible", "media_unavailable");
-  if (response.status === 410) return bffError(410, "Média effacé", "media_expired");
-  if (!response.ok) return bffError(404, notFound, "not_found");
+  if (!response.ok) return fileRefusal(response, notFound);
   const { url } = (await response.json()) as { url: string };
   if (query.get("video") === "1" && !poster) {
     if (!/^https:\/\//.test(url)) return bffError(404, notFound, "not_found");

@@ -1,5 +1,5 @@
 import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
-import { bffError, sessionLost, relayStoredFile } from "@/lib/bff/server";
+import { bffError, fileRefusal, sessionLost, relayStoredFile } from "@/lib/bff/server";
 import { safeId } from "@/lib/customer/equipment-server";
 import { getFreshAccessToken } from "@/lib/session/cookies";
 
@@ -13,7 +13,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/bff/etab
     if (!accessToken) return sessionLost();
     const response = await apiFetch(`/v1/establishments/${establishmentId}/access-photo`, { accessToken });
     if (response.status === 401) return sessionLost();
-    if (!response.ok) return bffError(404, "Photo introuvable", "not_found");
+    if (!response.ok) return fileRefusal(response, "Photo introuvable");
     const { url } = (await response.json()) as { url: string };
     return relayStoredFile(url, "Photo introuvable");
   } catch (cause) {

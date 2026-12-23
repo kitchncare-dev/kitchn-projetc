@@ -287,10 +287,20 @@ export class MessagesService {
   ): Promise<{ url: string; expires_at: string }> {
     const message = await this.prisma.client.serviceRequestMessage.findFirst({
       where: { id: messageId, ...where, fileId: { not: null } },
-      select: { fileId: true },
+      select: {
+        fileId: true,
+        organizationId: true,
+        technicianOrganizationId: true,
+      },
     });
     if (!message?.fileId) throw PHOTO_NOT_FOUND();
-    const link = await this.files.signedUrl(message.fileId, { variant });
+    const link = await this.files.signedUrl(message.fileId, {
+      variant,
+      reader:
+        'assignmentId' in where
+          ? message.technicianOrganizationId
+          : message.organizationId,
+    });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 

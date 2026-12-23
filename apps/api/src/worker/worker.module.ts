@@ -6,6 +6,7 @@ import { DispatchProcessor } from '../modules/dispatch/dispatch.processor.js';
 import { FilesModule } from '../modules/files/files.module.js';
 import { MailProcessor } from '../modules/mail/mail.processor.js';
 import { MailModule } from '../modules/mail/mail.module.js';
+import { FileScanProcessor } from '../modules/notifications/file-scan.processor.js';
 import { MaintenanceProcessor } from '../modules/notifications/maintenance.processor.js';
 import { NotificationsModule } from '../modules/notifications/notifications.module.js';
 import { InterventionsModule } from '../modules/interventions/interventions.module.js';
@@ -21,6 +22,7 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
  * - « dispatch » : avancement des vagues de diffusion des demandes, chaque minute (F14, ADR 0011) ;
  * - « quotes » : délais des devis (choix du restaurateur, planification), chaque minute (F15, ADR 0012) ;
  * - « interventions » : relance du technicien toutes les 3 h tant que l'intervention n'est pas terminée (F16, R22).
+ * - « files » : analyse antivirus des PDF et des photos HEIC, si le service est déployé (ADR 0028).
  * Les modules importés déclarent des contrôleurs : Nest construit aussi leurs intercepteurs, d'où les modules
  * globaux de l'API (base, idempotence). Sans eux, le worker s'arrête avant d'ouvrir son port de santé.
  */
@@ -38,6 +40,7 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
   providers: [
     MailProcessor,
     MaintenanceProcessor,
+    FileScanProcessor,
     DispatchProcessor,
     QuotesProcessor,
     InterventionsProcessor,

@@ -66,7 +66,7 @@ La fin et la clôture préviennent le restaurateur : confirmées en ligne, jamai
 - [x] Relance toutes les 3 h, une seule par période (e2e).
 - [x] Écrans du technicien et du restaurateur (testés dans le navigateur à 360 et 1440 px, fausse API).
 - [x] Après la clôture, la fiche de la demande garde le technicien, le rapport et le devis (`assignment` inclut l'affectation terminée ; e2e).
-- [ ] Analyse antivirus des photos avant leur ouverture à l'organisation cliente (ADR 0008) : **à faire**, photos réécrites au dépôt (ADR 0028, lot 1, 2026-12-23) ; HEIC : lot 2.
+- [ ] Analyse antivirus des photos avant leur ouverture à l'organisation cliente (ADR 0008) : **à faire**, photos réécrites au dépôt (ADR 0028, lot 1, 2026-12-23) ; HEIC : analyse codée, à mettre en service (`apps/file-scanner/README.md`).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées
 - **F17** : aucun versement au technicien avant la clôture (R22) ; facturer la réparation à `interventions.completed_at` (version `quote_version` du devis) ; capture de l'empreinte 48 h après sans contestation (R16).

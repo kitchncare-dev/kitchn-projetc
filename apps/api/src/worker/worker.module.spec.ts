@@ -38,6 +38,7 @@ describe('WorkerModule', () => {
       'projects/kitchn-test/locations/europe-west9/jobs/my-api-video',
     );
     vi.stubEnv('REDIS_HOST', '127.0.0.1');
+    vi.stubEnv('FILE_SCANNER_URL', 'https://file-scanner.example.test');
     vi.stubEnv('REDIS_PORT', '1');
     vi.stubEnv('REDIS_AUTH', 'redis-auth-test');
     vi.stubEnv('MAIL_OUTBOX_KEY', 'x'.repeat(48));

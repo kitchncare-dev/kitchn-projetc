@@ -502,15 +502,18 @@ export class ServiceRequestsService {
   async attachmentLink(
     id: string,
     attachmentId: string,
-    variant?: 'poster',
+    options: { side: 'customer' | 'technician'; variant?: 'poster' },
   ): Promise<RequestDownloadLinkDto> {
     const attachment =
       await this.prisma.client.serviceRequestAttachment.findFirst({
         where: { id: attachmentId, serviceRequestId: id, archivedAt: null },
-        select: { fileId: true },
+        select: { fileId: true, organizationId: true },
       });
     if (!attachment) throw ATTACHMENT_NOT_FOUND();
-    const link = await this.files.signedUrl(attachment.fileId, { variant });
+    const link = await this.files.signedUrl(attachment.fileId, {
+      variant: options.variant,
+      reader: options.side === 'customer' ? attachment.organizationId : null,
+    });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
@@ -529,7 +532,7 @@ export class ServiceRequestsService {
         'access_photo_not_found',
       );
     }
-    const link = await this.files.signedUrl(fileId);
+    const link = await this.files.signedUrl(fileId, { reader: null });
     return { url: link.url, expires_at: link.expiresAt.toISOString() };
   }
 
