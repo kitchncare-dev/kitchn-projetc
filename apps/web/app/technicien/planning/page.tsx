@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { ScheduleCalendar } from "@/components/schedule/schedule-calendar";
 import { fetchTechnicianSchedule } from "@/lib/schedule/server";
 import { getTechnicianContext } from "@/lib/technician/context";
 
-// Calendrier du technicien (T14, F21) : interventions planifiées et réparations aux créneaux choisis.
+// Calendrier du technicien (T14, F21) : interventions planifiées, réparations aux créneaux choisis, créneaux bloqués.
 
 export const metadata: Metadata = { title: "Calendrier" };
 
@@ -24,7 +25,11 @@ export default function TechnicianPlanningPage() {
         <header>
           <h1 className="text-3xl font-bold tracking-tight">Calendrier</h1>
           <p className="mt-2 max-w-prose text-muted-foreground">
-            Interventions planifiées et réparations aux créneaux choisis par vos clients.
+            Vos rendez-vous et vos créneaux bloqués. Touchez un jour pour en bloquer un, ou réglez vos{" "}
+            <Link href="/technicien/disponibilites" className="font-medium text-primary underline-offset-4 hover:underline dark:underline">
+              horaires et absences
+            </Link>
+            .
           </p>
         </header>
         <Suspense fallback={<div aria-hidden="true" className="h-80 animate-pulse rounded-xl bg-muted" />}>

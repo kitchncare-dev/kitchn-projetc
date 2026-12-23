@@ -9,26 +9,13 @@ import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
 import { addTimeOff, cancelTimeOff } from "@/lib/technician/coverage-actions";
 import type { TimeOff } from "@/lib/technician/coverage";
-import { TIME_ZONE, parisDateTime, parisDay } from "@/lib/technician/paris-time";
+import { nextDay, parisDateTime, parisDay } from "@/lib/technician/paris-time";
+import { timeOffPeriod } from "@/lib/technician/time-off";
 import { Panel } from "@/components/ui/panel";
 
 // T05 : absences (congés, indisponibilités). Confirmées en ligne (ADR 0013) : une période se juge par rapport au
-// moment présent (l'API refuse une période passée). Saisie en journées entières, heure de Paris.
-
-const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "long", timeZone: TIME_ZONE });
-
-function nextDay(date: string): string {
-  const day = new Date(`${date}T12:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + 1);
-  return day.toISOString().slice(0, 10);
-}
-
-/** Période affichée : la fin enregistrée est exclusive (minuit du lendemain), on montre le dernier jour. */
-function period(item: TimeOff): string {
-  const first = dayFormat.format(new Date(item.starts_at));
-  const last = dayFormat.format(new Date(new Date(item.ends_at).getTime() - 60_000));
-  return first === last ? `le ${first}` : `du ${first} au ${last}`;
-}
+// moment présent (l'API refuse une période passée). Saisie en journées entières, heure de Paris ;
+// un créneau de quelques heures se bloque depuis le calendrier (T14) et apparaît aussi ici.
 
 export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: boolean }) {
   const router = useRouter();
@@ -51,7 +38,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
         return;
       }
       after?.();
-      toast({ title: "Absence enregistrée", description: `Pas de proposition ${period(result.timeOff)}.` });
+      toast({ title: "Absence enregistrée", description: `Pas de proposition ${timeOffPeriod(result.timeOff)}.` });
       router.refresh();
     });
   }
@@ -101,7 +88,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
       const restorable = new Date(item.starts_at).getTime() > Date.now();
       toast({
         title: "Absence retirée",
-        description: `Vous pouvez de nouveau recevoir des propositions ${period(item)}.`,
+        description: `Vous pouvez de nouveau recevoir des propositions ${timeOffPeriod(item)}.`,
         action: restorable
           ? {
               label: "Annuler",
@@ -123,11 +110,11 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
           {visible.map((item) => (
             <li key={item.id} className="flex min-h-16 items-center justify-between gap-3 py-2">
               <span className="min-w-0">
-                <span className="block font-medium first-letter:uppercase">{period(item)}</span>
+                <span className="block font-medium first-letter:uppercase">{timeOffPeriod(item)}</span>
                 {item.reason ? <span className="block text-sm text-muted-foreground">{item.reason}</span> : null}
               </span>
               {locked ? null : (
-                <Button variant="ghost" size="touch" isDisabled={offline} onPress={() => cancel(item)} aria-label={`Retirer l'absence ${period(item)}`}>
+                <Button variant="ghost" size="touch" isDisabled={offline} onPress={() => cancel(item)} aria-label={`Retirer l'absence ${timeOffPeriod(item)}`}>
                   Retirer
                 </Button>
               )}
@@ -158,7 +145,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
               {message}
             </p>
           ) : null}
-{offline ? (
+          {offline ? (
             <p role="status" className="text-sm text-muted-foreground">
               Connexion nécessaire pour ajouter ou retirer une absence.
             </p>

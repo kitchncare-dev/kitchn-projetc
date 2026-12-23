@@ -184,7 +184,7 @@ Règles de mise à jour :
 | F11 | POST | `/v1/me/technician-profile/time-off` | Déclarer une absence | connecté | OK | Yes |
 | F11 | POST | `/v1/me/technician-profile/time-off/{id}/cancel` | Annuler une absence en cours ou à venir | connecté | OK | Yes |
 | F11 | GET | `/v1/admin/technician-profiles/{id}/coverage` | Couverture d'un technicien | admin:technician.read | OK | Yes |
-| F11 | DELETE | `/v1/me/calendar-blocks/{id}` | Retirer une indisponibilité | connecté | TODO | TODO |
+| F11 | — | ~~`/v1/me/calendar-blocks/{id}`~~ | Remplacée par `POST …/time-off/{id}/cancel` : pas de route | — | OK | Yes |
 | **F12 Notifications essentielles** | | | | | | |
 | F12 | GET | `/v1/me/notifications` | Centre de notifications (plus récentes d'abord, filtre `unread_only`, `unread_count`) | connecté | OK | Yes |
 | F12 | GET | `/v1/me/notifications/unread-count` | Nombre de notifications non lues | connecté | OK | Yes |
@@ -321,9 +321,7 @@ Règles de mise à jour :
 | F20 | GET | `/v1/me/warranty-alerts` | Garanties expirant bientôt | connecté | TODO | TODO |
 | F20 | POST | `/v1/internal/warranties/check` | Calcul des alertes d'expiration | interne | TODO | TODO |
 | **F21 Planning technicien** | | | | | | |
-| F21 | GET | `/v1/me/calendar` | Calendrier : interventions, propositions en attente, indisponibilités (`from`, `to`) | connecté | TODO | TODO |
-| F21 | GET | `/v1/me/working-hours` | Horaires habituels | connecté | TODO | TODO |
-| F21 | PUT | `/v1/me/working-hours` | Définir ses horaires habituels | connecté | TODO | TODO |
+| F21 | — | ~~`/v1/me/calendar`~~, ~~`/v1/me/working-hours`~~ | Remplacées par `GET /v1/me/schedule` (F18) et les routes de F11 (`coverage`, `availability`, `time-off`) : pas de route | — | OK | Yes |
 | **F22 Messagerie** | | | | | | |
 | F22 | GET | `/v1/service-requests/{id}/messages` | Conversation de la demande (restaurateur) : ouverte ou en lecture seule, `allowed_actions`, 300 derniers messages | request.read | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté, aussi après la clôture : texte (2 000 caractères), photo, ou les deux ; coordonnées refusées (`422 message_contact_details`) ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |

@@ -1,6 +1,8 @@
 // Planning (F18, F21) : rendez-vous à venir, côté restaurateur et côté technicien. Types, clés de cache et formats
 // partagés entre le serveur et le navigateur ; l'ordre et le périmètre viennent de l'API.
 
+import type { TimeOff, WeeklySlot } from "@/lib/technician/coverage";
+
 export type ScheduleItem = {
   /** INTERVENTION : demande planifiée (date souhaitée) ; REPAIR : réparation au créneau choisi sur le devis */
   kind: "INTERVENTION" | "REPAIR";
@@ -13,7 +15,15 @@ export type ScheduleItem = {
   city: string;
 };
 
-export type SchedulePage = { items: ScheduleItem[]; fetchedAt: number };
+/** Disponibilités du technicien montrées dans son calendrier (F11, F21). */
+export type ScheduleAvailability = {
+  weekly_hours: WeeklySlot[];
+  time_off: TimeOff[];
+  can_edit: boolean;
+};
+
+/** `availability` : technicien seulement ; `null` si elles n'ont pas pu être lues (les rendez-vous restent affichés). */
+export type SchedulePage = { items: ScheduleItem[]; fetchedAt: number; availability?: ScheduleAvailability | null };
 
 export type ScheduleSide = "customer" | "technician";
 

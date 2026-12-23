@@ -64,7 +64,7 @@ Ce dossier décrit **toutes les pages** du front, ce que chacune affiche, et pou
 | A41 | `/admin/diffusion` | Paramètres de diffusion et d'arrivée | F14 | faite |
 | A42 | `/admin/devis` | Délais des devis | F15 | faite |
 
-**Pages prévues plus tard** (API à faire) : intervention et compte rendu (F16), paiements et factures (F17), rendez-vous planifiés (F18), bibliothèques partagées (F19), QR codes et export (F20), agenda du technicien (F21), messagerie (F22), avis (F23), litiges (F24), abonnements (F25), rappels d'entretien (F27), lecture des factures (F28), indicateurs (F29). Elles seront ajoutées ici avec leur fonctionnalité.
+**Pages prévues plus tard** (API à faire) : intervention et compte rendu (F16), paiements et factures (F17), rendez-vous planifiés (F18), bibliothèques partagées (F19), QR codes et export (F20), messagerie (F22), avis (F23), litiges (F24), abonnements (F25), rappels d'entretien (F27), lecture des factures (F28), indicateurs (F29). Elles seront ajoutées ici avec leur fonctionnalité.
 
 ## Organisation du code (prévue)
 ```
