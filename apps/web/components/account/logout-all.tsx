@@ -1,8 +1,7 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useContext, useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
@@ -14,8 +13,8 @@ import { purgeDevice } from "@/lib/offline/storage";
 // puis, comme « Se déconnecter », l'appareil efface ce qu'il garde (ADR 0013, section 3) et revient à la connexion.
 
 export function LogoutAll() {
-  const client = useQueryClient();
-  const router = useRouter();
+  // Absent dans l'administration, qui n'a pas de cache client
+  const client = useContext(QueryClientContext);
   const { run, pending, offline, message, busy } = useOnlineAction();
   const [confirming, setConfirming] = useState(false);
   if (!confirming)
@@ -35,8 +34,9 @@ export function LogoutAll() {
           isDisabled={busy}
           onPress={() =>
             run(logoutEverywhere, "Appareils déconnectés", () => {
-              client.clear();
-              void purgeDevice("everything").finally(() => router.replace("/connexion"));
+              client?.clear();
+              // Rechargement complet : la page en cours, relue sans session, peut déjà être introuvable (administration)
+              void purgeDevice("everything").finally(() => window.location.replace("/connexion"));
             })
           }
          isPending={pending}>

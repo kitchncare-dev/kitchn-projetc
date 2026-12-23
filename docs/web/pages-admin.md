@@ -9,6 +9,7 @@ Pages **faites** : A01, A02, A03, l'accès à l'espace, les rubriques Utilisateu
 - second facteur pas activé → `/admin/securite` ; pas validé pour la session → `/admin/verification?suite=…` (retour seulement vers une adresse `/admin`). Vérifié dans `proxy.ts`, et refait par le layout des pages de console (une page rendue par une redirection d'action serveur, comme après la connexion, ne passe pas par `proxy.ts`). L'API refuse de toute façon ses routes d'administration sans tout cela ;
 - **toute nouvelle rubrique se place sous `app/admin/(console)/`**, sinon elle perd le contrôle du second facteur fait par ce layout ;
 - une rubrique réservée à une permission enveloppe son titre et son contenu dans `PlatformGate` (sous un `Suspense`) : un titre laissé dans la partie statique de la page s'afficherait sans la permission ;
+- « Mon compte » du menu du profil ouvre `/admin/compte` (P12, page commune), qui mène au second facteur ;
 - en ligne seulement : ni cache de pages (le service worker ne couvre pas `/admin`), ni file d'actions ; le secret et la phrase de secours ne vivent que dans l'état de la page ;
 - lien « Administration » dans le menu du profil des espaces restaurateur et technicien pour qui a un rôle plateforme ; « Mon espace » dans l'en-tête de l'administration pour qui a aussi une organisation. Un membre de l'équipe sans organisation arrive sur `/admin` après la connexion (au lieu de `/bienvenue`).
 

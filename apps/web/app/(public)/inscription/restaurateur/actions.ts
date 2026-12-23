@@ -1,5 +1,8 @@
 "use server";
 
+import { headers } from "next/headers";
+
+import { browserHeaders } from "@/lib/api/browser-headers";
 import { ApiUnavailableError, apiFetch, readApiError, type ApiErrorBody } from "@/lib/api/server";
 import { getFreshAccessToken, storeSessionTokens } from "@/lib/session/cookies";
 
@@ -92,7 +95,12 @@ function mapValidationErrors(
 }
 
 async function postJson(path: string, body: unknown, accessToken?: string) {
-  return apiFetch(path, { method: "POST", body: JSON.stringify(body), accessToken });
+  return apiFetch(path, {
+    method: "POST",
+    headers: browserHeaders(await headers()),
+    body: JSON.stringify(body),
+    accessToken,
+  });
 }
 
 export async function signupCustomer(previous: SignupState, formData: FormData): Promise<SignupState> {

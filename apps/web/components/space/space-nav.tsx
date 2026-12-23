@@ -52,6 +52,7 @@ const ALSO: Record<string, string[]> = {
     "/technicien/disponibilites",
     "/technicien/finances",
     "/technicien/equipe",
+    "/technicien/compte",
   ],
 };
 

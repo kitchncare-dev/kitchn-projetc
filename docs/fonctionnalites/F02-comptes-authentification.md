@@ -1,6 +1,6 @@
 # F02 : Comptes et authentification
 
-- **Statut** : faite (API ; écrans à faire). E-mails préparés par F12 ; envoi réel par SendGrid quand le domaine sera disponible (ADR 0010).
+- **Statut** : faite (API et écrans ; changement d'adresse e-mail non prévu par l'API). E-mails préparés par F12 ; envoi réel par SendGrid quand le domaine sera disponible (ADR 0010).
 - **Issue(s)** : aucune (demande directe du propriétaire)
 - **Dépend de** : F01
 - **Utilisée par / prévue pour** : F03 (rôles, permissions), F04 (organisations et membres), F06 (suspension, MFA admin) et toutes les routes protégées
@@ -23,7 +23,7 @@ Un utilisateur crée son compte en acceptant les documents légaux en vigueur, s
 - **Réinitialisation du mot de passe (F02b)** : `POST /v1/auth/password-reset/request` répond toujours 202, que le compte existe ou non (pas d'énumération). Pour un compte actif, il crée un jeton aléatoire de 32 octets, valable **30 minutes**, à usage unique, stocké sous forme d'empreinte SHA-256 ; une nouvelle demande rend caducs les jetons précédents. `POST /v1/auth/password-reset/confirm` définit le nouveau mot de passe, consomme le jeton (`invalid_reset_token`, 400, sinon) et **ferme toutes les sessions** du compte.
 - **Envoi de l'e-mail** : interface `PasswordResetNotifier`, implémentée par `MailPasswordResetNotifier` (F12) : lien `/reset-password?token=…` déposé dans la file des e-mails, envoyé par SendGrid (ADR 0010). Le jeton n'apparaît jamais dans les journaux.
 - **Vérification de l'adresse e-mail** (F12) : lien `/verify-email?token=…` envoyé à l'inscription et sur demande (`/v1/auth/email-verification/request`, 409 `email_already_verified`) ; jeton de 48 heures, usage unique, empreinte stockée avec l'adresse visée ; `/confirm` positionne `email_verified_at` (`invalid_verification_token`, 400). Détails : `F12-notifications.md`.
-- **Données personnelles** : l'adresse IP n'est pas enregistrée pour l'instant (elle serait celle du BFF) ; l'agent utilisateur est tronqué à 500 caractères.
+- **Données personnelles** : l'adresse IP n'est pas enregistrée pour l'instant (elle serait celle du BFF) ; l'agent utilisateur est tronqué à 500 caractères. Le front transmet celui du **navigateur de la personne** à la connexion, à l'inscription et au renouvellement (`apps/web/lib/api/browser-headers.ts`, 2026-12-23) : il sert à nommer les appareils de « Mon compte ». Les sessions ouvertes avant prennent leur nom à leur prochain renouvellement.
 
 ## Données concernées
 Tables `users`, `auth_sessions`, `legal_documents`, `user_legal_acceptances` et extension `citext` (migration `f02_accounts_sessions`). Voir `../architecture/modele-donnees.md`.
@@ -56,7 +56,7 @@ Droits de `app_runtime` : `SELECT, INSERT, UPDATE` sur `users` et `auth_sessions
 | Inscription technicien (P03) | `/inscription/technicien` | faite (voir F10) |
 | Mot de passe oublié, nouveau mot de passe (P04, P05) | `/mot-de-passe-oublie`, `/reset-password` | faite : envoi en cours, erreurs sous le champ (adresse, mot de passe, limitation, API injoignable), lien absent ou expiré (écran dédié), succès (message identique que le compte existe ou non ; mot de passe changé) |
 | Vérification de l'adresse (P06) et bandeau « Adresse e-mail non vérifiée » | `/verify-email` ; bandeau prêt, à monter dans chaque espace connecté | faite : vérification en cours, lien incomplet, invalide ou déjà utilisé (avec contrôle de `GET /v1/me`), API injoignable avec « Réessayer », succès ; nouveau lien depuis la page ou le bandeau (202, 409, 429, session expirée) |
-| Compte (P12) | `/compte` | à faire |
+| Compte (P12) | `/compte`, `/technicien/compte`, `/admin/compte` (page commune) | faite : squelette, erreurs par champ et générales, hors ligne (boutons désactivés, explication), succès (confirmation, page relue) ; profil, adresse e-mail, affichage, mot de passe, appareils, second facteur (administration) |
 
 ## Critères d'acceptation
 - [x] Inscription, connexion, profil, sessions, déconnexion, changement de mot de passe et acceptation des documents légaux couverts par des tests e2e sur PostgreSQL.

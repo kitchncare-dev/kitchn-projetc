@@ -65,7 +65,7 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
         nav={<SpaceNav space="technician" placement="top" />}
         actions={canOperate && online ? <OnlineToggle initial={online} /> : null}
         canSwitchSpace={session.organizations.length > 1}
-        accountHref="/technicien/profil"
+        accountHref="/technicien/compte"
         notificationsHref="/technicien/notifications"
         adminLink={session.platform.roles.length > 0}
       />

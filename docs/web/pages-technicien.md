@@ -49,7 +49,7 @@ Erreurs à prévoir : SIRET invalide (`invalid_siret`), SIRET déjà inscrit (`s
 
 ### Profil `/technicien/profil` : point d'entrée du profil (F10, F11)
 - **Statut** : faite (`apps/web/app/technicien/profil/`).
-- **Affiche** : « Vous recevez des demandes », ou la liste des conditions manquantes (`readiness` : dossier accepté, compétences, zone, disponibilité) ; puis une ligne par rubrique avec son résumé : dossier (statut, pièces à fournir), compétences, zone (ville, rayon, départements), horaires et absences.
+- **Affiche** : « Vous recevez des demandes », ou la liste des conditions manquantes (`readiness` : dossier accepté, compétences, zone, disponibilité) ; puis une ligne par rubrique avec son résumé : dossier (statut, pièces à fournir), compétences, zone (ville, rayon, départements), horaires et absences ; en dernier, « Mon compte » (`/technicien/compte`, P12 : coordonnées, mot de passe, appareils), aussi ouvert par le menu du profil.
 - **Données** : `GET /v1/me/technician-profile/coverage`, `GET /v1/me/technician-profile`.
 
 ### T03 `/technicien/competences` : compétences (F11)

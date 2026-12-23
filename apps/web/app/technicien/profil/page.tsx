@@ -184,6 +184,12 @@ async function Profile() {
             }
             todo={false}
           />
+          <Row
+            href="/technicien/compte"
+            title="Mon compte"
+            detail="Coordonnées, mot de passe, appareils connectés"
+            todo={false}
+          />
         </ul>
       </Panel>
     </div>
