@@ -105,12 +105,26 @@ export class TechnicianTeamService {
     this.assertTeam(organization.technicianStructure);
     const dossier = await this.prisma.client.technicianProfile.findFirst({
       where: { organizationId: organization.id, teamMember: false },
-      select: { verificationStatus: true },
+      select: {
+        verificationStatus: true,
+        submittedAt: true,
+        decidedAt: true,
+        decidedById: true,
+        decisionReason: true,
+      },
     });
     if (!dossier)
       throw conflict(
         'Le dossier de l’organisation n’existe pas encore',
         'technician_profile_not_found',
+      );
+    if (
+      dossier.verificationStatus === 'REFUSED' ||
+      dossier.verificationStatus === 'SUSPENDED'
+    )
+      throw conflict(
+        'Le dossier de l’organisation est refusé ou suspendu : impossible d’ajouter un technicien',
+        'technician_dossier_closed',
       );
     const password = temporaryPassword();
     const passwordHash = await this.passwords.hash(password);
@@ -140,8 +154,13 @@ export class TechnicianTeamService {
             userId: user.id,
             phone: input.phone ?? null,
             teamMember: true,
-            // Le statut suit celui du dossier de l'organisation (accepté : il peut recevoir des demandes)
+            // Le statut suit celui du dossier de l'organisation (accepté : il peut recevoir des demandes), décision
+            // comprise : un complément demandé exige son motif
             verificationStatus: dossier.verificationStatus,
+            submittedAt: dossier.submittedAt,
+            decidedAt: dossier.decidedAt,
+            decidedById: dossier.decidedById,
+            decisionReason: dossier.decisionReason,
           },
           select: { id: true },
         });

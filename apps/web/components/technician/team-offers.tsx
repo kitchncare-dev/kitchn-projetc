@@ -13,6 +13,11 @@ import { formatCents } from "@/lib/quote";
 import { equipmentName, urgencyText, type EquipmentSnapshot } from "@/lib/technician/offers";
 import type { TeamOffer } from "@/lib/technician/team";
 import { assignOffer } from "@/lib/technician/team-actions";
+import { TeamUnavailable } from "@/components/technician/team-unavailable";
+
+// Technicien choisi : pilule encre (le cuivre reste au seul bouton qui confirme). Base « ghost », dont le survol
+// se remplace proprement (celui de « secondary » est une valeur arbitraire que la fusion des classes garde).
+export const CHOSEN = "bg-foreground text-background hover:bg-foreground/90 hover:text-background";
 
 // Demandes proposées à l'équipe (R14), vues par son responsable : une ligne par demande, avec les techniciens qui
 // l'ont reçue. « Attribuer » accepte la proposition du technicien choisi : le client est prévenu, c'est donc
@@ -46,7 +51,8 @@ function TeamOfferRow({ item }: { item: TeamOffer }) {
           {recipients.map((recipient) => (
             <Button
               key={recipient.offer_id}
-              variant={chosen === recipient.offer_id ? "default" : "secondary"}
+              variant={chosen === recipient.offer_id ? "ghost" : "secondary"}
+              className={chosen === recipient.offer_id ? CHOSEN : undefined}
               aria-pressed={chosen === recipient.offer_id}
               isDisabled={pending || !recipient.online}
               onPress={() => {
@@ -105,15 +111,17 @@ function TeamOfferRow({ item }: { item: TeamOffer }) {
   );
 }
 
-export function TeamOffers({ items }: { items: TeamOffer[] }) {
+export function TeamOffers({ items }: { items: TeamOffer[] | null }) {
   return (
     <Panel
       id="team-offers-title"
       title="Demandes pour votre équipe"
       description="Chaque technicien peut accepter la sienne ; vous pouvez aussi choisir qui intervient. Seuls les techniciens en ligne peuvent être choisis."
-      tone={items.length > 0 ? "highlight" : "default"}
+      tone={items && items.length > 0 ? "highlight" : "default"}
     >
-      {items.length === 0 ? (
+      {items === null ? (
+        <TeamUnavailable what="Les demandes de l'équipe" />
+      ) : items.length === 0 ? (
         <p className="text-muted-foreground">
           Aucune demande en attente pour l&apos;équipe. Elles apparaissent ici dès qu&apos;un de vos techniciens en reçoit une.
         </p>

@@ -173,6 +173,7 @@ export class TeamDispatchService {
       );
 
     const previousUserId = assignment.technicianUserId;
+    const now = new Date();
     await asDispatchSystem(
       async () =>
         await this.prisma.client.$transaction(async (tx) => {
@@ -187,15 +188,21 @@ export class TeamDispatchService {
               onSiteSince: null,
               diagnosticReport: null,
               quote: null,
+              // Une position déjà envoyée appartient à l'ancien technicien : elle fausserait l'arrivée du nouveau
+              positions: { none: {} },
             },
             data: {
               technicianProfileId: target.id,
               technicianUserId: target.userId,
               offerId: offer.id,
+              // Suivi du retard (R24) : il ne démarre qu'au départ, remis à zéro par prudence
+              expectedArrivalAt: null,
+              lateSince: null,
+              lateCheckAt: null,
+              lateCheckDistanceM: null,
             },
           });
           if (count !== 1) throw NOT_REASSIGNABLE();
-          const now = new Date();
           // L'ancienne proposition ne révèle plus l'adresse ni le contact à l'ancien technicien
           await tx.technicianOffer.update({
             where: { id: assignment.offerId },
@@ -233,7 +240,7 @@ export class TeamDispatchService {
         body: `${target.user.firstName} ${target.user.lastName.slice(0, 1)}., de la même équipe, intervient désormais pour ${what}. Le code d’arrivée ne change pas.`,
         link: `/demandes/${request.id}`,
         data: { service_request_id: request.id },
-        dedupeKey: `service_request.technician_changed:${assignment.id}:${offer.id}`,
+        dedupeKey: `service_request.technician_changed:${assignment.id}:${offer.id}:${now.toISOString()}`,
         email: true,
       });
     await this.notify(previousUserId, {
@@ -242,7 +249,7 @@ export class TeamDispatchService {
       body: `Votre équipe a confié à un collègue la mission pour ${what}.`,
       link: '/technicien/affectations',
       data: { assignment_id: assignment.id },
-      dedupeKey: `assignment.reassigned_away:${assignment.id}:${offer.id}`,
+      dedupeKey: `assignment.reassigned_away:${assignment.id}:${offer.id}:${now.toISOString()}`,
     });
     await this.notify(target.userId, {
       type: 'assignment.assigned_by_team',
@@ -250,7 +257,7 @@ export class TeamDispatchService {
       body: `Votre équipe vous a confié la mission pour ${what}.`,
       link: `/technicien/affectations/${assignment.id}`,
       data: { assignment_id: assignment.id },
-      dedupeKey: `assignment.assigned_by_team:${assignment.id}:${offer.id}`,
+      dedupeKey: `assignment.assigned_by_team:${assignment.id}:${offer.id}:${now.toISOString()}`,
     });
     return this.assignments.get(assignment.id, actorId);
   }

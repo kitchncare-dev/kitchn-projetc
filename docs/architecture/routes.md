@@ -148,7 +148,7 @@ Règles de mise à jour :
 | F10 | GET | `/v1/technician-document-types` | Types de justificatifs demandés | connecté | OK | Yes |
 | F10 | POST | `/v1/me/technician-profile` | S'inscrire comme technicien (SIRET obligatoire ; `structure` : `INDEPENDENT` par défaut, `COMPANY`, `CHR`) : organisation + dossier en brouillon | connecté | OK | Yes |
 | F10 | GET | `/v1/organizations/{id}/technicians` | Équipe (société, CHR) : techniciens, en ligne, missions en cours, compte provisoire | technician.manage | OK | Yes |
-| F10 | POST | `/v1/organizations/{id}/technicians` | Ajouter un technicien : crée son compte, mot de passe provisoire renvoyé une seule fois (409 `email_taken`, `independent_technician_single_member`) ; sans `Idempotency-Key` | technician.manage | OK | Yes |
+| F10 | POST | `/v1/organizations/{id}/technicians` | Ajouter un technicien : crée son compte, mot de passe provisoire renvoyé une seule fois (409 `email_taken`, `independent_technician_single_member`, `technician_dossier_closed`) ; sans `Idempotency-Key` | technician.manage | OK | Yes |
 | F10 | POST | `/v1/organizations/{id}/technicians/{profileId}/temporary-password` | Nouveau mot de passe provisoire, tant qu'il n'a pas été changé ; ferme ses sessions (409 `password_already_chosen`) | technician.manage | OK | Yes |
 | F10 | POST | `/v1/organizations/{id}/technicians/{profileId}/remove` | Retirer un technicien sans mission en cours (409 `technician_has_active_mission`) ; appartenance et sessions fermées | technician.manage | OK | Yes |
 | F10 | GET | `/v1/me/technician-profile` | Son dossier, son statut, ce qui manque pour le soumettre | connecté | OK | Yes |
@@ -223,7 +223,7 @@ Règles de mise à jour :
 | F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) (`Idempotency-Key`) ; le responsable d'une équipe accepte ainsi pour un de ses techniciens (R14) | offer.respond (le technicien) ou technician.manage | OK | Yes |
 | F14 | GET | `/v1/organizations/{id}/team-offers` | Demandes en attente proposées à l'équipe, une par demande, avec leurs destinataires (R14) | technician.manage | OK | Yes |
 | F14 | GET | `/v1/organizations/{id}/team-assignments` | Missions en cours de l'équipe, avec les collègues vers qui les réaffecter (R14) | technician.manage | OK | Yes |
-| F14 | POST | `/v1/assignments/{id}/reassign` | Confier la mission à un collègue qui a reçu la demande, avant le départ (409 `assignment_not_reassignable`, `technician_not_offered`, `technician_offline`) | technician.manage | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/reassign` | Confier la mission à un collègue qui a reçu la demande, avant le départ et toute position envoyée (409 `assignment_not_reassignable`, `technician_not_offered`, `technician_offline`) | technician.manage | OK | Yes |
 | F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/accept` | Accepter la relance plus chère (urgence sans technicien) : recherche relancée en zone A | request.create | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/decline` | Refuser la relance plus chère | request.create | OK | Yes |

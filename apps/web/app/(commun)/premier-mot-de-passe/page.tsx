@@ -25,19 +25,21 @@ export default async function FirstPasswordPage({ searchParams }: { searchParams
   const team = session.organizations[0];
 
   return (
-    <div className="flex max-w-prose flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance">
-          Bienvenue, {session.me.first_name}
-        </h1>
-        <p className="text-muted-foreground">
-          {team
-            ? `${team.trade_name ?? team.legal_name} vous a créé un compte avec un mot de passe provisoire.`
-            : "Votre compte a été créé avec un mot de passe provisoire."}{" "}
-          Choisissez le vôtre pour continuer : il ne sera connu que de vous.
-        </p>
+    <main id="contenu" className="flex-1 px-4 pt-8 pb-16 sm:px-6 sm:pt-12 lg:pt-16">
+      <div className="mx-auto flex w-full max-w-prose flex-col gap-8">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">
+            Bienvenue, {session.me.first_name}
+          </h1>
+          <p className="text-muted-foreground">
+            {team
+              ? `${team.trade_name ?? team.legal_name} vous a créé un compte avec un mot de passe provisoire.`
+              : "Votre compte a été créé avec un mot de passe provisoire."}{" "}
+            Choisissez le vôtre pour continuer : il ne sera connu que de vous.
+          </p>
+        </div>
+        <FirstPasswordForm next={next} />
       </div>
-      <FirstPasswordForm next={next} />
-    </div>
+    </main>
   );
 }

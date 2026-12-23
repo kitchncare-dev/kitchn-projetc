@@ -55,7 +55,7 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
         </DismissibleNotice>
       ) : null}
       {status === "PENDING" ? <OnlineNote initial={online} /> : null}
-      {teamOffers ? <TeamOffers items={teamOffers} /> : null}
+      {team ? <TeamOffers items={teamOffers} /> : null}
       <FilterChips
         label="Filtrer par statut"
         items={OFFER_TABS.map((tab) => ({

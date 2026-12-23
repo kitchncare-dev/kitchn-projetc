@@ -144,6 +144,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     async function dossier(
       account: Account,
       structure: string | undefined,
+      decision: { action: string; reason?: string } = { action: 'accept' },
     ): Promise<{ profileId: string; organizationId: string }> {
       const profile = await http()
         .post('/v1/me/technician-profile')
@@ -185,12 +186,16 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .post('/v1/me/technician-profile/submit')
         .set(account.auth)
         .expect(200);
-      for (const action of ['start-review', 'accept'])
-        await http()
-          .post(`/v1/admin/technician-profiles/${body.id}/${action}`)
-          .set(admin.auth)
-          .send({})
-          .expect(200);
+      await http()
+        .post(`/v1/admin/technician-profiles/${body.id}/start-review`)
+        .set(admin.auth)
+        .send({})
+        .expect(200);
+      await http()
+        .post(`/v1/admin/technician-profiles/${body.id}/${decision.action}`)
+        .set(admin.auth)
+        .send(decision.reason ? { reason: decision.reason } : {})
+        .expect(200);
       return { profileId: body.id, organizationId: body.organization.id };
     }
 
@@ -485,6 +490,36 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       });
     });
 
+    it('dossier en complément demandé : le technicien ajouté suit, motif compris ; dossier refusé : ajout impossible', async () => {
+      const add = (orgId: string, auth: Auth) =>
+        http()
+          .post(`/v1/organizations/${orgId}/technicians`)
+          .set(auth)
+          .send({
+            first_name: 'Chloé',
+            last_name: 'Petit',
+            email: `team.chloe.${randomUUID()}@example.com`,
+          });
+      const pending = await register('team.pending');
+      const changes = await dossier(pending, 'COMPANY', {
+        action: 'request-changes',
+        reason: 'Attestation d’assurance illisible',
+      });
+      const created = (
+        await add(changes.organizationId, pending.auth).expect(201)
+      ).body as Credentials;
+      expect(created.technician.verification_status).toBe('CHANGES_REQUESTED');
+
+      const refused = await register('team.refused');
+      const closed = await dossier(refused, 'CHR', {
+        action: 'refuse',
+        reason: 'Entreprise radiée',
+      });
+      expect(
+        code(await add(closed.organizationId, refused.auth).expect(409)),
+      ).toBe('technician_dossier_closed');
+    });
+
     it('compte provisoire : seulement le changement de mot de passe, puis tout le reste', async () => {
       const me = await http().get('/v1/me').set(alice.auth).expect(200);
       expect(me.body).toMatchObject({ provisional_account: true });
@@ -774,6 +809,22 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(
         await notifications(alice.auth, 'assignment.reassigned_away'),
       ).toHaveLength(1);
+
+      // Une position déjà envoyée par Bruno (avant son départ) lui appartient : plus de réaffectation
+      await http()
+        .post(`/v1/assignments/${assignmentId}/positions`)
+        .set(bruno.auth)
+        .send({ latitude: 48.85, longitude: 2.35, accuracy_m: 20 })
+        .expect(200);
+      expect(
+        code(
+          await http()
+            .post(`/v1/assignments/${assignmentId}/reassign`)
+            .set(owner.auth)
+            .send({ technician_profile_id: alice.profileId })
+            .expect(409),
+        ),
+      ).toBe('assignment_not_reassignable');
 
       // Bruno part : plus de réaffectation, et son retrait de l'équipe est refusé
       await http()

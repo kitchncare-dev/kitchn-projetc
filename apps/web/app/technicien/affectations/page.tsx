@@ -27,15 +27,16 @@ async function Missions({ history, page }: { history: boolean; page: number }) {
     if (!data) return null;
     return <HistoryList page={page} data={data} />;
   }
+  const managed = managesTeam(context.organization);
   const [initial, team] = await Promise.all([
     fetchAssignments(token),
-    managesTeam(context.organization) ? fetchTeamAssignments(token, context.organization.id) : null,
+    managed ? fetchTeamAssignments(token, context.organization.id) : null,
   ]);
   if (!initial) return null;
   return (
     <>
       <MissionsList ownerId={context.session.me.id} initial={initial} />
-      {team ? <TeamMissions items={team} /> : null}
+      {managed ? <TeamMissions items={team} /> : null}
     </>
   );
 }

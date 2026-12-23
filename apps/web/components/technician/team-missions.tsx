@@ -12,6 +12,8 @@ import { useIsOffline } from "@/lib/offline/connection";
 import { equipmentName, urgencyText, type EquipmentSnapshot } from "@/lib/technician/offers";
 import type { TeamAssignment, TeamTechnicianRef } from "@/lib/technician/team";
 import { reassignMission } from "@/lib/technician/team-actions";
+import { CHOSEN } from "@/components/technician/team-offers";
+import { TeamUnavailable } from "@/components/technician/team-unavailable";
 
 // Missions en cours de l'équipe (R14), vues par son responsable. Avant le départ du technicien, la mission peut être
 // confiée à un collègue qui a reçu la demande : le client et les deux techniciens sont prévenus, donc confirmé en
@@ -64,7 +66,8 @@ function TeamMissionRow({ assignment }: { assignment: TeamAssignment }) {
               {candidates.map((candidate) => (
                 <Button
                   key={candidate.technician_profile_id}
-                  variant={target?.technician_profile_id === candidate.technician_profile_id ? "default" : "secondary"}
+                  variant={target?.technician_profile_id === candidate.technician_profile_id ? "ghost" : "secondary"}
+                  className={target?.technician_profile_id === candidate.technician_profile_id ? CHOSEN : undefined}
                   aria-pressed={target?.technician_profile_id === candidate.technician_profile_id}
                   isDisabled={pending || !candidate.online}
                   onPress={() => {
@@ -125,14 +128,16 @@ function TeamMissionRow({ assignment }: { assignment: TeamAssignment }) {
   );
 }
 
-export function TeamMissions({ items }: { items: TeamAssignment[] }) {
+export function TeamMissions({ items }: { items: TeamAssignment[] | null }) {
   return (
     <Panel
       id="team-missions-title"
       title="Missions de l'équipe"
       description="Une mission peut changer de technicien tant qu'il n'est pas parti."
     >
-      {items.length === 0 ? (
+      {items === null ? (
+        <TeamUnavailable what="Les missions de l'équipe" />
+      ) : items.length === 0 ? (
         <p className="text-muted-foreground">Aucune mission en cours dans l&apos;équipe.</p>
       ) : (
         <ul className="divide-y divide-border border-y border-border">
