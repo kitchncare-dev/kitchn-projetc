@@ -6,8 +6,9 @@ import { SparePartSearch, SparePartSearchSkeleton, readSparePartQuery } from "@/
 import { getTechnicianContext } from "@/lib/technician/context";
 import { sellsSpareParts } from "@/lib/spare-parts/types";
 
-// Pièces détachées (F31) : les pièces que les services techniques des CHR proposent, les plus proches de votre zone
-// d'intervention d'abord. « Voir les coordonnées » donne le contact à appeler.
+// Pièces détachées (F31), onglet « Pièces » du technicien : les pièces que les services techniques des CHR proposent,
+// en vignettes avec photo, les plus proches de votre zone d'intervention d'abord. Une vignette ouvre la fiche de la
+// pièce (caractéristiques, lieu de retrait, « Y aller »).
 
 export const metadata: Metadata = { title: "Pièces détachées" };
 
@@ -22,7 +23,12 @@ async function Parts({ searchParams }: { searchParams: PageProps<"/technicien/pi
           Gérer les pièces de votre service
         </Link>
       ) : null}
-      <SparePartSearch base="/technicien/pieces" accessToken={session.accessToken} query={readSparePartQuery(await searchParams)} />
+      <SparePartSearch
+        base="/technicien/pieces"
+        accessToken={session.accessToken}
+        query={readSparePartQuery(await searchParams)}
+        cards
+      />
     </>
   );
 }
@@ -30,7 +36,7 @@ async function Parts({ searchParams }: { searchParams: PageProps<"/technicien/pi
 export default function TechnicianPartsPage({ searchParams }: PageProps<"/technicien/pieces">) {
   return (
     <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Pièces détachées</h1>
           <p className="mt-2 max-w-prose text-muted-foreground">
@@ -38,7 +44,7 @@ export default function TechnicianPartsPage({ searchParams }: PageProps<"/techni
             contact pour la récupérer.
           </p>
         </div>
-        <Suspense fallback={<SparePartSearchSkeleton />}>
+        <Suspense fallback={<SparePartSearchSkeleton cards />}>
           <Parts searchParams={searchParams} />
         </Suspense>
       </div>

@@ -398,13 +398,16 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Pièces détachées (e2e)', () =
         .get(`/v1/spare-parts/${partId}/contact`)
         .set(customer.auth)
         .expect(200)
-    ).body as Record<string, string>;
+    ).body as Record<string, unknown>;
     expect(contact).toMatchObject({
       contact_name: 'Service technique',
       contact_phone: '01 39 00 00 00',
       address_line1: '1 rue de la Paroisse',
       city: 'Versailles',
     });
+    // Lieu localisé : la fiche de la pièce le montre sur une carte, avec « Y aller »
+    expect(typeof contact.latitude).toBe('number');
+    expect(typeof contact.longitude).toBe('number');
     await http().get('/v1/spare-parts').expect(401);
     await http().get(`/v1/spare-parts/${partId}/contact`).expect(401);
   });

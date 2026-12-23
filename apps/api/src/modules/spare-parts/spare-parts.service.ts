@@ -368,6 +368,8 @@ export class SparePartsService {
       address_line1: part.addressLine1,
       postal_code: part.postalCode,
       city: part.city,
+      latitude: part.latitude,
+      longitude: part.longitude,
     };
   }
 

@@ -55,8 +55,9 @@ Import et synchronisation (migration `spare_part_sync`) : colonne `spare_parts.e
 ## Écrans
 | Écran | Route du front | États gérés (chargement, vide, erreur, succès) |
 |---|---|---|
-| Pièces détachées (technicien) : recherche, distance, « Voir les coordonnées », appel | `/technicien/pieces` (depuis Profil) | oui |
-| Pièces détachées (restaurateur) | `/pieces` (lien depuis l'accueil) | oui |
+| Pièces détachées (technicien) : recherche, vignettes avec photo (prix, nom, état, stock, ville, distance), les plus proches d'abord | `/technicien/pieces` (onglet « Pièces » de la navigation) | oui |
+| Fiche d'une pièce (technicien) : photo, caractéristiques, description ; « Voir le lieu et le contact » puis adresse, carte du lieu (OpenFreeMap, ADR 0015), « Y aller » (application de navigation de l'appareil) et « Appeler » ; le retour garde la recherche | `/technicien/pieces/{id}` | oui |
+| Pièces détachées (restaurateur) : en lignes, « Voir les coordonnées » | `/pieces` (lien depuis l'accueil) | oui |
 | Mes pièces (propriétaire d'un service technique de CHR) : proposer, modifier, photo, retirer ; 20 par page, recherche dans son stock au-delà de 20 pièces ; « Épuisée, non visible » à quantité 0 ; retirer une pièce importée prévient qu'aucun import ne la remettra en ligne | `/technicien/pieces/gerer` (depuis Profil) | oui |
 | Photo d'une pièce (BFF) | `/bff/pieces/{id}/photo` | sans objet |
 | Importer mes pièces : lieu et contact par défaut, fichier CSV (modèle, aperçu, import), jeton de synchronisation (créer, copier une fois, remplacer ou révoquer après confirmation) | `/technicien/pieces/import` (depuis Mes pièces) | oui |
@@ -68,6 +69,7 @@ Le type d'équipement (catalogue) est accepté par l'API, à la saisie comme en 
 - [x] Seul le propriétaire d'un service technique de CHR propose une pièce ; une société, un indépendant ou un restaurant reçoit 409 ou 403 (`test/spare-parts.e2e-spec.ts`).
 - [x] Un autre technicien et un restaurateur la trouvent ; le technicien voit la distance ; ni téléphone ni adresse dans la liste et le détail ; les coordonnées à part ; 401 sans connexion.
 - [x] Référence trouvée sans espaces ni tirets ; filtres par type et département ; la plus proche d'abord.
+- [x] Les coordonnées donnent la position du lieu de retrait (carte et « Y aller » de la fiche technicien).
 - [x] Pièces d'un CHR non accepté invisibles ; suspension : pièces, photo et coordonnées masquées, puis rétablies.
 - [x] Photo : une image seulement ; une autre organisation ne modifie pas la pièce (404) ; pièce retirée : 404 partout.
 - [x] Import de 2 000 lignes puis de leurs 2 000 nouvelles quantités en moins d'une seconde chacun (local) ; « Mes pièces » paginées et cherchables.

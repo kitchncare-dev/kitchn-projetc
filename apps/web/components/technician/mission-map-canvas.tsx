@@ -24,10 +24,10 @@ const STYLE_URL = {
   dark: "https://tiles.openfreemap.org/styles/dark",
   light: "https://tiles.openfreemap.org/styles/positron",
 } as const;
-const styleFor = (dark: boolean) => (dark ? STYLE_URL.dark : STYLE_URL.light);
+export const styleFor = (dark: boolean) => (dark ? STYLE_URL.dark : STYLE_URL.light);
 
 /** Textes des contrôles en français (vouvoiement). */
-const LOCALE: Record<string, string> = {
+export const LOCALE: Record<string, string> = {
   "AttributionControl.ToggleAttribution": "Afficher les sources de la carte",
   "AttributionControl.MapFeedback": "Signaler une erreur de carte",
   "CooperativeGesturesHandler.MacHelpText": "Utilisez ⌘ + molette pour zoomer",

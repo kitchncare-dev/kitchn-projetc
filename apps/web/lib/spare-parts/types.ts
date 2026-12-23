@@ -37,6 +37,9 @@ export type SparePartContact = {
   address_line1: string;
   postal_code: string;
   city: string;
+  /** Lieu localisé : carte et « Y aller » ; null si l'adresse n'a pas été trouvée. */
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type OwnSparePart = Omit<SparePart, "place" | "distance_km" | "seller_name"> & {

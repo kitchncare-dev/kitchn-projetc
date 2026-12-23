@@ -1,7 +1,7 @@
 import "server-only";
 
 import { apiFetch } from "@/lib/api/server";
-import type { OwnSparePart, SparePartIntegration, SparePartsPage } from "@/lib/spare-parts/types";
+import type { OwnSparePart, SparePart, SparePartIntegration, SparePartsPage } from "@/lib/spare-parts/types";
 
 // Lectures des pièces détachées (F31) ; `null` si l'API ne répond pas (la page propose de réessayer).
 
@@ -53,6 +53,17 @@ export async function fetchSparePartIntegration(
   try {
     const response = await apiFetch(`/v1/organizations/${organizationId}/spare-parts/integration`, { accessToken });
     return response.ok ? ((await response.json()) as SparePartIntegration) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Une pièce publiée ; `"not_found"` si elle n'existe pas ou n'est plus visible, `null` si l'API ne répond pas. */
+export async function fetchSparePart(accessToken: string, partId: string): Promise<SparePart | "not_found" | null> {
+  try {
+    const response = await apiFetch(`/v1/spare-parts/${encodeURIComponent(partId)}`, { accessToken });
+    if (response.status === 404 || response.status === 400) return "not_found";
+    return response.ok ? ((await response.json()) as SparePart) : null;
   } catch {
     return null;
   }

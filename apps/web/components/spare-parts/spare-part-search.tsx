@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { TextField } from "@/components/ui/field";
 import { SPARE_PARTS_PAGE_SIZE, searchSpareParts } from "@/lib/spare-parts/server";
 
+import { SparePartCards, SparePartCardsSkeleton } from "./spare-part-cards";
 import { SparePartResults } from "./spare-part-results";
 import { RetryButton } from "./retry-button";
 
@@ -25,23 +26,31 @@ export function readSparePartQuery(params: Record<string, string | string[] | un
   };
 }
 
-function href(base: string, query: SparePartQuery, page: number) {
+/** Paramètres d'URL de la recherche (`?q=…`), vides sans filtre ni page. */
+export function sparePartQuerySuffix(query: SparePartQuery, page = query.page) {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
   if (query.department) params.set("departement", query.department);
   if (page > 1) params.set("page", String(page));
   const search = params.toString();
-  return search ? `${base}?${search}` : base;
+  return search ? `?${search}` : "";
+}
+
+function href(base: string, query: SparePartQuery, page: number) {
+  return `${base}${sparePartQuerySuffix(query, page)}`;
 }
 
 export async function SparePartSearch({
   base,
   accessToken,
   query,
+  cards = false,
 }: {
   base: string;
   accessToken: string;
   query: SparePartQuery;
+  /** Vignettes avec photo, menant à la fiche `${base}/{id}` (espace technicien) ; sinon lignes à filets. */
+  cards?: boolean;
 }) {
   const result = await searchSpareParts(accessToken, {
     q: query.q || undefined,
@@ -103,7 +112,11 @@ export async function SparePartSearch({
           <p className="text-sm text-muted-foreground tabular-nums">
             {result.total} pièce{result.total > 1 ? "s" : ""}
           </p>
-          <SparePartResults items={result.items} />
+          {cards ? (
+            <SparePartCards items={result.items} base={base} suffix={sparePartQuerySuffix(query)} />
+          ) : (
+            <SparePartResults items={result.items} />
+          )}
         </>
       )}
 
@@ -132,12 +145,18 @@ export async function SparePartSearch({
   );
 }
 
-export function SparePartSearchSkeleton() {
+export function SparePartSearchSkeleton({ cards = false }: { cards?: boolean }) {
   return (
     <div aria-hidden="true" className="flex flex-col gap-4">
       <div className="h-12 animate-pulse rounded-md bg-muted" />
-      <div className="h-24 animate-pulse rounded-md bg-muted" />
-      <div className="h-24 animate-pulse rounded-md bg-muted" />
+      {cards ? (
+        <SparePartCardsSkeleton />
+      ) : (
+        <>
+          <div className="h-24 animate-pulse rounded-md bg-muted" />
+          <div className="h-24 animate-pulse rounded-md bg-muted" />
+        </>
+      )}
     </div>
   );
 }

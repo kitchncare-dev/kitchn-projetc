@@ -7,6 +7,7 @@ import {
   House,
   Inbox,
   LayoutGrid,
+  PackageSearch,
   UserRound,
   Wallet,
   Wrench,
@@ -35,6 +36,7 @@ const SPACES: Record<"customer" | "technician", { label: string; items: Item[] }
       { href: "/technicien", label: "Accueil", icon: House },
       { href: "/technicien/propositions", label: "Propositions", icon: Inbox },
       { href: "/technicien/affectations", label: "Missions", icon: Wrench },
+      { href: "/technicien/pieces", label: "Pièces", icon: PackageSearch },
       { href: "/technicien/profil", label: "Profil", icon: UserRound },
     ],
   },
@@ -50,7 +52,6 @@ const ALSO: Record<string, string[]> = {
     "/technicien/disponibilites",
     "/technicien/finances",
     "/technicien/equipe",
-    "/technicien/pieces",
   ],
 };
 
@@ -100,7 +101,12 @@ export function SpaceNav({
       aria-label={label}
       className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background md:hidden"
     >
-      <ul className={cn("grid", ITEMS.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+      <ul
+        className={cn(
+          "grid",
+          ITEMS.length === 5 ? "grid-cols-5" : ITEMS.length === 4 ? "grid-cols-4" : "grid-cols-3",
+        )}
+      >
         {ITEMS.map((item) => {
           const current = isCurrent(item.href);
           return (

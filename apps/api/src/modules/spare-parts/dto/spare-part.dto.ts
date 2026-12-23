@@ -236,6 +236,15 @@ export class SparePartContactDto {
   @ApiProperty() address_line1!: string;
   @ApiProperty() postal_code!: string;
   @ApiProperty() city!: string;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'Latitude du lieu de retrait (null si l’adresse n’a pas été localisée)',
+  })
+  latitude!: number | null;
+  @ApiProperty({ nullable: true, type: Number })
+  longitude!: number | null;
 }
 
 export const OWN_SPARE_PART_ACTIONS = [
