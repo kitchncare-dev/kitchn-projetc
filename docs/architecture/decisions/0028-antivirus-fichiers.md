@@ -65,7 +65,7 @@ Sans l'adresse du service (`FILE_SCANNER_URL`), le comportement actuel est gard�
 - **Humain** : Terraform (service, bucket des signatures, tâche planifiée, comptes), étape de `deploy.yml`, alertes.
 
 ## Conséquences
-- **Coût** : réglé par le nombre minimal d'instances. À 0, presque rien, mais la première analyse attend le chargement des signatures (de l'ordre d'une minute, à mesurer). À 1, une machine de 4 Gio tourne en permanence : à chiffrer sur la grille de Google pour Paris. Proposition : **0 partout au lancement**, un PDF pouvant attendre.
+- **Coût** : réglé par le nombre minimal d'instances. À 0, presque rien, mais la première analyse attend le chargement des signatures (de l'ordre d'une minute, à mesurer). À 1, une machine reste allumée : environ 33 $ par mois et par environnement au repos (1 processeur et 4 Gio à 0,0000025 $ l'unité par seconde, tarif de Paris facturé à la requête), plus le temps d'analyse. Proposition : **0 partout au lancement**, un PDF pouvant attendre.
 - **Limite** : un antivirus ne détecte pas tout. Un PDF piégé inconnu ou un lien d'hameçonnage peut passer.
 - Une image réencodée perd un peu de qualité et l'original n'est pas gardé.
 
@@ -78,5 +78,6 @@ Sans l'adresse du service (`FILE_SCANNER_URL`), le comportement actuel est gard�
 - [Google : analyser les fichiers déposés sur Cloud Storage](https://docs.cloud.google.com/architecture/automate-malware-scanning-for-documents-uploaded-to-cloud-storage) et [son déploiement](https://docs.cloud.google.com/architecture/automate-malware-scanning-for-documents-uploaded-to-cloud-storage/deployment)
 - [ClamAV : documentation](https://docs.clamav.net)
 - [VirusTotal : API publique et privée](https://docs.virustotal.com/reference/public-vs-premium-api), [conditions d'utilisation](https://docs.virustotal.com/docs/terms-of-service)
+- [Cloud Run : tarifs](https://cloud.google.com/run/pricing), page lue le 2026-12-23
 
-Consultées par résultats de recherche le 2026-12-23 : relire les pages avant de fixer mémoire et coût.
+Les autres pages n'ont été vues que par résultats de recherche (accès bloqué depuis la session) : les relire avant de fixer la mémoire.
