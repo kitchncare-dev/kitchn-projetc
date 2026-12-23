@@ -97,6 +97,9 @@ function PartForm({
     startTransition(async () => {
       const result = await saveSparePart(organizationId, partId, values, key.current);
       if (!result.ok) {
+        // Saisie refusée : la suivante, corrigée, est un autre envoi (nouvelle clé). Service indisponible : même clé,
+        // pour qu'un nouvel essai ne crée pas la pièce deux fois.
+        if (result.kind === "rejected") key.current = crypto.randomUUID();
         setMessage(result.message);
         setFields(result.fields ?? {});
         return;

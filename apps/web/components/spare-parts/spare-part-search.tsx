@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { TextField } from "@/components/ui/field";
-import { SearchField } from "@/components/ui/search-field";
 import { SPARE_PARTS_PAGE_SIZE, searchSpareParts } from "@/lib/spare-parts/server";
 
 import { SparePartResults } from "./spare-part-results";
@@ -54,28 +53,31 @@ export async function SparePartSearch({
 
   return (
     <div className="flex flex-col gap-6">
-      <form action={base} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="flex-1">
-          <SearchField
-            label="Rechercher une pièce"
-            name="q"
-            defaultValue={query.q}
-            maxLength={100}
-            placeholder="Nom, marque ou référence"
-          />
-        </div>
+      {/* Champ toujours déplié (pas la loupe repliée) : chercher est la raison d'être de la page. */}
+      <form action={base} role="search" className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <TextField
-          label="Département"
-          optional
-          name="departement"
-          defaultValue={query.department}
-          maxLength={3}
-          inputMode="text"
-          className="sm:w-40"
+          label="Pièce recherchée"
+          type="search"
+          name="q"
+          defaultValue={query.q}
+          maxLength={100}
+          placeholder="Nom, marque ou référence"
+          className="sm:flex-1"
         />
-        <Button type="submit" variant="outline" size="touch">
-          Rechercher
-        </Button>
+        <div className="flex items-end gap-3">
+          <TextField
+            label="Département"
+            optional
+            name="departement"
+            defaultValue={query.department}
+            maxLength={3}
+            placeholder="78"
+            className="w-48"
+          />
+          <Button type="submit" variant="outline" size="touch" className="flex-1 sm:flex-none">
+            Rechercher
+          </Button>
+        </div>
       </form>
 
       {!result ? (

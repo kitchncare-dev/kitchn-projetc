@@ -342,8 +342,16 @@ export class SparePartsService {
     };
   }
 
+  /**
+   * Photo : la RLS limite déjà la lecture aux pièces publiées et à celles de son organisation ; un CHR voit donc la
+   * photo des pièces qu'il prépare avant l'acceptation de son dossier, les autres non.
+   */
   async photoLink(partId: string): Promise<DownloadLinkDto> {
-    const part = await this.findPublished(partId);
+    const part = await this.prisma.client.sparePart.findFirst({
+      where: { id: partId, status: 'AVAILABLE' },
+      select: { photoFileId: true },
+    });
+    if (!part) throw NOT_FOUND();
     if (!part.photoFileId)
       throw new ApiException(
         HttpStatus.NOT_FOUND,

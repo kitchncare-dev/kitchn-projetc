@@ -15,6 +15,7 @@ Décisions du propriétaire du 2026-12-23 (R27) :
 - **Ce qu'on obtient** : les coordonnées (personne à appeler, téléphone, lieu de retrait). La liste et le détail ne montrent que la ville, le département et le nom du CHR ; le téléphone et l'adresse ne sont lus qu'à la demande (`/contact`).
 - **Pièce** : nom (obligatoire), marque, référence, type d'équipement du catalogue (facultatifs), état (`NEW` neuve, `USED` occasion), quantité (1 à 100 000), **prix indicatif facultatif** en centimes (rien n'est payé sur la plateforme), description (2 000 caractères), photo facultative (une image), lieu de retrait (adresse en France métropolitaine, géolocalisée si possible), personne et téléphone à appeler.
 - **Recherche** : texte dans le nom, la marque, la description, ou la référence comparée sans espaces, tirets ni casse (« TH 55-20 » trouve « th5520 ») ; filtres par type d'équipement et par département. Ordre : distance depuis la zone d'intervention du technicien (point de départ), puis les plus récentes ; un restaurateur, ou une pièce dont l'adresse n'a pas été localisée, n'a pas de distance.
+- **Photo** : visible de tous pour une pièce publiée ; le CHR voit aussi celle des pièces qu'il prépare avant l'acceptation de son dossier.
 - **Retrait** : le CHR retire une pièce partie (vendue, utilisée) ; elle disparaît pour tous. Pas de suppression : la ligne reste (`WITHDRAWN`, `withdrawn_at`).
 - **Hors ligne** (ADR 0013) : la recherche et les coordonnées demandent le réseau ; proposer, modifier ou retirer une pièce se confirme en ligne, rien ne part en file (la pièce est aussitôt visible des autres).
 
@@ -41,6 +42,8 @@ Décisions du propriétaire du 2026-12-23 (R27) :
 | Pièces détachées (restaurateur) | `/pieces` (lien depuis l'accueil) | oui |
 | Mes pièces (propriétaire d'un service technique de CHR) : proposer, modifier, photo, retirer | `/technicien/pieces/gerer` (depuis Profil) | oui |
 | Photo d'une pièce (BFF) | `/bff/pieces/{id}/photo` | sans objet |
+
+Le type d'équipement (catalogue) est accepté par l'API, à la saisie comme en filtre de recherche, mais **pas encore proposé dans les écrans** (à ajouter avec un sélecteur du catalogue).
 
 ## Critères d'acceptation
 - [x] Seul le propriétaire d'un service technique de CHR propose une pièce ; une société, un indépendant ou un restaurant reçoit 409 ou 403 (`test/spare-parts.e2e-spec.ts`).

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
@@ -57,6 +58,9 @@ export default function ManagePartsPage() {
           Les pièces de votre stock que vous pouvez céder. Les techniciens les trouvent et vous appellent : rien
           n&apos;est réservé ni payé sur la plateforme.
         </p>
+        <Link href="/technicien/pieces" className="mt-4 inline-block font-medium text-primary underline underline-offset-4">
+          Chercher une pièce
+        </Link>
         <div className="mt-8">
           <Suspense fallback={<ManageSkeleton />}>
             <Manage />

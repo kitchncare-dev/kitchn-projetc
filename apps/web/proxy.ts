@@ -128,6 +128,13 @@ export const config = {
       ],
     },
     {
+      source: "/pieces",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    {
       source: "/finances",
       missing: [
         { type: "header", key: "next-router-prefetch" },

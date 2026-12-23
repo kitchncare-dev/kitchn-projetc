@@ -332,6 +332,22 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Pièces détachées (e2e)', () =
         .expect(201)
     ).body as Part;
     expect(hidden.visible).toBe(false);
+    // Il voit la photo de la pièce qu'il prépare ; les autres non
+    await http()
+      .put(
+        `/v1/organizations/${pendingChrOrgId}/spare-parts/${hidden.id}/photo`,
+      )
+      .set(pendingChr.auth)
+      .attach('file', PNG, { filename: 'joint.png', contentType: 'image/png' })
+      .expect(200);
+    await http()
+      .get(`/v1/spare-parts/${hidden.id}/photo`)
+      .set(pendingChr.auth)
+      .expect(200);
+    await http()
+      .get(`/v1/spare-parts/${hidden.id}/photo`)
+      .set(tech.auth)
+      .expect(404);
     expect(
       (await search(tech.auth, { q: `Joint caché ${marker}` })).total,
     ).toBe(0);
