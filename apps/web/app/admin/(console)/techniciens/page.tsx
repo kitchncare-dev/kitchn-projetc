@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AdminBackLink } from "@/components/admin/back-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
@@ -140,10 +139,9 @@ export default function TechniciansPage({ searchParams }: PageProps<"/admin/tech
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-4xl">
-        <AdminBackLink href="/admin">Administration</AdminBackLink>
-        <Suspense fallback={<div aria-hidden="true" className="mt-2 h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
+        <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
           <PlatformGate permission="admin:technician.read">
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Techniciens</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">Techniciens</h1>
             <div className="mt-8">
               <Suspense
                 fallback={

@@ -3,11 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AdminBackLink } from "@/components/admin/back-link";
 import { Section } from "@/components/admin/detail";
 import { categoryTree } from "@/lib/admin/catalog";
 import { fetchAttributeDefinitions, fetchCategories, fetchType } from "@/lib/admin/catalog-server";
-import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
+import { requirePlatform } from "@/lib/admin/guard";
 import { safeId } from "@/lib/customer/equipment-server";
 import { THERMAL_LABEL } from "@/lib/customer/equipment";
 
@@ -79,11 +78,6 @@ export default function TypePage({ params }: PageProps<"/admin/catalogue/types/[
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-2xl">
-        <Suspense fallback={<div aria-hidden="true" className="h-5 w-24 animate-pulse rounded-md bg-muted" />}>
-          <PlatformGate permission="admin:catalog.manage">
-            <AdminBackLink href="/admin/catalogue">Catalogue</AdminBackLink>
-          </PlatformGate>
-        </Suspense>
         <div className="mt-2">
           <Suspense
             fallback={
