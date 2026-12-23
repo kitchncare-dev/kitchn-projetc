@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AdminBackLink } from "@/components/admin/back-link";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import { fetchDocumentTypes } from "@/lib/admin/technicians-server";
@@ -41,8 +40,7 @@ export default function DocumentTypesPage() {
       <div className="mx-auto w-full max-w-2xl">
         <Suspense fallback={<div aria-hidden="true" className="h-16 w-1/2 animate-pulse rounded-md bg-muted" />}>
           <PlatformGate permission="admin:technician.read">
-            <AdminBackLink href="/admin/techniciens">Techniciens</AdminBackLink>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Justificatifs</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">Justificatifs</h1>
             <div className="mt-8">
               <Suspense fallback={<div aria-hidden="true" className="h-72 animate-pulse rounded-md bg-muted" />}>
                 <TypesView />

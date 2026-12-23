@@ -3,12 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AdminBackLink } from "@/components/admin/back-link";
 import { Facts, Section } from "@/components/admin/detail";
 import { SuspensionPanel } from "@/components/admin/suspension-panel";
 import { ACCOUNT_STATUS_LABEL, DEVICE_LABEL, ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL, lastActivityLabel, platformRoleLabel } from "@/lib/admin/accounts";
 import { fetchPlatformRoles, fetchUser } from "@/lib/admin/accounts-server";
-import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
+import { requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import { safeId } from "@/lib/customer/equipment-server";
 import { roleLabel } from "@/lib/session/labels";
@@ -185,11 +184,6 @@ export default function UserPage({ params }: PageProps<"/admin/utilisateurs/[id]
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-2xl">
-        <Suspense fallback={<div aria-hidden="true" className="h-5 w-24 animate-pulse rounded-md bg-muted" />}>
-          <PlatformGate permission="admin:user.read">
-            <AdminBackLink href="/admin/utilisateurs">Utilisateurs</AdminBackLink>
-          </PlatformGate>
-        </Suspense>
         <div className="mt-2">
           <Suspense
             fallback={

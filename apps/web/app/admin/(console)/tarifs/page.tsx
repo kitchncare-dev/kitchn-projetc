@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AdminBackLink } from "@/components/admin/back-link";
 import { FEE_ZONE_LABEL } from "@/lib/admin/catalog";
 import { fetchTravelFees } from "@/lib/admin/catalog-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
@@ -42,10 +41,9 @@ export default function FeesPage() {
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-3xl">
-        <AdminBackLink href="/admin">Administration</AdminBackLink>
-        <Suspense fallback={<div aria-hidden="true" className="mt-2 h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
+        <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
           <PlatformGate permission="admin:pricing.manage">
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Frais de déplacement</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">Frais de déplacement</h1>
             <div className="mt-8">
               <Suspense fallback={<div aria-hidden="true" className="h-96 animate-pulse rounded-md bg-muted" />}>
                 <FeesView />

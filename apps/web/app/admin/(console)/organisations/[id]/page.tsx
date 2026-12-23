@@ -3,12 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AdminBackLink } from "@/components/admin/back-link";
 import { Facts, Section, shownOf } from "@/components/admin/detail";
 import { SuspensionPanel } from "@/components/admin/suspension-panel";
 import { ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL } from "@/lib/admin/accounts";
 import { fetchOrganization } from "@/lib/admin/accounts-server";
-import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
+import { requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import { STRUCTURE_LABEL } from "@/lib/admin/technicians";
 import { safeId } from "@/lib/customer/equipment-server";
@@ -153,11 +152,6 @@ export default function OrganizationPage({ params }: PageProps<"/admin/organisat
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-2xl">
-        <Suspense fallback={<div aria-hidden="true" className="h-5 w-24 animate-pulse rounded-md bg-muted" />}>
-          <PlatformGate permission="admin:organization.read">
-            <AdminBackLink href="/admin/organisations">Organisations</AdminBackLink>
-          </PlatformGate>
-        </Suspense>
         <div className="mt-2">
           <Suspense
             fallback={

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { can, type PlatformAccess } from "@/lib/admin/platform";
+import { ADMIN_SECTIONS } from "@/lib/admin/sections";
 import { apiFetch } from "@/lib/api/server";
 import { getSessionContext } from "@/lib/session/context";
 import { Panel } from "@/components/ui/panel";
@@ -13,22 +14,6 @@ import { Panel } from "@/components/ui/panel";
 // instruire. Les rubriques arrivent page par page ; tant qu'elles ne sont pas faites, elles sont listées sans lien.
 
 export const metadata: Metadata = { title: "Administration" };
-
-const SECTIONS: { label: string; permission: string; href?: string }[] = [
-  { label: "Indicateurs", permission: "admin:analytics.read", href: "/admin/indicateurs" },
-  { label: "Utilisateurs", permission: "admin:user.read", href: "/admin/utilisateurs" },
-  { label: "Organisations", permission: "admin:organization.read", href: "/admin/organisations" },
-  { label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },
-  { label: "Catalogue", permission: "admin:catalog.manage", href: "/admin/catalogue" },
-  { label: "Frais de déplacement", permission: "admin:pricing.manage", href: "/admin/tarifs" },
-  { label: "Diffusion", permission: "admin:dispatch.manage", href: "/admin/diffusion" },
-  { label: "Délais des devis", permission: "admin:quote.manage", href: "/admin/devis" },
-  { label: "Avis signalés", permission: "admin:review.moderate", href: "/admin/avis" },
-  { label: "Messages de contact", permission: "admin:contact.read", href: "/admin/contact" },
-  { label: "Rôles", permission: "admin:role.read", href: "/admin/roles" },
-  { label: "Journal", permission: "admin:audit.read", href: "/admin/journal" },
-  { label: "Apparence", permission: "admin:appearance.manage", href: "/admin/apparence" },
-];
 
 /** Dossiers techniciens envoyés, pas encore pris en charge ; `null` si indisponible. */
 async function submittedDossiers(accessToken: string): Promise<number | null> {
@@ -45,7 +30,7 @@ async function HomeView() {
   const session = await getSessionContext();
   if (!session) return null; // le layout a déjà répondu 404
   const access: PlatformAccess = session.platform;
-  const sections = SECTIONS.filter((section) => can(access, section.permission));
+  const sections = ADMIN_SECTIONS.filter((section) => can(access, section.permission));
   const dossiers = can(access, "admin:technician.read") ? await submittedDossiers(session.accessToken) : null;
 
   return (
