@@ -135,7 +135,7 @@ Livrable : une alerte Monitoring arrive dans `sre-agent` et est enregistrée, **
 Lot 3 bis : contexte enrichi et enquête (2026-12-20, après le premier diagnostic réel, jugé trop pauvre) :
 - [x] *(code)* Rattachement de l'alerte à ses composants et à leurs dépendances directes (`policies/components.yaml`, versionné avec les règles) ; étiquettes de métrique lues (alerte « Pic d'erreurs »).
 - [x] *(code)* Configuration en direct de chaque composant : Cloud Run, Cloud SQL (avec opérations récentes), Redis (droit `roles/redis.viewer` ajouté).
-- [x] *(code)* Fenêtre de 5 h ; erreurs de l'application (WARNING et plus, 50 groupes) **masquées** (ADR 0019, décision du 2026-12-20) ; contrôle final gardé.
+- [x] *(code)* Fenêtre de 5 h ; erreurs de l'application (WARNING et plus, ou `stderr` depuis le 2026-12-23, 50 groupes) **masquées** (ADR 0019, décision du 2026-12-20) ; contrôle final gardé.
 - [x] *(code)* Outils d'enquête en lecture seule par appel de fonctions, 6 appels au plus, paramètres en listes fermées (ADR 0021).
 - [x] *(Terraform écrit)* Budget du diagnostic porté à 90 s en dev (`diagnosis_budget_ms`).
 - [ ] *(humain)* Appliquer Terraform (`infra/envs/dev` pour le droit Redis, `infra/envs/aiops-dev` pour le budget), puis rejouer une alerte de test et lire `diagnosis_recorded` (`toolCalls`, `contextGaps`). Le format de l'appel de fonctions de Gemini (signatures de raisonnement renvoyées telles quelles, mode `NONE` pour la réponse finale) n'est pas encore vérifié par un appel réel.
