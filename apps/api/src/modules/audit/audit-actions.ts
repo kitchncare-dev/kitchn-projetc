@@ -43,6 +43,10 @@ export const AuditAction = {
   TeamTechnicianAdded: 'team_technician.added',
   TeamTechnicianPasswordReset: 'team_technician.password_reset',
   TeamTechnicianRemoved: 'team_technician.removed',
+  /** Pièces détachées d'un service technique de CHR (F31) : publiée, modifiée, retirée */
+  SparePartCreated: 'spare_part.created',
+  SparePartUpdated: 'spare_part.updated',
+  SparePartWithdrawn: 'spare_part.withdrawn',
   TechnicianDocumentAccepted: 'technician_document.accepted',
   TechnicianDocumentRejected: 'technician_document.rejected',
   TechnicianDocumentTypeCreated: 'technician_document_type.created',
@@ -114,6 +118,7 @@ export const AuditResource = {
   QuoteSettings: 'quote_settings',
   Intervention: 'intervention',
   ReviewReport: 'review_report',
+  SparePart: 'spare_part',
 } as const;
 
 export type AuditResourceType =

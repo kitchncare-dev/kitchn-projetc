@@ -1,0 +1,38 @@
+import "server-only";
+
+import { apiFetch } from "@/lib/api/server";
+import type { OwnSparePart, SparePartsPage } from "@/lib/spare-parts/types";
+
+// Lectures des pièces détachées (F31) ; `null` si l'API ne répond pas (la page propose de réessayer).
+
+export const SPARE_PARTS_PAGE_SIZE = 20;
+
+export async function searchSpareParts(
+  accessToken: string,
+  query: { q?: string; department?: string; page: number },
+): Promise<SparePartsPage | null> {
+  const params = new URLSearchParams({
+    limit: String(SPARE_PARTS_PAGE_SIZE),
+    offset: String((query.page - 1) * SPARE_PARTS_PAGE_SIZE),
+  });
+  if (query.q) params.set("q", query.q);
+  if (query.department) params.set("department", query.department);
+  try {
+    const response = await apiFetch(`/v1/spare-parts?${params.toString()}`, { accessToken });
+    return response.ok ? ((await response.json()) as SparePartsPage) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchOwnSpareParts(
+  accessToken: string,
+  organizationId: string,
+): Promise<{ items: OwnSparePart[]; visible: boolean } | null> {
+  try {
+    const response = await apiFetch(`/v1/organizations/${organizationId}/spare-parts`, { accessToken });
+    return response.ok ? ((await response.json()) as { items: OwnSparePart[]; visible: boolean }) : null;
+  } catch {
+    return null;
+  }
+}

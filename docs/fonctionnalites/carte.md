@@ -39,6 +39,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F28 | Automatisation documentaire (lecture de factures) | P3 | prévue | F09 | — | à rédiger |
 | F29 | Analytics et pilotage | P3 | en cours (2026-12-18 : indicateurs de la plateforme dans la console d'administration, montants engagés avant paiement ; restaurateurs et techniciens à faire) | F17 | — | `F29-analytics-pilotage.md` |
 | F30 | Applications iOS et Android | P3 | prévue | parcours P1 stabilisés | — | à rédiger |
+| F31 | Pièces détachées proposées par les services techniques des CHR (recherche par tout utilisateur connecté, coordonnées à appeler ; place de marché plus tard) | P2 | faite (API et écrans, 2026-12-23 ; réservation et paiement : plus tard, avec un ADR) | F04, F08, F10, F11 | place de marché (F17) | `F31-pieces-detachees.md` |
 
 ## Avant de lancer une fonctionnalité
 - Vérifier dans `regles-a-valider.md` qu'aucune règle métier dont elle dépend n'est encore ouverte. Si c'est le cas, l'orchestrateur **pose la question** au lieu de choisir.

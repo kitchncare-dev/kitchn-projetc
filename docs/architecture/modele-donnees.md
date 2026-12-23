@@ -392,6 +392,13 @@ ADR `decisions/0026-videos-intervention.md` (proposée). Une vidéo est une lign
 - Index partiel `files_media_pending_idx` (vidéos `PENDING` ou `PROCESSING`).
 - Rétention (ADR 0025) : `app.media_retention_due` renvoie aussi `poster_storage_key` ; la vidéo et son aperçu partent ensemble.
 
+### Pièces détachées (migration `spare_parts`, 2026-12-23, F31)
+- `spare_parts` : `id`, `organization_id` (service technique d'un CHR), `created_by_id`, `name` (200), `reference` et `brand` (100, facultatifs), `equipment_type_id` (facultatif), `condition` (enum `spare_part_condition` : `NEW`, `USED`), `quantity` (1 à 100 000), `price_cents` (facultatif, indicatif, 0 à 1 000 000 €), `description` (2 000), `photo_file_id` (fichier de la même organisation, clé composite), lieu de retrait `address_line1`, `postal_code`, `city`, `department_code`, `latitude` et `longitude` (nulles si l'adresse n'a pas été localisée, les deux ou aucune), `contact_name`, `contact_phone`, `status` (enum `spare_part_status` : `AVAILABLE` par défaut, `WITHDRAWN`), `withdrawn_at` (renseigné si et seulement si retirée), `created_at`, `updated_at`. Index : organisation, auteur, type, photo, (`status`, `updated_at`).
+- Contrôles `CHECK` : valeurs (`spare_parts_values_check`), localisation (`spare_parts_location_check`), retrait (`spare_parts_withdrawn_check`).
+- Fonctions `SECURITY DEFINER` (exécutables par `app_runtime`) : `app.spare_part_sellers()` (CHR visibles : organisation technicienne `CHR` active et non archivée, dossier du propriétaire accepté ; renvoie identifiant et nom) ; `app.visible_spare_part_photo_file_ids()`.
+- RLS : `spare_parts_member` (membres de l'organisation, toutes opérations) ; `spare_parts_published` (lecture par tout utilisateur connecté des pièces disponibles des CHR visibles) ; sur `files`, `files_spare_part_photo` (photos de ces pièces). Droits `SELECT, INSERT, UPDATE` pour `app_runtime`, pas de `DELETE` (une pièce partie est retirée, pas supprimée).
+- Permission `spare_part.manage` donnée à `TECHNICIAN_OWNER`.
+
 ### Transversal (migration `idempotency_keys`)
 En-tête `Idempotency-Key` : `api.md`, section « Idempotence et concurrence ».
 - `idempotency_keys` : `id`, `user_id` → `users`, `key` (`varchar(255)`, unique par utilisateur, `^[A-Za-z0-9._:-]{1,255}$`), `method`, `path` (chemin réel de la requête), `request_hash` (SHA-256 hexadécimal : méthode, chemin, paramètres, corps, contenu du fichier), `response_status` (2xx ; null tant que la requête est en cours ou après un échec), `response_body` (`jsonb`), `locked_until` (verrou de la requête en cours, 2 min), `created_at`, `expires_at` (8 jours).

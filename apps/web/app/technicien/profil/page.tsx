@@ -6,6 +6,7 @@ import { ChevronRight, Circle, CircleCheck } from "lucide-react";
 import { apiFetch } from "@/lib/api/server";
 import { WEEKDAYS } from "@/lib/technician/coverage";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
+import { sellsSpareParts } from "@/lib/spare-parts/types";
 import { managesTeam } from "@/lib/technician/team";
 import { cn } from "@/lib/utils";
 import { Panel } from "@/components/ui/panel";
@@ -173,6 +174,16 @@ async function Profile() {
           />
           <Row href="/technicien/finances" title="Finances" detail="Recettes du mois, export" todo={false} />
           <Row href="/technicien/avis" title="Mes avis" detail="Notes et commentaires des clients" todo={false} />
+          <Row
+            href={sellsSpareParts(organization) ? "/technicien/pieces/gerer" : "/technicien/pieces"}
+            title={sellsSpareParts(organization) ? "Mes pièces détachées" : "Pièces détachées"}
+            detail={
+              sellsSpareParts(organization)
+                ? "Proposer les pièces de votre stock"
+                : "Trouver une pièce proposée près de vous"
+            }
+            todo={false}
+          />
         </ul>
       </Panel>
     </div>

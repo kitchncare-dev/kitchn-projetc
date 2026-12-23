@@ -78,6 +78,9 @@ export interface ResolvedScope {
 /** Gérer l'équipe technicienne (R14) : voir et attribuer les propositions et missions de ses techniciens. */
 export const TEAM_MANAGE = 'technician.manage';
 
+/** Publier et gérer les pièces détachées de son service technique de CHR (F31). */
+export const SPARE_PART_MANAGE = 'spare_part.manage';
+
 /** Trouve l'organisation d'une ressource (null : inexistante ou hors périmètre, la RLS la masquant). */
 export type ScopeResolver = (id: string) => Promise<ResolvedScope | null>;
 

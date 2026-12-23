@@ -116,6 +116,7 @@ model User {
   favoriteTechniciansRemoved FavoriteTechnician[]           @relation("FavoriteTechnicianRemovedBy")
 
   contactMessagesHandled ContactMessage[] @relation("ContactMessageHandledBy")
+  sparePartsCreated      SparePart[]      @relation("SparePartCreatedBy")
 
   @@map("users")
 }
@@ -346,6 +347,7 @@ model Organization {
   technicianProfiles  TechnicianProfile[]
   messageReads        MessageRead[]
   favoriteTechnicians FavoriteTechnician[]
+  spareParts          SparePart[]
 
   @@unique([siret, type])
   @@index([createdById])
@@ -589,6 +591,7 @@ model EquipmentType {
   attributes       EquipmentTypeAttribute[]
   brands           EquipmentBrandType[]
   equipment        Equipment[]
+  spareParts       SparePart[]
   technicianSkills TechnicianSkill[]
 
   @@unique([categoryId, name])
@@ -897,6 +900,7 @@ model File {
   serviceRequestMessage    ServiceRequestMessage?
   establishmentAccessPhoto Establishment[]           @relation("EstablishmentAccessPhoto")
   technicianProfilePhoto   TechnicianProfile[]       @relation("TechnicianProfilePhoto")
+  sparePartPhoto           SparePart[]               @relation("SparePartPhoto")
   videoConversion          VideoConversion?
 
   @@unique([id, organizationId])
@@ -2401,4 +2405,64 @@ model OutboundEmail {
 
   @@index([status, nextAttemptAt])
   @@map("outbound_emails")
+}
+
+/// Pièce détachée proposée par le service technique d'un CHR (F31, 2026-12-23) : visible de tout utilisateur
+/// connecté une fois le dossier du CHR accepté ; coordonnées montrées à la demande, sans paiement ni réservation.
+model SparePart {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String             @map("organization_id") @db.Uuid
+  createdById     String             @map("created_by") @db.Uuid
+  name            String             @db.VarChar(200)
+  /// Référence du fabricant ; la recherche ignore espaces, tirets et casse
+  reference       String?            @db.VarChar(100)
+  brand           String?            @db.VarChar(100)
+  equipmentTypeId String?            @map("equipment_type_id") @db.Uuid
+  condition       SparePartCondition
+  quantity        Int
+  /// Prix indicatif en centimes ; le paiement se fait hors plateforme
+  priceCents      Int?               @map("price_cents")
+  description     String?            @db.VarChar(2000)
+  photoFileId     String?            @map("photo_file_id") @db.Uuid
+  /// Lieu de retrait : l'adresse n'est donnée qu'avec les coordonnées
+  addressLine1    String             @map("address_line1") @db.VarChar(200)
+  postalCode      String             @map("postal_code") @db.VarChar(20)
+  city            String             @db.VarChar(100)
+  departmentCode  String             @map("department_code") @db.VarChar(3)
+  /// Position du lieu de retrait (null si l'adresse n'a pas pu être localisée)
+  latitude        Float?
+  longitude       Float?
+  contactName     String             @map("contact_name") @db.VarChar(200)
+  contactPhone    String             @map("contact_phone") @db.VarChar(30)
+  status          SparePartStatus    @default(AVAILABLE)
+  withdrawnAt     DateTime?          @map("withdrawn_at") @db.Timestamptz(6)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy     User           @relation("SparePartCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  equipmentType EquipmentType? @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+  photo         File?          @relation("SparePartPhoto", fields: [photoFileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@index([createdById])
+  @@index([equipmentTypeId])
+  @@index([photoFileId])
+  @@index([status, updatedAt])
+  @@map("spare_parts")
+}
+
+enum SparePartCondition {
+  NEW
+  USED
+
+  @@map("spare_part_condition")
+}
+
+enum SparePartStatus {
+  AVAILABLE
+  WITHDRAWN
+
+  @@map("spare_part_status")
 }

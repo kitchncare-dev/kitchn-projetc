@@ -401,6 +401,17 @@ Règles de mise à jour :
 | **F30 Applications mobiles** | | | | | | |
 | F30 | POST | `/v1/me/push-devices` | Enregistrer un appareil pour les notifications push | connecté | TODO | TODO |
 | F30 | DELETE | `/v1/me/push-devices/{id}` | Retirer un appareil | connecté | TODO | TODO |
+| **F31 Pièces détachées** | | | | | | |
+| F31 | GET | `/v1/spare-parts` | Chercher une pièce (`q` : nom, marque, description, référence sans espaces ni tirets ; `equipment_type_id`, `department` ; pagination) : pièces disponibles des CHR acceptés, les plus proches de la zone du technicien d'abord ; sans téléphone ni adresse | connecté | OK | Yes |
+| F31 | GET | `/v1/spare-parts/{id}` | Détail d'une pièce, sans les coordonnées (404 `spare_part_not_found` si retirée ou CHR non visible) | connecté | OK | Yes |
+| F31 | GET | `/v1/spare-parts/{id}/contact` | Coordonnées : CHR, personne à appeler, téléphone, lieu de retrait | connecté | OK | Yes |
+| F31 | GET | `/v1/spare-parts/{id}/photo` | Lien temporaire (5 minutes) vers la photo (404 `spare_part_photo_not_found`) | connecté | OK | Yes |
+| F31 | GET | `/v1/organizations/{id}/spare-parts` | Pièces disponibles du service technique, avec `visible` (dossier accepté) et `allowed_actions` (409 `spare_parts_chr_only` hors CHR) | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/organizations/{id}/spare-parts` | Proposer une pièce (422 `unsupported_territory`, `equipment_type_not_found` ; adresse géolocalisée si possible) (`Idempotency-Key`) | spare_part.manage | OK | Yes |
+| F31 | PATCH | `/v1/organizations/{id}/spare-parts/{partId}` | Modifier une pièce disponible (adresse relocalisée si elle change) | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/organizations/{id}/spare-parts/{partId}/withdraw` | Retirer une pièce : elle disparaît pour tous (204) | spare_part.manage | OK | Yes |
+| F31 | PUT | `/v1/organizations/{id}/spare-parts/{partId}/photo` | Déposer ou remplacer la photo (une image, sinon 422 `unsupported_file_type`) | spare_part.manage | OK | Yes |
+| F31 | DELETE | `/v1/organizations/{id}/spare-parts/{partId}/photo` | Retirer la photo | spare_part.manage | OK | Yes |
 
 Les applications mobiles réutilisent toutes les routes ci-dessus ; seules les routes propres au push leur sont ajoutées.
 

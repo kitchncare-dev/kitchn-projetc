@@ -42,7 +42,7 @@ const SPACES: Record<"customer" | "technician", { label: string; items: Item[] }
 
 /** Pages rattachées à une rubrique sans être sous son adresse (le dossier fait partie du profil). */
 const ALSO: Record<string, string[]> = {
-  "/accueil": ["/planning"],
+  "/accueil": ["/planning", "/pieces"],
   "/technicien/profil": [
     "/technicien/dossier",
     "/technicien/competences",
@@ -50,6 +50,7 @@ const ALSO: Record<string, string[]> = {
     "/technicien/disponibilites",
     "/technicien/finances",
     "/technicien/equipe",
+    "/technicien/pieces",
   ],
 };
 

@@ -75,6 +75,12 @@ async function Home() {
         )}
       </section>
 
+      <p className="mt-6">
+        <Link href="/pieces" className="font-medium text-primary underline underline-offset-4">
+          Chercher une pièce détachée
+        </Link>
+      </p>
+
       {canRead ? (
         <div className="mt-12">
           <UpcomingSchedule
