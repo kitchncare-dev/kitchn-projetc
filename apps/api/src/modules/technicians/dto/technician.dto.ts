@@ -14,6 +14,10 @@ import {
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../core/pagination/pagination.js';
 
+/** Structure d'une organisation technicienne (R14) : indépendant seul, ou équipe (société de réparation, CHR). */
+export const TECHNICIAN_STRUCTURES = ['INDEPENDENT', 'COMPANY', 'CHR'] as const;
+export type TechnicianStructureCode = (typeof TECHNICIAN_STRUCTURES)[number];
+
 export const VERIFICATION_STATUSES = [
   'DRAFT',
   'SUBMITTED',
@@ -90,8 +94,21 @@ class TechnicianOptionalFieldsDto {
   phone?: string | null;
 }
 
-/** Inscription d'un technicien indépendant : son entreprise (SIRET obligatoire) et son profil. */
+/**
+ * Inscription d'un technicien : indépendant, société de réparation ou service technique d'un CHR (R14). Son
+ * entreprise (SIRET obligatoire) et son profil ; une société ou un CHR ajoute ensuite ses techniciens.
+ */
 export class RegisterIndependentTechnicianDto extends TechnicianOptionalFieldsDto {
+  @ApiPropertyOptional({
+    enum: TECHNICIAN_STRUCTURES,
+    default: 'INDEPENDENT',
+    description:
+      'INDEPENDENT : seul ; COMPANY : société de réparation avec ses techniciens ; CHR : service technique d’un CHR avec ses techniciens',
+  })
+  @IsOptional()
+  @IsIn(TECHNICIAN_STRUCTURES)
+  structure?: TechnicianStructureCode;
+
   @ApiProperty({ maxLength: 200, example: 'Jean Dupont' })
   @Transform(trim)
   @IsString()
@@ -431,6 +448,11 @@ export class TechnicianProfileDto {
     example: ['update', 'upload_document', 'submit'],
   })
   allowed_actions!: string[];
+  @ApiProperty({
+    description:
+      'Technicien d’une équipe (société, CHR) : son dossier est celui de son organisation, tenu par le propriétaire',
+  })
+  team_member!: boolean;
   @ApiProperty({ format: 'date-time' }) created_at!: string;
 }
 

@@ -75,6 +75,14 @@ export class InvitationsService {
         'independent_technician_single_member',
       );
     }
+    // Société ou CHR : chaque technicien a son compte et son profil, créés depuis l'équipe (R14)
+    if (organization.type === 'TECHNICIAN') {
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        'Les techniciens de l’équipe s’ajoutent depuis la page « Équipe », avec leur compte',
+        'technician_team_uses_accounts',
+      );
+    }
     const roleId = (
       await this.organizations.assertRoleForOrganization(organization, roleCode)
     ).id;

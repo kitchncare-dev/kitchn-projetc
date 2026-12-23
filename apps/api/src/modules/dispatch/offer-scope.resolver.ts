@@ -17,12 +17,16 @@ export class OfferScopeResolver implements OnModuleInit {
     this.access.registerScopeResolver('technician_offer', async (id) => {
       const offer = await this.prisma.client.technicianOffer.findUnique({
         where: { id },
-        select: { technicianOrganizationId: true },
+        select: {
+          technicianOrganizationId: true,
+          technicianProfile: { select: { userId: true } },
+        },
       });
       return offer
         ? {
             organizationId: offer.technicianOrganizationId,
             establishmentId: null,
+            technicianUserId: offer.technicianProfile.userId,
           }
         : null;
     });

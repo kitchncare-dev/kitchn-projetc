@@ -63,14 +63,14 @@ export class MeTechnicianController {
   @AuthenticatedOnly()
   @ApiOperation({
     summary:
-      'S’inscrire comme technicien indépendant (SIRET obligatoire) : crée son organisation et son dossier en brouillon',
+      'S’inscrire comme technicien (indépendant, société de réparation ou CHR ; SIRET obligatoire) : crée son organisation et son dossier en brouillon',
   })
   @ApiCreatedResponse({ type: TechnicianProfileDto })
   register(
     @CurrentAuth() auth: AuthContext,
     @Body() body: RegisterIndependentTechnicianDto,
   ): Promise<TechnicianProfileDto> {
-    return this.technicians.registerIndependent(auth.userId, body);
+    return this.technicians.register(auth.userId, body);
   }
 
   @Get('me/technician-profile')

@@ -45,7 +45,7 @@ Règles de mise à jour :
 | F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe (réponse identique si le compte n'existe pas ; lien envoyé par e-mail, F12) | public | OK | Yes |
 | F02 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe (jeton reçu par e-mail) | public | OK | Yes |
 | F02 | POST | `/v1/me/password` | Changer son mot de passe (ancien mot de passe exigé) | connecté | OK | Yes |
-| F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) | connecté | OK | Yes |
+| F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) ; `provisional_account` : mot de passe provisoire à changer, seules quelques routes sont permises (403 `password_change_required` ailleurs) | connecté | OK | Yes |
 | F02 | PATCH | `/v1/me` | Modifier son profil (nom, téléphone) | connecté | OK | Yes |
 | F02 | GET | `/v1/legal-documents/current` | Versions en vigueur des CGU et de la politique de confidentialité | public | OK | Yes |
 | F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | OK | Yes |
@@ -146,7 +146,11 @@ Règles de mise à jour :
 | F09 | POST | `/v1/equipment/{id}/history/{entryId}/withdraw` | Retirer une déclaration erronée (motif conservé ; une entrée vérifiée ne se retire pas) | equipment.manage | OK | Yes |
 | **F10 Inscription et validation des techniciens** | | | | | | |
 | F10 | GET | `/v1/technician-document-types` | Types de justificatifs demandés | connecté | OK | Yes |
-| F10 | POST | `/v1/me/technician-profile` | S'inscrire comme technicien indépendant (SIRET obligatoire) : organisation + dossier en brouillon | connecté | OK | Yes |
+| F10 | POST | `/v1/me/technician-profile` | S'inscrire comme technicien (SIRET obligatoire ; `structure` : `INDEPENDENT` par défaut, `COMPANY`, `CHR`) : organisation + dossier en brouillon | connecté | OK | Yes |
+| F10 | GET | `/v1/organizations/{id}/technicians` | Équipe (société, CHR) : techniciens, en ligne, missions en cours, compte provisoire | technician.manage | OK | Yes |
+| F10 | POST | `/v1/organizations/{id}/technicians` | Ajouter un technicien : crée son compte, mot de passe provisoire renvoyé une seule fois (409 `email_taken`, `independent_technician_single_member`, `technician_dossier_closed`) ; sans `Idempotency-Key` | technician.manage | OK | Yes |
+| F10 | POST | `/v1/organizations/{id}/technicians/{profileId}/temporary-password` | Nouveau mot de passe provisoire, tant qu'il n'a pas été changé ; ferme ses sessions (409 `password_already_chosen`) | technician.manage | OK | Yes |
+| F10 | POST | `/v1/organizations/{id}/technicians/{profileId}/remove` | Retirer un technicien sans mission en cours (409 `technician_has_active_mission`) ; appartenance et sessions fermées | technician.manage | OK | Yes |
 | F10 | GET | `/v1/me/technician-profile` | Son dossier, son statut, ce qui manque pour le soumettre | connecté | OK | Yes |
 | F10 | PATCH | `/v1/me/technician-profile` | Modifier son dossier (brouillon ou complément demandé) | connecté | OK | Yes |
 | F10 | PUT | `/v1/me/technician-profile/photo` | Déposer ou remplacer sa photo de profil (image seulement, sinon 422 `unsupported_file_type`) | connecté | OK | Yes |
@@ -216,7 +220,10 @@ Règles de mise à jour :
 | F14 | GET | `/v1/me/mission-map?latitude=&longitude=&zone=` | Carte du technicien : propositions en attente et missions en cours à leur position exacte, montant perçu (`technician_fee_cents`), point de départ (`start`), `in_zone` (dans le rayon de la zone autour de `zone_center` : la position donnée, ou le point de départ si `zone=START` ou sans position ; autre valeur : 422), distance depuis la position donnée (les deux ou aucune, sinon 400 `position_incomplete`) ou le point de départ de la zone ; rayon de la zone ; 404 sans dossier technicien | connecté | OK | Yes |
 | F14 | GET | `/v1/me/offers?status=` | Ses propositions (en attente par défaut), en ligne ou hors ligne ; acceptée : `assignment_id` (fiche de mission) | connecté | OK | Yes |
 | F14 | GET | `/v1/offers/{id}` | Détail d'une proposition (ville seulement ; adresse et contact après acceptation) | offer.read | OK | Yes |
-| F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) (`Idempotency-Key`) | offer.respond | OK | Yes |
+| F14 | POST | `/v1/offers/{id}/accept` | Accepter : le premier qui accepte obtient la demande (affectation atomique, R07) (`Idempotency-Key`) ; le responsable d'une équipe accepte ainsi pour un de ses techniciens (R14) | offer.respond (le technicien) ou technician.manage | OK | Yes |
+| F14 | GET | `/v1/organizations/{id}/team-offers` | Demandes en attente proposées à l'équipe, une par demande, avec leurs destinataires (R14) | technician.manage | OK | Yes |
+| F14 | GET | `/v1/organizations/{id}/team-assignments` | Missions en cours de l'équipe, avec les collègues vers qui les réaffecter (R14) | technician.manage | OK | Yes |
+| F14 | POST | `/v1/assignments/{id}/reassign` | Confier la mission à un collègue qui a reçu la demande, avant le départ et toute position envoyée (409 `assignment_not_reassignable`, `technician_not_offered`, `technician_offline`) | technician.manage | OK | Yes |
 | F14 | POST | `/v1/offers/{id}/decline` | Décliner une proposition | offer.respond | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/accept` | Accepter la relance plus chère (urgence sans technicien) : recherche relancée en zone A | request.create | OK | Yes |
 | F14 | POST | `/v1/service-requests/{id}/price-increase/decline` | Refuser la relance plus chère | request.create | OK | Yes |
@@ -394,6 +401,23 @@ Règles de mise à jour :
 | **F30 Applications mobiles** | | | | | | |
 | F30 | POST | `/v1/me/push-devices` | Enregistrer un appareil pour les notifications push | connecté | TODO | TODO |
 | F30 | DELETE | `/v1/me/push-devices/{id}` | Retirer un appareil | connecté | TODO | TODO |
+| **F31 Pièces détachées** | | | | | | |
+| F31 | GET | `/v1/spare-parts` | Chercher une pièce (`q` : nom, marque, description, référence sans espaces ni tirets ; `equipment_type_id`, `department` ; pagination) : pièces disponibles des CHR acceptés, les plus proches de la zone du technicien d'abord ; sans téléphone ni adresse | connecté | OK | Yes |
+| F31 | GET | `/v1/spare-parts/{id}` | Détail d'une pièce, sans les coordonnées (404 `spare_part_not_found` si retirée ou CHR non visible) | connecté | OK | Yes |
+| F31 | GET | `/v1/spare-parts/{id}/contact` | Coordonnées : CHR, personne à appeler, téléphone, lieu de retrait et sa position (`latitude`, `longitude`, null si non localisé) pour la carte et « Y aller » | connecté | OK | Yes |
+| F31 | GET | `/v1/spare-parts/{id}/photo` | Lien temporaire (5 minutes) vers la photo d'une pièce publiée, ou d'une pièce de son organisation même avant l'acceptation du dossier (404 `spare_part_photo_not_found`) | connecté | OK | Yes |
+| F31 | GET | `/v1/organizations/{id}/spare-parts` | Pièces disponibles du service technique, paginées (`limit`, `offset`, `total`) et filtrées par `q` (nom, marque, référence, référence interne), avec `external_ref`, `visible` par pièce (quantité non nulle), avec `visible` (dossier accepté) et `allowed_actions` (409 `spare_parts_chr_only` hors CHR) | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/organizations/{id}/spare-parts` | Proposer une pièce (422 `unsupported_territory`, `equipment_type_not_found` ; adresse géolocalisée si possible) (`Idempotency-Key`) | spare_part.manage | OK | Yes |
+| F31 | PATCH | `/v1/organizations/{id}/spare-parts/{partId}` | Modifier une pièce disponible (adresse relocalisée si elle change) | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/organizations/{id}/spare-parts/{partId}/withdraw` | Retirer une pièce : elle disparaît pour tous (204) | spare_part.manage | OK | Yes |
+| F31 | PUT | `/v1/organizations/{id}/spare-parts/{partId}/photo` | Déposer ou remplacer la photo (une image, sinon 422 `unsupported_file_type`) | spare_part.manage | OK | Yes |
+| F31 | DELETE | `/v1/organizations/{id}/spare-parts/{partId}/photo` | Retirer la photo | spare_part.manage | OK | Yes |
+| F31 | GET | `/v1/organizations/{id}/spare-parts/integration` | Réglages de l'import (lieu de retrait, contact, état par défaut ; `null` si absents), jeton de synchronisation sans sa valeur (4 derniers caractères, création, dernier envoi), `max_items_per_call` | spare_part.manage | OK | Yes |
+| F31 | PUT | `/v1/organizations/{id}/spare-parts/integration` | Enregistrer le lieu de retrait, le contact et l'état donnés aux pièces créées par un import (adresse géolocalisée si possible ; 422 `unsupported_territory`) | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/organizations/{id}/spare-parts/integration/token` | Créer le jeton de synchronisation (remplace le précédent), montré une seule fois (201 ; 409 `import_settings_required`) | spare_part.manage | OK | Yes |
+| F31 | DELETE | `/v1/organizations/{id}/spare-parts/integration/token` | Révoquer le jeton (204) | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/organizations/{id}/spare-parts/import` | Importer un fichier CSV (`file`, 2 Mo, 2 000 lignes ; `?dry_run=true` pour l'aperçu) : création, ou quantité et prix d'une pièce déjà présente ; rapport (`created`, `updated`, `unchanged`, `ignored`, `rejected`, `errors`, `changes`) ; 409 `import_settings_required`, 422 `unsupported_file_type`, `missing_columns`, `empty_file`, `too_many_rows` | spare_part.manage | OK | Yes |
+| F31 | POST | `/v1/spare-parts/sync` | Synchronisation appelée par le logiciel de stock du CHR (`Authorization: Bearer kitchn_sp_…`) : `items` (200 au plus, 100 Ko), `dry_run` ; même règle et même rapport que l'import ; 401 `invalid_sync_token`, 403 `organization_suspended`, 413 `payload_too_large`, 429 au-delà de 30 appels par minute. Relayée par le front à `POST /api/pieces/synchronisation` | jeton de synchronisation | OK | Yes |
 
 Les applications mobiles réutilisent toutes les routes ci-dessus ; seules les routes propres au push leur sont ajoutées.
 

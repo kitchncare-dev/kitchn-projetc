@@ -68,7 +68,18 @@ export const OUT_OF_SCOPE = (kind: ScopeSource = 'organization') =>
 export interface ResolvedScope {
   organizationId: string;
   establishmentId: string | null;
+  /**
+   * Technicien à qui la ressource est adressée (proposition, mission) : dans une équipe (société, CHR), seul lui y
+   * accède, ou un membre qui gère l'équipe (TEAM_MANAGE). Absent : toute l'organisation selon ses permissions.
+   */
+  technicianUserId?: string;
 }
+
+/** Gérer l'équipe technicienne (R14) : voir et attribuer les propositions et missions de ses techniciens. */
+export const TEAM_MANAGE = 'technician.manage';
+
+/** Publier et gérer les pièces détachées de son service technique de CHR (F31). */
+export const SPARE_PART_MANAGE = 'spare_part.manage';
 
 /** Trouve l'organisation d'une ressource (null : inexistante ou hors périmètre, la RLS la masquant). */
 export type ScopeResolver = (id: string) => Promise<ResolvedScope | null>;

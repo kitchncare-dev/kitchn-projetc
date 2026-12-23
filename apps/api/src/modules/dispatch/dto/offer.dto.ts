@@ -104,3 +104,41 @@ export class PaginatedOffersDto {
   @ApiProperty({ type: [OfferDto] }) items!: OfferDto[];
   @ApiProperty() total!: number;
 }
+
+/** Technicien de l'équipe à qui une demande est proposée (vue de celui qui gère l'équipe, R14). */
+export class TeamOfferRecipientDto {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Sa proposition : l’accepter pour lui avec POST /v1/offers/{id}/accept',
+  })
+  offer_id!: string;
+  @ApiProperty({ format: 'uuid' }) technician_profile_id!: string;
+  @ApiProperty() first_name!: string;
+  @ApiProperty() last_name!: string;
+  @ApiProperty({
+    description: 'En ligne : condition pour lui attribuer la demande',
+  })
+  online!: boolean;
+  @ApiProperty({ nullable: true, type: Number }) distance_km!: number | null;
+  @ApiProperty({
+    description: 'Ce que perçoit le technicien pour le déplacement',
+  })
+  technician_fee_cents!: number;
+}
+
+/** Une demande proposée à l'équipe : une seule ligne, quel que soit le nombre de techniciens prévenus. */
+export class TeamOfferDto {
+  @ApiProperty({
+    type: OfferDto,
+    description:
+      'La demande telle que proposée (ville seulement avant acceptation)',
+  })
+  offer!: OfferDto;
+  @ApiProperty({ type: [TeamOfferRecipientDto] })
+  recipients!: TeamOfferRecipientDto[];
+}
+
+export class TeamOffersDto {
+  @ApiProperty({ type: [TeamOfferDto] }) items!: TeamOfferDto[];
+}

@@ -52,6 +52,6 @@ import { TokenService } from './token.service.js';
     // Garde globale : toute route de l'application exige une session, sauf @Public().
     { provide: APP_GUARD, useClass: AccessTokenGuard },
   ],
-  exports: [AuthService],
+  exports: [AuthService, PasswordService],
 })
 export class AuthModule {}

@@ -14,6 +14,8 @@ export const SPACE_HOME: Record<OrganizationType, string> = {
 
 export const WELCOME = "/bienvenue";
 export const CHOOSE_SPACE = "/choisir-un-espace";
+/** Premier mot de passe d'un technicien ajouté par son équipe : avant toute autre page (R14). */
+export const FIRST_PASSWORD = "/premier-mot-de-passe";
 
 /** Identifiant du cookie s'il désigne encore une organisation de la personne, sinon `null` (cookie ignoré). */
 export function validActiveId(
@@ -68,6 +70,6 @@ export function spaceOfPath(path: string): OrganizationType | null {
   const pathname = path.split(/[?#]/)[0];
   const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
   if (under("/technicien")) return "TECHNICIAN";
-  const customer = ["/accueil", "/planning", "/finances", "/demandes", "/equipements", "/etablissements", "/organisation"];
+  const customer = ["/accueil", "/planning", "/pieces", "/finances", "/demandes", "/equipements", "/etablissements", "/organisation"];
   return customer.some(under) ? "CUSTOMER" : null;
 }

@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { apiFetch } from "@/lib/api/server";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { getSessionContext } from "@/lib/session/context";
-import { WELCOME } from "@/lib/session/spaces";
+import { FIRST_PASSWORD, WELCOME } from "@/lib/session/spaces";
 import { cn } from "@/lib/utils";
 
 import { Invitations, type Invitation } from "./invitations";
@@ -85,6 +85,7 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
   const raw = (await searchParams).suite;
   const suite = typeof raw === "string" ? safeNextPath(raw, "") : "";
   const here = suite ? `${WELCOME}?suite=${encodeURIComponent(suite)}` : WELCOME;
+  if (session.me.provisional_account) redirect(`${FIRST_PASSWORD}?suite=${encodeURIComponent(here)}`);
   const greeting = (
     <h1 className="text-3xl font-semibold tracking-tight">Bienvenue, {session.me.first_name}</h1>
   );

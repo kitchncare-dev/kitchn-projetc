@@ -21,7 +21,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
-import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
+import {
+  AllowedWithTemporaryPassword,
+  AuthenticatedOnly,
+} from '../../core/auth/permissions.decorator.js';
 import { Public } from '../../core/auth/public.decorator.js';
 import { AuthThrottlerGuard } from './auth-throttler.guard.js';
 import { AuthService, type ClientInfo } from './auth.service.js';
@@ -157,6 +160,7 @@ export class AuthController {
   }
 
   @AuthenticatedOnly()
+  @AllowedWithTemporaryPassword()
   @Post('auth/logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
@@ -167,6 +171,7 @@ export class AuthController {
   }
 
   @AuthenticatedOnly()
+  @AllowedWithTemporaryPassword()
   @Post('auth/logout-all')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
@@ -200,6 +205,7 @@ export class AuthController {
 
   @UseGuards(AuthThrottlerGuard)
   @AuthenticatedOnly()
+  @AllowedWithTemporaryPassword()
   @Post('me/password')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()

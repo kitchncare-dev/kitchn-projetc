@@ -221,12 +221,14 @@ export class OrganizationsService {
   }
 
   /**
-   * Organisation d'un technicien indépendant (F10) : organisation TECHNICIAN d'un seul membre, son créateur, qui en
-   * devient propriétaire. Dans la transaction de l'inscription ; SIRET déjà pris : 409.
+   * Organisation technicienne (F10, R14) : son créateur en devient propriétaire. Un indépendant y reste seul ; une
+   * société de réparation ou un CHR y ajoute ses techniciens. Dans la transaction de l'inscription ; SIRET déjà
+   * pris par une autre organisation technicienne : 409.
    */
-  async createIndependentTechnicianOrganization(
+  async createTechnicianOrganization(
     tx: Tx,
     userId: string,
+    structure: 'INDEPENDENT' | 'COMPANY' | 'CHR',
     fields: OrganizationFields & { legal_name: string; siret: string },
   ): Promise<Organization> {
     await this.checkAddress(fields);
@@ -238,7 +240,7 @@ export class OrganizationsService {
       data: {
         ...(data as Prisma.OrganizationCreateWithoutCreatedByInput),
         type: 'TECHNICIAN',
-        technicianStructure: 'INDEPENDENT',
+        technicianStructure: structure,
         legalName: fields.legal_name.trim(),
         createdBy: { connect: { id: userId } },
       },
@@ -252,6 +254,32 @@ export class OrganizationsService {
       },
     });
     return organization;
+  }
+
+  /** Technicien ajouté à une équipe (société, CHR ; R14) : membre TECHNICIAN_MEMBER, dans la transaction. */
+  async addTechnicianMember(
+    tx: Tx,
+    organizationId: string,
+    userId: string,
+    grantedById: string,
+  ): Promise<void> {
+    const role = await this.permissions.getRoleByCode('TECHNICIAN_MEMBER');
+    await tx.organizationMembership.create({
+      data: { organizationId, userId, roleId: role.id, grantedById },
+    });
+  }
+
+  /** Technicien retiré de son équipe : appartenance révoquée (retrait logique), dans la transaction. */
+  async revokeTechnicianMember(
+    tx: Tx,
+    organizationId: string,
+    userId: string,
+    revokedById: string,
+  ): Promise<void> {
+    await tx.organizationMembership.updateMany({
+      where: { organizationId, userId, revokedAt: null },
+      data: { revokedAt: new Date(), revokedById },
+    });
   }
 
   /** Identité et coordonnées d'un technicien, modifiées depuis son dossier (F10), dans sa transaction. */

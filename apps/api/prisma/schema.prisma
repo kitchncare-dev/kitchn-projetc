@@ -49,6 +49,8 @@ model User {
   lastName           String     @map("last_name") @db.VarChar(100)
   phone              String?    @db.VarChar(30)
   status             UserStatus @default(ACTIVE)
+  /// Compte créé par une société avec un mot de passe provisoire : à changer avant tout autre usage
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
   suspendedAt        DateTime?  @map("suspended_at") @db.Timestamptz(6)
   suspensionReason   String?    @map("suspension_reason")
   /// MFA TOTP (F06) : secret chiffré (AES-256-GCM, clé MFA_ENCRYPTION_KEY), jamais en clair.
@@ -113,7 +115,9 @@ model User {
   favoriteTechniciansAdded   FavoriteTechnician[]           @relation("FavoriteTechnicianCreatedBy")
   favoriteTechniciansRemoved FavoriteTechnician[]           @relation("FavoriteTechnicianRemovedBy")
 
-  contactMessagesHandled ContactMessage[] @relation("ContactMessageHandledBy")
+  contactMessagesHandled ContactMessage[]       @relation("ContactMessageHandledBy")
+  sparePartsCreated      SparePart[]            @relation("SparePartCreatedBy")
+  sparePartSyncTokens    SparePartIntegration[] @relation("SparePartSyncTokenCreatedBy")
 
   @@map("users")
 }
@@ -317,7 +321,8 @@ model Organization {
   type                OrganizationType
   legalName           String               @map("legal_name") @db.VarChar(200)
   tradeName           String?              @map("trade_name") @db.VarChar(200)
-  siret               String?              @unique @db.VarChar(14)
+  /// Unique par type : une même entreprise peut être cliente et technicienne (un CHR et son service technique)
+  siret               String?              @db.VarChar(14)
   legalForm           String?              @map("legal_form") @db.VarChar(50)
   addressLine1        String?              @map("address_line1") @db.VarChar(200)
   addressLine2        String?              @map("address_line2") @db.VarChar(200)
@@ -335,15 +340,18 @@ model Organization {
   createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  createdBy           User                     @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  memberships         OrganizationMembership[]
-  invitations         OrganizationInvitation[]
-  establishments      Establishment[]
-  files               File[]
-  technicianProfiles  TechnicianProfile[]
-  messageReads        MessageRead[]
-  favoriteTechnicians FavoriteTechnician[]
+  createdBy            User                     @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  memberships          OrganizationMembership[]
+  invitations          OrganizationInvitation[]
+  establishments       Establishment[]
+  files                File[]
+  technicianProfiles   TechnicianProfile[]
+  messageReads         MessageRead[]
+  favoriteTechnicians  FavoriteTechnician[]
+  spareParts           SparePart[]
+  sparePartIntegration SparePartIntegration?
 
+  @@unique([siret, type])
   @@index([createdById])
   @@map("organizations")
 }
@@ -585,6 +593,7 @@ model EquipmentType {
   attributes       EquipmentTypeAttribute[]
   brands           EquipmentBrandType[]
   equipment        Equipment[]
+  spareParts       SparePart[]
   technicianSkills TechnicianSkill[]
 
   @@unique([categoryId, name])
@@ -893,6 +902,7 @@ model File {
   serviceRequestMessage    ServiceRequestMessage?
   establishmentAccessPhoto Establishment[]           @relation("EstablishmentAccessPhoto")
   technicianProfilePhoto   TechnicianProfile[]       @relation("TechnicianProfilePhoto")
+  sparePartPhoto           SparePart[]               @relation("SparePartPhoto")
   videoConversion          VideoConversion?
 
   @@unique([id, organizationId])
@@ -1013,6 +1023,8 @@ model EquipmentHistoryEntry {
 enum TechnicianStructure {
   INDEPENDENT
   COMPANY
+  /// Service technique d'un CHR (hôtel, chaîne) : une équipe, comme une société de réparation
+  CHR
 
   @@map("technician_structure")
 }
@@ -1062,6 +1074,11 @@ model TechnicianProfile {
   offlineUntil       DateTime?                    @map("offline_until") @db.Timestamptz(6)
   /// Photo de profil facultative (fichier de l'organisation du technicien), montrée aux restaurateurs servis
   photoFileId        String?                      @map("photo_file_id") @db.Uuid
+  /// Technicien d'une équipe (société, CHR) créé par son propriétaire : pas de dossier propre, son statut suit
+  /// celui du dossier de l'organisation (profil du propriétaire)
+  teamMember         Boolean                      @default(false) @map("team_member")
+  /// Retiré de l'équipe : plus de propositions, hors des décisions en cascade (distinct d'une suspension)
+  leftTeamAt         DateTime?                    @map("left_team_at") @db.Timestamptz(6)
   createdAt          DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -2390,4 +2407,98 @@ model OutboundEmail {
 
   @@index([status, nextAttemptAt])
   @@map("outbound_emails")
+}
+
+/// Pièce détachée proposée par le service technique d'un CHR (F31, 2026-12-23) : visible de tout utilisateur
+/// connecté une fois le dossier du CHR accepté ; coordonnées montrées à la demande, sans paiement ni réservation.
+model SparePart {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String             @map("organization_id") @db.Uuid
+  createdById     String             @map("created_by") @db.Uuid
+  name            String             @db.VarChar(200)
+  /// Référence du fabricant ; la recherche ignore espaces, tirets et casse
+  reference       String?            @db.VarChar(100)
+  brand           String?            @db.VarChar(100)
+  equipmentTypeId String?            @map("equipment_type_id") @db.Uuid
+  condition       SparePartCondition
+  quantity        Int
+  /// Prix indicatif en centimes ; le paiement se fait hors plateforme
+  priceCents      Int?               @map("price_cents")
+  description     String?            @db.VarChar(2000)
+  photoFileId     String?            @map("photo_file_id") @db.Uuid
+  /// Lieu de retrait : l'adresse n'est donnée qu'avec les coordonnées
+  addressLine1    String             @map("address_line1") @db.VarChar(200)
+  postalCode      String             @map("postal_code") @db.VarChar(20)
+  city            String             @db.VarChar(100)
+  departmentCode  String             @map("department_code") @db.VarChar(3)
+  /// Position du lieu de retrait (null si l'adresse n'a pas pu être localisée)
+  latitude        Float?
+  longitude       Float?
+  contactName     String             @map("contact_name") @db.VarChar(200)
+  contactPhone    String             @map("contact_phone") @db.VarChar(30)
+  status          SparePartStatus    @default(AVAILABLE)
+  withdrawnAt     DateTime?          @map("withdrawn_at") @db.Timestamptz(6)
+  /// Référence de la pièce dans le logiciel de stock du CHR (import ou synchronisation) ; null si saisie à la main
+  externalRef     String?            @map("external_ref") @db.VarChar(100)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy     User           @relation("SparePartCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  equipmentType EquipmentType? @relation(fields: [equipmentTypeId], references: [id], onDelete: Restrict)
+  photo         File?          @relation("SparePartPhoto", fields: [photoFileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, externalRef])
+  @@index([organizationId])
+  @@index([createdById])
+  @@index([equipmentTypeId])
+  @@index([photoFileId])
+  @@index([status, updatedAt])
+  @@map("spare_parts")
+}
+
+/// Import et synchronisation des pièces d'un service technique de CHR (F31, R28) : valeurs données aux pièces
+/// créées par un import (lieu de retrait, contact, état) et jeton de la route de synchronisation (empreinte seule).
+model SparePartIntegration {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String             @unique @map("organization_id") @db.Uuid
+  addressLine1     String             @map("address_line1") @db.VarChar(200)
+  postalCode       String             @map("postal_code") @db.VarChar(20)
+  city             String             @db.VarChar(100)
+  departmentCode   String             @map("department_code") @db.VarChar(3)
+  latitude         Float?
+  longitude        Float?
+  contactName      String             @map("contact_name") @db.VarChar(200)
+  contactPhone     String             @map("contact_phone") @db.VarChar(30)
+  defaultCondition SparePartCondition @default(NEW) @map("default_condition")
+  /// Empreinte SHA-256 (hexadécimal) du jeton ; le jeton lui-même n'est jamais conservé
+  tokenHash        String?            @unique @map("token_hash") @db.Char(64)
+  /// Quatre derniers caractères du jeton, pour le reconnaître
+  tokenHint        String?            @map("token_hint") @db.VarChar(8)
+  tokenCreatedById String?            @map("token_created_by") @db.Uuid
+  tokenCreatedAt   DateTime?          @map("token_created_at") @db.Timestamptz(6)
+  tokenLastUsedAt  DateTime?          @map("token_last_used_at") @db.Timestamptz(6)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  tokenCreatedBy User?        @relation("SparePartSyncTokenCreatedBy", fields: [tokenCreatedById], references: [id], onDelete: Restrict)
+
+  @@index([tokenCreatedById])
+  @@map("spare_part_integrations")
+}
+
+enum SparePartCondition {
+  NEW
+  USED
+
+  @@map("spare_part_condition")
+}
+
+enum SparePartStatus {
+  AVAILABLE
+  WITHDRAWN
+
+  @@map("spare_part_status")
 }

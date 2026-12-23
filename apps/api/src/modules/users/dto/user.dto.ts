@@ -11,6 +11,11 @@ export class UserDto {
   @ApiProperty({ nullable: true, type: String }) phone!: string | null;
   @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) status!: string;
   @ApiProperty() created_at!: string;
+  @ApiProperty({
+    description:
+      'Mot de passe provisoire (compte créé par une société) : seul le changement de mot de passe est permis',
+  })
+  provisional_account!: boolean;
 
   static from(user: User): UserDto {
     return {
@@ -22,6 +27,7 @@ export class UserDto {
       phone: user.phone,
       status: user.status,
       created_at: user.createdAt.toISOString(),
+      provisional_account: user.mustChangePassword,
     };
   }
 }

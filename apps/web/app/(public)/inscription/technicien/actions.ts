@@ -13,11 +13,13 @@ import { ACCOUNT_MESSAGES } from "../_shared/account";
 import {
   FIELD_MESSAGES,
   STEP_OF_FIELD,
+  isStructure,
+  type Structure,
   type TechnicianField,
   type TechnicianStep,
 } from "./fields";
 
-// Inscription d'un technicien indépendant (P03, F02, F10). Le serveur Next.js enchaîne les appels de l'API :
+// Inscription d'un technicien (P03, F02, F10) : indépendant, société de réparation ou CHR (R14). Le serveur Next.js enchaîne les appels de l'API :
 //   1. POST /v1/auth/register             compte et session
 //   2. POST /v1/me/technician-profile     organisation TECHNICIAN / INDEPENDENT et dossier en brouillon
 //   3. GET  /v1/technician-document-types justificatifs demandés (exigés, facultatifs, expiration)
@@ -68,6 +70,12 @@ function readValues(formData: FormData): Values {
     city: text("city"),
     bio: text("bio"),
   };
+}
+
+/** Structure choisie à l'étape 2 ; indépendant par défaut. */
+function structureOf(formData: FormData): Structure {
+  const value = String(formData.get("structure") ?? "");
+  return isStructure(value) ? value : "INDEPENDENT";
 }
 
 const optional = (value: string) => (value === "" ? undefined : value);
@@ -200,7 +208,7 @@ export async function signupTechnician(
       if (!accessToken) return failure(progress, GENERIC.sessionLost, {}, 2);
     }
 
-    // Dossier : le téléphone du compte sert aussi de téléphone professionnel (indépendant : une seule personne).
+    // Dossier : le téléphone du compte sert aussi de téléphone professionnel (celui du propriétaire, pour une équipe).
     const response = await apiFetch("/v1/me/technician-profile", {
       method: "POST",
       accessToken,
@@ -214,6 +222,7 @@ export async function signupTechnician(
         city: values.city,
         bio: optional(values.bio),
         phone: optional(values.phone),
+        structure: structureOf(formData),
       }),
     });
     // Dossier déjà créé (nouvel envoi après une coupure) : on passe aux justificatifs.

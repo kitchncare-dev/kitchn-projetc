@@ -22,6 +22,7 @@ import {
 } from "@/lib/technician/mission-map";
 import { formatCents } from "@/lib/quote";
 import { dateTimeFormat } from "@/lib/technician/offers";
+import { directionsHref } from "@/lib/maps/directions";
 import { cn } from "@/lib/utils";
 
 // Carte « Autour de vous » (T10, onglet « En attente ») : fond OpenFreeMap sombre en 2D (ADR 0015), le technicien
@@ -274,16 +275,9 @@ function PointBubble({ point }: { point: MissionMapPoint }) {
   );
 }
 
-/**
- * Lien d'itinéraire unique, ouvert par l'application de navigation de l'appareil (aucune marque imposée) :
- * lien `geo:` (Android : le téléphone propose les applications installées, ou ouvre celle choisie par défaut) ;
- * iPhone, iPad et Mac n'ont pas ce choix : `maps:` ouvre l'application de plan du système.
- */
+/** Itinéraire vers le point (application de navigation de l'appareil). */
 function directionHref(point: MissionMapPoint) {
-  const at = `${point.latitude},${point.longitude}`;
-  const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
-  if (/iPhone|iPad|iPod|Macintosh/.test(agent)) return `maps://?daddr=${at}`;
-  return `geo:0,0?q=${at}(${encodeURIComponent(point.equipment)})`;
+  return directionsHref(point, point.equipment);
 }
 
 function MapSkeleton() {

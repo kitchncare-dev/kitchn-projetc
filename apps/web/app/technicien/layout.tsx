@@ -11,7 +11,7 @@ import type { UnreadCount } from "@/lib/customer/notifications";
 import { fetchUnreadCount } from "@/lib/customer/notifications-server";
 import { OfflineProvider } from "@/lib/offline/provider";
 import { getSessionContext } from "@/lib/session/context";
-import { CHOOSE_SPACE, WELCOME, spaceAccess } from "@/lib/session/spaces";
+import { CHOOSE_SPACE, FIRST_PASSWORD, WELCOME, spaceAccess } from "@/lib/session/spaces";
 import { getCoverage, getOnlineStatus } from "@/lib/technician/context";
 
 // Espace technicien (docs/web/espaces.md, docs/web/pages-technicien.md). La session est renouvelée avant,
@@ -32,6 +32,8 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
   const session = await getSessionContext();
   if (!session) redirect(`/connexion?suite=${encodeURIComponent(HOME)}`);
   const suite = `?suite=${encodeURIComponent(HOME)}`;
+  // Compte ajouté par une équipe : choisir son mot de passe avant tout (l'API refuse le reste).
+  if (session.me.provisional_account) redirect(`${FIRST_PASSWORD}${suite}`);
   // Documents légaux à accepter : /bienvenue d'abord (docs/web/espaces.md).
   if (session.me.pending_legal_document_ids.length > 0) redirect(`${WELCOME}${suite}`);
   // Même règle que getTechnicianContext, utilisé par les pages : organisation active, ou seule technicienne.

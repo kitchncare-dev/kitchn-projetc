@@ -12,6 +12,8 @@ export interface NewUser {
   firstName: string;
   lastName: string;
   phone?: string | null;
+  /** Mot de passe provisoire (compte créé par une société) : à changer à la première connexion */
+  mustChangePassword?: boolean;
 }
 
 export interface UserSearch {
@@ -63,6 +65,7 @@ export class UsersService {
         firstName: normalizePersonName(data.firstName),
         lastName: normalizePersonName(data.lastName),
         phone: data.phone?.trim() || null,
+        mustChangePassword: data.mustChangePassword ?? false,
       },
     });
   }
@@ -105,7 +108,23 @@ export class UsersService {
     passwordHash: string,
     tx: Tx,
   ): Promise<void> {
-    await tx.user.update({ where: { id }, data: { passwordHash } });
+    // Un mot de passe choisi par la personne remplace le mot de passe provisoire
+    await tx.user.update({
+      where: { id },
+      data: { passwordHash, mustChangePassword: false },
+    });
+  }
+
+  /** Nouveau mot de passe provisoire (équipe technicienne, R14) : il reste à changer à la prochaine connexion. */
+  async setTemporaryPassword(
+    id: string,
+    passwordHash: string,
+    tx: Tx,
+  ): Promise<void> {
+    await tx.user.update({
+      where: { id },
+      data: { passwordHash, mustChangePassword: true },
+    });
   }
 
   /** Recherche de comptes (back-office), du plus récent au plus ancien. */

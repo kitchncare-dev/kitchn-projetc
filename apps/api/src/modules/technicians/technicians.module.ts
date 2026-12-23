@@ -16,9 +16,16 @@ import { TechniciansService } from './technicians.service.js';
  * Techniciens : inscription en indépendant, justificatifs, validation par l'administration (F10) ;
  * compétences, zone d'intervention et disponibilités (F11).
  */
+import { AuthModule } from '../auth/auth.module.js';
+import { UsersModule } from '../users/users.module.js';
+import { TechnicianTeamController } from './technician-team.controller.js';
+import { TechnicianTeamService } from './technician-team.service.js';
+
 @Module({
   imports: [
     AuditModule,
+    AuthModule,
+    UsersModule,
     CatalogModule,
     FilesModule,
     GeocodingModule,
@@ -28,12 +35,14 @@ import { TechniciansService } from './technicians.service.js';
     MeTechnicianController,
     MeTechnicianCoverageController,
     AdminTechniciansController,
+    TechnicianTeamController,
   ],
   providers: [
     TechniciansService,
     AdminTechniciansService,
     DocumentTypesService,
     TechnicianCoverageService,
+    TechnicianTeamService,
   ],
   exports: [TechniciansService, TechnicianCoverageService],
 })

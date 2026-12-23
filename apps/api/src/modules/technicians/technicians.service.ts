@@ -25,6 +25,7 @@ import type {
 import { isValidSiret } from './siret.js';
 import {
   complianceOf,
+  dossierOf,
   missingRequirements,
   PROFILE_INCLUDE,
   startOfToday,
@@ -57,6 +58,12 @@ const INVALID_SIRET = () =>
     HttpStatus.UNPROCESSABLE_ENTITY,
     'SIRET invalide : vérifier les 14 chiffres',
     'invalid_siret',
+  );
+/** Technicien d'une équipe : le dossier est celui de son organisation, tenu par le propriétaire (R14). */
+const MANAGED = () =>
+  conflict(
+    'Votre dossier est celui de votre société : son propriétaire le tient à jour',
+    'team_member_profile_managed',
   );
 const LOCKED = () =>
   conflict(
@@ -93,7 +100,7 @@ export class TechniciansService {
     private readonly documentTypes: DocumentTypesService,
   ) {}
 
-  async registerIndependent(
+  async register(
     userId: string,
     input: RegisterIndependentTechnicianDto,
   ): Promise<TechnicianProfileDto> {
@@ -106,9 +113,10 @@ export class TechniciansService {
     try {
       await this.prisma.client.$transaction(async (tx) => {
         const organization =
-          await this.organizations.createIndependentTechnicianOrganization(
+          await this.organizations.createTechnicianOrganization(
             tx,
             userId,
+            input.structure ?? 'INDEPENDENT',
             {
               legal_name: input.legal_name,
               siret: input.siret,
@@ -151,6 +159,7 @@ export class TechniciansService {
     input: UpdateTechnicianProfileDto,
   ): Promise<TechnicianProfileDto> {
     const profile = await this.requireOwn(userId);
+    if (profile.teamMember) throw MANAGED();
     this.assertOrganizationActive(profile);
     if (!EDITABLE_STATUSES.includes(profile.verificationStatus)) throw LOCKED();
     if (input.siret !== undefined && !isValidSiret(input.siret))
@@ -191,6 +200,7 @@ export class TechniciansService {
     upload: UploadedFileData | undefined,
   ): Promise<TechnicianDocumentDto> {
     const profile = await this.requireOwn(userId);
+    if (profile.teamMember) throw MANAGED();
     this.assertOrganizationActive(profile);
     if (!DOCUMENT_UPLOAD_STATUSES.includes(profile.verificationStatus))
       throw LOCKED();
@@ -244,6 +254,7 @@ export class TechniciansService {
     documentId: string,
   ): Promise<TechnicianDocumentDto> {
     const profile = await this.requireOwn(userId);
+    if (profile.teamMember) throw MANAGED();
     const document = this.ownDocument(profile, documentId);
     if (!canArchive(document, profile))
       throw conflict(
@@ -330,6 +341,7 @@ export class TechniciansService {
   /** Soumet le dossier à l'administration : complet (SIRET, justificatifs exigés) sinon 422 détaillé. */
   async submit(userId: string): Promise<TechnicianProfileDto> {
     const profile = await this.requireOwn(userId);
+    if (profile.teamMember) throw MANAGED();
     this.assertOrganizationActive(profile);
     const to = nextStatus(profile.verificationStatus, 'submit');
     const missing = missingRequirements(
@@ -377,12 +389,12 @@ export class TechniciansService {
    */
   async findOperatingProfile(userId: string) {
     const profile = await this.prisma.client.technicianProfile.findFirst({
-      where: { userId, verificationStatus: 'ACCEPTED' },
+      where: { userId, verificationStatus: 'ACCEPTED', leftTeamAt: null },
       include: PROFILE_INCLUDE,
     });
     if (!profile) return null;
     const compliance = complianceOf(
-      profile,
+      await dossierOf(this.prisma, profile),
       await this.documentTypes.list(),
       startOfToday(),
     );
@@ -478,13 +490,20 @@ export class TechniciansService {
 
   private async toDto(profile: ProfileRow): Promise<TechnicianProfileDto> {
     const types = await this.documentTypes.list();
-    const missing = missingRequirements(profile, types, startOfToday());
+    // Technicien d'équipe : justificatifs et conformité de son organisation, rien à modifier lui-même
+    const dossier = await dossierOf(this.prisma, profile);
+    const missing = missingRequirements(dossier, types, startOfToday());
     const actions: string[] = [];
-    if (EDITABLE_STATUSES.includes(profile.verificationStatus))
+    const managed = profile.teamMember;
+    if (!managed && EDITABLE_STATUSES.includes(profile.verificationStatus))
       actions.push('update');
-    if (DOCUMENT_UPLOAD_STATUSES.includes(profile.verificationStatus))
+    if (
+      !managed &&
+      DOCUMENT_UPLOAD_STATUSES.includes(profile.verificationStatus)
+    )
       actions.push('upload_document');
     if (
+      !managed &&
       EDITABLE_STATUSES.includes(profile.verificationStatus) &&
       missing.length === 0
     )
@@ -500,12 +519,15 @@ export class TechniciansService {
       submitted_at: profile.submittedAt?.toISOString() ?? null,
       decided_at: profile.decidedAt?.toISOString() ?? null,
       decision_reason: profile.decisionReason,
-      documents: profile.documents.map((document) =>
-        this.documentDto(profile, document),
-      ),
+      documents: managed
+        ? []
+        : profile.documents.map((document) =>
+            this.documentDto(profile, document),
+          ),
       missing_requirements: missing,
-      compliance: complianceOf(profile, types, startOfToday()),
+      compliance: complianceOf(dossier, types, startOfToday()),
       allowed_actions: actions,
+      team_member: profile.teamMember,
       created_at: profile.createdAt.toISOString(),
     };
   }

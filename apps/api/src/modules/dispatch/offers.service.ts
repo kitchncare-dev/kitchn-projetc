@@ -8,14 +8,26 @@ import { AuditAction, AuditResource } from '../audit/audit-actions.js';
 import { AuditService } from '../audit/audit.service.js';
 import { StartCodesService } from './start-codes.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
+import {
+  OrganizationAccessService,
+  OUT_OF_SCOPE,
+  TEAM_MANAGE,
+} from '../organizations/organization-access.service.js';
 import { ServiceRequestsService } from '../requests/service-requests.service.js';
 import { TechnicianCoverageService } from '../technicians/technician-coverage.service.js';
 import { equipmentOf } from './dispatch.service.js';
-import type { OfferDto, OfferQueryDto } from './dto/offer.dto.js';
+import type { OfferDto, OfferQueryDto, TeamOfferDto } from './dto/offer.dto.js';
 import { scheduleConflict } from './dispatch-plan.js';
 
 type OfferRow = Prisma.TechnicianOfferGetPayload<object>;
+/** Proposition atteinte par l'utilisateur : la sienne, ou celle d'un technicien de l'équipe qu'il gère (R14). */
+interface ReachedOffer {
+  offer: OfferRow;
+  /** Compte du technicien à qui la proposition est adressée */
+  technicianUserId: string;
+  /** L'utilisateur agit pour un technicien de son équipe */
+  onBehalf: boolean;
+}
 type RoundRow = { id: string; zone: string; priceIncreased: boolean };
 
 const REQUEST_FIELDS = {
@@ -131,6 +143,7 @@ export class OffersService {
     private readonly audit: AuditService,
     private readonly startCodes: StartCodesService,
     private readonly coverage: TechnicianCoverageService,
+    private readonly access: OrganizationAccessService,
   ) {}
 
   async listMine(
@@ -178,11 +191,67 @@ export class OffersService {
     };
   }
 
+  /**
+   * Demandes en attente proposées aux techniciens de l'équipe (R14), une ligne par demande avec ses destinataires :
+   * celui qui gère l'équipe accepte la proposition de l'un d'eux pour la lui attribuer.
+   */
+  async listTeam(organizationId: string): Promise<TeamOfferDto[]> {
+    const offers = await this.prisma.client.technicianOffer.findMany({
+      where: {
+        technicianOrganizationId: organizationId,
+        status: 'PENDING',
+        technicianProfile: { leftTeamAt: null },
+      },
+      include: {
+        technicianProfile: {
+          select: {
+            id: true,
+            user: { select: { firstName: true, lastName: true } },
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 300,
+    });
+    if (!offers.length) return [];
+    const [{ requests, rounds }, presence] = await Promise.all([
+      this.contextOf(offers),
+      this.coverage.presence([
+        ...new Set(offers.map((offer) => offer.technicianProfileId)),
+      ]),
+    ]);
+    const groups = new Map<string, TeamOfferDto>();
+    for (const row of offers) {
+      const { technicianProfile, ...offer } = row;
+      const request = requests.get(offer.serviceRequestId);
+      const round = rounds.get(offer.dispatchRoundId);
+      if (!request || !round || request.status !== 'SUBMITTED') continue;
+      const group = groups.get(offer.serviceRequestId) ?? {
+        offer: toOfferDto(offer, request, round),
+        recipients: [],
+      };
+      group.recipients.push({
+        offer_id: offer.id,
+        technician_profile_id: technicianProfile.id,
+        first_name: technicianProfile.user.firstName,
+        last_name: technicianProfile.user.lastName,
+        online: presence.get(technicianProfile.id)?.online ?? false,
+        distance_km:
+          offer.distanceM === null
+            ? null
+            : Math.round(offer.distanceM / 100) / 10,
+        technician_fee_cents: offer.technicianFeeCents ?? offer.travelFeeCents,
+      });
+      groups.set(offer.serviceRequestId, group);
+    }
+    return [...groups.values()];
+  }
+
   async get(offerId: string, userId: string): Promise<OfferDto> {
-    const offer = await this.ownOffer(offerId, userId);
+    const { offer, technicianUserId } = await this.reach(offerId, userId);
     const [{ requests, rounds }, assignments] = await Promise.all([
       this.contextOf([offer]),
-      this.assignmentsOf([offer], userId),
+      this.assignmentsOf([offer], technicianUserId),
     ]);
     const request = requests.get(offer.serviceRequestId);
     const round = rounds.get(offer.dispatchRoundId);
@@ -200,7 +269,7 @@ export class OffersService {
    * Débuts des interventions planifiées encore ouvertes du technicien : demande planifiée dès l'envoi, ou devis
    * planifié (créneau choisi). Une affectation terminée ne compte plus.
    */
-  private async plannedStarts(technicianProfileId: string): Promise<Date[]> {
+  async plannedStarts(technicianProfileId: string): Promise<Date[]> {
     const active = await this.prisma.client.assignment.findMany({
       where: { technicianProfileId, status: 'ACTIVE' },
       select: {
@@ -227,17 +296,26 @@ export class OffersService {
     return starts;
   }
 
+  /**
+   * Acceptation par le technicien, ou par le propriétaire de son équipe qui la lui attribue (R14) : l'affectation est
+   * toujours au nom du technicien à qui la proposition est adressée (frais et distance inchangés).
+   */
   async accept(offerId: string, userId: string): Promise<OfferDto> {
-    const offer = await this.ownOffer(offerId, userId);
+    const { offer, technicianUserId, onBehalf } = await this.reach(
+      offerId,
+      userId,
+    );
     const profile =
       await this.prisma.client.technicianProfile.findUniqueOrThrow({
         where: { id: offer.technicianProfileId },
-        select: { verificationStatus: true },
+        select: { verificationStatus: true, leftTeamAt: true },
       });
-    if (profile.verificationStatus !== 'ACCEPTED')
+    if (profile.verificationStatus !== 'ACCEPTED' || profile.leftTeamAt)
       throw new ApiException(
         HttpStatus.FORBIDDEN,
-        'Votre dossier technicien doit être validé pour accepter une demande',
+        onBehalf
+          ? 'Ce technicien ne peut pas recevoir de mission (dossier non validé ou retiré de l’équipe)'
+          : 'Votre dossier technicien doit être validé pour accepter une demande',
         'technician_not_verified',
       );
 
@@ -256,9 +334,11 @@ export class OffersService {
     if (target && scheduleConflict(target, planned, new Date()))
       throw new ApiException(
         HttpStatus.CONFLICT,
-        target.urgency === 'SCHEDULED'
-          ? 'Vous avez déjà une intervention planifiée sur cette demi-journée'
-          : 'Vous avez une intervention planifiée à venir : vous ne pouvez pas prendre d’autre demande avant de l’avoir clôturée',
+        onBehalf
+          ? 'Ce technicien a une intervention planifiée qui empêche de lui attribuer cette demande'
+          : target.urgency === 'SCHEDULED'
+            ? 'Vous avez déjà une intervention planifiée sur cette demi-journée'
+            : 'Vous avez une intervention planifiée à venir : vous ne pouvez pas prendre d’autre demande avant de l’avoir clôturée',
         'technician_schedule_conflict',
       );
 
@@ -279,14 +359,18 @@ export class OffersService {
             if (!presence.get(offer.technicianProfileId)?.online)
               throw new ApiException(
                 HttpStatus.CONFLICT,
-                'Passez en ligne pour accepter cette demande',
+                onBehalf
+                  ? 'Ce technicien est hors ligne : il doit être en ligne pour que vous lui attribuiez la demande'
+                  : 'Passez en ligne pour accepter cette demande',
                 'technician_offline',
               );
             const target = await tx.serviceRequest.findUniqueOrThrow({
               where: { id: offer.serviceRequestId },
               select: REQUEST_FIELDS,
             });
-            if (!(await this.requests.markAssigned(tx, target, userId)))
+            if (
+              !(await this.requests.markAssigned(tx, target, technicianUserId))
+            )
               throw UNAVAILABLE();
             const now = new Date();
             const assignment = await tx.assignment.create({
@@ -296,7 +380,7 @@ export class OffersService {
                 offerId,
                 technicianProfileId: offer.technicianProfileId,
                 technicianOrganizationId: offer.technicianOrganizationId,
-                technicianUserId: userId,
+                technicianUserId,
                 technicianFeeCents:
                   offer.technicianFeeCents ?? offer.travelFeeCents,
               },
@@ -315,6 +399,7 @@ export class OffersService {
                   offer_id: offerId,
                   technician_profile_id: offer.technicianProfileId,
                   technician_organization_id: offer.technicianOrganizationId,
+                  ...(onBehalf ? { assigned_by_team_manager: true } : {}),
                 },
               },
               tx,
@@ -348,8 +433,8 @@ export class OffersService {
     );
 
     const technician = await this.prisma.client.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { firstName: true, lastName: true },
+      where: { id: technicianUserId },
+      select: { id: true, email: true, firstName: true, lastName: true },
     });
     try {
       await this.notifications.notify(request.createdBy, {
@@ -366,11 +451,27 @@ export class OffersService {
         `Notification service_request.assigned non créée : ${(error as Error).message}`,
       );
     }
+    if (onBehalf) {
+      try {
+        await this.notifications.notify(technician, {
+          type: 'assignment.assigned_by_team',
+          title: 'Une mission vous est attribuée',
+          body: `Votre équipe vous a attribué la demande pour « ${equipmentOf(request.equipmentSnapshot).displayName} ».`,
+          link: `/technicien/affectations`,
+          data: { service_request_id: request.id },
+          dedupeKey: `assignment.assigned_by_team:${request.id}:${offerId}`,
+        });
+      } catch (error) {
+        this.logger.error(
+          `Notification assignment.assigned_by_team non créée : ${(error as Error).message}`,
+        );
+      }
+    }
     return this.get(offerId, userId);
   }
 
   async decline(offerId: string, userId: string): Promise<OfferDto> {
-    await this.ownOffer(offerId, userId);
+    await this.reach(offerId, userId);
     const { count } = await asDispatchSystem(
       async () =>
         await this.prisma.client.technicianOffer.updateMany({
@@ -384,15 +485,34 @@ export class OffersService {
 
   // ------------------------------------------------------------------ interne
 
-  /** Proposition lue dans le contexte du technicien (RLS) et adressée à lui ; 404 sinon. */
-  private async ownOffer(offerId: string, userId: string): Promise<OfferRow> {
-    const offer = await this.prisma.client.technicianOffer.findUnique({
+  /**
+   * Proposition lue dans le contexte de l'utilisateur (RLS) : adressée à lui, ou à un technicien de l'équipe qu'il
+   * gère (TEAM_MANAGE) ; 404 sinon.
+   */
+  private async reach(offerId: string, userId: string): Promise<ReachedOffer> {
+    const row = await this.prisma.client.technicianOffer.findUnique({
       where: { id: offerId },
       include: { technicianProfile: { select: { userId: true } } },
     });
-    if (!offer || offer.technicianProfile.userId !== userId)
+    if (!row) throw OUT_OF_SCOPE('technician_offer');
+    const { technicianProfile, ...offer } = row;
+    if (technicianProfile.userId === userId)
+      return {
+        offer,
+        technicianUserId: technicianProfile.userId,
+        onBehalf: false,
+      };
+    const access = await this.access.resolve(
+      userId,
+      offer.technicianOrganizationId,
+    );
+    if (!access?.permissions.has(TEAM_MANAGE))
       throw OUT_OF_SCOPE('technician_offer');
-    return offer;
+    return {
+      offer,
+      technicianUserId: technicianProfile.userId,
+      onBehalf: true,
+    };
   }
 
   /**

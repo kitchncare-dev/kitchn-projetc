@@ -39,6 +39,19 @@ export const AuditAction = {
   TechnicianRefused: 'technician.refused',
   TechnicianSuspended: 'technician.suspended',
   TechnicianReinstated: 'technician.reinstated',
+  /** Équipe technicienne (R14) : technicien ajouté, nouveau mot de passe provisoire, technicien retiré */
+  TeamTechnicianAdded: 'team_technician.added',
+  TeamTechnicianPasswordReset: 'team_technician.password_reset',
+  TeamTechnicianRemoved: 'team_technician.removed',
+  /** Pièces détachées d'un service technique de CHR (F31) : publiée, modifiée, retirée */
+  SparePartCreated: 'spare_part.created',
+  SparePartUpdated: 'spare_part.updated',
+  SparePartWithdrawn: 'spare_part.withdrawn',
+  /** Import ou synchronisation des pièces (F31, R28) : réglages, jeton créé ou révoqué, pièces importées */
+  SparePartImportSettingsUpdated: 'spare_part_integration.updated',
+  SparePartSyncTokenCreated: 'spare_part_integration.token_created',
+  SparePartSyncTokenRevoked: 'spare_part_integration.token_revoked',
+  SparePartsImported: 'spare_part.imported',
   TechnicianDocumentAccepted: 'technician_document.accepted',
   TechnicianDocumentRejected: 'technician_document.rejected',
   TechnicianDocumentTypeCreated: 'technician_document_type.created',
@@ -51,6 +64,8 @@ export const AuditAction = {
   AppearanceSettingsUpdated: 'appearance_settings.updated',
   /** Affectation d'une demande au technicien qui l'accepte (F14) */
   AssignmentCreated: 'assignment.created',
+  /** Mission confiée à un autre technicien de l'équipe avant son départ (R14) */
+  AssignmentReassigned: 'assignment.reassigned',
   /** Arrivée sur place acquise : le déplacement est dû (F14, R01, R05) */
   AssignmentArrived: 'assignment.arrived',
   /** Fin anticipée d'une affectation (R24) : désistement, absence constatée, annulation du restaurateur */
@@ -108,6 +123,8 @@ export const AuditResource = {
   QuoteSettings: 'quote_settings',
   Intervention: 'intervention',
   ReviewReport: 'review_report',
+  SparePart: 'spare_part',
+  SparePartIntegration: 'spare_part_integration',
 } as const;
 
 export type AuditResourceType =

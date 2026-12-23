@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -59,6 +60,11 @@ async function Home() {
       </header>
       {/* Le titre (h1) est dans HomeBoard : il résume les missions et propositions du cache de l'appareil. */}
       <HomeBoard ownerId={session.me.id} missions={missions} offers={offers} schedule={planned} />
+      <p className="mt-8">
+        <Link href="/technicien/pieces" className="font-medium text-primary underline underline-offset-4">
+          Chercher une pièce détachée
+        </Link>
+      </p>
     </>
   );
 }

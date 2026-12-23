@@ -41,6 +41,8 @@ type Profile = {
   }[];
   missing_requirements: { field: string; message: string }[];
   allowed_actions: string[];
+  /** Technicien d'une équipe : le dossier est celui de son organisation, tenu par le propriétaire (R14). */
+  team_member?: boolean;
 };
 
 type FullDocumentType = DocumentType & { is_active: boolean; position: number };
@@ -117,6 +119,19 @@ async function Dossier() {
     .sort((a, b) => a.position - b.position);
 
   const status = STATUS[profile.verification_status] ?? STATUS.DRAFT;
+  if (profile.team_member)
+    return (
+      <Panel id="dossier-status-title" title={status.title}>
+        <p className="max-w-prose text-muted-foreground">
+          Votre dossier est celui de {profile.organization.trade_name ?? profile.organization.legal_name} : son responsable
+          dépose les justificatifs et l&apos;administration le vérifie pour toute l&apos;équipe. Vous n&apos;avez rien à
+          fournir vous-même.
+        </p>
+        {profile.verification_status !== "ACCEPTED" ? (
+          <p className="max-w-prose">{status.text}</p>
+        ) : null}
+      </Panel>
+    );
   const canUpload = profile.allowed_actions.includes("upload_document");
   const missingCodes = new Set(
     profile.missing_requirements.map((item) =>

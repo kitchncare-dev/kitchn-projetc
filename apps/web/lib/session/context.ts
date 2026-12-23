@@ -20,6 +20,8 @@ export type Me = {
   first_name: string;
   last_name: string;
   pending_legal_document_ids: string[];
+  /** Compte créé par une équipe technicienne avec un mot de passe provisoire, pas encore changé (R14). */
+  provisional_account?: boolean;
 };
 
 export type MyOrganization = {
@@ -28,6 +30,8 @@ export type MyOrganization = {
   status: string;
   legal_name: string;
   trade_name: string | null;
+  /** Organisation technicienne : INDEPENDENT, COMPANY ou CHR (R14) ; `null` pour une organisation cliente. */
+  technician_structure?: string | null;
   role: string;
   permissions: string[];
 };

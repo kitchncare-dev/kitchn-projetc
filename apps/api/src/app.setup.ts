@@ -39,6 +39,11 @@ export function configureApp(app: INestApplication): void {
       .setDescription('API métier : restaurateurs, techniciens, administration')
       .setVersion(API_VERSION)
       .addBearerAuth()
+      // Jeton de synchronisation des pièces (F31), accepté par la seule route POST /v1/spare-parts/sync
+      .addBearerAuth(
+        { type: 'http', scheme: 'bearer', description: 'Jeton kitchn_sp_…' },
+        'sync-token',
+      )
       .build();
     SwaggerModule.setup(
       'docs',

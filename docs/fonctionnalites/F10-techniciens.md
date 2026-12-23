@@ -1,6 +1,6 @@
 # F10 : Inscription et validation des techniciens
 
-- **Statut** : faite pour les **indépendants** (API ; écrans d'inscription, du dossier et de l'administration faits : `/inscription/technicien`, `/technicien/dossier`, `/admin/techniciens`, `/admin/justificatifs`). Sociétés de réparation et leurs techniciens : modèle prêt, à faire.
+- **Statut** : faite pour les **indépendants** (API ; écrans d'inscription, du dossier et de l'administration faits : `/inscription/technicien`, `/technicien/dossier`, `/admin/techniciens`, `/admin/justificatifs`). **Équipes** (société de réparation, service technique d'un CHR) faites le 2026-12-23 : inscription, comptes des techniciens, attribution et réaffectation (API et écrans `/technicien/equipe`, `/premier-mot-de-passe`). Missions internes d'un CHR : lot 2, à cadrer.
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-03)
 - **Dépend de** : F04 (organisations), F05 (audit), F06 (back-office), F08 (stockage des fichiers, ADR 0008)
 - **Utilisée par / prévue pour** : F11 (compétences, zones, disponibilité : faite, `F11-competences-zones-disponibilites.md`), F14 (seuls les techniciens acceptés reçoivent des demandes), F16 (interventions), F23 (avis)
@@ -12,8 +12,21 @@ Un technicien s'inscrit, complète son dossier professionnel (entreprise, SIRET,
 - Un **technicien** est une personne (un compte) avec un **profil technicien**, rattachée à une **organisation technicienne** (`organizations.type = TECHNICIAN`).
 - `organizations.technician_structure` :
   - `INDEPENDENT` (fait) : le technicien s'inscrit seul ; son organisation n'a qu'un membre, lui-même, propriétaire (`TECHNICIAN_OWNER`) ; **SIRET obligatoire**. Inviter un autre membre est refusé (`independent_technician_single_member`, 409).
-  - `COMPANY` (à faire) : une société de réparation s'inscrit, puis ajoute ses techniciens ; chacun a son compte et son profil dans l'organisation de la société, qui les supervise. Le même modèle sert : plusieurs `technician_profiles` par organisation, justificatifs de la société (immatriculation, assurance) et justificatifs personnels (habilitations) à distinguer, permissions de supervision à ajouter (par exemple `technician.manage` pour le propriétaire).
+  - `COMPANY` (fait, 2026-12-23) : une société de réparation s'inscrit, puis ajoute ses techniciens ; chacun a son compte et son profil dans l'organisation de la société, qui répond pour eux.
+  - `CHR` (fait, 2026-12-23) : le service technique d'un hôtel, d'un restaurant ou d'un groupe ; même fonctionnement que `COMPANY` pour les missions de la place de marché. Ses missions internes (pour ses propres établissements) sont le **lot 2**, à cadrer (voir « Équipes »).
 - Un compte a **au plus un** profil technicien.
+
+## Équipes : société de réparation et CHR (R14, décisions du propriétaire du 2026-12-23)
+- **Inscription** : technicien, puis « Vous êtes » : indépendant, société de réparation ou service technique d'un CHR (`structure` : `INDEPENDENT` par défaut, `COMPANY`, `CHR`). Le SIRET est unique **par type d'organisation** : un CHR peut avoir une organisation cliente et une organisation technicienne au même SIRET.
+- **Un seul dossier, celui de l'organisation** : le profil du propriétaire porte les justificatifs et passe par l'administration. Les techniciens ajoutés (`team_member = true`) n'ont rien à déposer ; leur statut suit celui du dossier : validation, suspension, réintégration et refus s'appliquent à toute l'équipe, dans la même transaction. Une décision sur le profil d'un membre est refusée (`team_member_profile_managed`, 409), comme ses modifications de dossier. Les membres n'apparaissent pas dans la file de l'administration et ne reçoivent pas d'alerte d'expiration ; leur conformité (`can_operate`) est celle du dossier.
+- **Comptes** : le propriétaire (permission `technician.manage`) crée le compte de chaque technicien (prénom, nom, e-mail, téléphone facultatif) ; adresse déjà utilisée : `email_taken` (409) ; dossier de l'organisation refusé ou suspendu : `technician_dossier_closed` (409). Le technicien ajouté reprend le statut du dossier avec sa décision (un complément demandé garde son motif). Un **mot de passe provisoire** (16 caractères lisibles en 4 groupes, environ 92 bits) est tiré par le serveur et renvoyé **une seule fois** : il n'est ni enregistré en clair, ni journalisé, ni rejoué (pas d'`Idempotency-Key` sur ces routes). Le propriétaire peut en tirer un autre tant que le technicien ne l'a pas changé (sinon `password_already_chosen`, 409) ; les sessions du technicien sont alors fermées. L'invitation classique est refusée aux organisations techniciennes (`technician_team_uses_accounts`, 409).
+- **Première connexion** : tant que le mot de passe est provisoire (`provisional_account`), l'API refuse toute route sauf le profil, les organisations, les permissions, l'acceptation des documents légaux, la déconnexion et le changement de mot de passe (`password_change_required`, 403). Le front envoie vers `/premier-mot-de-passe`, puis vers les conditions d'utilisation.
+- **Propositions** : chaque technicien reçoit les demandes selon son propre profil (compétences, zone, horaires, en ligne) et peut accepter. Le propriétaire voit les demandes de l'équipe, une ligne par demande avec ses destinataires, et **accepte pour un technicien** (il accepte la proposition de ce technicien : la mission lui est attribuée, le client est prévenu sous son nom, le technicien reçoit `assignment.assigned_by_team`). Un collègue ne voit ni n'accepte la proposition d'un autre.
+- **Réaffectation** : avant le départ du technicien (ni départ, ni position envoyée, ni arrivée, ni diagnostic, ni devis), le propriétaire confie la mission à un collègue **qui a reçu la demande sans la décliner**, validé, en ligne et sans intervention planifiée qui la bloque. Prix, conversation et code d'arrivée ne changent pas ; le suivi du retard (R24) repart de zéro ; l'ancien technicien perd l'adresse ; le client et les deux techniciens sont prévenus (à chaque réaffectation) ; audité (`assignment.reassigned`). Un départ simultané l'emporte (`assignment_not_reassignable`, 409).
+- **Missions** : un technicien ne voit que les siennes. Le propriétaire voit celles de l'équipe et peut écrire au client, mais ne fait pas les gestes du technicien (départ, arrivée, diagnostic, devis).
+- **Retrait** : refusé tant que le technicien a une mission en cours (`technician_has_active_mission`, 409) ; sinon son appartenance et ses sessions sont fermées, il passe hors ligne et ne reçoit plus rien ; son historique reste.
+- **Finances** : inchangées pour l'instant (chacun voit ses propres missions) ; qui voit quoi dans l'équipe reste à décider.
+- **Lot 2, à cadrer** : missions internes d'un CHR pour ses propres établissements (lien avec l'organisation cliente, passage hors diffusion, prix et commission).
 
 ## Règles métier
 - **Inscription** (`POST /v1/me/technician-profile`) : raison sociale, SIRET (14 chiffres, **clé de Luhn contrôlée**, cas de La Poste compris : `invalid_siret`, 422 ; déjà utilisé : `siret_taken`, 409), adresse, présentation et téléphone facultatifs. Crée en une fois l'organisation `TECHNICIAN` / `INDEPENDENT`, l'appartenance de propriétaire et le dossier en `DRAFT`. Un second dossier : `technician_profile_exists` (409). L'existence réelle de l'entreprise est vérifiée par l'administration sur le justificatif d'immatriculation (aucun service externe interrogé).
@@ -74,6 +87,10 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la dépôt d'un justific
 | Inscription d'un nouveau technicien (compte, entreprise, justificatifs, envoi du dossier) | `/inscription/technicien` (P03, `../web/pages-communes.md`) | faite : chargement (squelette des documents légaux, boutons en attente), erreurs par champ et par pièce, reprise après échec partiel, succès « Votre dossier est envoyé » |
 | Mon dossier : état, justificatifs (dépôt, retrait, renouvellement), envoi | `/technicien/dossier` (T02, `../web/pages-technicien.md`) | faite : squelette, erreur avec « Réessayer », pièces manquantes, succès (page relue après chaque action) ; modification des informations et téléchargement à faire |
 | Devenir technicien depuis un compte existant | `/technicien/inscription` (T01) | à faire |
+| Mon équipe : techniciens, ajout (mot de passe provisoire montré une fois), nouveau mot de passe provisoire, retrait | `/technicien/equipe` (propriétaire d'une société ou d'un CHR) | faite : squelette, liste réduite au propriétaire avec explication, erreurs de l'API sous les champs et les boutons, hors ligne signalé, confirmation visuelle avant retrait, identifiants affichés après création |
+| Premier mot de passe d'un technicien ajouté | `/premier-mot-de-passe` | faite : erreurs par champ, hors ligne signalé, suite vers l'espace |
+| Demandes de l'équipe (attribuer à un technicien) | bloc de `/technicien/propositions` | faite : vide expliqué, bloc indisponible avec « Réessayer », techniciens hors ligne non sélectionnables, confirmation avant attribution, erreur de l'API |
+| Missions de l'équipe (réaffecter avant le départ) | bloc de `/technicien/affectations` | faite : vide expliqué, bloc indisponible avec « Réessayer », choix du collègue, confirmation, erreur de l'API |
 | Instruction des dossiers (liste, dossier, décisions, justificatifs) | `/admin/techniciens`, `/admin/justificatifs` (A20 à A22, `../web/pages-admin.md`) | fait (squelettes, liste vide selon le filtre, erreurs de l'API sous les boutons, notification de succès puis relecture) |
 
 ## Critères d'acceptation
@@ -82,7 +99,8 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la dépôt d'un justific
 - [x] Instruction : vérification, complément motivé, refus motivé, acceptation, suspension, réintégration ; historique et audit.
 - [x] Revue des justificatifs ; renouvellement après acceptation.
 - [x] Isolation : dossier invisible pour un autre compte ; lecture transversale réservée à l'administration.
-- [ ] Sociétés de réparation (`COMPANY`) et supervision de leurs techniciens.
+- [x] Sociétés de réparation (`COMPANY`) et services techniques de CHR (`CHR`) : comptes des techniciens, dossier commun, attribution et réaffectation.
+- [ ] Missions internes d'un CHR (lot 2).
 - [x] Expiration des justificatifs exigés (R20) : alerte à 3 semaines (indicateur), 7 jours de grâce, puis blocage jusqu'au dépôt d'un justificatif valable.
 - [x] Envoi des alertes d'expiration, de fin de grâce et de blocage (notification + e-mail, tâche quotidienne du worker, F12).
 - [x] Écran d'inscription d'un nouveau technicien (`/inscription/technicien`).
@@ -92,4 +110,5 @@ Idempotence : en-tête facultatif `Idempotency-Key` sur la dépôt d'un justific
 - F11 : **faite** (`F11-competences-zones-disponibilites.md`) ; `is_available` se règle par `PUT /v1/me/technician-profile/availability`.
 - F14 : ne proposer une demande qu'à un profil pouvant opérer (`findOperatingProfile`), disponible, compétent et dans la zone.
 - F12 : fait (alertes J-21, expiration, blocage ; `DocumentAlertsService`, fonction `app.technician_document_deadlines()`).
-- Sociétés : `POST /v1/organizations/{id}/technician-profiles` (ajout d'un technicien par la société), permissions de supervision, justificatifs de société ou personnels.
+- Sociétés et CHR : faits (`/v1/organizations/{id}/technicians`, `team-offers`, `team-assignments`, `/v1/assignments/{id}/reassign`). Justificatifs personnels (habilitations) d'un technicien d'équipe : non prévus, à décider si besoin.
+- F17 (finances) : visibilité des recettes de l'équipe pour le propriétaire, à décider.
