@@ -200,7 +200,7 @@ export function NewPasswordField({
           onScroll={sync}
           data-slot="input"
           className={cn(
-            "peer block h-12 w-full min-w-0 rounded-full border border-input bg-card pr-14 pl-5 font-mono text-base outline-none transition-[border-color,box-shadow,background-color] duration-200",
+            "peer block h-12 w-full min-w-0 rounded-xl border border-input bg-card pr-14 pl-5 font-mono text-base outline-none transition-[border-color,box-shadow,background-color] duration-200",
             // Le texte réel est invisible : son rendu est redessiné au-dessus.
             "text-transparent caret-transparent [-webkit-text-fill-color:transparent] selection:bg-transparent [&::-ms-reveal]:hidden",
             "autofill:shadow-[inset_0_0_0_100px_var(--color-card)]",
@@ -211,7 +211,7 @@ export function NewPasswordField({
         />
 
         {/* Rendu de la saisie : même décalage que le texte du champ (bordure + marge intérieure). */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-px overflow-hidden rounded-full">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-px overflow-hidden rounded-xl">
           <div className="absolute inset-y-0 right-13 left-5 overflow-hidden font-mono text-base text-foreground">
             <div className="relative flex h-full items-center" style={{ transform: `translateX(${-selection.scroll}px)` }}>
               {focused && selection.end > selection.start ? (
@@ -245,7 +245,7 @@ export function NewPasswordField({
           // Garde le focus dans le champ : on continue de taper après avoir affiché le mot de passe.
           onPointerDown={(event) => event.preventDefault()}
           onClick={toggle}
-          className="absolute inset-y-1 right-1 flex w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
+          className="absolute inset-y-1 right-1 flex w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
         >
           <Eye open={visible} reduceMotion={reduceMotion} />
         </button>

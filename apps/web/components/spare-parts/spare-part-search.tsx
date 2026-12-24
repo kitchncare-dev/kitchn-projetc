@@ -131,7 +131,7 @@ export async function SparePartSearch({
 export function SparePartSearchSkeleton({ cards = false }: { cards?: boolean }) {
   return (
     <div aria-hidden="true" className="flex flex-col gap-4">
-      <div className="h-12 animate-pulse rounded-full bg-muted" />
+      <div className="h-12 animate-pulse rounded-xl bg-muted" />
       {cards ? (
         <SparePartCardsSkeleton />
       ) : (

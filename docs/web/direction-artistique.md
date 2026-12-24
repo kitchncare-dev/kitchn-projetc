@@ -30,7 +30,7 @@ Le site est surtout une **application de travail** (demandes, devis, missions), 
 | Typographie | Élément central : un vrai couple de polices choisi pour la marque (pas Inter par défaut), contrastes forts entre titres, texte, libellés et métadonnées, longueur de ligne et interlignage soignés. | Montants et délais en chiffres tabulaires bien visibles. |
 | Couleurs | Palette limitée et décidée ; une couleur d'accent utilisée avec intention (action principale, alerte) ; pas de violet-bleu-rose « IA ». Aucun dégradé sans raison de design écrite. | Le compte à rebours du devis peut utiliser l'accent ; le reste reste neutre. |
 | Composants | Boutons, navigation, menus et états interactifs dessinés pour le projet (thème de shadcn/ui), pas laissés par défaut ; rayons variés selon l'usage (pilule pour ce qui se clique, rayon net pour ce qui contient) ; ombres et bordures seulement quand elles séparent quelque chose ou que l'élément flotte. | Un seul bouton principal par zone (noir depuis le 2026-12-24). |
-| Formes à éviter par défaut | Conteneurs très arrondis ou en pilule (la pilule est réservée à ce qui se clique et aux champs d'une ligne, décisions du 2026-12-08), verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
+| Formes à éviter par défaut | Conteneurs très arrondis ou en pilule (la pilule est réservée aux badges de statut et aux avatars depuis le 2026-12-24), verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
 | Images | Photos réelles et pertinentes (équipements, cuisines), cadrages choisis ; aucune illustration générique ou générée ; jamais d'image pour remplir un vide. Dans l'application, les images sont celles des utilisateurs (photos d'équipement, pièces jointes). | Fiche équipement : photo de l'appareil. |
 | Animations | Discrètes et utiles (retour d'une action, apparition d'un bloc) ; pas d'animations au défilement, de parallaxe ni d'éléments flottants ; respecter `prefers-reduced-motion`. | Confirmation après « Envoyer le devis ». |
 | Textes | Précis, crédibles, propres au métier ; pas de phrases marketing ; **jamais** de faux témoignages, chiffres, logos clients ou promesses inventés. Titres de section qui disent ce qu'ils contiennent. | « Devis à choisir avant 14 h 32 », pas « Votre réparation, simplifiée ». |
@@ -56,12 +56,12 @@ Décidée par le propriétaire (consigne recopiée en annexe) pour rendre les li
 | Liste d'objets (demandes, équipements, établissements, propositions, missions, notifications) | Une **carte légère** par objet : `rounded-xl`, bord fin, `p-4` (`p-5` sur ordinateur), sans ombre, cliquable en entier, chevron à droite qui glisse au survol. Titre en `font-heading text-lg font-semibold`, nettement plus grand que les métadonnées (`text-sm text-muted-foreground`). Statut en pilule en tête de carte. Grille de deux colonnes sur ordinateur quand les cartes sont courtes (équipements, établissements). | `components/ui/card-list.tsx` (`CardList`, `CardLink`, `CardTitle`, `CardMeta`, `cardClass`) |
 | Badge de statut | Pilule `text-sm` avec un point ; ton neutre (`bg-muted`), « action » (cuivre clair, quand la personne doit agir), « terminé », « danger ». Le texte passe à la ligne, il n'est jamais tronqué. | `components/ui/status-pill.tsx` |
 | Bloc d'une page de détail (R03, R12, T13, compte, organisation, fiches admin) | **Panneau** : `rounded-xl`, bord fin, `p-4` (`p-6` sur ordinateur), titre `text-xl font-semibold`. Le panneau qui attend une décision (devis, hausse des frais, démarrage) prend un bord cuivre. | `components/ui/panel.tsx` |
-| Champs d'une ligne (texte, e-mail, date, heure, liste déroulante, choix de fichier) | **Pilule** (`rounded-full`), 48 px de haut, fond `bg-card`, contour `--input` (contraste ≥ 3:1) ; au focus, contour et halo cuivre. Les zones de texte sur plusieurs lignes restent `rounded-xl`. | `components/ui/field.tsx`, `components/customer/select-field.tsx` |
-| Barre de recherche | Pilule de 48 px, loupe à gauche, bouton rond d'effacement à droite (caché quand le champ est vide), libellé lu par les lecteurs d'écran. | `components/ui/search-field.tsx` |
+| Champs d'une ligne (texte, e-mail, date, heure, liste déroulante, choix de fichier) | `rounded-xl` comme les boutons (2026-12-24 ; pilule avant), 48 px de haut, fond `bg-card`, contour `--input` (contraste ≥ 3:1) ; au focus, contour et halo cuivre. Les zones de texte sur plusieurs lignes ont les mêmes angles. | `components/ui/field.tsx`, `components/customer/select-field.tsx` |
+| Barre de recherche | Champ de 48 px aux angles des boutons, loupe à gauche, bouton d'effacement à droite (caché quand le champ est vide), libellé lu par les lecteurs d'écran. | `components/ui/search-field.tsx` |
 | Filtres et onglets de liste | **Remplacé le 2026-12-24** par des onglets (voir plus bas). Puces en pilule (`bg-secondary`, sélectionnée `bg-foreground text-background`), défilement horizontal sur mobile. Les onglets d'une fiche (R12) : pilules dans un fond `bg-muted`. | `components/ui/filter-chips.tsx` |
 | Choix exclusifs (équipement, urgence, diagnostic, disponibilité) | Cartes de choix : bouton radio natif dans une carte `rounded-xl`, cochée en bord cuivre sur fond `bg-accent`. | `components/ui/choice-card.tsx` |
 | Fil d'étapes (suivi d'une demande, R03) | Lignes reliées par un filet, sans carte, dans un panneau : icône à gauche (encre si fait, roue grise si en cours, cuivre si la personne doit décider, rouge si échec), titre, heure ; précisions dépliables. Pas de bulles ni de blocs de code. | `components/ui/trace.tsx` |
-| Nouveau mot de passe (inscriptions) | Pilule comme les autres champs ; jauge de 4 traits sur fond `bg-muted` : rouge (`destructive`) si trop court, encre ensuite. Pas de vert, orange ni jaune (une seule couleur d'accent). **Exception** : police à chasse fixe (`font-mono`) dans ce seul champ, pour que chaque caractère dessiné tombe sous celui du vrai champ. | `components/ui/new-password-field.tsx` |
+| Nouveau mot de passe (inscriptions) | Même forme que les autres champs ; jauge de 4 traits sur fond `bg-muted` : rouge (`destructive`) si trop court, encre ensuite. Pas de vert, orange ni jaune (une seule couleur d'accent). **Exception** : police à chasse fixe (`font-mono`) dans ce seul champ, pour que chaque caractère dessiné tombe sous celui du vrai champ. | `components/ui/new-password-field.tsx` |
 
 Les petites listes **à l'intérieur d'un panneau** (membres de l'organisation, appareils connectés, bibliothèques et accès d'un établissement, activité du profil technicien, lignes d'un devis) restent des lignes séparées par des filets : une carte y ferait une carte dans une carte. Les listes de la console d'administration restent aussi en lignes, plus denses, pour un usage de bureau.
 
@@ -81,18 +81,18 @@ Les petites listes **à l'intérieur d'un panneau** (membres de l'organisation, 
 - **Contenu secondaire replié** : sur téléphone, ce qui n'est pas l'action du moment se replie (mission T13, pièces facultatives T02, étapes anciennes du suivi R03, carte de T10).
 
 ## Boutons, onglets et pictogrammes (2026-12-24)
-Décidé par le propriétaire, après un essai de refonte non retenu dans son ensemble. **Remplace**, pour les points ci-dessous, la pilule des boutons et des filtres et le « bouton cuivre unique » écrits plus haut et dans `kitchn-design` (la skill est mise à jour par le propriétaire).
+Décidé par le propriétaire, après un essai de refonte non retenu dans son ensemble. **Remplace**, pour les points ci-dessous, la pilule des boutons, des filtres et des champs et le « bouton cuivre unique » écrits plus haut et dans `kitchn-design` (la skill est mise à jour par le propriétaire).
 
 | Élément | Rendu | Composant |
 |---|---|---|
 | Bouton | Style fourni par le propriétaire : `rounded-xl`, `font-medium tracking-wide`, transition de couleur de 150 ms. Principal **noir** en thème clair, **blanc** en thème sombre, dans les trois palettes (`--button`, `--button-hover`, `--button-foreground`). Secondaire : fond gris et filet. `outline` : filet sur fond transparent. `ghost` : texte gris. Danger : rouge plein, en sombre texte rouge sur fond de carte. Les gris sont ceux de nos rôles (chauds) ; l'anneau de focus reste le nôtre, visible sur fond clair. | `components/ui/button-variants.ts` |
 | Tailles | `sm` 32 px, `default` et `lg` 40 px, `touch` 48 px (`text-lg`) ; un libellé long passe à la ligne en `touch`. | idem |
-| Bouton icône, puce de filtre | Mêmes angles que les boutons, fond `bg-muted`. Restent ronds : avatars, pastilles de statut, interrupteur, et le bouton posé dans un champ en pilule. | `components/ui/filter-chips.tsx` |
+| Bouton icône, puce de filtre | Mêmes angles que les boutons, fond `bg-muted`. Restent ronds : avatars, pastilles de statut, interrupteur. Un bouton posé dans un champ (effacer, afficher le mot de passe) est en `rounded-lg`. | `components/ui/filter-chips.tsx` |
 | Onglets | Les **vues** d'une liste ou d'un objet (« En cours », « Historique »…) sont des onglets, plus des boutons de filtre : bloc `bg-muted rounded-xl`, onglet ouvert en clair, nombre facultatif, défilement horizontal sur téléphone. Un filtre qui **s'ajoute** à une vue reste une puce (statut d'une organisation, état d'un type). | `components/ui/tab-links.tsx` (`TabLinks` ; `tabClass` pour un sélecteur sans adresse) |
 | Pictogramme d'équipement | Dessin au trait déduit du **nom** (four, friteuse, chambre froide, machine à café…), appareil générique sinon ; décoratif, le nom est toujours écrit à côté. Listes et fiches d'équipements, demandes, propositions, missions, catalogue. | `components/ui/equipment-icon.tsx` (`EquipmentIcon`, `EquipmentDrawing`) |
 | Ligne de cuisine | Dessin décoratif de l'accueil public, un seul appareil avec un voyant cuivre. | `components/site/kitchen-line.tsx` |
 
-Le cuivre (`--primary`) reste la couleur des liens, de la sélection, des échéances et des statuts qui attendent une action. Les champs de saisie restent en pilule.
+Le cuivre (`--primary`) reste la couleur des liens, de la sélection, des échéances et des statuts qui attendent une action. Les champs de saisie, listes déroulantes et recherches prennent les angles des boutons (`rounded-xl`, choix du propriétaire du même jour).
 
 ## Contrôle avant de rendre une page
 En plus de la liste de `kitchn-design` (section 7) :
@@ -104,7 +104,7 @@ En plus de la liste de `kitchn-design` (section 7) :
 6. Chaque élément décoratif sert-il à quelque chose ?
 7. L'expérience mobile est-elle aussi soignée que l'ordinateur (vérifiée à 360 px) ?
 8. Aucun dégradé, aucun emoji ?
-9. Un seul bouton cuivre visible ? Tout ce qui se clique en pilule, tout ce qui contient net ?
+9. Un seul bouton principal visible ? Boutons, onglets et champs aux mêmes angles (`rounded-xl`) ?
 10. Chaque phrase d'explication est-elle indispensable ? Un titre ou un bouton plus précis ne suffirait-il pas ?
 
 Si la réponse à la question 1 est oui, la page est reprise avant d'être livrée.
