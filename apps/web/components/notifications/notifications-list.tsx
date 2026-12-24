@@ -294,7 +294,7 @@ function NotificationRow({
         type="button"
         onClick={onDelete}
         aria-label={`Supprimer la notification : ${notification.title}`}
-        className="mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <Trash2 aria-hidden="true" className="size-4" />
       </button>

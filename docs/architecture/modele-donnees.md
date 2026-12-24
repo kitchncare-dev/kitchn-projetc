@@ -54,6 +54,7 @@ La base de dev contient encore `table_01` et `alembic_version` (API de test) dan
 | `mfa_enabled_at` | `timestamptz` | nullable ; `CHECK` : renseigné ⇒ secret et phrase de secours présents |
 | `mfa_last_used_step` | `integer` | nullable ; dernier pas TOTP accepté (refus du rejeu) |
 | `mfa_recovery_hash` | `text` | nullable ; Argon2id de la phrase de secours ; `CHECK` : renseigné ⇒ MFA activée |
+| `photo_file_id` | `uuid` | nullable, → `files`, indexée ; photo de profil d'une personne qui n'est pas technicien (celle d'un technicien est dans `technician_profiles`). Fichier rangé dans une organisation active de la personne : la RLS de `files` la rend illisible si la personne quitte cette organisation |
 | `created_at`, `updated_at` | `timestamptz` | |
 Droits `app_runtime` : `SELECT, INSERT, UPDATE`.
 

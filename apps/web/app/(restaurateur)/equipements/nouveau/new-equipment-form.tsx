@@ -54,7 +54,7 @@ type TypeDetail = { id: string; attributes: TypeAttribute[] };
 type Brand = { id: string; name: string };
 
 const inputClass =
-  "block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
+  "block h-12 w-full min-w-0 rounded-xl border border-input bg-card px-5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

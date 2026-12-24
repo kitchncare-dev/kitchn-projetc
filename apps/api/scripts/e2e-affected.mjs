@@ -50,6 +50,7 @@ const E2E_MODULES = {
   organizations: ['organizations', 'geocoding'],
   'password-reset': ['auth', 'mail'],
   permissions: ['permissions'],
+  'profile-photo': ['users', 'files', 'technicians'],
   rls: [],
   'service-requests': ['requests', 'pricing'],
   'technician-coverage': ['technicians', 'geocoding'],

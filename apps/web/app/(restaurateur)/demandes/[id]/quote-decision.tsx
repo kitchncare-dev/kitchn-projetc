@@ -151,7 +151,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
         ) : null}
       </div>
       {can("refuse") ? (
-        <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" isDisabled={busy} onPress={() => setStep("refuse")}>
+        <Button variant="ghost" size="touch" className="-ml-4 self-start px-4 text-destructive" isDisabled={busy} onPress={() => setStep("refuse")}>
           Refuser
         </Button>
       ) : null}

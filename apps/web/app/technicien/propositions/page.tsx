@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { DismissibleNotice } from "@/components/site/dismissible-notice";
 import { MissionMap } from "@/components/technician/mission-map";
 import { NotOperating } from "@/components/technician/not-operating";
-import { FilterChips } from "@/components/ui/filter-chips";
+import { TabLinks } from "@/components/ui/tab-links";
 import { isNoticeHidden } from "@/lib/notices/server";
 import { getCoverage, getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
 import { OFFER_TABS, parseOfferStatus, parsePage } from "@/lib/technician/offers";
@@ -56,7 +56,7 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
       ) : null}
       {status === "PENDING" ? <OnlineNote initial={online} /> : null}
       {team ? <TeamOffers items={teamOffers} /> : null}
-      <FilterChips
+      <TabLinks
         label="Filtrer par statut"
         items={OFFER_TABS.map((tab) => ({
           key: tab.value,

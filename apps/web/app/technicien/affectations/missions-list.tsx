@@ -7,6 +7,7 @@ import { MapPin } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { StatusPill } from "@/components/ui/status-pill";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -78,7 +79,10 @@ export function MissionCard({ assignment }: { assignment: Assignment }) {
   const where = [request.place.name, request.place.address_line1, request.place.city].filter(Boolean).join(", ");
   return (
     <li>
-      <CardLink href={`/technicien/affectations/${encodeURIComponent(assignment.id)}`}>
+      <CardLink
+        href={`/technicien/affectations/${encodeURIComponent(assignment.id)}`}
+        lead={<EquipmentIcon name={equipmentName(request.equipment)} />}
+      >
         <StatusPill tone={step.action ? "action" : "neutral"}>{step.label}</StatusPill>
         <div className="flex flex-col gap-1">
           <CardTitle>{equipmentName(request.equipment)}</CardTitle>

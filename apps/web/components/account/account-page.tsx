@@ -11,6 +11,7 @@ import { getSessionContext } from "@/lib/session/context";
 import { cn } from "@/lib/utils";
 
 import { LogoutAll } from "./logout-all";
+import { PhotoSection } from "./photo-section";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 import { SessionRow } from "./session-row";
@@ -48,6 +49,18 @@ async function AccountView({ secondFactorHref }: { secondFactorHref?: string }) 
           initial={{ first_name: profile.first_name, last_name: profile.last_name, phone: profile.phone ?? "" }}
         />
       </Section>
+
+      {/* Un fichier appartient à une organisation : sans organisation (équipe de la plateforme), pas de photo. */}
+      {session.organizations.length > 0 ? (
+        <Section id="photo-title" title="Photo de profil">
+          <PhotoSection
+            firstName={session.me.first_name}
+            lastName={session.me.last_name}
+            hasPhoto={session.me.has_photo === true}
+            owner={session.organizations.some((item) => item.type === "TECHNICIAN") ? "technician" : "account"}
+          />
+        </Section>
+      ) : null}
 
       <Section id="email-title" title="Adresse e-mail">
         <div className="flex flex-col gap-1">

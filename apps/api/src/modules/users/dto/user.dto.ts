@@ -39,4 +39,15 @@ export class MeDto extends UserDto {
     description: 'Documents légaux en vigueur non encore acceptés',
   })
   pending_legal_document_ids!: string[];
+  @ApiProperty({
+    description:
+      'Photo de profil déposée, du compte ou du dossier technicien (lien : GET /v1/me/photo)',
+  })
+  has_photo!: boolean;
+}
+
+/** Lien temporaire vers la photo de profil. */
+export class PhotoLinkDto {
+  @ApiProperty() url!: string;
+  @ApiProperty() expires_at!: string;
 }

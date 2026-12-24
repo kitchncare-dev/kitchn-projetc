@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { cn } from "cn";
+
+import { CatalogTabs } from "@/components/admin/catalog-tabs";
 import { Section } from "@/components/admin/detail";
 import { FilterLinks, Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { SearchField } from "@/components/ui/search-field";
 import { categoryTree } from "@/lib/admin/catalog";
 import { CATALOG_PAGE_SIZE, fetchCategories, fetchTypes } from "@/lib/admin/catalog-server";
@@ -65,15 +69,6 @@ async function CatalogView({ searchParams }: { searchParams: PageProps<"/admin/c
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
-      <nav aria-label="Autres pages du catalogue" className="flex flex-wrap gap-x-6">
-        <Link href="/admin/catalogue/marques" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
-          Marques
-        </Link>
-        <Link href="/admin/catalogue/caracteristiques" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
-          Caractéristiques
-        </Link>
-      </nav>
-
       <Section id="types-title" title="Types de produits">
         <FilterLinks
           label="Filtrer par état"
@@ -111,8 +106,11 @@ async function CatalogView({ searchParams }: { searchParams: PageProps<"/admin/c
                   href={`/admin/catalogue/types/${type.id}`}
                   className="flex flex-col gap-1 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-2"
                 >
-                  <span className={type.is_active ? "font-medium" : "font-medium text-muted-foreground"}>{type.name}</span>
-                  <span className="text-sm text-muted-foreground">
+                  <span className={cn("flex items-center gap-3 font-medium", !type.is_active && "text-muted-foreground")}>
+                    <EquipmentIcon name={type.name} />
+                    {type.name}
+                  </span>
+                  <span className="pl-15 text-sm text-muted-foreground sm:pl-0">
                     {THERMAL_LABEL[type.thermal_class]} · {type.category_name}
                     {type.is_active ? "" : " · désactivé"}
                   </span>
@@ -154,7 +152,10 @@ export default function CatalogPage({ searchParams }: PageProps<"/admin/catalogu
         <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
           <PlatformGate permission="admin:catalog.manage">
             <h1 className="text-3xl font-semibold tracking-tight">Catalogue</h1>
-            <div className="mt-8">
+            <div className="mt-6">
+              <CatalogTabs current="types" />
+            </div>
+            <div className="mt-6">
               <Suspense
                 fallback={
                   <div aria-hidden="true" className="flex flex-col gap-6">

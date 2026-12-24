@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CatalogTabs } from "@/components/admin/catalog-tabs";
 import { FilterLinks, Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
@@ -77,8 +78,11 @@ export default function BrandsPage({ searchParams }: PageProps<"/admin/catalogue
       <div className="mx-auto w-full max-w-3xl">
         <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
           <PlatformGate permission="admin:catalog.manage">
-            <h1 className="text-3xl font-semibold tracking-tight">Marques</h1>
-            <div className="mt-8">
+            <h1 className="text-3xl font-semibold tracking-tight">Catalogue</h1>
+            <div className="mt-6">
+              <CatalogTabs current="marques" />
+            </div>
+            <div className="mt-6">
               <Suspense fallback={<div aria-hidden="true" className="h-96 animate-pulse rounded-md bg-muted" />}>
                 <BrandsView searchParams={searchParams} />
               </Suspense>

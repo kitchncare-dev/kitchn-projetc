@@ -5,7 +5,7 @@ import { CircleCheck, Plus } from "lucide-react";
 
 import { DismissibleConfirmation } from "@/components/site/dismissible-confirmation";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { FilterChips } from "@/components/ui/filter-chips";
+import { TabLinks } from "@/components/ui/tab-links";
 import { withoutParam } from "@/lib/url-params";
 import { REQUEST_VIEWS, parsePage, parseView, viewHref } from "@/lib/customer/requests";
 import { fetchRequestsPage } from "@/lib/customer/requests-server";
@@ -75,7 +75,7 @@ async function Requests({
           Nouvelle demande
         </Link>
       ) : null}
-      <FilterChips
+      <TabLinks
         label="Afficher les demandes"
         items={REQUEST_VIEWS.map((item) => ({
           key: item.value,

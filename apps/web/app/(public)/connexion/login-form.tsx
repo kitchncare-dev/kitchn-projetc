@@ -13,7 +13,7 @@ import { login, type LoginState } from "./actions";
 const initialState: LoginState = { error: "", email: "" };
 
 const fieldClass =
-  "block h-12 w-full rounded-full border border-input bg-background px-5 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
+  "block h-12 w-full rounded-xl border border-input bg-background px-5 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
 
 /** Adresse de retour (`?suite=`), lue dans l'URL côté navigateur. */
 function NextPathField() {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CloudUpload, FilePen, Star, Trash2 } from "lucide-react";
+import { CircleAlert, CloudUpload, Star, Trash2 } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { toast } from "@/components/ui/toaster";
 import { deleteRequest } from "@/lib/customer/request-actions";
 import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { DRAFT_KIND } from "@/lib/customer/draft-outbox";
 import {
@@ -241,7 +242,7 @@ function RequestRow({
     .join(" · ");
   return (
     <li>
-      <CardLink href={href}>
+      <CardLink href={href} lead={<EquipmentIcon name={request.equipment.display_name} />}>
         <div className="flex items-baseline justify-between gap-3">
           <CardTitle className="min-w-0 truncate">{request.equipment.display_name}</CardTitle>
           <time dateTime={sentAt.toISOString()} title={date} className="shrink-0 text-sm text-muted-foreground tabular-nums">
@@ -324,7 +325,7 @@ function DraftRow({
   return (
     <li className={cn(cardClass, "flex flex-col gap-2 py-3")}>
       <div className="flex items-center gap-3">
-        <FilePen aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+        <EquipmentIcon name={name} className="text-muted-foreground" />
         <Link
           href={`/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`}
           className="min-w-0 flex-1 rounded-md outline-offset-4"
@@ -338,7 +339,7 @@ function DraftRow({
           <Button
             variant="ghost"
             size="icon"
-            className="size-11 shrink-0 rounded-full"
+            className="size-11 shrink-0"
             aria-label={`Supprimer le brouillon ${name}`}
             isDisabled={offline}
             onPress={() => setConfirming(true)}
@@ -348,7 +349,7 @@ function DraftRow({
         )}
       </div>
       {confirming ? (
-        <div className="flex flex-col gap-2 pl-8 sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex flex-col gap-2 pl-15 sm:flex-row sm:items-center sm:gap-3">
           <p className="text-sm font-medium">Supprimer ce brouillon ?</p>
           <div className="flex gap-3">
             <Button

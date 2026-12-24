@@ -23,6 +23,8 @@ export type Me = {
   pending_legal_document_ids: string[];
   /** Compte créé par une équipe technicienne avec un mot de passe provisoire, pas encore changé (R14). */
   provisional_account?: boolean;
+  /** Photo de profil déposée (dossier technicien ou compte), lue par /bff/compte/photo. */
+  has_photo?: boolean;
 };
 
 export type MyOrganization = {

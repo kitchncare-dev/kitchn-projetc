@@ -2,30 +2,29 @@ import Link from "next/link";
 
 import { ProfileMenu } from "@/components/space/profile-menu";
 
-/** En-tête de l'administration : profil (« Mon compte », thème, déconnexion) et retour à son espace. */
+/**
+ * En-tête de l'administration : profil (« Mon compte », thème, déconnexion) et retour à son espace. Sur ordinateur, le
+ * panneau latéral le remplace, sauf avant la validation du second facteur.
+ */
 export function AdminBar({
   firstName,
   lastName,
   email,
+  hasPhoto,
   hasSpace,
 }: {
   firstName: string;
   lastName: string;
   email: string;
+  hasPhoto: boolean;
   /** La personne appartient aussi à une organisation : lien vers son espace. */
   hasSpace: boolean;
 }) {
   return (
-    <header className="border-b border-border">
-      <a
-        href="#contenu"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:bg-background focus:px-3 focus:py-2"
-      >
-        Aller au contenu
-      </a>
+    <header className="border-b border-border lg:group-has-[[data-admin-rail]]/admin:hidden print:hidden">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <div className="min-w-0">
-          <ProfileMenu firstName={firstName} lastName={lastName} email={email} organization="Administration" accountHref="/admin/compte" />
+          <ProfileMenu firstName={firstName} lastName={lastName} email={email} hasPhoto={hasPhoto} organization="Administration" accountHref="/admin/compte" />
         </div>
         {hasSpace ? (
           <Link

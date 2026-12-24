@@ -119,7 +119,7 @@ export function MemberRow({
               </div>
             </div>
           ) : (
-            <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirmRevoke(true)}>
+            <Button variant="ghost" size="touch" className="-ml-4 self-start px-4 text-destructive" onPress={() => setConfirmRevoke(true)}>
               Retirer de l&apos;organisation
             </Button>
           )}

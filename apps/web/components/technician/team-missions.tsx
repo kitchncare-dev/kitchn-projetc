@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { Panel } from "@/components/ui/panel";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/toaster";
@@ -40,14 +41,17 @@ function TeamMissionRow({ assignment }: { assignment: TeamAssignment }) {
   return (
     <li className="flex flex-col gap-3 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-medium">{equipmentName(request.equipment as EquipmentSnapshot)}</p>
-          <p className="text-sm text-muted-foreground">
-            {[urgencyText(request.urgency, request.scheduled_for), request.place.city].filter(Boolean).join(" · ")}
-          </p>
-          <p className="text-sm">
-            {name(assignment.technician)} · {stage(assignment)}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          <EquipmentIcon name={equipmentName(request.equipment as EquipmentSnapshot)} />
+          <div className="min-w-0">
+            <p className="font-medium">{equipmentName(request.equipment as EquipmentSnapshot)}</p>
+            <p className="text-sm text-muted-foreground">
+              {[urgencyText(request.urgency, request.scheduled_for), request.place.city].filter(Boolean).join(" · ")}
+            </p>
+            <p className="text-sm">
+              {name(assignment.technician)} · {stage(assignment)}
+            </p>
+          </div>
         </div>
         <StatusPill tone={assignment.travel_started_at ? "ink" : "neutral"}>{stage(assignment)}</StatusPill>
       </div>

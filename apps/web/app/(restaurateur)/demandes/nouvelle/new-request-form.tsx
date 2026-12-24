@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { Camera, CloudUpload, ImageIcon, LoaderCircle, Send, Undo2, Video, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { EquipmentDrawing } from "@/components/ui/equipment-icon";
 import { TextField } from "@/components/ui/field";
 import { SearchField } from "@/components/ui/search-field";
 import { toast } from "@/components/ui/toaster";
@@ -729,7 +730,8 @@ function RequestForm({
                 onChange={(value) => { clear("equipment"); setChoice(value); }}
                 className="min-h-12 py-2"
               >
-                <span className="flex min-w-0 items-baseline gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <EquipmentDrawing name={item.name} className="size-7 text-muted-foreground" />
                   <span className="shrink-0">{item.name}</span>
                   {item.detail ? (
                     <span className="truncate text-sm font-normal text-muted-foreground">{item.detail}</span>
@@ -896,7 +898,7 @@ function RequestForm({
               }}
               aria-invalid={Boolean(errors.scheduled_for) || undefined}
               aria-describedby={errors.scheduled_for ? `${ids}-date-aide ${ids}-date-erreur` : `${ids}-date-aide`}
-              className="block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
+              className="block h-12 w-full min-w-0 rounded-xl border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
             />
             <p id={`${ids}-date-aide`} className="text-sm text-muted-foreground">
               Au moins 24 h à l&apos;avance, au plus 30 jours.

@@ -5,13 +5,12 @@ import { Suspense } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { can, type PlatformAccess } from "@/lib/admin/platform";
-import { ADMIN_SECTIONS } from "@/lib/admin/sections";
+import { ADMIN_SECTIONS, groupSections } from "@/lib/admin/sections";
 import { apiFetch } from "@/lib/api/server";
 import { getSessionContext } from "@/lib/session/context";
-import { Panel } from "@/components/ui/panel";
 
-// A03 : accueil de l'administration (docs/web/pages-admin.md) : rubriques permises et dossiers techniciens à
-// instruire. Les rubriques arrivent page par page ; tant qu'elles ne sont pas faites, elles sont listées sans lien.
+// A03 : accueil de l'administration (docs/web/pages-admin.md) : dossiers techniciens à instruire et rubriques
+// permises, par groupe ; c'est le menu sur téléphone, où le panneau latéral n'est pas affiché.
 
 export const metadata: Metadata = { title: "Administration" };
 
@@ -44,14 +43,17 @@ async function HomeView() {
           </Link>
         )
       ) : null}
-      <Panel id="sections-title" title="Rubriques">
-        {sections.length === 0 ? (
-          <p className="text-muted-foreground">Votre rôle ne donne accès à aucune rubrique.</p>
-        ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {sections.map((section) => (
-              <li key={section.label}>
-                {section.href ? (
+      {sections.length === 0 ? (
+        <p className="text-muted-foreground">Votre rôle ne donne accès à aucune rubrique.</p>
+      ) : (
+        groupSections(sections).map(({ group, items }) => (
+          <section key={group} aria-labelledby={`accueil-${group}`} className="flex flex-col gap-2">
+            <h2 id={`accueil-${group}`} className="text-xl font-semibold">
+              {group}
+            </h2>
+            <ul className="divide-y divide-border border-y border-border">
+              {items.map((section) => (
+                <li key={section.href}>
                   <Link
                     href={section.href}
                     className="flex min-h-12 items-center justify-between gap-3 py-3 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2"
@@ -59,17 +61,12 @@ async function HomeView() {
                     {section.label}
                     <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
                   </Link>
-                ) : (
-                  <span className="flex min-h-12 items-center justify-between gap-3 py-3 sm:px-2">
-                    <span className="font-medium">{section.label}</span>
-                    <span className="text-sm text-muted-foreground">Bientôt</span>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
     </div>
   );
 }

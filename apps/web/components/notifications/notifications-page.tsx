@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { chipClass } from "@/components/ui/filter-chips";
+import { TabLinks } from "@/components/ui/tab-links";
 import { parsePage } from "@/lib/customer/notifications";
 import { fetchNotificationsPage } from "@/lib/customer/notifications-server";
 import { getSessionContext } from "@/lib/session/context";
@@ -38,24 +37,10 @@ async function Notifications({
 
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Filtrer les notifications">
-        <ul className="flex flex-wrap gap-2">
-          {filters.map((filter) => {
-            const current = filter.unreadOnly === unreadOnly;
-            return (
-              <li key={filter.label}>
-                <Link
-                  href={filter.href}
-                  aria-current={current ? "page" : undefined}
-                  className={chipClass(current)}
-                >
-                  {filter.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <TabLinks
+        label="Notifications"
+        items={filters.map((filter) => ({ key: filter.label, label: filter.label, href: filter.href, current: filter.unreadOnly === unreadOnly }))}
+      />
       <NotificationsList
         key={`${unreadOnly}:${page}`}
         ownerId={session.me.id}

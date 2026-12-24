@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { FilterLinks, Pager } from "@/components/admin/list-controls";
+import { Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
+import { TabLinks } from "@/components/ui/tab-links";
 import { ACCOUNT_STATUSES, ACCOUNT_STATUS_LABEL, STATUS_FILTER_LABEL, lastActivityLabel } from "@/lib/admin/accounts";
 import { PAGE_SIZE, fetchUsers } from "@/lib/admin/accounts-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
@@ -39,9 +40,10 @@ async function UsersView({ searchParams }: { searchParams: PageProps<"/admin/uti
 
   return (
     <div className="flex flex-col gap-6">
-      <FilterLinks
+      <TabLinks
         label="Filtrer par statut"
-        options={[null, ...ACCOUNT_STATUSES].map((value) => ({
+        items={[null, ...ACCOUNT_STATUSES].map((value) => ({
+          key: value ?? "all",
           label: value ? STATUS_FILTER_LABEL[value] : "Tous",
           href: href(value, q),
           current: value === statut,

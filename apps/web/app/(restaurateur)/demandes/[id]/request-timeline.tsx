@@ -97,7 +97,7 @@ export function RequestTimeline({ steps }: { steps: TimelineStep[] }) {
     <div className="flex flex-col">
       {earlier.length > 0 ? (
         <details className="group/earlier">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
             <ChevronDown aria-hidden="true" className="size-4 transition-transform duration-200 group-open/earlier:rotate-180" />
             <span className="group-open/earlier:hidden">
               Voir tout ({earlier.length} étape{earlier.length > 1 ? "s" : ""} précédente{earlier.length > 1 ? "s" : ""})

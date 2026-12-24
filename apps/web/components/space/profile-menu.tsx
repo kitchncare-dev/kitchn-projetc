@@ -5,15 +5,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftRight, Building2, LogOut, ShieldCheck, Store, UserRound } from "lucide-react";
 
 import { EstablishmentSwitch, type EstablishmentOption } from "@/components/space/establishment-switch";
+import { MyAvatar } from "@/components/space/my-avatar";
 import { LogoutForm } from "@/components/site/logout-form";
-import { Avatar } from "@/components/ui/avatar";
 import { ColorSchemeSwitch } from "@/components/ui/color-scheme-switch";
+import { cn } from "@/lib/utils";
 
 /** Bouton du profil (initiales) et son menu : identité, thème (clair, sombre, automatique), « Mon compte », « Changer d'espace », « Se déconnecter ». */
 export function ProfileMenu({
   firstName,
   lastName,
   email,
+  hasPhoto = false,
   organization,
   accountHref = "/compte",
   canSwitchSpace = false,
@@ -21,10 +23,13 @@ export function ProfileMenu({
   adminLink = false,
   establishments = [],
   currentEstablishmentId = null,
+  placement = "below",
 }: {
   firstName: string;
   lastName: string;
   email: string;
+  /** Photo de profil déposée (technicien) ; sinon, les initiales. */
+  hasPhoto?: boolean;
   organization: string;
   /** Page « Mon compte » de l'espace. */
   accountHref?: string;
@@ -37,6 +42,8 @@ export function ProfileMenu({
   /** Restaurateur : ses établissements ; à partir de deux, le menu permet d'en changer. */
   establishments?: EstablishmentOption[];
   currentEstablishmentId?: string | null;
+  /** Le menu s'ouvre sous le bouton, ou au-dessus quand il est en bas d'une colonne. */
+  placement?: "below" | "above";
 }) {
   const [open, setOpen] = useState(false);
   const several = establishments.length > 1;
@@ -76,7 +83,7 @@ export function ProfileMenu({
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 items-center gap-3 rounded-md pr-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <Avatar firstName={firstName} lastName={lastName} />
+        <MyAvatar firstName={firstName} lastName={lastName} hasPhoto={hasPhoto} />
         <span aria-hidden="true" className="min-w-0">
           <span className="block truncate font-medium">{establishment?.name ?? organization}</span>
           <span className="block truncate text-sm text-muted-foreground">
@@ -87,7 +94,10 @@ export function ProfileMenu({
       {open ? (
         <div
           id={panelId}
-          className="absolute top-full left-0 z-20 mt-2 w-80 max-h-[calc(100dvh-10rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md"
+          className={cn(
+            placement === "above" ? "bottom-full mb-2" : "top-full mt-2",
+            "absolute left-0 z-20 w-80 max-h-[calc(100dvh-10rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md",
+          )}
         >
           <div className="px-3 py-2">
             <p className="font-medium">

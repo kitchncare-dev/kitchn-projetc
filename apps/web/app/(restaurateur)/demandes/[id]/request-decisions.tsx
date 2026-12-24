@@ -148,7 +148,7 @@ export function CancelRequest({ requestId, free = false }: { requestId: string; 
 
   if (!confirming)
     return (
-      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
+      <Button variant="ghost" size="touch" className="-ml-4 self-start px-4 text-destructive" onPress={() => setConfirming(true)}>
         Annuler la demande
       </Button>
     );
@@ -251,7 +251,7 @@ export function DeleteRequest({ requestId, draft }: { requestId: string; draft: 
 
   if (!confirming)
     return (
-      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
+      <Button variant="ghost" size="touch" className="-ml-4 self-start px-4 text-destructive" onPress={() => setConfirming(true)}>
         Supprimer {what}
       </Button>
     );

@@ -72,7 +72,7 @@ export function HistorySection({
               type="date"
               value={occurredOn}
               onChange={(event) => { key.current = null; setOccurredOn(event.target.value); }}
-              className="block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
+              className="block h-12 w-full min-w-0 rounded-xl border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
             />
           </div>
           <TextField
@@ -117,7 +117,7 @@ export function HistorySection({
                   <p className="text-sm text-muted-foreground">Retiré : {entry.withdrawal_reason}</p>
                 ) : null}
                 {entry.allowed_actions.includes("withdraw") && withdrawing !== entry.id ? (
-                  <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => { setReason(""); setWithdrawing(entry.id); }}>
+                  <Button variant="ghost" size="touch" className="-ml-4 self-start px-4 text-destructive" onPress={() => { setReason(""); setWithdrawing(entry.id); }}>
                     Retirer
                   </Button>
                 ) : null}

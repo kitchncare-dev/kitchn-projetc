@@ -150,7 +150,7 @@ export function AvailabilityForm({
                             step={900}
                             value={slot.start}
                             onChange={(event) => update(slot.key, { start: event.target.value })}
-                            className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
+                            className="min-h-11 rounded-xl border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                           />
                           <span aria-hidden="true">à</span>
                           <label className="sr-only" htmlFor={`${slot.key}-end`}>
@@ -164,7 +164,7 @@ export function AvailabilityForm({
                             onChange={(event) =>
                               update(slot.key, { end: event.target.value === "23:59" ? "24:00" : event.target.value })
                             }
-                            className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
+                            className="min-h-11 rounded-xl border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                           />
                           {own.length > 1 ? (
                             <button

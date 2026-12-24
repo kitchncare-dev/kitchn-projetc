@@ -20,7 +20,7 @@ import {
 // libellé associé, aide, message d'erreur relié au champ (aria-describedby, aria-invalid).
 // L'erreur est fournie par le formulaire (`errorMessage`) : il décide quand l'afficher et l'efface
 // dès que la saisie redevient correcte. Couleurs et rayons : uniquement les variables du thème.
-// Forme (choix du propriétaire, 2026-12-08) : champs d'une ligne en pilule, zones de texte en rayon net (rounded-xl).
+// Forme (choix du propriétaire, 2026-12-24) : mêmes angles que les boutons (rounded-xl), zones de texte comprises.
 
 function Label({ className, ...props }: LabelProps) {
   return (
@@ -37,7 +37,7 @@ function Input({ className, ...props }: InputProps) {
     <InputPrimitive
       data-slot="input"
       className={cn(
-        "block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-200",
+        "block h-12 w-full min-w-0 rounded-xl border border-input bg-card px-5 text-base text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-200",
         "placeholder:text-muted-foreground data-hovered:border-foreground/60",
         "data-focused:border-ring data-focused:ring-4 data-focused:ring-ring/20",
         "data-invalid:border-destructive data-invalid:data-focused:ring-destructive/20",

@@ -14,6 +14,7 @@ export function TopBar({
   firstName,
   lastName,
   email,
+  hasPhoto,
   organization,
   ownerId,
   unreadCount,
@@ -30,6 +31,7 @@ export function TopBar({
   firstName: string;
   lastName: string;
   email: string;
+  hasPhoto?: boolean;
   organization: string;
   ownerId: string;
   unreadCount: UnreadCount | null;
@@ -62,6 +64,7 @@ export function TopBar({
             firstName={firstName}
             lastName={lastName}
             email={email}
+            hasPhoto={hasPhoto}
             organization={organization}
             accountHref={accountHref}
             canSwitchSpace={canSwitchSpace}

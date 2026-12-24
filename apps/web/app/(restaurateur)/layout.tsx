@@ -62,6 +62,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         firstName={session.me.first_name}
         lastName={session.me.last_name}
         email={session.me.email}
+        hasPhoto={session.me.has_photo === true}
         organization={organization.trade_name ?? organization.legal_name}
         ownerId={session.me.id}
         unreadCount={unread}

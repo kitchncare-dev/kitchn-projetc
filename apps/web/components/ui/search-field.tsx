@@ -77,7 +77,7 @@ export function SearchField({
             setUnfolded(true);
             requestAnimationFrame(() => inputRef.current?.focus());
           }}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30"
+          className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30"
         >
           <Search aria-hidden="true" className="size-5" />
         </button>
@@ -100,7 +100,7 @@ export function SearchField({
               if (current === "") collapse(false);
             }}
             className={cn(
-              "block h-12 w-full min-w-0 rounded-full border border-transparent bg-muted pr-12 pl-12 text-base text-foreground outline-none transition-[background-color,box-shadow] duration-200",
+              "block h-12 w-full min-w-0 rounded-xl border border-transparent bg-muted pr-12 pl-12 text-base text-foreground outline-none transition-[background-color,box-shadow] duration-200",
               "placeholder:text-muted-foreground data-hovered:bg-accent",
               "data-focused:bg-muted data-focused:ring-3 data-focused:ring-foreground/15",
               "[&::-webkit-search-cancel-button]:hidden",
@@ -108,7 +108,7 @@ export function SearchField({
           />
           <ButtonPrimitive
             aria-label="Effacer la recherche"
-            className="absolute top-1/2 right-0.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-none transition-[background-color,color,opacity] hover:bg-background/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30 group-data-empty/search:pointer-events-none group-data-empty/search:opacity-0"
+            className="absolute top-1/2 right-0.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground outline-none transition-[background-color,color,opacity] hover:bg-background/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30 group-data-empty/search:pointer-events-none group-data-empty/search:opacity-0"
           >
             <X aria-hidden="true" className="size-4" />
           </ButtonPrimitive>

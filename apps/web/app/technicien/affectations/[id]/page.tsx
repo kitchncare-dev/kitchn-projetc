@@ -16,6 +16,7 @@ import { EquipmentFacts } from "@/components/technician/equipment-facts";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
 import { Sheet } from "@/components/ui/sheet";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { Intervention } from "@/lib/intervention";
 import { storedMediaItem } from "@/lib/media";
@@ -271,7 +272,10 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <h1 className="text-3xl font-bold tracking-tight text-balance">{equipmentName(request.equipment)}</h1>
+        <div className="flex items-center gap-3">
+          <EquipmentIcon name={equipmentName(request.equipment)} />
+          <h1 className="text-3xl font-bold tracking-tight text-balance">{equipmentName(request.equipment)}</h1>
+        </div>
         <p className="text-muted-foreground">
           {urgencyText(request.urgency, request.scheduled_for)} · vous percevez{" "}
           <span className="font-medium text-foreground tabular-nums">{fee}</span> pour le déplacement
@@ -547,7 +551,10 @@ function CompletedMission({
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-2 pb-2">
-        <h1 className="text-3xl font-bold tracking-tight text-balance">{summary.equipment_name}</h1>
+        <div className="flex items-center gap-3">
+          <EquipmentIcon name={summary.equipment_name} />
+          <h1 className="text-3xl font-bold tracking-tight text-balance">{summary.equipment_name}</h1>
+        </div>
         <p className="text-sm text-muted-foreground">
           Terminée le {dayFormat.format(new Date(summary.completed_at))}
         </p>

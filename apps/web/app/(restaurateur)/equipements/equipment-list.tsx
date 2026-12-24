@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, CloudUpload, Flame, Snowflake } from "lucide-react";
+import { Archive, ArchiveRestore, CloudUpload } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { CardList, CardMeta, CardTitle, cardClass, cardLinkClass } from "@/components/ui/card-list";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { SearchField } from "@/components/ui/search-field";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/toaster";
@@ -183,7 +184,7 @@ export function EquipmentList({
           {/* Lien discret plutôt qu'un bouton pleine largeur : voir les archivés est rare. */}
           <Link
             href={equipmentHref(libraryId, !archived)}
-            className="inline-flex min-h-11 items-center gap-2 self-start rounded-full px-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:self-center"
+            className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl px-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:self-center"
           >
             <Archive aria-hidden="true" className="size-4" />
             {archived ? "Masquer les archivés" : "Afficher les archivés"}
@@ -308,22 +309,13 @@ function EquipmentRow({
   const meta = [THERMAL_LABEL[item.thermal_class], detail, item.library.name]
     .filter(Boolean)
     .join(" · ");
-  const Icon = item.thermal_class === "COLD" ? Snowflake : Flame;
   return (
     <li className={cn(cardLinkClass, "items-start gap-3 p-0 sm:p-0", archived && "border-dashed bg-transparent")}>
       <Link
         href={`/equipements/${encodeURIComponent(item.id)}`}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-4"
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted",
-            archived ? "text-muted-foreground" : "text-foreground",
-          )}
-        >
-          <Icon className="size-5" />
-        </span>
+        <EquipmentIcon name={item.equipment_type?.name ?? item.custom_type_name ?? item.display_name} className={archived ? "text-muted-foreground" : undefined} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <CardTitle className={cn("truncate", archived && "text-muted-foreground")}>{item.display_name}</CardTitle>
           <CardMeta className="truncate">{meta}</CardMeta>

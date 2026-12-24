@@ -444,7 +444,7 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
                         aria-label={`Retirer ${photo.original_name}`}
                         disabled={busy}
                         onClick={() => run(() => removeInterventionPhoto(assignmentId, photo.id), "Photo retirée")}
-                        className="absolute top-1 right-1 flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
+                        className="absolute top-1 right-1 flex size-11 cursor-pointer items-center justify-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
                       >
                         <span className="flex size-8 items-center justify-center rounded-full bg-background/90 text-destructive shadow-md">
                           <X aria-hidden="true" className="size-4" />

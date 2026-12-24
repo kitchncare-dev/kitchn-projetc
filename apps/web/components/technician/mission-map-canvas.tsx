@@ -253,7 +253,7 @@ export function MissionMapCanvas({
       const button = document.createElement("button");
       button.type = "button";
       button.className =
-        "flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring";
+        "flex size-11 cursor-pointer items-center justify-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring";
       button.setAttribute("aria-label", label(point));
       button.setAttribute("aria-pressed", "false");
       const dot = document.createElement("span");

@@ -7,6 +7,7 @@ import { TrendingUp } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -139,6 +140,7 @@ function OfferRow({ offer }: { offer: Offer }) {
             ? `/technicien/affectations/${encodeURIComponent(offer.assignment_id)}`
             : `/technicien/propositions/${encodeURIComponent(offer.id)}`
         }
+        lead={<EquipmentIcon name={equipmentName(offer.equipment)} />}
       >
         <StatusPill tone={URGENCY_TONE[offer.urgency]}>{urgencyText(offer.urgency, offer.scheduled_for)}</StatusPill>
         <div className="flex flex-col gap-1">

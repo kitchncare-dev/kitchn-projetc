@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { ReviewRatings } from "@/components/reviews/stars";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { chipClass } from "@/components/ui/filter-chips";
+import { TabLinks } from "@/components/ui/tab-links";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { REVIEW_REPORTS_PAGE_SIZE } from "@/lib/admin/review-reports";
 import { fetchReviewReports } from "@/lib/admin/review-reports-server";
@@ -39,23 +39,13 @@ async function Reports({ searchParams }: { searchParams: SearchParams }) {
   const pages = Math.max(1, Math.ceil(data.total / REVIEW_REPORTS_PAGE_SIZE));
   const base = status === "RESOLVED" ? "/admin/avis?statut=traites" : "/admin/avis?";
   const filters = [
-    { label: "À traiter", href: "/admin/avis", current: status === "OPEN" },
-    { label: "Traités", href: "/admin/avis?statut=traites", current: status === "RESOLVED" },
+    { key: "open", label: "À traiter", href: "/admin/avis", current: status === "OPEN" },
+    { key: "handled", label: "Traités", href: "/admin/avis?statut=traites", current: status === "RESOLVED" },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Filtrer les signalements">
-        <ul className="flex flex-wrap gap-2">
-          {filters.map((filter) => (
-            <li key={filter.label}>
-              <Link href={filter.href} aria-current={filter.current ? "page" : undefined} className={chipClass(filter.current)}>
-                {filter.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <TabLinks label="Signalements" items={filters} />
       {data.items.length === 0 ? (
         <div className="border-y border-border py-8">
           <h2 className="text-xl font-semibold">{status === "OPEN" ? "Aucun signalement à traiter" : "Aucun signalement traité"}</h2>

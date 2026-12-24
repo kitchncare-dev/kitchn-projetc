@@ -196,7 +196,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                   id={`${line.key}-kind`}
                   value={line.kind}
                   onChange={(event) => updateLine(line.key, { kind: event.target.value as QuoteLineKind })}
-                  className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
+                  className="min-h-11 rounded-xl border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                 >
                   {(Object.keys(LINE_KIND_LABEL) as QuoteLineKind[]).map((kind) => (
                     <option key={kind} value={kind}>
@@ -245,7 +245,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                     id={`${line.key}-vat`}
                     value={line.vat}
                     onChange={(event) => updateLine(line.key, { vat: Number(event.target.value) })}
-                    className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
+                    className="min-h-11 rounded-xl border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
                   >
                     {VAT_RATES.map((rate) => (
                       <option key={rate.bp} value={rate.bp}>
@@ -319,7 +319,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
 }
 
 const fieldClass =
-  "min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20";
+  "min-h-11 rounded-xl border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20";
 
 /** Créneaux proposés au client (heure de Paris), communs au devis et aux créneaux proposés après coup. */
 function SlotsEditor({

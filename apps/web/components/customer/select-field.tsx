@@ -7,9 +7,9 @@ import { ChevronDown } from "lucide-react";
 
 // Pilule comme les champs d'une ligne ; flèche dessinée par-dessus (`SelectChevron`), la native est masquée.
 export const selectClass =
-  "block h-12 w-full min-w-0 cursor-pointer appearance-none rounded-full border border-input bg-card pr-12 pl-5 text-base text-foreground outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive";
+  "block h-12 w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-input bg-card pr-12 pl-5 text-base text-foreground outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive";
 
-/** Flèche d'une liste déroulante en pilule : à placer dans un parent `relative` avec le `select`. */
+/** Flèche d'une liste déroulante : à placer dans un parent `relative` avec le `select`. */
 export function SelectChevron() {
   return (
     <ChevronDown

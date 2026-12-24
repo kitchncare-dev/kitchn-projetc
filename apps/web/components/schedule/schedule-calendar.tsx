@@ -146,7 +146,7 @@ export function ScheduleCalendar({
   }
 
   const navButton =
-    "inline-flex size-11 items-center justify-center rounded-full bg-muted text-foreground transition-[background-color,scale] duration-150 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
+    "inline-flex size-11 items-center justify-center rounded-xl bg-muted text-foreground transition-[background-color,scale] duration-150 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
 
   return (
     <div className="flex flex-col gap-8">
@@ -307,7 +307,7 @@ export function ScheduleCalendar({
                   type="button"
                   aria-label="Fermer"
                   onClick={close}
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
                 >
                   <X aria-hidden="true" className="size-5" />
                 </button>
