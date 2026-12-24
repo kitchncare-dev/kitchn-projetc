@@ -21,7 +21,7 @@ const LABELS: Record<EstablishmentKind, string> = {
   BAR_CAFE: "Bar ou café",
   HOTEL: "Hôtel",
   SCHOOL_CANTEEN: "Cantine scolaire",
-  COMPANY_CANTEEN: "Cantine d'entreprise",
+  COMPANY_CANTEEN: "Cantine d’entreprise",
   HEALTHCARE_CANTEEN: "Restauration en établissement de santé",
   DARK_KITCHEN: "Dark kitchen",
   CATERER: "Traiteur",
@@ -40,4 +40,4 @@ export const isEstablishmentKind = (value: string): value is EstablishmentKind =
 
 /** Aide sous le champ « Consignes d'accès » : exemples concrets selon les lieux. */
 export const ACCESS_INSTRUCTIONS_HELP =
-  "Par exemple : « Se présenter à l'accueil et demander le chef », « Monter directement au 3e étage, cuisine au fond », « Dark kitchen : entrée par la porte de service, pas de salle ». Visibles par le technicien une fois la demande acceptée. Une photo de l'entrée peut aussi être ajoutée sur la fiche de l'établissement.";
+  "Par exemple : « Se présenter à l’accueil et demander le chef », « Monter directement au 3e étage, cuisine au fond », « Dark kitchen : entrée par la porte de service, pas de salle ». Visibles par le technicien une fois la demande acceptée. Une photo de l’entrée peut aussi être ajoutée sur la fiche de l’établissement.";

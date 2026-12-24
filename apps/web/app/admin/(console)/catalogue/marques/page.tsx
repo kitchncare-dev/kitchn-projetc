@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
-import { FilterLinks, Pager } from "@/components/admin/list-controls";
-import { Button } from "@/components/ui/button";
-import { SearchField } from "@/components/ui/search-field";
+import { AdminBack } from "@/components/admin/admin-nav";
+import { AdminPage } from "@/components/admin/admin-page";
+import { CatalogTabs } from "@/components/admin/catalog-tabs";
+import { ListSearch, Pager } from "@/components/admin/list-controls";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterChips } from "@/components/ui/filter-chips";
+import { Fronton, PageBody } from "@/components/ui/fronton";
+import { ListTools } from "@/components/ui/list-tools";
+import { Notice } from "@/components/ui/notice";
 import { CATALOG_PAGE_SIZE, fetchAllTypes, fetchBrands } from "@/lib/admin/catalog-server";
-import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
+import { requirePlatform } from "@/lib/admin/guard";
 import { THERMAL_LABEL } from "@/lib/customer/equipment";
 
 import { BrandList, NewBrand } from "./brand-forms";
@@ -36,56 +41,59 @@ async function BrandsView({ searchParams }: { searchParams: PageProps<"/admin/ca
     fetchBrands(session.accessToken, { q: filter.q || null, is_active: filter.etat ? STATES[filter.etat as keyof typeof STATES] : null, page }),
     fetchAllTypes(session.accessToken),
   ]);
-  if (!brands || !types) return <p className="text-muted-foreground">Marques indisponibles. Rechargez la page dans un instant.</p>;
+  if (!brands || !types)
+    return (
+      <>
+        <Fronton back={<AdminBack top />} title="Catalogue" tabs={<CatalogTabs current="marques" />} />
+        <PageBody>
+          <Notice tone="warning">Catalogue indisponible. Rechargez la page dans un instant.</Notice>
+        </PageBody>
+      </>
+    );
   const options = types
     .map((type) => ({ id: type.id, name: type.is_active ? type.name : `${type.name} (désactivé)`, group: `${THERMAL_LABEL[type.thermal_class]} · ${type.category_name}` }))
     .sort((a, b) => a.group.localeCompare(b.group, "fr") || a.name.localeCompare(b.name, "fr"));
 
   return (
-    <div className="flex flex-col gap-6">
-      <NewBrand />
-      <FilterLinks
-        label="Filtrer par état"
-        options={[
-          { label: "Toutes", value: "" },
-          { label: "Actives", value: "actives" },
-          { label: "Désactivées", value: "inactives" },
-        ].map((option) => ({ label: option.label, href: href({ ...filter, etat: option.value }), current: option.value === filter.etat }))}
-      />
-      <form action="/admin/catalogue/marques" className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        {filter.etat ? <input type="hidden" name="etat" value={filter.etat} /> : null}
-        <div className="flex-1">
-          <SearchField label="Rechercher une marque" name="q" defaultValue={filter.q} maxLength={100} placeholder="Rechercher une marque" />
-        </div>
-        <Button type="submit" variant="outline" size="touch">
-          Rechercher
-        </Button>
-      </form>
-      {brands.items.length === 0 ? (
-        <p className="text-muted-foreground">{filter.q || filter.etat ? "Aucune marque ne correspond." : "Aucune marque."}</p>
-      ) : (
-        <BrandList brands={brands.items} types={options} />
-      )}
-      <Pager page={page} pages={Math.max(1, Math.ceil(brands.total / CATALOG_PAGE_SIZE))} href={(target) => href(filter, target)} />
-    </div>
+    <>
+      <Fronton back={<AdminBack top />} title="Catalogue" tabs={<CatalogTabs current="marques" />} />
+      <PageBody className="gap-6">
+        <ListTools
+          search={
+            <ListSearch
+              action="/admin/catalogue/marques"
+              label="Rechercher une marque"
+              placeholder="Rechercher une marque"
+              value={filter.q}
+              hidden={{ etat: filter.etat }}
+            />
+          }
+        >
+          <FilterChips
+            label="Filtrer par état"
+            items={[
+              { label: "Toutes", value: "" },
+              { label: "Actives", value: "actives" },
+              { label: "Désactivées", value: "inactives" },
+            ].map(({ label, value }) => ({ key: value || "toutes", label, href: href({ ...filter, etat: value }), current: value === filter.etat }))}
+          />
+        </ListTools>
+        <NewBrand />
+        {brands.items.length === 0 ? (
+          <EmptyState title={filter.q || filter.etat ? "Aucune marque ne correspond" : "Aucune marque"} />
+        ) : (
+          <BrandList brands={brands.items} types={options} />
+        )}
+        <Pager page={page} pages={Math.ceil(brands.total / CATALOG_PAGE_SIZE)} href={(target) => href(filter, target)} />
+      </PageBody>
+    </>
   );
 }
 
 export default function BrandsPage({ searchParams }: PageProps<"/admin/catalogue/marques">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-3xl">
-        <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
-          <PlatformGate permission="admin:catalog.manage">
-            <h1 className="text-3xl font-semibold tracking-tight">Marques</h1>
-            <div className="mt-8">
-              <Suspense fallback={<div aria-hidden="true" className="h-96 animate-pulse rounded-md bg-muted" />}>
-                <BrandsView searchParams={searchParams} />
-              </Suspense>
-            </div>
-          </PlatformGate>
-        </Suspense>
-      </div>
-    </main>
+    <AdminPage title="Catalogue" permission="admin:catalog.manage" tabs>
+      <BrandsView searchParams={searchParams} />
+    </AdminPage>
   );
 }

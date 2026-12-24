@@ -25,7 +25,7 @@ function useSwitch() {
     startTransition(async () => {
       const result = await switchEstablishment(item.id);
       if (!result.ok) return setMessage(result.message);
-      toast({ title: `Vous êtes sur « ${item.name} »` });
+      toast({ title: `Vous êtes sur « ${item.name} »` });
       then();
     });
   };
@@ -45,8 +45,8 @@ export function EstablishmentSwitch({
   const offline = useIsOffline();
   const { router, target, pending, message, change } = useSwitch();
   return (
-    <div role="group" aria-labelledby="establishment-switch" className="border-t border-border px-1 py-2">
-      <p id="establishment-switch" className="px-2 pb-1 text-sm text-muted-foreground">
+    <div role="group" aria-labelledby="establishment-switch" className="border-t border-border py-2">
+      <p id="establishment-switch" className="px-4 pb-1 text-sm text-muted-foreground">
         Établissement
       </p>
       <ul className="max-h-60 overflow-y-auto">
@@ -67,24 +67,24 @@ export function EstablishmentSwitch({
                     router.refresh();
                   });
                 }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+                className="flex min-h-11 w-full items-center cursor-pointer gap-3 px-4 text-left hover:bg-accent focus-visible:-outline-offset-3 disabled:opacity-60"
               >
                 {pending && target === item.id ? (
                   <LoaderCircle aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
                 ) : current ? (
-                  <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                  <Check aria-hidden="true" className="size-5 shrink-0" />
                 ) : (
-                  <Store aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <Store aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
                 )}
-                <span className={current ? "min-w-0 truncate font-medium" : "min-w-0 truncate"}>{item.name}</span>
+                <span className={current ? "min-w-0 truncate font-semibold" : "min-w-0 truncate"}>{item.name}</span>
               </button>
             </li>
           );
         })}
       </ul>
       {message || offline ? (
-        <p role="alert" className="px-2 pt-1 text-sm text-destructive">
-          {message ?? "Hors ligne : reconnectez-vous pour changer d'établissement."}
+        <p role="alert" className="px-4 pt-1 text-sm text-destructive">
+          {message ?? "Hors ligne : reconnectez-vous pour changer d’établissement."}
         </p>
       ) : null}
     </div>
@@ -96,9 +96,9 @@ export function SwitchToEstablishment({ establishment, href }: { establishment: 
   const offline = useIsOffline();
   const { router, pending, message, change } = useSwitch();
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+    <div className="flex max-w-xl flex-col gap-4 rounded-xl bg-muted p-4 sm:p-5">
       <p>
-        Cette bibliothèque appartient à un autre établissement, « {establishment.name} ». Placez-vous dessus pour la voir.
+        Cette bibliothèque appartient à un autre établissement, « {establishment.name} ». Placez-vous dessus pour la voir.
       </p>
       <Button
         variant="outline"

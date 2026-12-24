@@ -1,19 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ClipboardList, FileText, ReceiptText, UserRound, Wrench } from "lucide-react";
+import { Suspense } from "react";
+import { ClipboardList, ReceiptText, Wrench } from "lucide-react";
 
+import { DocumentTile, documentTilesClass } from "@/components/intervention/document-tile";
 import { InterventionReport } from "@/components/intervention/intervention-report";
+import { QuoteBreakdown } from "@/components/intervention/quote-breakdown";
 import { MediaGallery } from "@/components/media/media-gallery";
 import { ConversationUnavailable } from "@/components/messages/conversation";
 import { ConversationSheet } from "@/components/messages/conversation-sheet";
 import { SearchProgress } from "@/components/customer/search-progress";
 import { SearchRadar } from "@/components/customer/search-radar";
 import { Avatar } from "@/components/ui/avatar";
+import { requestState } from "@/components/customer/request-row";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { EquipmentDrawing } from "@/components/ui/equipment-icon";
+import { BackLink, Fronton, FrontonSkeleton, PageBody, RowsSkeleton } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
 import { Panel } from "@/components/ui/panel";
+import { Plate } from "@/components/ui/plate";
+import { RowList, RowMeta, RowTitle, rowClass } from "@/components/ui/row-list";
 import { Sheet } from "@/components/ui/sheet";
+import { Status, Urgent, type StatusTone } from "@/components/ui/status";
 import {
   CUSTOMER_QUOTE_STATUS,
   technicianName,
@@ -34,9 +43,16 @@ import { sendRequestMessage } from "@/lib/customer/message-actions";
 import { requestTimeline } from "@/lib/customer/request-timeline";
 import { URGENCY_LABEL } from "@/lib/customer/requests";
 import { storedMediaItem } from "@/lib/media";
-import { cn } from "@/lib/utils";
 import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
-import { LINE_KIND_LABEL, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
+import {
+  QUOTE_CHOICE_LABEL,
+  dateTimeFormat,
+  formatCents,
+  quoteChoice,
+  slotText,
+  type Diagnosis,
+  type Quote,
+} from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
@@ -47,7 +63,6 @@ import { CancelRequest, DeleteRequest, DraftActions, PriceIncreaseDecision, Rela
 import { RequestReview } from "./request-review";
 import { RequestTimeline } from "./request-timeline";
 import { SearchWatch } from "./search-radar";
-import { slotText } from "./slot-text";
 import { StartCode } from "./start-code";
 import { TechnicianSheet } from "./technician-sheet";
 
@@ -60,91 +75,41 @@ export const metadata: Metadata = { title: "Demande" };
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 const at = (iso: string) => dateTimeFormat.format(new Date(iso));
 
-function Section({
-  id,
-  title,
-  children,
-  highlight,
-}: {
-  id: string;
-  title: string;
-  children: ReactNode;
-  highlight?: boolean;
-}) {
-  return (
-    <Panel id={id} title={title} tone={highlight ? "highlight" : "default"}>
-      {children}
-    </Panel>
-  );
-}
-
-/** Ligne d'avancement sous le titre : ce qui se passe maintenant. */
-function progress(request: ServiceRequestDetail): string | null {
-  // Recherche en cours : l'échéance de la vague est dans le bloc de recherche (SearchRadar)
-  if (request.status === "SUBMITTED" && request.dispatch && searchShown(request)) return null;
-  if (request.status === "CANCELLED" && request.cancelled_at) return `Le ${at(request.cancelled_at)}`;
-  return null;
-}
-
 /** Écran de recherche : demande diffusée, sans décision de hausse des frais en attente. */
 function searchShown(request: ServiceRequestDetail): boolean {
   return request.status === "SUBMITTED" && request.price_increase?.status !== "PROPOSED";
 }
 
 /**
- * Phase affichée sur le bouton de statut : recherche, technicien trouvé, en route, en intervention, clôturée.
- * Lue seulement dans les champs de l'API (statut, heures de départ et d'arrivée) ; rien n'est décidé ici.
+ * Phase affichée dans le fronton : recherche, technicien trouvé, en route, sur place, clôturée. Lue seulement dans les
+ * champs de l'API (statut, heures de départ et d'arrivée) ; rien n'est décidé ici.
  */
-type Phase = { label: string; tone: "search" | "active" | "done" | "danger" | "neutral" };
-
-function phaseOf(request: ServiceRequestDetail): Phase {
-  const assignment = request.assignment;
-  switch (request.status) {
-    case "DRAFT":
-      return { label: "Brouillon", tone: "neutral" };
-    case "SUBMITTED":
-      return { label: "En recherche", tone: "search" };
-    case "NO_TECHNICIAN":
-      return { label: "Aucun technicien", tone: "danger" };
-    case "CANCELLED":
-      return { label: "Annulée", tone: "danger" };
-    case "COMPLETED":
-      return { label: "Clôturée", tone: "done" };
-    case "IN_PROGRESS":
-      return { label: "En intervention", tone: "active" };
-    default:
-      if (assignment?.arrived_at) return { label: "En intervention", tone: "active" };
-      if (assignment?.travel_started_at) return { label: "En route", tone: "active" };
-      return { label: "Technicien trouvé", tone: "search" };
+function phaseOf(request: ServiceRequestDetail): { label: string; tone: StatusTone } {
+  if (request.status === "ASSIGNED") {
+    if (request.assignment?.arrived_at) return { label: "Technicien sur place", tone: "progress" };
+    if (request.assignment?.travel_started_at) return { label: "Technicien en route", tone: "progress" };
   }
+  return requestState(request);
 }
 
-const PHASE_CLASS: Record<Phase["tone"], string> = {
-  search: "bg-accent text-primary hover:bg-accent/70",
-  active: "bg-primary text-primary-foreground hover:bg-primary/85",
-  done: "bg-foreground text-background hover:bg-foreground/85",
-  danger: "bg-destructive/10 text-destructive hover:bg-destructive/15",
-  neutral: "bg-muted text-foreground hover:bg-muted/70",
+/** État court d'un document, sous son nom. */
+const QUOTE_SHORT: Record<Quote["status"], string> = {
+  SUBMITTED: "À décider",
+  ACCEPTED: "Accepté",
+  TO_SCHEDULE: "À planifier",
+  SCHEDULED: "Planifié",
+  REFUSED: "Refusé",
+  EXPIRED: "Expiré",
+  REOPENED: "Rouvert",
 };
-
-function StatusButton({ phase }: { phase: Phase }) {
-  return (
-    <a
-      href="#suivi"
-      aria-label={`Statut : ${phase.label}. Voir le suivi`}
-      className={cn(buttonVariants({ size: "touch" }), "gap-2", PHASE_CLASS[phase.tone])}
-    >
-      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
-      {phase.label}
-    </a>
-  );
-}
 
 function DiagnosisContent({ diagnosis }: { diagnosis: Diagnosis }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="font-medium">{diagnosis.cause_identified ? "Cause identifiée" : "Cause non identifiée"}</p>
-      <p className="whitespace-pre-line">{diagnosis.findings}</p>
+      <Status tone={diagnosis.cause_identified ? "done" : "wait"} className="text-base">
+        {diagnosis.cause_identified ? "Cause identifiée" : "Cause non identifiée"}
+      </Status>
+      <p className="mt-2 max-w-prose whitespace-pre-line">{diagnosis.findings}</p>
     </div>
   );
 }
@@ -159,78 +124,48 @@ function quoteDeadline(quote: Quote): string | null {
 
 function QuoteContent({ quote }: { quote: Quote }) {
   const { version } = quote;
-  const money = (cents: number) => formatCents(cents, version.currency);
   const deadline = quoteDeadline(quote);
+  const immediate = version.immediate_available && (quote.allowed_actions.includes("accept") || quote.status === "ACCEPTED");
   return (
-    <>
-      <div>
-        <p className="font-medium text-primary">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <Status tone={QUOTE_TONE[quote.status]} className="text-base">
           {CUSTOMER_QUOTE_STATUS[quote.status]}
           {version.number > 1 ? ` · version ${version.number}` : ""}
-        </p>
+        </Status>
         {deadline ? (
           <p className="text-sm text-muted-foreground">
             Avant {quote.status === "SUBMITTED" ? timeFormat.format(new Date(deadline)) : at(deadline)} · reste{" "}
-            <Countdown deadline={deadline} />
+            <span className="font-semibold text-foreground">
+              <Countdown deadline={deadline} />
+            </span>
           </p>
         ) : null}
-        {quote.chosen_slot ? <p className="mt-2 border-l-2 border-primary pl-3">{slotText(quote.chosen_slot)}</p> : null}
+        {quote.chosen_slot ? <p className="mt-1 font-semibold">{slotText(quote.chosen_slot)}</p> : null}
       </div>
-      <ul className="divide-y divide-border border-y border-border">
-        {version.lines.map((line) => (
-          <li key={line.position} className="flex items-start justify-between gap-4 py-3">
-            <span className="min-w-0">
-              <span className="block">{line.label}</span>
-              <span className="block text-sm text-muted-foreground">
-                {LINE_KIND_LABEL[line.kind]} · {String(line.quantity).replace(".", ",")} × {money(line.unit_price_cents)} HT
-              </span>
-            </span>
-            <span className="shrink-0 tabular-nums">{money(line.total_cents)}</span>
-          </li>
-        ))}
-      </ul>
-      <dl className="flex flex-col gap-1 text-sm">
-        {(
-          [
-            ["Total HT", version.subtotal_cents],
-            ["TVA", version.vat_cents],
-            ["Total TTC", version.total_cents],
-            ["Déplacement", version.travel_fee_cents],
-          ] as const
-        ).map(([label, cents]) => (
-          <div key={label} className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="tabular-nums">{money(cents)}</dd>
-          </div>
-        ))}
-        {version.immediate_available && (quote.allowed_actions.includes("accept") || quote.status === "ACCEPTED") ? (
-          <div className="flex justify-between gap-4 border-t border-border pt-2 text-base font-semibold">
-            <dt>Réparation immédiate</dt>
-            <dd className="tabular-nums">{money(version.total_with_travel_fee_cents)}</dd>
-          </div>
-        ) : null}
-      </dl>
-      {version.note ? <p className="border-l-2 border-border pl-3 text-sm whitespace-pre-line">{version.note}</p> : null}
+      <QuoteBreakdown
+        version={version}
+        total={immediate ? { label: "Réparation immédiate, tout compris", cents: version.total_with_travel_fee_cents } : null}
+      />
+      {version.note ? (
+        <Notice tone="plain">
+          <span className="text-sm whitespace-pre-line">{version.note}</span>
+        </Notice>
+      ) : null}
       <QuoteDecision quote={quote} />
-    </>
+    </div>
   );
 }
 
-/** Ligne d'action de la liste du bas (messages, détails), comme une ligne de réglage : icône, libellé, chevron. */
-function RowLink({ icon, label, detail }: { icon: ReactNode; label: string; detail?: string }) {
-  return (
-    <span className="flex min-h-14 w-full items-center gap-4 py-3 text-left">
-      <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center text-muted-foreground">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium">{label}</span>
-        {detail ? <span className="block truncate text-sm text-muted-foreground">{detail}</span> : null}
-      </span>
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-    </span>
-  );
-}
+const QUOTE_TONE: Record<Quote["status"], StatusTone> = {
+  SUBMITTED: "todo",
+  ACCEPTED: "done",
+  TO_SCHEDULE: "todo",
+  SCHEDULED: "done",
+  REFUSED: "off",
+  EXPIRED: "off",
+  REOPENED: "wait",
+};
 
 async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionContext();
@@ -266,239 +201,115 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
     request.urgency === "SCHEDULED" && request.scheduled_for
       ? `Planifiée le ${at(request.scheduled_for)}`
       : URGENCY_LABEL[request.urgency];
-  const line = progress(request);
   const increase = request.price_increase;
   // Frais d'une relance, au barème du moment (l'API les recalcule ; on les affiche sur le bouton).
   const relaunchFee = request.allowed_actions.includes("relaunch")
     ? await estimateTravelFee(request.establishment.id, request.urgency)
     : null;
   const assignment = request.assignment;
-  const phase = phaseOf(request);
+  // Réparation reportée à un créneau : l'étape à lire est le rendez-vous, plus la visite de diagnostic
+  const planned = quote?.status === "SCHEDULED" && !intervention && !request.closed_at ? quote.chosen_slot : null;
+  const choice = quote ? quoteChoice(quote) : null;
+  const phase: { label: string; tone: StatusTone } = planned
+    ? { label: "Réparation planifiée", tone: "wait" }
+    : choice
+      ? { label: QUOTE_CHOICE_LABEL[choice], tone: "todo" }
+      : phaseOf(request);
   const quoteToDecide = quote ? quote.allowed_actions.some((action) => action !== "renew_start_code") : false;
   const deadline = quote ? quoteDeadline(quote) : null;
   const code = startCode === undefined ? undefined : startCode.start_code;
   const technician = assignment ? technicianName(assignment.technician) : null;
+  // Arrivée prévue : tant que le technicien n'est pas là. En retard, l'API permet d'annuler sans frais.
+  const expected = request.status === "ASSIGNED" && assignment && !assignment.arrived_at ? assignment.expected_arrival_at : null;
+  const late = Boolean(expected) && can("cancel");
+  const reviewShown = review && (review.review || review.allowed_actions.includes("review")) ? review : null;
+  const reportState = intervention ? (intervention.status === "COMPLETED" ? "Terminé" : "En cours") : undefined;
+
+  const sentAt = request.submitted_at ?? request.created_at;
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* En-tête : avec qui, quand, combien ; l'avatar à droite. */}
-      <section aria-labelledby="request-heading" className="flex flex-col gap-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">{request.equipment.display_name}</p>
-            <h1 id="request-heading" className="mt-1 text-3xl font-bold tracking-tight text-balance">
-              {technician ? `Intervention avec ${technician}` : phase.tone === "search" ? "Recherche d'un technicien" : request.equipment.display_name}
-            </h1>
-          </div>
-          {assignment && technicianCard && technician ? (
-            <TechnicianSheet card={technicianCard} name={technician} />
-          ) : assignment ? (
-            <Avatar firstName={assignment.technician.first_name} lastName={assignment.technician.last_name} size="xl" />
-          ) : (
-            <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <UserRound className="size-7" />
-            </span>
-          )}
-        </div>
-        <dl className="flex flex-col gap-1">
-          <div>
-            <dt className="sr-only">Établissement et urgence</dt>
-            <dd>
-              {request.establishment.name} · {urgency}
-            </dd>
-          </div>
-          <div>
-            <dt className="sr-only">{request.submitted_at ? "Envoyée le" : "Créée le"}</dt>
-            <dd className="text-muted-foreground">{at(request.submitted_at ?? request.created_at)}</dd>
-          </div>
-          {finalPrice ? (
-            <div className="mt-1">
-              <dt className="text-muted-foreground">Prix final</dt>
-              <dd>
-                <span className="block font-heading text-2xl font-semibold tabular-nums">
-                  {formatCents(finalPrice.total_cents, finalPrice.currency)}
-                </span>
-                <span className="block text-sm text-muted-foreground tabular-nums">
-                  {finalPrice.quote_total_cents !== null
-                    ? `Réparation ${formatCents(finalPrice.quote_total_cents, finalPrice.currency)} TTC + déplacement ${formatCents(finalPrice.travel_fee_cents, finalPrice.currency)}`
-                    : "Déplacement seul : aucune réparation réalisée"}
-                </span>
-              </dd>
-            </div>
-          ) : request.travel_fee_cents !== null ? (
-            <div className="mt-1 flex items-baseline gap-2">
-              <dt className="text-muted-foreground">Déplacement</dt>
-              <dd className="font-heading text-2xl font-semibold tabular-nums">{formatCents(request.travel_fee_cents, currency)}</dd>
-            </div>
-          ) : null}
-        </dl>
-
-        <div className="flex flex-wrap gap-3">
-          <StatusButton phase={phase} />
-          {request.status !== "DRAFT" ? (
-            <>
-              <Sheet
-                label="Diagnostic"
-                icon={<ClipboardList aria-hidden="true" />}
-                disabled={!diagnosis}
-                hint={diagnosis ? undefined : "pas encore envoyé"}
-              >
-                {diagnosis ? <DiagnosisContent diagnosis={diagnosis} /> : null}
-              </Sheet>
-              <Sheet
-                label={quoteToDecide ? "Devis à décider" : "Devis"}
-                title="Devis"
-                icon={<ReceiptText aria-hidden="true" />}
-                variant={quoteToDecide ? "default" : "secondary"}
-                disabled={!quote}
-                hint={quote ? undefined : "pas encore envoyé"}
-              >
-                {quote ? <QuoteContent quote={quote} /> : null}
-              </Sheet>
-              {intervention ? (
-                <Sheet label="Compte rendu" title="Intervention" icon={<Wrench aria-hidden="true" />}>
-                  <InterventionReport
-                    intervention={intervention}
-                    photoHref={(photoId) =>
-                      `/bff/demandes/${encodeURIComponent(request.id)}/photos/${encodeURIComponent(photoId)}`
-                    }
-                  />
-                </Sheet>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-        {quoteToDecide && deadline ? (
-          <p className="text-sm text-primary">
-            Devis à choisir · reste <Countdown deadline={deadline} />
-          </p>
-        ) : line ? (
-          <p className="text-sm text-muted-foreground">{line}</p>
-        ) : null}
-        {request.status === "ASSIGNED" && assignment?.expected_arrival_at && !assignment.arrived_at ? (
-          request.allowed_actions.includes("cancel") ? (
-            <p className="text-sm text-primary">
-              Le technicien est en retard (arrivée prévue vers {timeFormat.format(new Date(assignment.expected_arrival_at))}) : vous pouvez
-              annuler sans frais.
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Arrivée prévue vers {timeFormat.format(new Date(assignment.expected_arrival_at))}
-            </p>
-          )
-        ) : null}
-        {request.status === "CANCELLED" && request.cancel_reason ? (
-          <p className="border-l-2 border-border pl-3 text-sm">{request.cancel_reason}</p>
-        ) : null}
-      </section>
-
+    <>
       <SearchWatch requestId={request.id} status={request.status} technician={technician} />
-      {searchShown(request) ? (
-        <SearchRadar
-          establishment={request.establishment.name}
-          priceIncreased={request.dispatch?.price_increased ?? false}
-          progress={
-            request.dispatch ? (
-              <SearchProgress
-                key={request.dispatch.round_started_at}
-                startedAt={request.dispatch.round_started_at}
-                endsAt={request.dispatch.round_ends_at}
-              />
-            ) : undefined
-          }
-        />
-      ) : null}
-
-      {/* Décisions et code : les seules cartes de la page, parce qu'elles attendent la personne. */}
-      {can("relaunch") ? (
-        <Section id="relaunch-title" title="Aucun technicien disponible" highlight>
-          <p className="max-w-prose text-sm text-muted-foreground">
-            Aucun technicien n&apos;a accepté pour le moment. Relancez la recherche : elle repart des plus proches, avec
-            les frais de déplacement du moment. Vous pouvez aussi supprimer la demande.
-          </p>
-          <RelaunchRequest
-            requestId={request.id}
-            newFee={relaunchFee ?? null}
-            currency={currency}
-            secondary={increase?.status === "PROPOSED" && can("accept_price_increase")}
+      <Fronton
+        back={<BackLink href="/demandes">Demandes</BackLink>}
+        title={request.equipment.display_name}
+        lead={<EquipmentDrawing name={request.equipment.display_name} className="mt-0.5 size-14 text-muted-foreground sm:size-16" />}
+        status={
+          <div className="flex flex-col items-start gap-1">
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <a href="#suivi" aria-label={`Statut : ${phase.label}. Voir le suivi`} className="rounded-md hover:underline">
+                <Status tone={phase.tone} className="text-base">
+                  {phase.label}
+                </Status>
+              </a>
+              {request.urgency === "URGENT" && !request.closed_at ? <Urgent>Urgente</Urgent> : null}
+            </span>
+            {planned ? <span className="block font-heading text-xl font-bold first-letter:uppercase">{slotText(planned)}</span> : null}
+            {request.status === "CANCELLED" && request.cancelled_at ? (
+              <span className="text-sm text-muted-foreground">Le {at(request.cancelled_at)}</span>
+            ) : null}
+          </div>
+        }
+        action={
+          quote && quoteToDecide ? (
+            <div className="flex flex-col gap-3">
+              <p className="flex flex-wrap items-baseline justify-between gap-x-4 md:flex-col md:items-end">
+                <span className="font-heading text-2xl font-bold">
+                  {formatCents(quote.version.total_cents, quote.version.currency)}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  Devis TTC
+                  {deadline ? (
+                    <>
+                      {" · reste "}
+                      <span className="font-semibold text-foreground">
+                        <Countdown deadline={deadline} />
+                      </span>
+                    </>
+                  ) : null}
+                </span>
+              </p>
+              <Sheet
+                label={quote.allowed_actions.includes("choose_slot") ? "Choisir un créneau" : "Décider du devis"}
+                title="Devis"
+                variant="default"
+              >
+                <QuoteContent quote={quote} />
+              </Sheet>
+            </div>
+          ) : finalPrice ? (
+            <p className="flex flex-wrap items-baseline justify-between gap-x-4 md:flex-col md:items-end">
+              <span className="text-sm text-muted-foreground">Prix final TTC</span>
+              <span className="font-heading text-2xl font-bold">{formatCents(finalPrice.total_cents, finalPrice.currency)}</span>
+            </p>
+          ) : undefined
+        }
+      >
+        {searchShown(request) ? (
+          <SearchRadar
+            establishment={request.establishment.name}
+            priceIncreased={request.dispatch?.price_increased ?? false}
+            progress={
+              request.dispatch ? (
+                <SearchProgress
+                  key={request.dispatch.round_started_at}
+                  startedAt={request.dispatch.round_started_at}
+                  endsAt={request.dispatch.round_ends_at}
+                />
+              ) : undefined
+            }
           />
-        </Section>
-      ) : null}
-      {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
-        <Section id="increase-title" title="Aucun technicien n'a répondu" highlight>
-          <PriceIncreaseDecision
-            requestId={request.id}
-            currentFee={request.travel_fee_cents}
-            newFee={increase.new_travel_fee_cents}
-            currency={currency}
-          />
-        </Section>
-      ) : null}
-      {assignment && code ? (
-        <Section id="start-code-title" title="Code de démarrage" highlight={code.locked}>
-          <StartCode
-            requestId={request.id}
-            code={code.code}
-            locked={code.locked}
-            purpose={code.purpose}
-            presenceMinutes={code.presence_minutes}
-            canRenew={code.allowed_actions.includes("renew")}
-          />
-        </Section>
-      ) : assignment && code === undefined ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Code de démarrage indisponible pour le moment. Rechargez la page pour le voir.
-        </p>
-      ) : null}
-
-      {/* Avis sur l'intervention clôturée (F23) : à donner une fois, puis affiché. */}
-      {review && (review.review || review.allowed_actions.includes("review")) ? (
-        <div id="avis" className="scroll-mt-6">
-          <Panel id="review-title" title={review.review ? "Votre avis" : "Notez l'intervention"}>
-            <RequestReview requestId={request.id} state={review} technician={technician ?? "le technicien"} />
-          </Panel>
-        </div>
-      ) : null}
-
-      {/* Suivi : les étapes en lignes, sans carte. */}
-      <section id="suivi" aria-labelledby="timeline-title" className="flex scroll-mt-6 flex-col gap-3">
-        <h2 id="timeline-title" className="text-xl font-semibold">
-          Suivi
-        </h2>
-        <RequestTimeline steps={requestTimeline({ request, history, diagnosis, quote, intervention })} />
-      </section>
-
-      {/* Le reste en lignes qui ouvrent un panneau : la page reste courte. */}
-      <ul className="divide-y divide-border border-y border-border">
-        {conversation ? (
-          <li id="conversation" className="scroll-mt-6">
-            <ConversationSheet
-              title={`Messages avec ${technician ?? "le technicien"}`}
-              detail={technician ?? undefined}
-              initial={conversation}
-              viewerSide="CUSTOMER"
-              counterpart={technician ?? "le technicien"}
-              href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
-              send={sendRequestMessage.bind(null, request.id)}
-              videoTarget={{ kind: "request-messages", id: request.id }}
-            />
-          </li>
-        ) : withTechnician && conversation === undefined ? (
-          <li className="py-3">
-            <ConversationUnavailable />
-          </li>
         ) : null}
-        <li>
-          <details className="group">
-            <summary className="cursor-pointer list-none hover:bg-accent focus-visible:ring-2 sm:px-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-              <RowLink
-                icon={<FileText className="size-5" />}
-                label="Détails de la demande"
-                detail={request.description}
-              />
-            </summary>
-            <div className="flex flex-col gap-4 pb-5 pl-10">
-              <p className="whitespace-pre-line">{request.description}</p>
+      </Fronton>
+
+      <PageBody
+        aside={
+          <>
+            <section aria-labelledby="details-title" className="flex flex-col gap-4">
+              <h2 id="details-title" className="text-xl font-bold">
+                La demande
+              </h2>
+              <p className="max-w-prose whitespace-pre-line">{request.description}</p>
               <MediaGallery
                 items={request.attachments.map((file) =>
                   storedMediaItem(
@@ -507,67 +318,219 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
                   ),
                 )}
               />
-              <p className="text-sm text-muted-foreground">
-                {request.submitted_at ? "Envoyée" : "Créée"} le {at(request.submitted_at ?? request.created_at)} par{" "}
-                {request.created_by.first_name}
-              </p>
+              <Plate
+                items={[
+                  finalPrice?.quote_total_cents != null && {
+                    label: "Réparation TTC",
+                    value: formatCents(finalPrice.quote_total_cents, finalPrice.currency),
+                  },
+                  finalPrice
+                    ? { label: "Déplacement", value: formatCents(finalPrice.travel_fee_cents, finalPrice.currency) }
+                    : request.travel_fee_cents !== null && {
+                        label: "Déplacement",
+                        value: formatCents(request.travel_fee_cents, currency),
+                      },
+                  { label: "Urgence", value: urgency, wide: request.urgency === "SCHEDULED" },
+                  { label: "Établissement", value: request.establishment.name, wide: true },
+                  {
+                    label: `${request.submitted_at ? "Envoyée" : "Créée"} par ${request.created_by.first_name}`,
+                    value: at(sentAt),
+                    wide: true,
+                  },
+                ]}
+              />
+            </section>
+            {/* Brouillon ou sans technicien : « Supprimer » remplace « Annuler » (la demande quitte la liste). */}
+            {can("delete") ? (
+              <DeleteRequest requestId={request.id} draft={request.status === "DRAFT"} />
+            ) : can("cancel") ? (
+              <CancelRequest requestId={request.id} free={request.status === "ASSIGNED"} />
+            ) : null}
+          </>
+        }
+      >
+        {late && expected ? (
+          <Notice tone="warning" title="Le technicien est en retard">
+            Arrivée prévue vers {timeFormat.format(new Date(expected))}. Vous pouvez annuler sans frais, en bas de page.
+          </Notice>
+        ) : null}
+        {request.status === "CANCELLED" && request.cancel_reason ? (
+          <Notice tone="plain" title="Motif de l’annulation">
+            {request.cancel_reason}
+          </Notice>
+        ) : null}
+
+        {/* Ce qui attend la personne : les seuls blocs cernés de la page. */}
+        {can("relaunch") ? (
+          <Panel id="relaunch-title" title="Aucun technicien disponible" tone="highlight">
+            <p className="max-w-prose text-muted-foreground">
+              Aucun technicien n’a accepté pour le moment. Relancez la recherche : elle repart des plus proches, avec
+              les frais de déplacement du moment. Vous pouvez aussi supprimer la demande.
+            </p>
+            <RelaunchRequest
+              requestId={request.id}
+              newFee={relaunchFee ?? null}
+              currency={currency}
+              secondary={increase?.status === "PROPOSED" && can("accept_price_increase")}
+            />
+          </Panel>
+        ) : null}
+        {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
+          <Panel id="increase-title" title="Aucun technicien n’a répondu" tone="highlight">
+            <PriceIncreaseDecision
+              requestId={request.id}
+              currentFee={request.travel_fee_cents}
+              newFee={increase.new_travel_fee_cents}
+              currency={currency}
+            />
+          </Panel>
+        ) : null}
+        {can("update") || can("submit") || can("add_attachment") ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <DraftActions requestId={request.id} canSubmit={can("submit")} canAddPhoto={can("add_attachment")} />
+            {can("update") ? (
+              <Link
+                href={`/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`}
+                className={buttonVariants({ variant: "outline", size: "touch" })}
+              >
+                Modifier
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+
+        {assignment && technician ? (
+          <section aria-labelledby="technician-title" className="flex flex-col gap-3">
+            <h2 id="technician-title" className="text-xl font-bold">
+              Votre technicien
+            </h2>
+            <RowList>
+              <li>
+                {technicianCard ? (
+                  <TechnicianSheet
+                    card={technicianCard}
+                    name={technician}
+                    detail={expected && !late ? `Arrivée prévue vers ${timeFormat.format(new Date(expected))}` : null}
+                  />
+                ) : (
+                  <div className={rowClass}>
+                    <Avatar firstName={assignment.technician.first_name} lastName={assignment.technician.last_name} size="lg" />
+                    <span className="flex min-w-0 flex-col">
+                      <RowTitle>{technician}</RowTitle>
+                      {expected && !late ? <RowMeta>Arrivée prévue vers {timeFormat.format(new Date(expected))}</RowMeta> : null}
+                    </span>
+                  </div>
+                )}
+              </li>
+              {conversation ? (
+                <li id="conversation" className="scroll-mt-6">
+                  <ConversationSheet
+                    title={`Messages avec ${technician}`}
+                    detail="Consignes d’accès, précisions, photos"
+                    initial={conversation}
+                    viewerSide="CUSTOMER"
+                    counterpart={technician}
+                    href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
+                    send={sendRequestMessage.bind(null, request.id)}
+                    videoTarget={{ kind: "request-messages", id: request.id }}
+                  />
+                </li>
+              ) : conversation === undefined ? (
+                <li className={rowClass}>
+                  <ConversationUnavailable />
+                </li>
+              ) : null}
+            </RowList>
+          </section>
+        ) : null}
+
+        {assignment && code ? (
+          <Panel id="start-code-title" title="Code de démarrage" tone={code.locked ? "highlight" : "default"}>
+            <StartCode
+              requestId={request.id}
+              code={code.code}
+              locked={code.locked}
+              purpose={code.purpose}
+              presenceMinutes={code.presence_minutes}
+              canRenew={code.allowed_actions.includes("renew")}
+            />
+          </Panel>
+        ) : assignment && code === undefined ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Code de démarrage indisponible pour le moment. Rechargez la page pour le voir.
+          </p>
+        ) : null}
+
+        {request.status !== "DRAFT" ? (
+          <section aria-labelledby="documents-title" className="flex flex-col gap-3">
+            <h2 id="documents-title" className="text-xl font-bold">
+              Documents
+            </h2>
+            <div className={documentTilesClass}>
+              <DocumentTile label="Diagnostic" state={diagnosis ? "Reçu" : undefined} icon={<ClipboardList />}>
+                {diagnosis ? <DiagnosisContent diagnosis={diagnosis} /> : null}
+              </DocumentTile>
+              <DocumentTile
+                label="Devis"
+                state={quote ? QUOTE_SHORT[quote.status] : undefined}
+                todo={quoteToDecide}
+                icon={<ReceiptText />}
+              >
+                {quote ? <QuoteContent quote={quote} /> : null}
+              </DocumentTile>
+              <DocumentTile label="Compte rendu" title="Intervention" state={reportState} icon={<Wrench />}>
+                {intervention ? (
+                  <InterventionReport
+                    intervention={intervention}
+                    photoHref={(photoId) =>
+                      `/bff/demandes/${encodeURIComponent(request.id)}/photos/${encodeURIComponent(photoId)}`
+                    }
+                  />
+                ) : null}
+              </DocumentTile>
             </div>
-          </details>
-        </li>
-      </ul>
+          </section>
+        ) : null}
 
-      {can("update") || can("submit") || can("add_attachment") ? (
-        <div className="flex flex-col gap-3">
-          {can("update") ? (
-            <Link
-              href={`/demandes/nouvelle?brouillon=${encodeURIComponent(request.id)}`}
-              className={buttonVariants({ variant: "outline", size: "touch", className: "self-start" })}
+        {/* Avis sur l'intervention clôturée (F23) : à donner une fois, puis affiché. */}
+        {reviewShown ? (
+          <div id="avis" className="scroll-mt-6">
+            <Panel
+              id="review-title"
+              title={reviewShown.review ? "Votre avis" : "Notez l’intervention"}
+              tone={reviewShown.review ? "default" : "highlight"}
             >
-              Modifier
-            </Link>
-          ) : null}
-          <DraftActions requestId={request.id} canSubmit={can("submit")} canAddPhoto={can("add_attachment")} />
-        </div>
-      ) : null}
+              <RequestReview requestId={request.id} state={reviewShown} technician={technician ?? "le technicien"} />
+            </Panel>
+          </div>
+        ) : null}
 
-      {/* Brouillon ou sans technicien : « Supprimer » remplace « Annuler » (la demande quitte la liste). */}
-      {can("delete") ? (
-        <DeleteRequest requestId={request.id} draft={request.status === "DRAFT"} />
-      ) : can("cancel") ? (
-        <CancelRequest requestId={request.id} free={request.status === "ASSIGNED"} />
-      ) : null}
-    </div>
-  );
-}
-
-function RequestSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-6">
-      <div className="h-8 w-2/3 animate-pulse rounded-md bg-muted" />
-      <div className="h-5 w-1/2 animate-pulse rounded-md bg-muted" />
-      <div className="h-32 animate-pulse rounded-md bg-muted" />
-      <div className="h-24 animate-pulse rounded-md bg-muted" />
-    </div>
+        <section id="suivi" aria-labelledby="timeline-title" className="flex scroll-mt-6 flex-col gap-3">
+          <h2 id="timeline-title" className="text-xl font-bold">
+            Suivi
+          </h2>
+          <RequestTimeline steps={requestTimeline({ request, history, diagnosis, quote, intervention })} />
+        </section>
+      </PageBody>
+    </>
   );
 }
 
 export default function RequestPage({ params }: PageProps<"/demandes/[id]">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-2xl">
-        <Link
-          href="/demandes"
-          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <ChevronLeft aria-hidden="true" className="size-4" />
-          Demandes
-        </Link>
-        <div className="mt-4">
-          <Suspense fallback={<RequestSkeleton />}>
-            <RequestView params={params} />
-          </Suspense>
-        </div>
-      </div>
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Suspense
+        fallback={
+          <>
+            <FrontonSkeleton />
+            <PageBody>
+              <RowsSkeleton rows={3} />
+            </PageBody>
+          </>
+        }
+      >
+        <RequestView params={params} />
+      </Suspense>
     </main>
   );
 }

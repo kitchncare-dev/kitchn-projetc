@@ -30,7 +30,7 @@ export type RequestsPage = {
 
 // Libellés des statuts de l'API (REQUEST_STATUSES), dans l'ordre des filtres.
 export const REQUEST_STATUSES: { value: string; label: string; filter: string }[] = [
-  { value: "SUBMITTED", label: "Recherche d'un technicien", filter: "En recherche" },
+  { value: "SUBMITTED", label: "Recherche d’un technicien", filter: "En recherche" },
   { value: "ASSIGNED", label: "Technicien trouvé", filter: "Technicien trouvé" },
   { value: "NO_TECHNICIAN", label: "Aucun technicien disponible", filter: "Sans technicien" },
   { value: "COMPLETED", label: "Terminée", filter: "Terminées" },

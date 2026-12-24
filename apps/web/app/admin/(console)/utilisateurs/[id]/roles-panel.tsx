@@ -5,9 +5,11 @@ import { useState } from "react";
 import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
+import { RowList, RowTitle, rowClass } from "@/components/ui/row-list";
 import { assignRole, removeRole } from "@/lib/admin/account-actions";
 import { platformRoleLabel } from "@/lib/admin/accounts";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
+import { cn } from "@/lib/utils";
 
 // Rôles plateforme d'un compte (A11, F03) : attribuer ou retirer, avec confirmation du retrait. L'API refuse
 // le retrait du dernier super-administrateur et ses propres rôles ; son message s'affiche ici.
@@ -25,22 +27,21 @@ export function RolesPanel({ userId, current, available }: { userId: string; cur
       {current.length === 0 ? (
         <p className="text-muted-foreground">Aucun rôle plateforme.</p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <RowList>
           {current.map((role) => (
-            <li key={role.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <span className="font-medium">{platformRoleLabel(role.code)}</span>
+            <li key={role.id} className={cn(rowClass, "flex-wrap justify-between")}>
+              <RowTitle>{platformRoleLabel(role.code)}</RowTitle>
               {removing?.id === role.id ? (
-                <span className="flex flex-col gap-2 sm:flex-row">
+                <span className="flex flex-wrap gap-3">
                   <Button
-                    size="touch"
-                    variant="destructive"
+                    variant="danger"
                     isDisabled={busy}
                     onPress={() => run(() => removeRole(userId, role.id), "Rôle retiré", () => setRemoving(null))}
-                   isPending={pending}>
-                    {pending ? "Envoi…" : `Retirer : ${platformRoleLabel(role.code)}`}
+                    isPending={pending}
+                  >
+                    {pending ? "Envoi…" : "Retirer ce rôle"}
                   </Button>
                   <Button
-                    size="touch"
                     variant="outline"
                     isDisabled={pending}
                     onPress={() => {
@@ -53,9 +54,7 @@ export function RolesPanel({ userId, current, available }: { userId: string; cur
                 </span>
               ) : (
                 <Button
-                  size="touch"
-                  variant="ghost"
-                  className="self-start text-destructive"
+                  variant="destructive"
                   isDisabled={busy}
                   aria-label={`Retirer le rôle ${platformRoleLabel(role.code)}`}
                   onPress={() => {
@@ -68,12 +67,12 @@ export function RolesPanel({ userId, current, available }: { userId: string; cur
               )}
             </li>
           ))}
-        </ul>
+        </RowList>
       )}
 
       {assignable.length > 0 ? (
         <form
-          className="flex flex-col gap-2 sm:flex-row sm:items-end"
+          className="flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(event) => {
             event.preventDefault();
             if (!roleId) return;

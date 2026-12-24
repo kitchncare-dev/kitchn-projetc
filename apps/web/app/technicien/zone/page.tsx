@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { LockedNotice, ProfileSection, SectionSkeleton } from "@/components/technician/profile-section";
+import { LockedNotice, ProfileSection } from "@/components/technician/profile-section";
+import { FormSkeleton } from "@/components/ui/fronton";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 
 import { ZoneForm } from "./zone-form";
 
 // T04 : zone d'intervention (adresse de départ, rayon, départements entiers).
 
-export const metadata: Metadata = { title: "Zone d'intervention" };
+export const metadata: Metadata = { title: "Zone d’intervention" };
 
 async function Zone() {
   const context = await getTechnicianContext();
@@ -27,9 +28,10 @@ async function Zone() {
 export default function ZonePage() {
   return (
     <ProfileSection
-      title="Zone d'intervention"
+      title="Zone d’intervention"
+      meta="Les demandes vous sont proposées autour de votre adresse de départ."
     >
-      <Suspense fallback={<SectionSkeleton />}>
+      <Suspense fallback={<FormSkeleton />}>
         <Zone />
       </Suspense>
     </ProfileSection>

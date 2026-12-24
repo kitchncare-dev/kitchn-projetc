@@ -41,7 +41,7 @@ export function SearchWatch({
         toast({
           tone: "error",
           title: "Aucun technicien disponible",
-          description: "Aucun technicien n'a accepté pour le moment.",
+          description: "Aucun technicien n’a accepté pour le moment.",
         });
     }
     previous.current = status;

@@ -118,7 +118,8 @@ export function requestTimeline({
     const last = quote.history.at(-1);
     for (const entry of quote.history) {
       steps.push({
-        key: entry.id,
+        // L'historique du devis n'a pas d'identifiant : son statut et son heure suffisent
+        key: `quote-${entry.to_status}-${entry.occurred_at}`,
         title: QUOTE_STEP[entry.to_status],
         at: entry.occurred_at,
         status: awaiting && entry === last ? "action" : "done",
@@ -159,7 +160,7 @@ export function requestTimeline({
   if (request.status === "SUBMITTED" && request.price_increase?.status !== "PROPOSED") {
     steps.push({
       key: "searching",
-      title: "Recherche d'un technicien",
+      title: "Recherche d’un technicien",
       at: null,
       status: "running",
       details: [],

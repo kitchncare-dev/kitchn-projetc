@@ -21,7 +21,7 @@ type DraftProgress = { equipmentId?: string; requestId?: string; photosDone?: st
 
 export const draftHandler: OutboxHandler = {
   invalidates: [REQUESTS_KEY],
-  successMessage: (item) => `Brouillon enregistré : ${item.label}. Envoyez-le depuis « Mes demandes ».`,
+  successMessage: (item) => `Brouillon enregistré : ${item.label}. Envoyez-le depuis « Mes demandes ».`,
   async run({ item, saveProgress }) {
     const variables = item.variables as DraftVariables;
     const progress = item.progress as DraftProgress;

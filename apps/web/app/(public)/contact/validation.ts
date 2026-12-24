@@ -19,9 +19,9 @@ const MESSAGE_MIN = 10;
 export const CONTACT_MESSAGES = {
   name: "Indiquez votre nom.",
   email: "Saisissez une adresse e-mail valide, par exemple nom@exemple.fr.",
-  subject: "Indiquez l'objet de votre message.",
+  subject: "Indiquez l’objet de votre message.",
   message: `Écrivez votre message (${MESSAGE_MIN} caractères au moins).`,
-  throttled: "Trop d'envois rapprochés. Patientez quelques minutes, puis réessayez.",
+  throttled: "Trop d’envois rapprochés. Patientez quelques minutes, puis réessayez.",
   unavailable: "Le service ne répond pas pour le moment. Réessayez dans quelques instants.",
 } as const;
 

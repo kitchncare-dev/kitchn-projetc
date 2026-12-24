@@ -59,6 +59,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
     <OfflineProvider ownerId={session.me.id}>
       <ServiceWorker />
       <TopBar
+        home={HOME}
         firstName={session.me.first_name}
         lastName={session.me.last_name}
         email={session.me.email}
@@ -83,13 +84,13 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
 }
 
 function ShellFallback() {
-  return <div aria-hidden="true" className="h-17 border-b border-border" />;
+  return <div aria-hidden="true" className="on-enamel h-15 md:h-16" />;
 }
 
 export default function CustomerLayout({ children }: { children: ReactNode }) {
   return (
     // Place réservée sous le contenu pour la barre de navigation fixe du téléphone.
-    <div className="flex flex-1 flex-col pb-16 md:pb-0">
+    <div className="flex flex-1 flex-col pb-16 lg:pb-0">
       <Suspense fallback={<ShellFallback />}>
         <CustomerSpace>{children}</CustomerSpace>
       </Suspense>

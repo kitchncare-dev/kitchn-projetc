@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
-import { Facts, Section } from "@/components/admin/detail";
+import { AdminBack } from "@/components/admin/admin-nav";
+import { AdminRecord } from "@/components/admin/admin-page";
+import { Section } from "@/components/admin/detail";
 import { SuspensionPanel } from "@/components/admin/suspension-panel";
-import { ACCOUNT_STATUS_LABEL, DEVICE_LABEL, ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL, lastActivityLabel, platformRoleLabel } from "@/lib/admin/accounts";
+import { Avatar } from "@/components/ui/avatar";
+import { Fronton, PageBody } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
+import { Plate } from "@/components/ui/plate";
+import { RowContent, RowLink, RowList, RowMeta, RowTitle, rowClass } from "@/components/ui/row-list";
+import { Status } from "@/components/ui/status";
+import { type AdminUserDetail, ACCOUNT_STATUS_LABEL, DEVICE_LABEL, ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL, lastActivityLabel, platformRoleLabel } from "@/lib/admin/accounts";
 import { fetchPlatformRoles, fetchUser } from "@/lib/admin/accounts-server";
 import { requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
@@ -22,6 +28,20 @@ export const metadata: Metadata = { title: "Compte" };
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
+
+/** Sessions montrées d'emblée, les plus récentes ; le reste se déplie. */
+const SESSIONS_SHOWN = 4;
+
+const sessionRow = (item: AdminUserDetail["sessions"][number]) => (
+  <li key={item.id} className={rowClass}>
+    <RowContent>
+      <RowTitle>{item.device_name ?? DEVICE_LABEL[item.device_type] ?? item.device_type}</RowTitle>
+      <RowMeta>
+        Dernière activité le {dateTimeFormat.format(new Date(item.last_used_at))} · expire le {dateFormat.format(new Date(item.expires_at))}
+      </RowMeta>
+    </RowContent>
+  </li>
+);
 
 async function UserView({ params }: { params: Promise<{ id: string }> }) {
   const session = await requirePlatform("admin:user.read");
@@ -40,163 +60,154 @@ async function UserView({ params }: { params: Promise<{ id: string }> }) {
   const canAssign = can(session.platform, "admin:role.assign") && Array.isArray(roles);
   const canOpenOrganization = can(session.platform, "admin:organization.read");
 
+  const journal = can(session.platform, "admin:audit.read");
+
   return (
-    <div className="flex flex-col gap-4 sm:gap-6">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {user.first_name} {user.last_name}
-        </h1>
-        <p className={suspended ? "mt-2 font-medium text-destructive" : "mt-2 font-medium"}>
-          {ACCOUNT_STATUS_LABEL[user.status] ?? user.status}
-          {suspended && user.suspended_at ? ` depuis le ${dateFormat.format(new Date(user.suspended_at))}` : ""}
-        </p>
-        <p className="mt-1 text-muted-foreground tabular-nums">{lastActivityLabel(user.last_activity_at)}</p>
-        {suspended && user.suspension_reason ? <p className="mt-1 text-muted-foreground">Motif : {user.suspension_reason}</p> : null}
-        {self ? <p className="mt-1 text-sm text-muted-foreground">C’est votre compte.</p> : null}
-      </div>
+    <>
+      <Fronton
+        back={<AdminBack />}
+        title={`${user.first_name} ${user.last_name}`}
+        lead={<Avatar firstName={user.first_name} lastName={user.last_name} size="xl" />}
+        meta={lastActivityLabel(user.last_activity_at)}
+        status={
+          <Status tone={suspended ? "problem" : "done"}>
+            {ACCOUNT_STATUS_LABEL[user.status] ?? user.status}
+            {suspended && user.suspended_at ? ` depuis le ${dateFormat.format(new Date(user.suspended_at))}` : ""}
+          </Status>
+        }
+      />
+      <PageBody
+        aside={
+          <>
+            <Section id="account-title" title="Compte">
+              <Plate
+                columns={1}
+                items={[
+                  {
+                    label: user.email_verified ? "Adresse e-mail" : "Adresse e-mail (non vérifiée)",
+                    value: (
+                      <a href={`mailto:${user.email}`} className="break-all text-anchor">
+                        {user.email}
+                      </a>
+                    ),
+                  },
+                  user.phone
+                    ? {
+                        label: "Téléphone",
+                        value: (
+                          <a href={`tel:${user.phone.replace(/\s/g, "")}`} className="text-anchor">
+                            {user.phone}
+                          </a>
+                        ),
+                      }
+                    : { label: "Téléphone", value: "Non renseigné" },
+                  { label: "Inscription", value: dateFormat.format(new Date(user.created_at)) },
+                ]}
+              />
+              {journal ? (
+                <RowList aria-label="Journal">
+                  <li>
+                    <RowLink href={`/admin/journal?auteur=${user.id}`}>
+                      <RowTitle className="font-medium">Actions faites par ce compte</RowTitle>
+                    </RowLink>
+                  </li>
+                  <li>
+                    <RowLink href={`/admin/journal?ressource=user&cible=${user.id}`}>
+                      <RowTitle className="font-medium">Actions sur ce compte</RowTitle>
+                    </RowLink>
+                  </li>
+                </RowList>
+              ) : null}
+            </Section>
+            {canSuspend ? <SuspensionPanel kind="user" id={user.id} suspended={suspended} /> : null}
+          </>
+        }
+      >
+        {self ? <Notice tone="plain">C’est votre compte : vous ne pouvez ni le suspendre, ni changer ses rôles.</Notice> : null}
+        {suspended && user.suspension_reason ? (
+          <Notice tone="danger" title="Motif de la suspension">
+            {user.suspension_reason}
+          </Notice>
+        ) : null}
 
-      {canSuspend ? (
-        <Section id="suspension-title" title={suspended ? "Réactivation" : "Suspension"}>
-          <SuspensionPanel kind="user" id={user.id} suspended={suspended} />
+        <Section id="organizations-title" title="Organisations">
+          {user.organizations.length === 0 ? (
+            <p className="text-muted-foreground">Membre d’aucune organisation.</p>
+          ) : (
+            <RowList>
+              {user.organizations.map((membership) => {
+                const body = (
+                  <>
+                    <RowTitle>{membership.legal_name}</RowTitle>
+                    <RowMeta>
+                      {ORGANIZATION_TYPE_LABEL[membership.type] ?? membership.type} · {roleLabel(membership.role)} · depuis le{" "}
+                      {dateFormat.format(new Date(membership.member_since))}
+                    </RowMeta>
+                    {membership.status === "SUSPENDED" ? <Status tone="problem">{ORGANIZATION_STATUS_LABEL.SUSPENDED}</Status> : null}
+                  </>
+                );
+                return (
+                  <li key={membership.organization_id}>
+                    {canOpenOrganization ? (
+                      <RowLink href={`/admin/organisations/${membership.organization_id}`}>{body}</RowLink>
+                    ) : (
+                      <div className={rowClass}>
+                        <RowContent>{body}</RowContent>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </RowList>
+          )}
         </Section>
-      ) : null}
 
-      <Section id="account-title" title="Compte">
-        <Facts
-          rows={[
-            [
-              "Adresse e-mail",
-              <span key="m">
-                <a href={`mailto:${user.email}`} className="underline underline-offset-4">
-                  {user.email}
-                </a>
-                {user.email_verified ? "" : " (non vérifiée)"}
-              </span>,
-            ],
-            [
-              "Téléphone",
-              user.phone ? (
-                <a key="t" href={`tel:${user.phone.replace(/\s/g, "")}`} className="underline underline-offset-4">
-                  {user.phone}
-                </a>
-              ) : (
-                "Non renseigné"
-              ),
-            ],
-            ["Inscription", dateFormat.format(new Date(user.created_at))],
-          ]}
-        />
-      </Section>
-
-      <Section id="roles-title" title="Rôles plateforme">
-        {canAssign && roles ? (
-          <RolesPanel
-            userId={user.id}
-            current={user.platform_roles.map((code) => ({ id: roles.find((role) => role.code === code)?.id ?? code, code }))}
-            available={roles.map((role) => ({ id: role.id, code: role.code }))}
-          />
-        ) : user.platform_roles.length === 0 ? (
-          <p className="text-muted-foreground">Aucun rôle plateforme.</p>
-        ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {user.platform_roles.map((code) => (
-              <li key={code} className="py-3 font-medium">
-                {platformRoleLabel(code)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section id="organizations-title" title="Organisations">
-        {user.organizations.length === 0 ? (
-          <p className="text-muted-foreground">Membre d’aucune organisation.</p>
-        ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {user.organizations.map((membership) => {
-              const body = (
-                <>
-                  <span className="block font-medium">{membership.legal_name}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {ORGANIZATION_TYPE_LABEL[membership.type] ?? membership.type} · {roleLabel(membership.role)}
-                    {membership.status === "SUSPENDED" ? ` · ${ORGANIZATION_STATUS_LABEL.SUSPENDED}` : ""} · depuis le{" "}
-                    {dateFormat.format(new Date(membership.member_since))}
-                  </span>
-                </>
-              );
-              return (
-                <li key={membership.organization_id}>
-                  {canOpenOrganization ? (
-                    <Link
-                      href={`/admin/organisations/${membership.organization_id}`}
-                      className="block py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2"
-                    >
-                      {body}
-                    </Link>
-                  ) : (
-                    <div className="py-3">{body}</div>
-                  )}
+        <Section id="roles-title" title="Rôles plateforme">
+          {canAssign && roles ? (
+            <RolesPanel
+              userId={user.id}
+              current={user.platform_roles.map((code) => ({ id: roles.find((role) => role.code === code)?.id ?? code, code }))}
+              available={roles.map((role) => ({ id: role.id, code: role.code }))}
+            />
+          ) : user.platform_roles.length === 0 ? (
+            <p className="text-muted-foreground">Aucun rôle plateforme.</p>
+          ) : (
+            <RowList>
+              {user.platform_roles.map((code) => (
+                <li key={code} className={rowClass}>
+                  <RowTitle>{platformRoleLabel(code)}</RowTitle>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
-
-      <Section id="sessions-title" title="Sessions ouvertes">
-        {user.sessions.length === 0 ? (
-          <p className="text-muted-foreground">Aucune session ouverte.</p>
-        ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {user.sessions.map((item) => (
-              <li key={item.id} className="flex flex-col gap-1 py-3">
-                <span className="font-medium">{item.device_name ?? DEVICE_LABEL[item.device_type] ?? item.device_type}</span>
-                <span className="text-sm text-muted-foreground">
-                  Dernière activité le {dateTimeFormat.format(new Date(item.last_used_at))} · expire le{" "}
-                  {dateFormat.format(new Date(item.expires_at))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      {can(session.platform, "admin:audit.read") ? (
-        <Section id="journal-title" title="Journal">
-          <div className="flex flex-col gap-1">
-            <Link href={`/admin/journal?auteur=${user.id}`} className="inline-flex min-h-11 items-center self-start font-medium underline underline-offset-4">
-              Actions faites par ce compte
-            </Link>
-            <Link
-              href={`/admin/journal?ressource=user&cible=${user.id}`}
-              className="inline-flex min-h-11 items-center self-start font-medium underline underline-offset-4"
-            >
-              Actions sur ce compte
-            </Link>
-          </div>
+              ))}
+            </RowList>
+          )}
         </Section>
-      ) : null}
-    </div>
+
+        <Section id="sessions-title" title="Sessions ouvertes">
+          {user.sessions.length === 0 ? (
+            <p className="text-muted-foreground">Aucune session ouverte.</p>
+          ) : (
+            <>
+              <RowList>{user.sessions.slice(0, SESSIONS_SHOWN).map(sessionRow)}</RowList>
+              {user.sessions.length > SESSIONS_SHOWN ? (
+                <details>
+                  <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-anchor">
+                    Voir les {user.sessions.length - SESSIONS_SHOWN} autres
+                  </summary>
+                  <RowList className="mt-2">{user.sessions.slice(SESSIONS_SHOWN).map(sessionRow)}</RowList>
+                </details>
+              ) : null}
+            </>
+          )}
+        </Section>
+      </PageBody>
+    </>
   );
 }
 
 export default function UserPage({ params }: PageProps<"/admin/utilisateurs/[id]">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-2xl">
-        <div className="mt-2">
-          <Suspense
-            fallback={
-              <div aria-hidden="true" className="flex flex-col gap-6">
-                <div className="h-9 w-2/3 animate-pulse rounded-md bg-muted" />
-                <div className="h-96 animate-pulse rounded-md bg-muted" />
-              </div>
-            }
-          >
-            <UserView params={params} />
-          </Suspense>
-        </div>
-      </div>
-    </main>
+    <AdminRecord>
+      <UserView params={params} />
+    </AdminRecord>
   );
 }

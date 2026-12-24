@@ -3,6 +3,19 @@
 Règles d'affichage des espaces et des boutons : `espaces.md`. **Faites** : P01 (accueil) et P02 (connexion), le 2026-12-05 ; P03 (inscription restaurateur, puis inscription technicien), P04 et P05 (mot de passe oublié, nouveau mot de passe), P06 (vérification de l'adresse), le 2026-12-05 ; P07 (nous contacter), le 2026-12-18 ; P10 (premiers pas) et P11 (choix de l'espace), le 2026-12-07. Les autres pages sont **à faire**.
 Colonnes des tableaux de boutons : **Affiché si** (condition, toujours fournie par l'API), **Action** (appel fait par le serveur Next.js), **Ensuite** (ce que voit l'utilisateur après succès).
 
+## Composition des pages (2026-12-23)
+Identité « Le fronton et la touche » (`identite-visuelle.md`). Cette section dit **comment chaque page est composée aujourd'hui**. Plus bas, les mentions de pilules, de cartes par objet, de pastilles cuivre et de rangées de boutons décrivent des versions précédentes : seuls leurs contenus, leurs conditions et leurs appels restent valables.
+
+| Page | Composition |
+|---|---|
+| P01 Accueil | Titre et touche « Créer un compte » sur l'émail, au-dessus de la ligne de cuisine dessinée ; exemple de suivi d'une demande ; appareils pris en charge ; questions en conversation (réponse sur l'émail) ; techniciens ; contact |
+| P02 à P05, P07, inscriptions | `site/entry-page.tsx` : fronton puis formulaire sur téléphone ; colonne émaillée avec la ligne de cuisine à gauche et formulaire à droite sur ordinateur. Plus de carte centrée |
+| P06 et liens expirés | `site/outcome.tsx` : ce qui s'est passé, puis la seule suite utile |
+| P11 Choix de l'espace | Une ligne par organisation |
+| P12 Compte | Blocs : titre à gauche, champs à droite sur ordinateur ; appareils connectés en lignes |
+| P13 Notifications | Filtre « non lues », puis une ligne par notification |
+| Pages d'erreur | Dessin du métier sur l'émail, une action |
+
 ## Pages publiques (sans session)
 
 ### P01 `/` : accueil

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { SettingsPage, VersionHeader } from "@/components/admin/settings-page";
+import { SettingsPage, SettingsView } from "@/components/admin/settings-page";
 import { requirePlatform } from "@/lib/admin/guard";
 import { fetchAppearance } from "@/lib/admin/settings-server";
 import { DEFAULT_PALETTE, isPaletteId } from "@/lib/theme/palettes";
@@ -17,13 +17,12 @@ const PERMISSION = "admin:appearance.manage";
 async function AppearanceView() {
   const session = await requirePlatform(PERMISSION);
   const current = await fetchAppearance(session.accessToken);
-  if (!current)
-    return <p className="text-muted-foreground">Apparence indisponible. Rechargez la page dans un instant.</p>;
   return (
-    <div className="flex flex-col gap-8">
-      <VersionHeader version={current.version} createdAt={current.created_at} />
-      <PalettePicker key={current.version} saved={isPaletteId(current.palette) ? current.palette : DEFAULT_PALETTE} />
-    </div>
+    <SettingsView title="Apparence" current={current}>
+      {current ? (
+        <PalettePicker key={current.version} saved={isPaletteId(current.palette) ? current.palette : DEFAULT_PALETTE} />
+      ) : null}
+    </SettingsView>
   );
 }
 

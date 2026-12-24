@@ -9,8 +9,10 @@ import { useEffect, useState } from "react";
 function remaining(deadline: number, now: number) {
   const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
   const minutes = Math.floor(seconds / 60);
-  if (minutes >= 60) return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
-  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+  if (minutes >= 60) return `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}`;
+  // Unités écrites : « 14:16 » se lisait comme une heure de la journée.
+  const rest = `${seconds % 60}\u00a0s`;
+  return minutes > 0 ? `${minutes}\u00a0min\u00a0${rest}` : rest;
 }
 
 export function Countdown({ deadline }: { deadline: string }) {

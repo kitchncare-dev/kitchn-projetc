@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
-import { Facts, Section, shownOf } from "@/components/admin/detail";
+import { AdminBack } from "@/components/admin/admin-nav";
+import { AdminRecord } from "@/components/admin/admin-page";
+import { Section, shownOf } from "@/components/admin/detail";
 import { SuspensionPanel } from "@/components/admin/suspension-panel";
+import { Avatar } from "@/components/ui/avatar";
+import { Fronton, PageBody } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
+import { Panel } from "@/components/ui/panel";
+import { Plate } from "@/components/ui/plate";
+import { RowContent, RowLink, RowList, RowMeta, RowTitle, rowClass } from "@/components/ui/row-list";
+import { Status } from "@/components/ui/status";
 import { ORGANIZATION_STATUS_LABEL, ORGANIZATION_TYPE_LABEL } from "@/lib/admin/accounts";
 import { fetchOrganization } from "@/lib/admin/accounts-server";
 import { requirePlatform } from "@/lib/admin/guard";
@@ -40,131 +47,129 @@ async function OrganizationView({ params }: { params: Promise<{ id: string }> })
   const membersShown = shownOf(organization.members.length, organization.members_total);
   const establishmentsShown = shownOf(organization.establishments.length, organization.establishments_total);
 
+  const showEstablishments = organization.type === "CUSTOMER" || organization.establishments_total > 0;
+
   return (
-    <div className="flex flex-col gap-4 sm:gap-6">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{organization.trade_name ?? organization.legal_name}</h1>
-        <p className={suspended ? "mt-2 font-medium text-destructive" : "mt-2 font-medium"}>
-          {ORGANIZATION_TYPE_LABEL[organization.type] ?? organization.type} · {ORGANIZATION_STATUS_LABEL[organization.status] ?? organization.status}
-          {suspended && organization.suspended_at ? ` depuis le ${dateFormat.format(new Date(organization.suspended_at))}` : ""}
-        </p>
-        {suspended && organization.suspension_reason ? (
-          <p className="mt-1 text-muted-foreground">Motif : {organization.suspension_reason}</p>
-        ) : null}
-        {organization.archived_at ? (
-          <p className="mt-1 text-muted-foreground">Archivée le {dateFormat.format(new Date(organization.archived_at))}</p>
-        ) : null}
-      </div>
-
-      {canSuspend ? (
-        <Section id="suspension-title" title={suspended ? "Réactivation" : "Suspension"}>
-          <SuspensionPanel kind="organization" id={organization.id} suspended={suspended} />
-        </Section>
-      ) : null}
-
-      <Section id="identity-title" title="Identité">
-        <Facts
-          rows={[
-            ["Raison sociale", organization.legal_name],
-            ...(organization.technician_structure
-              ? ([["Structure", STRUCTURE_LABEL[organization.technician_structure] ?? organization.technician_structure]] as [string, string][])
-              : []),
-            ["SIRET", organization.siret ?? "Non renseigné"],
-            ["Forme juridique", organization.legal_form ?? "Non renseignée"],
-            ["Adresse", address || "Non renseignée"],
-            ["Création", dateFormat.format(new Date(organization.created_at))],
-          ]}
-        />
-      </Section>
-
-      <Section id="members-title" title="Membres">
-        {membersShown ? <p className="text-sm text-muted-foreground">{membersShown}.</p> : null}
-        {organization.members.length === 0 ? (
-          <p className="text-muted-foreground">Aucun membre actif.</p>
-        ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {organization.members.map((member) => {
-              const body = (
-                <>
-                  <span className="block font-medium">
-                    {member.first_name} {member.last_name}
-                  </span>
-                  <span className="block truncate text-sm text-muted-foreground">
-                    {roleLabel(member.role)} · {member.email}
-                  </span>
-                </>
-              );
-              return (
-                <li key={member.user_id}>
-                  {canOpenUser ? (
-                    <Link
-                      href={`/admin/utilisateurs/${member.user_id}`}
-                      className="block py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-2"
-                    >
-                      {body}
-                    </Link>
-                  ) : (
-                    <div className="py-3">{body}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
-
-      {organization.type === "CUSTOMER" || organization.establishments_total > 0 ? (
-        <Section id="establishments-title" title="Établissements">
-          {establishmentsShown ? <p className="text-sm text-muted-foreground">{establishmentsShown}.</p> : null}
-          {organization.establishments.length === 0 ? (
-            <p className="text-muted-foreground">Aucun établissement.</p>
+    <>
+      <Fronton
+        back={<AdminBack />}
+        title={organization.trade_name ?? organization.legal_name}
+        meta={[ORGANIZATION_TYPE_LABEL[organization.type] ?? organization.type, organization.city].filter(Boolean).join(" · ")}
+        status={
+          organization.archived_at ? (
+            <Status tone="off">Archivée le {dateFormat.format(new Date(organization.archived_at))}</Status>
           ) : (
-            <ul className="divide-y divide-border border-y border-border">
-              {organization.establishments.map((establishment) => (
-                <li key={establishment.id} className="flex flex-col gap-1 py-3">
-                  <span className="font-medium">{establishment.name}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {establishment.postal_code} {establishment.city}
-                    {establishment.archived_at ? ` · archivé le ${dateFormat.format(new Date(establishment.archived_at))}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      ) : null}
+            <Status tone={suspended ? "problem" : "done"}>
+              {ORGANIZATION_STATUS_LABEL[organization.status] ?? organization.status}
+              {suspended && organization.suspended_at ? ` depuis le ${dateFormat.format(new Date(organization.suspended_at))}` : ""}
+            </Status>
+          )
+        }
+      />
+      <PageBody
+        aside={
+          <>
+            <Section id="identity-title" title="Identité">
+              <Plate
+                columns={1}
+                items={[
+                  { label: "Raison sociale", value: organization.legal_name },
+                  organization.technician_structure
+                    ? { label: "Structure", value: STRUCTURE_LABEL[organization.technician_structure] ?? organization.technician_structure }
+                    : null,
+                  { label: "SIRET", value: organization.siret ?? "Non renseigné" },
+                  { label: "Forme juridique", value: organization.legal_form ?? "Non renseignée" },
+                  { label: "Adresse", value: address || "Non renseignée" },
+                  { label: "Création", value: dateFormat.format(new Date(organization.created_at)) },
+                ]}
+              />
+              {can(session.platform, "admin:audit.read") ? (
+                <RowList aria-label="Journal">
+                  <li>
+                    <RowLink href={`/admin/journal?organisation=${organization.id}`}>
+                      <RowTitle className="font-medium">Actions dans cette organisation</RowTitle>
+                    </RowLink>
+                  </li>
+                </RowList>
+              ) : null}
+            </Section>
+            {canSuspend ? <SuspensionPanel kind="organization" id={organization.id} suspended={suspended} /> : null}
+          </>
+        }
+      >
+        {suspended && organization.suspension_reason ? (
+          <Notice tone="danger" title="Motif de la suspension">
+            {organization.suspension_reason}
+          </Notice>
+        ) : null}
 
-      {can(session.platform, "admin:audit.read") ? (
-        <Section id="journal-title" title="Journal">
-          <Link
-            href={`/admin/journal?organisation=${organization.id}`}
-            className="inline-flex min-h-11 items-center self-start font-medium underline underline-offset-4"
-          >
-            Actions dans cette organisation
-          </Link>
-        </Section>
-      ) : null}
-    </div>
+        <Panel id="members-title" title="Membres" description={membersShown}>
+          {organization.members.length === 0 ? (
+            <p className="text-muted-foreground">Aucun membre actif.</p>
+          ) : (
+            <RowList>
+              {organization.members.map((member) => {
+                const lead = <Avatar firstName={member.first_name} lastName={member.last_name} />;
+                const body = (
+                  <>
+                    <RowTitle>
+                      {member.first_name} {member.last_name}
+                    </RowTitle>
+                    <RowMeta className="break-words">
+                      {roleLabel(member.role)} · {member.email}
+                    </RowMeta>
+                  </>
+                );
+                return (
+                  <li key={member.user_id}>
+                    {canOpenUser ? (
+                      <RowLink href={`/admin/utilisateurs/${member.user_id}`} lead={lead}>
+                        {body}
+                      </RowLink>
+                    ) : (
+                      <div className={rowClass}>
+                        <RowContent lead={lead}>{body}</RowContent>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </RowList>
+          )}
+        </Panel>
+
+        {showEstablishments ? (
+          <Panel id="establishments-title" title="Établissements" description={establishmentsShown}>
+            {organization.establishments.length === 0 ? (
+              <p className="text-muted-foreground">Aucun établissement.</p>
+            ) : (
+              <RowList>
+                {organization.establishments.map((establishment) => (
+                  <li key={establishment.id} className={rowClass}>
+                    <RowContent>
+                      <RowTitle>{establishment.name}</RowTitle>
+                      <RowMeta>
+                        {establishment.postal_code} {establishment.city}
+                      </RowMeta>
+                      {establishment.archived_at ? (
+                        <Status tone="off">Archivé le {dateFormat.format(new Date(establishment.archived_at))}</Status>
+                      ) : null}
+                    </RowContent>
+                  </li>
+                ))}
+              </RowList>
+            )}
+          </Panel>
+        ) : null}
+      </PageBody>
+    </>
   );
 }
 
 export default function OrganizationPage({ params }: PageProps<"/admin/organisations/[id]">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-2xl">
-        <div className="mt-2">
-          <Suspense
-            fallback={
-              <div aria-hidden="true" className="flex flex-col gap-6">
-                <div className="h-9 w-2/3 animate-pulse rounded-md bg-muted" />
-                <div className="h-96 animate-pulse rounded-md bg-muted" />
-              </div>
-            }
-          >
-            <OrganizationView params={params} />
-          </Suspense>
-        </div>
-      </div>
-    </main>
+    <AdminRecord>
+      <OrganizationView params={params} />
+    </AdminRecord>
   );
 }

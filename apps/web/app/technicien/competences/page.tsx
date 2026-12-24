@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { LockedNotice, ProfileSection, SectionSkeleton } from "@/components/technician/profile-section";
+import { LockedNotice, ProfileSection } from "@/components/technician/profile-section";
 import { apiFetch } from "@/lib/api/server";
+import { FormSkeleton } from "@/components/ui/fronton";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 
 import { SkillsForm, type CatalogType, type CategoryNode } from "./skills-form";
@@ -45,8 +46,9 @@ export default function SkillsPage() {
   return (
     <ProfileSection
       title="Compétences"
+      meta="Les demandes vous sont proposées pour les équipements cochés ici."
     >
-      <Suspense fallback={<SectionSkeleton />}>
+      <Suspense fallback={<FormSkeleton />}>
         <Skills />
       </Suspense>
     </ProfileSection>

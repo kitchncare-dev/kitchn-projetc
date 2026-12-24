@@ -10,7 +10,7 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | Connaître une fonctionnalité en détail | la fiche `fonctionnalites/F<XX>-*.md` (liste ci-dessous) |
 | Savoir quelles décisions produit sont encore ouvertes | `fonctionnalites/regles-a-valider.md` |
 | Voir les pages du site, leurs boutons et ce qu'ils appellent | `web/README.md` |
-| Connaître les règles de design du site | `web/direction-artistique.md` (et la skill `kitchn-design`) |
+| Connaître l'identité et les composants du site | `web/identite-visuelle.md` (couleurs, formes, composants), puis `web/direction-artistique.md` (règles du propriétaire) |
 | Comprendre comment le site distingue restaurateur, technicien et administration | `web/espaces.md` |
 | Comprendre l'architecture | `architecture/vue-ensemble.md` |
 | Trouver une route de l'API | `architecture/routes.md` (conventions : `architecture/api.md`) |

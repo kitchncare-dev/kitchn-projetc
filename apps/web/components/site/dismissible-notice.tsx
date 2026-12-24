@@ -18,7 +18,7 @@ export function DismissibleNotice({
   children,
 }: {
   notice: NoticeKey;
-  /** Filet neutre et texte atténué (rappel secondaire) au lieu du filet de couleur. */
+  /** Rappel secondaire : fond inox et texte atténué. */
   muted?: boolean;
   className?: string;
   children: ReactNode;
@@ -28,8 +28,8 @@ export function DismissibleNotice({
   const label = hideLabel(notice);
   return (
     <div role="status" className={cn(
-        "flex items-start gap-2 border-l-2 pl-3 text-sm",
-        muted ? "border-border text-muted-foreground" : "border-primary",
+        "flex items-start gap-2 rounded-xl pl-4",
+        muted ? "bg-muted text-sm text-muted-foreground" : "bg-info-soft",
         className,
       )}>
       <p className="min-w-0 flex-1 py-3">{children}</p>
@@ -42,7 +42,7 @@ export function DismissibleNotice({
           // Sans réseau, le rappel reviendra au prochain chargement : rien d'autre à faire.
           void hideNotice(notice).catch(() => undefined);
         }}
-        className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex size-11 shrink-0 items-center justify-center cursor-pointer rounded-md text-muted-foreground hover:text-foreground"
       >
         <X aria-hidden="true" className="size-5" />
       </button>

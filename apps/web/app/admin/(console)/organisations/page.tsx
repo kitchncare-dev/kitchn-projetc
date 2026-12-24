@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Suspense } from "react";
 
-import { FilterLinks, Pager } from "@/components/admin/list-controls";
-import { Button } from "@/components/ui/button";
-import { SearchField } from "@/components/ui/search-field";
+import { AdminBack } from "@/components/admin/admin-nav";
+import { AdminPage } from "@/components/admin/admin-page";
+import { ListSearch, Pager } from "@/components/admin/list-controls";
+import { RecordList, RecordRow } from "@/components/admin/record-list";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterChips } from "@/components/ui/filter-chips";
+import { Fronton, PageBody } from "@/components/ui/fronton";
+import { ListTools } from "@/components/ui/list-tools";
+import { Notice } from "@/components/ui/notice";
+import { Status } from "@/components/ui/status";
+import { TabLinks } from "@/components/ui/tab-links";
 import {
   ACCOUNT_STATUSES,
   ORGANIZATION_STATUS_FILTER_LABEL,
@@ -14,7 +20,7 @@ import {
   ORGANIZATION_TYPE_LABEL,
 } from "@/lib/admin/accounts";
 import { PAGE_SIZE, fetchOrganizations } from "@/lib/admin/accounts-server";
-import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
+import { requirePlatform } from "@/lib/admin/guard";
 
 // A12 : organisations (docs/web/pages-admin.md, F06). `?type=`, `?statut=`, `?q=` (raison sociale, nom
 // commercial, ville, début du SIRET) et `?page=`.
@@ -52,100 +58,100 @@ async function OrganizationsView({ searchParams }: { searchParams: PageProps<"/a
     q: filter.q || null,
     page,
   });
-  if (!result) return <p className="text-muted-foreground">Liste indisponible.</p>;
-  const pages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
-
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <FilterLinks
-          label="Filtrer par type"
-          options={[null, ...ORGANIZATION_TYPES].map((value) => ({
-            label: value ? ORGANIZATION_TYPE_FILTER_LABEL[value] : "Tous les types",
+  const fronton = (
+    <Fronton
+      back={<AdminBack />}
+      title="Organisations"
+      tabs={
+        <TabLinks
+          label="Organisations par type"
+          items={[null, ...ORGANIZATION_TYPES].map((value) => ({
+            key: value ?? "toutes",
+            label: value ? ORGANIZATION_TYPE_FILTER_LABEL[value] : "Toutes",
             href: href({ ...filter, type: value }),
             current: value === filter.type,
           }))}
         />
-        <FilterLinks
-          label="Filtrer par statut"
-          options={[null, ...ACCOUNT_STATUSES].map((value) => ({
-            label: value ? ORGANIZATION_STATUS_FILTER_LABEL[value] : "Tous les statuts",
-            href: href({ ...filter, statut: value }),
-            current: value === filter.statut,
-          }))}
-        />
-      </div>
+      }
+    />
+  );
+  if (!result)
+    return (
+      <>
+        {fronton}
+        <PageBody>
+          <Notice tone="warning">Liste indisponible. Rechargez la page dans un instant.</Notice>
+        </PageBody>
+      </>
+    );
 
-      <form action="/admin/organisations" className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        {filter.type ? <input type="hidden" name="type" value={filter.type} /> : null}
-        {filter.statut ? <input type="hidden" name="statut" value={filter.statut} /> : null}
-        <div className="flex-1">
-          <SearchField label="Rechercher" name="q" defaultValue={filter.q} maxLength={100} placeholder="Raison sociale, nom commercial, ville ou début du SIRET" />
-        </div>
-        <Button type="submit" variant="outline" size="touch">
-          Rechercher
-        </Button>
-      </form>
+  return (
+    <>
+      {fronton}
+      <PageBody className="gap-6">
+        <ListTools
+          search={
+            <ListSearch
+              action="/admin/organisations"
+              placeholder="Raison sociale, nom commercial, ville ou début du SIRET"
+              value={filter.q}
+              hidden={{ type: filter.type, statut: filter.statut }}
+            />
+          }
+        >
+          <FilterChips
+            label="Filtrer par statut"
+            items={[null, ...ACCOUNT_STATUSES].map((value) => ({
+              key: value ?? "tous",
+              label: value ? ORGANIZATION_STATUS_FILTER_LABEL[value] : "Tous statuts",
+              href: href({ ...filter, statut: value }),
+              current: value === filter.statut,
+            }))}
+          />
+        </ListTools>
 
-      {result.items.length === 0 ? (
-        <p className="text-muted-foreground">
-          {filter.q || filter.type || filter.statut ? "Aucune organisation ne correspond." : "Aucune organisation."}
-        </p>
-      ) : (
-        <ul className="divide-y divide-border border-y border-border">
-          {result.items.map((organization) => (
-            <li key={organization.id}>
-              <Link
+        {result.items.length === 0 ? (
+          <EmptyState title={filter.q || filter.type || filter.statut ? "Aucune organisation ne correspond" : "Aucune organisation"}>
+            {filter.q ? "Essayez avec une partie du nom, la ville ou le début du SIRET." : null}
+          </EmptyState>
+        ) : (
+          <RecordList headings={["Organisation", "Statut", "Ville"]}>
+            {result.items.map((organization) => (
+              <RecordRow
+                key={organization.id}
                 href={`/admin/organisations/${organization.id}`}
-                className="flex flex-col gap-1 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-2"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{organization.trade_name ?? organization.legal_name}</span>
-                  <span className="block truncate text-sm text-muted-foreground">
+                title={organization.trade_name ?? organization.legal_name}
+                meta={
+                  <>
                     {ORGANIZATION_TYPE_LABEL[organization.type] ?? organization.type}
-                    {organization.city ? ` · ${organization.city}` : ""}
                     {organization.siret ? ` · ${organization.siret}` : ""}
-                  </span>
-                </span>
-                <span className="shrink-0 text-sm sm:text-right">
-                  <span className={organization.status === "SUSPENDED" ? "block font-medium text-destructive" : "block font-medium"}>
-                    {ORGANIZATION_STATUS_LABEL[organization.status] ?? organization.status}
-                  </span>
-                  {organization.archived_at ? <span className="block text-muted-foreground">Archivée</span> : null}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                  </>
+                }
+                status={
+                  organization.archived_at ? (
+                    <Status tone="off">Archivée</Status>
+                  ) : (
+                    <Status tone={organization.status === "SUSPENDED" ? "problem" : "done"}>
+                      {ORGANIZATION_STATUS_LABEL[organization.status] ?? organization.status}
+                    </Status>
+                  )
+                }
+                detail={organization.city}
+              />
+            ))}
+          </RecordList>
+        )}
 
-      <Pager page={page} pages={pages} href={(target) => href(filter, target)} />
-    </div>
+        <Pager page={page} pages={Math.ceil(result.total / PAGE_SIZE)} href={(target) => href(filter, target)} />
+      </PageBody>
+    </>
   );
 }
 
 export default function OrganizationsPage({ searchParams }: PageProps<"/admin/organisations">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-4xl">
-        <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
-          <PlatformGate permission="admin:organization.read">
-            <h1 className="text-3xl font-semibold tracking-tight">Organisations</h1>
-            <div className="mt-8">
-              <Suspense
-                fallback={
-                  <div aria-hidden="true" className="flex flex-col gap-6">
-                    <div className="h-24 w-3/4 animate-pulse rounded-md bg-muted" />
-                    <div className="h-64 animate-pulse rounded-md bg-muted" />
-                  </div>
-                }
-              >
-                <OrganizationsView searchParams={searchParams} />
-              </Suspense>
-            </div>
-          </PlatformGate>
-        </Suspense>
-      </div>
-    </main>
+    <AdminPage title="Organisations" permission="admin:organization.read" tabs>
+      <OrganizationsView searchParams={searchParams} />
+    </AdminPage>
   );
 }

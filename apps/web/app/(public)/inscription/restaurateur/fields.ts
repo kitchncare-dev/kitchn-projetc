@@ -37,13 +37,13 @@ export const FIELD_MESSAGES: Record<SignupField, string> = {
   legal_name: "Indiquez la raison sociale de votre entreprise.",
   trade_name: "Le nom commercial ne peut pas dépasser 200 caractères.",
   siret: "Le SIRET compte 14 chiffres.",
-  establishment_name: "Indiquez le nom de l'établissement.",
+  establishment_name: "Indiquez le nom de l’établissement.",
   establishment_kind: "Choisissez le type de lieu : restaurant, cantine, dark kitchen…",
-  address_line1: "Indiquez l'adresse de l'établissement.",
-  address_line2: "Le complément d'adresse ne peut pas dépasser 200 caractères.",
+  address_line1: "Indiquez l’adresse de l’établissement.",
+  address_line2: "Le complément d’adresse ne peut pas dépasser 200 caractères.",
   postal_code: "Indiquez un code postal à 5 chiffres.",
   city: "Indiquez la ville.",
-  access_instructions: "Les consignes d'accès ne peuvent pas dépasser 1 000 caractères.",
+  access_instructions: "Les consignes d’accès ne peuvent pas dépasser 1 000 caractères.",
   accepted_legal_document_ids:
-    "Cochez la case pour accepter les conditions d'utilisation et la politique de confidentialité.",
+    "Cochez la case pour accepter les conditions d’utilisation et la politique de confidentialité.",
 };

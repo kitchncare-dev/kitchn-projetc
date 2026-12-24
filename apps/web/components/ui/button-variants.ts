@@ -1,38 +1,39 @@
 import { cva } from "class-variance-authority"
 
-// Tout bouton est une pilule (kitchn-design, section 1, « Forme ») ; seuls les boutons d'un groupe gardent un rayon net.
-// Mouvement : léger enfoncement à l'appui, survol adouci ; coupé si l'utilisateur réduit les animations.
-// Classes des boutons, sans "use client" : utilisables aussi pour styler un lien dans un composant serveur.
+// Boutons du site (docs/web/identite-visuelle.md, section 7), sans "use client" : utilisables aussi pour styler un
+// lien dans un composant serveur. `default` est la touche jaune (utilitaire `key` de globals.css), une par écran.
+// Focus : contour global de globals.css. Zones tactiles : 44 px par défaut, 52 px pour l'action principale (`touch`).
 export const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-out outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:active:not-aria-[haspopup]:scale-97 motion-safe:data-pressed:scale-97 disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 data-pending:cursor-wait data-pending:opacity-90 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border-[1.5px] text-base font-semibold whitespace-nowrap no-underline transition-[color,background-color,border-color,box-shadow,transform] duration-100 ease-out select-none disabled:pointer-events-none disabled:text-muted-foreground data-disabled:pointer-events-none data-disabled:text-muted-foreground data-pending:cursor-wait aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-sm",
+        /** Primaire : fait avancer. */
+        default: "key",
+        /** Secondaire : une autre issue possible. */
         outline:
-          "border-input/60 bg-card hover:border-input hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border-foreground bg-transparent text-foreground hover:bg-accent aria-expanded:bg-accent disabled:border-border data-disabled:border-border data-pressed:bg-secondary",
+        /** Tertiaire : un outil de la page (itinéraire, appeler, filtrer). */
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
-        ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
-        destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline dark:underline",
+          "border-transparent bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_9%)] aria-expanded:bg-accent disabled:bg-muted data-disabled:bg-muted",
+        /** Action d'appoint, dans une ligne ou une barre. */
+        ghost: "border-transparent text-foreground hover:bg-secondary aria-expanded:bg-secondary",
+        /** Supprimer, refuser, se désister. */
+        destructive: "border-transparent text-destructive hover:bg-destructive-soft data-pressed:bg-destructive-soft",
+        /** Confirmation finale d'une action irréversible. */
+        danger: "border-transparent bg-destructive text-background hover:opacity-90",
+        link: "border-transparent text-anchor",
       },
       size: {
-        default:
-          "h-9 gap-1.5 px-2.5 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-6 gap-1 px-2 text-xs in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1 px-2.5 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5",
-        lg: "h-10 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        icon: "size-9",
-        "icon-xs":
-          "size-6 in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm":
-          "size-8 in-data-[slot=button-group]:rounded-md",
-        "icon-lg": "size-10",
-        // Zone tactile de 48 px : actions principales des pages publiques et des formulaires
-        touch: "h-12 gap-2 px-5 text-base has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
+        default: "h-11 gap-2 px-4",
+        xs: "h-7 gap-1 px-2 text-sm [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-9 gap-1.5 px-3 text-sm [&_svg:not([class*='size-'])]:size-4",
+        lg: "h-12 gap-2 px-5",
+        icon: "size-11",
+        "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-sm": "size-9 [&_svg:not([class*='size-'])]:size-4",
+        "icon-lg": "size-11",
+        touch: "h-13 gap-2 px-5",
       },
     },
     defaultVariants: {

@@ -48,11 +48,11 @@ export function ResendVerification({
       {done ? null : (
         <Button
           type="button"
-          // Dans le bandeau, un lien souligné de 44 px de haut : une pilule de 48 px doublait la hauteur du bandeau.
+          // Dans le bandeau, un lien de 44 px de haut : un bouton plein doublait la hauteur du bandeau.
           variant={compact ? "link" : variant}
-          size={compact ? "lg" : "touch"}
+          size={compact ? "default" : "touch"}
           isDisabled={pending}
-          className={compact ? "h-11 px-1 underline" : "self-start"}
+          className={compact ? "h-11 px-1 text-sm" : "self-start"}
           aria-label={compact ? "Renvoyer le lien de vérification" : undefined}
           onPress={() =>
             startTransition(async () => setResult(await resendVerification()))
@@ -62,7 +62,6 @@ export function ResendVerification({
             <>
               <LoaderCircle
                 aria-hidden="true"
-                data-icon="inline-start"
                 className="animate-spin"
               />
               {compact ? "Envoi…" : "Envoi en cours"}
@@ -82,7 +81,7 @@ export function ResendVerification({
             {" "}
             <Link
               href="/connexion"
-              className="font-medium text-primary underline underline-offset-4"
+              className="text-anchor"
             >
               Se connecter
             </Link>

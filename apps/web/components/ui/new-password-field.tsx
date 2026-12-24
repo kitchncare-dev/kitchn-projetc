@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
+import { AnimatePresence, motion, type Transition } from "motion/react";
 import {
   Input as InputPrimitive,
   TextField as TextFieldPrimitive,
   type TextFieldProps as TextFieldPrimitiveProps,
 } from "react-aria-components";
 
+import { controlClass } from "@/components/ui/control";
 import { FieldDescription, FieldError, Label } from "@/components/ui/field";
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, isPasswordValid } from "@/lib/auth/password";
+import { REDUCED_MOTION, useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
 // Champ « mot de passe » d'une création de compte (inscriptions restaurateur et technicien).
@@ -126,7 +128,7 @@ export function NewPasswordField({
   const [selection, setSelection] = useState({ start: 0, end: 0, scroll: 0 });
   const input = useRef<HTMLInputElement>(null);
   const frame = useRef(0);
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useMediaQuery(REDUCED_MOTION);
 
   const chars = Array.from(value);
   const level = passwordStrength(value);
@@ -200,23 +202,22 @@ export function NewPasswordField({
           onScroll={sync}
           data-slot="input"
           className={cn(
-            "peer block h-12 w-full min-w-0 rounded-full border border-input bg-card pr-14 pl-5 font-mono text-base outline-none transition-[border-color,box-shadow,background-color] duration-200",
+            controlClass,
+            "peer pr-14 font-mono",
             // Le texte réel est invisible : son rendu est redessiné au-dessus.
             "text-transparent caret-transparent [-webkit-text-fill-color:transparent] selection:bg-transparent [&::-ms-reveal]:hidden",
-            "autofill:shadow-[inset_0_0_0_100px_var(--color-card)]",
-            "data-hovered:border-foreground/60 data-focused:border-ring data-focused:ring-4 data-focused:ring-ring/20",
-            "data-invalid:border-destructive data-invalid:data-focused:ring-destructive/20",
-            "data-disabled:cursor-not-allowed data-disabled:opacity-50 read-only:bg-muted",
+            "autofill:shadow-[inset_0_0_0_100px_var(--color-background)]",
+            "read-only:bg-muted",
           )}
         />
 
         {/* Rendu de la saisie : même décalage que le texte du champ (bordure + marge intérieure). */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-px overflow-hidden rounded-full">
-          <div className="absolute inset-y-0 right-13 left-5 overflow-hidden font-mono text-base text-foreground">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-px overflow-hidden rounded-md">
+          <div className="absolute inset-y-0 right-13 left-4 overflow-hidden font-mono text-base text-foreground">
             <div className="relative flex h-full items-center" style={{ transform: `translateX(${-selection.scroll}px)` }}>
               {focused && selection.end > selection.start ? (
                 <span
-                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm bg-primary/25"
+                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm bg-primary/50"
                   style={{ left: `${selection.start}ch`, width: `${selection.end - selection.start}ch` }}
                 />
               ) : null}
@@ -230,7 +231,7 @@ export function NewPasswordField({
                   animate={reduceMotion ? { opacity: 1 } : { opacity: [1, 1, 0, 0] }}
                   transition={reduceMotion ? INSTANT : BLINK}
                   style={{ left: `${selection.end}ch` }}
-                  className="absolute top-1/2 -ml-px h-5 w-0.5 -translate-y-1/2 rounded-full bg-foreground"
+                  className="absolute top-1/2 -ml-px h-5 w-0.5 -translate-y-1/2 bg-foreground"
                 />
               ) : null}
             </div>
@@ -245,22 +246,22 @@ export function NewPasswordField({
           // Garde le focus dans le champ : on continue de taper après avoir affiché le mot de passe.
           onPointerDown={(event) => event.preventDefault()}
           onClick={toggle}
-          className="absolute inset-y-1 right-1 flex w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
+          className="absolute inset-y-1 right-1 flex w-11 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
         >
           <Eye open={visible} reduceMotion={reduceMotion} />
         </button>
       </div>
 
       {/* Jauge toujours en place (hauteur fixe) : la page ne bouge pas quand la saisie commence. */}
-      <div className="flex flex-col gap-2 px-1">
+      <div className="flex flex-col gap-2">
         <div aria-hidden="true" className="flex gap-1.5">
           {LEVELS.map((name, index) => (
-            <span key={name} className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+            <span key={name} className="h-1.5 flex-1 overflow-hidden bg-secondary">
               <motion.span
                 initial={false}
                 animate={{ scaleX: index < level ? 1 : 0 }}
                 transition={reduceMotion ? INSTANT : { ...SPRING, delay: index * 0.04 }}
-                className={cn("block h-full origin-left rounded-full", level === 1 ? "bg-destructive" : "bg-foreground")}
+                className={cn("block h-full origin-left", level === 1 ? "bg-destructive" : level < 4 ? "bg-warning" : "bg-success")}
               />
             </span>
           ))}

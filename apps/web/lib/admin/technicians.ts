@@ -1,5 +1,6 @@
 // Rubrique techniciens de l'administration (A20 à A22, F10, F11). Types et libellés partagés.
 
+import type { StatusTone } from "@/components/ui/status";
 import type { Coverage } from "@/lib/technician/coverage";
 
 export const VERIFICATION_STATUSES = ["SUBMITTED", "IN_REVIEW", "CHANGES_REQUESTED", "ACCEPTED", "REFUSED", "SUSPENDED", "DRAFT"] as const;
@@ -12,6 +13,17 @@ export const VERIFICATION_LABEL: Record<string, string> = {
   ACCEPTED: "Accepté",
   REFUSED: "Refusé",
   SUSPENDED: "Suspendu",
+};
+
+/** Voyant du statut, vu par l'administration : « à instruire » attend une action d'ici. */
+export const VERIFICATION_TONE: Record<string, StatusTone> = {
+  DRAFT: "off",
+  SUBMITTED: "todo",
+  IN_REVIEW: "progress",
+  CHANGES_REQUESTED: "wait",
+  ACCEPTED: "done",
+  REFUSED: "problem",
+  SUSPENDED: "problem",
 };
 
 /** Filtre de la liste : libellé court du statut. */
@@ -33,13 +45,27 @@ export const COMPLIANCE_LABEL: Record<string, string> = {
   MISSING_DOCUMENTS: "Justificatif manquant",
 };
 
+export const COMPLIANCE_TONE: Record<string, StatusTone> = {
+  OK: "done",
+  EXPIRING_SOON: "wait",
+  GRACE_PERIOD: "problem",
+  BLOCKED: "problem",
+  MISSING_DOCUMENTS: "problem",
+};
+
+export const DOCUMENT_STATUS_TONE: Record<string, StatusTone> = { PENDING: "todo", ACCEPTED: "done", REJECTED: "problem" };
+
 export const DOCUMENT_STATUS_LABEL: Record<string, string> = {
   PENDING: "À vérifier",
   ACCEPTED: "Accepté",
   REJECTED: "Refusé",
 };
 
-export const STRUCTURE_LABEL: Record<string, string> = { INDEPENDENT: "Indépendant", COMPANY: "Société" };
+export const STRUCTURE_LABEL: Record<string, string> = {
+  INDEPENDENT: "Indépendant",
+  COMPANY: "Société",
+  CHR: "Service technique d’un CHR",
+};
 
 export type TechnicianUser = { id: string; email: string; first_name: string; last_name: string };
 
@@ -118,7 +144,7 @@ export type DocumentTypeRow = {
 
 /** Décisions sur un dossier ; `reason` : motif obligatoire (envoyé au technicien), facultatif ou absent. */
 export const DECISIONS: Record<string, { label: string; done: string; reason: "required" | "optional" | "none" }> = {
-  start_review: { label: "Commencer l'instruction", done: "Instruction commencée", reason: "none" },
+  start_review: { label: "Commencer l’instruction", done: "Instruction commencée", reason: "none" },
   accept: { label: "Accepter", done: "Dossier accepté", reason: "optional" },
   request_changes: { label: "Demander un complément", done: "Complément demandé", reason: "required" },
   refuse: { label: "Refuser", done: "Dossier refusé", reason: "required" },

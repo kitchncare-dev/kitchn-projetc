@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 
+import { Outcome } from "@/components/site/outcome";
 import { ResendVerification } from "@/components/site/resend-verification";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -12,42 +13,11 @@ import {
   type ConfirmResult,
 } from "@/lib/auth/email-verification";
 
-function Outcome({
-  tone,
-  title,
-  children,
-}: {
-  tone: "success" | "error";
-  title: string;
-  children: ReactNode;
-}) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => headingRef.current?.focus(), []);
-  return (
-    <section aria-labelledby="resultat" className="flex flex-col gap-4">
-      {tone === "success" ? (
-        <CircleCheck aria-hidden="true" className="size-8 text-primary" />
-      ) : (
-        <TriangleAlert aria-hidden="true" className="size-8 text-destructive" />
-      )}
-      <h2
-        id="resultat"
-        ref={headingRef}
-        tabIndex={-1}
-        className="text-2xl font-semibold outline-none"
-      >
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
 const homeLink = (
   <Link
     href="/"
     prefetch={false}
-    className={buttonVariants({ size: "touch", className: "mt-4 w-full" })}
+    className={buttonVariants({ size: "touch" })}
   >
     Continuer
   </Link>
@@ -69,9 +39,9 @@ export function VerifyEmail() {
 
   if (token === "") {
     return (
-      <Outcome tone="error" title="Ce lien est incomplet">
-        <p className="text-muted-foreground">
-          Ouvrez le lien directement depuis l&apos;e-mail reçu, sans le
+      <Outcome tone="problem" title="Ce lien est incomplet">
+        <p>
+          Ouvrez le lien directement depuis l’e-mail reçu, sans le
           recopier.
         </p>
       </Outcome>
@@ -93,35 +63,33 @@ export function VerifyEmail() {
   switch (result.status) {
     case "verified":
       return (
-        <Outcome tone="success" title="Votre adresse est vérifiée">
-          <p className="text-muted-foreground">
+        <Outcome tone="done" title="Votre adresse est vérifiée" action={homeLink}>
+          <p>
             Merci. Vous pouvez continuer à utiliser Kitchn.
           </p>
-          {homeLink}
         </Outcome>
       );
     case "already_verified":
       return (
-        <Outcome tone="success" title="Votre adresse est déjà vérifiée">
-          <p className="text-muted-foreground">
-            Ce lien a déjà servi : rien d&apos;autre à faire.
+        <Outcome tone="done" title="Votre adresse est déjà vérifiée" action={homeLink}>
+          <p>
+            Ce lien a déjà servi : rien d’autre à faire.
           </p>
-          {homeLink}
         </Outcome>
       );
     case "invalid_link":
       return (
-        <Outcome tone="error" title="Ce lien n'est plus valable">
-          <p className="text-muted-foreground">
-            Un lien est valable 48 heures et ne sert qu&apos;une fois.
+        <Outcome tone="problem" title="Ce lien n’est plus valable">
+          <p>
+            Un lien est valable 48 heures et ne sert qu’une fois.
           </p>
           {result.signedIn ? (
             <ResendVerification variant="default" />
           ) : (
-            <p className="text-muted-foreground">
+            <p>
               <Link
                 href="/connexion"
-                className="font-medium text-primary underline underline-offset-4"
+                className="text-anchor"
               >
                 Connectez-vous
               </Link>{" "}
@@ -133,29 +101,30 @@ export function VerifyEmail() {
     default:
       return (
         <Outcome
-          tone="error"
+          tone="problem"
           title={
             result.status === "throttled"
               ? "Trop de tentatives"
               : "Vérification impossible pour le moment"
           }
+          action={
+            <Button
+              type="button"
+              size="touch"
+              onPress={() => {
+                setResult(null);
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Réessayer
+            </Button>
+          }
         >
-          <p className="text-muted-foreground">
+          <p>
             {result.status === "throttled"
               ? "Patientez quelques minutes, puis réessayez."
               : "Le service ne répond pas. Votre lien reste valable : réessayez dans quelques instants."}
           </p>
-          <Button
-            type="button"
-            size="touch"
-            className="mt-4 w-full"
-            onPress={() => {
-              setResult(null);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Réessayer
-          </Button>
         </Outcome>
       );
   }

@@ -16,7 +16,8 @@ import {
 
 import { cn } from "@/lib/utils";
 
-// Navigation d'un espace connecté : barre fixe en bas sur téléphone, dans l'en-tête à partir de md.
+// Navigation d'un espace connecté : barre fixe en bas sur téléphone, dans la barre émaillée du haut à partir de md. La
+// rubrique courante porte un trait d'encre ; le jaune reste réservé à l'action.
 // Les rubriques sont définies ici (composant client : une icône ne se transmet pas depuis le serveur).
 type Item = { href: string; label: string; icon: LucideIcon };
 
@@ -51,6 +52,7 @@ const ALSO: Record<string, string[]> = {
     "/technicien/zone",
     "/technicien/disponibilites",
     "/technicien/finances",
+    "/technicien/avis",
     "/technicien/equipe",
     "/technicien/compte",
   ],
@@ -75,19 +77,20 @@ export function SpaceNav({
 
   if (placement === "top") {
     return (
-      <nav aria-label={label} className="hidden md:block">
-        <ul className="flex items-center gap-1">
+      <nav aria-label={label} className="hidden self-stretch lg:block">
+        <ul className="flex h-full items-stretch gap-1">
           {ITEMS.map((item) => (
-            <li key={item.href}>
+            <li key={item.href} className="flex">
               <Link
                 href={item.href}
                 aria-current={isCurrent(item.href) ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                  isCurrent(item.href) && "text-foreground",
+                  "relative inline-flex min-h-11 items-center px-3 text-sm font-semibold transition-colors duration-100 focus-visible:-outline-offset-3 xl:px-4",
+                  isCurrent(item.href)
+                    ? "text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-foreground xl:after:inset-x-4"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <item.icon aria-hidden="true" className="size-4" />
                 {item.label}
               </Link>
             </li>
@@ -100,11 +103,11 @@ export function SpaceNav({
   return (
     <nav
       aria-label={label}
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background md:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul
         className={cn(
-          "grid",
+          "mx-auto grid max-w-2xl",
           ITEMS.length === 5 ? "grid-cols-5" : ITEMS.length === 4 ? "grid-cols-4" : "grid-cols-3",
         )}
       >
@@ -116,14 +119,13 @@ export function SpaceNav({
                 href={item.href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "flex min-h-16 flex-col items-center justify-center gap-1 text-xs text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
-                  current && "font-medium text-foreground",
+                  "relative flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground focus-visible:-outline-offset-3",
+                  current && "font-semibold text-foreground before:absolute before:inset-x-0 before:-top-px before:h-[3px] before:bg-foreground",
                 )}
               >
                 <item.icon
                   aria-hidden="true"
-                  className="size-5"
-                  strokeWidth={current ? 2.25 : 1.75}
+                  className={cn("size-6", current && "[stroke-width:2.25]")}
                 />
                 {item.label}
               </Link>

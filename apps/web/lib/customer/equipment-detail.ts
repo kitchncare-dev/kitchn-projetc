@@ -82,7 +82,7 @@ export const EVENT_LABEL: Record<string, string> = {
   DOCUMENT_ADDED: "Document ajouté",
   DOCUMENT_ARCHIVED: "Document retiré",
   HISTORY_ENTRY_ADDED: "Historique complété",
-  HISTORY_ENTRY_WITHDRAWN: "Entrée d'historique retirée",
+  HISTORY_ENTRY_WITHDRAWN: "Entrée d’historique retirée",
 };
 
 export const EQUIPMENT_TABS = [

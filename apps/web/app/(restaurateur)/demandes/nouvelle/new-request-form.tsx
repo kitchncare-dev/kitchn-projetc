@@ -10,7 +10,6 @@ import {
   useState,
   useTransition,
   type ComponentProps,
-  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, CloudUpload, ImageIcon, LoaderCircle, Send, Undo2, Video, X } from "lucide-react";
@@ -32,7 +31,10 @@ import { cancelQueued, enqueue, restoreQueued, type OutboxItem } from "@/lib/off
 import { pendingFiles } from "@/lib/offline/storage";
 import { DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES } from "@/lib/technician/documents";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { ChoiceCard } from "@/components/ui/choice-card";
+import { ChoiceCard, choiceCardClass, choiceListClass, choicePairClass } from "@/components/ui/choice-card";
+import { controlClass, toggleClass } from "@/components/ui/control";
+import { EquipmentDrawing } from "@/components/ui/equipment-icon";
+import { FormSection, fileLabelFocus, fileRowClass } from "@/components/ui/form-section";
 import { cn } from "@/lib/utils";
 import { compressPhoto } from "@/lib/photo-compression";
 import { videoCapabilities } from "@/lib/video-actions";
@@ -51,7 +53,7 @@ type CatalogOption = { id: string; name: string; thermalClass: "HOT" | "COLD" };
 /** Délai pendant lequel l'envoi aux techniciens peut encore être annulé (la demande reste alors en brouillon). */
 const GRACE_SECONDS = 10;
 
-/** Brouillon repris depuis « Mes demandes » (`?brouillon=`). */
+/** Brouillon repris depuis « Demandes » (`?brouillon=`). */
 export type DraftPrefill = {
   id: string;
   establishmentId: string;
@@ -71,13 +73,13 @@ const MAX_VIDEOS = 3;
 const URGENCIES: { value: Urgency; label: string; hint: string }[] = [
   { value: "URGENT", label: "Urgente", hint: "Le service est bloqué : un technicien au plus vite." },
   { value: "NORMAL", label: "Normale", hint: "La panne gêne mais le service continue." },
-  { value: "SCHEDULED", label: "Planifiée", hint: "Passage à la date et à l'heure de votre choix." },
+  { value: "SCHEDULED", label: "Planifiée", hint: "Passage à la date et à l’heure de votre choix." },
 ];
 
 // Pannes fréquentes : un clic les ajoute à la description, pour taper le moins possible.
 const SYMPTOMS: Record<"HOT" | "COLD", string[]> = {
-  HOT: ["Ne chauffe plus", "Ne s'allume plus", "Disjoncte", "Fuite d'eau", "Bruit anormal", "Message d'erreur"],
-  COLD: ["Ne refroidit plus", "Température trop haute", "Givre ou glace", "Fuite d'eau", "Bruit anormal", "Message d'erreur"],
+  HOT: ["Ne chauffe plus", "Ne s’allume plus", "Disjoncte", "Fuite d’eau", "Bruit anormal", "Message d’erreur"],
+  COLD: ["Ne refroidit plus", "Température trop haute", "Givre ou glace", "Fuite d’eau", "Bruit anormal", "Message d’erreur"],
 };
 
 const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -106,7 +108,7 @@ function scheduleBounds(): { min: string; max: string } {
 async function undoKeep(item: OutboxItem) {
   const removed = await cancelQueued(item.id);
   if (!removed) {
-    toast({ tone: "info", title: "Déjà en cours d'enregistrement : le brouillon ne peut plus être annulé." });
+    toast({ tone: "info", title: "Déjà en cours d’enregistrement : le brouillon ne peut plus être annulé." });
     return;
   }
   toast({
@@ -121,7 +123,6 @@ async function undoKeep(item: OutboxItem) {
   });
 }
 
-/** Choix unique en carte (bouton radio natif, toute la carte cliquable). */
 /** Nombre d'équipements au-delà duquel un champ de recherche filtre la liste. */
 const EQUIPMENT_SEARCH_FROM = 6;
 
@@ -130,15 +131,6 @@ function ChoiceRow(props: ComponentProps<typeof ChoiceCard>) {
     <li>
       <ChoiceCard {...props} />
     </li>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-3 font-heading text-xl font-semibold">{title}</legend>
-      {children}
-    </fieldset>
   );
 }
 
@@ -475,11 +467,11 @@ function RequestForm({
     if (preparing > 0) return;
     const nextErrors: Record<string, string> = {};
     if (addingNew) {
-      if (!newName.trim()) nextErrors.equipment = "Indiquez l'équipement en panne (par exemple : chambre froide).";
-      else if (!newThermal) nextErrors.equipment = "Précisez s'il produit du chaud ou du froid.";
-    } else if (!choice) nextErrors.equipment = "Choisissez l'équipement en panne.";
+      if (!newName.trim()) nextErrors.equipment = "Indiquez l’équipement en panne (par exemple : chambre froide).";
+      else if (!newThermal) nextErrors.equipment = "Précisez s’il produit du chaud ou du froid.";
+    } else if (!choice) nextErrors.equipment = "Choisissez l’équipement en panne.";
     if (!description.trim()) nextErrors.description = "Décrivez la panne en quelques mots.";
-    if (urgency === "SCHEDULED" && !scheduledFor) nextErrors.scheduled_for = "Choisissez la date et l'heure de passage.";
+    if (urgency === "SCHEDULED" && !scheduledFor) nextErrors.scheduled_for = "Choisissez la date et l’heure de passage.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       setMessage(INCOMPLETE);
@@ -489,9 +481,9 @@ function RequestForm({
     if (offline) {
       // Une vidéo ne se garde pas sur l'appareil (trop lourde) : elle part seulement en ligne
       if (videos.some((video) => !created.current.photos.has(video))) {
-        setErrors({ videos: "Les vidéos s'envoient seulement en ligne." });
+        setErrors({ videos: "Les vidéos s’envoient seulement en ligne." });
         setMessage(
-          "Hors ligne : retirez les vidéos pour garder la demande sur l'appareil, ou attendez le retour du réseau.",
+          "Hors ligne : retirez les vidéos pour garder la demande sur l’appareil, ou attendez le retour du réseau.",
         );
         return;
       }
@@ -590,7 +582,7 @@ function RequestForm({
     // Prévenir les techniciens se confirme en ligne, jamais en file (ADR 0013).
     if (!navigator.onLine) {
       setMessage(
-        "Connexion perdue : la demande n'est pas envoyée et reste dans vos brouillons. Renvoyez-la au retour du réseau.",
+        "Connexion perdue : la demande n’est pas envoyée et reste dans vos brouillons. Renvoyez-la au retour du réseau.",
       );
       return;
     }
@@ -675,14 +667,15 @@ function RequestForm({
         event.preventDefault();
         submit();
       }}
-      className="flex flex-col gap-10"
+      className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-14"
     >
+      <div className="flex min-w-0 flex-col gap-10">
       {message ? (
         <div
           ref={messageRef}
           tabIndex={-1}
           role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive outline-none"
+          className="rounded-xl bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive outline-none"
         >
           {message}
         </div>
@@ -691,8 +684,8 @@ function RequestForm({
       {/* Pendant le délai d'annulation, la saisie est figée : une modification ne partirait pas. */}
       <fieldset disabled={graceLeft !== null} className="contents">
       {establishments.length > 1 ? (
-        <Section title="Établissement">
-          <ul className="flex flex-col gap-2">
+        <FormSection title="Établissement">
+          <ul className={choiceListClass}>
             {establishments.map((item) => (
               <ChoiceRow
                 key={item.id}
@@ -701,14 +694,14 @@ function RequestForm({
                 checked={establishmentId === item.id}
                 onChange={changeEstablishment}
               >
-                <span className="font-medium">{item.name}</span>
+                <span className="font-semibold">{item.name}</span>
               </ChoiceRow>
             ))}
           </ul>
-        </Section>
+        </FormSection>
       ) : null}
 
-      <Section title="Équipement en panne">
+      <FormSection title="Équipement en panne">
         {here.length > EQUIPMENT_SEARCH_FROM ? (
           <SearchField
             label="Rechercher un équipement"
@@ -719,7 +712,7 @@ function RequestForm({
           />
         ) : null}
         {here.length > 0 ? (
-          <ul className="flex flex-col gap-1.5">
+          <ul className={choiceListClass}>
             {shown.map((item) => (
               <ChoiceRow
                 key={item.id}
@@ -727,22 +720,24 @@ function RequestForm({
                 value={item.id}
                 checked={choice === item.id}
                 onChange={(value) => { clear("equipment"); setChoice(value); }}
-                className="min-h-12 py-2"
               >
-                <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="shrink-0">{item.name}</span>
-                  {item.detail ? (
-                    <span className="truncate text-sm font-normal text-muted-foreground">{item.detail}</span>
-                  ) : null}
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-semibold">{item.name}</span>
+                    {item.detail ? (
+                      <span className="truncate text-sm font-normal text-muted-foreground">{item.detail}</span>
+                    ) : null}
+                  </span>
+                  <EquipmentDrawing name={item.name} className="text-muted-foreground" />
                 </span>
               </ChoiceRow>
             ))}
             {shown.length === 0 ? (
-              <li className="py-2 text-sm text-muted-foreground">Aucun équipement ne correspond à « {equipmentQuery.trim()} ».</li>
+              <li className="px-4 py-3 text-sm text-muted-foreground">Aucun équipement ne correspond à « {equipmentQuery.trim()} ».</li>
             ) : null}
             {canAddEquipment ? (
-              <ChoiceRow name="equipment" value={OTHER} checked={choice === OTHER} onChange={(value) => { clear("equipment"); setChoice(value); }} className="min-h-12 py-2">
-                <span>Un autre équipement</span>
+              <ChoiceRow name="equipment" value={OTHER} checked={choice === OTHER} onChange={(value) => { clear("equipment"); setChoice(value); }}>
+                <span className="font-semibold">Un autre équipement</span>
               </ChoiceRow>
             ) : null}
           </ul>
@@ -769,9 +764,7 @@ function RequestForm({
                   <Button
                     key={type.id}
                     type="button"
-                    variant="outline"
-                    size="lg"
-                    className="min-h-11"
+                    variant="secondary"
                     onPress={() => {
                       clear("equipment");
                       setNewName(type.name);
@@ -784,7 +777,7 @@ function RequestForm({
                 ))}
               </div>
             ) : null}
-            <div role="radiogroup" aria-label="Chaud ou froid" className="grid grid-cols-2 gap-2">
+            <div role="radiogroup" aria-label="Chaud ou froid" className={choicePairClass}>
               {(
                 [
                   ["HOT", "Chaud", "four, friteuse…"],
@@ -793,10 +786,7 @@ function RequestForm({
               ).map(([value, label, hint]) => (
                 <label
                   key={value}
-                  className={cn(
-                    "flex min-h-14 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                    newThermal === value ? "border-primary bg-accent" : "border-border hover:bg-accent",
-                  )}
+                  className={choiceCardClass(newThermal === value)}
                 >
                   <input
                     type="radio"
@@ -808,7 +798,7 @@ function RequestForm({
                       setNewThermal(value);
                       setNewTypeId(null);
                     }}
-                    className="size-5 shrink-0 accent-primary outline-none"
+                    className={cn(toggleClass, "outline-none")}
                   />
                   <span>
                     <span className="block font-medium">{label}</span>
@@ -822,9 +812,9 @@ function RequestForm({
 
         {here.length === 0 && !canAddEquipment ? (
           <p className="text-muted-foreground">
-            Aucun équipement n&apos;est enregistré dans cet établissement, et votre
-            rôle ne permet pas d&apos;en ajouter. Demandez à un responsable de
-            l&apos;ajouter.
+            Aucun équipement n’est enregistré dans cet établissement, et votre
+            rôle ne permet pas d’en ajouter. Demandez à un responsable de
+            l’ajouter.
           </p>
         ) : null}
         {!addingNew && errors.equipment ? (
@@ -832,17 +822,15 @@ function RequestForm({
             {errors.equipment}
           </p>
         ) : null}
-      </Section>
+      </FormSection>
 
-      <Section title="Que se passe-t-il ?">
+      <FormSection title="Que se passe-t-il ?">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Pannes fréquentes">
           {symptoms.map((symptom) => (
             <Button
               key={symptom}
               type="button"
-              variant="outline"
-              size="lg"
-              className="min-h-11"
+              variant="secondary"
               onPress={() => addSymptom(symptom)}
             >
               {symptom}
@@ -851,7 +839,7 @@ function RequestForm({
         </div>
         <TextField
           label="Description"
-          description="Ce que vous constatez, depuis quand, un code d'erreur s'il s'affiche."
+          description="Ce que vous constatez, depuis quand, un code d’erreur s’il s’affiche."
           multiline
           value={description}
           onChange={(value) => {
@@ -861,10 +849,10 @@ function RequestForm({
           errorMessage={errors.description}
           maxLength={4000}
         />
-      </Section>
+      </FormSection>
 
-      <Section title="Urgence">
-        <ul className="flex flex-col gap-2">
+      <FormSection title="Urgence">
+        <ul className={choiceListClass}>
           {URGENCIES.map((item) => (
             <ChoiceRow
               key={item.value}
@@ -873,14 +861,14 @@ function RequestForm({
               checked={urgency === item.value}
               onChange={(value) => setUrgency(value as Urgency)}
             >
-              <span className="block font-medium">{item.label}</span>
-              <span className="block text-sm text-muted-foreground">{item.hint}</span>
+              <span className="block font-semibold">{item.label}</span>
+              <span className="block text-sm font-normal text-muted-foreground">{item.hint}</span>
             </ChoiceRow>
           ))}
         </ul>
         {urgency === "SCHEDULED" ? (
           <div className="flex flex-col gap-2">
-            <label htmlFor={`${ids}-date`} className="text-sm font-medium">
+            <label htmlFor={`${ids}-date`} className="text-sm font-semibold">
               Date et heure souhaitées
             </label>
             <input
@@ -896,10 +884,10 @@ function RequestForm({
               }}
               aria-invalid={Boolean(errors.scheduled_for) || undefined}
               aria-describedby={errors.scheduled_for ? `${ids}-date-aide ${ids}-date-erreur` : `${ids}-date-aide`}
-              className="block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
+              className={controlClass}
             />
             <p id={`${ids}-date-aide`} className="text-sm text-muted-foreground">
-              Au moins 24 h à l&apos;avance, au plus 30 jours.
+              Au moins 24 h à l’avance, au plus 30 jours.
             </p>
             {errors.scheduled_for ? (
               <p id={`${ids}-date-erreur`} className="text-sm text-destructive">
@@ -908,19 +896,20 @@ function RequestForm({
             ) : null}
           </div>
         ) : null}
-      </Section>
+      </FormSection>
 
-      <Section title={videoCaps ? "Photos et vidéos" : "Photos"}>
-        <p className="-mt-2 text-sm text-muted-foreground">
-          Facultatif : la plaque signalétique, le message d&apos;erreur
-          {videoCaps ? `, une vidéo du bruit ou de la fuite (${videoCaps.maxDurationS} secondes au plus)` : ""}.
-        </p>
+      <FormSection
+        title={videoCaps ? "Photos et vidéos" : "Photos"}
+        description={`Facultatif : la plaque signalétique, le message d’erreur${
+          videoCaps ? `, une vidéo du bruit ou de la fuite (${videoCaps.maxDurationS} secondes au plus)` : ""
+        }.`}
+      >
         {photos.length > 0 ? (
           <ul className="flex flex-col gap-2">
             {photos.map((photo, index) => (
               <li
                 key={`${photo.name}-${index}`}
-                className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95"
+                className={fileRowClass}
               >
                 <span className="flex min-w-0 items-center gap-2 text-sm">
                   <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -945,7 +934,7 @@ function RequestForm({
             {videos.map((video, index) => (
               <li
                 key={`${video.name}-${index}`}
-                className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95"
+                className={fileRowClass}
               >
                 <span className="flex min-w-0 items-center gap-2 text-sm">
                   <Video aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -982,11 +971,10 @@ function RequestForm({
               className={buttonVariants({
                 variant: "outline",
                 size: "touch",
-                // Bordure pleine : la bordure atténuée de « outline » passait presque inaperçue sur le fond.
-                className: "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
+                className: fileLabelFocus,
               })}
             >
-              <Camera aria-hidden="true" className="size-4" />
+              <Camera aria-hidden="true" />
               Ajouter des photos
             </label>
           </div>
@@ -1010,12 +998,12 @@ function RequestForm({
                 variant: "outline",
                 size: "touch",
                 className: cn(
-                  "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
-                  offline && "pointer-events-none opacity-50",
+                  fileLabelFocus,
+                  offline && "pointer-events-none border-border text-muted-foreground",
                 ),
               })}
             >
-              <Video aria-hidden="true" className="size-4" />
+              <Video aria-hidden="true" />
               Ajouter une vidéo
             </label>
           </div>
@@ -1029,15 +1017,16 @@ function RequestForm({
         ) : null}
         {errors.photos ? <p className="text-sm text-destructive">{errors.photos}</p> : null}
         {errors.videos ? <p className="text-sm text-destructive">{errors.videos}</p> : null}
-      </Section>
+      </FormSection>
       </fieldset>
+      </div>
 
       {graceLeft !== null || handingOff ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="search-title"
-          className="fixed inset-0 z-50 overflow-y-auto bg-background"
+          className="on-enamel fixed inset-0 z-50 overflow-y-auto"
         >
           <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-4 py-12 sm:px-8">
             <SearchRadar
@@ -1047,7 +1036,7 @@ function RequestForm({
               {/* Délai d'annulation : le bouton disparaît quand la demande part réellement. */}
               {graceLeft !== null ? (
                 <Button type="button" variant="outline" size="touch" autoFocus onPress={cancelSend}>
-                  <Undo2 aria-hidden="true" data-icon="inline-start" />
+                  <Undo2 aria-hidden="true" />
                   Annuler la demande
                 </Button>
               ) : null}
@@ -1055,67 +1044,64 @@ function RequestForm({
           </div>
         </div>
       ) : null}
-      {(
-      <div className="flex flex-col gap-3 border-t border-border pt-6">
-        {/* Le prix est lu au moment d'envoyer : il est posé contre le bouton, pas dans la section Urgence. */}
-        <p className="text-sm sm:text-right" aria-live="polite">
-          {feeShown === undefined && offline ? (
-            <span className="text-muted-foreground">
-              Frais de déplacement affichés au retour du réseau, avant l&apos;envoi.
-            </span>
-          ) : feeShown === undefined ? (
-            <span className="text-muted-foreground">Calcul des frais de déplacement…</span>
-          ) : feeShown === null ? (
-            <span className="text-muted-foreground">
-              Les frais de déplacement seront calculés à l&apos;envoi.
-            </span>
+      {/* Le prix est lu au moment d'envoyer : il est posé contre le bouton. Sur ordinateur, il suit la lecture. */}
+      <div className="flex flex-col gap-4 self-start rounded-xl border-[1.5px] border-foreground p-4 sm:p-5 lg:sticky lg:top-6">
+        <div aria-live="polite" className="flex flex-col">
+          <p className="text-sm text-muted-foreground">Frais de déplacement</p>
+          {typeof feeShown === "number" ? (
+            <p className="font-heading text-3xl font-bold">{money.format(feeShown / 100)}</p>
           ) : (
-            <>
-              Frais de déplacement :{" "}
-              <span className="font-medium">{money.format(feeShown / 100)}</span>
-            </>
+            <p className="font-medium">
+              {feeShown === null
+                ? "Calculés à l’envoi"
+                : offline
+                  ? "Affichés au retour du réseau, avant l’envoi"
+                  : "Calcul en cours…"}
+            </p>
           )}
-        </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {feeShown === undefined || feeShown === null ? null : "La réparation fait l’objet d’un devis, que vous acceptez ou non."}
+          </p>
+        </div>
         <Button
           ref={submitRef}
           type="submit"
           size="touch"
           isDisabled={sending || preparing > 0}
           aria-describedby={cancelled && !sending ? `${ids}-annule` : undefined}
-          className="w-full sm:w-auto sm:self-end"
+          className="w-full"
         >
           {sending ? (
             <>
-              <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
               {progress || "Envoi en cours"}
             </>
           ) : offline ? (
             <>
-              <CloudUpload aria-hidden="true" data-icon="inline-start" />
+              <CloudUpload aria-hidden="true" />
               Garder le brouillon
             </>
           ) : (
             <>
-              <Send aria-hidden="true" data-icon="inline-start" />
+              <Send aria-hidden="true" />
               Envoyer la demande
             </>
           )}
         </Button>
         {cancelled && !sending ? (
-          <p id={`${ids}-annule`} className="text-sm font-medium sm:text-right">
+          <p id={`${ids}-annule`} className="text-sm font-medium">
             Envoi annulé : la demande reste dans vos brouillons. Modifiez-la puis renvoyez-la, ou reprenez-la plus
-            tard depuis « Mes demandes ».
+            tard depuis « Demandes ».
           </p>
         ) : null}
-        <p className="text-sm text-muted-foreground sm:text-right" aria-live="polite">
+        <p className="text-sm text-muted-foreground empty:hidden" aria-live="polite">
           {sending
             ? progress
             : offline
-              ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l'enverrez ensuite depuis « Mes demandes »."
+              ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l’enverrez ensuite depuis « Demandes »."
               : null}
         </p>
       </div>
-      )}
     </form>
   );
 }

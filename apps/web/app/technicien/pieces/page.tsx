@@ -17,32 +17,22 @@ async function Parts({ searchParams }: { searchParams: PageProps<"/technicien/pi
   if (!context) return null; // le layout a déjà redirigé
   const { session, organization } = context;
   return (
-    <>
-      {sellsSpareParts(organization) ? <PartsTabs current="find" /> : null}
-      <SparePartSearch
-        base="/technicien/pieces"
-        accessToken={session.accessToken}
-        query={readSparePartQuery(await searchParams)}
-        cards
-      />
-    </>
+    <SparePartSearch
+      base="/technicien/pieces"
+      accessToken={session.accessToken}
+      query={readSparePartQuery(await searchParams)}
+      tabs={sellsSpareParts(organization) ? <PartsTabs current="find" /> : undefined}
+      cards
+    />
   );
 }
 
 export default function TechnicianPartsPage({ searchParams }: PageProps<"/technicien/pieces">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Pièces détachées</h1>
-          <p className="mt-2 max-w-prose text-muted-foreground">
-            Pièces proposées par les services techniques des CHR. Appelez le contact pour la récupérer.
-          </p>
-        </div>
-        <Suspense fallback={<SparePartSearchSkeleton cards />}>
-          <Parts searchParams={searchParams} />
-        </Suspense>
-      </div>
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Suspense fallback={<SparePartSearchSkeleton cards />}>
+        <Parts searchParams={searchParams} />
+      </Suspense>
     </main>
   );
 }

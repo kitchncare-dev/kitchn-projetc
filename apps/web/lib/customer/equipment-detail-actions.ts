@@ -12,7 +12,7 @@ import { getFreshAccessToken } from "@/lib/session/cookies";
 
 type Result = { ok: true } | ActionFailure;
 
-const STALE = "La fiche a changé entre-temps : elle vient d'être relue. Refaites la modification.";
+const STALE = "La fiche a changé entre-temps : elle vient d’être relue. Refaites la modification.";
 
 async function call(path: string, init: { method: string; body?: BodyInit; key?: string; timeout?: number }): Promise<Result> {
   try {

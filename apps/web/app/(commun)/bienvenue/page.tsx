@@ -2,9 +2,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight, RotateCw } from "lucide-react";
+import { RotateCw, Store, Wrench } from "lucide-react";
 
+import { EntryMain, EntryTitleSkeleton } from "@/components/site/entry-page";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { RowsSkeleton } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
+import { RowLink, RowList, RowMeta, RowTitle } from "@/components/ui/row-list";
 import { apiFetch } from "@/lib/api/server";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { getSessionContext } from "@/lib/session/context";
@@ -55,14 +59,19 @@ async function pendingInvitations(accessToken: string): Promise<Invitation[] | n
 
 function Unavailable({ what, retryHref }: { what: string; retryHref: string }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 border-y border-border py-6">
-      <p className="font-medium">{what} ne peuvent pas être affichées pour le moment.</p>
-      <p className="text-muted-foreground">Le service ne répond pas. Réessayez dans quelques instants.</p>
-      <a href={retryHref} className={cn(buttonVariants({ variant: "outline", size: "touch" }))}>
-        <RotateCw aria-hidden="true" data-icon="inline-start" />
-        Réessayer
-      </a>
-    </div>
+    <Notice
+      tone="warning"
+      role="alert"
+      title={`${what} ne peuvent pas être affichées pour le moment.`}
+      action={
+        <a href={retryHref} className={buttonVariants({ variant: "outline" })}>
+          <RotateCw aria-hidden="true" />
+          Réessayer
+        </a>
+      }
+    >
+      Le service ne répond pas. Réessayez dans quelques instants.
+    </Notice>
   );
 }
 
@@ -71,11 +80,13 @@ const PROFILES = [
     href: "/bienvenue/restaurateur",
     title: "Je suis restaurateur",
     description: "Vous signalez les pannes des équipements de vos établissements.",
+    Icon: Store,
   },
   {
     href: "/bienvenue/technicien",
     title: "Je suis technicien",
     description: "Vous intervenez sur les équipements de cuisine professionnelle.",
+    Icon: Wrench,
   },
 ];
 
@@ -86,23 +97,20 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
   const suite = typeof raw === "string" ? safeNextPath(raw, "") : "";
   const here = suite ? `${WELCOME}?suite=${encodeURIComponent(suite)}` : WELCOME;
   if (session.me.provisional_account) redirect(`${FIRST_PASSWORD}?suite=${encodeURIComponent(here)}`);
-  const greeting = (
-    <h1 className="text-3xl font-semibold tracking-tight">Bienvenue, {session.me.first_name}</h1>
-  );
+  const greeting = `Bienvenue, ${session.me.first_name}`;
 
   // Étape 1 : documents légaux, seuls à l'écran tant qu'ils ne sont pas acceptés.
   const pendingIds = session.me.pending_legal_document_ids;
   if (pendingIds.length > 0) {
     const documents = await pendingDocuments(pendingIds);
     return (
-      <div className="flex flex-col gap-10">
-        {greeting}
+      <EntryMain title={greeting}>
         {documents && documents.length > 0 ? (
           <LegalAcceptance documents={documents} suite={suite} />
         ) : (
-          <Unavailable what="Les nouvelles conditions d'utilisation" retryHref={here} />
+          <Unavailable what="Les nouvelles conditions d’utilisation" retryHref={here} />
         )}
-      </div>
+      </EntryMain>
     );
   }
 
@@ -115,97 +123,72 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
 
   if (hasOrganization) {
     return (
-      <div className="flex flex-col gap-10">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Invitations en attente</h1>
-        </div>
+      <EntryMain title="Invitations en attente">
         <Invitations invitations={invitations ?? []} />
         <Link
           href="/"
           prefetch={false}
-          className={cn(buttonVariants({ variant: "ghost", size: "touch" }), "self-start")}
+          className={cn(buttonVariants({ variant: "secondary" }), "self-start")}
         >
           Revenir à mon espace
         </Link>
-      </div>
+      </EntryMain>
     );
   }
 
+  const invited = Boolean(invitations && invitations.length > 0);
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-col gap-2">
-        {greeting}
-        <p className="text-muted-foreground">
-          {invitations && invitations.length > 0
-            ? "Rejoignez l'organisation qui vous invite, ou créez votre propre espace."
+    <EntryMain
+      title={greeting}
+      intro={
+        <p>
+          {invited
+            ? "Rejoignez l’organisation qui vous invite, ou créez votre propre espace."
             : "Dites-nous comment vous utilisez Kitchn pour ouvrir votre espace."}
         </p>
-      </div>
-
+      }
+    >
       {/* Étape 2 : invitations en attente. */}
-      {invitations === null ? (
-        <Unavailable what="Vos invitations" retryHref={here} />
-      ) : invitations.length > 0 ? (
-        <Invitations invitations={invitations} />
-      ) : null}
+      {invitations === null ? <Unavailable what="Vos invitations" retryHref={here} /> : null}
+      {invitations && invited ? <Invitations invitations={invitations} /> : null}
 
       {/* Étape 3 : choix du profil. */}
       <section aria-labelledby="profil-titre" className="flex flex-col gap-4">
-        <h2 id="profil-titre" className="text-xl font-semibold">
-          {invitations && invitations.length > 0 ? "Ou créez votre espace" : "Votre profil"}
+        <h2 id="profil-titre" className="text-xl font-bold">
+          {invited ? "Ou créez votre espace" : "Votre profil"}
         </h2>
-        <ul className="divide-y divide-border border-y border-border">
-          {PROFILES.map((profile) => (
-            <li key={profile.href}>
-              <Link
-                href={profile.href}
-                className="group flex min-h-16 items-center justify-between gap-4 py-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        <RowList>
+          {PROFILES.map(({ href, title, description, Icon }) => (
+            <li key={href}>
+              <RowLink
+                href={href}
+                lead={
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
+                    <Icon aria-hidden="true" className="size-6" />
+                  </span>
+                }
               >
-                <span className="min-w-0">
-                  <span className="block font-medium group-hover:underline">{profile.title}</span>
-                  <span className="block text-sm text-muted-foreground">{profile.description}</span>
-                </span>
-                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-              </Link>
+                <RowTitle className="text-lg">{title}</RowTitle>
+                <RowMeta>{description}</RowMeta>
+              </RowLink>
             </li>
           ))}
-        </ul>
+        </RowList>
       </section>
-    </div>
-  );
-}
-
-function WelcomeSkeleton() {
-  return (
-    <div aria-busy="true" className="flex flex-col gap-10">
-      <span className="sr-only">Chargement</span>
-      <div className="flex flex-col gap-3">
-        <span className="h-9 w-2/3 animate-pulse rounded-md bg-muted" />
-        <span className="h-5 w-full animate-pulse rounded-md bg-muted" />
-      </div>
-      <div className="flex flex-col gap-4">
-        <span className="h-7 w-40 animate-pulse rounded-md bg-muted" />
-        <div className="divide-y divide-border border-y border-border">
-          {[0, 1].map((index) => (
-            <div key={index} className="flex flex-col gap-2 py-4">
-              <span className="h-5 w-1/2 animate-pulse rounded-md bg-muted" />
-              <span className="h-4 w-3/4 animate-pulse rounded-md bg-muted" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+    </EntryMain>
   );
 }
 
 export default function WelcomePage({ searchParams }: PageProps<"/bienvenue">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-8 pb-16 sm:px-6 sm:pt-12 lg:pt-16">
-      <div className="mx-auto w-full max-w-2xl">
-        <Suspense fallback={<WelcomeSkeleton />}>
-          <Welcome searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <Suspense
+      fallback={
+        <EntryMain title={<EntryTitleSkeleton />}>
+          <RowsSkeleton rows={2} />
+        </EntryMain>
+      }
+    >
+      <Welcome searchParams={searchParams} />
+    </Suspense>
   );
 }

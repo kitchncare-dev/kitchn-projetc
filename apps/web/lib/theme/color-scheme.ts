@@ -8,7 +8,7 @@ export type ColorScheme = "light" | "dark" | "system";
 export const COLOR_SCHEMES: { value: ColorScheme; label: string }[] = [
   { value: "light", label: "Clair" },
   { value: "dark", label: "Sombre" },
-  { value: "system", label: "Automatique (réglage de l'appareil)" },
+  { value: "system", label: "Automatique (réglage de l’appareil)" },
 ];
 
 export const COLOR_SCHEME_KEY = "kitchn-theme";

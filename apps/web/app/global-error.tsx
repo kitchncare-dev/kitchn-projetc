@@ -13,11 +13,11 @@ import { COLOR_SCHEME_SCRIPT } from "@/lib/theme/color-scheme";
 import { cn } from "@/lib/utils";
 
 // Erreur dans la mise en page racine elle-même : cette page remplace tout le document (Next.js), elle charge donc
-// ses propres styles, polices et thème clair ou sombre. Palette par défaut : la palette choisie dans la console est
+// ses propres styles, polices et thème clair ou sombre. Teinte de référence : celle choisie dans la console est
 // lue par la mise en page racine, justement en panne ici.
 const display = localFont({
-  src: "./fonts/space-grotesk-latin.woff2",
-  weight: "300 700",
+  src: "./fonts/archivo-condensed-latin.woff2",
+  weight: "500 800",
   variable: "--font-display",
   display: "swap",
 });
@@ -31,14 +31,14 @@ const text = localFont({
 
 export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
-    <html lang="fr" suppressHydrationWarning className={cn("h-full antialiased", display.variable, text.variable)}>
+    <html lang="fr" data-palette="encre" suppressHydrationWarning className={cn("h-full antialiased", display.variable, text.variable)}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_SCRIPT }} />
         <meta name="robots" content="noindex" />
       </head>
       <body className="flex min-h-full flex-col">
         <title>Service indisponible · Kitchn</title>
-        <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+        <main id="contenu" className="flex flex-1 flex-col">
           <ErrorScene
             code="Erreur 500"
             title="Le four a surchauffé"
@@ -49,7 +49,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
                   Réessayer
                 </Button>
                 <Link href="/" prefetch={false} className={buttonVariants({ variant: "outline", size: "touch" })}>
-                  Retour à l&apos;accueil
+                  Retour à l’accueil
                 </Link>
               </>
             }

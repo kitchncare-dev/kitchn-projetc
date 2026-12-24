@@ -6,12 +6,14 @@ import { Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { compactControlClass, controlClass } from "@/components/ui/control";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
 import { proposeQuoteSlots, submitQuote, type QuoteInput } from "@/lib/technician/mission-actions";
 import { LINE_KIND_LABEL, type QuoteLineKind } from "@/lib/technician/offers";
 import { parisDateTime, parisDay } from "@/lib/technician/paris-time";
+import { cn } from "@/lib/utils";
 
 // T13, devis (F15) : lignes (pièces, main-d'œuvre), créneaux proposés et intervention immédiate. Confirmé en
 // ligne : il engage un prix et lance le délai de choix du client. Les totaux sont calculés par l'API et montrés
@@ -111,7 +113,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
           price: (line.unit_price_cents / 100).toFixed(2).replace(".", ","),
           vat: line.vat_rate_bp,
         }))
-      : [{ key: "initiale-0", kind: "LABOR", label: "Main-d'œuvre", quantity: "1", price: "", vat: 2000 }],
+      : [{ key: "initiale-0", kind: "LABOR", label: "Main-d’œuvre", quantity: "1", price: "", vat: 2000 }],
   );
   const [slots, setSlots] = useState<Slot[]>(() => draft?.slots ?? [emptySlot()]);
   const [immediate, setImmediate] = useState(draft?.immediate ?? !revise);
@@ -163,7 +165,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
       return;
     }
     if (offline) {
-      setMessage("Le devis s'envoie avec du réseau. Il reste enregistré sur cet appareil en attendant.");
+      setMessage("Le devis s’envoie avec du réseau. Il reste enregistré sur cet appareil en attendant.");
       return;
     }
     startTransition(async () => {
@@ -184,7 +186,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-8" noValidate>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 font-semibold">Lignes du devis</legend>
+        <legend className="mb-2 text-lg font-bold">Lignes du devis</legend>
         <ul className="divide-y divide-border border-y border-border">
           {lines.map((line, index) => (
             <li key={line.key} className="flex flex-col gap-3 py-4">
@@ -196,7 +198,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                   id={`${line.key}-kind`}
                   value={line.kind}
                   onChange={(event) => updateLine(line.key, { kind: event.target.value as QuoteLineKind })}
-                  className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
+                  className={cn(compactControlClass, "w-auto")}
                 >
                   {(Object.keys(LINE_KIND_LABEL) as QuoteLineKind[]).map((kind) => (
                     <option key={kind} value={kind}>
@@ -209,9 +211,9 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                     type="button"
                     aria-label={`Retirer la ligne ${index + 1}`}
                     onClick={() => setLines((all) => all.filter((other) => other.key !== line.key))}
-                    className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="inline-flex size-11 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
                   >
-                    <X aria-hidden="true" className="size-4" />
+                    <X aria-hidden="true" className="size-5" />
                   </button>
                 ) : null}
               </div>
@@ -245,7 +247,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
                     id={`${line.key}-vat`}
                     value={line.vat}
                     onChange={(event) => updateLine(line.key, { vat: Number(event.target.value) })}
-                    className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
+                    className={controlClass}
                   >
                     {VAT_RATES.map((rate) => (
                       <option key={rate.bp} value={rate.bp}>
@@ -260,13 +262,13 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
         </ul>
         {lines.length < MAX_LINES ? (
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="touch" onPress={() => setLines((all) => [...all, emptyLine("PART")])}>
-              <Plus aria-hidden="true" data-icon="inline-start" />
+            <Button type="button" variant="secondary" onPress={() => setLines((all) => [...all, emptyLine("PART")])}>
+              <Plus aria-hidden="true" />
               Ajouter une pièce
             </Button>
-            <Button type="button" variant="ghost" size="touch" onPress={() => setLines((all) => [...all, emptyLine("LABOR")])}>
-              <Plus aria-hidden="true" data-icon="inline-start" />
-              Ajouter de la main-d&apos;œuvre
+            <Button type="button" variant="secondary" onPress={() => setLines((all) => [...all, emptyLine("LABOR")])}>
+              <Plus aria-hidden="true" />
+              Ajouter de la main-d’œuvre
             </Button>
           </div>
         ) : null}
@@ -274,7 +276,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 font-semibold">Quand pouvez-vous intervenir ?</legend>
+        <legend className="mb-2 text-lg font-bold">Quand pouvez-vous intervenir ?</legend>
         {revise ? null : (
           <Checkbox isSelected={immediate} onChange={setImmediate}>
             <span className="font-medium">Tout de suite, pendant cette visite</span>
@@ -283,7 +285,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
         )}
         {immediate && !revise ? (
           <p className="text-sm text-muted-foreground">
-            S&apos;il préfère planifier la réparation, vous lui proposerez vos créneaux ensuite, depuis cette mission.
+            S’il préfère planifier la réparation, vous lui proposerez vos créneaux ensuite, depuis cette mission.
           </p>
         ) : (
           <SlotsEditor slots={slots} setSlots={setSlots} errors={errors} />
@@ -318,9 +320,6 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
   );
 }
 
-const fieldClass =
-  "min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20";
-
 /** Créneaux proposés au client (heure de Paris), communs au devis et aux créneaux proposés après coup. */
 function SlotsEditor({
   slots,
@@ -350,7 +349,7 @@ function SlotsEditor({
                   min={parisDay()}
                   value={slot.date}
                   onChange={(event) => updateSlot(slot.key, { date: event.target.value })}
-                  className={fieldClass}
+                  className={cn(controlClass, "w-auto")}
                 />
               </div>
               <label className="sr-only" htmlFor={`${slot.key}-start`}>
@@ -362,9 +361,9 @@ function SlotsEditor({
                 step={900}
                 value={slot.start}
                 onChange={(event) => updateSlot(slot.key, { start: event.target.value })}
-                className={fieldClass}
+                className={cn(controlClass, "w-auto")}
               />
-              <span aria-hidden="true" className="pb-3">
+              <span aria-hidden="true" className="pb-3.5">
                 à
               </span>
               <label className="sr-only" htmlFor={`${slot.key}-end`}>
@@ -376,16 +375,16 @@ function SlotsEditor({
                 step={900}
                 value={slot.end}
                 onChange={(event) => updateSlot(slot.key, { end: event.target.value })}
-                className={fieldClass}
+                className={cn(controlClass, "w-auto")}
               />
               {slots.length > 1 ? (
                 <button
                   type="button"
                   aria-label={`Retirer le créneau ${index + 1}`}
                   onClick={() => setSlots((all) => all.filter((other) => other.key !== slot.key))}
-                  className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="inline-flex size-11 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
                 >
-                  <X aria-hidden="true" className="size-4" />
+                  <X aria-hidden="true" className="size-5" />
                 </button>
               ) : null}
             </div>
@@ -396,12 +395,11 @@ function SlotsEditor({
       {slots.length < MAX_SLOTS ? (
         <Button
           type="button"
-          variant="ghost"
-          size="touch"
+          variant="secondary"
           className="self-start"
           onPress={() => setSlots((all) => [...all, { ...emptySlot(), date: all.at(-1)?.date ?? parisDay(1), start: "14:00", end: "18:00" }])}
         >
-          <Plus aria-hidden="true" data-icon="inline-start" />
+          <Plus aria-hidden="true" />
           Proposer un autre créneau
         </Button>
       ) : null}
@@ -446,7 +444,7 @@ function ProposeSlotsBody({ assignmentId }: { assignmentId: string }) {
         setMessage(result.message);
         return;
       }
-      toast({ title: "Créneaux envoyés", description: "Le client est prévenu et choisit l'un d'eux." });
+      toast({ title: "Créneaux envoyés", description: "Le client est prévenu et choisit l’un d’eux." });
       router.refresh();
     });
   }
@@ -454,7 +452,7 @@ function ProposeSlotsBody({ assignmentId }: { assignmentId: string }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 font-semibold">Vos créneaux pour la réparation</legend>
+        <legend className="mb-2 text-lg font-bold">Vos créneaux pour la réparation</legend>
         <SlotsEditor slots={slots} setSlots={setSlots} errors={errors} />
       </fieldset>
       {message ? (

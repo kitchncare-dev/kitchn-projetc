@@ -6,7 +6,9 @@ import { COLOR_SCHEMES, saveColorScheme, type ColorScheme } from "@/lib/theme/co
 import { useColorSchemeChoice } from "@/lib/theme/use-color-scheme";
 import { cn } from "@/lib/utils";
 
-// Sélecteur à onglets du thème (kitchn-design : pilules côte à côte dans un fond `bg-muted`) : soleil, lune étoilée,
+import { segmentClass, segmentedClass } from "./segmented";
+
+// Sélecteur du thème (components/ui/segmented.ts) : soleil, lune étoilée,
 // « Auto » (réglage de l'appareil, par défaut) ; les libellés complets sont lus par les lecteurs d'écran. Appliqué tout de suite, gardé sur l'appareil.
 
 const ICONS: Record<ColorScheme, typeof Sun | null> = { light: Sun, dark: MoonStar, system: null };
@@ -14,7 +16,7 @@ const ICONS: Record<ColorScheme, typeof Sun | null> = { light: Sun, dark: MoonSt
 export function ColorSchemeSwitch({ className }: { className?: string }) {
   const choice = useColorSchemeChoice();
   return (
-    <div role="group" aria-label="Thème" className={cn("flex rounded-full bg-muted p-1", className)}>
+    <div role="group" aria-label="Thème" className={cn(segmentedClass, className)}>
       {COLOR_SCHEMES.map(({ value, label }) => {
         const Icon = ICONS[value];
         const checked = choice === value;
@@ -23,15 +25,13 @@ export function ColorSchemeSwitch({ className }: { className?: string }) {
             key={value}
             type="button"
             aria-pressed={checked}
-            aria-label={label}
+            // « Auto » est écrit : son nom reste le texte visible
+            aria-label={Icon ? label : undefined}
             title={label}
             onClick={() => saveColorScheme(value)}
-            className={cn(
-              "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              checked ? "bg-background text-foreground " : "text-muted-foreground hover:text-foreground",
-            )}
+            className={segmentClass(checked)}
           >
-            {Icon ? <Icon aria-hidden="true" className="size-5" /> : <span aria-hidden="true">Auto</span>}
+            {Icon ? <Icon aria-hidden="true" className="size-5" /> : <span>Auto</span>}
           </button>
         );
       })}

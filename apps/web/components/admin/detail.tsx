@@ -1,26 +1,14 @@
 import type { ReactNode } from "react";
+
 import { Panel } from "@/components/ui/panel";
 
-// Blocs des fiches de l'administration (A11, A13) : sections titrées et lignes « libellé / valeur ».
+// Blocs des fiches de l'administration (A11, A13, A21).
 
 export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <Panel id={id} title={title}>
       {children}
     </Panel>
-  );
-}
-
-export function Facts({ rows }: { rows: [string, ReactNode][] }) {
-  return (
-    <dl className="divide-y divide-border border-y border-border">
-      {rows.map(([term, value]) => (
-        <div key={term} className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-4">
-          <dt className="text-sm text-muted-foreground sm:w-40 sm:shrink-0">{term}</dt>
-          <dd className="min-w-0 break-words">{value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 

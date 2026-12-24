@@ -1,6 +1,7 @@
-// Palettes proposées (kitchn-design, section 1) : une seule couleur d'accent chacune, papier et encre autour.
-// La palette du site est choisie dans la console (Apparence) et enregistrée par l'API pour tous les visiteurs ;
-// l'attribut `data-palette` de <html> applique les variables de globals.css (Cuivre : aucun attribut).
+// Teintes proposées (docs/web/identite-visuelle.md, section 3) : un émail pour le fronton, une couleur pour la touche.
+// La teinte du site est choisie dans la console (Apparence) et enregistrée par l'API pour tous les visiteurs ;
+// l'attribut `data-palette` de <html> applique les variables de globals.css (Cuivre : aucun attribut). Les identifiants
+// sont ceux de l'API : « encre » est la teinte Pétrole.
 
 export type PaletteId = "cuivre" | "encre" | "inox";
 
@@ -8,28 +9,28 @@ export type Palette = {
   id: PaletteId;
   name: string;
   description: string;
-  /** Aperçu : fond, texte, accent (valeurs de globals.css, pour l'échantillon seulement). */
-  swatches: [string, string, string];
+  /** Aperçu : émail, touche, arête de la touche (valeurs de globals.css, pour l'échantillon seulement). */
+  swatches: [enamel: string, key: string, edge: string];
 };
 
 export const PALETTES: Palette[] = [
   {
-    id: "cuivre",
-    name: "Cuivre",
-    description: "Papier chaud et cuivre des casseroles.",
-    swatches: ["#f7f5f1", "#1c1a17", "#b4532a"],
+    id: "encre",
+    name: "Pétrole",
+    description: "Émail pétrole, touche jaune gaz. La teinte de référence.",
+    swatches: ["#0f3438", "#ffc21f", "#d99a00"],
   },
   {
-    id: "encre",
-    name: "Encre",
-    description: "Noir et papier, sans couleur : l'action principale en encre, comme un bon imprimé.",
-    swatches: ["#f7f5f1", "#1c1a17", "#1c1a17"],
+    id: "cuivre",
+    name: "Cuivre",
+    description: "Émail brun, touche cuivre poli.",
+    swatches: ["#3a1d15", "#ff9c5e", "#d86c2a"],
   },
   {
     id: "inox",
     name: "Inox",
-    description: "Gris acier et bleu froid, la teinte des plans de travail et des chambres froides.",
-    swatches: ["#f5f6f7", "#15191d", "#2e5a78"],
+    description: "Émail bleu acier, touche bleu froid.",
+    swatches: ["#1c2a36", "#8fd4f2", "#4c9fc4"],
   },
 ];
 

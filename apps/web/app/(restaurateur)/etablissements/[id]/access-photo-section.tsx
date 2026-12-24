@@ -49,7 +49,7 @@ export function AccessPhotoSection({
       ) : (
         <p className="max-w-prose text-muted-foreground">
           {canUpdate
-            ? "Facultatif : une photo de l'entrée, de l'accueil ou de la porte de service aide le technicien à trouver le lieu."
+            ? "Facultatif : une photo de l’entrée, de l’accueil ou de la porte de service aide le technicien à trouver le lieu."
             : "Aucune photo."}
         </p>
       )}
@@ -69,15 +69,13 @@ export function AccessPhotoSection({
               if (file) upload(file);
             }}
           />
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="outline" size="touch" isDisabled={busy} isPending={pending} onPress={() => fileInput.current?.click()}>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" isDisabled={busy} isPending={pending} onPress={() => fileInput.current?.click()}>
               {pending ? "Envoi…" : hasPhoto ? "Remplacer la photo" : "Ajouter une photo"}
             </Button>
             {hasPhoto ? (
               <Button
-                variant="ghost"
-                size="touch"
-                className="text-destructive"
+                variant="destructive"
                 isDisabled={busy}
                 onPress={() => run(() => removeEstablishmentAccessPhoto(establishmentId), "Photo retirée")}
               >

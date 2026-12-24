@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 // Notifications éphémères (ADR 0013, section 8). Composant maison, sans dépendance.
 // 2026-12-18 (demande du propriétaire) : une simple confirmation (succès ou information, sans bouton) n'ouvre plus de
 // fenêtre en bas de l'écran, qui s'empilaient et masquaient la page lors d'actions successives. Le bouton qui a lancé
-// l'action passe un instant au cuivre avec une coche (attribut data-action-confirmed, styles dans globals.css) ; le texte
+// l'action porte un instant une coche verte (attribut data-action-confirmed, styles dans globals.css) ; le texte
 // reste annoncé aux lecteurs d'écran. Les erreurs et les messages avec un bouton (Rétablir, Réessayer…) restent affichés.
 // - Deux zones annoncées : « polite » pour les confirmations, « assertive » pour les erreurs.
 // - 5 s ; 10 s au moins avec une action ; minuteur en pause au survol et au focus ; Échap ferme.
@@ -119,7 +119,7 @@ export function Toaster() {
   const assertive = current.filter((item) => item.tone === "error");
   return (
     // Au-dessus de la barre de navigation du téléphone ; en bas à droite sur ordinateur.
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:inset-x-auto md:right-6 md:bottom-6 md:items-end md:px-0">
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:inset-x-auto md:right-6 lg:bottom-6 md:items-end md:px-0">
       <div role="status" aria-live="polite" className="flex w-full flex-col gap-2 md:w-96">
         {said ? (
           <p key={said.id} className="sr-only">
@@ -158,7 +158,7 @@ function ToastView({ item }: { item: ToastItem }) {
 
   return (
     <div
-      className="pointer-events-auto flex items-start gap-3 rounded-md border border-border bg-card p-4 text-card-foreground shadow-md"
+      className="pointer-events-auto flex items-start gap-3 rounded-xl border-[1.5px] border-foreground bg-popover p-4 text-popover-foreground shadow-float"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -169,16 +169,15 @@ function ToastView({ item }: { item: ToastItem }) {
     >
       <Icon
         aria-hidden="true"
-        className={cn("mt-0.5 size-5 shrink-0", item.tone === "error" ? "text-destructive" : "text-primary")}
+        className={cn("mt-0.5 size-5 shrink-0", item.tone === "error" ? "text-destructive" : item.tone === "info" ? "text-info" : "text-success")}
       />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{item.title}</p>
+        <p className="font-semibold">{item.title}</p>
         {item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
         {item.action ? (
           <Button
             variant="outline"
-            size="lg"
-            className="mt-2 min-h-11"
+            className="mt-2"
             onPress={() => {
               dismissToast(item.id);
               item.action?.onAction();
@@ -190,8 +189,8 @@ function ToastView({ item }: { item: ToastItem }) {
       </div>
       <Button
         variant="ghost"
-        size="icon-lg"
-        className="size-11 shrink-0"
+        size="icon"
+        className="-mt-2 -mr-2"
         aria-label="Fermer la notification"
         onPress={() => dismissToast(item.id)}
       >

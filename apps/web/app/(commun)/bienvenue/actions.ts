@@ -17,9 +17,9 @@ const MESSAGES = {
   unavailable: "Le service ne répond pas pour le moment. Réessayez dans quelques instants.",
   sessionLost: "Votre session a expiré. Connectez-vous, puis réessayez.",
   legalChanged:
-    "Les conditions d'utilisation viennent d'être mises à jour. Rechargez la page pour lire la nouvelle version.",
+    "Les conditions d’utilisation viennent d’être mises à jour. Rechargez la page pour lire la nouvelle version.",
   invitationGone:
-    "Cette invitation n'est plus valable : elle a expiré, a été annulée ou a déjà reçu une réponse.",
+    "Cette invitation n’est plus valable : elle a expiré, a été annulée ou a déjà reçu une réponse.",
 } as const;
 
 const failure = (message: string): WelcomeResult => ({ ok: false, message });

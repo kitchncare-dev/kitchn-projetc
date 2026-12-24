@@ -5,10 +5,12 @@ import { Flag } from "lucide-react";
 
 import { ReviewComment, ReviewRatings } from "@/components/reviews/stars";
 import { Button } from "@/components/ui/button";
+import { insetClass } from "@/components/ui/confirm";
 import { TextField } from "@/components/ui/field";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { reportReview } from "@/lib/technician/review-actions";
 import type { ReceivedReview } from "@/lib/technician/reviews";
+import { cn } from "@/lib/utils";
 
 // Avis reçu, vu par le technicien (F23) : notes, commentaire, date, et signalement d'un commentaire injurieux.
 // Le signalement part en ligne vers l'administration, qui garde l'avis ou masque le commentaire (les notes restent).
@@ -18,8 +20,8 @@ const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "lon
 function reportText(review: ReceivedReview): string | null {
   if (!review.report) return null;
   if (review.report.resolution === "COMMENT_HIDDEN") return "Signalement accepté : le commentaire est masqué.";
-  if (review.report.resolution === "KEPT") return "Signalement examiné : l'avis est conservé.";
-  return `Signalé le ${dayFormat.format(new Date(review.report.created_at))}, en attente de l'administration.`;
+  if (review.report.resolution === "KEPT") return "Signalement examiné : l’avis est conservé.";
+  return `Signalé le ${dayFormat.format(new Date(review.report.created_at))}, en attente de l’administration.`;
 }
 
 export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
@@ -40,15 +42,15 @@ export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
         </p>
       ) : null}
       {canReport && !open ? (
-        <Button variant="ghost" className="self-start" onPress={() => setOpen(true)}>
-          <Flag aria-hidden="true" data-icon="inline-start" />
+        <Button variant="ghost" className="-ml-4 self-start" onPress={() => setOpen(true)}>
+          <Flag aria-hidden="true" />
           Signaler cet avis
         </Button>
       ) : null}
       {canReport && open ? (
-        <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <p className="max-w-prose text-sm text-muted-foreground">
-            Signalez un commentaire injurieux ou insultant. L&apos;administration le relit et peut masquer le commentaire ; les
+        <div className={cn(insetClass, "max-w-2xl")}>
+          <p className="max-w-prose text-sm">
+            Signalez un commentaire injurieux ou insultant. L’administration le relit et peut masquer le commentaire ; les
             notes restent.
           </p>
           <TextField
@@ -72,15 +74,14 @@ export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
           ) : null}
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button
-              variant="outline"
               size="touch"
               isDisabled={busy}
               isPending={pending}
-              onPress={() => run(() => reportReview(review.assignment_id, reason), "Avis signalé à l'administration", () => setOpen(false))}
+              onPress={() => run(() => reportReview(review.assignment_id, reason), "Avis signalé à l’administration", () => setOpen(false))}
             >
               {pending ? "Envoi…" : "Signaler"}
             </Button>
-            <Button variant="ghost" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>
+            <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>
               Annuler
             </Button>
           </div>

@@ -14,7 +14,7 @@ export type LegalDocument = {
 };
 
 const LABELS: Record<string, string> = {
-  TERMS: "conditions générales d'utilisation",
+  TERMS: "conditions générales d’utilisation",
   PRIVACY: "politique de confidentialité",
 };
 
@@ -26,7 +26,7 @@ function DocumentLink({ document }: { document: LegalDocument }) {
       href={document.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="font-medium text-primary underline underline-offset-4"
+      className="text-anchor"
       onClick={(event) => event.stopPropagation()}
     >
       {label}
@@ -54,7 +54,7 @@ export function LegalConsentField({ documents }: { documents: LegalDocument[] })
         }}
         errorMessage={consent.error}
       >
-        J&apos;accepte les {terms ? <DocumentLink document={terms} /> : "conditions générales d'utilisation"}{" "}
+        J’accepte les {terms ? <DocumentLink document={terms} /> : "conditions générales d’utilisation"}{" "}
         et la {privacy ? <DocumentLink document={privacy} /> : "politique de confidentialité"} de Kitchn.
       </Checkbox>
       {accepted

@@ -6,6 +6,7 @@ import { FileText, LoaderCircle, X } from "lucide-react";
 
 import { DocumentRow } from "@/components/technician/document-row";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import {
   archiveDocument,
   submitProfile,
@@ -42,8 +43,7 @@ export function RemoveDocument({ id, name }: { id: string; name: string }) {
       <Button
         type="button"
         variant="ghost"
-        size="icon-lg"
-        className="size-11 shrink-0"
+        size="icon"
         aria-label={`Retirer ${name}`}
         isDisabled={pending}
         onPress={() =>
@@ -79,25 +79,21 @@ export function SubmitDossier({ labels }: { labels: Record<string, string> }) {
   return (
     <div className="flex flex-col gap-3">
       {state?.status === "error" ? (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-        >
-          <p>{state.message}</p>
+        <Notice tone="danger" role="alert" title={state.message}>
           {missing.length > 0 ? (
-            <ul className="mt-2 list-disc pl-5">
+            <ul className="list-disc pl-5">
               {missing.map((label) => (
                 <li key={label}>{label}</li>
               ))}
             </ul>
           ) : null}
-        </div>
+        </Notice>
       ) : null}
       <Button
         type="button"
         size="touch"
         isDisabled={pending}
-        className="w-full sm:w-auto sm:self-start"
+        className="w-full sm:w-auto sm:self-start lg:w-full"
         onPress={() =>
           startTransition(async () => {
             const result = await submitProfile();
@@ -110,14 +106,13 @@ export function SubmitDossier({ labels }: { labels: Record<string, string> }) {
           <>
             <LoaderCircle
               aria-hidden="true"
-              data-icon="inline-start"
               className="animate-spin"
             />
             Envoi en cours
           </>
         ) : (
           <>
-            <FileText aria-hidden="true" data-icon="inline-start" />
+            <FileText aria-hidden="true" />
             Envoyer mon dossier
           </>
         )}

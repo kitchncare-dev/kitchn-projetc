@@ -3,16 +3,13 @@
 import {
   startTransition,
   useActionState,
-  useEffect,
-  useRef,
   useState,
   type FormEvent,
-  type ReactNode,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
 
+import { Outcome } from "@/components/site/outcome";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { PasswordToggle } from "@/components/ui/password-toggle";
@@ -22,52 +19,22 @@ import { confirmPasswordReset, type ResetState } from "./actions";
 
 const initialState: ResetState = { status: "idle", message: "" };
 
-function Outcome({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => headingRef.current?.focus(), []);
-  return (
-    <section aria-labelledby="resultat" className="flex flex-col gap-4">
-      {icon}
-      <h2
-        id="resultat"
-        ref={headingRef}
-        tabIndex={-1}
-        className="text-2xl font-semibold outline-none"
-      >
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
 function InvalidLink({ missing }: { missing: boolean }) {
   return (
     <Outcome
-      icon={
-        <TriangleAlert aria-hidden="true" className="size-8 text-destructive" />
+      tone="problem"
+      title={missing ? "Ce lien est incomplet" : "Ce lien n’est plus valable"}
+      action={
+        <Link href="/mot-de-passe-oublie" className={buttonVariants({ size: "touch" })}>
+          Recevoir un nouveau lien
+        </Link>
       }
-      title={missing ? "Ce lien est incomplet" : "Ce lien n'est plus valable"}
     >
-      <p className="text-muted-foreground">
+      <p>
         {missing
-          ? "Ouvrez le lien directement depuis l'e-mail reçu, sans le recopier."
-          : "Un lien de réinitialisation est valable 30 minutes et ne sert qu'une fois. Demandez-en un nouveau."}
+          ? "Ouvrez le lien directement depuis l’e-mail reçu, sans le recopier."
+          : "Un lien de réinitialisation est valable 30 minutes et ne sert qu’une fois. Demandez-en un nouveau."}
       </p>
-      <Link
-        href="/mot-de-passe-oublie"
-        className={buttonVariants({ size: "touch", className: "mt-4 w-full" })}
-      >
-        Recevoir un nouveau lien
-      </Link>
     </Outcome>
   );
 }
@@ -93,24 +60,17 @@ export function ResetPasswordForm() {
   if (state.status === "done") {
     return (
       <Outcome
-        icon={
-          <CircleCheck aria-hidden="true" className="size-8 text-primary" />
-        }
+        tone="done"
         title="Votre mot de passe est changé"
+        action={
+          <Link href="/connexion" className={buttonVariants({ size: "touch" })}>
+            Se connecter
+          </Link>
+        }
       >
-        <p className="text-muted-foreground">
-          Par sécurité, vous êtes déconnecté de tous vos appareils.
-          Connectez-vous avec votre nouveau mot de passe.
+        <p>
+          Par sécurité, vous êtes déconnecté de tous vos appareils. Connectez-vous avec votre nouveau mot de passe.
         </p>
-        <Link
-          href="/connexion"
-          className={buttonVariants({
-            size: "touch",
-            className: "mt-4 w-full",
-          })}
-        >
-          Se connecter
-        </Link>
       </Outcome>
     );
   }
@@ -155,24 +115,8 @@ export function ResetPasswordForm() {
           />
         }
       />
-      <Button
-        type="submit"
-        size="touch"
-        isDisabled={pending}
-        className="w-full"
-      >
-        {pending ? (
-          <>
-            <LoaderCircle
-              aria-hidden="true"
-              data-icon="inline-start"
-              className="animate-spin"
-            />
-            Enregistrement en cours
-          </>
-        ) : (
-          "Enregistrer le mot de passe"
-        )}
+      <Button type="submit" size="touch" isDisabled={pending} isPending={pending} className="w-full sm:w-auto sm:self-start">
+        {pending ? "Enregistrement en cours" : "Enregistrer le mot de passe"}
       </Button>
     </form>
   );

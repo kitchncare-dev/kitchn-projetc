@@ -45,13 +45,13 @@ export function OfflineBanner() {
   if (!showOffline && (offline || waiting === 0) && failed.length === 0) return null;
 
   return (
-    <div className="border-b border-border bg-muted">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-4 py-3 sm:px-6">
+    <div className="on-enamel border-b border-border bg-secondary">
+      <div className="mx-auto flex w-full max-w-page flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8">
         {showOffline ? (
           <div role="status" className="flex items-start gap-2">
             <CloudOff aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             <span className="min-w-0 flex-1">
-              <span className="block font-medium">Hors ligne</span>
+              <span className="block font-semibold">Hors ligne</span>
               <span className="block text-sm text-muted-foreground">
                 Ce que vous avez déjà consulté reste lisible.
                 {waiting > 0
@@ -61,10 +61,10 @@ export function OfflineBanner() {
             </span>
             <button
               type="button"
-              aria-label="Masquer jusqu'au retour du réseau"
-              title="Masquer jusqu'au retour du réseau"
+              aria-label="Masquer jusqu’au retour du réseau"
+              title="Masquer jusqu’au retour du réseau"
               onClick={() => setOfflineHidden(true)}
-              className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -82,15 +82,15 @@ export function OfflineBanner() {
                 <p className="flex items-start gap-2 text-sm">
                   <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
                   <span>
-                    <span className="block font-medium">Non envoyé : {item.label}</span>
+                    <span className="block font-semibold">Non envoyé : {item.label}</span>
                     {item.error ? <span className="block text-muted-foreground">{item.error.message}</span> : null}
                   </span>
                 </p>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="lg" className="min-h-11" onPress={() => void retryQueued(item.id)}>
+                  <Button variant="outline" onPress={() => void retryQueued(item.id)}>
                     Réessayer
                   </Button>
-                  <Button variant="ghost" size="lg" className="min-h-11" onPress={() => void discardQueued(item.id)}>
+                  <Button variant="ghost" onPress={() => void discardQueued(item.id)}>
                     Supprimer
                   </Button>
                 </div>

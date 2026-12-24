@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Archive, FolderInput } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
@@ -61,7 +62,7 @@ export function EquipmentActions({
       fileIds: [],
       label: `${archive ? "Archivage" : "Restauration"} : ${name}`,
     }).then(() => {
-      toast({ tone: "info", title: archive ? "Archivage en attente d'envoi" : "Restauration en attente d'envoi" });
+      toast({ tone: "info", title: archive ? "Archivage en attente d’envoi" : "Restauration en attente d’envoi" });
       setStep(null);
       router.push("/equipements");
     });
@@ -69,7 +70,7 @@ export function EquipmentActions({
 
   if (step === "move")
     return (
-      <div className="flex flex-col gap-3 border-y border-border py-4">
+      <div className="flex max-w-xl flex-col gap-4 rounded-xl bg-muted p-4 sm:p-5">
         <SelectField
           label="Bibliothèque"
           value={target}
@@ -77,7 +78,7 @@ export function EquipmentActions({
           placeholder="Choisir"
           options={targets.map((library) => ({ value: library.id, label: library.label }))}
         />
-        <ActionNotes offline={offline} what="déplacer l'équipement" message={message} />
+        <ActionNotes offline={offline} what="déplacer l’équipement" message={message} />
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button
             size="touch"
@@ -95,11 +96,11 @@ export function EquipmentActions({
 
   if (step === "archive")
     return (
-      <div className="flex flex-col gap-3 border-y border-border py-4">
-        <p className="font-medium">Archiver cet équipement ?</p>
+      <div className="flex max-w-xl flex-col gap-4 rounded-xl bg-muted p-4 sm:p-5">
+        <p className="font-heading text-xl font-bold">Archiver cet équipement ?</p>
         <ActionNotes offline={false} what="" message={message} />
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button variant="destructive" size="touch" isDisabled={pending} onPress={() => setArchived(true)} isPending={pending}>
+          <Button variant="danger" size="touch" isDisabled={pending} onPress={() => setArchived(true)} isPending={pending}>
             {pending ? "Envoi…" : "Archiver"}
           </Button>
           <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setStep(null)}>
@@ -111,21 +112,23 @@ export function EquipmentActions({
 
   if (!canMove && !canArchive && !canRestore) return null;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 border-t border-border pt-4">
       <ActionNotes offline={false} what="" message={message} />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-3">
         {canRestore ? (
-          <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setArchived(false)} isPending={pending}>
+          <Button variant="outline" isDisabled={pending} onPress={() => setArchived(false)} isPending={pending}>
             {pending ? "Envoi…" : "Restaurer"}
           </Button>
         ) : null}
         {canMove && targets.length > 0 ? (
-          <Button variant="outline" size="touch" isDisabled={offline} onPress={() => setStep("move")}>
-            Déplacer
+          <Button variant="secondary" isDisabled={offline} onPress={() => setStep("move")}>
+            <FolderInput aria-hidden="true" />
+            Changer de bibliothèque
           </Button>
         ) : null}
         {canArchive ? (
-          <Button variant="ghost" size="touch" className="text-destructive" onPress={() => setStep("archive")}>
+          <Button variant="destructive" onPress={() => setStep("archive")}>
+            <Archive aria-hidden="true" />
             Archiver
           </Button>
         ) : null}

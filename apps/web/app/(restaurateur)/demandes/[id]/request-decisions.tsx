@@ -148,16 +148,16 @@ export function CancelRequest({ requestId, free = false }: { requestId: string; 
 
   if (!confirming)
     return (
-      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
+      <Button variant="destructive" className="-ml-4 self-start" onPress={() => setConfirming(true)}>
         Annuler la demande
       </Button>
     );
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4">
-      <p className="font-medium">Annuler cette demande ?</p>
+    <div className="flex flex-col gap-3 border-t-[1.5px] border-foreground pt-4">
+      <p className="font-heading text-xl font-bold">Annuler cette demande ?</p>
       {free ? (
         <p className="text-sm text-muted-foreground">
-          Le technicien n&apos;est pas arrivé à l&apos;heure prévue : l&apos;annulation est sans frais. Il est prévenu.
+          Le technicien n’est pas arrivé à l’heure prévue : l’annulation est sans frais. Il est prévenu.
         </p>
       ) : null}
       <TextField label="Motif" optional multiline value={reason} onChange={setReason} maxLength={1000} inputClassName="min-h-20" />
@@ -165,7 +165,7 @@ export function CancelRequest({ requestId, free = false }: { requestId: string; 
       <Failure message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button
-          variant="destructive"
+          variant="danger"
           size="touch"
           isDisabled={busy}
           onPress={() => run(() => cancelRequest(requestId, reason), "Demande annulée", () => setConfirming(false))}
@@ -251,20 +251,20 @@ export function DeleteRequest({ requestId, draft }: { requestId: string; draft: 
 
   if (!confirming)
     return (
-      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
+      <Button variant="destructive" className="-ml-4 self-start" onPress={() => setConfirming(true)}>
         Supprimer {what}
       </Button>
     );
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4">
-      <p className="font-medium">Supprimer {what} ?</p>
+    <div className="flex flex-col gap-3 border-t-[1.5px] border-foreground pt-4">
+      <p className="font-heading text-xl font-bold">Supprimer {what} ?</p>
       <p className="text-sm text-muted-foreground">
         Elle disparaît de vos demandes. Vous pourrez en créer une nouvelle pour cet équipement.
       </p>
       <OfflineNote offline={offline} what="supprimer" />
       <Failure message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button variant="destructive" size="touch" isDisabled={pending || offline} isPending={pending} onPress={remove}>
+        <Button variant="danger" size="touch" isDisabled={pending || offline} isPending={pending} onPress={remove}>
           {pending ? "Suppression…" : `Supprimer ${what}`}
         </Button>
         <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>

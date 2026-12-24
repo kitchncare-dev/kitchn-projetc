@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
+import { FormSection } from "@/components/ui/form-section";
 import type { SettingGroup } from "@/lib/admin/settings";
 import type { ActionFailure } from "@/lib/offline/outbox";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
@@ -53,10 +54,8 @@ export function SettingsForm({
       }}
     >
       {groups.map((group) => (
-        <fieldset key={group.title} className="flex flex-col gap-4">
-          <legend className="text-lg font-semibold">{group.title}</legend>
-          {group.help ? <p className="text-sm text-muted-foreground">{group.help}</p> : null}
-          <div className="grid gap-4 sm:grid-cols-3">
+        <FormSection key={group.title} split title={group.title} description={group.help}>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             {group.fields.map((field) => (
               <TextField
                 key={field.key}
@@ -72,28 +71,55 @@ export function SettingsForm({
               />
             ))}
           </div>
-        </fieldset>
+        </FormSection>
       ))}
-      <p className="text-sm text-muted-foreground">{notice}</p>
-      <ActionNotes offline={offline} what="enregistrer" message={message} />
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <VersionActions
+        notice={notice}
+        changed={changed}
+        busy={busy}
+        pending={pending}
+        notes={<ActionNotes offline={offline} what="enregistrer" message={message} />}
+        onReset={() => {
+          setValues(initial);
+          setLocal({});
+        }}
+      />
+    </form>
+  );
+}
+
+/** Bas d'un formulaire de paramètres : à quoi s'applique la nouvelle version, puis enregistrer. */
+export function VersionActions({
+  notice,
+  changed,
+  busy,
+  pending,
+  notes,
+  label = "Enregistrer une nouvelle version",
+  onReset,
+}: {
+  notice: ReactNode;
+  changed: boolean;
+  busy: boolean;
+  pending: boolean;
+  notes: ReactNode;
+  label?: string;
+  onReset: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-4 lg:border-t lg:border-border lg:pt-8 lg:pl-82">
+      <p className="max-w-prose text-sm text-muted-foreground">{notice}</p>
+      {notes}
+      <div className="flex flex-col gap-3 sm:flex-row">
         <Button type="submit" size="touch" isDisabled={busy || !changed} isPending={pending}>
-          {pending ? "Enregistrement…" : "Enregistrer une nouvelle version"}
+          {pending ? "Enregistrement…" : label}
         </Button>
         {changed ? (
-          <Button
-            variant="ghost"
-            size="touch"
-            isDisabled={pending}
-            onPress={() => {
-              setValues(initial);
-              setLocal({});
-            }}
-          >
+          <Button variant="ghost" size="touch" isDisabled={pending} onPress={onReset}>
             Annuler les changements
           </Button>
         ) : null}
       </div>
-    </form>
+    </div>
   );
 }

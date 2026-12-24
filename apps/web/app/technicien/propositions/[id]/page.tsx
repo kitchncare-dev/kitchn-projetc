@@ -3,22 +3,27 @@ import { establishmentKindLabel } from "@/lib/customer/establishment-kinds";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowRight, ChevronLeft } from "lucide-react";
 
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { EquipmentDrawing } from "@/components/ui/equipment-icon";
+import { BackLink, Fronton, FrontonSkeleton, PageBody, RowsSkeleton } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
+import { Panel } from "@/components/ui/panel";
+import { Plate } from "@/components/ui/plate";
+import { Status, Urgent } from "@/components/ui/status";
 import { getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
 import {
   OFFER_STATUS_LABEL,
   dateTimeFormat,
+  equipmentName,
   formatCents,
   urgencyText,
 } from "@/lib/technician/offers";
 import { fetchOffer } from "@/lib/technician/offers-server";
-import { cn } from "@/lib/utils";
+import { formatKm } from "@/lib/text-format";
 
 import { OfferResponse } from "./offer-response";
-import { Panel } from "@/components/ui/panel";
 
 // T11 : détail d'une proposition (ville seulement ; adresse et contact après acceptation, règle de l'API).
 
@@ -35,104 +40,105 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
   if (offer === null) return null;
   if (offer === undefined) notFound();
   const pending = offer.status === "PENDING";
-  const facts: [string, string][] = [
-    ...(establishmentKindLabel(offer.place.kind)
-      ? ([["Type de lieu", establishmentKindLabel(offer.place.kind) ?? ""]] as [string, string][])
-      : []),
-    ["Lieu", `${offer.place.city} (${offer.place.postal_code})${offer.distance_km !== null ? ` · à ${Math.round(offer.distance_km)} km` : ""}`],
-    ["Délai", urgencyText(offer.urgency, offer.scheduled_for)],
-    ["Vous percevez pour le déplacement", formatCents(offer.technician_fee_cents ?? offer.travel_fee_cents, offer.currency)],
-    ["Reçue le", dateTimeFormat.format(new Date(offer.offered_at))],
-  ];
+  const name = equipmentName(offer.equipment);
+  const answerable = offer.allowed_actions.includes("accept") || offer.allowed_actions.includes("decline");
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <p className={cn("text-sm font-medium", pending ? "text-primary" : "text-muted-foreground")}>
-          {OFFER_STATUS_LABEL[offer.status]}
-          {offer.responded_at && !pending ? ` le ${dateTimeFormat.format(new Date(offer.responded_at))}` : ""}
-        </p>
-        {offer.price_increased && pending ? (
-          <p className="border-l-2 border-primary pl-3 text-sm">
-            Le client a accepté d&apos;augmenter les frais de déplacement pour trouver un technicien.
+    <>
+      <Fronton
+        back={<BackLink href="/technicien/propositions">Propositions</BackLink>}
+        title={name}
+        lead={<EquipmentDrawing name={name} className="mt-0.5 size-14 text-muted-foreground sm:size-16" />}
+        meta={
+          <p>
+            {offer.place.city}
+            {offer.distance_km !== null ? ` · à ${formatKm(offer.distance_km)}` : ""}
           </p>
-        ) : null}
-      </div>
-
-      {offer.assignment_id ? (
-        <Link
-          href={`/technicien/affectations/${encodeURIComponent(offer.assignment_id)}`}
-          className={buttonVariants({ size: "touch", className: "w-full justify-between px-5 sm:w-fit sm:gap-6" })}
-        >
-          Voir la fiche de mission
-          <ArrowRight aria-hidden="true" className="size-5" />
-        </Link>
-      ) : null}
-
-      <dl className="divide-y divide-border border-y border-border">
-        {facts.map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-6">
-            <dt className="text-sm text-muted-foreground sm:w-48 sm:shrink-0">{label}</dt>
-            <dd className={label === "Vous percevez pour le déplacement" ? "font-semibold tabular-nums" : undefined}>{value}</dd>
+        }
+        status={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Status tone={pending ? "todo" : offer.status === "ACCEPTED" ? "done" : "off"} className="text-base">
+              {OFFER_STATUS_LABEL[offer.status]}
+              {offer.responded_at && !pending ? ` le ${dateTimeFormat.format(new Date(offer.responded_at))}` : ""}
+            </Status>
+            {offer.urgency === "URGENT" && pending ? <Urgent /> : null}
+          </span>
+        }
+        action={
+          <div className="flex flex-col gap-3">
+            <p className="flex items-baseline justify-between gap-x-4 md:flex-col md:items-end">
+              <span className="order-2 font-heading text-2xl font-bold md:order-1">
+                {formatCents(offer.technician_fee_cents ?? offer.travel_fee_cents, offer.currency)}
+              </span>
+              <span className="order-1 text-sm text-muted-foreground md:order-2">Vous percevez pour le déplacement</span>
+            </p>
+            {offer.assignment_id ? (
+              <Link
+                href={`/technicien/affectations/${encodeURIComponent(offer.assignment_id)}`}
+                className={buttonVariants({ size: "touch" })}
+              >
+                Voir la fiche de mission
+              </Link>
+            ) : null}
           </div>
-        ))}
-      </dl>
-
-      <Panel id="problem-title" title="Panne décrite par le client">
-        <p className="whitespace-pre-line">{offer.description}</p>
-      </Panel>
-
-      <section aria-labelledby="equipment-title" className="flex flex-col gap-2">
-        <h2 id="equipment-title" className="sr-only">
-          Équipement
-        </h2>
-        <EquipmentFacts equipment={offer.equipment} />
-      </section>
-
-      {pending ? (
-        <p className="text-sm text-muted-foreground">
-          L&apos;adresse exacte et le contact sur place s&apos;affichent une fois la demande acceptée.
-        </p>
-      ) : null}
-
-      <OfferResponse
-        offerId={offer.id}
-        canAccept={offer.allowed_actions.includes("accept")}
-        canDecline={offer.allowed_actions.includes("decline")}
-        initialOnline={online}
+        }
       />
-    </div>
-  );
-}
-
-function DetailSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-6">
-      <div className="h-5 w-1/3 animate-pulse rounded-md bg-muted" />
-      <div className="h-48 animate-pulse rounded-md bg-muted" />
-      <div className="h-24 animate-pulse rounded-md bg-muted" />
-    </div>
+      {/* Un seul conteneur : la réponse reste collée en bas du téléphone pendant toute la lecture, et passe à droite sur ordinateur. */}
+      <PageBody className={answerable ? "lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:content-start lg:items-start lg:gap-14" : undefined}>
+        <div className="flex min-w-0 flex-col gap-10">
+          {offer.price_increased && pending ? (
+            <Notice tone="info">
+              Le client a accepté d’augmenter les frais de déplacement pour trouver un technicien.
+            </Notice>
+          ) : null}
+          <Panel id="problem-title" title="Panne décrite par le client">
+            <p className="max-w-prose whitespace-pre-line">{offer.description}</p>
+          </Panel>
+          <Panel id="place-title" title="Où et quand">
+            <Plate
+              items={[
+                { label: "Délai", value: urgencyText(offer.urgency, offer.scheduled_for), wide: offer.urgency === "SCHEDULED" },
+                { label: "Lieu", value: `${offer.place.city} (${offer.place.postal_code})` },
+                { label: "Type de lieu", value: establishmentKindLabel(offer.place.kind) },
+                { label: "Reçue le", value: dateTimeFormat.format(new Date(offer.offered_at)) },
+              ]}
+            />
+            {pending ? (
+              <p className="text-sm text-muted-foreground">
+                L’adresse exacte et le contact sur place s’affichent une fois la demande acceptée.
+              </p>
+            ) : null}
+          </Panel>
+          <Panel id="equipment-title" title="Équipement">
+            <EquipmentFacts equipment={offer.equipment} />
+          </Panel>
+        </div>
+        <OfferResponse
+          offerId={offer.id}
+          canAccept={offer.allowed_actions.includes("accept")}
+          canDecline={offer.allowed_actions.includes("decline")}
+          initialOnline={online}
+        />
+      </PageBody>
+    </>
   );
 }
 
 export default function OfferPage({ params }: PageProps<"/technicien/propositions/[id]">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-2xl">
-        <Link
-          href="/technicien/propositions"
-          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <ChevronLeft aria-hidden="true" className="size-4" />
-          Propositions
-        </Link>
-        <h1 className="mt-4 text-3xl font-semibold tracking-tight">Proposition d&apos;intervention</h1>
-        <div className="mt-6">
-          <Suspense fallback={<DetailSkeleton />}>
-            <OfferDetail params={params} />
-          </Suspense>
-        </div>
-      </div>
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Suspense
+        fallback={
+          <>
+            <FrontonSkeleton />
+            <PageBody>
+              <RowsSkeleton rows={3} />
+            </PageBody>
+          </>
+        }
+      >
+        <OfferDetail params={params} />
+      </Suspense>
     </main>
   );
 }

@@ -1,20 +1,31 @@
-// Rubriques de l'administration : liste de l'accueil (A03) et barre de navigation (components/admin/admin-nav.tsx).
+// Rubriques de l'administration, rangées en trois groupes : colonne de gauche sur ordinateur, menu de l'accueil (A03) sur
+// téléphone (components/admin/admin-nav.tsx).
 
-export const ADMIN_SECTIONS: { label: string; permission: string; href?: string }[] = [
-  { label: "Indicateurs", permission: "admin:analytics.read", href: "/admin/indicateurs" },
-  { label: "Utilisateurs", permission: "admin:user.read", href: "/admin/utilisateurs" },
-  { label: "Organisations", permission: "admin:organization.read", href: "/admin/organisations" },
-  { label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },
-  { label: "Catalogue", permission: "admin:catalog.manage", href: "/admin/catalogue" },
-  { label: "Frais de déplacement", permission: "admin:pricing.manage", href: "/admin/tarifs" },
-  { label: "Diffusion", permission: "admin:dispatch.manage", href: "/admin/diffusion" },
-  { label: "Délais des devis", permission: "admin:quote.manage", href: "/admin/devis" },
-  { label: "Avis signalés", permission: "admin:review.moderate", href: "/admin/avis" },
-  { label: "Messages de contact", permission: "admin:contact.read", href: "/admin/contact" },
-  { label: "Rôles", permission: "admin:role.read", href: "/admin/roles" },
-  { label: "Journal", permission: "admin:audit.read", href: "/admin/journal" },
-  { label: "Apparence", permission: "admin:appearance.manage", href: "/admin/apparence" },
+export type SectionGroup = "Suivi" | "Comptes" | "Réglages";
+export type AdminSection = { label: string; permission: string; href: string; group: SectionGroup };
+
+export const ADMIN_SECTIONS: AdminSection[] = [
+  { group: "Suivi", label: "Indicateurs", permission: "admin:analytics.read", href: "/admin/indicateurs" },
+  { group: "Suivi", label: "Avis signalés", permission: "admin:review.moderate", href: "/admin/avis" },
+  { group: "Suivi", label: "Messages de contact", permission: "admin:contact.read", href: "/admin/contact" },
+  { group: "Suivi", label: "Journal", permission: "admin:audit.read", href: "/admin/journal" },
+  { group: "Comptes", label: "Techniciens", permission: "admin:technician.read", href: "/admin/techniciens" },
+  { group: "Comptes", label: "Utilisateurs", permission: "admin:user.read", href: "/admin/utilisateurs" },
+  { group: "Comptes", label: "Organisations", permission: "admin:organization.read", href: "/admin/organisations" },
+  { group: "Comptes", label: "Rôles", permission: "admin:role.read", href: "/admin/roles" },
+  { group: "Réglages", label: "Catalogue", permission: "admin:catalog.manage", href: "/admin/catalogue" },
+  { group: "Réglages", label: "Frais de déplacement", permission: "admin:pricing.manage", href: "/admin/tarifs" },
+  { group: "Réglages", label: "Diffusion", permission: "admin:dispatch.manage", href: "/admin/diffusion" },
+  { group: "Réglages", label: "Délais des devis", permission: "admin:quote.manage", href: "/admin/devis" },
+  { group: "Réglages", label: "Apparence", permission: "admin:appearance.manage", href: "/admin/apparence" },
 ];
+
+/** Rubriques par groupe, dans l'ordre ; un groupe sans rubrique permise n'apparaît pas. */
+export function groupSections<T extends { group: SectionGroup }>(sections: T[]): { group: SectionGroup; items: T[] }[] {
+  return (["Suivi", "Comptes", "Réglages"] as const)
+    .map((group) => ({ group, items: sections.filter((section) => section.group === group) }))
+    .filter(({ items }) => items.length > 0);
+}
 
 export type Crumb = { label: string; href: string };
 
@@ -31,7 +42,7 @@ const SUB_PAGES: { pattern: RegExp; parent: string; label: string }[] = [
   { pattern: /^\/admin\/justificatifs$/, parent: "/admin/techniciens", label: "Justificatifs" },
   { pattern: /^\/admin\/catalogue\/marques$/, parent: "/admin/catalogue", label: "Marques" },
   { pattern: /^\/admin\/catalogue\/caracteristiques$/, parent: "/admin/catalogue", label: "Caractéristiques" },
-  { pattern: /^\/admin\/catalogue\/types\/[^/]+$/, parent: "/admin/catalogue", label: "Type d'équipement" },
+  { pattern: /^\/admin\/catalogue\/types\/[^/]+$/, parent: "/admin/catalogue", label: "Type d’équipement" },
 ];
 
 /**

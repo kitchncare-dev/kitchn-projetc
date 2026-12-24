@@ -1,5 +1,6 @@
-import { Ban, ChevronDown, CircleAlert, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
+import { Lamp, type StatusTone } from "@/components/ui/status";
 import {
   Trace,
   TraceCollapsible,
@@ -24,13 +25,8 @@ const stepFormat = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
-function StepIcon({ status }: { status: TraceStatus }) {
-  if (status === "running") return <LoaderCircle className="motion-safe:animate-spin" />;
-  if (status === "action") return <CircleAlert />;
-  if (status === "error") return <CircleX />;
-  if (status === "neutral") return <Ban />;
-  return <CircleCheck />;
-}
+/** Mêmes voyants que les statuts, sans mouvement : pendant la recherche, seul le radar bouge. */
+const STEP_LAMP: Record<TraceStatus, StatusTone> = { done: "done", running: "progress", action: "todo", error: "problem", neutral: "off" };
 
 const STATUS_TEXT: Record<TraceStatus, string> = {
   done: "faite",
@@ -43,8 +39,8 @@ const STATUS_TEXT: Record<TraceStatus, string> = {
 function Line({ step }: { step: TimelineStep }) {
   return (
     <TraceLine status={step.status}>
-      <TraceIcon status={step.status}>
-        <StepIcon status={step.status} />
+      <TraceIcon>
+        <Lamp tone={STEP_LAMP[step.status]} />
       </TraceIcon>
       {/* Mobile : l'heure sous le titre ; ordinateur : à droite. */}
       <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
@@ -97,7 +93,7 @@ export function RequestTimeline({ steps }: { steps: TimelineStep[] }) {
     <div className="flex flex-col">
       {earlier.length > 0 ? (
         <details className="group/earlier">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
             <ChevronDown aria-hidden="true" className="size-4 transition-transform duration-200 group-open/earlier:rotate-180" />
             <span className="group-open/earlier:hidden">
               Voir tout ({earlier.length} étape{earlier.length > 1 ? "s" : ""} précédente{earlier.length > 1 ? "s" : ""})

@@ -7,7 +7,7 @@ import { AnimatePresence, motion, useReducedMotion, type Transition } from "moti
 import { cn } from "@/lib/utils";
 
 // Questions fréquentes en fil de conversation : la question à gauche, la réponse de Kitchn à droite.
-// Couleurs, rayons et tailles viennent du thème (kitchn-design) ; mouvement coupé si l'utilisateur le demande.
+// La réponse est sur l'émail, comme tout ce que dit Kitchn : le jaune reste aux boutons. Mouvement coupé si l'utilisateur le demande.
 
 // Une seule courbe, sans rebond : fondu court et montée de quelques pixels.
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -32,7 +32,12 @@ export type FaqItem = {
 
 /** Pastille de Kitchn à côté de chaque réponse. */
 function KitchnMark() {
-  return <span className="font-heading text-sm font-semibold">K</span>;
+  return (
+    <>
+      <span className="font-heading text-base font-extrabold">K</span>
+      <span className="absolute top-1 right-1 size-1.5 rounded-[1px] bg-primary" />
+    </>
+  );
 }
 
 type BubbleProps = {
@@ -57,8 +62,8 @@ function Question({ item, ids, open, openId, reduced, onToggle }: BubbleProps & 
       layoutDependency={openId}
       transition={reduced ? INSTANT : SHIFT}
       className={cn(
-        "mr-8 min-h-11 cursor-pointer self-start sm:mr-16 rounded-xl rounded-bl-sm px-4 py-2.5 text-left transition-colors duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        open ? "border border-border bg-card" : "border border-transparent bg-muted hover:bg-accent",
+        "mr-8 min-h-11 cursor-pointer self-start rounded-xl rounded-bl-none px-4 py-2.5 text-left font-medium transition-colors duration-200 sm:mr-16",
+        open ? "bg-secondary" : "bg-muted hover:bg-secondary",
       )}
     >
       {item.question}
@@ -86,14 +91,14 @@ function Answer({ item, ids, open, openId, reduced, avatar }: BubbleProps & { av
             id={ids.answer}
             role="region"
             aria-labelledby={ids.question}
-            className="rounded-xl rounded-br-sm bg-primary px-4 py-2.5 text-primary-foreground"
+            className="on-enamel rounded-xl rounded-br-none px-4 py-2.5"
           >
             {item.answer}
           </div>
           {avatar != null && (
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-card text-primary"
+              className="on-enamel relative flex size-8 shrink-0 items-center justify-center rounded-md"
             >
               {avatar}
             </span>

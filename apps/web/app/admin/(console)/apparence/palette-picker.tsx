@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
-import { Button } from "@/components/ui/button";
-import { ChoiceCard } from "@/components/ui/choice-card";
+import { VersionActions } from "@/components/admin/settings-form";
+import { ChoiceCard, choiceListClass } from "@/components/ui/choice-card";
+import { FormSection } from "@/components/ui/form-section";
+import { Status } from "@/components/ui/status";
 import { updateSitePalette } from "@/lib/admin/appearance-actions";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { DEFAULT_PALETTE, PALETTES, isPaletteId, type PaletteId } from "@/lib/theme/palettes";
@@ -36,49 +38,60 @@ export function PalettePicker({ saved }: { saved: PaletteId }) {
         run(() => updateSitePalette(selected), "Palette enregistrée pour tout le site");
       }}
     >
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-lg font-semibold">Palette</legend>
-        <p className="text-sm text-muted-foreground">
-          S&apos;applique à tout le site, pour tous les visiteurs : restaurateurs, techniciens et administration.
-        </p>
-        {PALETTES.map((palette) => (
-          <ChoiceCard
-            key={palette.id}
-            name="palette"
-            value={palette.id}
-            checked={selected === palette.id}
-            onChange={(value) => {
-              if (isPaletteId(value)) setSelected(value);
-            }}
-          >
-            <span className="flex items-center gap-4">
-              <span aria-hidden="true" className="flex shrink-0 overflow-hidden rounded-full border border-border">
-                {palette.swatches.map((color, index) => (
-                  <span key={index} className="size-6" style={{ backgroundColor: color }} />
-                ))}
-              </span>
-              <span className="min-w-0">
-                <span className="block font-medium">
-                  {palette.name}
-                  {palette.id === saved ? <span className="text-muted-foreground"> · en vigueur</span> : null}
+      <FormSection
+        split
+        title="Teinte de l’émail"
+        description="Couleur du bandeau et des boutons d’action. Cette page montre la teinte choisie avant de l’enregistrer."
+      >
+        <fieldset>
+          <legend className="sr-only">Teinte de l’émail</legend>
+          <div className={choiceListClass}>
+            {PALETTES.map((palette) => (
+              <ChoiceCard
+                key={palette.id}
+                name="palette"
+                value={palette.id}
+                checked={selected === palette.id}
+                onChange={(value) => {
+                  if (isPaletteId(value)) setSelected(value);
+                }}
+              >
+                <span className="flex items-center gap-4">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{palette.name}</span>
+                    <span className="block text-sm text-muted-foreground">{palette.description}</span>
+                    {palette.id === saved ? (
+                      <Status tone="done" className="mt-1">
+                        En vigueur
+                      </Status>
+                    ) : null}
+                  </span>
+                  {/* Un fronton en miniature : l'émail, sa touche et son arête. */}
+                  <span
+                    aria-hidden="true"
+                    className="flex h-12 w-20 shrink-0 items-end justify-end rounded-md p-2"
+                    style={{ backgroundColor: palette.swatches[0] }}
+                  >
+                    <span
+                      className="h-3.5 w-8 rounded-[2px] border-b-2"
+                      style={{ backgroundColor: palette.swatches[1], borderColor: palette.swatches[2] }}
+                    />
+                  </span>
                 </span>
-                <span className="block text-sm text-muted-foreground">{palette.description}</span>
-              </span>
-            </span>
-          </ChoiceCard>
-        ))}
-      </fieldset>
-      <ActionNotes offline={offline} what="enregistrer" message={message} />
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !changed} isPending={pending}>
-          {pending ? "Enregistrement…" : "Enregistrer pour tout le site"}
-        </Button>
-        {changed ? (
-          <Button variant="ghost" size="touch" isDisabled={pending} onPress={() => setSelected(saved)}>
-            Annuler
-          </Button>
-        ) : null}
-      </div>
+              </ChoiceCard>
+            ))}
+          </div>
+        </fieldset>
+      </FormSection>
+      <VersionActions
+        notice="S’applique à tout le site, pour tous les visiteurs : restaurateurs, techniciens et administration."
+        changed={changed}
+        busy={busy}
+        pending={pending}
+        label="Enregistrer pour tout le site"
+        notes={<ActionNotes offline={offline} what="enregistrer" message={message} />}
+        onReset={() => setSelected(saved)}
+      />
     </form>
   );
 }

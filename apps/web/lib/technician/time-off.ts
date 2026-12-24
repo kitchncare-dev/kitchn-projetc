@@ -43,7 +43,7 @@ export function blocksOn(key: string, items: TimeOff[]): DayBlock[] {
         item,
         allDay: before && after,
         severalDays: start < dayStart || end > dayEnd,
-        label: before && after ? "Toute la journée" : before ? `Jusqu'à ${to}` : after ? `À partir de ${from}` : `${from} – ${to}`,
+        label: before && after ? "Toute la journée" : before ? `Jusqu’à ${to}` : after ? `À partir de ${from}` : `${from} – ${to}`,
       },
     ];
   });

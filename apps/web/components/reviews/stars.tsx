@@ -36,7 +36,7 @@ export function ReviewRatings({ punctuality, competence }: { punctuality: number
 
 /** Commentaire d'un avis ; masqué par l'administration après un signalement, il n'est plus montré. */
 export function ReviewComment({ comment, hidden }: { comment: string | null; hidden: boolean }) {
-  if (hidden) return <p className="text-sm text-muted-foreground italic">Commentaire masqué par l&apos;administration.</p>;
+  if (hidden) return <p className="text-sm text-muted-foreground">Commentaire masqué par l’administration.</p>;
   if (!comment) return null;
-  return <p className="max-w-prose border-l-2 border-border pl-3 whitespace-pre-line">{comment}</p>;
+  return <p className="max-w-prose text-lg leading-snug whitespace-pre-line">«&nbsp;{comment}&nbsp;»</p>;
 }

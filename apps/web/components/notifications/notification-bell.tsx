@@ -44,14 +44,14 @@ export function NotificationBell({
   return (
     <Link
       href={href}
-      aria-label={label}
-      className="relative flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="relative flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-secondary"
     >
-      <Bell aria-hidden="true" className="size-5" />
+      <Bell aria-hidden="true" className="size-6" />
+      <span className="sr-only">{label}</span>
       {count > 0 ? (
         <span
           aria-hidden="true"
-          className="absolute top-1.5 right-1.5 flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-medium text-primary-foreground"
+          className="absolute top-1 right-0.5 flex h-5 min-w-5 items-center justify-center rounded-sm bg-foreground px-1 text-xs font-bold text-background"
         >
           {count > 9 ? "9+" : count}
         </span>

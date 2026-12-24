@@ -36,7 +36,7 @@ export async function relayStoredFile(
   try {
     upstream = await fetch(url, { cache: "no-store" });
   } catch {
-    return bffError(503, "Le fichier n'a pas pu être chargé. Réessayez dans un instant.", "unavailable");
+    return bffError(503, "Le fichier n’a pas pu être chargé. Réessayez dans un instant.", "unavailable");
   }
   if (!upstream.ok || !upstream.body) return bffError(404, notFound, "not_found");
   const headers = new Headers({
@@ -59,7 +59,7 @@ export async function fileRefusal(response: Response, notFound: string): Promise
   if (code === "file_scan_pending")
     return bffError(409, "Analyse antivirus en cours : ce fichier sera visible dans quelques minutes.", code);
   if (code === "file_infected")
-    return bffError(410, "Ce fichier a été bloqué par l'antivirus : il ne peut pas être ouvert.", code);
+    return bffError(410, "Ce fichier a été bloqué par l’antivirus : il ne peut pas être ouvert.", code);
   if (response.status === 409) return bffError(409, "Vidéo en préparation ou illisible", "media_unavailable");
   if (response.status === 410) return bffError(410, "Média effacé", "media_expired");
   return bffError(404, notFound, "not_found");

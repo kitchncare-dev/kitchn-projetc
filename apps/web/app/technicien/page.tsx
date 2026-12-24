@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { FrontonSkeleton, PageBody, RowsSkeleton } from "@/components/ui/fronton";
 import { fetchTechnicianSchedule } from "@/lib/schedule/server";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 import { fetchAssignments, fetchOffersPage } from "@/lib/technician/offers-server";
@@ -54,41 +54,31 @@ async function Home() {
   if (!missions) return null;
 
   return (
-    <>
-      <header>
-        <p className="text-sm font-medium text-muted-foreground first-letter:uppercase">{dayFormat.format(new Date())}</p>
-      </header>
-      {/* Le titre (h1) est dans HomeBoard : il résume les missions et propositions du cache de l'appareil. */}
-      <HomeBoard ownerId={session.me.id} missions={missions} offers={offers} schedule={planned} />
-      <p className="mt-8">
-        <Link href="/technicien/pieces" className="font-medium text-primary underline underline-offset-4">
-          Chercher une pièce détachée
-        </Link>
-      </p>
-    </>
-  );
-}
-
-function HomeSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-4">
-      <div className="h-4 w-32 animate-pulse rounded-md bg-muted" />
-      <div className="h-9 w-2/3 animate-pulse rounded-md bg-muted" />
-      <div className="mt-8 h-6 w-48 animate-pulse rounded-md bg-muted" />
-      <div className="h-20 animate-pulse rounded-md bg-muted" />
-      <div className="h-20 animate-pulse rounded-md bg-muted" />
-    </div>
+    <HomeBoard
+      day={dayFormat.format(new Date())}
+      ownerId={session.me.id}
+      missions={missions}
+      offers={offers}
+      schedule={planned}
+    />
   );
 }
 
 export default function TechnicianHome() {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-8 pb-16 sm:px-6 sm:pt-16">
-      <div className="mx-auto w-full max-w-4xl">
-        <Suspense fallback={<HomeSkeleton />}>
-          <Home />
-        </Suspense>
-      </div>
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Suspense
+        fallback={
+          <>
+            <FrontonSkeleton action />
+            <PageBody>
+              <RowsSkeleton />
+            </PageBody>
+          </>
+        }
+      >
+        <Home />
+      </Suspense>
     </main>
   );
 }
