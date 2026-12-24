@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 
 import { AddressField } from "@/components/ui/address-field";
 import { Button } from "@/components/ui/button";
-import { ChoiceCard } from "@/components/ui/choice-card";
+import { ChoiceCard, choiceListClass } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
 import { samePlace, type PickupPlace, type PickupValues } from "@/lib/spare-parts/types";
 
@@ -32,9 +32,9 @@ export function PickupFields({
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-4">
-      <legend className="mb-2 font-medium">Retrait et contact</legend>
+      <legend className="mb-3 font-heading text-lg font-bold">Retrait et contact</legend>
       {places.length > 1 ? (
-        <div className="flex flex-col gap-2">
+        <div className={choiceListClass}>
           {places.map((place) => (
             <ChoiceCard
               key={place.id}
@@ -53,7 +53,7 @@ export function PickupFields({
                 })
               }
             >
-              <span className="block font-medium">{place.label}</span>
+              <span className="block font-semibold">{place.label}</span>
               <span className="block text-sm font-normal text-muted-foreground">
                 {place.address_line1}, {place.postal_code} {place.city}
               </span>
@@ -119,8 +119,8 @@ export function PickupFields({
           </div>
         </>
       ) : (
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 text-sm">
+        <div className="flex items-start justify-between gap-3 rounded-xl bg-muted py-2 pr-2 pl-4">
+          <div className="min-w-0 py-2 text-sm">
             {places.length > 1 && chosen ? null : (
               <p>
                 {values.address_line1}, {values.postal_code} {values.city}
@@ -132,8 +132,8 @@ export function PickupFields({
           </div>
           <Button
             type="button"
-            variant="outline"
-            className="min-h-11 shrink-0"
+            variant="ghost"
+            className="shrink-0"
             aria-label="Modifier le lieu de retrait et le contact"
             onPress={() => setEditing(true)}
           >

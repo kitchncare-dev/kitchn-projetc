@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { FileText, LoaderCircle, Send } from "lucide-react";
 
+import { Outcome } from "@/components/site/outcome";
 import { DocumentRow } from "@/components/technician/document-row";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Notice } from "@/components/ui/notice";
 import {
   submitProfile,
   type DocumentType,
@@ -72,36 +74,24 @@ export function DocumentsStep({
 
   if (submitState.status === "submitted") {
     return (
-      <section aria-labelledby="dossier-envoye" className="flex flex-col gap-6">
-        <Send aria-hidden="true" className="size-8 text-primary" />
-        <h2
-          id="dossier-envoye"
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-2xl font-semibold outline-none"
-        >
-          Votre dossier est envoyé
-        </h2>
-        <p className="text-muted-foreground">
-          L&apos;administration vérifie vos informations et vos justificatifs.
-          Vous recevrez des demandes d&apos;intervention une fois votre dossier
-          accepté.
+      <Outcome
+        tone="done"
+        title="Votre dossier est envoyé"
+        action={
+          <Link href="/technicien/dossier" className={buttonVariants({ size: "touch" })}>
+            Voir mon dossier
+          </Link>
+        }
+      >
+        <p>
+          L&apos;administration vérifie vos informations et vos justificatifs. Vous recevrez des demandes d&apos;intervention
+          une fois votre dossier accepté.
         </p>
-        <p className="text-muted-foreground">
-          Un lien de vérification a été envoyé à{" "}
-          <span className="font-medium text-foreground">{email}</span> :
-          ouvrez-le pour confirmer votre adresse.
+        <p>
+          Un lien de vérification a été envoyé à <span className="font-medium text-foreground">{email}</span> : ouvrez-le pour
+          confirmer votre adresse.
         </p>
-        <Link
-          href="/technicien/dossier"
-          className={buttonVariants({
-            size: "touch",
-            className: "mt-4 w-full sm:w-auto",
-          })}
-        >
-          Voir mon dossier
-        </Link>
-      </section>
+      </Outcome>
     );
   }
 
@@ -118,36 +108,32 @@ export function DocumentsStep({
       </p>
 
       {showSubmitError ? (
-        <div
-          ref={messageRef}
-          tabIndex={-1}
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive outline-none"
-        >
-          <p>{submitState.message}</p>
-          {missingLabels.length > 0 ? (
-            <ul className="mt-2 list-disc pl-5">
-              {missingLabels.map((label) => (
-                <li key={label}>{label}</li>
-              ))}
-            </ul>
-          ) : null}
+        <div ref={messageRef} tabIndex={-1} className="outline-none">
+          <Notice tone="danger" role="alert" title={submitState.message}>
+            {missingLabels.length > 0 ? (
+              <ul className="list-disc pl-5">
+                {missingLabels.map((label) => (
+                  <li key={label}>{label}</li>
+                ))}
+              </ul>
+            ) : null}
+          </Notice>
         </div>
       ) : null}
 
       {documentTypes.length === 0 ? (
-        <p role="alert" className="text-sm text-destructive">
+        <Notice tone="warning" role="alert">
           La liste des justificatifs ne peut pas être affichée pour le moment.
           Votre compte et votre dossier sont enregistrés : rechargez la page
           plus tard pour les déposer.
-        </p>
+        </Notice>
       ) : null}
 
       {required.length > 0 ? (
         <section aria-labelledby="pieces-exigees" className="flex flex-col">
           <h3
             id="pieces-exigees"
-            className="flex items-baseline justify-between gap-4 text-xl font-semibold"
+            className="flex items-baseline justify-between gap-4 text-xl font-bold"
           >
             Pièces exigées
             <span className="font-sans text-sm font-normal text-muted-foreground">
@@ -172,7 +158,7 @@ export function DocumentsStep({
           aria-labelledby="pieces-facultatives"
           className="flex flex-col"
         >
-          <h3 id="pieces-facultatives" className="text-xl font-semibold">
+          <h3 id="pieces-facultatives" className="text-xl font-bold">
             Pièces facultatives
           </h3>
           <ul className="mt-2 divide-y divide-border border-y border-border">
@@ -188,35 +174,18 @@ export function DocumentsStep({
         </section>
       ) : null}
 
-      <div className="flex flex-col gap-3 border-t border-border pt-6">
+      <div className="flex flex-col gap-3">
         <Button
           type="button"
           size="touch"
           isDisabled={submitting}
-          className="w-full sm:w-auto sm:self-end"
-          onPress={() =>
-            startSubmit(async () => setSubmitState(await submitProfile()))
-          }
+          isPending={submitting}
+          className="w-full sm:w-auto sm:self-start"
+          onPress={() => startSubmit(async () => setSubmitState(await submitProfile()))}
         >
-          {submitting ? (
-            <>
-              <LoaderCircle
-                aria-hidden="true"
-                data-icon="inline-start"
-                className="animate-spin"
-              />
-              Envoi en cours
-            </>
-          ) : (
-            <>
-              <FileText aria-hidden="true" data-icon="inline-start" />
-              Envoyer mon dossier
-            </>
-          )}
+          {submitting ? "Envoi en cours" : "Envoyer mon dossier"}
         </Button>
-        <p className="text-sm text-muted-foreground sm:text-right">
-          Vous pouvez aussi l&apos;envoyer plus tard.
-        </p>
+        <p className="text-sm text-muted-foreground">Vous pouvez aussi l&apos;envoyer plus tard.</p>
       </div>
     </div>
   );

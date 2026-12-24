@@ -124,6 +124,11 @@ export function equipmentName(equipment: EquipmentSnapshot): string {
   );
 }
 
+/** Adresse postale sur une ligne, pour l'afficher ou ouvrir un itinéraire. */
+export function placeAddress(place: Place): string {
+  return [place.address_line1, place.address_line2, `${place.postal_code ?? ""} ${place.city ?? ""}`.trim()].filter(Boolean).join(", ");
+}
+
 export function urgencyText(urgency: Urgency, scheduledFor: string | null): string {
   return urgency === "SCHEDULED" && scheduledFor
     ? `Planifiée le ${dateTimeFormat.format(new Date(scheduledFor))}`

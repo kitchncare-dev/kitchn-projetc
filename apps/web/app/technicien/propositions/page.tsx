@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { DismissibleNotice } from "@/components/site/dismissible-notice";
 import { MissionMap } from "@/components/technician/mission-map";
 import { NotOperating } from "@/components/technician/not-operating";
-import { FilterChips } from "@/components/ui/filter-chips";
+import { Fronton, PageBody, PageSkeleton } from "@/components/ui/fronton";
+import { TabLinks } from "@/components/ui/tab-links";
 import { isNoticeHidden } from "@/lib/notices/server";
 import { getCoverage, getOnlineStatus, getTechnicianContext } from "@/lib/technician/context";
 import { OFFER_TABS, parseOfferStatus, parsePage } from "@/lib/technician/offers";
@@ -29,7 +30,15 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
   if (!context) return null;
   const { session, organization } = context;
   const coverage = await getCoverage(session.accessToken);
-  if (coverage && !coverage.readiness.can_operate) return <NotOperating what="recevoir des propositions" />;
+  if (coverage && !coverage.readiness.can_operate)
+    return (
+      <>
+        <Fronton title="Propositions" />
+        <PageBody>
+          <NotOperating what="propositions" />
+        </PageBody>
+      </>
+    );
 
   const params = await searchParams;
   const status = parseOfferStatus(first(params.statut));
@@ -44,55 +53,52 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
   ]);
   if (!initial) return null;
 
-  return (
-    <div className="flex flex-col gap-6">
-      {coverage && !coverage.readiness.receives_requests && status === "PENDING" && !(await isNoticeHidden("sans-proposition", session.me.id)) ? (
-        <DismissibleNotice notice="sans-proposition">
-          Vous ne recevez pas de nouvelle proposition pour le moment.{" "}
-          <Link href="/technicien/profil" className="font-medium underline underline-offset-4">
-            Voir ce qu&apos;il manque
-          </Link>
-        </DismissibleNotice>
-      ) : null}
-      {status === "PENDING" ? <OnlineNote initial={online} /> : null}
-      {team ? <TeamOffers items={teamOffers} /> : null}
-      <FilterChips
-        label="Filtrer par statut"
-        items={OFFER_TABS.map((tab) => ({
-          key: tab.value,
-          label: tab.label,
-          href: tab.value === "PENDING" ? "/technicien/propositions" : `/technicien/propositions?statut=${tab.value}`,
-          current: tab.value === status,
-        }))}
-      />
-      {/* La liste d'abord ; la carte, repliée, vient en complément (audit mobile du 2026-12-18). */}
-      <OffersList key={`${status}:${page}`} ownerId={session.me.id} status={status} page={page} initial={initial} />
-      {status === "PENDING" && map !== undefined ? <MissionMap ownerId={session.me.id} initial={map} collapsible /> : null}
-    </div>
-  );
-}
+  const pending = status === "PENDING";
 
-function OffersSkeleton() {
   return (
-    <div aria-hidden="true" className="flex flex-col gap-6">
-      <div className="h-11 w-3/4 animate-pulse rounded-md bg-muted" />
-      <div className="h-20 animate-pulse rounded-md bg-muted" />
-      <div className="h-20 animate-pulse rounded-md bg-muted" />
-    </div>
+    <>
+      <Fronton
+        title="Propositions"
+        tabs={
+          <TabLinks
+            label="Afficher les propositions"
+            items={OFFER_TABS.map((tab) => ({
+              key: tab.value,
+              label: tab.label,
+              href: tab.value === "PENDING" ? "/technicien/propositions" : `/technicien/propositions?statut=${tab.value}`,
+              current: tab.value === status,
+              count: tab.value === status ? initial.total : undefined,
+            }))}
+          />
+        }
+      />
+      {/* La liste d'abord ; la carte vient en complément : repliée sur téléphone, à côté de la liste sur ordinateur. */}
+      <PageBody className={pending ? "lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:content-start lg:items-start lg:gap-14" : undefined}>
+        <div className="flex min-w-0 flex-col gap-6">
+          {coverage && !coverage.readiness.receives_requests && pending && !(await isNoticeHidden("sans-proposition", session.me.id)) ? (
+            <DismissibleNotice notice="sans-proposition">
+              Vous ne recevez pas de nouvelle proposition pour le moment.{" "}
+              <Link href="/technicien/profil" className="text-anchor">
+                Voir ce qu&apos;il manque
+              </Link>
+            </DismissibleNotice>
+          ) : null}
+          {pending ? <OnlineNote initial={online} /> : null}
+          {team ? <TeamOffers items={teamOffers} /> : null}
+          <OffersList key={`${status}:${page}`} ownerId={session.me.id} status={status} page={page} initial={initial} />
+        </div>
+        {pending && map !== undefined ? <MissionMap ownerId={session.me.id} initial={map} collapsible /> : null}
+      </PageBody>
+    </>
   );
 }
 
 export default function OffersPage({ searchParams }: PageProps<"/technicien/propositions">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
-      <div className="mx-auto w-full max-w-4xl">
-        <h1 className="text-3xl font-semibold tracking-tight">Propositions</h1>
-        <div className="mt-8">
-          <Suspense fallback={<OffersSkeleton />}>
-            <Offers searchParams={searchParams} />
-          </Suspense>
-        </div>
-      </div>
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Suspense fallback={<PageSkeleton title="Propositions" tabs />}>
+        <Offers searchParams={searchParams} />
+      </Suspense>
     </main>
   );
 }

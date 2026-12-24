@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { SettingsForm } from "@/components/admin/settings-form";
-import { SettingsPage, VersionHeader } from "@/components/admin/settings-page";
+import { SettingsPage, SettingsView } from "@/components/admin/settings-page";
 import { requirePlatform } from "@/lib/admin/guard";
 import type { SettingGroup } from "@/lib/admin/settings";
 import { updateDispatchSettings } from "@/lib/admin/settings-actions";
@@ -57,18 +57,18 @@ const GROUPS: SettingGroup[] = [
 async function DispatchView() {
   const session = await requirePlatform("admin:dispatch.manage");
   const current = await fetchDispatchSettings(session.accessToken);
-  if (!current) return <p className="text-muted-foreground">Paramètres indisponibles. Rechargez la page dans un instant.</p>;
   return (
-    <div className="flex flex-col gap-8">
-      <VersionHeader version={current.version} createdAt={current.created_at} />
-      <SettingsForm
-        key={current.version}
-        groups={GROUPS}
-        current={current}
-        save={updateDispatchSettings}
-        notice="L'enregistrement crée une nouvelle version. Elle s'applique aux vagues lancées ensuite, y compris pour les demandes en cours de diffusion."
-      />
-    </div>
+    <SettingsView title="Diffusion" current={current}>
+      {current ? (
+        <SettingsForm
+          key={current.version}
+          groups={GROUPS}
+          current={current}
+          save={updateDispatchSettings}
+          notice="L'enregistrement crée une nouvelle version. Elle s'applique aux vagues lancées ensuite, y compris pour les demandes en cours de diffusion."
+        />
+      ) : null}
+    </SettingsView>
   );
 }
 

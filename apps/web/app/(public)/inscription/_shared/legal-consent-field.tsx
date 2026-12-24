@@ -26,7 +26,7 @@ function DocumentLink({ document }: { document: LegalDocument }) {
       href={document.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="font-medium text-primary underline underline-offset-4"
+      className="text-anchor"
       onClick={(event) => event.stopPropagation()}
     >
       {label}

@@ -11,14 +11,14 @@ import type { ReactNode } from "react";
 export function DismissibleConfirmation({ href, children }: { href: string; children: ReactNode }) {
   const router = useRouter();
   return (
-    <div role="status" className="flex items-start gap-2 border-b border-border pb-3">
-      <div className="flex min-w-0 flex-1 items-start gap-2">{children}</div>
+    <div role="status" className="flex items-start gap-2 rounded-xl bg-success-soft py-3 pr-1 pl-4">
+      <div className="flex min-w-0 flex-1 items-start gap-3">{children}</div>
       <button
         type="button"
         aria-label="Fermer"
         title="Fermer"
         onClick={() => router.replace(href, { scroll: false })}
-        className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="-my-2 flex size-11 shrink-0 items-center justify-center cursor-pointer rounded-md text-muted-foreground hover:text-foreground"
       >
         <X aria-hidden="true" className="size-5" />
       </button>

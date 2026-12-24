@@ -33,7 +33,7 @@ export function StartCodeField({
       inputMode="numeric"
       autoComplete="one-time-code"
       maxLength={START_CODE_LENGTH + 1}
-      inputClassName="max-w-32 text-lg tracking-widest tabular-nums"
+      inputClassName="h-15 max-w-44 border-[1.5px] border-foreground text-center font-heading text-3xl font-extrabold tracking-[0.3em]"
       errorMessage={errorMessage}
     />
   );

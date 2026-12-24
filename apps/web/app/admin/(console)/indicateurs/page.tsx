@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus } from "lucide-react";
 
+import { AdminBack } from "@/components/admin/admin-nav";
+import { AdminPage } from "@/components/admin/admin-page";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Fronton, PageBody } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
+import { requirePlatform } from "@/lib/admin/guard";
 import {
   formatChange,
   formatCount,
@@ -22,7 +27,8 @@ import { formatCents } from "@/lib/quote";
 // A04 : indicateurs de la plateforme (F29, docs/web/pages-admin.md), avec `admin:analytics.read`. Mois choisi dans
 // l'adresse (`?mois=AAAA-MM`), comparé au mois précédent ; « En ce moment » ne dépend pas du mois. Tout est calculé
 // par l'API ; les montants sont engagés, pas encore encaissés (le paiement, F17, n'existe pas).
-// Présentation en tableau de bord : tuiles chiffrées, barres « ce mois / mois précédent », jauges. Les barres sont
+// Le direct est dans le fronton ; dessous, le mois : quatre chiffres entre filets, puis barres « ce mois / mois
+// précédent » et jauges, sans cadre. Les barres sont
 // décoratives (aria-hidden) : chaque valeur est aussi écrite en texte, à côté.
 
 export const metadata: Metadata = { title: "Indicateurs" };
@@ -44,52 +50,48 @@ const plural = (n: number) => (n > 1 ? "s" : "");
 /*                                                Briques                                                       */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-/** Sens de l'évolution : flèche dans une pastille neutre (pas de vert ni de rouge, une hausse n'est pas toujours bonne). */
+/** Sens de l'évolution : flèche et texte neutres (pas de vert ni de rouge, une hausse n'est pas toujours bonne). */
 function Trend({ current, previous, label }: { current: number | null; previous: number | null; label?: string }) {
   if (current === null || previous === null) return null;
   const up = current > previous;
   const same = current === previous;
   const Icon = same ? Minus : up ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2 text-sm font-medium tabular-nums">
-      <Icon aria-hidden="true" className="size-3.5" />
+    <span className="inline-flex items-center gap-1 text-sm font-semibold text-foreground tabular-nums">
+      <Icon aria-hidden="true" className="size-4" />
       {same ? "stable" : (label ?? (up ? "en hausse" : "en baisse"))}
     </span>
   );
 }
 
-/** Tuile chiffrée : libellé, grande valeur, évolution et valeur du mois précédent. */
-function StatTile({
-  label,
-  value,
-  trend,
-  before,
-  children,
-}: {
-  label: string;
-  value: string;
-  trend?: ReactNode;
-  before?: string;
-  children?: ReactNode;
-}) {
+/** Cadran du fronton : l'état de la plateforme maintenant. */
+function Gauge({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5 sm:grid-cols-1 sm:content-start sm:gap-1 sm:px-6 sm:py-1 sm:first:pl-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="flex flex-col gap-2">
-        <span className="font-heading text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{value}</span>
-        {trend || before ? (
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground tabular-nums">
-            {trend}
-            {before ? <span>{before}</span> : null}
-          </span>
-        ) : null}
-        {children}
+      <dd className="font-heading text-xl font-bold tabular-nums sm:text-2xl">{value}</dd>
+      {children ? <dd className="col-span-full">{children}</dd> : null}
+    </div>
+  );
+}
+
+/** Chiffre du mois : libellé, valeur, évolution et valeur du mois précédent. Sans cadre, entre deux filets. */
+function Figure({ label, value, trend, before }: { label: string; value: string; trend: ReactNode; before: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 py-4 pr-3 not-first:pl-4 max-lg:odd:pl-0 lg:not-first:pl-6">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="flex flex-col gap-1.5">
+        <span className="font-heading text-2xl font-bold tabular-nums sm:text-3xl">{value}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground tabular-nums">
+          {trend}
+          <span>{before}</span>
+        </span>
       </dd>
     </div>
   );
 }
 
-/** Bloc du tableau de bord : section nette, titre et précision, contenu. */
+/** Une question du tableau de bord : titre sous un filet d'encre, sans cadre. */
 function Block({ id, title, description, legend, children }: {
   id: string;
   title: string;
@@ -98,10 +100,10 @@ function Block({ id, title, description, legend, children }: {
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-5 border-t-[1.5px] border-foreground pt-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 id={id} className="text-lg font-semibold tracking-tight">{title}</h3>
+          <h3 id={id} className="text-xl font-bold">{title}</h3>
           {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
         </div>
         {legend}
@@ -111,16 +113,16 @@ function Block({ id, title, description, legend, children }: {
   );
 }
 
-/** Légende des barres comparées : ce mois en encre, le mois précédent en gris. */
+/** Légende des barres comparées : ce mois dans la teinte des graphiques, le mois précédent en gris. */
 function CompareLegend({ current, previous }: { current: string; previous: string }) {
   return (
     <p className="flex items-center gap-3 text-sm text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden="true" className="size-2.5 rounded-full bg-foreground" />
+        <span aria-hidden="true" className="size-2.5 bg-chart" />
         {current}
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden="true" className="size-2.5 rounded-full bg-muted-foreground/40" />
+        <span aria-hidden="true" className="size-2.5 bg-input" />
         {previous}
       </span>
     </p>
@@ -165,8 +167,8 @@ function CompareBars({
             </dd>
           </div>
           <div aria-hidden="true" className="flex flex-col gap-0.5">
-            <span className="h-2 rounded-full bg-foreground" style={{ width: width(item.current ?? 0, maxOf(item)) }} />
-            <span className="h-2 rounded-full bg-muted-foreground/40" style={{ width: width(item.previous ?? 0, maxOf(item)) }} />
+            <span className="h-2.5 rounded-r-[2px] bg-chart" style={{ width: width(item.current ?? 0, maxOf(item)) }} />
+            <span className="h-2.5 rounded-r-[2px] bg-input" style={{ width: width(item.previous ?? 0, maxOf(item)) }} />
           </div>
         </div>
       ))}
@@ -196,14 +198,14 @@ function Meter({ label, detail, value, previous, max, text, previousText }: {
           <span className="block text-sm text-muted-foreground">{previousText}</span>
         </dd>
       </div>
-      <div aria-hidden="true" className="relative h-2 rounded-full bg-muted">
+      <div aria-hidden="true" className="relative h-2.5 bg-secondary">
         <span
-          className="absolute inset-y-0 left-0 rounded-full bg-foreground"
+          className="absolute inset-y-0 left-0 rounded-r-[2px] bg-chart"
           style={{ width: value === null ? "0%" : `${Math.min((value / max) * 100, 100)}%` }}
         />
         {previous !== null ? (
           <span
-            className="absolute -inset-y-1 w-0.5 rounded-full bg-muted-foreground"
+            className="absolute -inset-y-1 w-0.75 bg-foreground"
             style={{ left: `${Math.min((previous / max) * 100, 100)}%` }}
           />
         ) : null}
@@ -212,26 +214,32 @@ function Meter({ label, detail, value, previous, max, text, previousText }: {
   );
 }
 
-function MonthSwitch({ month, max }: { month: string; max: string }) {
-  const iconButton =
-    "inline-flex size-11 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+function MonthSwitch({ month, max, previousLabel }: { month: string; max: string; previousLabel?: string }) {
   const next = shiftMonth(month, 1);
+  const step = buttonVariants({ variant: "outline", size: "icon" });
   return (
-    <nav aria-label="Choisir le mois" className="flex items-center gap-2">
-      <Link href={`/admin/indicateurs?mois=${shiftMonth(month, -1)}`} className={iconButton} aria-label="Mois précédent">
-        <ChevronLeft aria-hidden="true" className="size-5" />
-      </Link>
-      <p className="min-w-36 text-center font-heading text-lg font-semibold first-letter:uppercase">{monthLabel(month)}</p>
-      {next <= max ? (
-        <Link href={`/admin/indicateurs?mois=${next}`} className={iconButton} aria-label="Mois suivant">
-          <ChevronRight aria-hidden="true" className="size-5" />
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 id="month-title" className="text-2xl font-bold first-letter:uppercase">
+          {monthLabel(month)}
+        </h2>
+        {previousLabel ? <p className="text-sm text-muted-foreground">Comparé à {previousLabel}</p> : null}
+      </div>
+      <nav aria-label="Choisir le mois" className="flex gap-2">
+        <Link href={`/admin/indicateurs?mois=${shiftMonth(month, -1)}`} className={step} aria-label="Mois précédent">
+          <ChevronLeft aria-hidden="true" />
         </Link>
-      ) : (
-        <span aria-hidden="true" className={`${iconButton} opacity-40`}>
-          <ChevronRight className="size-5" />
-        </span>
-      )}
-    </nav>
+        {next <= max ? (
+          <Link href={`/admin/indicateurs?mois=${next}`} className={step} aria-label="Mois suivant">
+            <ChevronRight aria-hidden="true" />
+          </Link>
+        ) : (
+          <span aria-hidden="true" className={`${step} pointer-events-none opacity-40`}>
+            <ChevronRight />
+          </span>
+        )}
+      </nav>
+    </div>
   );
 }
 
@@ -239,14 +247,13 @@ function MonthSwitch({ month, max }: { month: string; max: string }) {
 /*                                              Tableau de bord                                                 */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-function Dashboard({ data }: { data: PlatformKpis }) {
-  const { current: c, previous: p, now } = data;
+function Dashboard({ data, max }: { data: PlatformKpis; max: string }) {
+  const { current: c, previous: p } = data;
   const currentName = shortMonth(data.month);
   const previousName = shortMonth(data.previous_month);
   const before = (value: string) => `${previousName} : ${value}`;
   const decided = c.quality.quotes_accepted + c.quality.quotes_declined;
   const empty = c.requests.submitted === 0 && c.amounts.total_cents === 0 && c.quality.reviews_count === 0;
-  const onlineShare = now.technicians_verified > 0 ? now.technicians_online / now.technicians_verified : 0;
 
   // Répartition des demandes du mois par statut actuel (une seule série : une seule couleur)
   const statuses = [
@@ -267,67 +274,36 @@ function Dashboard({ data }: { data: PlatformKpis }) {
   ];
 
   return (
-    <div className="flex flex-col gap-8">
-      <section aria-labelledby="now-title" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="now-title" className="text-xl font-semibold tracking-tight">En ce moment</h2>
-          <p className="text-sm text-muted-foreground">Indépendant du mois choisi</p>
-        </div>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <StatTile label="Techniciens en ligne" value={`${formatCount(now.technicians_online)} sur ${formatCount(now.technicians_verified)}`}>
-            <span aria-hidden="true" className="block h-2 rounded-full bg-muted">
-              <span className="block h-2 rounded-full bg-brand" style={{ width: `${Math.round(onlineShare * 100)}%` }} />
-            </span>
-            <span className="text-sm text-muted-foreground">Selon leurs horaires ou le bouton « en ligne »</span>
-          </StatTile>
-          <StatTile label="Demandes en recherche d’un technicien" value={formatCount(now.requests_searching)} />
-          <StatTile label="Dossiers techniciens à instruire" value={formatCount(now.dossiers_to_review)}>
-            {now.dossiers_to_review > 0 ? (
-              <Link href="/admin/techniciens" className="self-start font-medium text-primary underline underline-offset-4">
-                Instruire les dossiers
-              </Link>
-            ) : null}
-          </StatTile>
-        </dl>
-      </section>
-
-      <section aria-labelledby="month-title" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="month-title" className="text-xl font-semibold tracking-tight first-letter:uppercase">
-            {monthLabel(data.month)}
-          </h2>
-          <p className="text-sm text-muted-foreground">Comparé à {monthLabel(data.previous_month)}</p>
-        </div>
+    <>
+      <section aria-labelledby="month-title" className="flex flex-col gap-5">
+        <MonthSwitch month={data.month} max={max} previousLabel={monthLabel(data.previous_month)} />
 
         {empty ? (
-          <div className="rounded-xl bg-muted p-4 sm:p-6">
-            <p className="font-medium">Aucune activité ce mois-ci</p>
-            <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-              Aucune demande envoyée, aucun montant engagé ni avis. Choisissez un autre mois avec les flèches.
-            </p>
-          </div>
+          <EmptyState title="Aucune activité ce mois-ci">
+            Aucune demande envoyée, aucun montant engagé ni avis. Choisissez un autre mois avec les flèches.
+          </EmptyState>
         ) : null}
 
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile
+        <dl className="grid grid-cols-2 border-y border-border max-lg:*:nth-[n+3]:border-t max-lg:*:even:border-l lg:grid-cols-4 lg:divide-x lg:divide-border">
+          <Figure
             label="Demandes envoyées"
             value={formatCount(c.requests.submitted)}
             trend={<Trend current={c.requests.submitted} previous={p.requests.submitted} label={formatChange(c.requests.submitted, p.requests.submitted)} />}
             before={before(formatCount(p.requests.submitted))}
           />
-          <StatTile
+          <Figure
             label="Montants engagés"
             value={formatCents(c.amounts.total_cents)}
             trend={<Trend current={c.amounts.total_cents} previous={p.amounts.total_cents} label={formatChange(c.amounts.total_cents, p.amounts.total_cents, true)} />}
             before={before(formatCents(p.amounts.total_cents))}
           />
-          <StatTile
+          <Figure
             label="Délai d’acceptation"
             value={formatDuration(c.delays.acceptance_minutes)}
             trend={<Trend current={c.delays.acceptance_minutes} previous={p.delays.acceptance_minutes} />}
             before={before(formatDuration(p.delays.acceptance_minutes))}
           />
-          <StatTile
+          <Figure
             label="Devis acceptés"
             value={formatRate(c.quality.quote_acceptance_rate)}
             trend={<Trend current={c.quality.quote_acceptance_rate} previous={p.quality.quote_acceptance_rate} />}
@@ -336,7 +312,7 @@ function Dashboard({ data }: { data: PlatformKpis }) {
         </dl>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-14 gap-y-12 lg:grid-cols-2">
         <Block id="requests-title" title="Demandes" description="Envoyées dans le mois, selon leur statut actuel.">
           <dl className="flex flex-col gap-4">
             {statuses.map((s) => (
@@ -348,9 +324,7 @@ function Dashboard({ data }: { data: PlatformKpis }) {
                     <span className="text-sm text-muted-foreground"> · {share(s.value)}</span>
                   </dd>
                 </div>
-                <span aria-hidden="true" className="block h-2 rounded-full bg-muted">
-                  <span className="block h-2 rounded-full bg-foreground" style={{ width: width(s.value, statusMax) }} />
-                </span>
+                <span aria-hidden="true" className="block h-2.5 rounded-r-[2px] bg-chart" style={{ width: width(s.value, statusMax) }} />
               </div>
             ))}
           </dl>
@@ -414,7 +388,7 @@ function Dashboard({ data }: { data: PlatformKpis }) {
           />
         </Block>
 
-        <Block id="quality-title" title="Qualité et réseau" description={`Le trait gris marque ${previousName}`}>
+        <Block id="quality-title" title="Qualité et réseau" description={`Le trait marque ${previousName}`}>
           <dl className="flex flex-col gap-5">
             <Meter
               label="Devis acceptés"
@@ -456,7 +430,7 @@ function Dashboard({ data }: { data: PlatformKpis }) {
           </dl>
         </Block>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -471,59 +445,64 @@ async function Indicators({ searchParams }: { searchParams: SearchParams }) {
   } catch {
     data = null;
   }
+  const now = data?.now;
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <Heading />
-        <MonthSwitch month={month} max={thisMonth} />
-      </div>
-      <div className="mt-8">
+      <Fronton back={<AdminBack />} title="Indicateurs" meta="Montants engagés, pas encore encaissés.">
+        {now ? (
+          <section aria-labelledby="now-title" className="border-t border-border pt-3 sm:pt-5">
+            <h2 id="now-title" className="sr-only">
+              En ce moment, quel que soit le mois choisi
+            </h2>
+            <dl className="grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <Gauge
+                label="Techniciens en ligne maintenant"
+                value={`${formatCount(now.technicians_online)} sur ${formatCount(now.technicians_verified)}`}
+              />
+              <Gauge label="Demandes en recherche d’un technicien" value={formatCount(now.requests_searching)} />
+              <Gauge label="Dossiers techniciens à instruire" value={formatCount(now.dossiers_to_review)}>
+                {now.dossiers_to_review > 0 ? (
+                  <Link href="/admin/techniciens" className="inline-flex min-h-11 items-center text-sm text-anchor">
+                    Instruire les dossiers
+                  </Link>
+                ) : null}
+              </Gauge>
+            </dl>
+          </section>
+        ) : null}
+      </Fronton>
+      <PageBody className="gap-12">
         {data ? (
-          <Dashboard data={data} />
+          <Dashboard data={data} max={thisMonth} />
         ) : (
-          <div role="alert" className="flex flex-col items-start gap-4 rounded-xl bg-muted p-4 sm:p-6">
-            <p className="max-w-prose">Indicateurs indisponibles pour le moment. Réessayez dans un instant.</p>
-            <Link href={`/admin/indicateurs?mois=${month}`} className={buttonVariants({ variant: "outline", size: "touch" })}>
-              Réessayer
-            </Link>
-          </div>
+          <>
+            <MonthSwitch month={month} max={thisMonth} />
+            <Notice
+              tone="warning"
+              role="alert"
+              title="Indicateurs indisponibles pour le moment"
+              action={
+                <Link href={`/admin/indicateurs?mois=${month}`} className={buttonVariants({ variant: "outline" })}>
+                  Réessayer
+                </Link>
+              }
+            >
+              Le service ne répond pas. Réessayez dans un instant.
+            </Notice>
+          </>
         )}
-      </div>
+      </PageBody>
     </>
-  );
-}
-
-function Heading() {
-  return (
-    <div className="flex flex-col gap-2">
-      <h1 className="text-3xl font-semibold tracking-tight">Indicateurs</h1>
-      <p className="max-w-prose text-muted-foreground">
-        Toute la plateforme, mois par mois. Les montants sont engagés, pas encore encaissés.
-      </p>
-    </div>
   );
 }
 
 function IndicatorsSkeleton() {
   return (
-    <div aria-hidden="true" className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <Heading />
-        <div className="h-11 w-64 animate-pulse rounded-full bg-muted" />
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div aria-hidden="true" className="flex flex-col gap-12">
+      <div className="h-32 animate-pulse rounded-md bg-muted" />
+      <div className="grid grid-cols-1 gap-x-14 gap-y-12 lg:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-32 animate-pulse rounded-xl bg-muted" />
-        ))}
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-72 animate-pulse rounded-xl bg-muted" />
+          <div key={i} className="h-72 animate-pulse rounded-md bg-muted" />
         ))}
       </div>
     </div>
@@ -532,16 +511,8 @@ function IndicatorsSkeleton() {
 
 export default function IndicatorsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-8 sm:pt-12">
-      <div className="mx-auto w-full max-w-6xl">
-        <Suspense fallback={<div aria-hidden="true" className="h-16 w-1/2 animate-pulse rounded-md bg-muted" />}>
-          <PlatformGate permission={KPI_PERMISSION}>
-            <Suspense fallback={<IndicatorsSkeleton />}>
-              <Indicators searchParams={searchParams} />
-            </Suspense>
-          </PlatformGate>
-        </Suspense>
-      </div>
-    </main>
+    <AdminPage title="Indicateurs" permission={KPI_PERMISSION} fallback={<IndicatorsSkeleton />}>
+      <Indicators searchParams={searchParams} />
+    </AdminPage>
   );
 }

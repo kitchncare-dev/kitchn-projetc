@@ -3,11 +3,13 @@
 import { establishmentKindLabel } from "@/lib/customer/establishment-kinds";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { TrendingUp } from "lucide-react";
+import { CalendarDays, TrendingUp } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
-import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
+import { EmptyState } from "@/components/ui/empty-state";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
+import { RowLink, RowList, RowMeta, RowTitle } from "@/components/ui/row-list";
+import { Status, Urgent } from "@/components/ui/status";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
@@ -22,7 +24,6 @@ import {
   type Offer,
   type OffersPage,
 } from "@/lib/technician/offers";
-import { cn } from "@/lib/utils";
 
 // T10 : liste des propositions, branchée sur le cache client (ADR 0013) : lisible hors ligne, relue toutes les
 // 30 secondes en attente (une proposition peut être prise par un autre technicien à tout moment).
@@ -79,30 +80,41 @@ export function OffersList({
       ) : null}
 
       {items.length === 0 ? (
-        <div className={cn(cardClass, "py-8 sm:p-8")}>
-          <h2 className="text-xl font-semibold">{empty.title}</h2>
-          <p className="mt-2 max-w-prose text-muted-foreground">{empty.text}</p>
-          {status === "PENDING" ? (
-            <Link href="/technicien/profil" className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}>
-              Vérifier mon profil
-            </Link>
-          ) : (
-            <Link href="/technicien/propositions" className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}>
-              Voir les propositions en attente
-            </Link>
-          )}
-        </div>
+        <EmptyState
+          title={empty.title}
+          action={
+            status === "PENDING" ? (
+              <Link href="/technicien/profil" className={buttonVariants({ variant: "outline", size: "touch" })}>
+                Vérifier mon profil
+              </Link>
+            ) : (
+              <Link href="/technicien/propositions" className={buttonVariants({ variant: "outline", size: "touch" })}>
+                Voir les propositions en attente
+              </Link>
+            )
+          }
+        >
+          {empty.text}
+        </EmptyState>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground" aria-live="polite">
+          <p className={pages > 1 ? "text-sm text-muted-foreground" : "sr-only"} aria-live="polite">
             {total} proposition{total > 1 ? "s" : ""}
             {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
           </p>
-          <CardList>
-            {items.map((offer) => (
-              <OfferRow key={offer.id} offer={offer} />
-            ))}
-          </CardList>
+          {status === "PENDING" ? (
+            <ul className="flex flex-col gap-4">
+              {items.map((offer) => (
+                <OfferCard key={offer.id} offer={offer} />
+              ))}
+            </ul>
+          ) : (
+            <RowList>
+              {items.map((offer) => (
+                <OfferRow key={offer.id} offer={offer} />
+              ))}
+            </RowList>
+          )}
         </>
       )}
 
@@ -126,46 +138,77 @@ export function OffersList({
   );
 }
 
-/** Couleur de l'urgence (choix du propriétaire, dans la palette) : urgente en rouge, planifiée en cuivre, normale à l'encre. */
-const URGENCY_TONE: Record<Offer["urgency"], StatusTone> = { URGENT: "danger", SCHEDULED: "action", NORMAL: "ink" };
+const offerHref = (offer: Offer) =>
+  // Proposition acceptée : la ligne mène à la fiche de mission (en cours ou terminée)
+  offer.assignment_id
+    ? `/technicien/affectations/${encodeURIComponent(offer.assignment_id)}`
+    : `/technicien/propositions/${encodeURIComponent(offer.id)}`;
 
-function OfferRow({ offer }: { offer: Offer }) {
+const offerPlace = (offer: Offer) =>
+  [
+    establishmentKindLabel(offer.place.kind),
+    offer.place.city,
+    offer.distance_km !== null ? `${Math.round(offer.distance_km)}\u00a0km` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+const offerFee = (offer: Offer) => formatCents(offer.technician_fee_cents ?? offer.travel_fee_cents, offer.currency);
+
+/** Proposition à laquelle répondre : un bon. En tête, le délai et l'heure ; dessous, l'appareil, le lieu, le montant. */
+function OfferCard({ offer }: { offer: Offer }) {
+  const name = equipmentName(offer.equipment);
   return (
     <li>
-      {/* Proposition acceptée : la carte mène à la fiche de mission (en cours ou terminée) */}
-      <CardLink
-        href={
-          offer.assignment_id
-            ? `/technicien/affectations/${encodeURIComponent(offer.assignment_id)}`
-            : `/technicien/propositions/${encodeURIComponent(offer.id)}`
-        }
+      <Link
+        href={offerHref(offer)}
+        className="group flex flex-col overflow-hidden rounded-xl border-[1.5px] border-foreground transition-colors duration-100 hover:bg-muted active:bg-accent"
       >
-        <StatusPill tone={URGENCY_TONE[offer.urgency]}>{urgencyText(offer.urgency, offer.scheduled_for)}</StatusPill>
-        <div className="flex flex-col gap-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <CardTitle>{equipmentName(offer.equipment)}</CardTitle>
-            <span className="shrink-0 font-heading text-lg font-semibold tabular-nums">
-              {formatCents(offer.technician_fee_cents ?? offer.travel_fee_cents, offer.currency)}
+        <span className="flex items-center justify-between gap-3 border-b border-border bg-muted px-4 py-2 text-sm">
+          {offer.urgency === "URGENT" ? (
+            <Urgent />
+          ) : (
+            <span className="flex items-center gap-2 font-semibold">
+              {offer.urgency === "SCHEDULED" ? <CalendarDays aria-hidden="true" className="size-4" /> : null}
+              {urgencyText(offer.urgency, offer.scheduled_for)}
             </span>
-          </div>
-          <CardMeta>
-            {establishmentKindLabel(offer.place.kind) ? `${establishmentKindLabel(offer.place.kind)} · ` : ""}
-            {offer.place.city}
-            {offer.distance_km !== null ? ` · ${Math.round(offer.distance_km)} km` : ""}
-          </CardMeta>
-        </div>
-        {offer.price_increased ? (
-          <CardMeta className="flex items-center gap-2">
-            <TrendingUp aria-hidden="true" className="size-4 shrink-0" />
-            Frais de déplacement augmentés
-          </CardMeta>
-        ) : null}
-        <CardMeta className="tabular-nums">
-          {offer.status !== "PENDING"
-            ? OFFER_STATUS_LABEL[offer.status]
-            : `Reçue le ${dateTimeFormat.format(new Date(offer.offered_at))}`}
-        </CardMeta>
-      </CardLink>
+          )}
+          <time dateTime={offer.offered_at} className="shrink-0 text-muted-foreground">
+            <span className="sr-only">Reçue le </span>
+            {dateTimeFormat.format(new Date(offer.offered_at))}
+          </time>
+        </span>
+        <span className="flex items-center gap-3 p-4">
+          <EquipmentIcon name={name} />
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <RowTitle className="text-lg">{name}</RowTitle>
+            <RowMeta>{offerPlace(offer)}</RowMeta>
+            {offer.price_increased ? (
+              <RowMeta className="flex items-center gap-2 text-foreground">
+                <TrendingUp aria-hidden="true" className="size-4 shrink-0" />
+                Frais de déplacement augmentés
+              </RowMeta>
+            ) : null}
+          </span>
+          <span className="shrink-0 self-start text-right">
+            <span className="block font-heading text-2xl leading-none font-bold">{offerFee(offer)}</span>
+            <span className="mt-1 block text-sm text-muted-foreground">déplacement</span>
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function OfferRow({ offer }: { offer: Offer }) {
+  const name = equipmentName(offer.equipment);
+  return (
+    <li>
+      <RowLink href={offerHref(offer)} lead={<EquipmentIcon name={name} />} trail={<span className="font-semibold">{offerFee(offer)}</span>}>
+        <RowTitle>{name}</RowTitle>
+        <Status tone={offer.status === "ACCEPTED" ? "done" : "off"}>{OFFER_STATUS_LABEL[offer.status]}</Status>
+        <RowMeta>{offerPlace(offer)}</RowMeta>
+      </RowLink>
     </li>
   );
 }

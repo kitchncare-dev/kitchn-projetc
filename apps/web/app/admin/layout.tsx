@@ -15,6 +15,12 @@ async function AdminShell({ children }: { children: ReactNode }) {
   if (!session || !isPlatformUser(session.platform)) notFound();
   return (
     <>
+      <a
+        href="#contenu"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:bg-background focus:px-3 focus:py-2"
+      >
+        Aller au contenu
+      </a>
       <AdminBar
         firstName={session.me.first_name}
         lastName={session.me.last_name}
@@ -28,8 +34,8 @@ async function AdminShell({ children }: { children: ReactNode }) {
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col">
-      <Suspense fallback={<div aria-hidden="true" className="h-17 border-b border-border" />}>
+    <div className="group/admin flex flex-1 flex-col">
+      <Suspense fallback={<div aria-hidden="true" className="on-enamel h-15 border-b border-border md:h-16" />}>
         <AdminShell>{children}</AdminShell>
       </Suspense>
       {/* Confirmations des actions (useOnlineAction) : l'espace d'administration n'a pas le fournisseur hors ligne qui l'affiche ailleurs. */}

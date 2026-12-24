@@ -1,8 +1,14 @@
 import Link from "next/link";
 
+import { Mark } from "@/components/site/wordmark";
 import { ProfileMenu } from "@/components/space/profile-menu";
+import { pageWidth } from "@/components/ui/fronton";
+import { cn } from "@/lib/utils";
 
-/** En-tête de l'administration : profil (« Mon compte », thème, déconnexion) et retour à son espace. */
+/**
+ * Barre du haut de l'administration : profil (« Mon compte », thème, déconnexion) et retour à son espace. Sur ordinateur,
+ * elle laisse la place à la colonne de rubriques (`AdminRail`), sauf avant la validation du second facteur.
+ */
 export function AdminBar({
   firstName,
   lastName,
@@ -16,23 +22,21 @@ export function AdminBar({
   hasSpace: boolean;
 }) {
   return (
-    <header className="border-b border-border">
-      <a
-        href="#contenu"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:bg-background focus:px-3 focus:py-2"
-      >
-        Aller au contenu
-      </a>
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="min-w-0">
-          <ProfileMenu firstName={firstName} lastName={lastName} email={email} organization="Administration" accountHref="/admin/compte" />
+    <header className="on-enamel border-b border-border lg:group-has-[[data-admin-rail]]/admin:hidden print:hidden">
+      <div className={cn(pageWidth, "flex h-15 items-center justify-between gap-3 md:h-16")}>
+        <div className="flex min-w-0 items-center gap-2">
+          <Mark href="/admin" label="Menu de l'administration" className="-ml-1" />
+          <ProfileMenu
+            firstName={firstName}
+            lastName={lastName}
+            email={email}
+            organization="Administration"
+            accountHref="/admin/compte"
+            placement="start"
+          />
         </div>
         {hasSpace ? (
-          <Link
-            href="/"
-            prefetch={false}
-            className="flex min-h-11 shrink-0 items-center rounded-md px-3 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
+          <Link href="/" prefetch={false} className="flex min-h-11 shrink-0 items-center rounded-md px-3 text-sm font-semibold hover:bg-secondary">
             Mon espace
           </Link>
         ) : null}

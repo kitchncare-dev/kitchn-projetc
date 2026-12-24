@@ -12,7 +12,9 @@ import {
   type SearchFieldProps,
 } from "react-aria-components";
 
-// Recherche repliée (demande du propriétaire, 2026-12-21) : une loupe ronde, ton sur ton ; un clic déplie la barre
+import { controlClass } from "@/components/ui/control";
+
+// Recherche repliée (demande du propriétaire, 2026-12-21) : une loupe carrée, au fond inox ; un clic déplie la barre
 // et place le curseur dedans. La barre se replie quand elle perd le focus en restant vide, ou par Échap sur une
 // barre vide (Échap efface d'abord le texte). Une recherche déjà remplie (paramètre d'URL, filtre en cours) reste
 // dépliée. Le champ reste dans le formulaire même replié : sa valeur (vide) est toujours envoyée.
@@ -77,7 +79,7 @@ export function SearchField({
             setUnfolded(true);
             requestAnimationFrame(() => inputRef.current?.focus());
           }}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30"
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md bg-secondary text-foreground transition-colors duration-100 hover:bg-accent"
         >
           <Search aria-hidden="true" className="size-5" />
         </button>
@@ -99,16 +101,11 @@ export function SearchField({
             onBlur={() => {
               if (current === "") collapse(false);
             }}
-            className={cn(
-              "block h-12 w-full min-w-0 rounded-full border border-transparent bg-muted pr-12 pl-12 text-base text-foreground outline-none transition-[background-color,box-shadow] duration-200",
-              "placeholder:text-muted-foreground data-hovered:bg-accent",
-              "data-focused:bg-muted data-focused:ring-3 data-focused:ring-foreground/15",
-              "[&::-webkit-search-cancel-button]:hidden",
-            )}
+            className={cn(controlClass, "pr-12 pl-12", "[&::-webkit-search-cancel-button]:hidden")}
           />
           <ButtonPrimitive
             aria-label="Effacer la recherche"
-            className="absolute top-1/2 right-0.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-none transition-[background-color,color,opacity] hover:bg-background/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30 group-data-empty/search:pointer-events-none group-data-empty/search:opacity-0"
+            className="absolute top-1/2 right-1 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground group-data-empty/search:pointer-events-none group-data-empty/search:opacity-0"
           >
             <X aria-hidden="true" className="size-4" />
           </ButtonPrimitive>

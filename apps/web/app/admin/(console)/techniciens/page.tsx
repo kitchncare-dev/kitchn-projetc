@@ -1,15 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 
+import { AdminBack } from "@/components/admin/admin-nav";
+import { AdminPage } from "@/components/admin/admin-page";
+import { ListSearch, ListTools, Pager } from "@/components/admin/list-controls";
+import { RecordList, RecordRow } from "@/components/admin/record-list";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { SearchField } from "@/components/ui/search-field";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { chipClass } from "@/components/ui/filter-chips";
-import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
-import { can } from "@/lib/admin/platform";
-import { COMPLIANCE_LABEL, FILTER_LABEL, STRUCTURE_LABEL, VERIFICATION_LABEL, VERIFICATION_STATUSES } from "@/lib/admin/technicians";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Fronton, PageBody } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
+import { Status } from "@/components/ui/status";
+import { TabLinks } from "@/components/ui/tab-links";
+import { requirePlatform } from "@/lib/admin/guard";
+import {
+  COMPLIANCE_LABEL,
+  COMPLIANCE_TONE,
+  FILTER_LABEL,
+  STRUCTURE_LABEL,
+  VERIFICATION_LABEL,
+  VERIFICATION_STATUSES,
+  VERIFICATION_TONE,
+} from "@/lib/admin/technicians";
 import { PAGE_SIZE, fetchTechnicians } from "@/lib/admin/technicians-server";
 
 // A20 : dossiers techniciens (docs/web/pages-admin.md, F10). « À instruire » par défaut ; `?statut=tous` pour
@@ -38,125 +50,107 @@ async function TechniciansView({ searchParams }: { searchParams: PageProps<"/adm
   const q = (first(params.q) ?? "").trim().slice(0, 100);
   const page = Math.max(1, Number.parseInt(first(params.page) ?? "1", 10) || 1);
   const result = await fetchTechnicians(session.accessToken, { status: statut === ALL ? null : statut, q: q || null, page });
-  if (!result) return <p className="text-muted-foreground">Liste indisponible.</p>;
-  const pages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+  const tabs = (
+    <TabLinks
+      label="Dossiers par statut"
+      items={[...VERIFICATION_STATUSES, ALL].map((value) => ({
+        key: value,
+        label: value === ALL ? "Tous" : FILTER_LABEL[value],
+        href: href(value, q),
+        current: value === statut,
+      }))}
+    />
+  );
+  const fronton = (
+    <Fronton
+      back={<AdminBack />}
+      title="Techniciens"
+      action={
+        <Link href="/admin/justificatifs" className={buttonVariants({ variant: "secondary" })}>
+          Justificatifs demandés
+        </Link>
+      }
+      tabs={tabs}
+    />
+  );
+  if (!result)
+    return (
+      <>
+        {fronton}
+        <PageBody>
+          <Notice tone="warning">Liste indisponible. Rechargez la page dans un instant.</Notice>
+        </PageBody>
+      </>
+    );
 
   return (
-    <div className="flex flex-col gap-6">
-      <nav aria-label="Filtrer par statut">
-        <ul className="flex flex-wrap gap-2">
-          {[...VERIFICATION_STATUSES, ALL].map((value) => {
-            const current = value === statut;
-            return (
-              <li key={value}>
-                <Link
-                  href={href(value, q)}
-                  aria-current={current ? "page" : undefined}
-                  className={chipClass(current)}
-                >
-                  {value === ALL ? "Tous" : FILTER_LABEL[value]}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+    <>
+      {fronton}
+      <PageBody className="gap-6">
+        <ListTools
+          search={
+            <ListSearch
+              action="/admin/techniciens"
+              placeholder="Raison sociale, SIRET, nom ou adresse e-mail"
+              value={q}
+              hidden={{ statut: statut === "SUBMITTED" ? null : statut }}
+            />
+          }
+        >
+          <p className="text-muted-foreground tabular-nums">
+            {result.total} dossier{result.total > 1 ? "s" : ""}
+          </p>
+        </ListTools>
 
-      <form action="/admin/techniciens" className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        {statut !== "SUBMITTED" ? <input type="hidden" name="statut" value={statut} /> : null}
-        <div className="flex-1">
-          <SearchField label="Rechercher" name="q" defaultValue={q} maxLength={100} placeholder="Raison sociale, SIRET, nom ou adresse e-mail" />
-        </div>
-        <Button type="submit" variant="outline" size="touch">
-          Rechercher
-        </Button>
-      </form>
-
-      {result.items.length === 0 ? (
-        <p className="text-muted-foreground">{q ? "Aucun dossier ne correspond." : "Aucun dossier."}</p>
-      ) : (
-        <ul className="divide-y divide-border border-y border-border">
-          {result.items.map((item) => (
-            <li key={item.id}>
-              <Link
+        {result.items.length === 0 ? (
+          <EmptyState title={q ? "Aucun dossier ne correspond" : statut === "SUBMITTED" ? "Aucun dossier à instruire" : "Aucun dossier"}>
+            {q ? "Essayez avec une partie du nom ou du SIRET, ou un autre statut." : "Les dossiers envoyés par les techniciens arrivent ici."}
+          </EmptyState>
+        ) : (
+          <RecordList headings={["Entreprise", "Dossier", "Date"]}>
+            {result.items.map((item) => (
+              <RecordRow
+                key={item.id}
                 href={`/admin/techniciens/${item.id}`}
-                className="flex flex-col gap-1 py-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-2"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Avatar firstName={item.user.first_name} lastName={item.user.last_name} />
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{item.legal_name}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      {item.user.first_name} {item.user.last_name} · {STRUCTURE_LABEL[item.technician_structure] ?? item.technician_structure}
-                      {item.siret ? ` · ${item.siret}` : ""}
-                    </span>
-                  </span>
-                </span>
-                <span className="shrink-0 text-sm sm:text-right">
-                  <span className="block font-medium">{VERIFICATION_LABEL[item.verification_status] ?? item.verification_status}</span>
-                  <span className="block text-muted-foreground">
-                    {item.verification_status === "ACCEPTED" && item.compliance_status !== "OK"
-                      ? COMPLIANCE_LABEL[item.compliance_status] ?? item.compliance_status
-                      : item.submitted_at
-                        ? `Envoyé le ${dateFormat.format(new Date(item.submitted_at))}`
-                        : `Créé le ${dateFormat.format(new Date(item.created_at))}`}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                lead={<Avatar firstName={item.user.first_name} lastName={item.user.last_name} />}
+                title={item.legal_name}
+                meta={
+                  <>
+                    {item.user.first_name} {item.user.last_name} · {STRUCTURE_LABEL[item.technician_structure] ?? item.technician_structure}
+                    {item.siret ? ` · ${item.siret}` : ""}
+                  </>
+                }
+                status={
+                  item.verification_status === "ACCEPTED" && item.compliance_status !== "OK" ? (
+                    <Status tone={COMPLIANCE_TONE[item.compliance_status] ?? "wait"}>
+                      {COMPLIANCE_LABEL[item.compliance_status] ?? item.compliance_status}
+                    </Status>
+                  ) : (
+                    <Status tone={VERIFICATION_TONE[item.verification_status] ?? "off"}>
+                      {VERIFICATION_LABEL[item.verification_status] ?? item.verification_status}
+                    </Status>
+                  )
+                }
+                detail={
+                  item.submitted_at
+                    ? `Envoyé le ${dateFormat.format(new Date(item.submitted_at))}`
+                    : `Créé le ${dateFormat.format(new Date(item.created_at))}`
+                }
+              />
+            ))}
+          </RecordList>
+        )}
 
-      {pages > 1 ? (
-        <nav aria-label="Pages" className="flex items-center justify-between gap-2">
-          {page > 1 ? (
-            <Link href={href(statut, q, page - 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
-              Précédente
-            </Link>
-          ) : <span />}
-          <span className="text-sm text-muted-foreground">
-            Page {page} sur {pages}
-          </span>
-          {page < pages ? (
-            <Link href={href(statut, q, page + 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
-              Suivante
-            </Link>
-          ) : <span />}
-        </nav>
-      ) : null}
-
-      {can(session.platform, "admin:technician.read") ? (
-        <Link href="/admin/justificatifs" className="self-start font-medium underline underline-offset-4">
-          Types de justificatifs
-        </Link>
-      ) : null}
-    </div>
+        <Pager page={page} pages={Math.ceil(result.total / PAGE_SIZE)} href={(target) => href(statut, q, target)} />
+      </PageBody>
+    </>
   );
 }
 
 export default function TechniciansPage({ searchParams }: PageProps<"/admin/techniciens">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-4xl">
-        <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
-          <PlatformGate permission="admin:technician.read">
-            <h1 className="text-3xl font-semibold tracking-tight">Techniciens</h1>
-            <div className="mt-8">
-              <Suspense
-                fallback={
-                  <div aria-hidden="true" className="flex flex-col gap-6">
-                    <div className="h-11 w-3/4 animate-pulse rounded-md bg-muted" />
-                    <div className="h-64 animate-pulse rounded-md bg-muted" />
-                  </div>
-                }
-              >
-                <TechniciansView searchParams={searchParams} />
-              </Suspense>
-            </div>
-          </PlatformGate>
-        </Suspense>
-      </div>
-    </main>
+    <AdminPage title="Techniciens" permission="admin:technician.read" tabs>
+      <TechniciansView searchParams={searchParams} />
+    </AdminPage>
   );
 }

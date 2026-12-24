@@ -1,14 +1,18 @@
 "use client";
 
+import { Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
+import { insetClass } from "@/components/ui/confirm";
 import { TextField } from "@/components/ui/field";
+import { RowMeta, RowTitle } from "@/components/ui/row-list";
 import { VALUE_TYPE_LABEL, type AttributeDefinition } from "@/lib/admin/catalog";
 import { createAttributeDefinition, updateAttributeDefinition } from "@/lib/admin/catalog-actions";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
+import { cn } from "@/lib/utils";
 
 // A33 : caractéristiques communes à tous les types (puissance, volume…). Le code et la nature ne changent
 // plus après la création (les valeurs des équipements y sont rattachées) ; libellé, unité et choix, oui.
@@ -54,21 +58,21 @@ export function DefinitionRow({ definition }: { definition: AttributeDefinition 
   const summary = [VALUE_TYPE_LABEL[definition.value_type] ?? definition.value_type, definition.unit, definition.allowed_values?.join(", ")].filter(Boolean).join(" · ");
 
   return (
-    <li className="flex flex-col gap-4 py-3">
+    <li className="flex flex-col gap-3 px-4 py-3 sm:px-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-medium">{definition.label}</p>
-          <p className="text-sm break-words text-muted-foreground">
+          <RowTitle>{definition.label}</RowTitle>
+          <RowMeta className="break-words">
             {definition.code} · {summary}
-          </p>
+          </RowMeta>
         </div>
-        <Button variant="ghost" size="touch" className="shrink-0" aria-expanded={open} aria-label={`${open ? "Fermer" : "Modifier"} ${definition.label}`} onPress={() => setOpen(!open)}>
-          {open ? "Fermer" : "Modifier"}
+        <Button variant="ghost" size="icon" className="shrink-0" aria-expanded={open} aria-label={`${open ? "Fermer" : "Modifier"} ${definition.label}`} onPress={() => setOpen(!open)}>
+          {open ? <X aria-hidden="true" /> : <Pencil aria-hidden="true" />}
         </Button>
       </div>
       {open ? (
         <form
-          className="flex flex-col gap-4 border-l-2 border-border pl-4"
+          className={cn(insetClass, "mb-2 max-w-2xl")}
           onSubmit={(event) => {
             event.preventDefault();
             run(() => updateAttributeDefinition(definition.id, { ...values, value_type: definition.value_type }), "Caractéristique enregistrée", () => setOpen(false));
@@ -76,7 +80,7 @@ export function DefinitionRow({ definition }: { definition: AttributeDefinition 
         >
           <Shared values={values} setValues={setValues} valueType={definition.value_type} errors={fields} />
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !values.label.trim()} isPending={pending}>
+          <Button type="submit" className="sm:self-start" isDisabled={busy || !values.label.trim()} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </form>
@@ -96,13 +100,14 @@ export function NewDefinition() {
 
   if (!open)
     return (
-      <Button variant="outline" size="touch" className="w-full sm:w-auto sm:self-start" onPress={() => setOpen(true)}>
+      <Button variant="outline" className="w-full sm:w-auto sm:self-start" onPress={() => setOpen(true)}>
+        <Plus aria-hidden="true" />
         Ajouter une caractéristique
       </Button>
     );
   return (
     <form
-      className="flex flex-col gap-4 border-t border-border pt-4"
+      className={cn(insetClass, "max-w-2xl")}
       onSubmit={(event) => {
         event.preventDefault();
         run(() => createAttributeDefinition({ ...values, code, value_type: valueType }), "Caractéristique ajoutée", () => {
@@ -124,11 +129,11 @@ export function NewDefinition() {
       <SelectField label="Nature de la valeur" value={valueType} onChange={setValueType} options={TYPES} error={fields.value_type} />
       <Shared values={values} setValues={setValues} valueType={valueType} errors={fields} />
       <ActionNotes offline={offline} what="ajouter" message={message} />
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !code.trim() || !values.label.trim()} isPending={pending}>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button type="submit" isDisabled={busy || !code.trim() || !values.label.trim()} isPending={pending}>
           {pending ? "Ajout…" : "Ajouter"}
         </Button>
-        <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>
+        <Button variant="outline" isDisabled={pending} onPress={() => setOpen(false)}>
           Annuler
         </Button>
       </div>

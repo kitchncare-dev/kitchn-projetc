@@ -5,6 +5,8 @@ import { Heart, MapPin, Star } from "lucide-react";
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Plate } from "@/components/ui/plate";
+import { RowMeta, RowTitle, rowLinkClass } from "@/components/ui/row-list";
 import { Sheet } from "@/components/ui/sheet";
 import { addFavoriteTechnician, removeFavoriteTechnician } from "@/lib/customer/favorite-actions";
 import {
@@ -16,7 +18,7 @@ import {
 } from "@/lib/customer/technician-card";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 
-// Fiche du technicien (R03) : l'avatar de l'en-tête ouvre une demi-page (feuille du bas sur mobile) avec ses avis
+// Fiche du technicien (R03) : la ligne du technicien ouvre une demi-page (feuille du bas sur mobile) avec ses avis
 // de tous ses clients (sans leur nom), sa ville de départ et la distance, et le bouton favori. Le favori est
 // prévenu dès la première vague des prochaines demandes s'il est compatible et en ligne (règle de l'API).
 
@@ -72,21 +74,29 @@ function FavoriteButton({ card }: { card: TechnicianCard }) {
   );
 }
 
-export function TechnicianSheet({ card, name }: { card: TechnicianCard; name: string }) {
+export function TechnicianSheet({ card, name, detail }: { card: TechnicianCard; name: string; detail?: string | null }) {
   const src = technicianPhotoSrc(card);
   const departure = departureText(card, card.distance_km);
   return (
     <Sheet
       label={`Voir la fiche de ${name}`}
       title={name}
-      triggerLabel={`Voir la fiche de ${name}`}
-      triggerClassName="shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-      row={<Avatar firstName={card.first_name} lastName={card.last_name} src={src} size="xl" />}
+      triggerClassName={rowLinkClass}
+      row={
+        <>
+          <Avatar firstName={card.first_name} lastName={card.last_name} src={src} size="lg" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <RowTitle>{name}</RowTitle>
+            <RowMeta>{detail ?? ratingsSummary(card.ratings)}</RowMeta>
+          </span>
+          <span className="text-sm text-anchor">Sa fiche</span>
+        </>
+      }
     >
       <div className="flex items-center gap-4">
         <Avatar firstName={card.first_name} lastName={card.last_name} src={src} size="xl" />
         <div className="min-w-0">
-          <p className="font-medium">{ratingsSummary(card.ratings)}</p>
+          <p className="font-semibold">{ratingsSummary(card.ratings)}</p>
           {departure ? (
             <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
               <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -97,22 +107,18 @@ export function TechnicianSheet({ card, name }: { card: TechnicianCard; name: st
       </div>
 
       {card.ratings.count > 0 ? (
-        <dl className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-muted p-4">
-            <dt className="text-sm text-muted-foreground">Ponctualité</dt>
-            <dd className="mt-1 font-heading text-2xl font-semibold tabular-nums">{formatRating(card.ratings.punctuality_average)}</dd>
-          </div>
-          <div className="rounded-xl bg-muted p-4">
-            <dt className="text-sm text-muted-foreground">Compétence</dt>
-            <dd className="mt-1 font-heading text-2xl font-semibold tabular-nums">{formatRating(card.ratings.competence_average)}</dd>
-          </div>
-        </dl>
+        <Plate
+          items={[
+            { label: "Ponctualité", value: `${formatRating(card.ratings.punctuality_average)} sur 5` },
+            { label: "Compétence", value: `${formatRating(card.ratings.competence_average)} sur 5` },
+          ]}
+        />
       ) : null}
 
       <FavoriteButton card={card} />
 
       <section aria-labelledby="technician-reviews-title" className="flex flex-col gap-2">
-        <h3 id="technician-reviews-title" className="font-heading text-lg font-semibold">
+        <h3 id="technician-reviews-title" className="font-heading text-xl font-bold">
           Avis des clients
         </h3>
         {card.reviews.length === 0 ? (

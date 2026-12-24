@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AdminNav } from "@/components/admin/admin-nav";
+import { EntryMain } from "@/components/site/entry-page";
+import { BackLink } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
 import { fetchMfaStatus } from "@/lib/admin/platform-server";
 import { getSessionContext } from "@/lib/session/context";
 
@@ -17,32 +19,34 @@ async function SecurityView() {
   const status = await fetchMfaStatus(session.accessToken);
   if (!status) return null;
   if (!status.enabled) return <MfaSetup />;
-  return <p>Le second facteur est activé.</p>;
+  return (
+    <Notice tone="success" title="Le second facteur est activé.">
+      Un code de votre application d&apos;authentification est demandé à chaque connexion à l&apos;administration.
+    </Notice>
+  );
 }
 
-/** Barre de navigation, une fois le second facteur activé : avant, l'administration renvoie ici. */
-async function SecurityNav() {
+/** Retour vers le compte, une fois le second facteur activé : avant, l'administration renvoie ici. */
+async function SecurityBack() {
   const session = await getSessionContext();
   const status = session ? await fetchMfaStatus(session.accessToken) : null;
-  return status?.enabled ? <AdminNav sections={[]} /> : null;
+  return status?.enabled ? <BackLink href="/admin/compte">Mon compte</BackLink> : null;
 }
 
 export default function SecurityPage() {
   return (
-    <>
-      <Suspense fallback={null}>
-        <SecurityNav />
+    <EntryMain
+      back={
+        <Suspense fallback={null}>
+          <SecurityBack />
+        </Suspense>
+      }
+      title="Second facteur"
+      intro={<p>Obligatoire pour l&apos;administration. Il faut une application d&apos;authentification sur votre téléphone.</p>}
+    >
+      <Suspense fallback={<div aria-hidden="true" className="h-40 animate-pulse rounded-md bg-muted" />}>
+        <SecurityView />
       </Suspense>
-      <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-        <div className="mx-auto w-full max-w-md">
-          <h1 className="text-3xl font-semibold tracking-tight">Second facteur</h1>
-          <div className="mt-6">
-            <Suspense fallback={<div aria-hidden="true" className="h-40 animate-pulse rounded-md bg-muted" />}>
-              <SecurityView />
-            </Suspense>
-          </div>
-        </div>
-      </main>
-    </>
+    </EntryMain>
   );
 }

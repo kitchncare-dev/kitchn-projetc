@@ -41,7 +41,7 @@ function Button({
       {(renderProps) => (
         <>
           {isPending ? (
-            <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" data-icon="inline-start" />
+            <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
           ) : null}
           {typeof children === "function" ? children(renderProps) : children}
         </>

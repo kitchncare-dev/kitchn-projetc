@@ -19,7 +19,7 @@ export function FavoriteRow({ favorite, canManage }: { favorite: FavoriteTechnic
       <div className="flex items-center gap-3">
         <Avatar firstName={favorite.first_name} lastName={favorite.last_name} src={technicianPhotoSrc(favorite)} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{name}</p>
+          <p className="truncate font-semibold">{name}</p>
           <p className="text-sm text-muted-foreground">
             {ratingsSummary(favorite.ratings)}
             {departure ? ` · ${departure}` : ""}

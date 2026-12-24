@@ -5,10 +5,12 @@ import { Flag } from "lucide-react";
 
 import { ReviewComment, ReviewRatings } from "@/components/reviews/stars";
 import { Button } from "@/components/ui/button";
+import { insetClass } from "@/components/ui/confirm";
 import { TextField } from "@/components/ui/field";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { reportReview } from "@/lib/technician/review-actions";
 import type { ReceivedReview } from "@/lib/technician/reviews";
+import { cn } from "@/lib/utils";
 
 // Avis reçu, vu par le technicien (F23) : notes, commentaire, date, et signalement d'un commentaire injurieux.
 // Le signalement part en ligne vers l'administration, qui garde l'avis ou masque le commentaire (les notes restent).
@@ -40,14 +42,14 @@ export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
         </p>
       ) : null}
       {canReport && !open ? (
-        <Button variant="ghost" className="self-start" onPress={() => setOpen(true)}>
-          <Flag aria-hidden="true" data-icon="inline-start" />
+        <Button variant="ghost" className="-ml-4 self-start" onPress={() => setOpen(true)}>
+          <Flag aria-hidden="true" />
           Signaler cet avis
         </Button>
       ) : null}
       {canReport && open ? (
-        <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <p className="max-w-prose text-sm text-muted-foreground">
+        <div className={cn(insetClass, "max-w-2xl")}>
+          <p className="max-w-prose text-sm">
             Signalez un commentaire injurieux ou insultant. L&apos;administration le relit et peut masquer le commentaire ; les
             notes restent.
           </p>
@@ -72,7 +74,6 @@ export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
           ) : null}
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button
-              variant="outline"
               size="touch"
               isDisabled={busy}
               isPending={pending}
@@ -80,7 +81,7 @@ export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
             >
               {pending ? "Envoi…" : "Signaler"}
             </Button>
-            <Button variant="ghost" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>
+            <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>
               Annuler
             </Button>
           </div>

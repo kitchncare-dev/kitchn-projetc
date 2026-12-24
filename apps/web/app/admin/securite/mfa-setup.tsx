@@ -51,9 +51,9 @@ export function MfaSetup() {
   if (step.kind === "phrase")
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-xl font-semibold">Phrase de secours</h2>
+        <h2 className="text-xl font-bold">Phrase de secours</h2>
         <p className="text-muted-foreground">Notez-la hors ligne : elle ne sera plus affichée. Elle sert si vous perdez votre téléphone.</p>
-        <p className="rounded-md border border-border px-4 py-3 font-mono text-lg break-all">{step.phrase}</p>
+        <p className="rounded-xl bg-muted px-4 py-3 font-mono text-lg break-all">{step.phrase}</p>
         <Button size="touch" className="w-full sm:w-auto sm:self-start" onPress={() => router.replace(ADMIN_HOME)}>
           J&apos;ai noté la phrase
         </Button>
@@ -76,12 +76,12 @@ export function MfaSetup() {
           aria-label="QR code du second facteur"
           viewBox={`-4 -4 ${step.qr.size + 8} ${step.qr.size + 8}`}
           shapeRendering="crispEdges"
-          className="size-56 self-center rounded-md border border-border bg-background fill-foreground dark:bg-foreground dark:fill-background"
+          className="size-56 self-center rounded-xl border-[1.5px] border-foreground sm:self-start bg-background fill-foreground dark:bg-foreground dark:fill-background"
         >
           <path d={step.qr.path} />
         </svg>
         <p className="text-sm text-muted-foreground">Ou saisissez la clé :</p>
-        <p className="rounded-md border border-border px-4 py-3 font-mono text-lg break-all">
+        <p className="rounded-xl bg-muted px-4 py-3 font-mono text-lg break-all">
           {step.secret.match(/.{1,4}/g)?.join(" ")}
         </p>
         <a href={step.otpauth} className={buttonVariants({ variant: "outline", size: "touch", className: "w-full sm:w-auto sm:self-start" })}>
@@ -97,10 +97,9 @@ export function MfaSetup() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground">Obligatoire pour l&apos;administration. Il faut une application d&apos;authentification sur votre téléphone.</p>
       <ActionNotes offline={offline} what="activer le second facteur" message={message} />
       <Button size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy} onPress={start} isPending={pending}>
-        {pending ? "Préparation…" : "Activer"}
+        {pending ? "Préparation…" : "Activer le second facteur"}
       </Button>
     </div>
   );

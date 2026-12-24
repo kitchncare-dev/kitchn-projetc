@@ -5,7 +5,9 @@ import { useState, type FormEvent } from "react";
 
 import { useReplacementSave } from "@/components/technician/use-replacement-save";
 import { Button } from "@/components/ui/button";
-import { choiceCardClass } from "@/components/ui/choice-card";
+import { ChoiceCard, choiceListClass } from "@/components/ui/choice-card";
+import { compactControlClass } from "@/components/ui/control";
+import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { saveAvailability, type AvailabilityInput } from "@/lib/technician/coverage-actions";
@@ -81,40 +83,38 @@ export function AvailabilityForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-8" noValidate>
       {queued ? (
-        <p role="status" className="border-l-2 border-primary pl-3 text-sm">
+        <Notice tone={queued.failed ? "danger" : "info"} role="status">
           {queued.failed
             ? `Envoi refusé : ${queued.error ?? "vérifiez vos horaires et enregistrez de nouveau."}`
             : "En attente d'envoi : vos horaires partiront dès le retour du réseau."}
-        </p>
+        </Notice>
       ) : null}
 
-      <Checkbox isSelected={available} onChange={setAvailable} isDisabled={locked}>
-        <span className="font-medium">Je prends des interventions</span>
+      <Checkbox className="rounded-xl bg-muted p-4" isSelected={available} onChange={setAvailable} isDisabled={locked}>
+        <span className="font-semibold">Je prends des interventions</span>
         <span className="block text-sm text-muted-foreground">
           Décochez pour ne plus recevoir de propositions, par exemple en période creuse.
         </span>
       </Checkbox>
 
       <fieldset className="flex flex-col gap-3" disabled={locked || !available}>
-        <legend className="mb-2 text-xl font-semibold">Horaires habituels</legend>
-        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Type d'horaires">
+        <legend className="mb-3 font-heading text-xl font-bold">Horaires habituels</legend>
+        <div className={choiceListClass} role="radiogroup" aria-label="Type d'horaires">
           {[
             { value: false, label: "À toute heure", hint: "Les demandes vous sont proposées jour et nuit." },
             { value: true, label: "Horaires fixes", hint: "Seulement pendant vos plages, heure de Paris." },
           ].map((option) => (
-            <label key={option.label} className={cn(choiceCardClass(fixed === option.value), "items-start")}>
-              <input
-                type="radio"
-                name="fixed"
-                className="mt-1 size-5 accent-primary"
-                checked={fixed === option.value}
-                onChange={() => setFixed(option.value)}
-              />
-              <span>
-                <span className="font-medium">{option.label}</span>
-                <span className="block text-sm text-muted-foreground">{option.hint}</span>
-              </span>
-            </label>
+            <ChoiceCard
+              key={option.label}
+              name="fixed"
+              value={String(option.value)}
+              checked={fixed === option.value}
+              disabled={locked || !available}
+              onChange={() => setFixed(option.value)}
+            >
+              <span className="block font-medium">{option.label}</span>
+              <span className="block text-sm font-normal text-muted-foreground">{option.hint}</span>
+            </ChoiceCard>
           ))}
         </div>
 
@@ -124,9 +124,9 @@ export function AvailabilityForm({
               const weekday = index + 1;
               const own = daySlots(weekday);
               return (
-                <li key={label} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-4">
+                <li key={label} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-start sm:gap-4">
                   <Checkbox
-                    className="sm:w-36"
+                    className="pt-2.5 sm:w-36"
                     isSelected={own.length > 0}
                     isDisabled={locked || !available}
                     onChange={(on) =>
@@ -150,7 +150,7 @@ export function AvailabilityForm({
                             step={900}
                             value={slot.start}
                             onChange={(event) => update(slot.key, { start: event.target.value })}
-                            className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
+                            className={cn(compactControlClass, "w-auto")}
                           />
                           <span aria-hidden="true">à</span>
                           <label className="sr-only" htmlFor={`${slot.key}-end`}>
@@ -164,16 +164,16 @@ export function AvailabilityForm({
                             onChange={(event) =>
                               update(slot.key, { end: event.target.value === "23:59" ? "24:00" : event.target.value })
                             }
-                            className="min-h-11 rounded-full border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20"
+                            className={cn(compactControlClass, "w-auto")}
                           />
                           {own.length > 1 ? (
                             <button
                               type="button"
                               aria-label={`Retirer la plage ${position + 1} du ${label.toLocaleLowerCase("fr")}`}
                               onClick={() => remove(slot.key)}
-                              className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
                             >
-                              <X aria-hidden="true" className="size-4" />
+                              <X aria-hidden="true" className="size-5" />
                             </button>
                           ) : null}
                         </div>
@@ -181,7 +181,7 @@ export function AvailabilityForm({
                       <button
                         type="button"
                         onClick={() => add(weekday)}
-                        className="inline-flex min-h-11 items-center gap-1 self-start rounded-md px-2 text-sm font-medium text-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="-ml-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 self-start rounded-md px-2 text-sm font-semibold hover:bg-accent"
                       >
                         <Plus aria-hidden="true" className="size-4" />
                         Ajouter une plage
@@ -204,7 +204,7 @@ export function AvailabilityForm({
               {error}
             </p>
           ) : null}
-          <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={saving} isPending={saving}>
+          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={saving} isPending={saving}>
             {saving ? "Enregistrement…" : "Enregistrer les horaires"}
           </Button>
         </div>

@@ -104,7 +104,7 @@ export function OnlineToggle({ initial }: { initial: OnlineStatus }) {
       title={offline ? "Connexion nécessaire pour changer de statut" : (end ?? undefined)}
       onClick={toggle}
       className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "inline-flex min-h-11 items-center gap-2 rounded-md cursor-pointer px-1.5 text-sm font-semibold hover:bg-secondary sm:px-2",
         (pending || offline) && "opacity-60",
         offline && "cursor-not-allowed",
       )}
@@ -113,14 +113,14 @@ export function OnlineToggle({ initial }: { initial: OnlineStatus }) {
       <span
         aria-hidden="true"
         className={cn(
-          "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors",
-          online ? "border-primary bg-primary" : "border-border bg-muted",
+          "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border-[1.5px] transition-colors duration-100",
+          online ? "border-success bg-success" : "border-input bg-transparent",
         )}
       >
         <span
           className={cn(
-            "absolute size-4 rounded-full bg-background shadow-sm transition-transform",
-            online ? "translate-x-5" : "translate-x-1",
+            "absolute size-4 rounded-full transition-transform duration-100",
+            online ? "translate-x-[19px] bg-background" : "translate-x-0.5 bg-input",
           )}
         />
       </span>

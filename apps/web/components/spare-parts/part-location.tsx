@@ -7,7 +7,8 @@ import { ActionNotes } from "@/components/customer/action-notes";
 import { PlaceMap } from "@/components/maps/place-map";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { directionsHref } from "@/lib/maps/directions";
+import { Plate } from "@/components/ui/plate";
+import { addressDirectionsHref, directionsHref } from "@/lib/maps/directions";
 import { useIsOffline } from "@/lib/offline/connection";
 import { revealSparePartContact } from "@/lib/spare-parts/actions";
 import type { SparePart, SparePartContact } from "@/lib/spare-parts/types";
@@ -29,7 +30,7 @@ export function PartLocation({ part }: { part: SparePart }) {
 
   return (
     <section aria-labelledby="place-title" className="flex flex-col gap-4">
-      <h2 id="place-title" className="text-xl font-semibold">
+      <h2 id="place-title" className="text-xl font-bold">
         Lieu de retrait
       </h2>
       {!contact ? (
@@ -59,44 +60,43 @@ export function PartLocation({ part }: { part: SparePart }) {
               })
             }
           >
-            <MapPin aria-hidden="true" data-icon="inline-start" />
+            <MapPin aria-hidden="true" />
             Voir le lieu et le contact
           </Button>
           <ActionNotes offline={offline} what="voir le lieu" message={message} />
         </>
       ) : (
         <div role="status" className="flex flex-col gap-4">
-          <dl className="grid gap-1 sm:grid-cols-[auto_1fr] sm:gap-x-6">
-            <dt className="text-sm text-muted-foreground">Adresse</dt>
-            <dd className="font-medium">{address}</dd>
-            <dt className="text-sm text-muted-foreground">Contact</dt>
-            <dd>
-              {contact.contact_name} · {contact.seller_name}
-            </dd>
-          </dl>
+          <Plate
+            items={[
+              { label: "Adresse", value: address, wide: true },
+              { label: "Contact", value: contact.contact_name },
+              { label: "Service", value: contact.seller_name },
+            ]}
+          />
           {contact.latitude != null && contact.longitude != null ? (
             <PlaceMap latitude={contact.latitude} longitude={contact.longitude} label={`Lieu de retrait, ${address}`} />
           ) : null}
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             {directions ? (
               <a href={directions} className={buttonVariants({ size: "touch" })}>
-                <Navigation aria-hidden="true" data-icon="inline-start" />Y aller
+                <Navigation aria-hidden="true" />Y aller
               </a>
             ) : (
               <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address ?? "")}`}
+                href={addressDirectionsHref(address ?? "")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonVariants({ size: "touch" })}
               >
-                <Navigation aria-hidden="true" data-icon="inline-start" />Y aller
+                <Navigation aria-hidden="true" />Y aller
               </a>
             )}
             <a
               href={`tel:${contact.contact_phone.replace(/[^\d+]/g, "")}`}
               className={buttonVariants({ variant: "outline", size: "touch", className: "tabular-nums" })}
             >
-              <Phone aria-hidden="true" data-icon="inline-start" />
+              <Phone aria-hidden="true" />
               Appeler le {contact.contact_phone}
             </a>
           </div>

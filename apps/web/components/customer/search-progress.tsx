@@ -40,10 +40,10 @@ export function SearchProgress({ startedAt, endsAt }: { startedAt: string; endsA
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(filled.at * 100)}
-        className="h-2 w-full overflow-hidden rounded-full bg-muted"
+        className="h-1.5 w-full overflow-hidden rounded-sm bg-muted"
       >
         <div
-          className="h-full origin-left rounded-full bg-primary ease-linear"
+          className="h-full origin-left bg-foreground ease-linear"
           style={{
             transform: `scaleX(${filled.value})`,
             transitionProperty: "transform",

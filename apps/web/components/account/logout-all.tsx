@@ -19,18 +19,17 @@ export function LogoutAll() {
   const [confirming, setConfirming] = useState(false);
   if (!confirming)
     return (
-      <Button variant="outline" size="touch" className="w-full sm:w-auto sm:self-start" onPress={() => setConfirming(true)}>
+      <Button variant="destructive" onPress={() => setConfirming(true)}>
         Déconnecter tous les appareils
       </Button>
     );
   return (
-    <div className="flex flex-col gap-3">
-      <p>Tous vos appareils, celui-ci compris, seront déconnectés.</p>
+    <div className="flex w-full flex-col gap-3 rounded-xl bg-muted p-4">
+      <p className="font-semibold">Tous vos appareils, celui-ci compris, seront déconnectés.</p>
       <ActionNotes offline={offline} what="déconnecter vos appareils" message={message} />
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-wrap gap-2">
         <Button
-          variant="destructive"
-          size="touch"
+          variant="danger"
           isDisabled={busy}
           onPress={() =>
             run(logoutEverywhere, "Appareils déconnectés", () => {
@@ -42,7 +41,7 @@ export function LogoutAll() {
          isPending={pending}>
           {pending ? "Déconnexion…" : "Tout déconnecter"}
         </Button>
-        <Button variant="ghost" size="touch" isDisabled={busy} onPress={() => setConfirming(false)}>
+        <Button variant="ghost" isDisabled={busy} onPress={() => setConfirming(false)}>
           Annuler
         </Button>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
 import { setContactMessageHandled } from "@/lib/admin/contact-message-actions";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
@@ -13,7 +14,6 @@ export function MessageStatus({ messageId, handled, canManage }: { messageId: st
     <div className="flex flex-col gap-2">
       <Button
         variant={handled ? "ghost" : "outline"}
-        size="touch"
         className="self-start"
         isDisabled={busy}
         isPending={pending}
@@ -23,16 +23,7 @@ export function MessageStatus({ messageId, handled, canManage }: { messageId: st
       >
         {handled ? "Remettre à traiter" : "Marquer comme traité"}
       </Button>
-      {offline ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Connexion nécessaire.
-        </p>
-      ) : null}
-      {message ? (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {message}
-        </p>
-      ) : null}
+      <ActionNotes offline={offline} what="modifier ce message" message={message} />
     </div>
   );
 }

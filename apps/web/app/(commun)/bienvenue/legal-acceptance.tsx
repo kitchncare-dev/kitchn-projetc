@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ExternalLink, LoaderCircle } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -44,7 +44,7 @@ export function LegalAcceptance({ documents, suite }: { documents: PendingDocume
   return (
     <section aria-labelledby="documents-titre" className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h2 id="documents-titre" className="text-xl font-semibold">
+        <h2 id="documents-titre" className="text-xl font-bold">
           Conditions mises à jour
         </h2>
         <p className="text-muted-foreground">
@@ -57,7 +57,7 @@ export function LegalAcceptance({ documents, suite }: { documents: PendingDocume
         {documents.map((document) => (
           <li key={document.id} className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <p className="font-medium">{LABELS[document.type] ?? "Document"}</p>
+              <p className="font-semibold">{LABELS[document.type] ?? "Document"}</p>
               <p className="text-sm text-muted-foreground">
                 Version {document.version}, publiée le {day.format(new Date(document.published_at))}
               </p>
@@ -67,7 +67,7 @@ export function LegalAcceptance({ documents, suite }: { documents: PendingDocume
                 href={document.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="-ml-1 inline-flex min-h-11 shrink-0 items-center gap-2 px-1 font-medium text-primary underline underline-offset-4 sm:ml-0"
+                className="-ml-1 inline-flex min-h-11 shrink-0 items-center gap-2 px-1 text-anchor sm:ml-0"
               >
                 Lire le document
                 <ExternalLink aria-hidden="true" className="size-4" />
@@ -91,15 +91,8 @@ export function LegalAcceptance({ documents, suite }: { documents: PendingDocume
         </p>
       ) : null}
       <div>
-        <Button size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} onPress={accept}>
-          {pending ? (
-            <>
-              <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
-              Enregistrement…
-            </>
-          ) : (
-            "Accepter"
-          )}
+        <Button size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending} onPress={accept}>
+          {pending ? "Enregistrement…" : "Accepter"}
         </Button>
         <p className="mt-3 text-sm text-muted-foreground">
           En cliquant sur « Accepter », vous acceptez ces nouvelles versions.

@@ -1,17 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 
 import { Conversation, type ConversationProps } from "@/components/messages/conversation";
+import { RowChevron, RowMeta, RowTitle, rowLinkClass } from "@/components/ui/row-list";
 import { Sheet } from "@/components/ui/sheet";
+import { Status } from "@/components/ui/status";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import type { Conversation as ConversationData } from "@/lib/messages/types";
 
-// Ligne « Messages » de R03 et T13 (F22) : pastille du nombre de messages non lus, puis messagerie en plein écran
+// Ligne « Messages » de R03 et T13 (F22) : nombre de messages non lus, puis messagerie en plein écran
 // (téléphone) ou en grande fenêtre (ordinateur). Un message n'est lu que messagerie ouverte, pas sur la page :
-// l'ouverture enregistre la lecture (API), la pastille revient à zéro. Fermée, la ligne relit le nombre toutes
+// l'ouverture enregistre la lecture (API), le nombre revient à zéro. Fermée, la ligne relit le nombre toutes
 // les 15 secondes tant que la page est visible et la conversation ouverte.
 
 const UNREAD_POLL_MS = 15_000;
@@ -54,7 +56,7 @@ export function ConversationSheet({
         const next = await bffGet<ConversationData>(href, controller.signal);
         if (startedAt > readAt.current) setUnread(next.unread_count);
       } catch {
-        // relecture impossible : la pastille garde sa dernière valeur
+        // relecture impossible : le nombre garde sa dernière valeur
       }
     };
     const timer = window.setInterval(() => void tick(), UNREAD_POLL_MS);
@@ -74,27 +76,24 @@ export function ConversationSheet({
       fullScreen
       label="Messages"
       title={title}
+      triggerClassName={rowLinkClass}
       row={
-        <span className="flex min-h-14 w-full items-center gap-4 py-3 text-left">
-          <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center text-muted-foreground">
-            <MessageSquare className="size-5" />
+        <>
+          <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
+            <MessageSquare className="size-6" />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium">
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <RowTitle>
               Messages{unread > 0 ? <span className="sr-only">, {unreadText}</span> : null}
-            </span>
-            {detail ? <span className="block truncate text-sm text-muted-foreground">{detail}</span> : null}
+            </RowTitle>
+            {unread > 0 ? (
+              <Status tone="todo">{unreadText}</Status>
+            ) : detail ? (
+              <RowMeta className="truncate">{detail}</RowMeta>
+            ) : null}
           </span>
-          {unread > 0 ? (
-            <span
-              aria-hidden="true"
-              className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-primary px-2 text-sm font-medium text-primary-foreground tabular-nums"
-            >
-              {unread > 99 ? "99+" : unread}
-            </span>
-          ) : null}
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        </span>
+          <RowChevron />
+        </>
       }
     >
       <Conversation {...conversation} onRead={onRead} />

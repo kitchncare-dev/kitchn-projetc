@@ -250,7 +250,7 @@ function Viewer({
 
   const closing = Math.min(1, drag.y / 400);
   const iconButton =
-    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-muted/80 text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[disabled]:cursor-default data-[disabled]:opacity-30";
+    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md bg-muted/80 text-foreground transition-colors hover:bg-muted data-[disabled]:cursor-default data-[disabled]:opacity-30";
 
   return (
     <div className="relative flex h-full flex-col" style={{ opacity: 1 - closing * 0.6 }}>
@@ -378,7 +378,7 @@ function Media({ item, pictureRef }: { item: MediaItem; pictureRef: RefObject<HT
     case "pdf":
       return (
         <>
-          <iframe src={item.src} title={item.name} className="hidden size-full max-w-4xl rounded-xl bg-card sm:block" />
+          <iframe src={item.src} title={item.name} className="hidden size-full max-w-4xl rounded-xl bg-background sm:block" />
           <div className="sm:hidden">
             <Unavailable item={item} message="Les documents PDF s'ouvrent dans le lecteur de votre téléphone." />
           </div>
@@ -422,7 +422,7 @@ function Unavailable({ item, message, link = true }: { item: MediaItem; message:
           href={item.src}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center rounded-full bg-muted px-5 font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex min-h-11 items-center rounded-md bg-muted px-5 font-medium hover:bg-accent"
         >
           Ouvrir le fichier
         </a>

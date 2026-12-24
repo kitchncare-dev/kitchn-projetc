@@ -54,6 +54,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   "appearance_settings.updated": "Palette du site modifiée",
   "assignment.created": "Demande affectée à un technicien",
   "assignment.arrived": "Arrivée du technicien sur place",
+  "intervention.started": "Intervention commencée",
+  "intervention.completed": "Intervention terminée",
   "quote.accepted": "Devis accepté (intervention immédiate)",
   "quote.slot_chosen": "Créneau choisi pour un devis",
   "quote.refused": "Devis refusé",
@@ -88,6 +90,7 @@ export const AUDIT_RESOURCE_LABEL: Record<string, string> = {
   dispatch_settings: "Diffusion",
   appearance_settings: "Apparence",
   assignment: "Affectation",
+  intervention: "Intervention",
   quote: "Devis",
   quote_settings: "Délais des devis",
 };

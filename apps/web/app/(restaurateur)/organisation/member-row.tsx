@@ -44,7 +44,7 @@ export function MemberRow({
     <li className="flex flex-col gap-3 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-medium">
+          <p className="truncate font-semibold">
             {name}
             {isSelf ? <span className="font-normal text-muted-foreground"> (vous)</span> : null}
           </p>
@@ -53,14 +53,14 @@ export function MemberRow({
           </p>
         </div>
         {canManage && !isSelf ? (
-          <Button variant="ghost" size="touch" className="shrink-0" aria-expanded={open} aria-label={`${open ? "Fermer" : "Gérer"} ${name}`} onPress={() => setOpen(!open)}>
+          <Button variant="ghost" className="-mr-4 shrink-0" aria-expanded={open} aria-label={`${open ? "Fermer" : "Gérer"} ${name}`} onPress={() => setOpen(!open)}>
             {open ? "Fermer" : "Gérer"}
           </Button>
         ) : null}
       </div>
 
       {open ? (
-        <div className="flex flex-col gap-4 border-l-2 border-border pl-4">
+        <div className="mb-2 flex flex-col gap-5 rounded-xl bg-muted p-4 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1">
               <SelectField
@@ -82,7 +82,7 @@ export function MemberRow({
 
           {delegable.length > 0 ? (
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium">Droits en plus</legend>
+              <legend className="mb-2 text-sm font-semibold">Droits en plus</legend>
               {delegable.map((code) => (
                 <Checkbox
                   key={code}
@@ -96,7 +96,6 @@ export function MemberRow({
               ))}
               <Button
                 variant="outline"
-                size="touch"
                 className="self-start"
                 isDisabled={busy || !rightsChanged}
                 onPress={() => run(() => setDelegatedPermissions(member.user_id, delegated), "Droits enregistrés")}
@@ -108,18 +107,18 @@ export function MemberRow({
 
           {confirmRevoke ? (
             <div className="flex flex-col gap-2">
-              <p className="font-medium">Retirer {name} de l&apos;organisation ?</p>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button variant="destructive" size="touch" isDisabled={busy} onPress={() => run(() => revokeMember(member.user_id), "Membre retiré")} isPending={pending}>
+              <p className="font-heading text-lg font-bold">Retirer {name} de l&apos;organisation ?</p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="danger" isDisabled={busy} onPress={() => run(() => revokeMember(member.user_id), "Membre retiré")} isPending={pending}>
                   {pending ? "Envoi…" : "Retirer"}
                 </Button>
-                <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirmRevoke(false)}>
+                <Button variant="outline" isDisabled={pending} onPress={() => setConfirmRevoke(false)}>
                   Retour
                 </Button>
               </div>
             </div>
           ) : (
-            <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirmRevoke(true)}>
+            <Button variant="destructive" className="-ml-4 self-start" onPress={() => setConfirmRevoke(true)}>
               Retirer de l&apos;organisation
             </Button>
           )}

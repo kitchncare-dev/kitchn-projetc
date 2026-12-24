@@ -5,8 +5,10 @@ import { useState } from "react";
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { insetClass } from "@/components/ui/confirm";
 import { setRolePermissions } from "@/lib/admin/account-actions";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
+import { cn } from "@/lib/utils";
 
 // Permissions d'un rôle (A14, F03) : l'ensemble complet est envoyé à l'enregistrement. En ligne seulement
 // (ADR 0013) ; l'API refuse SUPER_ADMIN et les codes inconnus, et audite chaque changement.
@@ -31,7 +33,7 @@ export function RoleEditor({ roleId, roleName, current, catalog }: { roleId: str
 
   if (!open) {
     return (
-      <Button size="touch" variant="outline" className="self-start" isDisabled={busy} onPress={() => setOpen(true)} aria-label={`Modifier les permissions : ${roleName}`}>
+      <Button variant="outline" className="absolute top-4 right-4 sm:right-3" isDisabled={busy} onPress={() => setOpen(true)} aria-label={`Modifier les permissions : ${roleName}`}>
         Modifier
       </Button>
     );
@@ -39,7 +41,7 @@ export function RoleEditor({ roleId, roleName, current, catalog }: { roleId: str
 
   return (
     <form
-      className="flex flex-col gap-6"
+      className={cn(insetClass, "mt-2 gap-6")}
       onSubmit={(event) => {
         event.preventDefault();
         run(() => setRolePermissions(roleId, [...selected]), "Permissions enregistrées", () => setOpen(false));
@@ -49,8 +51,8 @@ export function RoleEditor({ roleId, roleName, current, catalog }: { roleId: str
         const items = catalog.filter((permission) => group.match(permission.code));
         if (items.length === 0) return null;
         return (
-          <fieldset key={group.title} className="flex flex-col gap-1">
-            <legend className="mb-2 font-medium">{group.title}</legend>
+          <fieldset key={group.title} className="grid gap-1 lg:grid-cols-2 lg:gap-x-8">
+            <legend className="mb-2 font-semibold">{group.title}</legend>
             {items.map((permission) => (
               <Checkbox
                 key={permission.code}
@@ -74,11 +76,11 @@ export function RoleEditor({ roleId, roleName, current, catalog }: { roleId: str
         );
       })}
       <ActionNotes offline={offline} what="enregistrer" message={message} />
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !changed} isPending={pending}>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button type="submit" isDisabled={busy || !changed} isPending={pending}>
           {pending ? "Enregistrement…" : "Enregistrer"}
         </Button>
-        <Button variant="outline" size="touch" isDisabled={pending} onPress={close}>
+        <Button variant="outline" isDisabled={pending} onPress={close}>
           Annuler
         </Button>
       </div>

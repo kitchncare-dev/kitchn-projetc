@@ -22,12 +22,12 @@ function StarPicker({ legend, value, onChange }: { legend: string; value: number
   const name = useId();
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="font-medium">{legend}</legend>
+      <legend className="font-semibold">{legend}</legend>
       <div className="flex gap-1">
         {[1, 2, 3, 4, 5].map((n) => (
           <label
             key={n}
-            className="flex size-11 cursor-pointer items-center justify-center rounded-full has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-md has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ring"
           >
             <input
               type="radio"

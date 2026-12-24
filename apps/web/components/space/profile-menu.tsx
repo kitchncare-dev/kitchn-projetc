@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeftRight, Building2, LogOut, ShieldCheck, Store, UserRound } from "lucide-react";
+import { ArrowLeftRight, Building2, ChevronDown, LogOut, ShieldCheck, Store, UserRound } from "lucide-react";
 
 import { EstablishmentSwitch, type EstablishmentOption } from "@/components/space/establishment-switch";
 import { LogoutForm } from "@/components/site/logout-form";
 import { Avatar } from "@/components/ui/avatar";
 import { ColorSchemeSwitch } from "@/components/ui/color-scheme-switch";
+import { cn } from "@/lib/utils";
 
-/** Bouton du profil (initiales) et son menu : identité, thème (clair, sombre, automatique), « Mon compte », « Changer d'espace », « Se déconnecter ». */
+/** Bouton du profil (établissement ou entreprise, nom) et son menu : identité, thème (clair, sombre, automatique), « Mon compte », « Changer d'espace », « Se déconnecter ». */
 export function ProfileMenu({
   firstName,
   lastName,
@@ -21,6 +22,7 @@ export function ProfileMenu({
   adminLink = false,
   establishments = [],
   currentEstablishmentId = null,
+  placement = "end",
 }: {
   firstName: string;
   lastName: string;
@@ -37,6 +39,8 @@ export function ProfileMenu({
   /** Restaurateur : ses établissements ; à partir de deux, le menu permet d'en changer. */
   establishments?: EstablishmentOption[];
   currentEstablishmentId?: string | null;
+  /** Où s'ouvre le menu : sous le bouton, à droite (`end`) ou à gauche (`start`) ; au-dessus, en bas d'une colonne (`above`). */
+  placement?: "end" | "start" | "above";
 }) {
   const [open, setOpen] = useState(false);
   const several = establishments.length > 1;
@@ -74,23 +78,28 @@ export function ProfileMenu({
         aria-controls={panelId}
         aria-label={`Profil de ${firstName} ${lastName}`}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 items-center gap-3 rounded-md pr-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left hover:bg-secondary md:px-2"
       >
-        <Avatar firstName={firstName} lastName={lastName} />
+        <Avatar firstName={firstName} lastName={lastName} size="sm" className="hidden md:inline-flex" />
         <span aria-hidden="true" className="min-w-0">
-          <span className="block truncate font-medium">{establishment?.name ?? organization}</span>
-          <span className="block truncate text-sm text-muted-foreground">
+          <span className="block truncate leading-tight font-semibold">{establishment?.name ?? organization}</span>
+          <span className="block truncate text-sm leading-tight text-muted-foreground">
             {firstName} {lastName}
           </span>
         </span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </button>
       {open ? (
         <div
           id={panelId}
-          className="absolute top-full left-0 z-20 mt-2 w-80 max-h-[calc(100dvh-10rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md"
+          className={cn(
+            "float-panel absolute left-0 z-20 max-h-[calc(100dvh-10rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto",
+            placement === "above" ? "bottom-full mb-2" : "top-full mt-2",
+            placement === "end" && "md:right-0 md:left-auto",
+          )}
         >
-          <div className="px-3 py-2">
-            <p className="font-medium">
+          <div className="px-4 py-3">
+            <p className="font-semibold">
               {firstName} {lastName}
             </p>
             <p className="truncate text-sm text-muted-foreground">{email}</p>
@@ -105,17 +114,17 @@ export function ProfileMenu({
               }}
             />
           ) : null}
-          <div className="border-t border-border px-1 py-2">
+          <div className="border-t border-border px-4 py-3">
             <ColorSchemeSwitch />
           </div>
-          <ul className="mt-1 border-t border-border pt-1">
+          <ul className="border-t border-border py-1">
             <li>
               <Link
                 href={accountHref}
                 onClick={() => setOpen(false)}
-                className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex min-h-11 items-center gap-3 px-4 hover:bg-accent focus-visible:-outline-offset-3"
               >
-                <UserRound aria-hidden="true" className="size-4" />
+                <UserRound aria-hidden="true" className="size-5 text-muted-foreground" />
                 Mon compte
               </Link>
             </li>
@@ -130,9 +139,9 @@ export function ProfileMenu({
                     <Link
                       href={href}
                       onClick={() => setOpen(false)}
-                      className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="flex min-h-11 items-center gap-3 px-4 hover:bg-accent focus-visible:-outline-offset-3"
                     >
-                      <Icon aria-hidden="true" className="size-4" />
+                      <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
                       {label}
                     </Link>
                   </li>
@@ -144,9 +153,9 @@ export function ProfileMenu({
                   href="/admin"
                   prefetch={false}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex min-h-11 items-center gap-3 px-4 hover:bg-accent focus-visible:-outline-offset-3"
                 >
-                  <ShieldCheck aria-hidden="true" className="size-4" />
+                  <ShieldCheck aria-hidden="true" className="size-5 text-muted-foreground" />
                   Administration
                 </Link>
               </li>
@@ -157,9 +166,9 @@ export function ProfileMenu({
                   href="/choisir-un-espace"
                   prefetch={false}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex min-h-11 items-center gap-3 px-4 hover:bg-accent focus-visible:-outline-offset-3"
                 >
-                  <ArrowLeftRight aria-hidden="true" className="size-4" />
+                  <ArrowLeftRight aria-hidden="true" className="size-5 text-muted-foreground" />
                   Changer d&apos;espace
                 </Link>
               </li>
@@ -168,9 +177,9 @@ export function ProfileMenu({
               <LogoutForm>
                 <button
                   type="submit"
-                  className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex min-h-11 w-full items-center cursor-pointer gap-3 px-4 text-left hover:bg-accent focus-visible:-outline-offset-3"
                 >
-                  <LogOut aria-hidden="true" className="size-4" />
+                  <LogOut aria-hidden="true" className="size-5 text-muted-foreground" />
                   Se déconnecter
                 </button>
               </LogoutForm>

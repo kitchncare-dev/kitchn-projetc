@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 
-import { buttonVariants } from "@/components/ui/button-variants";
-import { CardList } from "@/components/ui/card-list";
+import { RowsSkeleton } from "@/components/ui/fronton";
+import { RowList } from "@/components/ui/row-list";
 import { useIsOffline } from "@/lib/offline/connection";
 import { dateTimeFormat } from "@/lib/quote";
 import { CALENDAR_PATH, type SchedulePage, type ScheduleSide } from "@/lib/schedule/types";
-import { cn } from "@/lib/utils";
 
 import { ScheduleCard } from "./schedule-card";
 import { useSchedule } from "./use-schedule";
@@ -34,30 +33,27 @@ export function UpcomingSchedule({
   const more = items ? items.length - SHOWN : 0;
 
   return (
-    <section aria-labelledby="a-venir" className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <h2 id="a-venir" className="text-xl font-semibold">
+    <section aria-labelledby="a-venir" className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="a-venir" className="text-xl font-bold">
           À venir
         </h2>
         <Link
           href={CALENDAR_PATH[side]}
           aria-label={more > 0 ? `Voir le calendrier (${more} rendez-vous de plus)` : "Voir le calendrier"}
-          title="Voir le calendrier"
-          className={cn(buttonVariants({ variant: "secondary", size: "icon" }), "size-11")}
+          className="inline-flex min-h-11 items-center gap-2 text-sm text-anchor"
         >
-          <CalendarDays aria-hidden="true" className="size-5" />
+          <CalendarDays aria-hidden="true" className="size-4" />
+          Calendrier
         </Link>
       </div>
       {items === undefined ? (
         query.isPending ? (
-          <div aria-hidden="true" className="flex flex-col gap-3">
-            <div className="h-20 animate-pulse rounded-xl bg-muted" />
-            <div className="h-20 animate-pulse rounded-xl bg-muted" />
-          </div>
+          <RowsSkeleton rows={2} />
         ) : (
           <p className="text-muted-foreground" role="status">
             Planning indisponible pour le moment.{" "}
-            <button type="button" className="font-medium text-primary underline-offset-4 hover:underline dark:underline" onClick={() => query.refetch()}>
+            <button type="button" className="text-anchor" onClick={() => query.refetch()}>
               Réessayer
             </button>
           </p>
@@ -71,13 +67,13 @@ export function UpcomingSchedule({
             </p>
           ) : null}
           {items.length > 0 ? (
-            <CardList>
+            <RowList>
               {items.slice(0, SHOWN).map((item) => (
                 <ScheduleCard key={`${item.kind}-${item.service_request_id}`} side={side} item={item} withDay />
               ))}
-            </CardList>
+            </RowList>
           ) : (
-            <p className="max-w-prose text-muted-foreground">
+            <p className="max-w-prose text-sm text-muted-foreground">
               {side === "customer"
                 ? "Aucune intervention planifiée. Les dates choisies pour vos demandes et vos réparations apparaîtront ici."
                 : "Aucun rendez-vous planifié. Les interventions planifiées et les réparations aux créneaux choisis apparaîtront ici."}

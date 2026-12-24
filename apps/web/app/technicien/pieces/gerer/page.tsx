@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 import { PartsTabs } from "@/components/spare-parts/parts-tabs";
 import { TeamUnavailable } from "@/components/technician/team-unavailable";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { Fronton, PageBody, RowsSkeleton } from "@/components/ui/fronton";
 import { fetchPickup } from "@/lib/spare-parts/pickup-server";
 import { fetchOwnSpareParts } from "@/lib/spare-parts/server";
 import { sellsSpareParts } from "@/lib/spare-parts/types";
@@ -48,42 +49,30 @@ async function Manage({ searchParams }: { searchParams: PageProps<"/technicien/p
   );
 }
 
-function ManageSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-6">
-      <div className="h-48 animate-pulse rounded-xl bg-muted" />
-      <div className="h-96 animate-pulse rounded-xl bg-muted" />
-    </div>
-  );
-}
-
 export default function ManagePartsPage({ searchParams }: PageProps<"/technicien/pieces/gerer">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Pièces détachées</h1>
-          <p className="mt-2 max-w-prose text-muted-foreground">
-            Les pièces de votre stock que vous pouvez céder. Les techniciens les trouvent et vous appellent : rien
-            n&apos;est réservé ni payé sur la plateforme.
-          </p>
-        </div>
-        <PartsTabs current="manage" />
-        <div className="flex w-full max-w-2xl flex-col gap-6">
-          <div className="flex flex-wrap gap-3">
-            <a href="#new-part-title" className={buttonVariants({ variant: "outline", size: "touch" })}>
-              <Plus aria-hidden="true" data-icon="inline-start" />
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Fronton
+        title="Pièces détachées"
+        meta="Votre stock à céder. Rien n'est réservé ni payé ici : on vous appelle."
+        action={
+          <>
+            <a href="#new-part-title" className={buttonVariants({ size: "touch" })}>
+              <Plus aria-hidden="true" />
               Ajouter une pièce
             </a>
-            <Link href="/technicien/pieces/import" className={buttonVariants({ variant: "ghost", size: "touch" })}>
+            <Link href="/technicien/pieces/import" className={buttonVariants({ variant: "outline", size: "touch" })}>
               Importer un fichier
             </Link>
-          </div>
-          <Suspense fallback={<ManageSkeleton />}>
-            <Manage searchParams={searchParams} />
-          </Suspense>
-        </div>
-      </div>
+          </>
+        }
+        tabs={<PartsTabs current="manage" />}
+      />
+      <PageBody>
+        <Suspense fallback={<RowsSkeleton />}>
+          <Manage searchParams={searchParams} />
+        </Suspense>
+      </PageBody>
     </main>
   );
 }

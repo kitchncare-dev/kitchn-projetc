@@ -10,3 +10,7 @@ export function directionsHref(point: { latitude: number; longitude: number }, l
   if (/iPhone|iPad|iPod|Macintosh/.test(agent)) return `maps://?daddr=${at}`;
   return `geo:0,0?q=${at}(${encodeURIComponent(label)})`;
 }
+
+/** Itinéraire vers une adresse postale (nos repères ont des coordonnées, une adresse non localisée n'en a pas). */
+export const addressDirectionsHref = (address: string) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;

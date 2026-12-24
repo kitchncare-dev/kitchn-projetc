@@ -1,8 +1,11 @@
+import { CalendarOff } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { ScheduleCalendar } from "@/components/schedule/schedule-calendar";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Fronton, PageBody } from "@/components/ui/fronton";
 import { fetchTechnicianSchedule } from "@/lib/schedule/server";
 import { getTechnicianContext } from "@/lib/technician/context";
 
@@ -20,22 +23,22 @@ async function Calendar() {
 
 export default function TechnicianPlanningPage() {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-8 pb-16 sm:px-6 sm:pt-16">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-8">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight">Calendrier</h1>
-          <p className="mt-2 max-w-prose text-muted-foreground">
-            Vos rendez-vous et vos créneaux bloqués. Touchez un jour pour en bloquer un, ou réglez vos{" "}
-            <Link href="/technicien/disponibilites" className="font-medium text-primary underline-offset-4 hover:underline dark:underline">
-              horaires et absences
-            </Link>
-            .
-          </p>
-        </header>
-        <Suspense fallback={<div aria-hidden="true" className="h-80 animate-pulse rounded-xl bg-muted" />}>
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Fronton
+        title="Calendrier"
+        meta="Touchez un jour pour voir ses rendez-vous ou bloquer un créneau."
+        action={
+          <Link href="/technicien/disponibilites" className={buttonVariants({ variant: "outline" })}>
+            <CalendarOff aria-hidden="true" />
+            Horaires et absences
+          </Link>
+        }
+      />
+      <PageBody>
+        <Suspense fallback={<div aria-hidden="true" className="h-96 animate-pulse rounded-xl bg-muted" />}>
           <Calendar />
         </Suspense>
-      </div>
+      </PageBody>
     </main>
   );
 }

@@ -163,7 +163,7 @@ export function DayAvailability({
   return (
     <section aria-labelledby="disponibilite" className="mt-6 flex flex-col gap-3 border-t border-border pt-4">
       <div>
-        <h4 id="disponibilite" ref={heading} tabIndex={-1} className="font-semibold outline-none">
+        <h4 id="disponibilite" ref={heading} tabIndex={-1} className="font-heading text-lg font-bold outline-none">
           Disponibilité
         </h4>
         <p className="text-sm text-muted-foreground tabular-nums">Horaires habituels : {usualHours(day, availability)}</p>
@@ -174,15 +174,14 @@ export function DayAvailability({
           {blocks.map(({ item, label, severalDays }) => (
             <li key={item.id} className="flex min-h-16 items-center justify-between gap-3 py-2">
               <span className="min-w-0">
-                <span className="block font-medium tabular-nums">{label}</span>
+                <span className="block font-semibold tabular-nums">{label}</span>
                 <span className="block text-sm break-words text-muted-foreground">
                   {["Indisponible", severalDays ? timeOffPeriod(item) : null, item.reason].filter(Boolean).join(" · ")}
                 </span>
               </span>
               {editable ? (
                 <Button
-                  variant="ghost"
-                  size="touch"
+                  variant="outline"
                   isDisabled={offline}
                   onPress={() => remove(item)}
                   aria-label={`Libérer ${timeOffPeriod(item)}`}
@@ -202,7 +201,7 @@ export function DayAvailability({
       ) : null}
 
       {editable && !fullyBlocked && !adding ? (
-        <Button variant="outline" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={offline} onPress={() => setAdding(true)}>
+        <Button variant="outline" className="self-start" isDisabled={offline} onPress={() => setAdding(true)}>
           Bloquer un créneau
         </Button>
       ) : null}

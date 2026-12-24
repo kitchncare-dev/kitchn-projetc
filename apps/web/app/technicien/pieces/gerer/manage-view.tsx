@@ -10,10 +10,13 @@ import { LiveSearch } from "@/components/spare-parts/live-search";
 import { PickupFields } from "@/components/spare-parts/pickup-fields";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { ChoiceCard } from "@/components/ui/choice-card";
+import { ChoiceCard, choicePairClass } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Notice } from "@/components/ui/notice";
 import { Panel } from "@/components/ui/panel";
-import { StatusPill } from "@/components/ui/status-pill";
+import { RowList } from "@/components/ui/row-list";
+import { Status } from "@/components/ui/status";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
 import { compressPhoto } from "@/lib/photo-compression";
@@ -138,8 +141,8 @@ function PartForm({
         />
       </div>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium">État</legend>
-        <div className="grid grid-cols-2 gap-3">
+        <legend className="mb-2 text-sm font-semibold">État</legend>
+        <div className={choicePairClass}>
           {(Object.keys(CONDITION_LABEL) as SparePartCondition[]).map((condition) => (
             <ChoiceCard
               key={condition}
@@ -249,7 +252,7 @@ function PartRow({
 
   if (mode === "edit")
     return (
-      <li className="py-4">
+      <li className="bg-muted px-4 py-5">
         <PartForm
           organizationId={organizationId}
           partId={part.id}
@@ -267,7 +270,7 @@ function PartRow({
     );
 
   return (
-    <li className="flex flex-col gap-3 py-4">
+    <li className="flex flex-col gap-3 px-4 py-4 sm:px-3">
       <div className="flex gap-4">
         {part.has_photo ? (
           <Image
@@ -281,13 +284,14 @@ function PartRow({
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-            <p className="font-medium">{part.name}</p>
+            <p className="font-semibold">{part.name}</p>
             {part.price_cents !== null ? (
-              <p className="font-medium tabular-nums">{euros.format(part.price_cents / 100)}</p>
+              <p className="font-heading text-lg font-bold tabular-nums">{euros.format(part.price_cents / 100)}</p>
             ) : null}
           </div>
           <p className="text-sm text-muted-foreground tabular-nums">
             {[
+              CONDITION_LABEL[part.condition],
               part.brand,
               part.reference ? `Réf. ${part.reference}` : null,
               part.external_ref ? `Réf. interne ${part.external_ref}` : null,
@@ -297,11 +301,8 @@ function PartRow({
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <div className="mt-1 flex flex-wrap gap-2">
-            <StatusPill>{CONDITION_LABEL[part.condition]}</StatusPill>
-            {part.quantity === 0 ? <StatusPill tone="action">Épuisée, non visible</StatusPill> : null}
-            {!part.located ? <StatusPill tone="action">Adresse non localisée</StatusPill> : null}
-          </div>
+          {part.quantity === 0 ? <Status tone="todo">Épuisée : elle n&apos;est plus visible</Status> : null}
+          {!part.located ? <Status tone="todo">Adresse non localisée</Status> : null}
         </div>
       </div>
       {/* Champ natif masqué : son bouton serait en anglais selon le navigateur. */}
@@ -328,8 +329,8 @@ function PartRow({
         }}
       />
       {mode === "withdraw" ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4">
-          <p>Retirer « {part.name} » ? Elle ne sera plus visible. Pour la proposer de nouveau, il faudra la ressaisir.</p>
+        <div className="flex flex-col gap-3 rounded-xl bg-muted p-4">
+          <p className="font-semibold">Retirer « {part.name} » ? Elle ne sera plus visible. Pour la proposer de nouveau, il faudra la ressaisir.</p>
           {part.external_ref ? (
             <p className="text-sm text-muted-foreground">
               Pièce importée : vos imports et votre logiciel ne pourront plus la remettre en ligne. Pour une rupture de
@@ -338,7 +339,7 @@ function PartRow({
           ) : null}
           <div className="flex flex-wrap gap-3">
             <Button
-              variant="destructive"
+              variant="danger"
               isDisabled={offline || pending}
               isPending={pending}
               onPress={() => act(() => withdrawSparePart(organizationId, part.id), "Pièce retirée")}
@@ -351,11 +352,11 @@ function PartRow({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-3">
-          <Button variant="outline" isDisabled={offline || pending} onPress={() => setMode("edit")}>
+        <div className="flex flex-wrap gap-x-1 gap-y-2">
+          <Button variant="secondary" className="mr-2" isDisabled={offline || pending} onPress={() => setMode("edit")}>
             Modifier
           </Button>
-          <Button variant="secondary" isDisabled={offline || pending} isPending={pending} onPress={() => fileInput.current?.click()}>
+          <Button variant="ghost" isDisabled={offline || pending} isPending={pending} onPress={() => fileInput.current?.click()}>
             {part.has_photo ? "Remplacer la photo" : "Ajouter une photo"}
           </Button>
           {part.allowed_actions.includes("remove_photo") ? (
@@ -367,7 +368,7 @@ function PartRow({
               Retirer la photo
             </Button>
           ) : null}
-          <Button variant="ghost" className="text-destructive" isDisabled={offline || pending} onPress={() => setMode("withdraw")}>
+          <Button variant="destructive" isDisabled={offline || pending} onPress={() => setMode("withdraw")}>
             Retirer la pièce
           </Button>
         </div>
@@ -415,35 +416,36 @@ export function ManageView({
   const list = (
     <>
       {parts.length === 0 ? (
-        query.q ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-muted-foreground">Aucune de vos pièces ne correspond à « {query.q} ».</p>
-            <Link href={BASE} className={buttonVariants({ variant: "ghost", className: "self-start" })}>
-              Voir toutes mes pièces
-            </Link>
-          </div>
-        ) : (
-          <p className="text-muted-foreground">
-            Aucune pièce pour l&apos;instant. Proposez ci-dessous une pièce de votre stock, ou importez votre fichier :
-            les techniciens qui la cherchent vous appelleront.
-          </p>
-        )
+        <EmptyState
+          title={query.q ? `Aucune pièce pour « ${query.q} »` : "Aucune pièce en ligne"}
+          action={
+            query.q ? (
+              <Link href={BASE} className={buttonVariants({ variant: "outline" })}>
+                Voir toutes mes pièces
+              </Link>
+            ) : undefined
+          }
+        >
+          {query.q
+            ? "Essayez un mot plus court, ou la référence seule."
+            : "Proposez une pièce de votre stock, ou importez votre fichier : les techniciens qui la cherchent vous appellent."}
+        </EmptyState>
       ) : (
         <>
           <p className="text-sm text-muted-foreground tabular-nums">
             {total} pièce{total > 1 ? "s" : ""}
           </p>
-          <ul className="divide-y divide-border border-y border-border">
+          <RowList>
             {parts.map((part) => (
               <PartRow key={part.id} organizationId={organizationId} places={places} part={part} />
             ))}
-          </ul>
+          </RowList>
         </>
       )}
       {pages > 1 ? (
         <nav aria-label="Pages" className="flex items-center justify-between gap-2">
           {query.page > 1 ? (
-            <Link href={pageHref(query.q, query.page - 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
+            <Link href={pageHref(query.q, query.page - 1)} className={buttonVariants({ variant: "outline" })}>
               Précédente
             </Link>
           ) : (
@@ -453,7 +455,7 @@ export function ManageView({
             Page {query.page} sur {pages}
           </span>
           {query.page < pages ? (
-            <Link href={pageHref(query.q, query.page + 1)} className={buttonVariants({ variant: "outline", size: "touch" })}>
+            <Link href={pageHref(query.q, query.page + 1)} className={buttonVariants({ variant: "outline" })}>
               Suivante
             </Link>
           ) : (
@@ -465,12 +467,12 @@ export function ManageView({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-14">
       {!visible ? (
-        <p role="status" className="rounded-xl border border-primary/40 p-4">
+        <Notice role="status" className="lg:col-span-2">
           Vos pièces seront visibles des techniciens et des restaurateurs dès que votre dossier sera accepté. Vous pouvez
           les préparer dès maintenant.
-        </p>
+        </Notice>
       ) : null}
 
       <Panel id="parts-title" title="Pièces proposées">

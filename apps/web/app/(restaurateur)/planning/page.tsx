@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { ScheduleCalendar } from "@/components/schedule/schedule-calendar";
+import { Fronton, PageBody } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 import { fetchCustomerSchedule } from "@/lib/schedule/server";
@@ -15,7 +17,7 @@ async function Calendar() {
   const organization = session ? customerOrganization(session) : undefined;
   if (!session || !organization) return null; // le layout a déjà redirigé
   if (!organization.permissions.includes("request.read"))
-    return <p className="text-muted-foreground">Votre rôle ne donne pas accès aux demandes.</p>;
+    return <Notice tone="plain">Votre rôle ne donne pas accès aux demandes.</Notice>;
   const initial = await fetchCustomerSchedule(session.accessToken, organization.id).catch(() => null);
   return (
     <ScheduleCalendar side="customer" ownerId={`${organization.id}/${session.me.id}`} initial={initial} />
@@ -24,18 +26,16 @@ async function Calendar() {
 
 export default function PlanningPage() {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-8 pb-16 sm:px-6 sm:pt-16">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-8">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight">Calendrier</h1>
-          <p className="mt-2 max-w-prose text-muted-foreground">
-            Interventions planifiées et réparations aux créneaux choisis.
-          </p>
-        </header>
-        <Suspense fallback={<div aria-hidden="true" className="h-80 animate-pulse rounded-xl bg-muted" />}>
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Fronton
+        title="Calendrier"
+        meta="Interventions planifiées et réparations aux créneaux choisis."
+      />
+      <PageBody>
+        <Suspense fallback={<div aria-hidden="true" className="h-96 animate-pulse rounded-xl bg-muted" />}>
           <Calendar />
         </Suspense>
-      </div>
+      </PageBody>
     </main>
   );
 }

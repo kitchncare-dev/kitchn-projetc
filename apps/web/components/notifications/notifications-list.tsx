@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCheck, ChevronRight, Trash2 } from "lucide-react";
+import { CheckCheck, Trash2 } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { EmptyState } from "@/components/ui/empty-state";
+import { RowList, rowLinkClass } from "@/components/ui/row-list";
 import { toast } from "@/components/ui/toaster";
 import {
   NOTIFICATIONS_PAGE_SIZE,
@@ -152,31 +154,19 @@ export function NotificationsList({
       ) : null}
 
       {shown.length === 0 ? (
-        <div className="border-y border-border py-8">
-          <h2 className="text-xl font-semibold">
-            {unreadOnly ? "Tout est lu" : "Aucune notification pour l'instant"}
-          </h2>
-          <p className="mt-2 max-w-prose text-muted-foreground">
-            {unreadOnly
-              ? "Vous avez pris connaissance de toutes vos notifications."
-              : space.emptyText}
-          </p>
-          {unreadOnly ? (
+        <EmptyState
+          title={unreadOnly ? "Tout est lu" : "Aucune notification pour l'instant"}
+          action={
             <Link
-              href={space.basePath}
-              className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}
+              href={unreadOnly ? space.basePath : space.emptyAction.href}
+              className={buttonVariants({ variant: "outline" })}
             >
-              Voir toutes les notifications
+              {unreadOnly ? "Voir toutes les notifications" : space.emptyAction.label}
             </Link>
-          ) : (
-            <Link
-              href={space.emptyAction.href}
-              className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}
-            >
-              {space.emptyAction.label}
-            </Link>
-          )}
-        </div>
+          }
+        >
+          {unreadOnly ? "Vous avez pris connaissance de toutes vos notifications." : space.emptyText}
+        </EmptyState>
       ) : (
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -184,23 +174,23 @@ export function NotificationsList({
               {unread > 0 ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est lu"}
               {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-1">
               {unread > 0 ? (
-                <Button variant="outline" size="touch" onPress={markAllRead}>
-                  <CheckCheck aria-hidden="true" data-icon="inline-start" />
+                <Button variant="secondary" onPress={markAllRead}>
+                  <CheckCheck aria-hidden="true" />
                   Tout marquer comme lu
                 </Button>
               ) : null}
               {/* Hors du filtre « Non lues » : on vide les lues, ou tout si tout est lu. */}
               {!unreadOnly && readShown ? (
-                <Button variant="ghost" size="touch" onPress={() => removeAll(unread > 0)}>
-                  <Trash2 aria-hidden="true" data-icon="inline-start" />
+                <Button variant="ghost" onPress={() => removeAll(unread > 0)}>
+                  <Trash2 aria-hidden="true" />
                   {unread > 0 ? "Supprimer les lues" : "Tout supprimer"}
                 </Button>
               ) : null}
             </div>
           </div>
-          <ul className="flex flex-col gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+          <RowList>
             {shown.map(({ item, read }) => (
               <NotificationRow
                 key={item.id}
@@ -210,7 +200,7 @@ export function NotificationsList({
                 onDelete={() => remove(item)}
               />
             ))}
-          </ul>
+          </RowList>
         </>
       )}
 
@@ -219,7 +209,7 @@ export function NotificationsList({
           {page > 1 ? (
             <Link
               href={listHref(space.basePath, unreadOnly, page - 1)}
-              className={buttonVariants({ variant: "outline", size: "touch" })}
+              className={buttonVariants({ variant: "outline" })}
             >
               Plus récentes
             </Link>
@@ -229,7 +219,7 @@ export function NotificationsList({
           {page < pages ? (
             <Link
               href={listHref(space.basePath, unreadOnly, page + 1)}
-              className={buttonVariants({ variant: "outline", size: "touch" })}
+              className={buttonVariants({ variant: "outline" })}
             >
               Plus anciennes
             </Link>
@@ -254,30 +244,25 @@ function NotificationRow({
   const link = safeInternalLink(notification.link);
   const content = (
     <>
-      <span
-        aria-hidden="true"
-        className={cn("mt-2 size-2.5 shrink-0 rounded-full", read ? "bg-transparent" : "bg-primary")}
-      />
-      <span className="min-w-0 flex-1">
-        <span className={cn("block", read ? "font-normal" : "font-semibold")}>
+      <span className="flex h-[1lh] w-2.5 shrink-0 items-center">
+        {read ? null : <span aria-hidden="true" className="size-2.5 rounded-full bg-info" />}
+      </span>
+      <span className="grid min-w-0 flex-1 gap-0.5 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-6">
+        <span className={cn("leading-snug text-pretty", !read && "font-semibold")}>
           {read ? null : <span className="sr-only">Non lue : </span>}
           {notification.title}
         </span>
-        <span className="mt-0.5 block text-sm text-muted-foreground">{notification.body}</span>
-        <span className="mt-1 block text-sm text-muted-foreground">
+        <span className="order-last text-sm text-muted-foreground md:order-none">
           {dateTimeFormat.format(new Date(notification.created_at))}
         </span>
+        <span className="max-w-prose text-sm text-muted-foreground">{notification.body}</span>
       </span>
-      {link ? <ChevronRight aria-hidden="true" className="mt-1 size-5 shrink-0 text-muted-foreground" /> : null}
     </>
   );
-  const layout = cn(
-    "flex min-w-0 flex-1 items-start gap-3 rounded-xl border p-4 text-left transition-[background-color,border-color,transform] duration-200 ease-out hover:border-input hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-safe:active:scale-99",
-    read ? "border-border bg-transparent" : "border-border bg-card",
-  );
+  const layout = cn(rowLinkClass, "min-w-0 flex-1 items-start sm:items-start");
 
   return (
-    <li className="flex items-start gap-2">
+    <li className="flex items-start">
       {link ? (
         // La lecture part en file : la navigation n'attend jamais le réseau.
         <Link href={link} onClick={onOpen} className={layout}>
@@ -285,19 +270,20 @@ function NotificationRow({
         </Link>
       ) : (
         // Sans lien : la ligne marque la notification comme lue (elle reste en place, le focus aussi).
-        <button type="button" onClick={onOpen} className={cn(layout, "min-h-11")}>
+        <button type="button" onClick={onOpen} className={layout}>
           {content}
           {read ? null : <span className="sr-only">Marquer comme lue</span>}
         </button>
       )}
-      <button
-        type="button"
-        onClick={onDelete}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="mt-1.5 mr-1 text-muted-foreground sm:mr-0"
         aria-label={`Supprimer la notification : ${notification.title}`}
-        className="mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        onPress={onDelete}
       >
-        <Trash2 aria-hidden="true" className="size-4" />
-      </button>
+        <Trash2 aria-hidden="true" />
+      </Button>
     </li>
   );
 }

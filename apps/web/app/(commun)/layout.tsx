@@ -21,7 +21,7 @@ async function CommonShell({ children }: { children: ReactNode }) {
 }
 
 function ShellFallback() {
-  return <div aria-hidden="true" className="h-15 border-b border-border" />;
+  return <div aria-hidden="true" className="on-enamel h-15" />;
 }
 
 export default function CommonLayout({ children }: { children: ReactNode }) {

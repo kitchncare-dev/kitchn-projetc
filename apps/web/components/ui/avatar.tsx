@@ -3,7 +3,7 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 // Avatar d'une personne (technicien, compte connecté) : sa photo quand elle existe, sinon ses initiales.
-// Rond (kitchn-design, section 1, « Forme ») ; le nom reste écrit à côté, l'avatar est donc décoratif.
+// Rond, comme un visage ; le nom reste écrit à côté, l'avatar est donc décoratif.
 
 const SIZES = {
   sm: "size-8 text-xs",
@@ -30,7 +30,7 @@ export function Avatar({ firstName, lastName = "", src, size = "md", className }
     <span
       aria-hidden="true"
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary font-medium text-secondary-foreground select-none",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary font-semibold text-secondary-foreground select-none",
         SIZES[size],
         className,
       )}

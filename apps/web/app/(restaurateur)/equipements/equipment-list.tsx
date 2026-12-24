@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, CloudUpload, Flame, Snowflake } from "lucide-react";
+import { Archive, ArchiveRestore, CloudUpload } from "lucide-react";
 
 import { useOutbox } from "@/components/offline/offline-banner";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { CardList, CardMeta, CardTitle, cardClass, cardLinkClass } from "@/components/ui/card-list";
+import { EmptyState } from "@/components/ui/empty-state";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
+import { FilterChips } from "@/components/ui/filter-chips";
+import { RowChevron, RowList, RowMeta, RowTitle, rowClass, rowLinkClass } from "@/components/ui/row-list";
 import { SearchField } from "@/components/ui/search-field";
-import { StatusPill } from "@/components/ui/status-pill";
+import { Status } from "@/components/ui/status";
 import { toast } from "@/components/ui/toaster";
 import {
   EQUIPMENT_PAGE_SIZE,
@@ -67,6 +70,7 @@ export function EquipmentList({
   ownerId,
   establishmentId,
   libraryId,
+  libraries,
   archived,
   initial,
   canManage,
@@ -75,6 +79,8 @@ export function EquipmentList({
   ownerId: string;
   establishmentId: string | undefined;
   libraryId: string | undefined;
+  /** Bibliothèques de l'établissement : un filtre dès qu'il y en a plusieurs. */
+  libraries: { id: string; name: string }[];
   archived: boolean;
   initial: EquipmentPage;
   canManage: boolean;
@@ -171,93 +177,91 @@ export function EquipmentList({
       ) : null}
 
       {noEquipmentAtAll ? null : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3">
           <SearchField
-            className="flex-1"
+            className="sm:max-w-xl"
             label="Rechercher un équipement"
             placeholder="Nom, marque, modèle, n° de série"
             value={search}
             onChange={setSearch}
             autoComplete="off"
           />
-          {/* Lien discret plutôt qu'un bouton pleine largeur : voir les archivés est rare. */}
-          <Link
-            href={equipmentHref(libraryId, !archived)}
-            className="inline-flex min-h-11 items-center gap-2 self-start rounded-full px-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:self-center"
-          >
-            <Archive aria-hidden="true" className="size-4" />
-            {archived ? "Masquer les archivés" : "Afficher les archivés"}
-          </Link>
+          {libraries.length > 1 ? (
+            <FilterChips
+              label="Filtrer par bibliothèque"
+              items={[{ id: undefined, name: "Toutes" }, ...libraries].map((library) => ({
+                key: library.id ?? "all",
+                label: library.name,
+                href: equipmentHref(library.id, archived),
+                current: library.id === libraryId,
+              }))}
+            />
+          ) : null}
         </div>
       )}
 
       {queuedCreates.length > 0 ? (
         <section aria-labelledby="queued-title" className="flex flex-col gap-2">
-          <h2 id="queued-title" className="text-lg font-semibold">
+          <h2 id="queued-title" className="text-lg font-bold">
             En attente d&apos;envoi
           </h2>
-          <CardList>
+          <RowList>
             {queuedCreates.map((item) => (
-              <li key={item.id} className={cn(cardClass, "flex items-start gap-3 border-dashed")}>
-                <CloudUpload aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+              <li key={item.id} className={rowClass}>
+                <CloudUpload aria-hidden="true" className="mx-3 size-6 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <p className="font-medium">{item.label}</p>
-                  <p className="text-sm text-muted-foreground">
+                  <RowTitle>{item.label}</RowTitle>
+                  <RowMeta>
                     {item.status === "sending"
                       ? "Enregistrement en cours"
                       : "Gardé sur cet appareil : il sera ajouté au retour du réseau."}
-                  </p>
+                  </RowMeta>
                 </div>
               </li>
             ))}
-          </CardList>
+          </RowList>
         </section>
       ) : null}
 
       {noEquipmentAtAll ? (
-        <div className={cn(cardClass, "py-8 sm:p-8")}>
-          <h2 className="text-xl font-semibold">Aucun équipement pour l&apos;instant</h2>
-          <p className="mt-2 max-w-prose text-muted-foreground">
-            Enregistrez vos fours, chambres froides et lave-vaisselle pour signaler une panne en quelques secondes.
-          </p>
-          {canManage ? (
-            <Link
-              href={libraryId ? `/equipements/nouveau?bibliotheque=${libraryId}` : "/equipements/nouveau"}
-              className={buttonVariants({ size: "touch", className: "mt-6" })}
-            >
-              Ajouter un premier équipement
-            </Link>
-          ) : null}
-        </div>
+        <EmptyState
+          title="Aucun équipement pour l'instant"
+          action={
+            canManage ? (
+              <Link
+                href={libraryId ? `/equipements/nouveau?bibliotheque=${libraryId}` : "/equipements/nouveau"}
+                className={buttonVariants({ variant: "outline", size: "touch" })}
+              >
+                Ajouter un premier équipement
+              </Link>
+            ) : undefined
+          }
+        >
+          Enregistrez vos fours, chambres froides et lave-vaisselle pour signaler une panne en quelques secondes.
+        </EmptyState>
       ) : visible.length === 0 && queuedCreates.length === 0 ? (
-        <div className={cn(cardClass, "py-8 sm:p-8")}>
-          <h2 className="text-xl font-semibold">
-            {q ? "Aucun équipement ne correspond" : "Aucun équipement ici"}
-          </h2>
-          <p className="mt-2 max-w-prose text-muted-foreground">
-            {q
-              ? "Vérifiez l'orthographe, ou cherchez par marque, modèle ou numéro de série."
-              : "Les équipements archivés n'apparaissent qu'avec « Afficher les archivés »."}
-          </p>
-          {q ? (
-            <Button variant="outline" size="touch" className="mt-6" onPress={() => setSearch("")}>
-              Effacer la recherche
-            </Button>
-          ) : null}
-        </div>
+        <EmptyState
+          title={q ? "Aucun équipement ne correspond" : "Aucun équipement ici"}
+          action={
+            q ? (
+              <Button variant="outline" onPress={() => setSearch("")}>
+                Effacer la recherche
+              </Button>
+            ) : undefined
+          }
+        >
+          {q
+            ? "Vérifiez l'orthographe, ou cherchez par marque, modèle ou numéro de série."
+            : "Les équipements archivés n'apparaissent qu'avec « Voir les archivés »."}
+        </EmptyState>
       ) : visible.length > 0 ? (
         <>
-          <p ref={countRef} tabIndex={-1} className="text-sm text-muted-foreground outline-none" aria-live="polite">
+          <p ref={countRef} tabIndex={-1} className="-mb-2 text-sm text-muted-foreground outline-none" aria-live="polite">
             {total} équipement{total > 1 ? "s" : ""}
             {localSearch ? " dans la liste gardée sur cet appareil" : ""}
             {pages > 1 && !localSearch ? ` · page ${page} sur ${pages}` : ""}
           </p>
-          <CardList
-            className={cn(
-              "transition-opacity sm:grid sm:grid-cols-2",
-              query.isPlaceholderData && !localSearch && "opacity-60",
-            )}
-          >
+          <RowList className={cn("transition-opacity", query.isPlaceholderData && !localSearch && "opacity-60")}>
             {visible.map(({ item, archivedNow }) => (
               <EquipmentRow
                 key={item.id}
@@ -270,7 +274,7 @@ export function EquipmentList({
                 }
               />
             ))}
-          </CardList>
+          </RowList>
         </>
       ) : null}
 
@@ -290,6 +294,17 @@ export function EquipmentList({
           ) : null}
         </nav>
       ) : null}
+
+      {/* Voir les archivés est rare : un lien, après la liste. */}
+      {noEquipmentAtAll ? null : (
+        <Link
+          href={equipmentHref(libraryId, !archived)}
+          className="inline-flex min-h-11 items-center gap-2 self-start text-sm text-anchor"
+        >
+          <Archive aria-hidden="true" className="size-4" />
+          {archived ? "Revenir aux équipements en service" : "Voir les archivés"}
+        </Link>
+      )}
     </>
   );
 }
@@ -304,38 +319,27 @@ function EquipmentRow({
   onRestore?: () => void;
 }) {
   const detail = equipmentDetail(item);
-  // Une seule ligne d'informations : type, modèle, bibliothèque (la liste est celle d'un seul établissement).
-  const meta = [THERMAL_LABEL[item.thermal_class], detail, item.library.name]
-    .filter(Boolean)
-    .join(" · ");
-  const Icon = item.thermal_class === "COLD" ? Snowflake : Flame;
+  const place = [THERMAL_LABEL[item.thermal_class], item.library.name].filter(Boolean).join(" · ");
   return (
-    <li className={cn(cardLinkClass, "items-start gap-3 p-0 sm:p-0", archived && "border-dashed bg-transparent")}>
-      <Link
-        href={`/equipements/${encodeURIComponent(item.id)}`}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-4"
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted",
-            archived ? "text-muted-foreground" : "text-foreground",
-          )}
-        >
-          <Icon className="size-5" />
+    <li className="flex items-center">
+      <Link href={`/equipements/${encodeURIComponent(item.id)}`} className={cn(rowLinkClass, "min-w-0 flex-1")}>
+        <EquipmentIcon
+          name={item.display_name}
+          className={archived ? "text-muted-foreground" : undefined}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-6">
+          <RowTitle className={archived ? "text-muted-foreground" : undefined}>{item.display_name}</RowTitle>
+          <RowMeta className="truncate md:text-foreground">{detail || "Modèle non renseigné"}</RowMeta>
+          <RowMeta className="truncate">{archived ? <Status tone="off">Archivé</Status> : place}</RowMeta>
         </span>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <CardTitle className={cn("truncate", archived && "text-muted-foreground")}>{item.display_name}</CardTitle>
-          <CardMeta className="truncate">{meta}</CardMeta>
-          {archived ? <StatusPill className="mt-1">Archivé</StatusPill> : null}
-        </span>
+        <RowChevron />
       </Link>
-      {/* Archiver se fait depuis la fiche de l'équipement (action rare, pas sur chaque carte) ; restaurer reste ici. */}
+      {/* Archiver se fait depuis la fiche de l'équipement (action rare) ; restaurer reste ici. */}
       {onRestore ? (
         <Button
           variant="outline"
           size="icon"
-          className="m-2 size-11 shrink-0"
+          className="mr-4 ml-1 sm:mr-3"
           aria-label={`Restaurer ${item.display_name}`}
           onPress={onRestore}
         >

@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Plus, Store } from "lucide-react";
+import { Archive, Plus } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { CardLink, CardList, CardMeta, CardTitle } from "@/components/ui/card-list";
-import { StatusPill } from "@/components/ui/status-pill";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Fronton, PageBody, PageSkeleton } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
+import { RowLink, RowList, RowMeta, RowTitle } from "@/components/ui/row-list";
+import { Status } from "@/components/ui/status";
 import { fetchEstablishments } from "@/lib/customer/establishments-server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
-import { cn } from "@/lib/utils";
 
 // R20 : établissements de l'organisation (docs/web/pages-restaurateur.md, F04). Une ligne ouvre la fiche (R21).
 
@@ -22,7 +24,14 @@ async function Establishments({ searchParams }: { searchParams: Promise<Record<s
   const organization = session ? customerOrganization(session) : undefined;
   if (!session || !organization) return null; // le layout a déjà redirigé
   if (!organization.permissions.includes("establishment.read"))
-    return <p className="text-muted-foreground">Votre rôle ne donne pas accès aux établissements.</p>;
+    return (
+      <>
+        <Fronton title="Établissements" />
+        <PageBody>
+          <Notice tone="plain">Votre rôle ne donne pas accès aux établissements.</Notice>
+        </PageBody>
+      </>
+    );
 
   const archived = first((await searchParams).archives) === "1";
   const list = await fetchEstablishments(session.accessToken, organization.id, archived);
@@ -30,68 +39,58 @@ async function Establishments({ searchParams }: { searchParams: Promise<Record<s
   const canCreate = organization.permissions.includes("establishment.create");
 
   return (
-    <div className="flex flex-col gap-6">
-      {canCreate ? (
-        <Link href="/etablissements/nouveau" className={buttonVariants({ size: "touch", className: "w-full sm:w-auto sm:self-start" })}>
-          <Plus aria-hidden="true" data-icon="inline-start" />
-          Ajouter un établissement
+    <>
+      <Fronton
+        title="Établissements"
+        action={
+          canCreate ? (
+            <Link href="/etablissements/nouveau" className={buttonVariants({ size: "touch" })}>
+              <Plus aria-hidden="true" />
+              Ajouter un établissement
+            </Link>
+          ) : undefined
+        }
+      />
+      <PageBody className="gap-5">
+        {list.items.length === 0 ? (
+          <EmptyState title="Aucun établissement">
+            Un établissement, c&apos;est une adresse où un technicien peut intervenir, avec ses équipements.
+          </EmptyState>
+        ) : (
+          <RowList>
+            {list.items.map((item) => (
+              <li key={item.id}>
+                <RowLink
+                  href={`/etablissements/${encodeURIComponent(item.id)}`}
+                  trail={item.archived_at ? <Status tone="off">Archivé</Status> : undefined}
+                >
+                  <RowTitle className={item.archived_at ? "text-muted-foreground" : undefined}>{item.name}</RowTitle>
+                  <RowMeta>
+                    {[item.address_line1, [item.postal_code, item.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
+                  </RowMeta>
+                </RowLink>
+              </li>
+            ))}
+          </RowList>
+        )}
+        <Link
+          href={archived ? "/etablissements" : "/etablissements?archives=1"}
+          className="inline-flex min-h-11 items-center gap-2 self-start text-sm text-anchor"
+        >
+          <Archive aria-hidden="true" className="size-4" />
+          {archived ? "Masquer les archivés" : "Voir aussi les archivés"}
         </Link>
-      ) : null}
-      {list.items.length === 0 ? (
-        <p className="border-y border-border py-8 text-muted-foreground">Aucun établissement.</p>
-      ) : (
-        <CardList className="sm:grid sm:grid-cols-2">
-          {list.items.map((item) => (
-            <li key={item.id}>
-              <CardLink href={`/etablissements/${encodeURIComponent(item.id)}`} className={cn("h-full", item.archived_at && "border-dashed bg-transparent")}>
-                <div className="flex items-start gap-3">
-                  <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted">
-                    <Store className="size-5" />
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <CardTitle className={cn(item.archived_at && "text-muted-foreground")}>{item.name}</CardTitle>
-                    <CardMeta>
-                      {[item.address_line1, [item.postal_code, item.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
-                    </CardMeta>
-                    {item.archived_at ? <StatusPill className="mt-1">Archivé</StatusPill> : null}
-                  </span>
-                </div>
-              </CardLink>
-            </li>
-          ))}
-        </CardList>
-      )}
-      <Link
-        href={archived ? "/etablissements" : "/etablissements?archives=1"}
-        className={buttonVariants({ variant: "ghost", size: "touch", className: "-ml-4 self-start text-sm" })}
-      >
-        {archived ? "Masquer les archivés" : "Afficher les archivés"}
-      </Link>
-    </div>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-3">
-      <div className="h-12 w-56 animate-pulse rounded-md bg-muted" />
-      <div className="h-20 animate-pulse rounded-xl bg-muted" />
-      <div className="h-20 animate-pulse rounded-xl bg-muted" />
-    </div>
+      </PageBody>
+    </>
   );
 }
 
 export default function EstablishmentsPage({ searchParams }: PageProps<"/etablissements">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-2xl">
-        <h1 className="text-3xl font-semibold tracking-tight">Établissements</h1>
-        <div className="mt-8">
-          <Suspense fallback={<ListSkeleton />}>
-            <Establishments searchParams={searchParams} />
-          </Suspense>
-        </div>
-      </div>
+    <main id="contenu" className="flex flex-1 flex-col">
+      <Suspense fallback={<PageSkeleton title="Établissements" action />}>
+        <Establishments searchParams={searchParams} />
+      </Suspense>
     </main>
   );
 }

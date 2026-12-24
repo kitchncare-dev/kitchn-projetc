@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 import { ActionNotes } from "@/components/customer/action-notes";
 import { AddressField } from "@/components/ui/address-field";
 import { Button } from "@/components/ui/button";
-import { ChoiceCard } from "@/components/ui/choice-card";
+import { ChoiceCard, choicePairClass } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
-import { Panel } from "@/components/ui/panel";
-import { StatusPill } from "@/components/ui/status-pill";
+import { FormSection } from "@/components/ui/form-section";
+import { Notice } from "@/components/ui/notice";
+import { Status } from "@/components/ui/status";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
@@ -27,7 +28,7 @@ import {
   type SparePartIntegration,
 } from "@/lib/spare-parts/types";
 
-// Import et synchronisation des pièces (F31, R28), confirmés en ligne (ADR 0013). Un seul bouton cuivre : celui qui
+// Import et synchronisation des pièces (F31, R28), confirmés en ligne (ADR 0013). Une seule touche : celle qui
 // met les pièces du fichier en ligne, après l'aperçu.
 
 const dateTime = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
@@ -70,12 +71,12 @@ function SettingsForm({
   }
 
   return (
-    <Panel
-      id="import-defaults"
+    <FormSection
+      split
       title="Lieu de retrait et contact"
       description="Votre fichier ou votre logiciel ne les donne pas : ils sont repris pour chaque nouvelle pièce. Une pièce déjà en ligne garde les siens."
-      action={saved ? null : <StatusPill tone="action">À renseigner</StatusPill>}
     >
+      {saved ? null : <Status tone="todo">À renseigner avant le premier import</Status>}
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <AddressField
           label="Lieu de retrait"
@@ -126,8 +127,8 @@ function SettingsForm({
           />
         </div>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 font-medium">État si le fichier ne le précise pas</legend>
-          <div className="grid grid-cols-2 gap-3">
+          <legend className="mb-2 text-sm font-semibold">État si le fichier ne le précise pas</legend>
+          <div className={choicePairClass}>
             {(Object.keys(CONDITION_LABEL) as SparePartCondition[]).map((condition) => (
               <ChoiceCard
                 key={condition}
@@ -142,13 +143,13 @@ function SettingsForm({
           </div>
         </fieldset>
         <div>
-          <Button type="submit" variant="outline" size="touch" isDisabled={offline || pending} isPending={pending}>
+          <Button type="submit" variant="outline" isDisabled={offline || pending} isPending={pending}>
             Enregistrer
           </Button>
         </div>
         <ActionNotes offline={offline} what="enregistrer ces valeurs" message={message} />
       </form>
-    </Panel>
+    </FormSection>
   );
 }
 
@@ -174,12 +175,12 @@ function ReportView({ report }: { report: SparePartImportReport }) {
   ].filter(Boolean);
   return (
     <div className="flex flex-col gap-4">
-      <p role="status" className="font-medium">
+      <p role="status" className="font-semibold">
         {summary.length > 0 ? summary.join(" · ") : "Aucune pièce dans ce fichier."}
       </p>
       {report.errors.length > 0 ? (
         <section aria-labelledby="import-errors" className="flex flex-col gap-2">
-          <h3 id="import-errors" className="font-semibold">
+          <h3 id="import-errors" className="text-lg font-bold">
             Lignes à corriger
           </h3>
           <ul className="divide-y border-y">
@@ -200,7 +201,7 @@ function ReportView({ report }: { report: SparePartImportReport }) {
       ) : null}
       {report.changes.length > 0 ? (
         <section aria-labelledby="import-changes" className="flex flex-col gap-2">
-          <h3 id="import-changes" className="font-semibold">
+          <h3 id="import-changes" className="text-lg font-bold">
             Détail
           </h3>
           <ul className="max-h-80 divide-y overflow-y-auto border-y">
@@ -263,8 +264,8 @@ function FileImport({ organizationId, ready }: { organizationId: string; ready: 
   const toApply = report && report.dry_run ? report.created + report.updated : 0;
 
   return (
-    <Panel
-      id="import-file"
+    <FormSection
+      split
       title="Importer un fichier"
       description="Un fichier CSV, tel que l'enregistre Excel ou votre logiciel de stock. Partez du modèle : une ligne par pièce, la référence interne et la quantité sont obligatoires."
     >
@@ -278,12 +279,12 @@ function FileImport({ organizationId, ready }: { organizationId: string; ready: 
         <a
           href="/modeles/pieces-detachees.csv"
           download
-          className="self-start font-medium text-primary underline underline-offset-4"
+          className="self-start text-anchor"
         >
           Télécharger le modèle
         </a>
         {!ready ? (
-          <p className="text-muted-foreground">Enregistrez d&apos;abord le lieu de retrait et le contact ci-dessus.</p>
+          <Notice tone="plain">Enregistrez d&apos;abord le lieu de retrait et le contact ci-dessus.</Notice>
         ) : (
           <>
             {/* Champ natif masqué : son bouton serait en anglais selon le navigateur. */}
@@ -331,7 +332,7 @@ function FileImport({ organizationId, ready }: { organizationId: string; ready: 
               )
             ) : null}
             {report && !report.dry_run ? (
-              <Link href="/technicien/pieces/gerer" className="self-start font-medium text-primary underline underline-offset-4">
+              <Link href="/technicien/pieces/gerer" className="self-start text-anchor">
                 Voir mes pièces
               </Link>
             ) : null}
@@ -339,7 +340,7 @@ function FileImport({ organizationId, ready }: { organizationId: string; ready: 
         )}
         <ActionNotes offline={offline} what="importer vos pièces" message={message} />
       </div>
-    </Panel>
+    </FormSection>
   );
 }
 
@@ -415,14 +416,14 @@ function SyncToken({
   }
 
   return (
-    <Panel
-      id="import-sync"
+    <FormSection
+      split
       title="Synchroniser votre logiciel de stock"
       description="Votre logiciel, ou un outil d'automatisation comme Zapier ou Make, nous envoie vos pièces avec un jeton. Mêmes règles que l'import d'un fichier."
     >
       <div className="flex flex-col gap-4">
         {created ? (
-          <div className="flex flex-col gap-3 rounded-xl border border-primary/40 p-4">
+          <div className="flex flex-col gap-3 rounded-xl border-[1.5px] border-foreground p-4">
             <p className="font-medium">Copiez ce jeton maintenant : il ne sera plus jamais affiché.</p>
             <TextField label="Jeton de synchronisation" value={created} isReadOnly inputClassName="font-mono" />
             <p className="text-sm text-muted-foreground">
@@ -445,9 +446,9 @@ function SyncToken({
           <p className="text-muted-foreground">Aucun jeton : votre logiciel ne peut pas encore envoyer de pièces.</p>
         ) : null}
         {!ready ? (
-          <p className="text-muted-foreground">Enregistrez d&apos;abord le lieu de retrait et le contact ci-dessus.</p>
+          <Notice tone="plain">Enregistrez d&apos;abord le lieu de retrait et le contact ci-dessus.</Notice>
         ) : confirm ? (
-          <div className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4">
+          <div className="flex flex-col gap-3 rounded-xl bg-muted p-4">
             <p>
               {confirm === "revoke"
                 ? "Révoquer le jeton ? Votre logiciel ne pourra plus envoyer de pièces ; vos pièces restent en ligne."
@@ -455,7 +456,7 @@ function SyncToken({
             </p>
             <div className="flex flex-wrap gap-3">
               <Button
-                variant="destructive"
+                variant="danger"
                 isDisabled={offline || pending}
                 isPending={pending}
                 onPress={confirm === "revoke" ? revoke : create}
@@ -485,7 +486,7 @@ function SyncToken({
           </div>
         )}
         <section aria-labelledby="sync-howto" className="flex flex-col gap-2 border-t pt-4">
-          <h3 id="sync-howto" className="font-semibold">
+          <h3 id="sync-howto" className="font-bold">
             Pour la personne qui branche votre logiciel
           </h3>
           <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]">
@@ -513,7 +514,7 @@ function SyncToken({
         </section>
         <ActionNotes offline={offline} what="gérer le jeton" message={message} />
       </div>
-    </Panel>
+    </FormSection>
   );
 }
 
@@ -530,7 +531,7 @@ export function ImportView({
 }) {
   const ready = integration.settings !== null;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-10">
       <SettingsForm organizationId={organizationId} initial={defaults} saved={ready} />
       <FileImport organizationId={organizationId} ready={ready} />
       <SyncToken

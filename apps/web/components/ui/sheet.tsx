@@ -7,8 +7,7 @@ import { Button, Dialog, DialogTrigger, Heading, Modal, ModalOverlay } from "rea
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 
-// Bouton en pilule qui ouvre un panneau : feuille du bas sur mobile, fenêtre centrée sur ordinateur
-// (kitchn-design : ce qui flotte prend `shadow-md`). Sert à garder une page courte : diagnostic, devis, messages…
+// Bouton qui ouvre un panneau : feuille du bas sur mobile, fenêtre centrée sur ordinateur (ce qui flotte : `shadow-float`). Sert à garder une page courte : diagnostic, devis, messages…
 // `openOnHash` : s'ouvre seul quand l'adresse se termine par cette ancre (lien d'une notification, ex. `#conversation`).
 // `disabled` : le bouton reste visible, grisé, tant que le contenu n'existe pas (ex. devis pas encore envoyé).
 // `fullScreen` : tout l'écran sur téléphone, grande fenêtre sur ordinateur (messagerie : un maximum de messages
@@ -41,7 +40,7 @@ export function Sheet({
   hint?: string;
   disabled?: boolean;
   variant?: "default" | "secondary" | "outline";
-  /** Déclencheur en ligne de liste (icône, libellé, chevron) au lieu d'une pilule. */
+  /** Déclencheur en ligne de liste (icône, libellé, chevron) au lieu d'un bouton. */
   row?: ReactNode;
   /** Classes du déclencheur `row` à la place de la ligne de liste (ex. avatar rond cliquable). */
   triggerClassName?: string;
@@ -74,8 +73,8 @@ export function Sheet({
           row && triggerClassName
             ? triggerClassName
             : row
-            ? "block w-full cursor-pointer text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:px-2"
-            : cn(buttonVariants({ variant, size: "touch" }), "cursor-pointer data-[disabled]:cursor-not-allowed")
+            ? "block w-full cursor-pointer text-left hover:bg-accent focus-visible:-outline-offset-3"
+            : cn(buttonVariants({ variant, size: "touch" }), "data-disabled:cursor-not-allowed")
         }
       >
         {row ?? (
@@ -88,7 +87,7 @@ export function Sheet({
       <ModalOverlay
         isDismissable
         className={cn(
-          "fixed inset-0 z-50 flex justify-center bg-foreground/40 data-[entering]:animate-in data-[entering]:fade-in data-[exiting]:animate-out data-[exiting]:fade-out sm:items-center sm:p-6",
+          "fixed inset-0 z-50 flex justify-center bg-black/60 data-[entering]:animate-in data-[entering]:fade-in data-[exiting]:animate-out data-[exiting]:fade-out sm:items-center sm:p-6",
           fullScreen ? "items-stretch" : "items-end",
         )}
       >
@@ -100,20 +99,20 @@ export function Sheet({
         >
           <Dialog
             className={cn(
-              "flex flex-col overflow-hidden bg-background shadow-md outline-none sm:rounded-xl",
+              "flex flex-col overflow-hidden bg-background shadow-float outline-none sm:rounded-xl",
               fullScreen ? "h-full" : "max-h-[85dvh] rounded-t-xl",
             )}
           >
             {({ close }) => (
               <>
-                <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
-                  <Heading slot="title" className="font-heading text-xl font-semibold">
+                <div className="flex items-center justify-between gap-4 border-b-[1.5px] border-foreground py-2 pr-2 pl-4 sm:pr-4 sm:pl-6">
+                  <Heading slot="title" className="font-heading text-xl font-bold">
                     {title ?? label}
                   </Heading>
                   <Button
                     onPress={close}
                     aria-label="Fermer"
-                    className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-secondary"
                   >
                     <X aria-hidden="true" className="size-5" />
                   </Button>

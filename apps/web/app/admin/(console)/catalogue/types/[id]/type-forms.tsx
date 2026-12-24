@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
@@ -8,6 +9,8 @@ import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/field";
+import { FormSection } from "@/components/ui/form-section";
+import { RowMeta, RowTitle } from "@/components/ui/row-list";
 import { VALUE_TYPE_LABEL, type AttributeDefinition } from "@/lib/admin/catalog";
 import { setTypeAttributes, updateType } from "@/lib/admin/catalog-actions";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
@@ -23,22 +26,26 @@ export function TypeEditor({ typeId, initial, categories }: { typeId: string; in
   const changed = (Object.keys(initial) as (keyof TypeValues)[]).some((key) => initial[key] !== values[key]);
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         run(() => updateType(typeId, values), "Type enregistré");
       }}
     >
-      <TextField label="Nom" isRequired maxLength={150} value={values.name} onChange={(name) => setValues({ ...values, name })} errorMessage={fields.name} />
-      <SelectField label="Catégorie" value={values.category_id} onChange={(category_id) => setValues({ ...values, category_id })} options={categories} error={fields.category_id} />
-      <TextField label="Description" optional multiline maxLength={1000} value={values.description} onChange={(description) => setValues({ ...values, description })} errorMessage={fields.description} />
-      <Checkbox isSelected={values.is_active} onChange={(is_active) => setValues({ ...values, is_active })}>
-        Actif (proposé à l&apos;ajout d&apos;un équipement)
-      </Checkbox>
-      <ActionNotes offline={offline} what="enregistrer" message={message} />
-      <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !changed || !values.name.trim()} isPending={pending}>
-        {pending ? "Enregistrement…" : "Enregistrer le type"}
-      </Button>
+      <FormSection split title="Type">
+        <TextField label="Nom" isRequired maxLength={150} value={values.name} onChange={(name) => setValues({ ...values, name })} errorMessage={fields.name} />
+        <SelectField label="Catégorie" value={values.category_id} onChange={(category_id) => setValues({ ...values, category_id })} options={categories} error={fields.category_id} />
+        <TextField label="Description" optional multiline maxLength={1000} value={values.description} onChange={(description) => setValues({ ...values, description })} errorMessage={fields.description} />
+        <Checkbox isSelected={values.is_active} onChange={(is_active) => setValues({ ...values, is_active })}>
+          Actif (proposé à l&apos;ajout d&apos;un équipement)
+        </Checkbox>
+      </FormSection>
+      <div className="flex flex-col gap-3 lg:pl-82">
+        <ActionNotes offline={offline} what="enregistrer" message={message} />
+        <Button type="submit" variant="outline" className="sm:self-start" isDisabled={busy || !changed || !values.name.trim()} isPending={pending}>
+          {pending ? "Enregistrement…" : "Enregistrer le type"}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -77,35 +84,55 @@ export function AttributesEditor({ typeId, initial, definitions }: { typeId: str
         );
       }}
     >
-      {items.length === 0 ? (
-        <p className="text-muted-foreground">Aucune caractéristique : seuls la marque, le modèle et le numéro de série seront demandés.</p>
-      ) : (
-        <ol className="divide-y divide-border border-y border-border">
-          {items.map((item, index) => (
-            <li key={item.definition.id} className="flex flex-col gap-2 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium">{item.definition.label}</p>
-                  <p className="text-sm text-muted-foreground">{describe(item.definition)}</p>
+      <FormSection
+        split
+        title="Caractéristiques"
+        description={
+          <>
+            Demandées à l&apos;ajout d&apos;un équipement de ce type, dans cet ordre. Elles se créent dans l&apos;onglet{" "}
+            <Link href="/admin/catalogue/caracteristiques" className="text-anchor">
+              Caractéristiques
+            </Link>
+            .
+          </>
+        }
+        className="border-t border-border pt-8 lg:first:border-t lg:first:pt-8"
+      >
+        {items.length === 0 ? (
+          <p className="text-muted-foreground">Aucune caractéristique : seuls la marque, le modèle et le numéro de série seront demandés.</p>
+        ) : (
+          <ol className="-mx-4 divide-y divide-border border-y border-border sm:mx-0">
+            {items.map((item, index) => (
+              <li key={item.definition.id} className="flex flex-col gap-1 px-4 py-3 sm:px-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <RowTitle>{item.definition.label}</RowTitle>
+                    <RowMeta>{describe(item.definition)}</RowMeta>
+                  </div>
+                  <span className="flex shrink-0">
+                    <Button variant="ghost" size="icon" aria-label={`Monter ${item.definition.label}`} isDisabled={pending || index === 0} onPress={() => move(index, -1)}>
+                      <ArrowUp aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Descendre ${item.definition.label}`}
+                      isDisabled={pending || index === items.length - 1}
+                      onPress={() => move(index, 1)}
+                    >
+                      <ArrowDown aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="icon"
+                      isDisabled={pending}
+                      aria-label={`Retirer ${item.definition.label}`}
+                      onPress={() => update(items.filter((_, at) => at !== index))}
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  </span>
                 </div>
-                <span className="flex shrink-0">
-                  <Button variant="ghost" size="icon-lg"
-                    className="size-11" aria-label={`Monter ${item.definition.label}`} isDisabled={pending || index === 0} onPress={() => move(index, -1)}>
-                    <ArrowUp aria-hidden="true" className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-lg"
-                    className="size-11"
-                    aria-label={`Descendre ${item.definition.label}`}
-                    isDisabled={pending || index === items.length - 1}
-                    onPress={() => move(index, 1)}
-                  >
-                    <ArrowDown aria-hidden="true" className="size-4" />
-                  </Button>
-                </span>
-              </div>
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <Checkbox
                   isSelected={item.is_required}
                   isDisabled={pending}
@@ -113,58 +140,50 @@ export function AttributesEditor({ typeId, initial, definitions }: { typeId: str
                 >
                   Obligatoire
                 </Checkbox>
-                <Button
-                  variant="ghost"
-                  size="touch"
-                  className="self-start text-destructive"
-                  isDisabled={pending}
-                  aria-label={`Retirer ${item.definition.label}`}
-                  onPress={() => update(items.filter((_, at) => at !== index))}
-                >
-                  Retirer
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
+              </li>
+            ))}
+          </ol>
+        )}
 
-      {available.length > 0 ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <SelectField
-              label="Ajouter une caractéristique"
-              value={adding}
-              onChange={setAdding}
-              placeholder="Choisir"
-              options={available.map((definition) => ({ value: definition.id, label: `${definition.label} (${definition.code})` }))}
-            />
+        {available.length > 0 ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <SelectField
+                label="Ajouter une caractéristique"
+                value={adding}
+                onChange={setAdding}
+                placeholder="Choisir"
+                options={available.map((definition) => ({ value: definition.id, label: `${definition.label} (${definition.code})` }))}
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="touch"
+              isDisabled={pending || !adding}
+              onPress={() => {
+                const definition = definitions.find((candidate) => candidate.id === adding);
+                if (definition) update([...items, { definition, is_required: false }]);
+                setAdding("");
+              }}
+            >
+              Ajouter
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            size="touch"
-            isDisabled={pending || !adding}
-            onPress={() => {
-              const definition = definitions.find((candidate) => candidate.id === adding);
-              if (definition) update([...items, { definition, is_required: false }]);
-              setAdding("");
-            }}
-          >
-            Ajouter
-          </Button>
-        </div>
-      ) : null}
-
-      <ActionNotes offline={offline} what="enregistrer" message={message} />
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="touch" isDisabled={busy || !changed} isPending={pending}>
-          {pending ? "Enregistrement…" : "Enregistrer les caractéristiques"}
-        </Button>
-        {changed ? (
-          <Button variant="outline" size="touch" isDisabled={pending} onPress={() => update(initial)}>
-            Annuler les changements
-          </Button>
         ) : null}
+      </FormSection>
+
+      <div className="flex flex-col gap-3 lg:pl-82">
+        <ActionNotes offline={offline} what="enregistrer" message={message} />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button type="submit" isDisabled={busy || !changed} isPending={pending}>
+            {pending ? "Enregistrement…" : "Enregistrer les caractéristiques"}
+          </Button>
+          {changed ? (
+            <Button variant="ghost" isDisabled={pending} onPress={() => update(initial)}>
+              Annuler les changements
+            </Button>
+          ) : null}
+        </div>
       </div>
     </form>
   );

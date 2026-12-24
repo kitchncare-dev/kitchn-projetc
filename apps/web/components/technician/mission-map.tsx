@@ -10,6 +10,7 @@ import { MissionMapCanvas } from "@/components/technician/mission-map-canvas";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { bffGet } from "@/lib/offline/bff";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
   missionMapBffPath,
@@ -76,7 +77,10 @@ export function MissionMap({
   initial: MissionMapData | null;
   collapsible?: boolean;
 }) {
-  const [open, setOpen] = useState(!collapsible);
+  // Repliée sur téléphone, dépliée d'office quand la place existe ; le choix de la personne l'emporte.
+  const roomy = useMediaQuery("(min-width: 64rem)");
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const open = choice ?? (!collapsible || roomy);
   const offline = useIsOffline();
   const [position, setPosition] = useState<MapPosition | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -143,17 +147,17 @@ export function MissionMap({
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="text-xl font-semibold">
+        <h2 id={titleId} className="text-xl font-bold">
           Autour de vous
         </h2>
         {!open ? (
-          <Button variant="outline" size="touch" onPress={() => setOpen(true)}>
+          <Button variant="outline" onPress={() => setChoice(true)}>
             <MapIcon aria-hidden="true" />
             Afficher la carte
           </Button>
         ) : (
         ready ? (
-          <Button variant="secondary" className="h-11 px-4" onPress={() => setExpanded(true)}>
+          <Button variant="secondary" onPress={() => setExpanded(true)}>
             <Maximize2 aria-hidden="true" />
             Agrandir
           </Button>
@@ -172,7 +176,7 @@ export function MissionMap({
         query.isError ? (
           <div className="flex flex-col items-start gap-3" role="alert">
             <p className="text-muted-foreground">Carte indisponible pour le moment.</p>
-            <Button variant="outline" className="h-11 px-4" onPress={() => void query.refetch()}>
+            <Button variant="outline" onPress={() => void query.refetch()}>
               Réessayer
             </Button>
           </div>
@@ -182,7 +186,7 @@ export function MissionMap({
       ) : !data.center ? (
         <p className="max-w-prose text-muted-foreground">
           Point de départ non localisé.{" "}
-          <Link href="/technicien/zone" className="font-medium text-primary underline underline-offset-4">
+          <Link href="/technicien/zone" className="text-anchor">
             Vérifier ma zone
           </Link>
         </p>
@@ -236,9 +240,9 @@ function FullscreenMap({ onClose, children }: { onClose: () => void; children: R
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Carte autour de vous" className="fixed inset-0 z-50 flex flex-col bg-background">
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <h2 className="text-lg font-semibold">Autour de vous</h2>
-        <Button variant="secondary" aria-label="Fermer la carte" className="size-11 shrink-0 p-0" onPress={onClose} autoFocus>
+      <div className="on-enamel flex items-center justify-between gap-2 px-4 py-2">
+        <h2 className="text-lg font-bold">Autour de vous</h2>
+        <Button variant="ghost" aria-label="Fermer la carte" size="icon" onPress={onClose} autoFocus>
           <X aria-hidden="true" />
         </Button>
       </div>
@@ -264,11 +268,12 @@ function PointBubble({ point }: { point: MissionMapPoint }) {
         </p>
       </div>
       <div className="flex gap-2">
-        <Link href={pointHref(point)} className={cn(buttonVariants({ variant: "outline" }), "h-11 flex-1 px-4")}>
+        <Link href={pointHref(point)} className={cn(buttonVariants({ variant: "outline" }), "flex-1")}>
           Voir
         </Link>
-        <a href={directionHref(point)} className={cn(buttonVariants({ variant: "default" }), "h-11 flex-1 gap-2 px-4")}>
-          <Navigation aria-hidden="true" className="size-4" />Y aller
+        <a href={directionHref(point)} className={cn(buttonVariants({ variant: "default" }), "flex-1")}>
+          <Navigation aria-hidden="true" />
+          Y aller
         </a>
       </div>
     </div>

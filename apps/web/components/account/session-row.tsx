@@ -23,7 +23,7 @@ export function SessionRow({ session }: { session: Session }) {
     <li className="flex flex-col gap-2 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-medium">
+          <p className="truncate font-semibold">
             {label}
             {session.current ? <span className="font-normal text-muted-foreground"> (cet appareil)</span> : null}
           </p>
@@ -32,8 +32,7 @@ export function SessionRow({ session }: { session: Session }) {
         {session.current ? null : (
           <Button
             variant="ghost"
-            size="touch"
-            className="shrink-0"
+            className="-mr-4 shrink-0"
             aria-label={`Déconnecter ${label}`}
             isDisabled={busy}
             onPress={() => run(() => revokeSession(session.id), "Appareil déconnecté")}

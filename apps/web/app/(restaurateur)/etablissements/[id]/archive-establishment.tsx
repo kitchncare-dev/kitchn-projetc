@@ -18,24 +18,23 @@ export function ArchiveEstablishment({ establishmentId }: { establishmentId: str
 
   if (!confirming)
     return (
-      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
+      <Button variant="destructive" className="-ml-4 self-start" onPress={() => setConfirming(true)}>
         Archiver l&apos;établissement
       </Button>
     );
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4">
-      <p className="font-medium">Archiver cet établissement ?</p>
+    <div className="flex flex-col gap-4 rounded-xl bg-muted p-4">
+      <p className="font-heading text-lg font-bold">Archiver cet établissement ?</p>
       <ActionNotes offline={offline} what="archiver" message={message} />
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-wrap gap-2">
         <Button
-          variant="destructive"
-          size="touch"
+          variant="danger"
           isDisabled={busy}
           onPress={() => run(() => archiveEstablishment(establishmentId), "Établissement archivé", () => router.push("/etablissements"))}
          isPending={pending}>
           {pending ? "Envoi…" : "Archiver"}
         </Button>
-        <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
+        <Button variant="outline" isDisabled={pending} onPress={() => setConfirming(false)}>
           Retour
         </Button>
       </div>

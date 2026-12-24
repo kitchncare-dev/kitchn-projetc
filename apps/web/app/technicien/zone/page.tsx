@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { LockedNotice, ProfileSection, SectionSkeleton } from "@/components/technician/profile-section";
+import { LockedNotice, ProfileSection } from "@/components/technician/profile-section";
+import { FormSkeleton } from "@/components/ui/fronton";
 import { getCoverage, getTechnicianContext } from "@/lib/technician/context";
 
 import { ZoneForm } from "./zone-form";
@@ -28,8 +29,9 @@ export default function ZonePage() {
   return (
     <ProfileSection
       title="Zone d'intervention"
+      meta="Les demandes vous sont proposées autour de votre adresse de départ."
     >
-      <Suspense fallback={<SectionSkeleton />}>
+      <Suspense fallback={<FormSkeleton />}>
         <Zone />
       </Suspense>
     </ProfileSection>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { choiceCardClass } from "@/components/ui/choice-card";
+import { ChoiceCard, choicePairClass } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -48,22 +48,15 @@ export function DiagnosisForm({ assignmentId }: { assignmentId: string }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <fieldset className="flex flex-col gap-2" aria-describedby={errors.identified ? "cause-error" : undefined}>
-        <legend className="mb-2 font-medium">La cause de la panne est-elle trouvée ?</legend>
-        {[
-          { value: true, label: "Oui, cause identifiée" },
-          { value: false, label: "Pas encore" },
-        ].map((option) => (
-          <label key={option.label} className={choiceCardClass(identified === option.value)}>
-            <input
-              type="radio"
-              name="cause"
-              className="size-5 accent-primary"
-              checked={identified === option.value}
-              onChange={() => setIdentified(option.value)}
-            />
-            {option.label}
-          </label>
-        ))}
+        <legend className="mb-2 text-sm font-medium">La cause de la panne est-elle trouvée ?</legend>
+        <div className={choicePairClass}>
+          <ChoiceCard name="cause" value="yes" checked={identified === true} onChange={() => setIdentified(true)}>
+            Oui
+          </ChoiceCard>
+          <ChoiceCard name="cause" value="no" checked={identified === false} onChange={() => setIdentified(false)}>
+            Pas encore
+          </ChoiceCard>
+        </div>
         {errors.identified ? (
           <p id="cause-error" role="alert" className="text-sm text-destructive">
             {errors.identified}

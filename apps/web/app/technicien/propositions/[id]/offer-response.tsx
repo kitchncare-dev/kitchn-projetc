@@ -84,10 +84,13 @@ export function OfferResponse({
 
   if (!canAccept && !canDecline) return null;
 
-  // Barre collée en bas de l'écran pendant le défilement (au-dessus de la navigation du téléphone), qui reprend sa
-  // place à la fin de l'annonce : la réponse reste à portée de pouce sans remonter ni descendre.
+  // Téléphone : barre collée en bas de l'écran pendant le défilement (au-dessus de la navigation), à portée de pouce.
+  // Ordinateur : panneau cerné à droite du descriptif, qui suit le défilement.
   return (
-    <div className="sticky bottom-16 z-10 -mx-4 flex flex-col gap-3 border-t border-border bg-background px-4 pt-4 pb-4 shadow-md sm:-mx-6 sm:px-6 md:bottom-0">
+    <section
+      aria-label="Votre réponse"
+      className="sticky bottom-16 z-10 -mx-4 mt-auto flex flex-col gap-3 border-t-[1.5px] border-foreground bg-background p-4 sm:-mx-6 sm:px-6 md:bottom-0 lg:top-6 lg:bottom-auto lg:mx-0 lg:mt-0 lg:rounded-xl lg:border-[1.5px] lg:p-5"
+    >
       {offline ? (
         <p role="status" className="text-sm text-muted-foreground">
           Hors ligne : la réponse à une proposition se fait avec du réseau.
@@ -104,22 +107,24 @@ export function OfferResponse({
         </p>
       ) : null}
       {confirmDecline ? (
-        <div className="flex flex-col gap-3">
-          <p className="font-medium">Décliner cette proposition ?</p>
-          <p className="text-sm text-muted-foreground">Elle ne vous sera plus proposée.</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="destructive" size="touch" isDisabled={pending || offline} onPress={decline} isPending={pending}>
+        <>
+          <div>
+            <p className="font-semibold">Décliner cette proposition ?</p>
+            <p className="text-sm text-muted-foreground">Elle ne vous sera plus proposée.</p>
+          </div>
+          <div className="flex gap-3 lg:flex-col">
+            <Button variant="danger" size="touch" className="flex-1 lg:flex-none" isDisabled={pending || offline} onPress={decline} isPending={pending}>
               {pending ? "Envoi…" : "Décliner"}
             </Button>
-            <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirmDecline(false)}>
-              Garder la proposition
+            <Button variant="outline" size="touch" className="flex-1 lg:flex-none" isDisabled={pending} onPress={() => setConfirmDecline(false)}>
+              Garder
             </Button>
           </div>
-        </div>
+        </>
       ) : (
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex gap-3 lg:flex-col">
           {canAccept ? (
-            <Button size="touch" className="sm:min-w-48" isDisabled={pending || offline} onPress={accept} isPending={pending}>
+            <Button size="touch" className="min-w-0 flex-1 lg:flex-none" isDisabled={pending || offline} onPress={accept} isPending={pending}>
               {pending ? "Acceptation…" : available ? "Accepter la demande" : "Passer en ligne et accepter"}
             </Button>
           ) : null}
@@ -130,6 +135,6 @@ export function OfferResponse({
           ) : null}
         </div>
       )}
-    </div>
+    </section>
   );
 }

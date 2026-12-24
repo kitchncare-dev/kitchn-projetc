@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { ChevronDown, X } from "lucide-react";
 
+import { AdminBack } from "@/components/admin/admin-nav";
+import { AdminPage } from "@/components/admin/admin-page";
 import { Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { controlClass } from "@/components/ui/control";
+import { EmptyState } from "@/components/ui/empty-state";
 import { TextField } from "@/components/ui/field";
+import { chipClass } from "@/components/ui/filter-chips";
+import { Fronton, PageBody } from "@/components/ui/fronton";
+import { Notice } from "@/components/ui/notice";
 import { AUDIT_ACTION_LABEL, AUDIT_RESOURCE_LABEL, type AuditLog, auditActionLabel, auditResourceLabel } from "@/lib/admin/audit";
 import { AUDIT_PAGE_SIZE, type AuditFilter, fetchAuditLogs } from "@/lib/admin/audit-server";
-import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
+import { requirePlatform } from "@/lib/admin/guard";
 import { can, type PlatformAccess } from "@/lib/admin/platform";
+import { cn } from "@/lib/utils";
 
 // A15 : journal d'audit (docs/web/pages-admin.md, F05), lecture seule. Filtres dans l'adresse : `?action=`,
 // `?ressource=`, `?cible=` (identifiant de la ressource), `?auteur=`, `?organisation=`, `?du=` et `?au=`
@@ -21,8 +29,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TARGET = /^[A-Za-z0-9_-]{1,100}$/;
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Paris" });
-const selectClass =
-  "block h-12 w-full min-w-0 cursor-pointer rounded-full border border-input bg-card px-5 text-base text-foreground outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20";
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /** Minuit, heure de Paris, du jour `day` (AAAA-MM-JJ), décalé de `plusDays` jours, en ISO. */
@@ -63,65 +69,64 @@ function Json({ label, value }: { label: string; value: unknown }) {
   );
 }
 
+const linkClass = "inline-flex min-h-11 items-center text-sm text-anchor";
+
+/** Une entrée du registre : quand, quoi, et à droite les moyens de creuser. */
 function Entry({ log, params, access }: { log: AuditLog; params: Params; access: PlatformAccess }) {
   const target = log.resource_id ? resourceHref(log.resource_type, log.resource_id, access) : null;
   const actor = log.actor_user_id && can(access, "admin:user.read") ? `/admin/utilisateurs/${log.actor_user_id}` : null;
   const hasDetails = log.before !== null || log.after !== null || log.request_id;
   return (
-    <li className="flex flex-col gap-2 py-4">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-        <span className="font-medium">{auditActionLabel(log.action)}</span>
-        <span className="shrink-0 text-sm text-muted-foreground">{dateTimeFormat.format(new Date(log.created_at))}</span>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {auditResourceLabel(log.resource_type)}
-        {target ? (
-          <>
+    <li className="grid gap-x-8 gap-y-0.5 px-4 pt-3.5 pb-2 sm:px-3 lg:grid-cols-[10rem_minmax(0,1fr)]">
+      <time dateTime={log.created_at} className="text-sm text-muted-foreground tabular-nums lg:pt-0.5">
+        {dateTimeFormat.format(new Date(log.created_at))}
+      </time>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p>
+          <span className="font-semibold">{auditActionLabel(log.action)}</span>
+          <span className="text-sm text-muted-foreground">
             {" · "}
-            <Link href={target} className="underline underline-offset-4">
-              voir la fiche
-            </Link>
-          </>
+            {auditResourceLabel(log.resource_type)}
+            {log.actor_user_id ? null : " · sans auteur connecté"}
+          </span>
+        </p>
+        {log.reason ? <p className="text-sm">Motif : {log.reason}</p> : null}
+      </div>
+      <div className="flex flex-wrap gap-x-5 lg:col-start-2">
+        {target ? (
+          <Link href={target} className={linkClass}>
+            Fiche
+          </Link>
         ) : null}
-        {" · "}
-        {log.actor_user_id ? (
-          actor ? (
-            <Link href={actor} className="underline underline-offset-4">
-              voir l’auteur
-            </Link>
-          ) : (
-            "par un compte"
-          )
-        ) : (
-          "sans auteur connecté"
-        )}
-      </p>
-      {log.reason ? <p className="text-sm">Motif : {log.reason}</p> : null}
-      <div className="flex flex-wrap gap-x-4 text-sm">
+        {actor ? (
+          <Link href={actor} className={linkClass}>
+            Auteur
+          </Link>
+        ) : null}
         {log.actor_user_id && params.auteur !== log.actor_user_id ? (
-          <Link href={href({ ...params, auteur: log.actor_user_id })} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+          <Link href={href({ ...params, auteur: log.actor_user_id })} className={linkClass}>
             Même auteur
           </Link>
         ) : null}
         {log.resource_id && params.cible !== log.resource_id ? (
-          <Link
-            href={href({ ...params, ressource: log.resource_type, cible: log.resource_id })}
-            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-          >
+          <Link href={href({ ...params, ressource: log.resource_type, cible: log.resource_id })} className={linkClass}>
             Même ressource
           </Link>
         ) : null}
+        {hasDetails ? (
+          <details className="group/details min-w-0 open:basis-full">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open/details:rotate-180" />
+              Avant et après
+            </summary>
+            <div className="grid gap-4 pt-1 pb-2 md:grid-cols-2">
+              <Json label="Avant" value={log.before} />
+              <Json label="Après" value={log.after} />
+              {log.request_id ? <p className="text-sm break-all text-muted-foreground md:col-span-2">Requête : {log.request_id}</p> : null}
+            </div>
+          </details>
+        ) : null}
       </div>
-      {hasDetails ? (
-        <details>
-          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4">Détails</summary>
-          <div className="mt-2 flex flex-col gap-3">
-            <Json label="Avant" value={log.before} />
-            <Json label="Après" value={log.after} />
-            {log.request_id ? <p className="text-sm text-muted-foreground">Requête : {log.request_id}</p> : null}
-          </div>
-        </details>
-      ) : null}
     </li>
   );
 }
@@ -162,17 +167,22 @@ async function JournalView({ searchParams }: { searchParams: PageProps<"/admin/j
   ].filter((item) => item !== null);
 
   return (
-    <div className="flex flex-col gap-6">
-      <form action="/admin/journal" className="flex flex-col gap-4">
-        {(["cible", "auteur", "organisation"] as const).map((name) =>
-          params[name] ? <input key={name} type="hidden" name={name} value={params[name]} /> : null,
-        )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2">
+    <>
+      <Fronton
+        back={<AdminBack />}
+        title="Journal"
+        meta={result ? `${result.total} entrée${result.total > 1 ? "s" : ""}${filtered ? " pour ces filtres" : ""}` : undefined}
+      />
+      <PageBody className="gap-6">
+        <form action="/admin/journal" className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_11rem_11rem_auto] lg:items-end">
+          {(["cible", "auteur", "organisation"] as const).map((name) =>
+            params[name] ? <input key={name} type="hidden" name={name} value={params[name]} /> : null,
+          )}
+          <div className="flex min-w-0 flex-col gap-2">
             <label htmlFor="journal-action" className="text-sm font-medium">
               Action
             </label>
-            <select id="journal-action" name="action" defaultValue={params.action} className={selectClass}>
+            <select id="journal-action" name="action" defaultValue={params.action} className={cn(controlClass, "cursor-pointer px-3")}>
               <option value="">Toutes</option>
               {Object.entries(AUDIT_ACTION_LABEL).map(([code, label]) => (
                 <option key={code} value={code}>
@@ -181,11 +191,11 @@ async function JournalView({ searchParams }: { searchParams: PageProps<"/admin/j
               ))}
             </select>
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <label htmlFor="journal-resource" className="text-sm font-medium">
               Ressource
             </label>
-            <select id="journal-resource" name="ressource" defaultValue={params.ressource} className={selectClass}>
+            <select id="journal-resource" name="ressource" defaultValue={params.ressource} className={cn(controlClass, "cursor-pointer px-3")}>
               <option value="">Toutes</option>
               {Object.entries(AUDIT_RESOURCE_LABEL).map(([code, label]) => (
                 <option key={code} value={code}>
@@ -196,74 +206,54 @@ async function JournalView({ searchParams }: { searchParams: PageProps<"/admin/j
           </div>
           <TextField label="Du" name="du" type="date" defaultValue={params.du} />
           <TextField label="Au" name="au" type="date" defaultValue={params.au} />
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="submit" variant="outline" size="touch">
+          <Button type="submit" variant="secondary" size="touch" className="col-span-2 sm:justify-self-start lg:col-span-1">
             Filtrer
           </Button>
-          {filtered ? (
-            <Link href="/admin/journal" className={buttonVariants({ variant: "ghost", size: "touch" })}>
-              Tout afficher
-            </Link>
-          ) : null}
-        </div>
-      </form>
+        </form>
 
-      {pinned.length > 0 ? (
-        <ul className="flex flex-wrap gap-2" aria-label="Filtres venus d’une fiche">
-          {pinned.map((item) => (
-            <li key={item.label}>
-              <Link href={href(item.without)} className={buttonVariants({ variant: "outline", size: "lg", className: "min-h-11 px-3" })}>
-                {item.label} · retirer
+        {filtered ? (
+          <ul className="flex flex-wrap gap-3" aria-label="Filtres en cours">
+            {pinned.map((item) => (
+              <li key={item.label}>
+                <Link href={href(item.without)} aria-label={`Retirer le filtre : ${item.label}`} className={chipClass(true)}>
+                  {item.label}
+                  <X aria-hidden="true" className="size-4" />
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link href="/admin/journal" className={buttonVariants({ variant: "ghost" })}>
+                Tout afficher
               </Link>
             </li>
-          ))}
-        </ul>
-      ) : null}
+          </ul>
+        ) : null}
 
-      {result === undefined ? (
-        <p className="text-muted-foreground">Ces filtres ne sont pas acceptés. Retirez-les pour revoir tout le journal.</p>
-      ) : !result ? null : result.items.length === 0 ? (
-        <p className="text-muted-foreground">{filtered ? "Aucune entrée pour ces filtres." : "Le journal est vide."}</p>
-      ) : (
-        <>
-          <p className="text-sm text-muted-foreground">
-            {result.total} entrée{result.total > 1 ? "s" : ""}.
-          </p>
-          <ol className="divide-y divide-border border-y border-border">
-            {result.items.map((log) => (
-              <Entry key={log.id} log={log} params={params} access={session.platform} />
-            ))}
-          </ol>
-          <Pager page={page} pages={Math.max(1, Math.ceil(result.total / AUDIT_PAGE_SIZE))} href={(target) => href(params, target)} />
-        </>
-      )}
-    </div>
+        {result === undefined ? (
+          <Notice tone="warning">Ces filtres ne sont pas acceptés. Retirez-les pour revoir tout le journal.</Notice>
+        ) : !result ? null : result.items.length === 0 ? (
+          <EmptyState title={filtered ? "Aucune entrée pour ces filtres" : "Le journal est vide"}>
+            {filtered ? "Élargissez les dates ou retirez un filtre." : "Chaque décision prise dans l'administration s'inscrit ici."}
+          </EmptyState>
+        ) : (
+          <>
+            <ol className="-mx-4 divide-y divide-border border-y border-border sm:mx-0">
+              {result.items.map((log) => (
+                <Entry key={log.id} log={log} params={params} access={session.platform} />
+              ))}
+            </ol>
+            <Pager page={page} pages={Math.ceil(result.total / AUDIT_PAGE_SIZE)} href={(target) => href(params, target)} />
+          </>
+        )}
+      </PageBody>
+    </>
   );
 }
 
 export default function JournalPage({ searchParams }: PageProps<"/admin/journal">) {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-3xl">
-        <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
-          <PlatformGate permission="admin:audit.read">
-            <h1 className="text-3xl font-semibold tracking-tight">Journal</h1>
-            <div className="mt-8">
-              <Suspense
-                fallback={
-                  <div aria-hidden="true" className="flex flex-col gap-6">
-                    <div className="h-32 animate-pulse rounded-md bg-muted" />
-                    <div className="h-96 animate-pulse rounded-md bg-muted" />
-                  </div>
-                }
-              >
-                <JournalView searchParams={searchParams} />
-              </Suspense>
-            </div>
-          </PlatformGate>
-        </Suspense>
-      </div>
-    </main>
+    <AdminPage title="Journal" permission="admin:audit.read">
+      <JournalView searchParams={searchParams} />
+    </AdminPage>
   );
 }

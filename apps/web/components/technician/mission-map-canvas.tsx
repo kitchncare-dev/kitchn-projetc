@@ -65,7 +65,7 @@ function positionPuck() {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "relative size-6 fill-foreground stroke-background drop-shadow-md");
+  svg.setAttribute("class", "relative size-6 fill-foreground stroke-background drop-shadow-float");
   svg.setAttribute("stroke-width", "2");
   svg.setAttribute("stroke-linejoin", "round");
   const arrow = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -77,7 +77,7 @@ function positionPuck() {
 
 function homePin() {
   const element = document.createElement("span");
-  element.className = "flex flex-col items-center drop-shadow-md";
+  element.className = "flex flex-col items-center drop-shadow-float";
   element.setAttribute("role", "img");
   element.setAttribute("aria-label", "Votre point de départ");
   const head = document.createElement("span");
@@ -109,8 +109,8 @@ function markerClass(point: MissionMapPoint, selected: boolean) {
   return cn(
     "block",
     point.kind === "OFFER" ? "rounded-full" : "rounded-xs",
-    point.in_zone === false ? "bg-muted-foreground" : "bg-brand",
-    "shadow-md transition-[width,height] duration-150",
+    point.in_zone === false ? "bg-muted-foreground" : "bg-primary",
+    "shadow-float transition-[width,height] duration-150",
     selected ? "size-5 ring-2 ring-foreground ring-offset-2 ring-offset-background" : "size-4 ring-2 ring-background",
   );
 }
@@ -253,7 +253,7 @@ export function MissionMapCanvas({
       const button = document.createElement("button");
       button.type = "button";
       button.className =
-        "flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring";
+        "flex size-11 cursor-pointer items-center justify-center rounded-full";
       button.setAttribute("aria-label", label(point));
       button.setAttribute("aria-pressed", "false");
       const dot = document.createElement("span");

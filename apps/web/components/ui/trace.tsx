@@ -12,8 +12,8 @@ export type TraceStatus = "done" | "running" | "action" | "error" | "neutral";
 
 const ICON_TONE: Record<TraceStatus, string> = {
   done: "text-foreground",
-  running: "text-muted-foreground",
-  action: "text-primary",
+  running: "text-info",
+  action: "text-foreground",
   error: "text-destructive",
   neutral: "text-muted-foreground",
 };
@@ -34,7 +34,7 @@ export function TraceItem({ index = 0, last, children }: { index?: number; last?
       className="relative motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-1 motion-safe:duration-500 motion-safe:fill-mode-both"
       style={{ animationDelay: `${index * 90}ms` } as CSSProperties}
     >
-      {last ? null : <span aria-hidden="true" className="absolute top-9 bottom-1 left-2.5 w-px bg-border" />}
+      {last ? null : <span aria-hidden="true" className="absolute top-9 bottom-1 left-2.5 w-[1.5px] bg-border" />}
       {children}
     </li>
   );
@@ -66,7 +66,7 @@ export function TraceIcon({ status = "done", children }: { status?: TraceStatus;
     <span
       data-slot="trace-icon"
       className={cn(
-        "relative grid size-5 shrink-0 place-items-center rounded-full bg-card [&_svg]:size-5",
+        "relative grid size-5 shrink-0 place-items-center bg-background [&_svg]:size-5",
         ICON_TONE[status],
       )}
     >
@@ -79,8 +79,7 @@ export function TraceTitle({ status = "done", children }: { status?: TraceStatus
   return (
     <span
       className={cn(
-        "min-w-0 flex-1 font-medium",
-        status === "action" && "text-primary",
+        "min-w-0 flex-1 font-semibold",
         status === "error" && "text-destructive",
         status === "neutral" && "text-muted-foreground",
       )}
@@ -106,7 +105,7 @@ export function TraceCollapsible({ open, children }: { open?: boolean; children:
 
 export function TraceCollapsibleTrigger({ children }: { children: ReactNode }) {
   return (
-    <summary className="-mx-2 flex cursor-pointer list-none items-center gap-1 rounded-xl px-2 transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+    <summary className="-mx-2 flex cursor-pointer list-none items-center gap-1 rounded-md px-2 hover:bg-muted">
       <div className="min-w-0 flex-1">{children}</div>
       <ChevronDown
         aria-hidden="true"

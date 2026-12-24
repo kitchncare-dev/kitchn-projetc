@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { SettingsForm } from "@/components/admin/settings-form";
-import { SettingsPage, VersionHeader } from "@/components/admin/settings-page";
+import { SettingsPage, SettingsView } from "@/components/admin/settings-page";
 import { requirePlatform } from "@/lib/admin/guard";
 import type { SettingGroup } from "@/lib/admin/settings";
 import { updateQuoteSettings } from "@/lib/admin/settings-actions";
@@ -24,18 +24,18 @@ const GROUPS: SettingGroup[] = [
 async function QuoteSettingsView() {
   const session = await requirePlatform("admin:quote.manage");
   const current = await fetchQuoteSettings(session.accessToken);
-  if (!current) return <p className="text-muted-foreground">Paramètres indisponibles. Rechargez la page dans un instant.</p>;
   return (
-    <div className="flex flex-col gap-8">
-      <VersionHeader version={current.version} createdAt={current.created_at} />
-      <SettingsForm
-        key={current.version}
-        groups={GROUPS}
-        current={current}
-        save={updateQuoteSettings}
-        notice="L'enregistrement crée une nouvelle version. Elle s'applique aux délais qui commencent ensuite ; ceux déjà en cours ne changent pas."
-      />
-    </div>
+    <SettingsView title="Délais des devis" current={current}>
+      {current ? (
+        <SettingsForm
+          key={current.version}
+          groups={GROUPS}
+          current={current}
+          save={updateQuoteSettings}
+          notice="L'enregistrement crée une nouvelle version. Elle s'applique aux délais qui commencent ensuite ; ceux déjà en cours ne changent pas."
+        />
+      ) : null}
+    </SettingsView>
   );
 }
 

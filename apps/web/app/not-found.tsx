@@ -9,7 +9,7 @@ export const metadata = { title: "Page introuvable" };
 // 404 : adresse inconnue, ou page d'un espace auquel la personne n'a pas accès (proxy.ts répond aussi par cette page).
 export default function NotFound() {
   return (
-    <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+    <main id="contenu" className="flex flex-1 flex-col">
       <ErrorScene
         code="Erreur 404"
         title="Page introuvable"
