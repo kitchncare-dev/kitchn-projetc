@@ -82,7 +82,7 @@ export function AdminRail({
   const pathname = usePathname();
   const isCurrent = (href: string) => (href === HOME ? pathname === HOME : adminTrail(pathname, sections)[0]?.href === href);
   return (
-    <div
+    <header
       data-admin-rail
       className="on-enamel sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border lg:flex print:hidden"
     >
@@ -126,6 +126,6 @@ export function AdminRail({
           placement="above"
         />
       </div>
-    </div>
+    </header>
   );
 }
