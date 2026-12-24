@@ -5,8 +5,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftRight, Building2, LogOut, ShieldCheck, Store, UserRound } from "lucide-react";
 
 import { EstablishmentSwitch, type EstablishmentOption } from "@/components/space/establishment-switch";
+import { MyAvatar } from "@/components/space/my-avatar";
 import { LogoutForm } from "@/components/site/logout-form";
-import { Avatar } from "@/components/ui/avatar";
 import { ColorSchemeSwitch } from "@/components/ui/color-scheme-switch";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,7 @@ export function ProfileMenu({
   firstName,
   lastName,
   email,
+  hasPhoto = false,
   organization,
   accountHref = "/compte",
   canSwitchSpace = false,
@@ -27,6 +28,8 @@ export function ProfileMenu({
   firstName: string;
   lastName: string;
   email: string;
+  /** Photo de profil déposée (technicien) ; sinon, les initiales. */
+  hasPhoto?: boolean;
   organization: string;
   /** Page « Mon compte » de l'espace. */
   accountHref?: string;
@@ -80,7 +83,7 @@ export function ProfileMenu({
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 items-center gap-3 rounded-md pr-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <Avatar firstName={firstName} lastName={lastName} />
+        <MyAvatar firstName={firstName} lastName={lastName} hasPhoto={hasPhoto} />
         <span aria-hidden="true" className="min-w-0">
           <span className="block truncate font-medium">{establishment?.name ?? organization}</span>
           <span className="block truncate text-sm text-muted-foreground">

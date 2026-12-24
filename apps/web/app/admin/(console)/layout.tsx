@@ -7,6 +7,7 @@ import { ADMIN_SECURITY, ADMIN_VERIFICATION, can } from "@/lib/admin/platform";
 import { fetchMfaStatus } from "@/lib/admin/platform-server";
 import { ADMIN_SECTIONS } from "@/lib/admin/sections";
 import { getSessionContext } from "@/lib/session/context";
+import { hasMyPhoto } from "@/lib/technician/my-photo";
 
 // Pages de l'administration hors second facteur : elles exigent un second facteur activé et validé pour la
 // session. proxy.ts le vérifie déjà, sauf quand la page est rendue par une redirection d'action serveur
@@ -26,6 +27,7 @@ async function MfaGate({ children }: { children: ReactNode }) {
         firstName={session.me.first_name}
         lastName={session.me.last_name}
         email={session.me.email}
+        hasPhoto={await hasMyPhoto(session)}
         hasSpace={session.organizations.length > 0}
       />
       <div className="flex min-w-0 flex-1 flex-col">

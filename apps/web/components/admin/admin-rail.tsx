@@ -38,12 +38,14 @@ export function AdminRail({
   firstName,
   lastName,
   email,
+  hasPhoto,
   hasSpace,
 }: {
   sections: AdminSection[];
   firstName: string;
   lastName: string;
   email: string;
+  hasPhoto: boolean;
   /** La personne appartient aussi à une organisation : lien vers son espace. */
   hasSpace: boolean;
 }) {
@@ -83,6 +85,7 @@ export function AdminRail({
           firstName={firstName}
           lastName={lastName}
           email={email}
+          hasPhoto={hasPhoto}
           organization="Administration"
           accountHref="/admin/compte"
           placement="above"

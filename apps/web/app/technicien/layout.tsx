@@ -13,6 +13,7 @@ import { OfflineProvider } from "@/lib/offline/provider";
 import { getSessionContext } from "@/lib/session/context";
 import { CHOOSE_SPACE, FIRST_PASSWORD, WELCOME, spaceAccess } from "@/lib/session/spaces";
 import { getCoverage, getOnlineStatus } from "@/lib/technician/context";
+import { hasMyPhoto } from "@/lib/technician/my-photo";
 
 // Espace technicien (docs/web/espaces.md, docs/web/pages-technicien.md). La session est renouvelée avant,
 // par proxy.ts ; ici, le contexte décide de l'accès. L'interrupteur « En ligne » n'apparaît qu'une fois le
@@ -45,10 +46,11 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
     notFound();
   }
   const { organization } = access;
-  const [coverage, online, unread] = await Promise.all([
+  const [coverage, online, unread, hasPhoto] = await Promise.all([
     getCoverage(session.accessToken),
     getOnlineStatus(session.accessToken),
     unreadCount(session.accessToken),
+    hasMyPhoto(session),
   ]);
   const canOperate = coverage?.readiness.can_operate ?? false;
 
@@ -59,6 +61,7 @@ async function TechnicianSpace({ children }: { children: ReactNode }) {
         firstName={session.me.first_name}
         lastName={session.me.last_name}
         email={session.me.email}
+        hasPhoto={hasPhoto}
         organization={organization.trade_name ?? organization.legal_name}
         ownerId={session.me.id}
         unreadCount={unread}

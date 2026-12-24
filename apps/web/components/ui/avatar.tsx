@@ -17,6 +17,8 @@ export type AvatarProps = {
   lastName?: string;
   /** Adresse de la photo de profil ; absente tant que la personne n'en a pas. */
   src?: string | null;
+  /** Photo illisible (composant client seulement) ; les initiales, dessous, restent visibles. */
+  onError?: () => void;
   size?: keyof typeof SIZES;
   className?: string;
 };
@@ -25,7 +27,7 @@ export function initialsOf(firstName: string, lastName = ""): string {
   return `${firstName.trim().charAt(0)}${lastName.trim().charAt(0)}`.toUpperCase();
 }
 
-export function Avatar({ firstName, lastName = "", src, size = "md", className }: AvatarProps) {
+export function Avatar({ firstName, lastName = "", src, onError, size = "md", className }: AvatarProps) {
   return (
     <span
       aria-hidden="true"
@@ -35,12 +37,20 @@ export function Avatar({ firstName, lastName = "", src, size = "md", className }
         className,
       )}
     >
+      {/* Initiales sous la photo : elles se voient pendant le chargement, hors ligne ou si la photo est illisible. */}
+      {initialsOf(firstName, lastName)}
       {src ? (
         // Photo servie par l'API (adresse signée, temporaire) : pas d'optimisation par Next.js.
-        <Image src={src} alt="" width={96} height={96} unoptimized className="size-full object-cover" />
-      ) : (
-        initialsOf(firstName, lastName)
-      )}
+        <Image
+          src={src}
+          alt=""
+          width={96}
+          height={96}
+          unoptimized
+          onError={onError}
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : null}
     </span>
   );
 }

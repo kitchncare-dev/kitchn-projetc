@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
-import { Avatar } from "@/components/ui/avatar";
+import { MyAvatar, refreshMyPhoto } from "@/components/space/my-avatar";
 import { Button } from "@/components/ui/button";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { removeTechnicianPhoto, setTechnicianPhoto } from "@/lib/technician/photo-actions";
@@ -15,8 +15,6 @@ import { compressPhoto } from "@/lib/photo-compression";
 export function PhotoSection({ firstName, lastName, hasPhoto }: { firstName: string; lastName: string; hasPhoto: boolean }) {
   const { run, pending, offline, message, busy } = useOnlineAction();
   const fileInput = useRef<HTMLInputElement>(null);
-  // Change à chaque envoi réussi : l'image est relue (la route BFF n'est jamais mise en cache)
-  const [version, setVersion] = useState(0);
 
   function upload(file: File) {
     // Compression dans l'action : l'indicateur d'envoi la couvre
@@ -24,13 +22,13 @@ export function PhotoSection({ firstName, lastName, hasPhoto }: { firstName: str
       const data = new FormData();
       data.set("file", await compressPhoto(file));
       return setTechnicianPhoto(data);
-    }, hasPhoto ? "Photo remplacée" : "Photo ajoutée", () => setVersion((current) => current + 1));
+    }, hasPhoto ? "Photo remplacée" : "Photo ajoutée", refreshMyPhoto);
   }
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
-        <Avatar firstName={firstName} lastName={lastName} src={hasPhoto ? `/bff/technicien/photo?v=${version}` : null} size="xl" />
+        <MyAvatar firstName={firstName} lastName={lastName} hasPhoto={hasPhoto} size="xl" />
         <p className="max-w-prose text-sm text-muted-foreground">
           {hasPhoto
             ? "Les restaurateurs que vous servez voient cette photo sur leur demande."

@@ -5,6 +5,7 @@ import { AdminBar } from "@/components/admin/admin-bar";
 import { Toaster } from "@/components/ui/toaster";
 import { isPlatformUser } from "@/lib/admin/platform";
 import { getSessionContext } from "@/lib/session/context";
+import { hasMyPhoto } from "@/lib/technician/my-photo";
 
 // Espace d'administration (docs/web/pages-admin.md, docs/web/espaces.md). proxy.ts répond déjà 404 sans rôle
 // plateforme et impose le second facteur ; ce layout refait la première vérification (préchargements, qui
@@ -19,6 +20,7 @@ async function AdminShell({ children }: { children: ReactNode }) {
         firstName={session.me.first_name}
         lastName={session.me.last_name}
         email={session.me.email}
+        hasPhoto={await hasMyPhoto(session)}
         hasSpace={session.organizations.length > 0}
       />
       {children}

@@ -10,11 +10,13 @@ export function AdminBar({
   firstName,
   lastName,
   email,
+  hasPhoto,
   hasSpace,
 }: {
   firstName: string;
   lastName: string;
   email: string;
+  hasPhoto: boolean;
   /** La personne appartient aussi à une organisation : lien vers son espace. */
   hasSpace: boolean;
 }) {
@@ -22,7 +24,7 @@ export function AdminBar({
     <header className="border-b border-border lg:group-has-[[data-admin-rail]]/admin:hidden print:hidden">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <div className="min-w-0">
-          <ProfileMenu firstName={firstName} lastName={lastName} email={email} organization="Administration" accountHref="/admin/compte" />
+          <ProfileMenu firstName={firstName} lastName={lastName} email={email} hasPhoto={hasPhoto} organization="Administration" accountHref="/admin/compte" />
         </div>
         {hasSpace ? (
           <Link
