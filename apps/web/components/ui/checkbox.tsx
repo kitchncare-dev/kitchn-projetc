@@ -29,18 +29,18 @@ function Checkbox({ children, errorMessage, className, ...props }: CheckboxProps
           <span
             aria-hidden="true"
             className={cn(
-              "mt-px flex size-5.5 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-input bg-background transition-colors duration-100",
-              isSelected && "border-foreground bg-foreground text-background",
+              "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border border-input bg-card transition-colors",
+              isSelected && "border-primary bg-primary text-primary-foreground",
               isInvalid && !isSelected && "border-destructive",
-              isFocusVisible && "outline-3 outline-offset-2 outline-ring"
+              isFocusVisible && "ring-3 ring-ring/30"
             )}
           >
-            {isSelected ? <Check className="size-4 [stroke-width:3]" /> : null}
+            {isSelected ? <Check className="size-3.5" strokeWidth={3} /> : null}
           </span>
           <span className="flex flex-col gap-1">
             <span>{children}</span>
             {isInvalid && errorMessage ? (
-              <span role="alert" className="text-sm font-medium text-destructive">{errorMessage}</span>
+              <span role="alert" className="text-sm text-destructive">{errorMessage}</span>
             ) : null}
           </span>
         </>

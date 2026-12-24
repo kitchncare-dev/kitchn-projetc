@@ -10,11 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 
-import { EntryAside } from "@/components/site/entry-page";
 import { Button } from "@/components/ui/button";
-import { ChoiceCard, choiceListClass } from "@/components/ui/choice-card";
+import { ChoiceCard } from "@/components/ui/choice-card";
 import { AddressField } from "@/components/ui/address-field";
 import { FieldLegend, FieldSet, TextField } from "@/components/ui/field";
 
@@ -23,7 +22,6 @@ import { siretInput } from "@/lib/siret";
 
 import { type SignedInAccount } from "../_shared/account";
 import { NewPasswordField } from "@/components/ui/new-password-field";
-import { Notice } from "@/components/ui/notice";
 import { SignupSteps } from "../_shared/signup-steps";
 
 import { signupTechnician, type SignupState } from "./actions";
@@ -194,10 +192,13 @@ export function TechnicianSignupForm({
         <SignupSteps steps={TECHNICIAN_STEPS} current={step} headingRef={headingRef} />
 
         {state.status === "error" && state.message ? (
-          <div ref={messageRef} tabIndex={-1} className="outline-none">
-            <Notice tone="danger" role="alert">
-              {state.message}
-            </Notice>
+          <div
+            ref={messageRef}
+            tabIndex={-1}
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive outline-none"
+          >
+            {state.message}
           </div>
         ) : null}
 
@@ -206,10 +207,10 @@ export function TechnicianSignupForm({
           <FieldLegend className="sr-only">Vous</FieldLegend>
           {locked ? (
             <p className="text-sm text-muted-foreground">
-              Votre compte est déjà créé avec l’adresse {state.email}.
+              Votre compte est déjà créé avec l&apos;adresse {state.email}.
             </p>
           ) : null}
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2">
             <TextField
               label="Prénom"
               name="first_name"
@@ -268,22 +269,20 @@ export function TechnicianSignupForm({
         {/* Étape 2 : l'entreprise (indépendant, société de réparation ou CHR) : organisation technicienne et dossier */}
         <FieldSet hidden={step !== 2} disabled={pending}>
           <FieldLegend className="sr-only">Votre entreprise</FieldLegend>
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">Vous êtes</legend>
-            <div className={choiceListClass}>
-              {STRUCTURES.map((option) => (
-                <ChoiceCard
-                  key={option.value}
-                  name="structure"
-                  value={option.value}
-                  checked={structure === option.value}
-                  onChange={(value) => setStructure(value as Structure)}
-                >
-                  <span className="block">{option.label}</span>
-                  <span className="block text-sm font-normal text-muted-foreground">{option.help}</span>
-                </ChoiceCard>
-              ))}
-            </div>
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 font-medium">Vous êtes</legend>
+            {STRUCTURES.map((option) => (
+              <ChoiceCard
+                key={option.value}
+                name="structure"
+                value={option.value}
+                checked={structure === option.value}
+                onChange={(value) => setStructure(value as Structure)}
+              >
+                <span className="block">{option.label}</span>
+                <span className="block text-sm font-normal text-muted-foreground">{option.help}</span>
+              </ChoiceCard>
+            ))}
           </fieldset>
           <TextField
             label="SIRET"
@@ -306,7 +305,7 @@ export function TechnicianSignupForm({
             description={
               structure === "INDEPENDENT"
                 ? "Pour une entreprise individuelle ou une micro-entreprise : vos prénom et nom."
-                : "Celle qui figure sur le Kbis de la société ou de l’établissement."
+                : "Celle qui figure sur le Kbis de la société ou de l'établissement."
             }
           />
           <TextField
@@ -331,7 +330,7 @@ export function TechnicianSignupForm({
             errorMessage={errors.address_line1}
           />
           <TextField
-            label="Complément d’adresse"
+            label="Complément d'adresse"
             name="address_line2"
             autoComplete="address-line2"
             optional
@@ -373,7 +372,7 @@ export function TechnicianSignupForm({
           {locked ? null : legalConsent}
         </FieldSet>
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row-reverse sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
           {step === 2 && !account ? (
             <Button
               type="button"
@@ -382,7 +381,7 @@ export function TechnicianSignupForm({
               isDisabled={pending}
               onPress={() => setStep(1)}
             >
-              <ArrowLeft aria-hidden="true" />
+              <ArrowLeft aria-hidden="true" data-icon="inline-start" />
               Retour
             </Button>
           ) : (
@@ -391,22 +390,31 @@ export function TechnicianSignupForm({
           {step === 1 ? (
             <Button type="submit" size="touch">
               Continuer
-              <ArrowRight aria-hidden="true" />
+              <ArrowRight aria-hidden="true" data-icon="inline-end" />
             </Button>
           ) : (
-            <Button type="submit" size="touch" isDisabled={pending} isPending={pending}>
-              {pending ? "Création en cours" : locked ? "Enregistrer mon entreprise" : "Créer mon compte"}
+            <Button type="submit" size="touch" isDisabled={pending}>
+              {pending ? (
+                <>
+                  <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+                  Création en cours
+                </>
+              ) : locked ? (
+                "Enregistrer mon entreprise"
+              ) : (
+                "Créer mon compte"
+              )}
             </Button>
           )}
         </div>
       </form>
       {locked ? null : (
-        <EntryAside>
+        <p className="mt-10 border-t border-border pt-6 text-muted-foreground">
           Déjà un compte ?{" "}
-          <Link href="/connexion" className="inline-flex min-h-11 items-center text-anchor">
+          <Link href="/connexion" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
             Se connecter
           </Link>
-        </EntryAside>
+        </p>
       )}
     </ConsentErrorContext.Provider>
   );

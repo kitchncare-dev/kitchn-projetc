@@ -22,8 +22,8 @@ export function DismissibleBanner({
   if (hidden) return null;
   // Une seule ligne de 44 px (audit mobile du 2026-12-18) : le bandeau ne doit pas pousser la page vers le bas.
   return (
-    <section aria-labelledby={labelledBy} className="on-enamel border-b border-border bg-secondary">
-      <div className="mx-auto flex w-full max-w-page items-center gap-x-3 pr-2 pl-4 sm:pr-4 sm:pl-6 lg:px-8">
+    <section aria-labelledby={labelledBy} className="border-b border-border bg-accent">
+      <div className="mx-auto flex w-full max-w-6xl items-center gap-x-3 pr-1 pl-4 sm:pr-4 sm:pl-6 lg:px-8">
         {children}
         <button
           type="button"
@@ -34,7 +34,7 @@ export function DismissibleBanner({
             // Sans réseau, le bandeau reviendra au prochain chargement : rien d'autre à faire.
             void onDismiss().catch(() => undefined);
           }}
-          className="flex size-11 shrink-0 items-center justify-center cursor-pointer rounded-md text-muted-foreground hover:text-foreground"
+          className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <X aria-hidden="true" className="size-5" />
         </button>

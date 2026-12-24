@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { FinanceView } from "@/components/finances/finance-view";
-import { Fronton, PageBody, PageSkeleton } from "@/components/ui/fronton";
-import { Notice } from "@/components/ui/notice";
+import { FinanceSkeleton, FinanceView } from "@/components/finances/finance-view";
 import { fetchCustomerFinances } from "@/lib/finances/server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
@@ -17,24 +15,20 @@ async function Content() {
   const organization = session ? customerOrganization(session) : undefined;
   if (!session || !organization) return null; // le layout a déjà redirigé
   if (!organization.permissions.includes("request.read"))
-    return (
-      <>
-        <Fronton title="Finances" />
-        <PageBody>
-          <Notice tone="plain">Votre rôle ne donne pas accès aux demandes.</Notice>
-        </PageBody>
-      </>
-    );
+    return <p className="text-muted-foreground">Votre rôle ne donne pas accès aux demandes.</p>;
   const initial = await fetchCustomerFinances(session.accessToken, organization.id).catch(() => null);
   return <FinanceView side="customer" ownerId={`${organization.id}/${session.me.id}`} initial={initial} />;
 }
 
 export default function FinancesPage() {
   return (
-    <main id="contenu" className="flex flex-1 flex-col">
-      <Suspense fallback={<PageSkeleton title="Finances" action tabs />}>
-        <Content />
-      </Suspense>
+    <main id="contenu" className="flex-1 px-4 pt-8 pb-16 sm:px-6 sm:pt-16">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+        <h1 className="text-3xl font-bold tracking-tight">Finances</h1>
+        <Suspense fallback={<FinanceSkeleton />}>
+          <Content />
+        </Suspense>
+      </div>
     </main>
   );
 }

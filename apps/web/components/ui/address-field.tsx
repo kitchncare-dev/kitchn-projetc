@@ -121,16 +121,16 @@ export function AddressField({
         placement="bottom start"
         offset={6}
         className={cn(
-          "w-(--trigger-width) overflow-hidden rounded-xl border-[1.5px] border-foreground bg-popover shadow-float outline-none",
+          "w-(--trigger-width) overflow-hidden rounded-xl border border-border bg-card shadow-md outline-none",
           items.length === 0 && "hidden",
         )}
       >
-        <ListBox<AddressSuggestion> className="max-h-80 divide-y divide-border overflow-auto outline-none">
+        <ListBox<AddressSuggestion> className="max-h-80 overflow-auto p-1 outline-none">
           {(s) => (
             <ListBoxItem
               id={s.label}
               textValue={s.label}
-              className="flex min-h-12 cursor-default items-center gap-3 px-4 py-2 outline-none data-focused:bg-accent data-hovered:bg-accent"
+              className="flex min-h-12 cursor-default items-center gap-3 rounded-md px-3 py-2 outline-none data-focused:bg-accent data-hovered:bg-accent"
             >
               <MapPin aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0">

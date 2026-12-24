@@ -2,15 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { Wrench } from "lucide-react";
+import { ChevronLeft, Wrench } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { EquipmentDrawing } from "@/components/ui/equipment-icon";
-import { BackLink, Fronton, FrontonSkeleton, PageBody, RowsSkeleton } from "@/components/ui/fronton";
-import { Plate } from "@/components/ui/plate";
-import { RowList, rowClass } from "@/components/ui/row-list";
-import { Status } from "@/components/ui/status";
-import { TabLinks } from "@/components/ui/tab-links";
+import { cardClass } from "@/components/ui/card-list";
+import { StatusPill } from "@/components/ui/status-pill";
 import { apiFetch } from "@/lib/api/server";
 import { THERMAL_LABEL } from "@/lib/customer/equipment";
 import {
@@ -30,6 +26,7 @@ import { fetchLibraries } from "@/lib/customer/equipment-server";
 import { dateTimeFormat } from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
+import { cn } from "@/lib/utils";
 
 import { DocumentsSection } from "./documents-section";
 import { EditEquipment } from "./edit-form";
@@ -66,7 +63,7 @@ function Facts({ equipment, labels }: { equipment: EquipmentDetail; labels: Map<
   const warranty =
     equipment.warranty_status === "YES"
       ? equipment.warranty_end_date
-        ? `Jusqu’au ${dateFormat.format(new Date(equipment.warranty_end_date))}`
+        ? `Jusqu'au ${dateFormat.format(new Date(equipment.warranty_end_date))}`
         : "Oui"
       : equipment.warranty_status === "NO"
         ? "Non"
@@ -82,12 +79,18 @@ function Facts({ equipment, labels }: { equipment: EquipmentDetail; labels: Map<
     ["Puissance", equipment.power_kw !== null ? `${String(equipment.power_kw).replace(".", ",")} kW` : null],
     ...Object.entries(equipment.attributes).map(([code, value]): [string, ReactNode] => [labels.get(code) ?? code, attributeValue(value)]),
   ];
-  // Les valeurs longues prennent toute la largeur de la plaque
-  const items = rows.map(([label, value]) => ({ label, value, wide: typeof value === "string" && value.length > 18 }));
+  const shown = rows.filter(([, value]) => value !== null && value !== undefined && value !== "");
   return (
-    <div className="flex flex-col gap-5">
-      <Plate items={items} />
-      {equipment.description ? <p className="max-w-prose whitespace-pre-line">{equipment.description}</p> : null}
+    <div className="flex flex-col gap-4">
+      <dl className={cn(cardClass, "divide-y divide-border py-1 sm:py-1")}>
+        {shown.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4 py-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {equipment.description ? <p className="whitespace-pre-line">{equipment.description}</p> : null}
     </div>
   );
 }
@@ -110,19 +113,19 @@ async function TabContent({ tab, equipment, token, canManage }: { tab: Equipment
     return events.items.length === 0 ? (
       <p className="text-muted-foreground">Aucun événement.</p>
     ) : (
-      <RowList>
+      <ol className={cn(cardClass, "divide-y divide-border py-1 sm:py-1")}>
         {events.items.map((event) => (
-          <li key={event.id} className={`${rowClass} justify-between`}>
+          <li key={event.id} className="flex justify-between gap-4 py-3">
             <span>{EVENT_LABEL[event.event_type] ?? event.event_type}</span>
-            <span className="shrink-0 text-sm text-muted-foreground">{dateTimeFormat.format(new Date(event.occurred_at))}</span>
+            <span className="text-sm text-muted-foreground">{dateTimeFormat.format(new Date(event.occurred_at))}</span>
           </li>
         ))}
-      </RowList>
+      </ol>
     );
   }
   const labels = await attributeLabels(token, equipment.equipment_type?.id);
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <Facts equipment={equipment} labels={labels} />
       {can("update") ? (
         <EditEquipment
@@ -164,89 +167,96 @@ async function EquipmentView({
   const severalEstablishments = new Set((libraries ?? []).map((library) => library.establishment_id)).size > 1;
   const archived = equipment.archived_at !== null;
 
-  const href = (value: EquipmentTab) => (value === "infos" ? `/equipements/${equipment.id}` : `/equipements/${equipment.id}?onglet=${value}`);
-
   return (
-    <>
-      <Fronton
-        back={<BackLink href="/equipements">Équipements</BackLink>}
-        title={equipment.display_name}
-        meta={
-          <p>
+    <div className="flex flex-col">
+      <div className="mb-8 flex flex-col gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-balance">{equipment.display_name}</h1>
+          <p className="text-sm text-muted-foreground">
             {equipment.establishment.name} · {equipment.library.name} · {THERMAL_LABEL[equipment.thermal_class]}
           </p>
-        }
-        lead={
-          <EquipmentDrawing
-            name={`${equipment.equipment_type?.name ?? equipment.custom_type_name ?? ""} ${equipment.display_name}`}
-            className="mt-0.5 size-14 text-muted-foreground sm:size-16"
-          />
-        }
-        status={archived ? <Status tone="off">Archivé</Status> : undefined}
-        action={
-          !archived && organization.permissions.includes("request.create") ? (
-            <Link
-              href={`/demandes/nouvelle?equipement=${encodeURIComponent(equipment.id)}`}
-              className={buttonVariants({ size: "touch" })}
-            >
-              <Wrench aria-hidden="true" />
-              Demander une intervention
-            </Link>
-          ) : undefined
-        }
-        tabs={
-          <TabLinks
-            label="Sections de la fiche"
-            keepScroll
-            items={EQUIPMENT_TABS.map((item) => ({
-              key: item.value,
-              label: item.label,
-              href: href(item.value),
-              current: item.value === tab,
-            }))}
-          />
-        }
-      />
-      <PageBody>
-        <Suspense key={tab} fallback={<RowsSkeleton rows={3} />}>
-          <TabContent tab={tab} equipment={equipment} token={token} canManage={canManage} />
-        </Suspense>
-        {tab === "infos" ? (
-          <EquipmentActions
-            ownerId={session.me.id}
-            equipmentId={equipment.id}
-            name={equipment.display_name}
-            version={equipment.version}
-            libraryId={equipment.library.id}
-            libraries={(libraries ?? []).map((library) => ({
-              id: library.id,
-              label: severalEstablishments ? `${library.establishment_name} · ${library.name}` : library.name,
-            }))}
-            canMove={can("move")}
-            canArchive={can("archive")}
-            canRestore={can("restore")}
-          />
+          {archived ? <StatusPill className="mt-3">Archivé</StatusPill> : null}
+        </div>
+        {!archived && organization.permissions.includes("request.create") ? (
+          <Link
+            href={`/demandes/nouvelle?equipement=${encodeURIComponent(equipment.id)}`}
+            className={buttonVariants({ size: "touch", className: "w-full sm:w-auto sm:self-start" })}
+          >
+            <Wrench aria-hidden="true" data-icon="inline-start" />
+            Demander une intervention
+          </Link>
         ) : null}
-      </PageBody>
-    </>
+        <EquipmentActions
+          ownerId={session.me.id}
+          equipmentId={equipment.id}
+          name={equipment.display_name}
+          version={equipment.version}
+          libraryId={equipment.library.id}
+          libraries={(libraries ?? []).map((library) => ({
+            id: library.id,
+            label: severalEstablishments ? `${library.establishment_name} · ${library.name}` : library.name,
+          }))}
+          canMove={can("move")}
+          canArchive={can("archive")}
+          canRestore={can("restore")}
+        />
+      </div>
+
+      <nav aria-label="Sections de la fiche" className="mb-6">
+        <ul className="grid grid-cols-4 gap-1 rounded-full bg-muted p-1 sm:inline-grid">
+          {EQUIPMENT_TABS.map((item) => (
+            <li key={item.value}>
+              <Link
+                href={item.value === "infos" ? `/equipements/${equipment.id}` : `/equipements/${equipment.id}?onglet=${item.value}`}
+                aria-current={item.value === tab ? "page" : undefined}
+                replace
+                scroll={false}
+                className={cn(
+                  "flex min-h-11 items-center justify-center rounded-full px-2 text-sm sm:px-5 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  item.value === tab ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <Suspense key={tab} fallback={<div aria-hidden="true" className="h-40 animate-pulse rounded-md bg-muted" />}>
+        <TabContent tab={tab} equipment={equipment} token={token} canManage={canManage} />
+      </Suspense>
+    </div>
+  );
+}
+
+function EquipmentSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-6">
+      <div className="h-8 w-2/3 animate-pulse rounded-md bg-muted" />
+      <div className="h-12 animate-pulse rounded-md bg-muted" />
+      <div className="h-40 animate-pulse rounded-md bg-muted" />
+    </div>
   );
 }
 
 export default function EquipmentPage({ params, searchParams }: PageProps<"/equipements/[id]">) {
   return (
-    <main id="contenu" className="flex flex-1 flex-col">
-      <Suspense
-        fallback={
-          <>
-            <FrontonSkeleton action />
-            <PageBody>
-              <RowsSkeleton />
-            </PageBody>
-          </>
-        }
-      >
-        <EquipmentView params={params} searchParams={searchParams} />
-      </Suspense>
+    <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
+      <div className="mx-auto w-full max-w-2xl">
+        <Link
+          href="/equipements"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <ChevronLeft aria-hidden="true" className="size-4" />
+          Équipements
+        </Link>
+        <div className="mt-4">
+          <Suspense fallback={<EquipmentSkeleton />}>
+            <EquipmentView params={params} searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </div>
     </main>
   );
 }

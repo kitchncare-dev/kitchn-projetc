@@ -3,10 +3,8 @@
 import { useState, useTransition } from "react";
 import { LoaderCircle } from "lucide-react";
 
-import { RowChevron, RowList, RowMeta, RowTitle, rowLinkClass } from "@/components/ui/row-list";
-import { Status } from "@/components/ui/status";
+import { Button } from "@/components/ui/button";
 import { useIsOffline } from "@/lib/offline/connection";
-import { cn } from "@/lib/utils";
 
 import { openSpace } from "./actions";
 
@@ -19,7 +17,7 @@ export type SpaceRow = {
   current: boolean;
 };
 
-/** Organisations de la personne, une par ligne. */
+/** Organisations de la personne, une par ligne, avec « Ouvrir ». */
 export function SpaceList({ rows, suite }: { rows: SpaceRow[]; suite: string }) {
   const offline = useIsOffline();
   const [opening, setOpening] = useState<string | null>(null);
@@ -41,48 +39,66 @@ export function SpaceList({ rows, suite }: { rows: SpaceRow[]; suite: string }) 
     <>
       {offline ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Connexion nécessaire pour changer d’espace.
+          Connexion nécessaire pour changer d&apos;espace.
         </p>
       ) : null}
-      <RowList>
+      <ul className="divide-y divide-border border-y border-border">
         {rows.map((row) => {
           const messageId = `espace-${row.id}-message`;
           const error = message?.id === row.id ? message.text : null;
           return (
-            <li key={row.id}>
-              {/* Choix entre égaux : toute la ligne ouvre l'espace, aucune n'est l'action principale. */}
-              <button
-                type="button"
-                disabled={opening !== null || offline}
-                onClick={() => open(row.id)}
-                aria-describedby={error ? messageId : undefined}
-                className={cn(rowLinkClass, "disabled:cursor-wait")}
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <RowTitle className="text-lg break-words">{row.name}</RowTitle>
-                  <RowMeta>
-                    {row.space} · {row.role}
-                  </RowMeta>
-                  {row.current ? <Status tone="done">Espace actuel</Status> : null}
-                  {row.suspended ? (
-                    <Status tone="problem">Suspendue : consultation seulement, les actions sont bloquées</Status>
+            <li key={row.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                  <span className="min-w-0 break-words">{row.name}</span>
+                  {row.current ? (
+                    <span className="rounded-full bg-secondary px-2 text-sm font-normal text-secondary-foreground">
+                      Espace actuel
+                    </span>
                   ) : null}
-                </span>
-                {opening === row.id ? (
-                  <LoaderCircle role="img" aria-label="Ouverture en cours" className="size-5 shrink-0 animate-spin" />
-                ) : (
-                  <RowChevron />
-                )}
-              </button>
-              {error ? (
-                <p id={messageId} role="alert" className="pb-4 text-sm font-medium text-destructive">
-                  {error}
+                  {row.suspended ? (
+                    <span className="rounded-full border border-destructive/40 px-2 text-sm font-normal text-destructive">
+                      Suspendue
+                    </span>
+                  ) : null}
                 </p>
-              ) : null}
+                <p className="text-sm text-muted-foreground">
+                  {row.space} · {row.role}
+                </p>
+                {row.suspended ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Consultation seulement : les actions sont bloquées pendant la suspension.
+                  </p>
+                ) : null}
+                {error ? (
+                  <p id={messageId} role="alert" className="mt-2 text-sm font-medium text-destructive">
+                    {error}
+                  </p>
+                ) : null}
+              </div>
+              <Button
+                // Choix entre égaux : aucune ligne n'est l'action principale.
+                variant="outline"
+                size="touch"
+                className="w-full shrink-0 sm:w-auto"
+                isDisabled={opening !== null || offline}
+                onPress={() => open(row.id)}
+                aria-describedby={error ? messageId : undefined}
+                aria-label={`Ouvrir ${row.name}`}
+              >
+                {opening === row.id ? (
+                  <>
+                    <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+                    Ouverture…
+                  </>
+                ) : (
+                  "Ouvrir"
+                )}
+              </Button>
             </li>
           );
         })}
-      </RowList>
+      </ul>
     </>
   );
 }

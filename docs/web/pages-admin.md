@@ -4,18 +4,6 @@ Utilisateurs ayant au moins une permission **plateforme** (`GET /v1/me/permissio
 Chaque rubrique n'apparaît dans le menu que si l'utilisateur a sa permission de lecture ; chaque bouton, que s'il a la permission d'action indiquée.
 Pages **faites** : A01, A02, A03, l'accès à l'espace, les rubriques Utilisateurs, Organisations, Rôles et Journal A10 à A15 et la rubrique Techniciens A20 à A22 (2026-12-08). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 
-## Composition des pages (2026-12-23)
-Identité « Le fronton et la touche » (`identite-visuelle.md`). Cette section dit **comment chaque page est composée aujourd'hui**. Plus bas, les mentions de pilules, de cartes par objet, de pastilles cuivre et de rangées de boutons décrivent des versions précédentes : seuls leurs contenus, leurs conditions et leurs appels restent valables.
-
-- **Navigation** : à partir de 1024 px, menu latéral émaillé (Suivi, Comptes, Réglages) qui forme un L avec le fronton ; en dessous, `/admin` est le menu et chaque page a son retour dans le fronton. Remplace la barre « Menu › Rubrique › Page ».
-- **A03 Accueil, « À traiter »** : dossiers à instruire, messages de contact ouverts et avis signalés, chacun avec ses premières lignes, selon les permissions. Les trois lectures existaient déjà dans l'API.
-- **A04 Indicateurs** : ce qui se passe maintenant dans le fronton, changement de mois, quatre chiffres entre deux filets, puis blocs ouverts ; barres classées d'une seule couleur (`--chart`).
-- **Listes** (comptes, organisations, techniciens, journal, avis, contact, catalogue) : registre de lignes à colonnes alignées (`admin/record-list.tsx`), filtres à gauche et recherche à droite.
-- **Fiches** : sujet dans le fronton, contenu à gauche, faits et actions sensibles dans la colonne d'appui. Une décision attendue (dossier envoyé ou en cours d'instruction) passe en haut.
-- **Catalogue** : types, catégories, marques et caractéristiques sont des onglets d'une même rubrique. **A22** s'intitule « Justificatifs demandés ».
-- **A43 Apparence** : la palette d'identifiant `encre` s'affiche « Pétrole ». Chaque palette change la teinte de l'émail et celle de la touche.
-
-
 **Accès** (codé : `proxy.ts`, `app/admin/layout.tsx`, `app/admin/(console)/layout.tsx`, `lib/admin/`) :
 - sans session ou sans rôle plateforme (`GET /v1/me/permissions` → `platform.roles` vide) : la page 404 ordinaire, avec un vrai statut 404, sur toutes les adresses `/admin…` (aucune redirection vers la connexion, rien qui révèle l'administration) ;
 - second facteur pas activé → `/admin/securite` ; pas validé pour la session → `/admin/verification?suite=…` (retour seulement vers une adresse `/admin`). Vérifié dans `proxy.ts`, et refait par le layout des pages de console (une page rendue par une redirection d'action serveur, comme après la connexion, ne passe pas par `proxy.ts`). L'API refuse de toute façon ses routes d'administration sans tout cela ;

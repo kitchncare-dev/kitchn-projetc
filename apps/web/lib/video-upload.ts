@@ -55,7 +55,7 @@ export async function checkVideo(file: File, capabilities: VideoCapabilities): P
   const duration = await readVideoDuration(file);
   // Une demi-seconde de tolérance : les téléphones arrondissent la durée affichée
   if (duration !== null && duration > capabilities.maxDurationS + 0.5)
-    return `${file.name} dure ${Math.round(duration)} secondes : ${capabilities.maxDurationS} secondes au plus. Coupez-la avant de l’envoyer.`;
+    return `${file.name} dure ${Math.round(duration)} secondes : ${capabilities.maxDurationS} secondes au plus. Coupez-la avant de l'envoyer.`;
   return null;
 }
 
@@ -99,7 +99,7 @@ export async function uploadVideo<T>(
       return {
         ok: false,
         kind: "unavailable",
-        message: `${file.name} n’a pas pu être envoyée. Vérifiez la connexion, puis réessayez.`,
+        message: `${file.name} n'a pas pu être envoyée. Vérifiez la connexion, puis réessayez.`,
       };
     uploadId = prepared.uploadId;
     deposited.set(options.key, uploadId);

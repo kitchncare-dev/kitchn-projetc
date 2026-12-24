@@ -7,8 +7,7 @@ import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
 import { MediaLink } from "@/components/media/media-gallery";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { RowList, RowMeta, RowTitle, rowLinkClass } from "@/components/ui/row-list";
+import { cardClass } from "@/components/ui/card-list";
 import { cn } from "@/lib/utils";
 import { compressPhoto } from "@/lib/photo-compression";
 import { TextField } from "@/components/ui/field";
@@ -67,34 +66,32 @@ export function DocumentsSection({
   return (
     <div className="flex flex-col gap-4">
       {documents.length === 0 ? (
-        <EmptyState title="Aucun document">
-          Plaque signalétique, facture, notice : tout ce qui aide un technicien à préparer sa venue.
-        </EmptyState>
+        <p className="text-muted-foreground">Aucun document.</p>
       ) : (
-        <RowList>
+        <ul className={cn(cardClass, "divide-y divide-border py-1 sm:py-1")}>
           {documents.map((document) => (
-            <li key={document.id} className="flex items-center gap-1 pr-2 sm:pr-0">
+            <li key={document.id} className="flex items-center justify-between gap-3 py-2">
               <MediaLink
                 item={{
                   src: `/bff/equipements/${encodeURIComponent(equipmentId)}/documents/${encodeURIComponent(document.id)}`,
                   kind: mediaKind(document.mime_type),
                   name: document.title ?? document.original_name,
                 }}
-                className={cn(rowLinkClass, "min-w-0 flex-1")}
+                className="flex min-h-11 min-w-0 items-center gap-3 rounded-md hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
-                <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
-                  <FileText className="size-6" />
-                </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <RowTitle className="truncate">{document.title ?? document.original_name}</RowTitle>
-                  <RowMeta>
+                <FileText aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{document.title ?? document.original_name}</span>
+                  <span className="block text-sm text-muted-foreground">
                     {DOCUMENT_KIND_LABEL[document.kind]} · {dateFormat.format(new Date(document.created_at))}
-                  </RowMeta>
+                  </span>
                 </span>
               </MediaLink>
               {canRemove ? (
                 <Button
-                  variant="destructive"
+                  variant="ghost"
+                  size="touch"
+                  className="shrink-0 text-destructive"
                   isDisabled={busy}
                   aria-label={`Retirer ${document.title ?? document.original_name}`}
                   onPress={() => run(() => removeEquipmentDocument(document.id), "Document retiré")}
@@ -104,16 +101,16 @@ export function DocumentsSection({
               ) : null}
             </li>
           ))}
-        </RowList>
+        </ul>
       )}
 
       {canAdd && !adding ? (
-        <Button variant="outline" className="self-start" onPress={() => setAdding(true)}>
+        <Button variant="outline" size="touch" className="self-start" onPress={() => setAdding(true)}>
           Ajouter un document
         </Button>
       ) : null}
       {canAdd && adding ? (
-        <div className="flex max-w-2xl flex-col gap-4 rounded-xl bg-muted p-4 sm:p-5">
+        <div className="flex flex-col gap-4 border-y border-border py-4">
           <SelectField
             label="Type"
             value={kind}

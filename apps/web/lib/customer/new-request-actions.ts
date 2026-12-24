@@ -92,7 +92,7 @@ function parisDateTime(local: string): string | null {
 const failureOf = (response: Response) =>
   failureFrom(
     response,
-    "Cette demande a peut-être déjà été enregistrée. Consultez « Mes demandes » avant de la recréer.",
+    "Cette demande a peut-être déjà été enregistrée. Consultez « Mes demandes » avant de la recréer.",
   );
 
 async function json<T>(response: Response): Promise<T> {
@@ -124,7 +124,7 @@ export async function prepareRequest(input: PrepareInput): Promise<PrepareResult
   if (input.urgency === "SCHEDULED") {
     scheduledFor = input.scheduledFor ? parisDateTime(input.scheduledFor) : null;
     if (!scheduledFor)
-      return fail({ ok: false, kind: "rejected", message: "Choisissez la date et l’heure de passage souhaitées.", field: "scheduled_for" });
+      return fail({ ok: false, kind: "rejected", message: "Choisissez la date et l'heure de passage souhaitées.", field: "scheduled_for" });
   }
 
   try {
@@ -134,7 +134,7 @@ export async function prepareRequest(input: PrepareInput): Promise<PrepareResult
     if (!equipmentId) {
       const draft = input.newEquipment;
       if (!draft || !draft.name.trim())
-        return fail({ ok: false, kind: "rejected", message: "Choisissez l’équipement en panne, ou indiquez lequel.", field: "equipment" });
+        return fail({ ok: false, kind: "rejected", message: "Choisissez l'équipement en panne, ou indiquez lequel.", field: "equipment" });
       const library = await libraryFor(input.establishmentId, accessToken, input.keys.draft);
       if (!library.ok) return fail(library);
       const useCatalog =

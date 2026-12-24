@@ -3,21 +3,24 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { MapPin } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { EmptyState } from "@/components/ui/empty-state";
-import { RowList } from "@/components/ui/row-list";
+import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
+import { StatusPill } from "@/components/ui/status-pill";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
-import { byProgress } from "@/lib/technician/mission-step";
+import { missionStep } from "@/lib/technician/mission-step";
 import {
   ASSIGNMENTS_BFF_PATH,
   assignmentsKey,
   dateTimeFormat,
+  equipmentName,
+  urgencyText,
+  type Assignment,
   type AssignmentsPage,
 } from "@/lib/technician/offers";
-
-import { MissionRow } from "./mission-row";
+import { cn } from "@/lib/utils";
 
 // T12 : missions en cours, branchées sur le cache client (ADR 0013) : l'adresse et le contact restent lisibles
 // hors ligne, sur la route ou dans une cave sans réseau.
@@ -48,23 +51,44 @@ export function MissionsList({ ownerId, initial }: { ownerId: string; initial: A
         </p>
       ) : null}
       {items.length === 0 ? (
-        <EmptyState
-          title="Aucune mission en cours"
-          action={
-            <Link href="/technicien/propositions" className={buttonVariants({ variant: "outline", size: "touch" })}>
-              Voir les propositions
-            </Link>
-          }
-        >
-          Les propositions que vous acceptez apparaissent ici.
-        </EmptyState>
+        <div className={cn(cardClass, "py-8 sm:p-8")}>
+          <h2 className="text-xl font-semibold">Aucune mission en cours</h2>
+          <p className="mt-2 max-w-prose text-muted-foreground">
+            Les propositions que vous acceptez apparaissent ici.
+          </p>
+          <Link href="/technicien/propositions" className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}>
+            Voir les propositions
+          </Link>
+        </div>
       ) : (
-        <RowList>
-          {[...items].sort(byProgress).map((assignment) => (
-            <MissionRow key={assignment.id} assignment={assignment} />
+        <CardList>
+          {items.map((assignment) => (
+            <MissionCard key={assignment.id} assignment={assignment} />
           ))}
-        </RowList>
+        </CardList>
       )}
     </>
+  );
+}
+
+/** Ligne d'une mission (étape, équipement, adresse, échéance), partagée avec l'accueil. */
+export function MissionCard({ assignment }: { assignment: Assignment }) {
+  const request = assignment.service_request;
+  const step = missionStep(assignment);
+  const where = [request.place.name, request.place.address_line1, request.place.city].filter(Boolean).join(", ");
+  return (
+    <li>
+      <CardLink href={`/technicien/affectations/${encodeURIComponent(assignment.id)}`}>
+        <StatusPill tone={step.action ? "action" : "neutral"}>{step.label}</StatusPill>
+        <div className="flex flex-col gap-1">
+          <CardTitle>{equipmentName(request.equipment)}</CardTitle>
+          <CardMeta className="flex items-start gap-2">
+            <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {where}
+          </CardMeta>
+        </div>
+        <CardMeta>{urgencyText(request.urgency, request.scheduled_for)}</CardMeta>
+      </CardLink>
+    </li>
   );
 }

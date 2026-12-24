@@ -1,13 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { LoaderCircle, Paperclip, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { Check, LoaderCircle, Paperclip, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { controlClass } from "@/components/ui/control";
-import { fileLabelFocus, fileRowClass } from "@/components/ui/form-section";
-import { Status } from "@/components/ui/status";
 import {
   archiveDocument,
   uploadDocument,
@@ -36,6 +32,9 @@ const initialUpload: UploadState = {
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+const inputClass =
+  "block w-full min-w-0 rounded-full border border-input bg-card text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
 
 function formatDate(iso: string) {
   const [year, month, day] = iso.split("-");
@@ -144,45 +143,70 @@ export function DocumentRow({
   }
 
   return (
-    <li className="flex flex-col gap-4 py-5">
-      <DocumentHeading type={type}>
-        {type.description ? <p className="max-w-prose text-sm text-muted-foreground">{type.description}</p> : null}
-        {missing && document === null ? <Status tone="todo">À déposer avant d’envoyer votre dossier</Status> : null}
-      </DocumentHeading>
+    <li className="flex flex-col gap-4 py-6">
+      <div className="flex flex-col gap-1">
+        <h3 className="flex flex-wrap items-baseline gap-x-2 font-heading text-lg font-medium">
+          {type.label}
+          <span className="font-sans text-sm font-normal text-muted-foreground">
+            {type.is_required ? "exigé" : "facultatif"}
+          </span>
+        </h3>
+        {type.description ? (
+          <p className="text-sm text-muted-foreground">{type.description}</p>
+        ) : null}
+        {missing && document === null ? (
+          <p className="text-sm text-destructive">
+            À déposer avant d&apos;envoyer votre dossier.
+          </p>
+        ) : null}
+      </div>
 
       {document ? (
-        <>
-          <div className={fileRowClass}>
-            <span className="flex min-w-0 flex-col py-2">
-              <span className="truncate font-medium">{document.original_name}</span>
-              <Status tone="wait">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex min-w-0 flex-1 items-start gap-3">
+            <Check
+              aria-hidden="true"
+              className="mt-0.5 size-5 shrink-0 text-primary"
+            />
+            <span className="min-w-0">
+              <span className="block truncate font-medium">
+                {document.original_name}
+              </span>
+              <span className="block text-sm text-muted-foreground">
                 Déposé, en attente de vérification
-                {document.expires_on ? ` · expire le ${formatDate(document.expires_on)}` : ""}
-              </Status>
+                {document.expires_on
+                  ? ` · expire le ${formatDate(document.expires_on)}`
+                  : ""}
+              </span>
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`Retirer ${document.original_name}`}
-              isDisabled={removing}
-              onPress={remove}
-            >
-              {removing ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <X aria-hidden="true" />}
-            </Button>
-          </div>
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            className="size-11 shrink-0"
+            aria-label={`Retirer ${document.original_name}`}
+            isDisabled={removing}
+            onPress={remove}
+          >
+            {removing ? (
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+            ) : (
+              <X aria-hidden="true" />
+            )}
+          </Button>
           {removeError ? (
-            <p role="alert" className="text-sm font-medium text-destructive">
+            <p role="alert" className="w-full text-sm text-destructive">
               {removeError}
             </p>
           ) : null}
-        </>
+        </div>
       ) : (
-        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start">
+        <div className="flex flex-col gap-4">
           {type.requires_expiry ? (
-            <div className="flex flex-col gap-2 sm:w-56">
+            <div className="flex flex-col gap-2">
               <label htmlFor={expiryId} className="text-sm font-medium">
-                Date d’expiration du document
+                Date d&apos;expiration inscrite sur le document
               </label>
               <input
                 id={expiryId}
@@ -193,17 +217,19 @@ export function DocumentRow({
                 value={expiresOn}
                 onChange={(event) => changeExpiry(event.currentTarget.value)}
                 aria-invalid={error?.field === "expires_on" || undefined}
-                aria-describedby={error?.field === "expires_on" ? errorId : undefined}
-                className={controlClass}
+                aria-describedby={
+                  error?.field === "expires_on" ? errorId : undefined
+                }
+                className={cn(inputClass, "h-12 px-5 sm:max-w-56")}
               />
             </div>
           ) : null}
-          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:basis-72">
+          <div className="flex flex-col gap-2">
             <span id={fileLabelId} className="text-sm font-medium">
               Fichier
             </span>
-            {/* Le sélecteur natif affiche ses textes dans la langue du navigateur : il reste dans la page, pour le
-                clavier et les lecteurs d'écran, mais c'est ce bouton en français qu'on voit et touche. */}
+            {/* Le sélecteur natif affiche ses textes dans la langue du navigateur : il reste dans la page,
+                pour le clavier et les lecteurs d'écran, mais c'est ce cadre en français qu'on voit et touche. */}
             <input
               ref={inputRef}
               id={fileId}
@@ -222,17 +248,30 @@ export function DocumentRow({
               className="peer sr-only"
             />
             {file ? (
-              <div className={cn(fileRowClass, "min-h-13")}>
+              <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4">
                 <span className="flex min-w-0 items-center gap-2 text-sm">
                   {pending ? (
-                    <LoaderCircle aria-hidden="true" className="size-5 shrink-0 motion-safe:animate-spin" />
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 shrink-0 motion-safe:animate-spin"
+                    />
                   ) : (
-                    <Paperclip aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                    <Paperclip
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
                   )}
                   <span className="truncate">{file.name}</span>
                 </span>
                 {pending ? null : (
-                  <Button type="button" variant="ghost" size="icon" aria-label={`Retirer ${file.name}`} onPress={discard}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-lg"
+                    className="size-11 shrink-0"
+                    aria-label={`Retirer ${file.name}`}
+                    onPress={discard}
+                  >
                     <X aria-hidden="true" />
                   </Button>
                 )}
@@ -240,10 +279,18 @@ export function DocumentRow({
             ) : (
               <label
                 htmlFor={fileId}
-                className={cn(buttonVariants({ variant: "outline", size: "touch" }), fileLabelFocus, "w-full sm:w-fit")}
+                className={cn(
+                  inputClass,
+                  "flex min-h-12 cursor-pointer items-center gap-3 p-1.5 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 peer-aria-invalid:border-destructive",
+                )}
               >
-                <Paperclip aria-hidden="true" />
-                Choisir un fichier
+                <span className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-secondary px-4 text-sm font-medium text-secondary-foreground">
+                  <Paperclip aria-hidden="true" className="size-4" />
+                  Choisir un fichier
+                </span>
+                <span className="min-w-0 truncate text-sm text-muted-foreground">
+                  Aucun fichier choisi
+                </span>
               </label>
             )}
             <p id={fileHintId} role="status" className="text-sm text-muted-foreground">
@@ -252,12 +299,12 @@ export function DocumentRow({
                 : file && type.requires_expiry && !error && expiresOn < today()
                   ? expiresOn
                     ? "Cette date est passée : retirez ce fichier et choisissez un document en cours de validité."
-                    : "Indiquez la date d’expiration : le fichier sera déposé aussitôt."
-                  : "Photo ou PDF, 10 Mo au plus. Il est déposé dès que vous l’avez choisi."}
+                    : "Indiquez la date d'expiration : le fichier sera déposé aussitôt."
+                  : "Photo ou PDF, 10 Mo au plus. Il est déposé dès que vous l'avez choisi."}
             </p>
           </div>
           {error?.message ? (
-            <p id={errorId} role="alert" className="w-full text-sm font-medium text-destructive">
+            <p id={errorId} role="alert" className="text-sm text-destructive">
               {error.message}
             </p>
           ) : null}
@@ -265,6 +312,8 @@ export function DocumentRow({
             <Button
               type="button"
               variant="outline"
+              size="touch"
+              className="self-start"
               isDisabled={type.requires_expiry && expiresOn < today()}
               onPress={() => upload(file, expiresOn)}
             >
@@ -274,18 +323,5 @@ export function DocumentRow({
         </div>
       )}
     </li>
-  );
-}
-
-/** Nom d'une pièce du dossier, et si elle est exigée. */
-export function DocumentHeading({ type, children }: { type: DocumentType; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <h3 className="flex flex-wrap items-baseline gap-x-2 text-lg font-bold">
-        {type.label}
-        {type.is_required ? null : <span className="font-sans text-sm font-normal text-muted-foreground">facultatif</span>}
-      </h3>
-      {children}
-    </div>
   );
 }

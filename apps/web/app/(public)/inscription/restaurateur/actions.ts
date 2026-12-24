@@ -33,7 +33,7 @@ const GENERIC = {
   throttled: "Trop de tentatives. Patientez quelques minutes, puis réessayez.",
   invalid: "Certaines informations sont à corriger.",
   sessionLost:
-    "Votre compte est créé, mais votre session a expiré. Connectez-vous pour terminer l’inscription de votre entreprise.",
+    "Votre compte est créé, mais votre session a expiré. Connectez-vous pour terminer l'inscription de votre entreprise.",
 } as const;
 
 type Values = Record<SignupField, string>;
@@ -141,7 +141,7 @@ export async function signupCustomer(previous: SignupState, formData: FormData):
         if (error.code === "legal_acceptance_required" || error.code === "unknown_legal_document") {
           return failure(progress, GENERIC.invalid, {
             accepted_legal_document_ids:
-              "Les conditions d’utilisation ont été mises à jour. Rechargez la page pour lire et accepter la nouvelle version.",
+              "Les conditions d'utilisation ont été mises à jour. Rechargez la page pour lire et accepter la nouvelle version.",
           });
         }
         if (response.status === 422) return failure(progress, GENERIC.invalid, mapValidationErrors(error));
@@ -178,11 +178,11 @@ export async function signupCustomer(previous: SignupState, formData: FormData):
       );
       if (!response.ok) {
         const error = await readApiError(response);
-        const created = "Votre compte est créé. Corrigez les informations de l’entreprise pour terminer.";
+        const created = "Votre compte est créé. Corrigez les informations de l'entreprise pour terminer.";
         if (response.status === 401) return failure(progress, GENERIC.sessionLost, {}, 2);
         if (error.code === "siret_taken") {
           return failure(progress, created, {
-            siret: "Une entreprise est déjà inscrite avec ce SIRET. Si c’est la vôtre, demandez une invitation à son responsable.",
+            siret: "Une entreprise est déjà inscrite avec ce SIRET. Si c'est la vôtre, demandez une invitation à son responsable.",
           });
         }
         if (response.status === 422) return failure(progress, created, mapValidationErrors(error), 2);
@@ -209,7 +209,7 @@ export async function signupCustomer(previous: SignupState, formData: FormData):
     if (!response.ok) {
       const error = await readApiError(response);
       const created =
-        "Votre compte et votre entreprise sont créés. Corrigez l’adresse de l’établissement pour terminer.";
+        "Votre compte et votre entreprise sont créés. Corrigez l'adresse de l'établissement pour terminer.";
       if (response.status === 401) return failure(progress, GENERIC.sessionLost, {}, 3);
       if (error.code === "address_not_found") {
         return failure(progress, created, { address_line1: error.detail ?? FIELD_MESSAGES.address_line1 }, 3);

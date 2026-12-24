@@ -166,7 +166,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
         result = await send(form, item.key);
       }
     } catch {
-      result = { ok: false, kind: "unavailable", message: "Le message n’est pas parti. Vérifiez la connexion, puis réessayez." };
+      result = { ok: false, kind: "unavailable", message: "Le message n'est pas parti. Vérifiez la connexion, puis réessayez." };
     }
     if (result.ok) {
       const message = result.message;
@@ -187,7 +187,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {data.open ? (
         <p className="shrink-0 text-sm text-muted-foreground">
-          Échangez avec {counterpart}, même après l’intervention. Liens, e-mails et numéros de téléphone ne
+          Échangez avec {counterpart}, même après l&apos;intervention. Liens, e-mails et numéros de téléphone ne
           sont pas acceptés : les échanges restent ici.
         </p>
       ) : data.items.length ? (
@@ -209,7 +209,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
           <button
             type="button"
             onClick={() => void refresh()}
-            className="min-h-11 rounded-md font-medium text-foreground underline underline-offset-4"
+            className="min-h-11 rounded-md font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             Réessayer
           </button>
@@ -228,7 +228,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
         />
       ) : !data.open && data.items.length === 0 ? (
         <p className="shrink-0 text-sm text-muted-foreground">
-          La conversation s’ouvre quand un technicien accepte la demande.
+          La conversation s&apos;ouvre quand un technicien accepte la demande.
         </p>
       ) : null}
     </div>
@@ -309,7 +309,7 @@ function MessageList({
         <div className="flex flex-col items-start gap-2 rounded-xl bg-muted p-4">
           <MessageSquare aria-hidden="true" className="size-5 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">
-            Aucun message pour l’instant. Écrivez à {counterpart} pour préciser un accès, un horaire ou envoyer une
+            Aucun message pour l&apos;instant. Écrivez à {counterpart} pour préciser un accès, un horaire ou envoyer une
             photo.
           </p>
         </div>
@@ -334,7 +334,7 @@ function MessageList({
           const element = event.currentTarget;
           stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
         }}
-        className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1"
+        className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         {total > items.length ? (
           <li className="text-center text-sm text-muted-foreground">
@@ -374,7 +374,7 @@ function MessageList({
                     type="button"
                     onClick={() => setOpenPhoto(message.id)}
                     aria-label={`Afficher en plein écran la photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
-                    className="block cursor-zoom-in overflow-hidden rounded-md"
+                    className="block cursor-zoom-in overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <Image
                       src={photoHref(message.id)}
@@ -423,7 +423,7 @@ function MessageList({
                       Supprimer
                     </Button>
                     <Button variant="outline" className="min-h-11" onPress={() => onRetry(item)}>
-                      <RotateCcw aria-hidden="true" />
+                      <RotateCcw aria-hidden="true" data-icon="inline-start" />
                       Réessayer
                     </Button>
                   </div>
@@ -477,7 +477,7 @@ function VideoBubble({ item, label, onOpen }: { item: MediaItem; label: string; 
       type="button"
       onClick={onOpen}
       aria-label={label}
-      className="relative block w-60 max-w-full cursor-pointer overflow-hidden rounded-md bg-muted"
+      className="relative block w-60 max-w-full cursor-pointer overflow-hidden rounded-md bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       {item.poster ? (
         <Image
@@ -493,12 +493,12 @@ function VideoBubble({ item, label, onOpen }: { item: MediaItem; label: string; 
         <span className="block h-36 w-60 max-w-full" />
       )}
       <span className="absolute inset-0 flex items-center justify-center">
-        <span className="flex size-11 items-center justify-center rounded-md bg-background/80 text-foreground">
+        <span className="flex size-11 items-center justify-center rounded-full bg-background/80 text-foreground">
           <Play aria-hidden="true" className="size-5 translate-x-px" />
         </span>
       </span>
       {item.durationMs ? (
-        <span className="absolute right-1.5 bottom-1.5 rounded-md bg-background/80 px-2 text-sm font-medium text-foreground tabular-nums">
+        <span className="absolute right-1.5 bottom-1.5 rounded-full bg-background/80 px-2 text-sm font-medium text-foreground tabular-nums">
           {formatDuration(item.durationMs)}
         </span>
       ) : null}
@@ -596,7 +596,7 @@ function Composer({
         </p>
       ) : null}
       {video ? (
-        <p className="flex min-h-11 items-center gap-2 self-start rounded-md bg-muted py-1 pr-1 pl-4 text-sm">
+        <p className="flex min-h-11 items-center gap-2 self-start rounded-full bg-muted py-1 pr-1 pl-4 text-sm">
           <Video aria-hidden="true" className="size-4 shrink-0" />
           <span className="max-w-48 truncate">{video.name}</span>
           <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer la vidéo" onPress={() => setVideo(null)}>
@@ -605,7 +605,7 @@ function Composer({
         </p>
       ) : null}
       {photo ? (
-        <p className="flex min-h-11 items-center gap-2 self-start rounded-md bg-muted py-1 pr-1 pl-4 text-sm">
+        <p className="flex min-h-11 items-center gap-2 self-start rounded-full bg-muted py-1 pr-1 pl-4 text-sm">
           <Camera aria-hidden="true" className="size-4 shrink-0" />
           <span className="max-w-48 truncate">{photo.name}</span>
           <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer la photo" onPress={() => setPhoto(null)}>
@@ -658,7 +658,7 @@ function Composer({
             onPress={() => input.current?.click()}
             isDisabled={Boolean(photo) || Boolean(video) || preparing}
           >
-            <Camera aria-hidden="true" />
+            <Camera aria-hidden="true" data-icon="inline-start" />
             Photo
           </Button>
           {videos ? (
@@ -668,7 +668,7 @@ function Composer({
               onPress={() => videoInput.current?.click()}
               isDisabled={Boolean(photo) || Boolean(video) || preparing || offline}
             >
-              <Video aria-hidden="true" />
+              <Video aria-hidden="true" data-icon="inline-start" />
               Vidéo
             </Button>
           ) : null}

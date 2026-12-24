@@ -69,37 +69,8 @@ export type Quote = {
   allowed_actions: string[];
 };
 
-/** Choix que le devis attend du client, d'après les actions permises par l'API ; `null` : aucun. */
-export type QuoteChoice = "decide" | "slot";
-
-export function quoteChoice(quote: Quote): QuoteChoice | null {
-  if (quote.allowed_actions.includes("accept") || quote.allowed_actions.includes("schedule")) return "decide";
-  return quote.allowed_actions.includes("choose_slot") && quote.version.slots.length > 0 ? "slot" : null;
-}
-
-/** Même mot sur l'accueil, dans la liste et sur la demande. */
-export const QUOTE_CHOICE_LABEL: Record<QuoteChoice, string> = { decide: "Devis à décider", slot: "Créneau à choisir" };
-
-/** Devis qui attend un choix, rattaché à sa demande dans une liste. */
-export type PendingQuote = {
-  requestId: string;
-  kind: QuoteChoice;
-  totalCents: number;
-  currency: string;
-  deadline: string | null;
-};
-
 export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
   PART: "Pièce",
-  LABOR: "Main-d’œuvre",
+  LABOR: "Main-d'œuvre",
   OTHER: "Autre",
 };
-
-const slotDay = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "long", timeZone: "Europe/Paris" });
-const slotTime = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
-
-/** Créneau d'intervention : « mar. 8 décembre, 09:00 – 11:00 ». */
-export function slotText(slot: Pick<QuoteSlot, "starts_at" | "ends_at">): string {
-  const [start, end] = [new Date(slot.starts_at), new Date(slot.ends_at)];
-  return `${slotDay.format(start)}, ${slotTime.format(start)}\u00a0–\u00a0${slotTime.format(end)}`;
-}

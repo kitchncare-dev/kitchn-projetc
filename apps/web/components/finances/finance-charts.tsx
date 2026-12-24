@@ -1,81 +1,80 @@
-import { cn } from "cn";
-import type { ReactNode } from "react";
+"use client";
 
-import { RowMetaItems } from "@/components/ui/row-list";
-import type { FinanceBreakdown } from "@/lib/finances/types";
 import { formatCents } from "@/lib/quote";
+import type { FinanceBreakdown } from "@/lib/finances/types";
 
-// Montants comparés : une barre par ligne, toutes de la même couleur (`--chart`) et sur la même origine. Le nom et le
-// montant sont toujours écrits, la barre ne sert qu'à comparer d'un coup d'œil : rien ne dépend de la couleur.
-// Le rail gris est le total : 40 % du mois remplit 40 % du rail. Sans total (mois comparés entre eux), pas de rail.
+// Camembert de la répartition du mois par nature, en SVG, sans bibliothèque ; couleurs du thème (--chart-1 à --chart-4), valeurs toujours écrites.
 
-const NATURES: { key: keyof FinanceBreakdown; label: string }[] = [
-  { key: "travel_cents", label: "Déplacements" },
-  { key: "parts_cents", label: "Pièces" },
-  { key: "labor_cents", label: "Main-d’œuvre" },
-  { key: "other_cents", label: "Autres" },
+const SLICES: { key: keyof FinanceBreakdown; label: string; color: string }[] = [
+  { key: "travel_cents", label: "Déplacements", color: "var(--chart-1)" },
+  { key: "parts_cents", label: "Pièces", color: "var(--chart-2)" },
+  { key: "labor_cents", label: "Main-d'œuvre", color: "var(--chart-3)" },
+  { key: "other_cents", label: "Autres", color: "var(--chart-4)" },
 ];
 
 const percent = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 
-/** Contenu d'une ligne mesurée : nom, montant, barre. `value` et `total` (ou `max`) dans la même unité. */
-export function Measure({
-  name,
-  detail,
-  amount,
-  value,
-  muted = false,
-  ...scale
-}: {
-  name: ReactNode;
-  /** Précisions sous la barre, chacune entière. */
-  detail?: (string | null | undefined)[];
-  amount: ReactNode;
-  value: number;
-  muted?: boolean;
-} & ({ total: number } | { max: number })) {
-  const share = "total" in scale;
-  const full = share ? scale.total : scale.max;
+/** Camembert (anneau) : circonférence 100, chaque part est un trait de la longueur de son pourcentage. */
+export function BreakdownPie({ breakdown }: { breakdown: FinanceBreakdown }) {
+  const slices = SLICES.map((s) => ({ ...s, value: breakdown[s.key] })).filter((s) => s.value > 0);
+  const total = slices.reduce((t, s) => t + s.value, 0);
+  const arcs = slices.map((s, index) => {
+    const start = slices.slice(0, index).reduce((t, p) => t + (p.value / total) * 100, 0);
+    return { ...s, length: (s.value / total) * 100, offset: 25 - start };
+  });
   return (
-    <span className="flex w-full min-w-0 flex-col gap-1.5">
-      <span className="flex items-baseline justify-between gap-4">
-        <span className={cn("min-w-0 truncate font-semibold", muted && "font-normal text-muted-foreground")}>{name}</span>
-        <span className="shrink-0 font-semibold tabular-nums">{amount}</span>
-      </span>
-      <span aria-hidden="true" className={cn("block h-2", share && "bg-muted")}>
-        <span
-          className={cn("block h-full rounded-r-md", muted ? "bg-input" : "bg-chart")}
-          style={{ width: `${Math.max(full > 0 ? (value / full) * 100 : 0, value > 0 ? 1 : 0)}%` }}
-        />
-      </span>
-      {detail ? <RowMetaItems items={detail} /> : null}
-    </span>
-  );
-}
-
-/** Répartition d'un mois par nature, de la plus forte à la plus faible. */
-export function Breakdown({ breakdown }: { breakdown: FinanceBreakdown }) {
-  const parts = NATURES.map(({ key, label }) => ({ key, label, value: breakdown[key] }))
-    .filter((part) => part.value > 0)
-    .sort((a, b) => b.value - a.value);
-  const total = parts.reduce((sum, part) => sum + part.value, 0);
-  return (
-    <ul className="flex flex-col gap-5">
-      {parts.map((part) => (
-        <li key={part.key}>
-          <Measure
-            name={part.label}
-            amount={
-              <>
-                <span className="mr-3 text-sm font-normal text-muted-foreground">{percent(part.value, total)} %</span>
-                {formatCents(part.value)}
-              </>
-            }
-            value={part.value}
-            total={total}
+    <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-10">
+      <svg
+        viewBox="0 0 42 42"
+        role="img"
+        aria-label={`Répartition : ${slices.map((s) => `${s.label} ${percent(s.value, total)} %`).join(", ")}`}
+        className="size-44 shrink-0"
+      >
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--muted)" strokeWidth="7" />
+        {arcs.map((a) => (
+          <circle
+            key={a.key}
+            cx="21"
+            cy="21"
+            r="15.915"
+            fill="none"
+            stroke={a.color}
+            strokeWidth="7"
+            strokeDasharray={`${a.length} ${100 - a.length}`}
+            strokeDashoffset={a.offset}
           />
-        </li>
-      ))}
-    </ul>
+        ))}
+        {arcs.length > 1
+          ? arcs.map((a) => (
+              <line
+                key={`sep-${a.key}`}
+                x1="21"
+                y1="1.5"
+                x2="21"
+                y2="9"
+                stroke="var(--card)"
+                strokeWidth="0.8"
+                transform={`rotate(${(25 - a.offset) * 3.6} 21 21)`}
+              />
+            ))
+          : null}
+      </svg>
+      <ul className="flex w-full flex-col gap-3">
+        {slices.map((s) => (
+          <li key={s.key} className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2">
+              <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+              {s.label}
+            </span>
+            <span className="tabular-nums">
+              <span className="font-medium">{formatCents(s.value)}</span>
+              <span className="ml-2 inline-block w-11 text-right text-sm text-muted-foreground">
+                {percent(s.value, total)} %
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

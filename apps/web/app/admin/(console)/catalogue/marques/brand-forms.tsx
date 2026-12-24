@@ -1,19 +1,14 @@
 "use client";
 
-import { Pencil, X } from "lucide-react";
 import { useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { insetClass } from "@/components/ui/confirm";
 import { TextField } from "@/components/ui/field";
-import { RowList, RowMeta, RowTitle } from "@/components/ui/row-list";
-import { Status } from "@/components/ui/status";
 import type { AdminBrand } from "@/lib/admin/catalog";
 import { createBrand, setBrandTypes, updateBrand } from "@/lib/admin/catalog-actions";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
-import { cn } from "@/lib/utils";
 
 // A32 : marques (F08). Modifier le nom ou l'état ; « Types associés » : les types pour lesquels la marque est
 // suggérée à l'ajout d'un équipement (l'ensemble complet est envoyé). En ligne seulement (ADR 0013).
@@ -38,29 +33,31 @@ function BrandRow({ brand, types }: { brand: AdminBrand; types: TypeOption[] }) 
   };
 
   return (
-    <li className="flex flex-col gap-3 px-4 py-3 sm:px-3">
-      <div className="flex items-start justify-between gap-3 sm:items-center">
-        <div className="flex min-w-0 flex-col gap-1">
-          <RowTitle className={brand.is_active ? undefined : "text-muted-foreground"}>{brand.name}</RowTitle>
-          <RowMeta>
+    <li className="flex flex-col gap-4 py-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className={brand.is_active ? "font-medium" : "font-medium text-muted-foreground"}>
+            {brand.name}
+            {brand.is_active ? null : <span className="text-sm font-normal"> · désactivée</span>}
+          </p>
+          <p className="text-sm text-muted-foreground">
             {brand.equipment_types.length === 0
               ? "Suggérée pour aucun type"
               : `Suggérée pour : ${brand.equipment_types.map((type) => type.name).join(", ")}`}
-          </RowMeta>
-          {brand.is_active ? null : <Status tone="off">Désactivée</Status>}
+          </p>
         </div>
-        <span className="flex shrink-0">
-          <Button variant="ghost" aria-expanded={mode === "types"} aria-label={`Types associés à ${brand.name}`} onPress={() => toggle("types")}>
-            {mode === "types" ? "Fermer" : "Types"}
+        <span className="flex shrink-0 gap-1">
+          <Button variant="ghost" size="touch" aria-expanded={mode === "types"} aria-label={`Types associés à ${brand.name}`} onPress={() => toggle("types")}>
+            Types
           </Button>
-          <Button variant="ghost" size="icon" aria-expanded={mode === "edit"} aria-label={mode === "edit" ? `Fermer ${brand.name}` : `Modifier ${brand.name}`} onPress={() => toggle("edit")}>
-            {mode === "edit" ? <X aria-hidden="true" /> : <Pencil aria-hidden="true" />}
+          <Button variant="ghost" size="touch" aria-expanded={mode === "edit"} aria-label={`Modifier ${brand.name}`} onPress={() => toggle("edit")}>
+            {mode === "edit" ? "Fermer" : "Modifier"}
           </Button>
         </span>
       </div>
       {mode === "edit" ? (
         <form
-          className={cn(insetClass, "mb-2")}
+          className="flex flex-col gap-4 border-l-2 border-border pl-4"
           onSubmit={(event) => {
             event.preventDefault();
             run(() => updateBrand(brand.id, { name, is_active: active }), "Marque enregistrée", () => setMode("view"));
@@ -68,17 +65,17 @@ function BrandRow({ brand, types }: { brand: AdminBrand; types: TypeOption[] }) 
         >
           <TextField label="Nom" isRequired maxLength={100} value={name} onChange={setName} errorMessage={fields.name} />
           <Checkbox isSelected={active} onChange={setActive}>
-            Active (proposée à l’ajout d’un équipement)
+            Active (proposée à l&apos;ajout d&apos;un équipement)
           </Checkbox>
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" className="sm:self-start" isDisabled={busy || !name.trim()} isPending={pending}>
+          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !name.trim()} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </form>
       ) : null}
       {mode === "types" ? (
         <form
-          className={cn(insetClass, "mb-2")}
+          className="flex flex-col gap-4 border-l-2 border-border pl-4"
           onSubmit={(event) => {
             event.preventDefault();
             run(() => setBrandTypes(brand.id, [...selected]), "Types associés enregistrés", () => setMode("view"));
@@ -87,7 +84,7 @@ function BrandRow({ brand, types }: { brand: AdminBrand; types: TypeOption[] }) 
           <TextField label="Filtrer les types" value={filter} onChange={setFilter} description={`${selected.size} type${selected.size > 1 ? "s" : ""} coché${selected.size > 1 ? "s" : ""}.`} />
           {groups.length === 0 ? <p className="text-muted-foreground">Aucun type ne correspond.</p> : null}
           {groups.map((group) => (
-            <fieldset key={group} className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+            <fieldset key={group} className="flex flex-col gap-1">
               <legend className="mb-1 text-sm font-medium text-muted-foreground">{group}</legend>
               {visible
                 .filter((type) => type.group === group)
@@ -111,7 +108,7 @@ function BrandRow({ brand, types }: { brand: AdminBrand; types: TypeOption[] }) 
             </fieldset>
           ))}
           <ActionNotes offline={offline} what="enregistrer" message={message} />
-          <Button type="submit" className="sm:self-start" isDisabled={busy || !changed} isPending={pending}>
+          <Button type="submit" size="touch" className="sm:self-start" isDisabled={busy || !changed} isPending={pending}>
             {pending ? "Enregistrement…" : "Enregistrer les types"}
           </Button>
         </form>
@@ -122,11 +119,11 @@ function BrandRow({ brand, types }: { brand: AdminBrand; types: TypeOption[] }) 
 
 export function BrandList({ brands, types }: { brands: AdminBrand[]; types: TypeOption[] }) {
   return (
-    <RowList>
+    <ul className="divide-y divide-border border-y border-border">
       {brands.map((brand) => (
         <BrandRow key={`${brand.id}-${brand.name}-${brand.is_active}-${brand.equipment_types.map((type) => type.id).join(",")}`} brand={brand} types={types} />
       ))}
-    </RowList>
+    </ul>
   );
 }
 
@@ -135,7 +132,7 @@ export function NewBrand() {
   const [name, setName] = useState("");
   return (
     <form
-      className="flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-start"
+      className="flex flex-col gap-2 sm:flex-row sm:items-start"
       onSubmit={(event) => {
         event.preventDefault();
         run(() => createBrand(name), "Marque ajoutée", () => setName(""));

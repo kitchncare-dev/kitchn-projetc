@@ -1,6 +1,5 @@
 "use client";
 
-import { Notice } from "@/components/ui/notice";
 import type { OnlineStatus } from "@/lib/technician/coverage";
 import { useOnlineStatus } from "@/lib/technician/online-store";
 
@@ -11,8 +10,9 @@ export function OnlineNote({ initial }: { initial: OnlineStatus | null }) {
   const status = useOnlineStatus(initial);
   if (!status || status.online) return null;
   return (
-    <Notice tone="plain" role="status" title="Vous êtes hors ligne">
-      Vous voyez les demandes en cours, sans en être prévenu. Passez en ligne pour en accepter une.
-    </Notice>
+    <p role="status" className="border-l-2 border-border pl-3 text-sm text-muted-foreground">
+      Vous êtes hors ligne : vous voyez les demandes en cours, sans en être prévenu. Passez en ligne pour en accepter
+      une.
+    </p>
   );
 }

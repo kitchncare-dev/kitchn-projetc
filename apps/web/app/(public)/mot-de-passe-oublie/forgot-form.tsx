@@ -3,11 +3,13 @@
 import {
   startTransition,
   useActionState,
+  useEffect,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
+import { LoaderCircle, MailCheck } from "lucide-react";
 
-import { Outcome } from "@/components/site/outcome";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 
@@ -24,6 +26,7 @@ export function ForgotPasswordForm() {
   const [error, setError] = useState("");
   const [seenState, setSeenState] = useState(state);
   const [retry, setRetry] = useState(false);
+  const doneRef = useRef<HTMLHeadingElement>(null);
 
   // Nouvelle réponse du serveur : son message s'affiche sous le champ.
   if (state !== seenState) {
@@ -33,10 +36,14 @@ export function ForgotPasswordForm() {
   }
   const sent = state.status === "sent" && !retry;
 
+  useEffect(() => {
+    if (sent) doneRef.current?.focus();
+  }, [sent]);
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (email.trim() === "") {
-      setError("Saisissez l’adresse e-mail de votre compte.");
+      setError("Saisissez l'adresse e-mail de votre compte.");
       event.currentTarget
         .querySelector<HTMLInputElement>('input[name="email"]')
         ?.focus();
@@ -48,27 +55,38 @@ export function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <Outcome tone="done" title="Consultez votre messagerie">
-        <p>
-          Si un compte Kitchn existe avec l’adresse <span className="font-medium text-foreground">{state.email}</span>, un
-          lien pour choisir un nouveau mot de passe vient de lui être envoyé. Il est valable 30 minutes et ne sert qu’une
-          fois.
+      <section aria-labelledby="lien-envoye" className="flex flex-col gap-4">
+        <MailCheck aria-hidden="true" className="size-8 text-primary" />
+        <h2
+          id="lien-envoye"
+          ref={doneRef}
+          tabIndex={-1}
+          className="text-2xl font-semibold outline-none"
+        >
+          Consultez votre messagerie
+        </h2>
+        <p className="text-muted-foreground">
+          Si un compte Kitchn existe avec l&apos;adresse{" "}
+          <span className="font-medium text-foreground">{state.email}</span>, un
+          lien pour choisir un nouveau mot de passe vient de lui être envoyé. Il
+          est valable 30 minutes et ne sert qu&apos;une fois.
         </p>
-        <p>
-          Rien reçu après quelques minutes ? Regardez dans les courriers indésirables, ou{" "}
+        <p className="text-muted-foreground">
+          Rien reçu après quelques minutes ? Regardez dans les courriers
+          indésirables, ou{" "}
           <button
             type="button"
             onClick={() => {
               setEmail(state.email);
               setRetry(true);
             }}
-            className="cursor-pointer text-anchor"
+            className="font-medium text-primary underline underline-offset-4"
           >
             refaites une demande
           </button>
           .
         </p>
-      </Outcome>
+      </section>
     );
   }
 
@@ -88,8 +106,24 @@ export function ForgotPasswordForm() {
         }}
         errorMessage={error}
       />
-      <Button type="submit" size="touch" isDisabled={pending} isPending={pending} className="w-full sm:w-auto sm:self-start">
-        {pending ? "Envoi en cours" : "Recevoir un lien"}
+      <Button
+        type="submit"
+        size="touch"
+        isDisabled={pending}
+        className="w-full"
+      >
+        {pending ? (
+          <>
+            <LoaderCircle
+              aria-hidden="true"
+              data-icon="inline-start"
+              className="animate-spin"
+            />
+            Envoi en cours
+          </>
+        ) : (
+          "Recevoir un lien"
+        )}
       </Button>
     </form>
   );

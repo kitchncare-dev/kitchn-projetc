@@ -16,13 +16,11 @@ import {
   type TextFieldProps as TextFieldPrimitiveProps,
 } from "react-aria-components"
 
-import { controlClass, textAreaClass } from "./control"
-
 // Champs de formulaire dans le style shadcn/ui (variante « aria »), construits sur react-aria-components :
 // libellé associé, aide, message d'erreur relié au champ (aria-describedby, aria-invalid).
 // L'erreur est fournie par le formulaire (`errorMessage`) : il décide quand l'afficher et l'efface
 // dès que la saisie redevient correcte. Couleurs et rayons : uniquement les variables du thème.
-// Apparence : components/ui/control.ts (docs/web/identite-visuelle.md, section 7).
+// Forme (choix du propriétaire, 2026-12-08) : champs d'une ligne en pilule, zones de texte en rayon net (rounded-xl).
 
 function Label({ className, ...props }: LabelProps) {
   return (
@@ -38,7 +36,14 @@ function Input({ className, ...props }: InputProps) {
   return (
     <InputPrimitive
       data-slot="input"
-      className={cn(controlClass, "read-only:bg-muted", className)}
+      className={cn(
+        "block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-200",
+        "placeholder:text-muted-foreground data-hovered:border-foreground/60",
+        "data-focused:border-ring data-focused:ring-4 data-focused:ring-ring/20",
+        "data-invalid:border-destructive data-invalid:data-focused:ring-destructive/20",
+        "data-disabled:cursor-not-allowed data-disabled:opacity-50 read-only:bg-muted",
+        className
+      )}
       {...props}
     />
   )
@@ -48,7 +53,14 @@ function TextArea({ className, ...props }: TextAreaProps) {
   return (
     <TextAreaPrimitive
       data-slot="textarea"
-      className={cn(textAreaClass, "read-only:bg-muted", className)}
+      className={cn(
+        "block min-h-32 w-full min-w-0 rounded-xl border border-input bg-card px-4 py-3 text-base text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-200",
+        "placeholder:text-muted-foreground data-hovered:border-foreground/60",
+        "data-focused:border-ring data-focused:ring-4 data-focused:ring-ring/20",
+        "data-invalid:border-destructive data-invalid:data-focused:ring-destructive/20",
+        "data-disabled:cursor-not-allowed data-disabled:opacity-50 read-only:bg-muted",
+        className
+      )}
       {...props}
     />
   )
@@ -69,7 +81,7 @@ function FieldError({ className, ...props }: FieldErrorProps) {
   return (
     <FieldErrorPrimitive
       data-slot="field-error"
-      className={cn("text-sm font-medium text-destructive", className)}
+      className={cn("text-sm text-destructive motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1", className)}
       {...props}
     />
   )
@@ -145,7 +157,7 @@ function FieldLegend({ className, ...props }: React.ComponentProps<"legend">) {
   return (
     <legend
       data-slot="field-legend"
-      className={cn("mb-5 font-heading text-xl font-bold", className)}
+      className={cn("mb-6 font-heading text-xl font-semibold", className)}
       {...props}
     />
   )

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
@@ -31,7 +32,7 @@ export function Invitations({ invitations }: { invitations: Invitation[] }) {
   return (
     <section aria-labelledby="invitations-titre" className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <h2 id="invitations-titre" className="text-xl font-bold">
+        <h2 id="invitations-titre" className="text-xl font-semibold">
           {visible.length > 1 ? "Vos invitations" : "Votre invitation"}
         </h2>
         <p className="text-muted-foreground">
@@ -101,9 +102,9 @@ function InvitationRow({
   return (
     <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="font-semibold">{invitation.organization_name}</p>
+        <p className="font-medium">{invitation.organization_name}</p>
         <p className="text-sm text-muted-foreground">
-          {roleLabel(invitation.role)} · valable jusqu’au {day.format(new Date(invitation.expires_at))}
+          {roleLabel(invitation.role)} · valable jusqu&apos;au {day.format(new Date(invitation.expires_at))}
         </p>
         {message ? (
           <p id={messageId} role="alert" className="mt-2 text-sm font-medium text-destructive">
@@ -111,9 +112,10 @@ function InvitationRow({
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 gap-3">
+      <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row">
         <Button
           variant="outline"
+          size="touch"
           isDisabled={joining || offline}
           onPress={() => void decline()}
           aria-describedby={message ? messageId : undefined}
@@ -121,12 +123,19 @@ function InvitationRow({
           Refuser
         </Button>
         <Button
+          size="touch"
           isDisabled={joining || offline}
-          isPending={joining}
           onPress={join}
           aria-describedby={message ? messageId : undefined}
         >
-          {joining ? "Adhésion…" : "Rejoindre"}
+          {joining ? (
+            <>
+              <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+              Adhésion…
+            </>
+          ) : (
+            "Rejoindre"
+          )}
         </Button>
       </div>
     </li>

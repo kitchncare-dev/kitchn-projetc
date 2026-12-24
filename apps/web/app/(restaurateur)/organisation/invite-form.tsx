@@ -21,13 +21,13 @@ export function InviteForm() {
 
   if (!open)
     return (
-      <Button variant="outline" className="self-start" onPress={() => setOpen(true)}>
+      <Button variant="outline" size="touch" className="w-full sm:w-auto sm:self-start" onPress={() => setOpen(true)}>
         Inviter un membre
       </Button>
     );
   return (
     <form
-      className="flex flex-col gap-4 rounded-xl bg-muted p-4 sm:p-5"
+      className="flex flex-col gap-4 border-t border-border pt-4"
       onSubmit={(event) => {
         event.preventDefault();
         run(() => inviteMember(email, role), "Invitation envoyée", () => {
@@ -39,11 +39,11 @@ export function InviteForm() {
       <TextField label="Adresse e-mail" type="email" isRequired autoComplete="off" maxLength={254} value={email} onChange={setEmail} />
       <SelectField label="Rôle" value={role} onChange={setRole} options={CUSTOMER_ROLES.map((value) => ({ value, label: roleLabel(value) }))} />
       <ActionNotes offline={offline} what="inviter" message={message} />
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" isDisabled={busy || !email.includes("@")} isPending={pending}>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button type="submit" size="touch" isDisabled={busy || !email.includes("@")} isPending={pending}>
           {pending ? "Envoi…" : "Inviter"}
         </Button>
-        <Button variant="ghost" isDisabled={pending} onPress={() => setOpen(false)}>
+        <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOpen(false)}>
           Annuler
         </Button>
       </div>

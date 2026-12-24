@@ -1,15 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useCallback, useRef, useState, useTransition } from "react";
-import { KeyRound, Navigation } from "lucide-react";
+import { useCallback, useState, useTransition, type FormEvent } from "react";
+import { Clock, KeyRound, MapPin, Navigation } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
-import { Confirm } from "@/components/ui/confirm";
-import { Notice } from "@/components/ui/notice";
-import { Plate } from "@/components/ui/plate";
-import { Status } from "@/components/ui/status";
 import { toast } from "@/components/ui/toaster";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -38,7 +34,7 @@ function arrivalText(arrival: Arrival): string {
         : `Vous êtes sur place : arrivée confirmée après ${arrival.required_minutes} min.`;
     default:
       return arrival.last_distance_m !== null
-        ? `À ${arrival.last_distance_m >= 1000 ? `${(arrival.last_distance_m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(arrival.last_distance_m)} m`} de l’adresse.`
+        ? `À ${arrival.last_distance_m >= 1000 ? `${(arrival.last_distance_m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(arrival.last_distance_m)} m`} de l'adresse.`
         : "Position pas encore reçue.";
   }
 }
@@ -71,33 +67,32 @@ function WithdrawMission({ assignmentId }: { assignmentId: string }) {
 
   if (!confirming)
     return (
-      <Button variant="destructive" className="-ml-4 self-start" onPress={() => setConfirming(true)}>
+      <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => setConfirming(true)}>
         Me désister
       </Button>
     );
   return (
-    <Confirm
-      title="Vous désister de cette mission ?"
-      actions={
-        <>
-          <Button
-            variant="danger"
-            size="touch"
-            isDisabled={busy}
-            isPending={pending}
-            onPress={() => run(() => withdrawMission(assignmentId), "Mission abandonnée", () => router.push("/technicien/affectations"))}
-          >
-            {pending ? "Envoi…" : "Me désister"}
-          </Button>
-          <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
-            Retour
-          </Button>
-        </>
-      }
-    >
-      <p>La demande est proposée aussitôt aux autres techniciens. Aucun frais de déplacement ne vous est dû.</p>
+    <div className="flex flex-col gap-3 border-t border-border pt-4">
+      <p className="font-medium">Vous désister de cette mission ?</p>
+      <p className="text-sm text-muted-foreground">
+        La demande est proposée aussitôt aux autres techniciens. Aucun frais de déplacement ne vous est dû.
+      </p>
       <ActionNotes offline={offline} what="vous désister" message={message} />
-    </Confirm>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button
+          variant="destructive"
+          size="touch"
+          isDisabled={busy}
+          isPending={pending}
+          onPress={() => run(() => withdrawMission(assignmentId), "Mission abandonnée", () => router.push("/technicien/affectations"))}
+        >
+          {pending ? "Envoi…" : "Me désister"}
+        </Button>
+        <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
+          Retour
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -133,23 +128,18 @@ function LateCheck({
   }
 
   return (
-    <Notice
-      tone="warning"
-      role="alert"
-      title="Êtes-vous toujours en route ?"
-      action={
-        <div className="flex flex-col gap-3">
-          <ActionNotes offline={offline} what="confirmer" message={message} />
-          <Button size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending} onPress={confirm}>
-            <Navigation aria-hidden="true" />
-            {pending ? "Envoi…" : "Je suis toujours en route"}
-          </Button>
-        </div>
-      }
-    >
-      Votre heure d’arrivée prévue est dépassée. Confirmez avant {timeFormat.format(new Date(replyBefore))}, sinon la demande
-      sera proposée à d’autres techniciens.
-    </Notice>
+    <div role="alert" className="flex flex-col gap-3 border-l-2 border-primary pl-4">
+      <p className="font-medium">Êtes-vous toujours en route ?</p>
+      <p className="text-sm">
+        Votre heure d&apos;arrivée prévue est dépassée. Confirmez avant {timeFormat.format(new Date(replyBefore))}, sinon la demande sera
+        proposée à d&apos;autres techniciens.
+      </p>
+      <ActionNotes offline={offline} what="confirmer" message={message} />
+      <Button size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending} onPress={confirm}>
+        <Navigation aria-hidden="true" data-icon="inline-start" />
+        {pending ? "Envoi…" : "Je suis toujours en route"}
+      </Button>
+    </div>
   );
 }
 
@@ -182,7 +172,7 @@ function ArrivalCodeForm({ assignmentId }: { assignmentId: string }) {
       />
       <ActionNotes offline={offline} what="valider votre arrivée" message={message} />
       <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto" isDisabled={busy} isPending={pending}>
-        <KeyRound aria-hidden="true" />
+        <KeyRound aria-hidden="true" data-icon="inline-start" />
         {pending ? "Vérification…" : "Valider mon arrivée"}
       </Button>
     </form>
@@ -214,8 +204,6 @@ export function TravelTracker({
   const [arrival, setArrival] = useState(initialArrival);
   const [travelStartedAt, setTravelStartedAt] = useState(initialTravelStartedAt);
   const [lateness, setLateness] = useState(initialLateness);
-  // Le statut du fronton est rendu par le serveur : la page est relue à chaque changement d'étape, pas à chaque position
-  const shownStatus = useRef(initialArrival.status);
   const { geolocation, geoError, lastSentAt } = usePositionTracking(
     assignmentId,
     canSend && Boolean(travelStartedAt) && arrival.status !== "CONFIRMED",
@@ -225,9 +213,6 @@ export function TravelTracker({
         setLateness(assignment.lateness);
         if (assignment.arrival.status === "CONFIRMED") {
           toast({ title: "Arrivée confirmée", description: "Le client est prévenu. Vous pouvez faire le diagnostic." });
-        }
-        if (assignment.arrival.status !== shownStatus.current) {
-          shownStatus.current = assignment.arrival.status;
           router.refresh();
         }
       },
@@ -258,23 +243,22 @@ export function TravelTracker({
           ? `Le client est prévenu. Arrivée prévue vers ${timeFormat.format(new Date(expected))}.`
           : "Le client est prévenu de votre départ.",
       });
-      shownStatus.current = result.data.arrival.status;
-      router.refresh();
     });
   }
 
   if (arrival.status === "CONFIRMED") {
     return (
-      <Status tone="done" className="text-base">
+      <p className="flex items-start gap-2">
+        <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
         {arrivalText(arrival)}
-      </Status>
+      </p>
     );
   }
 
   if (!travelStartedAt) {
     return canStart ? (
-      <div className="flex flex-col gap-4">
-        <p>
+      <div className="flex flex-col gap-3">
+        <p className="text-muted-foreground">
           Indiquez votre départ : le client est prévenu et votre arrivée est confirmée après {arrival.required_minutes} minutes sur place, ou
           tout de suite avec le code du client.
         </p>
@@ -284,7 +268,7 @@ export function TravelTracker({
           </p>
         ) : null}
         <Button size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} onPress={start}>
-          <Navigation aria-hidden="true" />
+          <Navigation aria-hidden="true" data-icon="inline-start" />
           {pending ? "Envoi…" : "Je pars"}
         </Button>
         {codeForm}
@@ -292,7 +276,7 @@ export function TravelTracker({
       </div>
     ) : (
       <div className="flex flex-col gap-3">
-        <p className="text-muted-foreground">Le départ n’est plus possible pour cette mission.</p>
+        <p className="text-muted-foreground">Le départ n&apos;est plus possible pour cette mission.</p>
         {codeForm}
         {withdrawal}
       </div>
@@ -300,18 +284,19 @@ export function TravelTracker({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3" aria-live="polite">
-        <Plate
-          items={[
-            { label: "Parti à", value: timeFormat.format(new Date(travelStartedAt)) },
-            {
-              label: "Arrivée prévue",
-              value: lateness?.expected_arrival_at ? `vers ${timeFormat.format(new Date(lateness.expected_arrival_at))}` : null,
-            },
-            { label: "Retard", value: lateness?.late_since ? "Signalé au client" : null, wide: true },
-          ]}
-        />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2" aria-live="polite">
+        <p className="flex items-start gap-2 font-medium">
+          <Navigation aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+          En route depuis {timeFormat.format(new Date(travelStartedAt))}
+        </p>
+        {lateness?.expected_arrival_at ? (
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            Arrivée prévue vers {timeFormat.format(new Date(lateness.expected_arrival_at))}
+            {lateness.late_since ? " (retard signalé au client)" : ""}
+          </p>
+        ) : null}
         <p>{arrivalText(arrival)}</p>
         <p className="text-sm text-muted-foreground">
           Gardez cette page ouverte : votre position part toutes les minutes
