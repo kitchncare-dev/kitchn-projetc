@@ -44,10 +44,10 @@ export function NotificationBell({
   return (
     <Link
       href={href}
-      aria-label={label}
       className="relative flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-secondary"
     >
       <Bell aria-hidden="true" className="size-6" />
+      <span className="sr-only">{label}</span>
       {count > 0 ? (
         <span
           aria-hidden="true"

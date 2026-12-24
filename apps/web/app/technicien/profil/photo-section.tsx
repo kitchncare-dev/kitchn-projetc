@@ -50,12 +50,14 @@ export function PhotoSection({ firstName, lastName, hasPhoto }: { firstName: str
       />
       <Sheet
         label="Photo de profil"
-        triggerLabel={hasPhoto ? "Changer ma photo de profil" : "Ajouter une photo de profil"}
         triggerClassName="flex shrink-0 cursor-pointer flex-col items-center gap-1 rounded-md text-sm font-semibold hover:underline"
         row={
           <>
             {avatar}
-            <span aria-hidden="true">{hasPhoto ? "Changer" : "Photo"}</span>
+            <span>
+              {hasPhoto ? "Changer" : "Photo"}
+              <span className="sr-only">{hasPhoto ? " ma photo de profil" : " de profil : ajouter"}</span>
+            </span>
           </>
         }
       >

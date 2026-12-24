@@ -245,7 +245,6 @@ export function ScheduleCalendar({
                           }}
                           type="button"
                           aria-haspopup="dialog"
-                          aria-label={`${name}${isToday ? ", aujourd'hui" : ""}, ${plural(list.length).toLowerCase()}${blocked}`}
                           onClick={() => openDay(key)}
                           whileTap={reduceMotion ? undefined : { scale: 0.96 }}
                           className={cn(
@@ -253,7 +252,11 @@ export function ScheduleCalendar({
                             dayOff ? "bg-secondary" : "bg-background",
                           )}
                         >
+                          <span className="sr-only">
+                            {`${name}${isToday ? ", aujourd'hui" : ""}, ${plural(list.length).toLowerCase()}${blocked}`}
+                          </span>
                           <span
+                            aria-hidden="true"
                             className={cn(
                               "flex size-7 items-center justify-center rounded-md text-sm tabular-nums",
                               isToday
@@ -263,7 +266,7 @@ export function ScheduleCalendar({
                           >
                             {day}
                           </span>
-                          <span aria-hidden="true" className="flex min-h-2 max-w-full gap-1 sm:flex-col">
+                          <span className="flex min-h-2 max-w-full gap-1 sm:flex-col">
                             {list.slice(0, MAX_DOTS).map((item) => (
                               <span
                                 key={`${item.kind}-${item.service_request_id}`}

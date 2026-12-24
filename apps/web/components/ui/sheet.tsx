@@ -22,12 +22,10 @@ export function Sheet({
   label,
   title,
   icon,
-  hint,
   disabled = false,
   variant = "secondary",
   row,
   triggerClassName,
-  triggerLabel,
   openOnHash,
   fullScreen = false,
   children,
@@ -36,16 +34,12 @@ export function Sheet({
   /** Titre du panneau ; par défaut, le libellé du bouton. */
   title?: string;
   icon?: ReactNode;
-  /** Précision lue avec le bouton grisé (« pas encore envoyé »). */
-  hint?: string;
   disabled?: boolean;
   variant?: "default" | "secondary" | "outline";
-  /** Déclencheur en ligne de liste (icône, libellé, chevron) au lieu d'un bouton. */
+  /** Déclencheur en ligne de liste (icône, libellé, chevron) au lieu d'un bouton. Son texte est son nom accessible. */
   row?: ReactNode;
   /** Classes du déclencheur `row` à la place de la ligne de liste (ex. avatar rond cliquable). */
   triggerClassName?: string;
-  /** Nom accessible du déclencheur quand son contenu n'en donne pas (avatar). */
-  triggerLabel?: string;
   openOnHash?: string;
   fullScreen?: boolean;
   children: ReactNode;
@@ -68,7 +62,6 @@ export function Sheet({
     <DialogTrigger isOpen={choice ?? hashOpen} onOpenChange={onOpenChange}>
       <Button
         isDisabled={disabled}
-        aria-label={triggerLabel ?? (hint ? `${label}, ${hint}` : undefined)}
         className={
           row && triggerClassName
             ? triggerClassName

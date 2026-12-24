@@ -25,12 +25,13 @@ export function ColorSchemeSwitch({ className }: { className?: string }) {
             key={value}
             type="button"
             aria-pressed={checked}
-            aria-label={label}
+            // « Auto » est écrit : son nom reste le texte visible
+            aria-label={Icon ? label : undefined}
             title={label}
             onClick={() => saveColorScheme(value)}
             className={segmentClass(checked)}
           >
-            {Icon ? <Icon aria-hidden="true" className="size-5" /> : <span aria-hidden="true">Auto</span>}
+            {Icon ? <Icon aria-hidden="true" className="size-5" /> : <span>Auto</span>}
           </button>
         );
       })}

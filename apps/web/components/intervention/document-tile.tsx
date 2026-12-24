@@ -31,7 +31,6 @@ export function DocumentTile({
       label={label}
       title={title ?? label}
       disabled={!state}
-      hint={state ?? "pas encore envoyé"}
       triggerClassName="flex min-h-26 min-w-0 cursor-pointer flex-col items-start justify-between gap-3 p-3 text-left hover:bg-muted focus-visible:-outline-offset-3 data-disabled:cursor-not-allowed data-disabled:bg-muted data-disabled:text-muted-foreground sm:p-4"
       row={
         <>

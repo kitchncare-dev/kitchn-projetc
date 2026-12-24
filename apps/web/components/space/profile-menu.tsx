@@ -76,12 +76,12 @@ export function ProfileMenu({
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={`Profil de ${firstName} ${lastName}`}
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left hover:bg-secondary md:px-2"
       >
         <Avatar firstName={firstName} lastName={lastName} size="sm" className="hidden sm:inline-flex" />
-        <span aria-hidden="true" className="min-w-0">
+        <span className="sr-only">Profil : </span>
+        <span className="min-w-0">
           <span className="block truncate leading-tight font-semibold">{establishment?.name ?? organization}</span>
           <span className="block truncate text-sm leading-tight text-muted-foreground">
             {firstName} {lastName}
