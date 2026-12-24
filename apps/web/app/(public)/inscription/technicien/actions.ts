@@ -242,7 +242,7 @@ export async function signupTechnician(
         if (error.code === "siret_taken") {
           return failure(progress, created, {
             siret:
-              "Ce SIRET est déjà inscrit. Si c’est le vôtre, connectez-vous avec le compte qui l’a enregistré.",
+              "Ce SIRET est déjà inscrit. Si c'est le vôtre, connectez-vous avec le compte qui l'a enregistré.",
           });
         }
         if (error.code === "address_not_found")

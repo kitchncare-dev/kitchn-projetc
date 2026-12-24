@@ -1,11 +1,11 @@
 "use client";
 
-import { startTransition, useActionState, useId, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { LoaderCircle, MailCheck } from "lucide-react";
 
-import { Outcome } from "@/components/site/outcome";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
-import { Notice } from "@/components/ui/notice";
+import { cn } from "@/lib/utils";
 
 import { sendContactMessage } from "./actions";
 import { validateContact, type ContactField, type ContactState, type ContactValues } from "./validation";
@@ -21,6 +21,7 @@ export function ContactForm() {
   const [seenState, setSeenState] = useState(state);
   const [again, setAgain] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const doneRef = useRef<HTMLHeadingElement>(null);
   const alertId = useId();
 
   // Nouvelle réponse du serveur : ses erreurs s'affichent sous les champs.
@@ -31,6 +32,10 @@ export function ContactForm() {
     if (state.status === "sent") setValues(EMPTY);
   }
   const sent = state.status === "sent" && !again;
+
+  useEffect(() => {
+    if (sent) doneRef.current?.focus();
+  }, [sent]);
 
   function update(field: ContactField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -53,20 +58,25 @@ export function ContactForm() {
 
   if (sent) {
     return (
-      <Outcome
-        tone="done"
-        title="Message envoyé"
-        action={
-          <Button variant="outline" size="touch" onPress={() => setAgain(true)}>
-            Écrire un autre message
-          </Button>
-        }
-      >
-        <p>
-          Merci, nous avons bien reçu votre message. Nous vous répondrons à l’adresse{" "}
+      <section aria-labelledby="message-envoye" className="flex flex-col gap-4">
+        <MailCheck aria-hidden="true" className="size-8 text-primary" />
+        <h2 id="message-envoye" ref={doneRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
+          Message envoyé
+        </h2>
+        <p className="max-w-prose text-muted-foreground">
+          Merci, nous avons bien reçu votre message. Nous vous répondrons à l&apos;adresse{" "}
           <span className="font-medium text-foreground">{state.values.email}</span>.
         </p>
-      </Outcome>
+        <p>
+          <button
+            type="button"
+            onClick={() => setAgain(true)}
+            className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+          >
+            Écrire un autre message
+          </button>
+        </p>
+      </section>
     );
   }
 
@@ -80,8 +90,15 @@ export function ContactForm() {
       className="flex flex-col gap-6"
       aria-describedby={generalError ? alertId : undefined}
     >
-      <div id={alertId} role="alert" className={generalError ? undefined : "hidden"}>
-        {generalError ? <Notice tone="danger">{generalError}</Notice> : null}
+      <div
+        id={alertId}
+        role="alert"
+        className={cn(
+          "rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive",
+          !generalError && "hidden",
+        )}
+      >
+        {generalError}
       </div>
       <TextField
         label="Nom"
@@ -126,8 +143,15 @@ export function ContactForm() {
         onChange={(value) => update("message", value)}
         errorMessage={errors.message}
       />
-      <Button type="submit" size="touch" isDisabled={pending} isPending={pending} className="w-full sm:w-auto sm:self-start">
-        {pending ? "Envoi en cours" : "Envoyer le message"}
+      <Button type="submit" size="touch" isDisabled={pending} className="w-full sm:w-auto sm:self-start">
+        {pending ? (
+          <>
+            <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+            Envoi en cours
+          </>
+        ) : (
+          "Envoyer le message"
+        )}
       </Button>
     </form>
   );

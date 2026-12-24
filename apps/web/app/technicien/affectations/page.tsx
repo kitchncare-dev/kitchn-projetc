@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Fronton, PageBody, PageSkeleton, RowsSkeleton } from "@/components/ui/fronton";
-import { TabLinks } from "@/components/ui/tab-links";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { getTechnicianContext } from "@/lib/technician/context";
 import { parsePage } from "@/lib/technician/offers";
 import { fetchAssignments, fetchMissionHistory } from "@/lib/technician/offers-server";
@@ -42,6 +41,15 @@ async function Missions({ history, page }: { history: boolean; page: number }) {
   );
 }
 
+function MissionsSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-4">
+      <div className="h-20 animate-pulse rounded-md bg-muted" />
+      <div className="h-20 animate-pulse rounded-md bg-muted" />
+    </div>
+  );
+}
+
 async function Content({ searchParams }: { searchParams: PageProps<"/technicien/affectations">["searchParams"] }) {
   const params = await searchParams;
   const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -49,33 +57,36 @@ async function Content({ searchParams }: { searchParams: PageProps<"/technicien/
   const page = parsePage(one(params.page));
   return (
     <>
-      <Fronton
-        title="Missions"
-        tabs={
-          <TabLinks
-            label="Missions"
-            items={[
-              { key: "en-cours", label: "En cours", href: "/technicien/affectations", current: !history },
-              { key: "historique", label: "Historique", href: "/technicien/affectations?onglet=historique", current: history },
-            ]}
-          />
-        }
+      <FilterChips
+        label="Missions"
+        items={[
+          { key: "en-cours", label: "En cours", href: "/technicien/affectations", current: !history },
+          {
+            key: "historique",
+            label: "Historique",
+            href: "/technicien/affectations?onglet=historique",
+            current: history,
+          },
+        ]}
       />
-      <PageBody>
-        <Suspense key={`${history}:${page}`} fallback={<RowsSkeleton />}>
-          <Missions history={history} page={page} />
-        </Suspense>
-      </PageBody>
+      <Suspense key={`${history}:${page}`} fallback={<MissionsSkeleton />}>
+        <Missions history={history} page={page} />
+      </Suspense>
     </>
   );
 }
 
 export default function MissionsPage({ searchParams }: PageProps<"/technicien/affectations">) {
   return (
-    <main id="contenu" className="flex flex-1 flex-col">
-      <Suspense fallback={<PageSkeleton title="Missions" tabs />}>
-        <Content searchParams={searchParams} />
-      </Suspense>
+    <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+      <div className="mx-auto w-full max-w-4xl">
+        <h1 className="text-3xl font-semibold tracking-tight">Missions</h1>
+        <div className="mt-8 flex flex-col gap-6">
+          <Suspense fallback={<MissionsSkeleton />}>
+            <Content searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </div>
     </main>
   );
 }

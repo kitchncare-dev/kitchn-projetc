@@ -53,7 +53,7 @@ export function MediaGallery({ items, className }: { items: MediaItem[]; classNa
                 <button
                   type="button"
                   onClick={() => setOpen(index)}
-                  className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md text-left text-sm font-medium underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   {item.kind === "pdf" ? (
                     <FileText aria-hidden="true" className="size-4 shrink-0" />
@@ -105,7 +105,7 @@ export function MediaPhoto({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Afficher ${item.name} en plein écran`}
-        className="block w-full max-w-sm cursor-zoom-in self-start overflow-hidden rounded-xl border border-border text-left"
+        className="block w-full max-w-sm cursor-zoom-in self-start overflow-hidden rounded-xl border border-border text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         {failed ? (
           <span className="flex h-32 items-center justify-center bg-muted text-muted-foreground">
@@ -148,7 +148,7 @@ export function MediaThumbnail({
       onClick={onOpen}
       aria-label={`Afficher ${item.name} en plein écran`}
       className={cn(
-        "group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl bg-muted",
+        "group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
         className,
       )}
     >
@@ -181,12 +181,12 @@ export function MediaThumbnail({
             />
           )}
           <span className="absolute inset-0 flex items-center justify-center">
-            <span className="flex size-11 items-center justify-center rounded-md bg-background/80 text-foreground">
+            <span className="flex size-11 items-center justify-center rounded-full bg-background/80 text-foreground">
               <Play aria-hidden="true" className="size-5 translate-x-px" />
             </span>
           </span>
           {item.durationMs ? (
-            <span className="absolute right-1.5 bottom-1.5 rounded-md bg-background/80 px-2 text-sm font-medium tabular-nums">
+            <span className="absolute right-1.5 bottom-1.5 rounded-full bg-background/80 px-2 text-sm font-medium tabular-nums">
               {formatDuration(item.durationMs)}
             </span>
           ) : null}

@@ -23,8 +23,6 @@ export function SearchProgress({ startedAt, endsAt }: { startedAt: string; endsA
     const first = window.requestAnimationFrame(() => {
       const at = ratioAt(now, start, end);
       setFilled({ value: at, ms: 0, at });
-      // Animations coupées : la barre reste à sa vraie position (la transition, écourtée, la remplirait d'un coup).
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       second = window.requestAnimationFrame(() => setFilled({ value: 1, ms: Math.max(0, end - now), at }));
     });
     return () => {
@@ -42,10 +40,10 @@ export function SearchProgress({ startedAt, endsAt }: { startedAt: string; endsA
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(filled.at * 100)}
-        className="h-1.5 w-full overflow-hidden rounded-sm bg-muted"
+        className="h-2 w-full overflow-hidden rounded-full bg-muted"
       >
         <div
-          className="h-full origin-left bg-foreground ease-linear"
+          className="h-full origin-left rounded-full bg-primary ease-linear"
           style={{
             transform: `scaleX(${filled.value})`,
             transitionProperty: "transform",

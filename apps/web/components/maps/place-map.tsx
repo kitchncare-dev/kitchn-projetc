@@ -17,7 +17,7 @@ function pin() {
   const element = document.createElement("span");
   element.setAttribute("role", "img");
   element.setAttribute("aria-label", "Lieu de retrait");
-  element.className = "block size-5 rounded-full border-4 border-background bg-primary shadow-float";
+  element.className = "block size-5 rounded-full border-4 border-background bg-primary shadow-md";
   return element;
 }
 

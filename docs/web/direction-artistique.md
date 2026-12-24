@@ -1,7 +1,6 @@
 # Direction artistique : règles de design
 
 - **Statut** : décidé par le propriétaire le 2026-12-05. S'applique à toutes les pages de `apps/web`.
-- **Révisé le 2026-12-23** : couleurs, polices, formes, boutons, listes, composition et navigation sont décrits dans **`identite-visuelle.md`** (« Le fronton et la touche »), qui remplace la « Référence ajoutée le 2026-12-08 » et les tableaux de la « Refonte de l'interface (2026-12-08) ». Les règles du propriétaire ci-dessous restent entières.
 - **Ordre de priorité** : ces règles complètent la skill `kitchn-design` (palette, typographie, états d'écran, accessibilité) ; en cas de contradiction avec une skill installée (`design-taste-frontend`…), **ce fichier et `kitchn-design` priment**.
 - Le texte d'origine fourni par le propriétaire est recopié en annexe, sans modification.
 
@@ -25,13 +24,13 @@ Le site est surtout une **application de travail** (demandes, devis, missions), 
 
 | Sujet | Règle | Exemple dans notre site |
 |---|---|---|
-| Identité | Une identité visuelle propre au métier de la maintenance en cuisine professionnelle, définie **avant** de coder (palette, typographie, rayon) dans `identite-visuelle.md`. | Pas de gabarit SaaS générique. |
+| Identité | Une identité visuelle propre au métier de la maintenance en cuisine professionnelle, définie **avant** de coder (palette, typographie, rayon) dans `kitchn-design`, section 1. | Pas de gabarit SaaS générique. |
 | Mise en page | Hiérarchie nette entre l'information principale et le secondaire ; espace vide utilisé volontairement ; pas la même composition répétée de section en section. | `/demandes/{id}` : le statut et l'action attendue en tête, le reste en dessous, en panneaux titrés. |
-| Cartes | Réservées aux documents et aux offres à prendre (devis, proposition, annonce de pièce). Un objet qu'on parcourt est une ligne à filets. Jamais de carte dans une carte. | Liste des demandes, des équipements et des missions : lignes, avec voyant ou pictogramme à gauche. |
+| Cartes | **Révisé le 2026-12-08** (voir « Refonte de l'interface ») : chaque élément d'une liste d'objets est une **carte légère** (bord fin, sans ombre, cliquable en entier) ; les blocs d'une page de détail sont des **panneaux** titrés. Jamais de carte dans une carte. | Liste des demandes, des équipements, des propositions et des missions : une carte par objet. |
 | Typographie | Élément central : un vrai couple de polices choisi pour la marque (pas Inter par défaut), contrastes forts entre titres, texte, libellés et métadonnées, longueur de ligne et interlignage soignés. | Montants et délais en chiffres tabulaires bien visibles. |
 | Couleurs | Palette limitée et décidée ; une couleur d'accent utilisée avec intention (action principale, alerte) ; pas de violet-bleu-rose « IA ». Aucun dégradé sans raison de design écrite. | Le compte à rebours du devis peut utiliser l'accent ; le reste reste neutre. |
-| Composants | Boutons, navigation, menus et états interactifs dessinés pour le projet (thème de shadcn/ui), pas laissés par défaut ; rayons nets (4 px pour ce qui se presse, 6 px pour ce qui contient) ; ombres et bordures seulement quand elles séparent quelque chose ou que l'élément flotte. | Une seule touche jaune par écran. |
-| Formes à éviter par défaut | Conteneurs très arrondis ou en pilule, verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
+| Composants | Boutons, navigation, menus et états interactifs dessinés pour le projet (thème de shadcn/ui), pas laissés par défaut ; rayons variés selon l'usage (pilule pour ce qui se clique, rayon net pour ce qui contient) ; ombres et bordures seulement quand elles séparent quelque chose ou que l'élément flotte. | Bouton principal cuivre unique par zone. |
+| Formes à éviter par défaut | Conteneurs très arrondis ou en pilule (la pilule est réservée à ce qui se clique et aux champs d'une ligne, décisions du 2026-12-08), verre dépoli, formes flottantes décoratives, badges inutiles (« Nouveau », « IA »), grille de trois cartes de fonctionnalités, héros centré générique. | — |
 | Images | Photos réelles et pertinentes (équipements, cuisines), cadrages choisis ; aucune illustration générique ou générée ; jamais d'image pour remplir un vide. Dans l'application, les images sont celles des utilisateurs (photos d'équipement, pièces jointes). | Fiche équipement : photo de l'appareil. |
 | Animations | Discrètes et utiles (retour d'une action, apparition d'un bloc) ; pas d'animations au défilement, de parallaxe ni d'éléments flottants ; respecter `prefers-reduced-motion`. | Confirmation après « Envoyer le devis ». |
 | Textes | Précis, crédibles, propres au métier ; pas de phrases marketing ; **jamais** de faux témoignages, chiffres, logos clients ou promesses inventés. Titres de section qui disent ce qu'ils contiennent. | « Devis à choisir avant 14 h 32 », pas « Votre réparation, simplifiée ». |
@@ -40,14 +39,34 @@ Le site est surtout une **application de travail** (demandes, devis, missions), 
 Ces formes ne sont pas interdites dans l'absolu : elles peuvent servir si la marque le justifie, mais **jamais par défaut**, et la justification est écrite dans la PR.
 Ne pas ajouter de complexité pour paraître original : un bon design vient de meilleures décisions, pas de plus d'effets.
 
-## Références successives
-- **2026-12-08** : analyse du site web d'Uber fournie par le propriétaire (retenue, plat par défaut, casse de phrase), puis refonte en cartes légères, pilules et cuivre unique. La retenue et le plat sont gardés ; les pilules, les cartes par objet, le duo papier-encre et Space Grotesk sont **remplacés** depuis le 2026-12-23 par `identite-visuelle.md`.
-- **Exception gardée** : la FAQ de l'accueil public reste en fil de conversation (demande du propriétaire).
+## Référence ajoutée le 2026-12-08 : retenue en deux tons
+Le propriétaire a fourni une analyse du site web d'Uber (format `design.md` de `getdesign.md`) comme exemple et inspiration, à mêler à notre identité. Ce qui en est retenu est écrit dans `kitchn-design` (section 1, « Système », « Forme » et « Références visuelles ») :
+- duo papier et encre, le cuivre comme **seule** couleur de conversion ;
+- pilule pour tout ce qui se clique, rayon net pour ce qui contient ;
+- bandes inversées (classe `dark` sur une section) pour rythmer une page publique et le pied de page ;
+- plat par défaut, ombre seulement pour ce qui flotte ;
+- titres en casse de phrase, sans capitales espacées.
+On ne copie ni ses couleurs exactes, ni ses polices, ni ses textes, ni ses visuels : c'est une inspiration, pas un modèle à reproduire.
 
-## Mouvement
+## Refonte de l'interface (2026-12-08)
+Décidée par le propriétaire (consigne recopiée en annexe) pour rendre les listes et les formulaires plus lisibles. Elle **remplace**, pour les points ci-dessous, la règle 2 « pas d'abus de cartes » et la ligne « Liste » de `kitchn-design` ; la skill est mise à jour par le propriétaire.
+
+| Élément | Rendu | Composant |
+|---|---|---|
+| Liste d'objets (demandes, équipements, établissements, propositions, missions, notifications) | Une **carte légère** par objet : `rounded-xl`, bord fin, `p-4` (`p-5` sur ordinateur), sans ombre, cliquable en entier, chevron à droite qui glisse au survol. Titre en `font-heading text-lg font-semibold`, nettement plus grand que les métadonnées (`text-sm text-muted-foreground`). Statut en pilule en tête de carte. Grille de deux colonnes sur ordinateur quand les cartes sont courtes (équipements, établissements). | `components/ui/card-list.tsx` (`CardList`, `CardLink`, `CardTitle`, `CardMeta`, `cardClass`) |
+| Badge de statut | Pilule `text-sm` avec un point ; ton neutre (`bg-muted`), « action » (cuivre clair, quand la personne doit agir), « terminé », « danger ». Le texte passe à la ligne, il n'est jamais tronqué. | `components/ui/status-pill.tsx` |
+| Bloc d'une page de détail (R03, R12, T13, compte, organisation, fiches admin) | **Panneau** : `rounded-xl`, bord fin, `p-4` (`p-6` sur ordinateur), titre `text-xl font-semibold`. Le panneau qui attend une décision (devis, hausse des frais, démarrage) prend un bord cuivre. | `components/ui/panel.tsx` |
+| Champs d'une ligne (texte, e-mail, date, heure, liste déroulante, choix de fichier) | **Pilule** (`rounded-full`), 48 px de haut, fond `bg-card`, contour `--input` (contraste ≥ 3:1) ; au focus, contour et halo cuivre. Les zones de texte sur plusieurs lignes restent `rounded-xl`. | `components/ui/field.tsx`, `components/customer/select-field.tsx` |
+| Barre de recherche | Pilule de 48 px, loupe à gauche, bouton rond d'effacement à droite (caché quand le champ est vide), libellé lu par les lecteurs d'écran. | `components/ui/search-field.tsx` |
+| Filtres et onglets de liste | Puces en pilule (`bg-secondary`, sélectionnée `bg-foreground text-background`), défilement horizontal sur mobile. Les onglets d'une fiche (R12) : pilules dans un fond `bg-muted`. | `components/ui/filter-chips.tsx` |
+| Choix exclusifs (équipement, urgence, diagnostic, disponibilité) | Cartes de choix : bouton radio natif dans une carte `rounded-xl`, cochée en bord cuivre sur fond `bg-accent`. | `components/ui/choice-card.tsx` |
+| Fil d'étapes (suivi d'une demande, R03) | Lignes reliées par un filet, sans carte, dans un panneau : icône à gauche (encre si fait, roue grise si en cours, cuivre si la personne doit décider, rouge si échec), titre, heure ; précisions dépliables. Pas de bulles ni de blocs de code. | `components/ui/trace.tsx` |
+| Nouveau mot de passe (inscriptions) | Pilule comme les autres champs ; jauge de 4 traits sur fond `bg-muted` : rouge (`destructive`) si trop court, encre ensuite. Pas de vert, orange ni jaune (une seule couleur d'accent). **Exception** : police à chasse fixe (`font-mono`) dans ce seul champ, pour que chaque caractère dessiné tombe sous celui du vrai champ. | `components/ui/new-password-field.tsx` |
+
+Les petites listes **à l'intérieur d'un panneau** (membres de l'organisation, appareils connectés, bibliothèques et accès d'un établissement, activité du profil technicien, lignes d'un devis) restent des lignes séparées par des filets : une carte y ferait une carte dans une carte. Les listes de la console d'administration restent aussi en lignes, plus denses, pour un usage de bureau.
 
 **Animations** (toutes coupées si `prefers-reduced-motion`) :
-- bouton principal : la touche descend de 2 px et perd son arête ; autres boutons : changement de fond ;
+- boutons : léger enfoncement à l'appui (`scale-97`) et transitions de 200 ms ;
 - bouton qui envoie (formulaire, ajout de pièce jointe, décision) : roue de chargement à gauche du libellé et bouton désactivé tant que l'envoi dure (`Button isPending`) ;
 - pièce jointe : ligne « Envoi de … » avec roue pendant le téléversement, puis la photo apparaît en fondu ;
 - listes et panneaux : apparition en fondu court ; message d'erreur d'un champ : fondu et glissement court.
@@ -55,10 +74,10 @@ Ne pas ajouter de complexité pour paraître original : un bon design vient de m
 ## Audit mobile du 2026-12-18 (360 px)
 
 - **Titre d'affichage** : `--text-display` descend à 30 px sur un écran de 360 px (37 avant : le titre de l'accueil tenait sur 5 lignes).
-- **Bandeau d'alerte** (e-mail non vérifié) : une ligne de 44 px, sous l'en-tête émaillé ; plus de pilule de 48 px qui doublait sa hauteur.
+- **Bandeau d'alerte** (e-mail non vérifié) : une ligne de 44 px, fond `accent`, « Renvoyer » en lien souligné ; plus de pilule de 48 px qui doublait sa hauteur.
 - **Zones tactiles** : 44 px minimum partout, y compris liens isolés (« Créer un compte », « Se connecter »), effacement de la recherche, pagination, « Voir le calendrier », « Télécharger le devis », zoom de la carte. Un lien au milieu d'une phrase garde la hauteur du texte.
-- **Statuts** : un voyant par sens, forme et couleur (`identite-visuelle.md`, « Statuts »).
-- **Graphiques** : une seule couleur, `--chart`, en barres classées (révisé le 2026-12-23).
+- **Statuts** : couleur par phase (voir R01) ; pastille `done` en contour.
+- **Graphiques** : la palette Encre définit ses quatre paliers (`--chart-1` à `--chart-4`) : `--chart-3` hérité valait `--chart-2` et deux parts de l'anneau se confondaient.
 - **Contenu secondaire replié** : sur téléphone, ce qui n'est pas l'action du moment se replie (mission T13, pièces facultatives T02, étapes anciennes du suivi R03, carte de T10).
 
 ## Contrôle avant de rendre une page
@@ -67,11 +86,11 @@ En plus de la liste de `kitchn-design` (section 7) :
 2. A-t-elle une identité reconnaissable, cohérente avec les autres pages ?
 3. La mise en page est-elle voulue, avec une hiérarchie claire ?
 4. La typographie est-elle travaillée (couple de polices, tailles, interlignage) ?
-5. Les cartes, bordures ou ombres sont-elles utilisées plus que nécessaire ? (Une carte est un document ou une offre, rien d'autre.)
+5. Les cartes, bordures ou ombres sont-elles utilisées plus que nécessaire ? (Les listes d'objets sont en cartes légères, sans ombre, jamais de carte dans une carte.)
 6. Chaque élément décoratif sert-il à quelque chose ?
 7. L'expérience mobile est-elle aussi soignée que l'ordinateur (vérifiée à 360 px) ?
 8. Aucun dégradé, aucun emoji ?
-9. Une seule touche jaune visible ? Aucun statut qui ressemble à un bouton ?
+9. Un seul bouton cuivre visible ? Tout ce qui se clique en pilule, tout ce qui contient net ?
 10. Chaque phrase d'explication est-elle indispensable ? Un titre ou un bouton plus précis ne suffirait-il pas ?
 
 Si la réponse à la question 1 est oui, la page est reprise avant d'être livrée.

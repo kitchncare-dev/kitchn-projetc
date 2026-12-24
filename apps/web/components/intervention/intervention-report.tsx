@@ -1,6 +1,4 @@
 import { MediaGallery } from "@/components/media/media-gallery";
-import { Notice } from "@/components/ui/notice";
-import { Status } from "@/components/ui/status";
 import { PHOTO_KIND_LABEL, quantityText, type Intervention, type PhotoKind } from "@/lib/intervention";
 import { mediaKind } from "@/lib/media";
 import { dateTimeFormat } from "@/lib/quote";
@@ -23,7 +21,7 @@ export function PhotoLinks({
   if (photos.length === 0) return null;
   return (
     <div>
-      <h3 className="text-lg font-bold">Photos {PHOTO_KIND_LABEL[kind].toLowerCase()}</h3>
+      <h3 className="text-lg font-semibold">Photos {PHOTO_KIND_LABEL[kind].toLowerCase()}</h3>
       <MediaGallery
         className="mt-2"
         items={photos.map((photo) => ({
@@ -48,24 +46,22 @@ export function InterventionReport({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Status tone={done ? "done" : "progress"}>
+        <p className="font-medium text-primary">
           {done ? `Terminée le ${at(intervention.completed_at!)}` : `En cours depuis le ${at(intervention.started_at)}`}
-        </Status>
+        </p>
         {intervention.back_in_service !== null ? (
-          <p className="mt-1 font-semibold">
+          <p className="text-sm text-muted-foreground">
             {intervention.back_in_service ? "Équipement remis en service" : "Équipement non remis en service"}
           </p>
         ) : null}
       </div>
       {intervention.work_done ? <p className="whitespace-pre-line">{intervention.work_done}</p> : null}
       {intervention.remark ? (
-        <Notice tone="plain">
-          <span className="whitespace-pre-line">{intervention.remark}</span>
-        </Notice>
+        <p className="border-l-2 border-border pl-3 text-sm whitespace-pre-line">{intervention.remark}</p>
       ) : null}
       {intervention.replaced_parts.length > 0 ? (
         <div>
-          <h3 className="text-lg font-bold">Pièces remplacées</h3>
+          <h3 className="text-lg font-semibold">Pièces remplacées</h3>
           <ul className="divide-y divide-border border-y border-border">
             {intervention.replaced_parts.map((part, index) => (
               <li key={index} className="flex items-start justify-between gap-4 py-3">

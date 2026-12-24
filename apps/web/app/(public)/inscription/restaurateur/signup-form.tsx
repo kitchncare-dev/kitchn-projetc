@@ -10,10 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, LoaderCircle, MailCheck } from "lucide-react";
 
-import { EntryAside } from "@/components/site/entry-page";
-import { Outcome } from "@/components/site/outcome";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SelectField } from "@/components/customer/select-field";
@@ -24,12 +22,11 @@ import {
   ESTABLISHMENT_KIND_OPTIONS,
   isEstablishmentKind,
 } from "@/lib/customer/establishment-kinds";
+import { cn } from "@/lib/utils";
 
 import { siretInput, type SignedInAccount } from "../_shared/account";
 import { ConsentErrorContext } from "../_shared/consent-context";
-import { SignupSteps } from "../_shared/signup-steps";
 import { NewPasswordField } from "@/components/ui/new-password-field";
-import { Notice } from "@/components/ui/notice";
 import { isPasswordValid } from "@/lib/auth/password";
 
 import { signupCustomer, type SignupState } from "./actions";
@@ -231,43 +228,77 @@ export function CustomerSignupForm({
 
   if (state.status === "done") {
     return (
-      <Outcome
-        tone="done"
-        title={account ? "Votre entreprise est enregistrée" : "Votre compte est créé"}
-        action={
-          <Link href="/demandes" className={buttonVariants({ size: "touch" })}>
-            Accéder à mon espace
-            <ArrowRight aria-hidden="true" />
-          </Link>
-        }
-      >
-        {account ? null : (
-          <p>
-            Un lien de vérification a été envoyé à <span className="font-medium text-foreground">{state.email}</span>.
-            Ouvrez-le pour confirmer votre adresse.
+      <section aria-labelledby="inscription-terminee" className="flex flex-col gap-6">
+        <MailCheck aria-hidden="true" className="size-8 text-primary" />
+        <h2
+          id="inscription-terminee"
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-2xl font-semibold outline-none"
+        >
+          {account ? "Votre entreprise est enregistrée" : "Votre compte est créé"}
+        </h2>
+        {account ? (
+          <p className="text-muted-foreground">
+            Votre entreprise et votre premier établissement sont enregistrés : vous pouvez maintenant signaler une
+            panne.
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            Un lien de vérification a été envoyé à{" "}
+            <span className="font-medium text-foreground">{state.email}</span>. Ouvrez-le pour confirmer votre
+            adresse. Votre entreprise et votre premier établissement sont enregistrés : vous pouvez maintenant
+            signaler une panne.
           </p>
         )}
-        <p>
-          Votre entreprise et votre premier établissement sont enregistrés : vous pouvez maintenant signaler une panne.
-        </p>
-      </Outcome>
+        <Link href="/demandes" className={cn(buttonVariants({ size: "touch" }), "w-full sm:w-auto")}>
+          Accéder à mon espace
+          <ArrowRight aria-hidden="true" data-icon="inline-end" />
+        </Link>
+      </section>
     );
   }
 
   const locked = state.accountCreated;
+  const current = STEPS[step - 1];
 
   return (
     <ConsentErrorContext.Provider value={consentContext}>
       {/* Sans validation automatique du navigateur (les étapes masquées la bloqueraient) :
           chaque étape est vérifiée à « Continuer », les refus de l'API s'affichent sous les champs. */}
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
-        <SignupSteps steps={STEPS.map((item) => item.title)} current={step} headingRef={headingRef} />
+        <div className="flex flex-col gap-3">
+          <ol className="grid grid-cols-3 gap-2" aria-label="Étapes de l'inscription">
+            {STEPS.map((item) => (
+              <li key={item.step} aria-current={item.step === step ? "step" : undefined}>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "block h-1 rounded-full transition-colors duration-300",
+                    item.step <= step ? "bg-primary" : "bg-border",
+                  )}
+                />
+                <span className="sr-only">
+                  Étape {item.step} : {item.title}
+                  {item.step < step ? " (terminée)" : ""}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-sm text-muted-foreground">Étape {step} sur 3</p>
+          <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
+            {current.title}
+          </h2>
+        </div>
 
         {state.status === "error" && state.message ? (
-          <div ref={messageRef} tabIndex={-1} className="outline-none">
-            <Notice tone="danger" role="alert">
-              {state.message}
-            </Notice>
+          <div
+            ref={messageRef}
+            tabIndex={-1}
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive outline-none"
+          >
+            {state.message}
           </div>
         ) : null}
 
@@ -276,10 +307,10 @@ export function CustomerSignupForm({
           <FieldLegend className="sr-only">Vous</FieldLegend>
           {locked ? (
             <p className="text-sm text-muted-foreground">
-              Votre compte est déjà créé avec l’adresse {state.email}.
+              Votre compte est déjà créé avec l&apos;adresse {state.email}.
             </p>
           ) : null}
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2">
             <TextField
               label="Prénom"
               name="first_name"
@@ -375,7 +406,7 @@ export function CustomerSignupForm({
         <FieldSet hidden={step !== 3} disabled={pending}>
           <FieldLegend className="sr-only">Votre établissement</FieldLegend>
           <TextField
-            label="Nom de l’établissement"
+            label="Nom de l'établissement"
             name="establishment_name"
             isRequired
             value={values.establishment_name}
@@ -405,7 +436,7 @@ export function CustomerSignupForm({
             errorMessage={errors.address_line1}
           />
           <TextField
-            label="Complément d’adresse"
+            label="Complément d'adresse"
             name="address_line2"
             autoComplete="address-line2"
             optional
@@ -449,7 +480,7 @@ export function CustomerSignupForm({
           {locked ? null : legalConsent}
         </FieldSet>
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row-reverse sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
           {step > firstStep ? (
             <Button
               type="button"
@@ -458,7 +489,7 @@ export function CustomerSignupForm({
               isDisabled={pending}
               onPress={() => setStep((value) => (value - 1) as SignupStep)}
             >
-              <ArrowLeft aria-hidden="true" />
+              <ArrowLeft aria-hidden="true" data-icon="inline-start" />
               Retour
             </Button>
           ) : (
@@ -467,22 +498,31 @@ export function CustomerSignupForm({
           {step < 3 ? (
             <Button type="submit" size="touch">
               Continuer
-              <ArrowRight aria-hidden="true" />
+              <ArrowRight aria-hidden="true" data-icon="inline-end" />
             </Button>
           ) : (
-            <Button type="submit" size="touch" isDisabled={pending} isPending={pending}>
-              {pending ? "Création en cours" : locked ? "Terminer l’inscription" : "Créer mon compte"}
+            <Button type="submit" size="touch" isDisabled={pending}>
+              {pending ? (
+                <>
+                  <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+                  Création en cours
+                </>
+              ) : locked ? (
+                "Terminer l'inscription"
+              ) : (
+                "Créer mon compte"
+              )}
             </Button>
           )}
         </div>
       </form>
       {locked ? null : (
-        <EntryAside>
+        <p className="mt-10 border-t border-border pt-6 text-muted-foreground">
           Déjà un compte ?{" "}
-          <Link href="/connexion" className="inline-flex min-h-11 items-center text-anchor">
+          <Link href="/connexion" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
             Se connecter
           </Link>
-        </EntryAside>
+        </p>
       )}
     </ConsentErrorContext.Provider>
   );

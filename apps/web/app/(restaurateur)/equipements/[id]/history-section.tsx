@@ -5,10 +5,7 @@ import { useRef, useState } from "react";
 import { ActionNotes } from "@/components/customer/action-notes";
 import { SelectField } from "@/components/customer/select-field";
 import { Button } from "@/components/ui/button";
-import { controlClass } from "@/components/ui/control";
-import { EmptyState } from "@/components/ui/empty-state";
-import { RowList } from "@/components/ui/row-list";
-import { Status } from "@/components/ui/status";
+import { cardClass } from "@/components/ui/card-list";
 import { TextField } from "@/components/ui/field";
 import { declareHistoryEntry, withdrawHistoryEntry } from "@/lib/customer/equipment-detail-actions";
 import { HISTORY_KINDS, HISTORY_KIND_LABEL, type HistoryEntry } from "@/lib/customer/equipment-detail";
@@ -41,7 +38,7 @@ export function HistorySection({
   function declare() {
     key.current ??= crypto.randomUUID();
     const sent = key.current;
-    run(() => declareHistoryEntry(equipmentId, { kind, occurred_on: occurredOn, description }, sent), "Ajouté à l’historique", () => {
+    run(() => declareHistoryEntry(equipmentId, { kind, occurred_on: occurredOn, description }, sent), "Ajouté à l'historique", () => {
       key.current = null;
       setDeclaring(false);
       setKind("");
@@ -53,12 +50,12 @@ export function HistorySection({
   return (
     <div className="flex flex-col gap-4">
       {canDeclare && !declaring ? (
-        <Button variant="outline" className="self-start" onPress={() => setDeclaring(true)}>
+        <Button variant="outline" size="touch" className="self-start" onPress={() => setDeclaring(true)}>
           Déclarer une panne ou une réparation
         </Button>
       ) : null}
       {declaring ? (
-        <div className="flex max-w-2xl flex-col gap-4 rounded-xl bg-muted p-4 sm:p-5">
+        <div className="flex flex-col gap-4 border-y border-border py-4">
           <SelectField
             label="Type"
             value={kind}
@@ -75,7 +72,7 @@ export function HistorySection({
               type="date"
               value={occurredOn}
               onChange={(event) => { key.current = null; setOccurredOn(event.target.value); }}
-              className={controlClass}
+              className="block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 transition-[border-color,box-shadow] duration-200 hover:border-foreground/60"
             />
           </div>
           <TextField
@@ -86,7 +83,7 @@ export function HistorySection({
             value={description}
             onChange={(value) => { key.current = null; setDescription(value); }}
           />
-          <ActionNotes offline={offline} what="compléter l’historique" message={message} />
+          <ActionNotes offline={offline} what="compléter l'historique" message={message} />
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button size="touch" isDisabled={busy || !kind || !description.trim()} onPress={declare} isPending={pending}>
               {pending ? "Envoi…" : "Ajouter"}
@@ -99,40 +96,38 @@ export function HistorySection({
       ) : null}
 
       {entries.length === 0 ? (
-        <EmptyState title="Carnet vide">
-          Les réparations faites avec Kitchn s’inscrivent ici d’elles-mêmes. Vous pouvez y ajouter les pannes passées.
-        </EmptyState>
+        <p className="text-muted-foreground">Aucune panne ni réparation enregistrée.</p>
       ) : (
-        <RowList>
+        <ol className="flex flex-col gap-3">
           {entries.map((entry) => {
             const withdrawn = entry.withdrawn_at !== null;
             return (
-              <li key={entry.id} className="flex flex-col gap-2 px-4 py-4 sm:px-3">
+              <li key={entry.id} className={cn(cardClass, "flex flex-col gap-2", withdrawn && "border-dashed bg-transparent")}>
                 <div className={cn("min-w-0", withdrawn && "text-muted-foreground line-through")}>
-                  <p className="flex flex-wrap items-baseline justify-between gap-x-4">
-                    <span className="font-semibold">{HISTORY_KIND_LABEL[entry.kind]}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {dateFormat.format(new Date(entry.occurred_on ?? entry.created_at))}
+                  <p className="font-medium">
+                    {HISTORY_KIND_LABEL[entry.kind]}
+                    <span className="font-normal text-muted-foreground">
+                      {" "}· {dateFormat.format(new Date(entry.occurred_on ?? entry.created_at))}
+                      {entry.source === "VERIFIED" ? " · Vérifié" : ""}
                     </span>
                   </p>
-                  <p className="max-w-prose whitespace-pre-line">{entry.description}</p>
+                  <p className="text-sm whitespace-pre-line">{entry.description}</p>
                 </div>
-                {entry.source === "VERIFIED" && !withdrawn ? <Status tone="done">Intervention Kitchn, vérifiée</Status> : null}
                 {withdrawn && entry.withdrawal_reason ? (
                   <p className="text-sm text-muted-foreground">Retiré : {entry.withdrawal_reason}</p>
                 ) : null}
                 {entry.allowed_actions.includes("withdraw") && withdrawing !== entry.id ? (
-                  <Button variant="destructive" className="-ml-4 self-start" onPress={() => { setReason(""); setWithdrawing(entry.id); }}>
+                  <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => { setReason(""); setWithdrawing(entry.id); }}>
                     Retirer
                   </Button>
                 ) : null}
                 {withdrawing === entry.id ? (
                   <div className="flex flex-col gap-3">
                     <TextField label="Motif" maxLength={500} value={reason} onChange={setReason} />
-                    <ActionNotes offline={offline} what="retirer l’entrée" message={message} />
+                    <ActionNotes offline={offline} what="retirer l'entrée" message={message} />
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Button
-                        variant="danger"
+                        variant="destructive"
                         size="touch"
                         isDisabled={busy || !reason.trim()}
                         onPress={() => run(() => withdrawHistoryEntry(equipmentId, entry.id, reason), "Entrée retirée", () => setWithdrawing(null))}
@@ -148,7 +143,7 @@ export function HistorySection({
               </li>
             );
           })}
-        </RowList>
+        </ol>
       )}
       {!declaring && !withdrawing ? <ActionNotes offline={false} what="" message={message} /> : null}
     </div>

@@ -5,8 +5,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useReplacementSave } from "@/components/technician/use-replacement-save";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FormSection } from "@/components/ui/form-section";
-import { Notice } from "@/components/ui/notice";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { SearchField } from "@/components/ui/search-field";
 import { saveSkills, type SkillsInput } from "@/lib/technician/coverage-actions";
 import { SKILLS_KIND } from "@/lib/technician/coverage-outbox";
@@ -107,44 +106,44 @@ export function SkillsForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-10" noValidate>
       {queued ? (
-        <Notice tone={queued.failed ? "danger" : "info"} role="status">
+        <p role="status" className="border-l-2 border-primary pl-3 text-sm">
           {queued.failed
             ? `Envoi refusé : ${queued.error ?? "vérifiez vos choix et enregistrez de nouveau."}`
-            : "En attente d’envoi : vos derniers choix partiront dès le retour du réseau."}
-        </Notice>
+            : "En attente d'envoi : vos derniers choix partiront dès le retour du réseau."}
+        </p>
       ) : null}
 
-      <FormSection title="Catégories" description="Une famille cochée couvre tout ce qu’elle contient.">
+      <FieldSet>
+        <FieldLegend>Catégories</FieldLegend>
         {tree.length === 0 ? (
           <p className="text-muted-foreground">Le catalogue est vide pour le moment.</p>
         ) : (
-          <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2">
             {tree.map((root) => (
-              <ul key={root.id} className="border-t-[1.5px] border-foreground pt-3">
+              <ul key={root.id} className="border-t border-border pt-2">
                 {renderNode(root, 0)}
               </ul>
             ))}
           </div>
         )}
-      </FormSection>
+      </FieldSet>
 
-      <FormSection
-        title="Types d’équipement précis"
-        description={
-          remaining.length === 0
+      <FieldSet>
+        <FieldLegend>Types d&apos;équipement précis</FieldLegend>
+        <p className="text-sm text-muted-foreground">
+          {remaining.length === 0
             ? "Tous les types du catalogue sont couverts par vos catégories."
-            : "Pour un équipement que vous maîtrisez en dehors des catégories cochées."
-        }
-      >
+            : "Pour un équipement que vous maîtrisez en dehors des catégories cochées."}
+        </p>
         {remaining.length > 0 ? (
           <>
-            <SearchField className="max-w-md" label="Rechercher un type" value={filter} onChange={setFilter} />
+            <SearchField label="Rechercher un type" value={filter} onChange={setFilter} />
             {shown.length === 0 ? (
-              <p className="text-muted-foreground">Aucun type ne correspond à « {filter.trim()} ».</p>
+              <p className="text-muted-foreground">Aucun type ne correspond à « {filter.trim()} ».</p>
             ) : (
-              <ul className="border-t border-border sm:grid sm:grid-cols-2 sm:gap-x-10">
+              <ul className="divide-y divide-border border-y border-border">
                 {shown.map((type) => (
-                  <li key={type.id} className="border-b border-border pt-2.5">
+                  <li key={type.id} className="py-1">
                     <Checkbox
                       isSelected={typeIds.has(type.id)}
                       isDisabled={locked}
@@ -158,7 +157,7 @@ export function SkillsForm({
             )}
           </>
         ) : null}
-      </FormSection>
+      </FieldSet>
 
       <div className="flex flex-col gap-3">
         {error ? (
@@ -171,7 +170,7 @@ export function SkillsForm({
             Sans compétence, aucune demande ne vous est proposée.
           </p>
         ) : null}
-        {locked ? null : <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={saving} isPending={saving}>
+        {locked ? null : <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={saving} isPending={saving}>
           {saving ? "Enregistrement…" : "Enregistrer"}
         </Button>}
       </div>

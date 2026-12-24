@@ -7,12 +7,9 @@ import { Camera, ChevronDown, CloudUpload, ImageIcon, LoaderCircle, Minus, Plus,
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { choiceCardClass, choiceListClass, choicePairClass } from "@/components/ui/choice-card";
+import { choiceCardClass } from "@/components/ui/choice-card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { controlClass, toggleClass } from "@/components/ui/control";
 import { TextField } from "@/components/ui/field";
-import { FormActions, FormSection, fileLabelFocus, fileRowClass } from "@/components/ui/form-section";
-import { Notice } from "@/components/ui/notice";
 import { toast } from "@/components/ui/toaster";
 import {
   EQUIPMENT_KEY,
@@ -56,6 +53,18 @@ type TypeAttribute = {
 type TypeDetail = { id: string; attributes: TypeAttribute[] };
 type Brand = { id: string; name: string };
 
+const inputClass =
+  "block h-12 w-full min-w-0 rounded-full border border-input bg-card px-5 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20 aria-invalid:border-destructive transition-[border-color,box-shadow] duration-200 hover:border-foreground/60";
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-3">
+      <legend className="mb-3 font-heading text-xl font-semibold">{title}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
 function ChoiceRow({
   name,
   checked,
@@ -77,9 +86,9 @@ function ChoiceRow({
           name={name}
           checked={checked}
           onChange={onChange}
-          className={cn(toggleClass, "outline-none")}
+          className="size-5 shrink-0 accent-primary outline-none"
         />
-        <span className="min-w-0 flex-1">{children}</span>
+        <span className="min-w-0 flex-1 font-medium">{children}</span>
       </label>
     </li>
   );
@@ -261,8 +270,8 @@ export function NewEquipmentForm({
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
-    if (!typeName.trim()) found.type = "Indiquez le type d’équipement : four, chambre froide…";
-    if (!typeId && typeName.trim() && !thermal) found.thermal_class = "Précisez s’il produit du chaud ou du froid.";
+    if (!typeName.trim()) found.type = "Indiquez le type d'équipement : four, chambre froide…";
+    if (!typeId && typeName.trim() && !thermal) found.thermal_class = "Précisez s'il produit du chaud ou du froid.";
     for (const attribute of required)
       if (attributeValue(attribute, values[attribute.code]) === undefined)
         found[`attributes.${attribute.code}`] = `Renseignez : ${attribute.label.toLocaleLowerCase("fr")}.`;
@@ -318,7 +327,7 @@ export function NewEquipmentForm({
     toast({
       tone: "info",
       title: "Gardé sur cet appareil",
-      description: "L’équipement sera ajouté dès le retour du réseau.",
+      description: "L'équipement sera ajouté dès le retour du réseau.",
     });
     if (stay) {
       reset();
@@ -408,7 +417,7 @@ export function NewEquipmentForm({
     if (attribute.value_type === "ENUM")
       return (
         <div key={attribute.code} className="flex flex-col gap-1.5">
-          <label htmlFor={`attr-${attribute.code}`} className="text-sm font-semibold">
+          <label htmlFor={`attr-${attribute.code}`} className="text-sm font-medium">
             {label}
             {attribute.is_required ? null : <span className="font-normal text-muted-foreground"> (facultatif)</span>}
           </label>
@@ -418,7 +427,7 @@ export function NewEquipmentForm({
             onChange={(event) => set(event.target.value)}
             aria-invalid={errors[field] ? true : undefined}
             aria-describedby={errors[field] ? `attr-${attribute.code}-error` : undefined}
-            className={controlClass}
+            className={inputClass}
           >
             <option value="">Choisir</option>
             {(attribute.allowed_values ?? []).map((option) => (
@@ -454,11 +463,11 @@ export function NewEquipmentForm({
           ref={queuedRef}
           tabIndex={-1}
           role="status"
-          className="flex items-start gap-3 rounded-xl bg-info-soft px-4 py-3 outline-none"
+          className="flex items-start gap-2 border-b border-border pb-3 outline-none"
         >
-          <CloudUpload aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-info" />
+          <CloudUpload aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <span>
-            <span className="block font-semibold">En attente d’envoi : {queued}</span>
+            <span className="block font-medium">En attente d&apos;envoi : {queued}</span>
             <span className="block text-sm text-muted-foreground">
               Gardé sur cet appareil, il sera ajouté au retour du réseau. Vous pouvez ajouter le suivant.
             </span>
@@ -466,28 +475,28 @@ export function NewEquipmentForm({
         </p>
       ) : null}
       {errors.form ? (
-        <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive outline-none">
+        <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-md border border-destructive px-4 py-3 text-destructive outline-none">
           {errors.form}
         </p>
       ) : null}
 
       <fieldset disabled={sending} className="contents">
         {severalEstablishments || here.length > 1 || needsLibrary ? (
-          <FormSection split title="Où se trouve-t-il ?">
+          <Section title="Où se trouve-t-il ?">
             {severalEstablishments ? (
               <p>
-                <span className="font-semibold">{establishment.name}</span>
+                <span className="font-medium">{establishment.name}</span>
                 <span className="block text-sm text-muted-foreground">
-                  Pour l’ajouter ailleurs, changez d’établissement depuis votre profil.
+                  Pour l&apos;ajouter ailleurs, changez d&apos;établissement depuis votre profil.
                 </span>
               </p>
             ) : null}
             {here.length > 1 ? (
               <>
-                <p className="text-sm font-semibold" id="library-label">
+                <p className="text-sm font-medium" id="library-label">
                   Bibliothèque
                 </p>
-                <ul aria-labelledby="library-label" className={choiceListClass}>
+                <ul aria-labelledby="library-label" className="flex flex-col gap-2">
                   {here.map((library) => (
                     <ChoiceRow
                       key={library.id}
@@ -502,16 +511,16 @@ export function NewEquipmentForm({
               </>
             ) : null}
             {needsLibrary ? (
-              <Notice tone={blocked ? "danger" : "plain"}>
+              <p className={cn("text-sm", blocked ? "text-destructive" : "text-muted-foreground")}>
                 {blocked
-                  ? "Cet établissement n’a pas encore de bibliothèque, et votre rôle ne permet pas d’en créer une. Demandez à un responsable de la créer."
-                  : "Il sera rangé dans une nouvelle bibliothèque « Cuisine », que vous pourrez renommer."}
-              </Notice>
+                  ? "Cet établissement n'a pas encore de bibliothèque, et votre rôle ne permet pas d'en créer une. Demandez à un responsable de la créer."
+                  : "Il sera rangé dans une nouvelle bibliothèque « Cuisine », que vous pourrez renommer."}
+              </p>
             ) : null}
-          </FormSection>
+          </Section>
         ) : null}
 
-        <FormSection split title="Quel équipement ?">
+        <Section title="Quel équipement ?">
           <TextField
             label="Type"
             placeholder="Four mixte, chambre froide, lave-vaisselle…"
@@ -540,7 +549,9 @@ export function NewEquipmentForm({
                 <Button
                   key={type.id}
                   type="button"
-                  variant="secondary"
+                  variant="outline"
+                  size="lg"
+                  className="min-h-11"
                   onPress={() => chooseType(type)}
                 >
                   {type.name}
@@ -552,7 +563,7 @@ export function NewEquipmentForm({
           {typeName.trim() && !typeId ? (
             <div className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">
-                Type absent du catalogue : il est gardé tel que saisi. Précisez s’il produit du chaud ou
+                Type absent du catalogue : il est gardé tel que saisi. Précisez s&apos;il produit du chaud ou
                 du froid.
               </p>
               <div
@@ -560,7 +571,7 @@ export function NewEquipmentForm({
                 aria-label="Chaud ou froid"
                 aria-invalid={errors.thermal_class ? true : undefined}
                 aria-describedby={errors.thermal_class ? "thermal-error" : undefined}
-                className={choicePairClass}
+                className="grid grid-cols-2 gap-2"
               >
                 {(
                   [
@@ -580,7 +591,7 @@ export function NewEquipmentForm({
                         clear("thermal_class");
                         setThermal(value);
                       }}
-                      className={cn(toggleClass, "outline-none")}
+                      className="size-5 shrink-0 accent-primary outline-none"
                     />
                     <span>
                       <span className="block font-medium">{label}</span>
@@ -601,9 +612,9 @@ export function NewEquipmentForm({
             <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-muted" />
           ) : null}
           {required.length > 0 ? <div className="flex flex-col gap-4">{required.map(attributeField)}</div> : null}
-        </FormSection>
+        </Section>
 
-        <FormSection split title="Combien ?">
+        <Section title="Combien ?">
           <div className="flex items-center gap-3" role="group" aria-labelledby="quantity-label">
             <span id="quantity-label" className="sr-only">
               Quantité
@@ -612,19 +623,21 @@ export function NewEquipmentForm({
               type="button"
               variant="outline"
               size="icon-lg"
+              className="size-12"
               aria-label="Un de moins"
               isDisabled={quantity <= 1}
               onPress={() => setQuantity((value) => Math.max(1, value - 1))}
             >
               <Minus aria-hidden="true" />
             </Button>
-            <output aria-live="polite" className="min-w-14 text-center font-heading text-3xl font-bold">
+            <output aria-live="polite" className="min-w-12 text-center text-xl font-semibold">
               {quantity}
             </output>
             <Button
               type="button"
               variant="outline"
               size="icon-lg"
+              className="size-12"
               aria-label="Un de plus"
               isDisabled={quantity >= MAX_QUANTITY}
               onPress={() => setQuantity((value) => Math.min(MAX_QUANTITY, value + 1))}
@@ -635,21 +648,18 @@ export function NewEquipmentForm({
           <p className="text-sm text-muted-foreground">
             {quantity > 1
               ? `${quantity} appareils identiques, une fiche chacun. Les numéros de série se complètent ensuite sur chaque fiche.`
-              : `Plusieurs appareils identiques ? Ajoutez-les en une fois (jusqu’à ${MAX_QUANTITY}).`}
+              : `Plusieurs appareils identiques ? Ajoutez-les en une fois (jusqu'à ${MAX_QUANTITY}).`}
           </p>
-        </FormSection>
+        </Section>
 
-        <FormSection
-          split
-          title="Photo"
-          description={
-            quantity > 1
+        <Section title="Photo">
+          <p className="-mt-2 text-sm text-muted-foreground">
+            {quantity > 1
               ? "Une fiche par appareil : ajoutez les photos ensuite, sur chaque fiche."
-              : "Facultatif : l’appareil, ou sa plaque signalétique."
-          }
-        >
+              : "Facultatif : l'appareil, ou sa plaque signalétique."}
+          </p>
           {quantity === 1 && photo ? (
-            <div className={fileRowClass}>
+            <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4">
               <span className="flex min-w-0 items-center gap-2 text-sm">
                 <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                 <span className="truncate">{photo.name}</span>
@@ -691,13 +701,14 @@ export function NewEquipmentForm({
                 className={buttonVariants({
                   variant: "outline",
                   size: "touch",
-                  className: fileLabelFocus,
+                  className:
+                    "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
                 })}
               >
                 {preparing ? (
-                  <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+                  <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
                 ) : (
-                  <Camera aria-hidden="true" />
+                  <Camera aria-hidden="true" className="size-4" />
                 )}
                 {preparing ? "Préparation…" : "Ajouter une photo"}
               </label>
@@ -708,15 +719,15 @@ export function NewEquipmentForm({
               {errors.photo}
             </p>
           ) : null}
-        </FormSection>
+        </Section>
 
-        <section className="flex flex-col gap-5">
+        <section className="flex flex-col gap-4">
           <button
             type="button"
             aria-expanded={moreOpen}
             aria-controls="more-details"
             onClick={() => setMoreOpen((open) => !open)}
-            className="flex min-h-16 cursor-pointer items-center justify-between gap-3 border-y border-border py-3 text-left font-heading text-xl font-bold hover:bg-muted"
+            className="flex min-h-11 items-center justify-between gap-3 border-y border-border py-3 text-left font-heading text-xl font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <span>
               Plus de détails
@@ -726,7 +737,7 @@ export function NewEquipmentForm({
             </span>
             <ChevronDown aria-hidden="true" className={cn("size-5 shrink-0 transition-transform", moreOpen && "rotate-180")} />
           </button>
-          <div id="more-details" hidden={!moreOpen} className="flex flex-col gap-4 lg:ml-82 lg:max-w-xl">
+          <div id="more-details" hidden={!moreOpen} className="flex flex-col gap-4">
             <TextField
               label="Marque"
               optional
@@ -746,7 +757,9 @@ export function NewEquipmentForm({
                   <Button
                     key={brand.id}
                     type="button"
-                    variant="secondary"
+                    variant="outline"
+                    size="lg"
+                    className="min-h-11"
                     onPress={() => {
                       clear("brand");
                       setBrandName(brand.name);
@@ -765,7 +778,7 @@ export function NewEquipmentForm({
                 optional
                 value={serial}
                 onChange={(value) => { clear("serial_number"); setSerial(value); }}
-                description="Sur la plaque signalétique, souvent à l’arrière ou dans la porte."
+                description="Sur la plaque signalétique, souvent à l'arrière ou dans la porte."
                 errorMessage={errors.serial_number}
               />
             ) : null}
@@ -790,14 +803,14 @@ export function NewEquipmentForm({
         </section>
       </fieldset>
 
-      <FormActions split>
-        <Button type="submit" size="touch" isDisabled={sending || blocked || preparing} isPending={sending}>
-          {sending ? "Ajout en cours" : quantity > 1 ? `Ajouter les ${quantity} équipements` : "Ajouter l’équipement"}
+      <div className="flex flex-col gap-3 sm:flex-row-reverse sm:justify-start">
+        <Button type="submit" size="touch" isDisabled={sending || blocked || preparing} className="w-full sm:w-auto" isPending={sending}>
+          {sending ? "Ajout en cours" : quantity > 1 ? `Ajouter (${quantity})` : "Ajouter"}
         </Button>
-        <Button type="button" variant="ghost" size="touch" onPress={() => router.push("/equipements")}>
+        <Button type="button" variant="outline" size="touch" className="w-full sm:w-auto" onPress={() => router.push("/equipements")}>
           Annuler
         </Button>
-      </FormActions>
+      </div>
     </form>
   );
 }

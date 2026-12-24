@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { AnimatePresence, motion, type Transition } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
 
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { RowList } from "@/components/ui/row-list";
+import { CardList } from "@/components/ui/card-list";
 import { useIsOffline } from "@/lib/offline/connection";
 import { dateTimeFormat } from "@/lib/quote";
 import {
@@ -19,18 +17,17 @@ import {
   type ScheduleSide,
 } from "@/lib/schedule/types";
 import { blocksOn } from "@/lib/technician/time-off";
-import { REDUCED_MOTION, useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { DayAvailability } from "./day-availability";
 import { ScheduleCard } from "./schedule-card";
 import { useSchedule } from "./use-schedule";
 
-// Calendrier du planning (F21) : grille du mois réglée comme un planning mural (lundi en premier), un repère par
-// rendez-vous (trois au plus), avec son heure sur grand écran. Un clic sur un jour ouvre une tuile par-dessus le calendrier, depuis le jour cliqué, avec ses rendez-vous ;
-// technicien : un repère creux signale un créneau bloqué, une case grisée une journée bloquée (day-availability.tsx) ;
+// Calendrier du planning (F21) : grille du mois en tuiles (lundi en premier), un point par rendez-vous (trois au
+// plus). Un clic sur un jour ouvre une tuile par-dessus le calendrier, depuis le jour cliqué, avec ses rendez-vous ;
+// technicien : un point gris signale un créneau bloqué, une tuile grisée une journée bloquée (day-availability.tsx) ;
 // elle couvre au moins le calendrier et s'allonge vers le bas si la liste est longue. Échap ou la croix la
-// referment et rendent le focus au jour. À côté (dessous sur téléphone), les rendez-vous du mois, jour par jour.
+// referment et rendent le focus au jour. Sous le calendrier, les rendez-vous du mois, jour par jour.
 // Mouvements coupés si l'appareil le demande (prefers-reduced-motion).
 
 const WEEKDAYS = [
@@ -54,7 +51,6 @@ const SHEET_SHOWN = { opacity: 1, scale: 1, filter: "blur(0px)" };
 const monthFormat = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
 const weekdayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", timeZone: "UTC" });
 const monthYearFormat = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
-const hourFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 const pad = (n: number) => String(n).padStart(2, "0");
 const noon = (key: string) => new Date(`${key}T12:00:00Z`);
 
@@ -77,7 +73,7 @@ export function ScheduleCalendar({
 }) {
   const offline = useIsOffline();
   const query = useSchedule(side, ownerId, initial);
-  const reduceMotion = useMediaQuery(REDUCED_MOTION);
+  const reduceMotion = Boolean(useReducedMotion());
   const today = dayKey(new Date());
   const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
   const [direction, setDirection] = useState(0);
@@ -140,22 +136,20 @@ export function ScheduleCalendar({
   }
   if (query.data === undefined) {
     return (
-      <EmptyState
-        title="Planning indisponible"
-        action={
-          <Button variant="outline" onPress={() => void query.refetch()}>
-            Réessayer
-          </Button>
-        }
-      >
-        Le chargement a échoué. Réessayez dans un instant.
-      </EmptyState>
+      <p className="text-muted-foreground" role="status">
+        Planning indisponible pour le moment.{" "}
+        <button type="button" className="font-medium text-primary underline-offset-4 hover:underline dark:underline" onClick={() => query.refetch()}>
+          Réessayer
+        </button>
+      </p>
     );
   }
 
+  const navButton =
+    "inline-flex size-11 items-center justify-center rounded-full bg-muted text-foreground transition-[background-color,scale] duration-150 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
+
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-14">
-      <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex flex-col gap-8">
       {offline || query.isError ? (
         <p className="text-sm text-muted-foreground" role="status">
           {offline ? "Hors ligne" : "Mise à jour impossible pour le moment"} : planning du{" "}
@@ -166,7 +160,7 @@ export function ScheduleCalendar({
       <div ref={root} className="relative" onKeyDown={onKeyDown}>
         <section aria-labelledby="mois" className="flex flex-col gap-4" inert={open !== null}>
           <div className="flex items-center justify-between gap-3">
-            <h2 id="mois" aria-live="polite" className="relative flex overflow-hidden font-heading text-2xl font-bold">
+            <h2 id="mois" aria-live="polite" className="relative flex overflow-hidden font-heading text-2xl font-bold tracking-tight">
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.span
                   key={prefix}
@@ -180,22 +174,22 @@ export function ScheduleCalendar({
                 </motion.span>
               </AnimatePresence>
             </h2>
-            <div className="flex">
-              <Button variant="ghost" size="icon" aria-label="Mois précédent" onPress={() => go(-1)}>
-                <ChevronLeft aria-hidden="true" />
-              </Button>
-              <Button variant="ghost" size="icon" aria-label="Mois suivant" onPress={() => go(1)}>
-                <ChevronRight aria-hidden="true" />
-              </Button>
+            <div className="flex gap-2">
+              <button type="button" aria-label="Mois précédent" onClick={() => go(-1)} className={navButton}>
+                <ChevronLeft aria-hidden="true" className="size-5" />
+              </button>
+              <button type="button" aria-label="Mois suivant" onClick={() => go(1)} className={navButton}>
+                <ChevronRight aria-hidden="true" className="size-5" />
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7">
+          <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5">
             {WEEKDAYS.map(([short, long]) => (
               <abbr
                 key={long}
                 title={long}
-                className="flex h-7 items-center justify-center text-sm font-semibold text-muted-foreground no-underline sm:justify-start sm:pl-2"
+                className="flex h-6 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground no-underline"
               >
                 {short}
               </abbr>
@@ -211,7 +205,7 @@ export function ScheduleCalendar({
                 animate={{ x: 0, opacity: 1, filter: "blur(0px)" }}
                 exit={reduceMotion ? { opacity: 0 } : { x: direction * -16, opacity: 0, filter: "blur(3px)", transition: LEAVE }}
                 transition={motionOf({ x: SLIDE, opacity: FADE, filter: FADE })}
-                className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border-[1.5px] border-foreground bg-border"
+                className="grid grid-cols-7 gap-0.5 sm:gap-1.5"
               >
                 {Array.from({ length: cellCount }, (_, index) => {
                   const day = index - lead + 1;
@@ -220,7 +214,7 @@ export function ScheduleCalendar({
                       <span
                         key={`vide-${index}`}
                         aria-hidden="true"
-                        className="aspect-square bg-muted"
+                        className="aspect-square rounded-lg border border-dashed border-border"
                       />
                     );
                   }
@@ -236,7 +230,7 @@ export function ScheduleCalendar({
                     <div key={key} className="relative aspect-square">
                       {isOpen ? (
                         // Pendant que la tuile est ouverte, le jour laisse une place vide : la grille ne bouge pas
-                        <span aria-hidden="true" className="block size-full bg-accent" />
+                        <span aria-hidden="true" className="block size-full rounded-lg bg-muted/60" />
                       ) : (
                         <motion.button
                           ref={(node) => {
@@ -245,40 +239,35 @@ export function ScheduleCalendar({
                           }}
                           type="button"
                           aria-haspopup="dialog"
+                          aria-label={`${name}${isToday ? ", aujourd'hui" : ""}, ${plural(list.length).toLowerCase()}${blocked}`}
                           onClick={() => openDay(key)}
                           whileTap={reduceMotion ? undefined : { scale: 0.96 }}
                           className={cn(
-                            "relative flex size-full min-h-11 cursor-pointer flex-col items-center justify-between overflow-hidden px-1 py-1.5 transition-colors duration-100 hover:bg-accent focus-visible:-outline-offset-3 sm:items-start sm:p-2",
-                            dayOff ? "bg-secondary" : "bg-background",
+                            "group relative block size-full min-h-11 rounded-lg border transition-colors duration-150 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                            dayOff ? "bg-muted" : "bg-card",
+                            isToday ? "border-foreground" : "border-border",
                           )}
                         >
-                          <span className="sr-only">
-                            {`${name}${isToday ? ", aujourd’hui" : ""}, ${plural(list.length).toLowerCase()}${blocked}`}
-                          </span>
+                          {blocks.length > 0 ? (
+                            <span aria-hidden="true" className="absolute top-1.5 left-1.5 size-1.5 rounded-full bg-muted-foreground" />
+                          ) : null}
+                          {list.length > 0 ? (
+                            <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex gap-0.5">
+                              {list.slice(0, MAX_DOTS).map((item) => (
+                                <span
+                                  key={`${item.kind}-${item.service_request_id}`}
+                                  className="size-1.5 rounded-full bg-brand"
+                                />
+                              ))}
+                            </span>
+                          ) : null}
                           <span
-                            aria-hidden="true"
                             className={cn(
-                              "flex size-7 items-center justify-center rounded-md text-sm tabular-nums",
-                              isToday
-                                ? "bg-foreground font-bold text-background"
-                                : cn("sm:w-auto", key < today ? "text-muted-foreground" : "font-semibold"),
+                              "absolute inset-x-0 bottom-1.5 text-center text-sm tabular-nums",
+                              isToday ? "font-semibold text-foreground" : key < today ? "text-muted-foreground" : "font-medium",
                             )}
                           >
                             {day}
-                          </span>
-                          <span className="flex min-h-2 max-w-full gap-1 sm:flex-col">
-                            {list.slice(0, MAX_DOTS).map((item) => (
-                              <span
-                                key={`${item.kind}-${item.service_request_id}`}
-                                className="flex items-center gap-1.5 text-sm leading-none font-semibold tabular-nums"
-                              >
-                                <span className="size-2 shrink-0 rounded-full bg-foreground" />
-                                <span className="hidden sm:inline">{hourFormat.format(new Date(item.starts_at))}</span>
-                              </span>
-                            ))}
-                            {blocks.length > 0 ? (
-                              <span className="size-2 shrink-0 rounded-full border-[1.5px] border-foreground" />
-                            ) : null}
                           </span>
                         </motion.button>
                       )}
@@ -301,36 +290,42 @@ export function ScheduleCalendar({
               exit={reduceMotion ? { opacity: 0, transition: { duration: 0.12 } } : { ...SHEET_HIDDEN, scale: 0.97, transition: { duration: 0.18, ease: EASE_OUT } }}
               transition={reduceMotion ? { duration: 0.15 } : { duration: 0.38, ease: EASE_OUT }}
               style={{ transformOrigin: origin }}
-              className="absolute -inset-x-2 -top-2 z-20 flex min-h-full flex-col rounded-xl border-[1.5px] border-foreground bg-background p-4 shadow-float sm:p-6"
+              className="absolute -inset-x-2 -top-2 z-20 flex min-h-full flex-col rounded-xl border border-border bg-card p-4 shadow-md sm:p-6"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground first-letter:uppercase">
-                    {open === today ? "Aujourd’hui" : weekdayFormat.format(noon(open))}
+                    {open === today ? "Aujourd'hui" : weekdayFormat.format(noon(open))}
                   </p>
                   <h3 id="jour-titre" className="mt-1 flex items-baseline gap-2">
-                    <span className="font-heading text-3xl font-bold tabular-nums">{Number(open.slice(8, 10))}</span>
-                    <span className="font-heading text-lg font-bold text-muted-foreground">{monthYearFormat.format(noon(open))}</span>
+                    <span className="font-heading text-3xl font-bold tracking-tight tabular-nums">{Number(open.slice(8, 10))}</span>
+                    <span className="font-heading text-lg font-semibold text-muted-foreground">{monthYearFormat.format(noon(open))}</span>
                   </h3>
                 </div>
-                <Button ref={closeButton} variant="secondary" size="icon" aria-label="Fermer" onPress={close}>
-                  <X aria-hidden="true" />
-                </Button>
+                <button
+                  ref={closeButton}
+                  type="button"
+                  aria-label="Fermer"
+                  onClick={close}
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
+                >
+                  <X aria-hidden="true" className="size-5" />
+                </button>
               </div>
 
-              <p className="mt-4 mb-2 text-sm text-muted-foreground">{openItems.length === 0 ? null : plural(openItems.length)}</p>
+              <p className="mt-4 mb-2 text-sm font-medium text-muted-foreground">{plural(openItems.length)}</p>
 
               {openItems.length === 0 ? (
-                <p className="flex-1 text-muted-foreground">
+                <p className="grid min-h-20 flex-1 place-items-center rounded-lg bg-muted px-4 text-center text-muted-foreground">
                   Rien de planifié ce jour-là.
                 </p>
               ) : (
                 <div className="flex-1">
-                  <RowList>
+                  <CardList>
                     {openItems.map((item) => (
                       <ScheduleCard key={`${item.kind}-${item.service_request_id}`} side={side} item={item} />
                     ))}
-                  </RowList>
+                  </CardList>
                 </div>
               )}
 
@@ -344,9 +339,9 @@ export function ScheduleCalendar({
 
       {availability ? (
         <p className="text-sm text-muted-foreground">
-          <span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-foreground" />
+          <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-brand align-middle" />
           Rendez-vous
-          <span aria-hidden="true" className="mr-2 ml-5 inline-block size-2 rounded-full border-[1.5px] border-foreground" />
+          <span aria-hidden="true" className="mr-1.5 ml-4 inline-block size-1.5 rounded-full bg-muted-foreground align-middle" />
           Créneau bloqué
         </p>
       ) : availability === null ? (
@@ -355,24 +350,20 @@ export function ScheduleCalendar({
         </p>
       ) : null}
 
-      </div>
-
-      <section aria-label="Rendez-vous du mois" className="flex min-w-0 flex-col gap-6">
+      <section aria-label="Rendez-vous du mois" className="flex flex-col gap-6">
         {monthDays.length === 0 ? (
-          <EmptyState title={items.length === 0 ? "Rien de planifié" : "Rien de planifié ce mois-ci"}>
-            {side === "technician"
-              ? "Vos interventions planifiées et vos réparations s’affichent ici, jour par jour."
-              : "Les interventions planifiées et les réparations aux créneaux choisis s’affichent ici."}
-          </EmptyState>
+          <p className="max-w-prose text-muted-foreground">
+            {items.length === 0 ? "Rien de planifié pour le moment." : "Rien de planifié ce mois-ci."}
+          </p>
         ) : (
           monthDays.map(([key, list]) => (
-            <div key={key} className="flex flex-col gap-2">
-              <h3 className="font-heading text-lg font-bold">{dayLabel(key)}</h3>
-              <RowList>
+            <div key={key} className="flex flex-col gap-3">
+              <h3 className="font-heading text-lg font-semibold">{dayLabel(key)}</h3>
+              <CardList>
                 {list.map((item) => (
                   <ScheduleCard key={`${item.kind}-${item.service_request_id}`} side={side} item={item} />
                 ))}
-              </RowList>
+              </CardList>
             </div>
           ))
         )}

@@ -8,8 +8,7 @@ import { ActionNotes } from "@/components/customer/action-notes";
 import { MediaThumbnail } from "@/components/media/media-gallery";
 import { MediaViewer } from "@/components/media/media-viewer";
 import { Button } from "@/components/ui/button";
-import { ChoiceCard, choicePairClass } from "@/components/ui/choice-card";
-import { Confirm } from "@/components/ui/confirm";
+import { choiceCardClass } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/field";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { PHOTO_KIND_LABEL, type Intervention, type PhotoKind, type ReportInput } from "@/lib/intervention";
@@ -77,7 +76,7 @@ export function StartIntervention({
     useCallback((assignment: Assignment) => {
       const next = assignment.scheduled_start;
       if (next?.status === "CONFIRMED" && lastStatus.current !== "CONFIRMED")
-        toast({ title: "Présence confirmée", description: "Vous pouvez démarrer l’intervention sans code." });
+        toast({ title: "Présence confirmée", description: "Vous pouvez démarrer l'intervention sans code." });
       lastStatus.current = next?.status;
       setPresence(next);
     }, []),
@@ -121,7 +120,7 @@ export function StartIntervention({
       ) : null}
       <ActionNotes offline={offline} what="démarrer" message={message} />
       <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={busy} isPending={pending}>
-        {pending ? "Démarrage…" : "Démarrer l’intervention"}
+        {pending ? "Démarrage…" : "Démarrer l'intervention"}
       </Button>
     </form>
   );
@@ -191,7 +190,7 @@ export function InterventionWork({
   function validate(): ReportInput | null {
     const found: Record<string, string> = {};
     if (!current.work_done) found.work_done = "Décrivez les travaux faits.";
-    if (current.back_in_service === null) found.back_in_service = "Indiquez si l’équipement fonctionne.";
+    if (current.back_in_service === null) found.back_in_service = "Indiquez si l'équipement fonctionne.";
     parts.forEach((part) => {
       if (!part.label.trim() && !part.reference.trim()) return;
       if (!part.label.trim()) found[`label-${part.key}`] = "Nommez la pièce.";
@@ -245,7 +244,7 @@ export function InterventionWork({
       <InterventionPhotos assignmentId={assignmentId} intervention={intervention} />
 
       <form onSubmit={save} className="flex flex-col gap-6" noValidate>
-        <h3 className="text-lg font-bold">Compte rendu</h3>
+        <h3 className="text-lg font-semibold">Compte rendu</h3>
         <TextField
           multiline
           label="Travaux faits"
@@ -257,15 +256,22 @@ export function InterventionWork({
         />
 
         <fieldset className="flex flex-col gap-2" aria-describedby={errors.back_in_service ? "service-error" : undefined}>
-          <legend className="mb-2 text-sm font-medium">L’équipement fonctionne-t-il ?</legend>
-          <div className={choicePairClass}>
-            <ChoiceCard name="back-in-service" value="yes" checked={backInService === true} onChange={() => setBackInService(true)}>
-              Oui, remis en service
-            </ChoiceCard>
-            <ChoiceCard name="back-in-service" value="no" checked={backInService === false} onChange={() => setBackInService(false)}>
-              Non, pas encore
-            </ChoiceCard>
-          </div>
+          <legend className="mb-2 font-medium">L&apos;équipement fonctionne-t-il ?</legend>
+          {[
+            { value: true, label: "Oui, remis en service" },
+            { value: false, label: "Non, pas encore" },
+          ].map((option) => (
+            <label key={option.label} className={choiceCardClass(backInService === option.value)}>
+              <input
+                type="radio"
+                name="back-in-service"
+                className="size-5 accent-primary"
+                checked={backInService === option.value}
+                onChange={() => setBackInService(option.value)}
+              />
+              {option.label}
+            </label>
+          ))}
           {errors.back_in_service ? (
             <p id="service-error" role="alert" className="text-sm text-destructive">
               {errors.back_in_service}
@@ -274,7 +280,7 @@ export function InterventionWork({
         </fieldset>
 
         <fieldset className="flex min-w-0 flex-col gap-3">
-          <legend className="mb-2 text-lg font-bold">Pièces remplacées</legend>
+          <legend className="mb-2 font-medium">Pièces remplacées</legend>
           {parts.length === 0 ? <p className="text-sm text-muted-foreground">Aucune pièce.</p> : null}
           <ul className="flex flex-col divide-y divide-border border-y border-border empty:hidden">
             {parts.map((part, index) => (
@@ -307,22 +313,23 @@ export function InterventionWork({
                   <Button
                     variant="ghost"
                     size="touch"
-                    className="mt-7 shrink-0 px-3.5"
+                    className="mt-7 shrink-0 px-3"
                     aria-label={`Retirer la pièce ${index + 1}`}
                     onPress={() => setParts((rows) => rows.filter((row) => row.key !== part.key))}
                   >
-                    <X aria-hidden="true" />
+                    <X aria-hidden="true" className="size-4" />
                   </Button>
                 </div>
               </li>
             ))}
           </ul>
           <Button
-            variant="secondary"
-            className="self-start"
+            variant="ghost"
+            size="touch"
+            className="-ml-4 self-start"
             onPress={() => setParts((rows) => [...rows, { key: newKey(), label: "", reference: "", quantity: "1" }])}
           >
-            <Plus aria-hidden="true" />
+            <Plus aria-hidden="true" className="size-4" />
             Ajouter une pièce
           </Button>
         </fieldset>
@@ -331,7 +338,7 @@ export function InterventionWork({
           multiline
           optional
           label="Remarque"
-          description="Réserve, conseil d’utilisation, suite à prévoir."
+          description="Réserve, conseil d'utilisation, suite à prévoir."
           value={remark}
           onChange={setRemark}
           maxLength={1000}
@@ -341,21 +348,20 @@ export function InterventionWork({
         <ActionNotes offline={offline} what="enregistrer ou terminer" message={message} />
 
         {confirming ? (
-          <Confirm
-            title="Terminer l’intervention ?"
-            actions={
-              <>
-                <Button size="touch" isDisabled={busy} onPress={complete} isPending={pending}>
-                  {pending ? "Envoi…" : "Confirmer la fin"}
-                </Button>
-                <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
-                  Annuler
-                </Button>
-              </>
-            }
-          >
-            La demande est clôturée et le client reçoit le compte rendu. Il ne sera plus modifiable.
-          </Confirm>
+          <div className="flex flex-col gap-3 border-l-2 border-primary pl-4">
+            <p className="font-medium">Terminer l&apos;intervention ?</p>
+            <p className="text-sm text-muted-foreground">
+              La demande est clôturée et le client reçoit le compte rendu. Il ne sera plus modifiable.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button size="touch" isDisabled={busy} onPress={complete} isPending={pending}>
+                {pending ? "Envoi…" : "Confirmer la fin"}
+              </Button>
+              <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
+                Annuler
+              </Button>
+            </div>
+          </div>
         ) : (
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
@@ -365,7 +371,7 @@ export function InterventionWork({
                 if (validate()) setConfirming(true);
               }}
             >
-              Terminer l’intervention
+              Terminer l&apos;intervention
             </Button>
             {can("save_report") ? (
               <Button type="submit" variant="outline" size="touch" isDisabled={busy || !dirty} isPending={pending}>
@@ -422,13 +428,13 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
         const title = `Photos ${PHOTO_KIND_LABEL[kind].toLowerCase()}`;
         return (
           <div key={kind} className="flex flex-col gap-2">
-            <h3 className="text-lg font-bold">{title}</h3>
+            <h3 className="text-lg font-semibold">{title}</h3>
             {photos.length === 0 && !(pending && uploading?.kind === kind) ? (
               <p className="text-sm text-muted-foreground">
-                {kind === "BEFORE" ? "L’état trouvé en arrivant." : "Le travail terminé."}
+                {kind === "BEFORE" ? "L'état trouvé en arrivant." : "Le travail terminé."}
               </p>
             ) : (
-              <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {photos.map((photo, index) => (
                   <li key={photo.id} className="relative motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95">
                     <MediaThumbnail item={mediaOf(photo)} onOpen={() => setViewing({ kind, index })} />
@@ -438,9 +444,9 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
                         aria-label={`Retirer ${photo.original_name}`}
                         disabled={busy}
                         onClick={() => run(() => removeInterventionPhoto(assignmentId, photo.id), "Photo retirée")}
-                        className="absolute top-1 right-1 flex size-11 cursor-pointer items-center justify-center rounded-md disabled:cursor-default disabled:opacity-50"
+                        className="absolute top-1 right-1 flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
                       >
-                        <span className="flex size-8 items-center justify-center rounded-md bg-background text-destructive shadow-float">
+                        <span className="flex size-8 items-center justify-center rounded-full bg-background/90 text-destructive shadow-md">
                           <X aria-hidden="true" className="size-4" />
                         </span>
                       </button>
@@ -481,7 +487,7 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
                   isPending={pending && uploading?.kind === kind}
                   onPress={() => inputs[kind].current?.click()}
                 >
-                  {pending && uploading?.kind === kind ? null : <Camera aria-hidden="true" />}
+                  {pending && uploading?.kind === kind ? null : <Camera aria-hidden="true" data-icon="inline-start" />}
                   Ajouter une photo {PHOTO_KIND_LABEL[kind].toLowerCase()}
                 </Button>
               </>
@@ -513,21 +519,20 @@ export function CloseWithReport({ assignmentId }: { assignmentId: string }) {
     <div className="flex flex-col gap-3">
       <ActionNotes offline={offline} what="clôturer" message={message} />
       {confirming ? (
-        <Confirm
-          title="Clôturer avec le rapport ?"
-          actions={
-            <>
-              <Button size="touch" isDisabled={busy} onPress={close} isPending={pending}>
-                {pending ? "Envoi…" : "Confirmer la clôture"}
-              </Button>
-              <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
-                Annuler
-              </Button>
-            </>
-          }
-        >
-          La demande est terminée et le client garde votre rapport de diagnostic.
-        </Confirm>
+        <div className="flex flex-col gap-3 border-l-2 border-primary pl-4">
+          <p className="font-medium">Clôturer avec le rapport ?</p>
+          <p className="text-sm text-muted-foreground">
+            La demande est terminée et le client garde votre rapport de diagnostic.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button size="touch" isDisabled={busy} onPress={close} isPending={pending}>
+              {pending ? "Envoi…" : "Confirmer la clôture"}
+            </Button>
+            <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setConfirming(false)}>
+              Annuler
+            </Button>
+          </div>
+        </div>
       ) : (
         <Button variant="outline" size="touch" className="w-full sm:w-auto" isDisabled={busy} onPress={() => setConfirming(true)}>
           Clôturer avec le rapport

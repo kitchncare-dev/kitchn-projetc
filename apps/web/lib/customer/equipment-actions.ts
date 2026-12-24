@@ -47,7 +47,7 @@ export type NewEquipmentInput = {
 export type CreateEquipmentResult = { ok: true; ids: string[]; libraryId: string } | ActionFailure;
 
 const REUSED =
-  "Cet équipement a peut-être déjà été ajouté. Consultez « Équipements » avant de recommencer.";
+  "Cet équipement a peut-être déjà été ajouté. Consultez « Équipements » avant de recommencer.";
 
 export async function createEquipment(input: NewEquipmentInput): Promise<CreateEquipmentResult> {
   try {

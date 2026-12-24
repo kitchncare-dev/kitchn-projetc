@@ -7,7 +7,6 @@ import { createPortal } from "react-dom";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 
 import type { MapCenter, MissionMap, MissionMapPoint } from "@/lib/technician/mission-map";
-import { formatKm } from "@/lib/text-format";
 import { isDarkApplied } from "@/lib/theme/color-scheme";
 import { useDarkMode } from "@/lib/theme/use-color-scheme";
 import { cn } from "@/lib/utils";
@@ -42,6 +41,7 @@ export const LOCALE: Record<string, string> = {
   "Popup.Close": "Fermer",
 };
 
+const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 // Repères du technicien, sur le modèle des applications de carte (2026-12-18) :
 // - position (localisation autorisée) : flèche de navigation claire cerclée de sombre, halo qui respire (2026-12-18) ;
@@ -65,7 +65,7 @@ function positionPuck() {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "relative size-6 fill-foreground stroke-background drop-shadow-float");
+  svg.setAttribute("class", "relative size-6 fill-foreground stroke-background drop-shadow-md");
   svg.setAttribute("stroke-width", "2");
   svg.setAttribute("stroke-linejoin", "round");
   const arrow = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -77,7 +77,7 @@ function positionPuck() {
 
 function homePin() {
   const element = document.createElement("span");
-  element.className = "flex flex-col items-center drop-shadow-float";
+  element.className = "flex flex-col items-center drop-shadow-md";
   element.setAttribute("role", "img");
   element.setAttribute("aria-label", "Votre point de départ");
   const head = document.createElement("span");
@@ -99,7 +99,7 @@ function homePin() {
 }
 
 function label(point: MissionMapPoint) {
-  const distance = point.distance_km !== null ? `, ${formatKm(point.distance_km)}` : "";
+  const distance = point.distance_km !== null ? `, ${kmFormat.format(point.distance_km)} km` : "";
   const zone = point.in_zone === null ? "" : point.in_zone ? ", dans votre zone" : ", hors de votre zone";
   return `${point.kind === "OFFER" ? "Proposition" : "Mission acceptée"} : ${point.equipment}, ${point.city}${distance}${zone}`;
 }
@@ -109,8 +109,8 @@ function markerClass(point: MissionMapPoint, selected: boolean) {
   return cn(
     "block",
     point.kind === "OFFER" ? "rounded-full" : "rounded-xs",
-    point.in_zone === false ? "bg-muted-foreground" : "bg-primary",
-    "shadow-float transition-[width,height] duration-150",
+    point.in_zone === false ? "bg-muted-foreground" : "bg-brand",
+    "shadow-md transition-[width,height] duration-150",
     selected ? "size-5 ring-2 ring-foreground ring-offset-2 ring-offset-background" : "size-4 ring-2 ring-background",
   );
 }
@@ -253,7 +253,7 @@ export function MissionMapCanvas({
       const button = document.createElement("button");
       button.type = "button";
       button.className =
-        "flex size-11 cursor-pointer items-center justify-center rounded-full";
+        "flex size-11 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring";
       button.setAttribute("aria-label", label(point));
       button.setAttribute("aria-pressed", "false");
       const dot = document.createElement("span");

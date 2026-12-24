@@ -1,12 +1,8 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
-import { Lamp } from "@/components/ui/status";
-
-// Bloc titré d'une page. Par défaut, une section nue : le titre et l'espace suffisent.
-// - `highlight` : une décision est attendue de la personne. Cerné à l'encre, voyant « à vous » devant le titre.
-// - `document` : un bon qui passe de main en main (devis, compte rendu). Cerné, en-tête inox.
-// Jamais de bloc cerné dans un bloc cerné.
+// Bloc d'une page de détail (suivi d'une demande, mission, fiche) : section nette `rounded-xl`, titre bien
+// au-dessus du contenu. Jamais de panneau dans un panneau ; à l'intérieur, les listes restent en lignes à filets.
 
 export function Panel({
   id,
@@ -18,37 +14,34 @@ export function Panel({
   tone = "default",
 }: {
   id: string;
-  title: ReactNode;
+  title: string;
   description?: ReactNode;
   /** Élément placé à droite du titre (statut, lien). */
   action?: ReactNode;
   children: ReactNode;
   className?: string;
-  tone?: "default" | "highlight" | "document";
+  /** `highlight` : bloc qui attend une décision de la personne (filet cuivre). */
+  tone?: "default" | "highlight";
 }) {
-  const framed = tone !== "default";
   return (
     <section
       aria-labelledby={id}
-      className={cn("flex min-w-0 flex-col", framed ? "overflow-hidden rounded-xl border-[1.5px] border-foreground" : "gap-4", className)}
+      className={cn(
+        "flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-6 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300",
+        tone === "highlight" ? "border-primary/40" : "border-border",
+        className,
+      )}
     >
-      <div
-        className={cn(
-          "flex flex-wrap items-start justify-between gap-x-4 gap-y-2",
-          framed && "px-4 pt-4 sm:px-5",
-          tone === "document" && "border-b border-border bg-muted py-3",
-        )}
-      >
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 id={id} className="flex items-center gap-2.5 text-xl font-bold">
-            {tone === "highlight" ? <Lamp tone="todo" className="size-4" /> : null}
+          <h2 id={id} className="text-xl font-semibold tracking-tight text-balance">
             {title}
           </h2>
           {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
         </div>
         {action}
       </div>
-      {framed ? <div className="flex min-w-0 flex-col gap-4 p-4 sm:px-5 sm:pb-5">{children}</div> : children}
+      {children}
     </section>
   );
 }

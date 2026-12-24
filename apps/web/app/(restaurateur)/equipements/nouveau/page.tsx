@@ -4,8 +4,6 @@ import { Suspense } from "react";
 
 import { SwitchToEstablishment } from "@/components/space/establishment-switch";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { EmptyState } from "@/components/ui/empty-state";
-import { BackLink, FormSkeleton, Fronton, PageBody } from "@/components/ui/fronton";
 import { apiFetch } from "@/lib/api/server";
 import { currentEstablishment } from "@/lib/customer/current-establishment";
 import { fetchLibraries } from "@/lib/customer/equipment-server";
@@ -38,7 +36,7 @@ async function Form({
   if (!permissions.has("equipment.manage")) {
     return (
       <p className="text-muted-foreground">
-        Votre rôle ne permet pas d’ajouter un équipement. Demandez-le à un responsable de votre
+        Votre rôle ne permet pas d&apos;ajouter un équipement. Demandez-le à un responsable de votre
         organisation.
       </p>
     );
@@ -56,17 +54,19 @@ async function Form({
 
   if (!current) {
     return (
-      <EmptyState
-        title="Aucun établissement"
-        action={
-          <Link href="/equipements" className={buttonVariants({ variant: "outline" })}>
-            Retour aux équipements
-          </Link>
-        }
-      >
-        Un équipement est rangé dans un établissement de votre organisation. Aucun ne vous est accessible pour le moment :
-        demandez à un responsable de vous y donner accès.
-      </EmptyState>
+      <div className="border-y border-border py-8">
+        <h2 className="text-xl font-semibold">Aucun établissement</h2>
+        <p className="mt-2 max-w-prose text-muted-foreground">
+          Un équipement est rangé dans un établissement de votre organisation. Aucun ne vous est
+          accessible pour le moment : demandez à un responsable de vous y donner accès.
+        </p>
+        <Link
+          href="/equipements"
+          className={buttonVariants({ variant: "outline", size: "touch", className: "mt-6" })}
+        >
+          Retour aux équipements
+        </Link>
+      </div>
     );
   }
 
@@ -96,15 +96,27 @@ async function Form({
   );
 }
 
+function FormSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-6">
+      <div className="h-24 animate-pulse rounded-md bg-muted" />
+      <div className="h-32 animate-pulse rounded-md bg-muted" />
+      <div className="h-24 animate-pulse rounded-md bg-muted" />
+    </div>
+  );
+}
+
 export default function NewEquipmentPage({ searchParams }: PageProps<"/equipements/nouveau">) {
   return (
-    <main id="contenu" className="flex flex-1 flex-col">
-      <Fronton back={<BackLink href="/equipements">Équipements</BackLink>} title="Ajouter un équipement" />
-      <PageBody>
-        <Suspense fallback={<FormSkeleton />}>
-          <Form searchParams={searchParams} />
-        </Suspense>
-      </PageBody>
+    <main id="contenu" className="flex-1 px-4 pt-8 pb-16 sm:px-6 sm:pt-16">
+      <div className="mx-auto w-full max-w-2xl">
+        <h1 className="text-3xl font-semibold tracking-tight">Ajouter un équipement</h1>
+        <div className="mt-8">
+          <Suspense fallback={<FormSkeleton />}>
+            <Form searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </div>
     </main>
   );
 }

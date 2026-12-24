@@ -6,8 +6,7 @@ import { CircleCheck, Plus } from "lucide-react";
 import { SwitchToEstablishment } from "@/components/space/establishment-switch";
 import { DismissibleConfirmation } from "@/components/site/dismissible-confirmation";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { Fronton, PageBody, PageSkeleton } from "@/components/ui/fronton";
-import { Notice } from "@/components/ui/notice";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { withoutParam } from "@/lib/url-params";
 import { currentEstablishment } from "@/lib/customer/current-establishment";
 import { equipmentHref } from "@/lib/customer/equipment";
@@ -39,15 +38,10 @@ async function Equipment({
 
   if (!organization.permissions.includes("equipment.read")) {
     return (
-      <>
-        <Fronton title="Équipements" />
-        <PageBody>
-          <Notice tone="plain">
-            Votre rôle dans {organization.trade_name ?? organization.legal_name} ne donne pas accès aux équipements.
-            Demandez-le à un responsable de votre organisation.
-          </Notice>
-        </PageBody>
-      </>
+      <p className="text-muted-foreground">
+        Votre rôle dans {organization.trade_name ?? organization.legal_name} ne donne pas accès aux
+        équipements. Demandez-le à un responsable de votre organisation.
+      </p>
     );
   }
 
@@ -71,66 +65,91 @@ async function Equipment({
   // Lien vers une bibliothèque d'un autre établissement : on propose de s'y placer
   if (asked && current && asked.establishment_id !== current.id)
     return (
-      <>
-        <Fronton title="Équipements" />
-        <PageBody>
-          <SwitchToEstablishment
-            establishment={{ id: asked.establishment_id, name: asked.establishment_name }}
-            href={equipmentHref(asked.id, archived)}
-          />
-        </PageBody>
-      </>
+      <SwitchToEstablishment
+        establishment={{ id: asked.establishment_id, name: asked.establishment_name }}
+        href={equipmentHref(asked.id, archived)}
+      />
     );
   const libraryId = libraries.find((library) => library.id === first(params.bibliotheque))?.id;
   const canManage = organization.permissions.includes("equipment.manage");
 
   return (
-    <>
-      <Fronton
-        title={archived ? "Équipements archivés" : "Équipements"}
-        // Un seul établissement à la fois : son nom est déjà dans la barre du haut, on dit seulement où en changer.
-        meta={establishments.length > 1 && current ? `${current.name}. Changez d’établissement en haut de l’écran.` : undefined}
-        action={
-          canManage ? (
-            <Link
-              href={libraryId ? `/equipements/nouveau?bibliotheque=${libraryId}` : "/equipements/nouveau"}
-              className={buttonVariants({ size: "touch" })}
-            >
-              <Plus aria-hidden="true" />
-              Ajouter un équipement
-            </Link>
-          ) : undefined
-        }
-      />
-      <PageBody className="gap-5">
-        {added > 0 ? (
-          <DismissibleConfirmation href={withoutParam("/equipements", params, "ajoutes")}>
-            <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-success" />
-            <span className="font-semibold">{added > 1 ? `${added} équipements ajoutés` : "Équipement ajouté"}</span>
-          </DismissibleConfirmation>
-        ) : null}
-        <EquipmentList
-          key={`${current?.id ?? "none"}:${libraryId ?? "all"}:${archived}`}
-          organizationId={organization.id}
-          ownerId={session.me.id}
-          establishmentId={current?.id}
-          libraryId={libraryId}
-          libraries={libraries.map(({ id, name }) => ({ id, name }))}
-          archived={archived}
-          initial={initial}
-          canManage={canManage}
+    <div className="flex flex-col gap-6">
+      {establishments.length > 1 && current ? (
+        <p className="-mt-6 text-muted-foreground">
+          <span className="font-medium text-foreground">{current.name}</span>. Pour un autre établissement, changez-en
+          depuis votre profil, en haut à gauche.
+        </p>
+      ) : null}
+      {added > 0 ? (
+        <DismissibleConfirmation href={withoutParam("/equipements", params, "ajoutes")}>
+          <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+          <span className="font-medium">
+            {added > 1 ? `${added} équipements ajoutés` : "Équipement ajouté"}
+          </span>
+        </DismissibleConfirmation>
+      ) : null}
+      {canManage ? (
+        <Link
+          href={libraryId ? `/equipements/nouveau?bibliotheque=${libraryId}` : "/equipements/nouveau"}
+          className={buttonVariants({ size: "touch", className: "w-full sm:w-auto sm:self-start" })}
+        >
+          <Plus aria-hidden="true" data-icon="inline-start" />
+          Ajouter un équipement
+        </Link>
+      ) : null}
+
+      {libraries.length > 1 ? (
+        <FilterChips
+          label="Filtrer par bibliothèque"
+          items={[{ id: undefined, label: "Toutes" }, ...libraries.map((library) => ({
+            id: library.id,
+            label: library.name,
+          }))].map((item) => ({
+            key: item.id ?? "all",
+            label: item.label,
+            href: equipmentHref(item.id, archived),
+            current: item.id === libraryId,
+          }))}
         />
-      </PageBody>
-    </>
+      ) : null}
+
+      <EquipmentList
+        key={`${current?.id ?? "none"}:${libraryId ?? "all"}:${archived}`}
+        organizationId={organization.id}
+        ownerId={session.me.id}
+        establishmentId={current?.id}
+        libraryId={libraryId}
+        archived={archived}
+        initial={initial}
+        canManage={canManage}
+      />
+    </div>
+  );
+}
+
+function EquipmentSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-6">
+      <div className="h-12 w-full animate-pulse rounded-md bg-muted sm:w-56" />
+      <div className="h-12 animate-pulse rounded-md bg-muted" />
+      <div className="h-16 animate-pulse rounded-md bg-muted" />
+      <div className="h-16 animate-pulse rounded-md bg-muted" />
+    </div>
   );
 }
 
 export default function EquipmentPage({ searchParams }: PageProps<"/equipements">) {
   return (
-    <main id="contenu" className="flex flex-1 flex-col">
-      <Suspense fallback={<PageSkeleton title="Équipements" action />}>
-        <Equipment searchParams={searchParams} />
-      </Suspense>
+    <main id="contenu" className="flex-1 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+      <div className="mx-auto w-full max-w-4xl">
+        <h1 className="text-3xl font-semibold tracking-tight">Équipements</h1>
+        <div className="mt-8">
+          <Suspense fallback={<EquipmentSkeleton />}>
+            <Equipment searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </div>
     </main>
   );
 }

@@ -22,12 +22,12 @@ function StarPicker({ legend, value, onChange }: { legend: string; value: number
   const name = useId();
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="font-semibold">{legend}</legend>
+      <legend className="font-medium">{legend}</legend>
       <div className="flex gap-1">
         {[1, 2, 3, 4, 5].map((n) => (
           <label
             key={n}
-            className="flex size-11 cursor-pointer items-center justify-center rounded-md has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ring"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-full has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
           >
             <input
               type="radio"
@@ -89,8 +89,8 @@ export function RequestReview({ requestId, state, technician }: { requestId: str
   return (
     <div className="flex flex-col gap-5">
       <p className="max-w-prose text-muted-foreground">
-        Comment s’est passée l’intervention de {technician} ?
-        {state.deadline ? ` Vous pouvez noter jusqu’au ${dayFormat.format(new Date(state.deadline))}.` : ""} Votre avis ne
+        Comment s&apos;est passée l&apos;intervention de {technician} ?
+        {state.deadline ? ` Vous pouvez noter jusqu'au ${dayFormat.format(new Date(state.deadline))}.` : ""} Votre avis ne
         pourra plus être modifié.
       </p>
       <StarPicker legend="Ponctualité" value={punctuality} onChange={setPunctuality} />
@@ -98,7 +98,7 @@ export function RequestReview({ requestId, state, technician }: { requestId: str
       <TextField label="Commentaire" optional multiline value={comment} onChange={setComment} maxLength={1000} inputClassName="min-h-20" />
       {missing && (!punctuality || !competence) ? (
         <p role="alert" className="text-sm font-medium text-destructive">
-          Choisissez une note pour la ponctualité et pour l’efficacité.
+          Choisissez une note pour la ponctualité et pour l&apos;efficacité.
         </p>
       ) : null}
       {offline ? (
@@ -111,7 +111,7 @@ export function RequestReview({ requestId, state, technician }: { requestId: str
           {message}
         </p>
       ) : null}
-      <Button size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy} isPending={pending} onPress={submit}>
+      <Button size="touch" className="self-start" isDisabled={busy} isPending={pending} onPress={submit}>
         {pending ? "Envoi…" : "Envoyer mon avis"}
       </Button>
     </div>

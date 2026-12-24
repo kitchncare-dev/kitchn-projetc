@@ -3,26 +3,6 @@
 Organisation active de type `TECHNICIAN` (`espaces.md`). Adresses sous `/technicien`.
 Pages **faites** : T02 à T05, T10 à T13, le profil (`/technicien/profil`) et les notifications (`/technicien/notifications`, P13) (2026-12-07). Seule T01 reste sous la forme de l'inscription commune (P03).
 
-## Composition des pages (2026-12-23)
-Identité « Le fronton et la touche » (`identite-visuelle.md`). Cette section dit **comment chaque page est composée aujourd'hui**. Plus bas, les mentions de pilules, de cartes par objet, de pastilles cuivre et de rangées de boutons décrivent des versions précédentes : seuls leurs contenus, leurs conditions et leurs appels restent valables.
-
-| Page | Fronton | Corps |
-|---|---|---|
-| T00 Accueil | La mission la plus engagée : appareil, lieu, étape, « Ouvrir la mission » et l'itinéraire tant que le technicien n'est pas sur place. Sans mission : la proposition en attente, ou l'état en ligne | Missions en cours et propositions en lignes ; à venir dans la colonne d'appui |
-| T02 Dossier | État du dossier et ce qui manque | Blocs de formulaire ; justificatifs en lignes, un dépôt par ligne |
-| T03 à T05 | Titre, retour au profil | Blocs de réglage ; bouton d'enregistrement en fin de page |
-| T10 Propositions | Titre, onglets | Ses propositions, un bon par offre : délai, appareil, ville, distance, montant perçu. Dessous, pour qui gère une équipe, l'attribution des demandes de l'équipe (ordre choisi par le propriétaire le 2026-12-24) ; carte « Autour de vous » repliée sur téléphone |
-| T11 Proposition | Appareil, ville, distance, état, montant perçu | Panne, plaques « Où et quand » et « Équipement » ; réponse fixée au-dessus de la barre du bas sur téléphone, en colonne d'appui sur ordinateur. Les deux boutons passent l'un sous l'autre quand la largeur manque |
-| T12 Missions | Titre, onglets En cours et Historique | Lignes |
-| T13 Mission | Appareil, adresse, **étape réelle**, « Itinéraire » et « Appeler » | **L'action du moment** dans le seul bloc cerné, puis documents en trois cases, messages, trajet. Colonne d'appui : lieu et contact, panne, votre accord |
-| Profil | Nom, vérification | Activité, réglages et rubriques en lignes |
-| Pièces, Gérer mes pièces | Titre, onglets | Annonces en cartes (une offre à prendre) ; gestion en lignes |
-
-**T13, ordre de l'action du moment** : trajet et code d'arrivée → rapport rapide → **devis** (avec, dessous, « Clôturer avec le rapport » s'il n'y a rien à réparer) → attente du choix du client → créneaux à proposer si le client planifie → démarrage → travaux et compte rendu. « Clôture » ne passe en tête que si le devis a expiré.
-
-> Corrigé le 2026-12-24 : depuis le 2026-12-18, « Clôture » prenait la place du devis dès le rapport envoyé, et le formulaire de devis n'apparaissait plus nulle part. L'étape affichée en tête suit aussi le départ et l'arrivée sans recharger la page.
-
-
 **Photo de profil (2026-12-18)** : section « Photo de profil » en tête de `/technicien/profil` : avatar (photo ou initiales), « Ajouter une photo » / « Remplacer la photo » (image seulement), « Retirer la photo » ; en ligne (`PUT`, `DELETE /v1/me/technician-profile/photo`, affichage par `GET /bff/technicien/photo`). Les restaurateurs servis la voient sur leur demande (R03) et dans leurs favoris (R30).
 
 **Cadre de l'espace** (`apps/web/app/technicien/layout.tsx`, composants partagés avec le restaurateur dans `components/space/` et `components/notifications/`) :

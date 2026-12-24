@@ -74,14 +74,15 @@ export function LibrariesSection({
                 <div className="flex items-center justify-between gap-3 py-2">
                   <a
                     href={`/equipements?bibliotheque=${encodeURIComponent(library.id)}`}
-                    className="flex min-h-11 min-w-0 items-center rounded-md font-semibold hover:underline"
+                    className="flex min-h-11 min-w-0 items-center rounded-md font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <span className="truncate">{library.name}</span>
                   </a>
                   {canManage ? (
                     <Button
                       variant="ghost"
-                      className="-mr-4 shrink-0"
+                      size="touch"
+                      className="shrink-0"
                       aria-label={`Renommer ${library.name}`}
                       isDisabled={editing !== null}
                       onPress={() => { setName(library.name); setEditing(library.id); }}
@@ -97,7 +98,7 @@ export function LibrariesSection({
       )}
       {canManage && editing === "new" ? form("Nouvelle bibliothèque") : null}
       {canManage && editing === null ? (
-        <Button variant="outline" className="self-start" onPress={() => { setName(""); setEditing("new"); }}>
+        <Button variant="outline" size="touch" className="self-start" onPress={() => { setName(""); setEditing("new"); }}>
           Ajouter une bibliothèque
         </Button>
       ) : null}

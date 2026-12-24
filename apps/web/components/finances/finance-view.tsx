@@ -1,20 +1,15 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Fronton, PageBody, RowsSkeleton } from "@/components/ui/fronton";
 import { Panel } from "@/components/ui/panel";
-import { Plate } from "@/components/ui/plate";
-import { segmentClass, segmentedClass } from "@/components/ui/segmented";
-import { tabClass } from "@/components/ui/tab-links";
 
-import { Breakdown, Measure } from "./finance-charts";
+import { BreakdownPie } from "./finance-charts";
 import { FinanceHistory } from "./finance-history";
 import { FinanceOperations } from "./finance-operations";
 import { bffGet } from "@/lib/offline/bff";
@@ -88,128 +83,146 @@ export function FinanceView({
     setTab("summary");
   }
 
-  const total = data ? (net ? (data.net_total_cents ?? data.total_cents) : data.total_cents) : null;
+  const monthState = !data ? (
+    query.isError || offline ? (
+      <div className="flex flex-col items-start gap-3" role="alert">
+        <p className="text-muted-foreground">
+          {offline ? "Ce mois n'a pas encore été consulté sur cet appareil." : "Finances indisponibles pour le moment."}
+        </p>
+        {offline ? null : (
+          <Button variant="outline" className="h-11 px-4" onPress={() => void query.refetch()}>
+            Réessayer
+          </Button>
+        )}
+      </div>
+    ) : (
+      <FinanceSkeleton />
+    )
+  ) : null;
 
-  let content: ReactNode;
-  if (tab === "history") content = <FinanceHistory side={side} ownerId={ownerId} net={net} onOpen={openMonth} />;
-  else if (!data)
-    content =
-      query.isError || offline ? (
-        <EmptyState
-          title={offline ? "Mois pas encore consulté" : "Finances indisponibles"}
-          action={
-            offline ? undefined : (
-              <Button variant="outline" onPress={() => void query.refetch()}>
-                Réessayer
-              </Button>
-            )
-          }
+  const empty =
+    data && data.operations_count === 0 ? (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-muted-foreground">
+          {technician ? "Aucune recette en " : "Aucune dépense en "}
+          {monthLabel(data.month)}.
+        </p>
+        <Link
+          href={technician ? "/technicien/propositions" : "/demandes/nouvelle"}
+          className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}
         >
-          {offline ? "Il s’affichera au retour du réseau." : "Le chargement a échoué. Réessayez dans un instant."}
-        </EmptyState>
-      ) : (
-        <RowsSkeleton />
-      );
-  else if (data.operations_count === 0)
-    content = (
-      <EmptyState
-        title={`${technician ? "Aucune recette" : "Aucune dépense"} en ${monthLabel(data.month)}`}
-        action={
-          <Link href={technician ? "/technicien/propositions" : "/demandes/nouvelle"} className={buttonVariants({ variant: "outline" })}>
-            {technician ? "Voir les propositions" : "Nouvelle demande"}
-          </Link>
-        }
-      >
-        Déplacements et devis acceptés s’inscrivent ici dès qu’ils sont dus.
-      </EmptyState>
-    );
-  else if (tab === "operations")
-    content = <FinanceOperations side={side} ownerId={ownerId} month={data.month} count={data.operations_count} net={net} />;
-  else content = <Summary data={data} net={net} />;
+          {technician ? "Voir les propositions" : "Nouvelle demande"}
+        </Link>
+      </div>
+    ) : null;
 
   return (
-    <>
-      <Fronton
-        title="Finances"
-        action={<MonthSwitch month={month} max={thisMonth} onChange={setMonth} />}
-        tabs={<Tabs value={tab} onChange={setTab} />}
-      >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {technician ? (net ? "Perçu, après commission" : "Payé par vos clients") : "Total TTC"}
-            </p>
-            <p aria-live="polite" className="font-heading text-display leading-none font-extrabold tabular-nums">
-              {total === null ? "–" : formatCents(total)}
-            </p>
-            <p className="mt-2 min-h-6 text-sm text-muted-foreground tabular-nums">{data ? <Change data={data} net={net} /> : null}</p>
-          </div>
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
+        <Tabs value={tab} onChange={setTab} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {tab === "history" ? null : <MonthSwitch month={month} max={thisMonth} onChange={setMonth} />}
           {technician ? <ViewSwitch value={view} onChange={setView} /> : null}
         </div>
-      </Fronton>
-      <PageBody>
-        <div role="tabpanel" id={`finances-${tab}`} aria-labelledby={`onglet-${tab}`} className="flex flex-col gap-10">
-          {content}
-        </div>
-      </PageBody>
-    </>
+      </div>
+
+      <div role="tabpanel" id={`finances-${tab}`} aria-labelledby={`onglet-${tab}`} className="flex flex-col gap-8">
+        {tab === "history" ? (
+          <FinanceHistory side={side} ownerId={ownerId} net={net} onOpen={openMonth} />
+        ) : monthState ? (
+          monthState
+        ) : !data ? null : tab === "summary" ? (
+          <>
+            <Totals data={data} net={net} technician={technician} />
+            {empty ?? (
+              <>
+                <Panel id="repartition" title="Répartition">
+                  <BreakdownPie breakdown={data.breakdown} />
+                </Panel>
+                {data.by_establishment ? (
+                  <Groups id="par-etablissement" title="Par établissement" groups={data.by_establishment} />
+                ) : null}
+                {data.by_equipment ? (
+                  <Groups id="par-equipement" title="Par équipement" groups={data.by_equipment} />
+                ) : null}
+              </>
+            )}
+          </>
+        ) : (
+          (empty ?? (
+            <FinanceOperations
+              side={side}
+              ownerId={ownerId}
+              month={data.month}
+              count={data.operations_count}
+              net={net}
+            />
+          ))
+        )}
+      </div>
+    </div>
   );
 }
 
-/** Écart avec le mois précédent. */
-function Change({ data, net }: { data: FinancePage; net: boolean }) {
+function Totals({ data, net, technician }: { data: FinancePage; net: boolean; technician: boolean }) {
   const total = net ? (data.net_total_cents ?? data.total_cents) : data.total_cents;
   const previous = net ? (data.previous_net_total_cents ?? data.previous_total_cents) : data.previous_total_cents;
+  const travel = net ? (data.net_travel_cents ?? data.travel_cents) : data.travel_cents;
   const change = previous > 0 ? Math.round(((total - previous) / previous) * 100) : null;
   const previousLabel = monthLabel(shiftMonth(data.month, -1)).split(" ")[0];
-  return change === null
-    ? `${formatCents(previous)} en ${previousLabel}`
-    : `${change > 0 ? "+" : ""}${change} % par rapport à ${previousLabel} (${formatCents(previous)})`;
+  return (
+    <section aria-labelledby="total" className="flex flex-col gap-4 border-b border-border pb-8">
+      <div>
+        <h2 id="total" className="text-sm font-medium text-muted-foreground">
+          {technician ? (net ? "Perçu" : "Payé par vos clients") : "Total TTC"}
+        </h2>
+        <p className="font-heading text-3xl font-bold tracking-tight tabular-nums">{formatCents(total)}</p>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {change === null
+            ? `${formatCents(previous)} en ${previousLabel}`
+            : `${change > 0 ? "+" : ""}${change} % par rapport à ${previousLabel} (${formatCents(previous)})`}
+        </p>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
+        <Amount label="Déplacements" cents={travel} />
+        <Amount label="Réparations TTC" cents={data.repair_cents} />
+        <Amount label="Réparations HT" cents={data.repair_subtotal_cents} />
+        <Amount label="TVA des réparations" cents={data.repair_vat_cents} />
+      </dl>
+    </section>
+  );
 }
 
-function Summary({ data, net }: { data: FinancePage; net: boolean }) {
-  const travel = net ? (data.net_travel_cents ?? data.travel_cents) : data.travel_cents;
+function Amount({ label, cents }: { label: string; cents: number }) {
   return (
-    <div className="grid gap-10 lg:grid-cols-2 lg:gap-x-14">
-      <Panel id="repartition" title="Où va l’argent">
-        <Breakdown breakdown={data.breakdown} />
-      </Panel>
-      <Panel id="detail" title="Hors taxes et TVA">
-        <Plate
-          items={[
-            { label: "Déplacements", value: formatCents(travel) },
-            { label: "Réparations TTC", value: formatCents(data.repair_cents) },
-            { label: "Réparations HT", value: formatCents(data.repair_subtotal_cents) },
-            { label: "TVA des réparations", value: formatCents(data.repair_vat_cents) },
-          ]}
-        />
-      </Panel>
-      {data.by_establishment ? <Groups id="par-etablissement" title="Par établissement" groups={data.by_establishment} /> : null}
-      {data.by_equipment ? <Groups id="par-equipement" title="Par équipement" groups={data.by_equipment} /> : null}
+    <div>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-base font-medium tabular-nums">{formatCents(cents)}</dd>
     </div>
   );
 }
 
 function Groups({ id, title, groups }: { id: string; title: string; groups: FinanceGroups }) {
   const others = groups.others;
-  const total = groups.items.reduce((sum, g) => sum + g.total_cents, others?.total_cents ?? 0);
   return (
     <Panel id={id} title={title}>
-      <ul className="flex flex-col gap-5">
+      <ul className="divide-y divide-border">
         {groups.items.map((g) => (
-          <li key={g.id}>
-            <Measure
-              name={g.name}
-              amount={formatCents(g.total_cents)}
-              value={g.total_cents}
-              total={total}
-              detail={[`${g.count} opération${g.count > 1 ? "s" : ""}`, g.detail]}
-            />
+          <li key={g.id} className="flex min-h-14 items-center justify-between gap-3 px-2 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{g.name}</span>
+              {/* Le nombre d'opérations d'abord : coupé en fin de ligne, il devenait « 4 o… ». */}
+              <span className="block truncate text-sm text-muted-foreground">
+                {[`${g.count} opération${g.count > 1 ? "s" : ""}`, g.detail].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+            <span className="shrink-0 font-medium tabular-nums">{formatCents(g.total_cents)}</span>
           </li>
         ))}
         {others ? (
-          <li>
-            <Measure name={`Autres (${others.count})`} amount={formatCents(others.total_cents)} value={others.total_cents} total={total} muted />
+          <li className="flex min-h-14 items-center justify-between gap-3 px-2 py-3 text-muted-foreground">
+            <span>Autres ({others.count})</span>
+            <span className="shrink-0 font-medium tabular-nums">{formatCents(others.total_cents)}</span>
           </li>
         ) : null}
       </ul>
@@ -218,23 +231,31 @@ function Groups({ id, title, groups }: { id: string; title: string; groups: Fina
 }
 
 function MonthSwitch({ month, max, onChange }: { month: string; max: string; onChange: (month: string) => void }) {
+  const atMax = month >= max;
+  const iconButton =
+    "inline-flex size-11 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
   return (
-    <div className="flex items-center justify-between gap-1 rounded-md bg-muted">
-      <Button variant="ghost" size="icon" aria-label="Mois précédent" onPress={() => onChange(shiftMonth(month, -1))}>
-        <ChevronLeft aria-hidden="true" />
-      </Button>
-      <p aria-live="polite" className="min-w-36 text-center font-semibold first-letter:uppercase">
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        className={iconButton}
+        aria-label="Mois précédent"
+        onClick={() => onChange(shiftMonth(month, -1))}
+      >
+        <ChevronLeft aria-hidden="true" className="size-5" />
+      </button>
+      <p aria-live="polite" className="min-w-36 text-center font-heading text-lg font-semibold first-letter:uppercase">
         {monthLabel(month)}
       </p>
-      <Button
-        variant="ghost"
-        size="icon"
+      <button
+        type="button"
+        className={iconButton}
         aria-label="Mois suivant"
-        isDisabled={month >= max}
-        onPress={() => onChange(shiftMonth(month, 1))}
+        disabled={atMax}
+        onClick={() => onChange(shiftMonth(month, 1))}
       >
-        <ChevronRight aria-hidden="true" />
-      </Button>
+        <ChevronRight aria-hidden="true" className="size-5" />
+      </button>
     </div>
   );
 }
@@ -249,7 +270,7 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
     <div
       role="tablist"
       aria-label="Finances"
-      className="flex"
+      className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1 sm:w-fit"
       onKeyDown={(event) => {
         // Flèches gauche et droite : onglet voisin (motif ARIA des onglets)
         const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -271,7 +292,10 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
             aria-controls={`finances-${t.value}`}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.value)}
-            className={tabClass(selected)}
+            className={cn(
+              "flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-5",
+              selected ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
+            )}
           >
             {t.label}
           </button>
@@ -283,18 +307,33 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
 
 function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) => void }) {
   return (
-    <div role="group" aria-label="Montants affichés" className={cn(segmentedClass, "sm:w-fit")}>
-      {VIEWS.map((choice) => (
-        <button
-          key={choice.value}
-          type="button"
-          aria-pressed={choice.value === value}
-          onClick={() => onChange(choice.value)}
-          className={segmentClass(choice.value === value)}
-        >
-          {choice.label}
-        </button>
-      ))}
+    <div role="group" aria-label="Montants affichés" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+      {VIEWS.map((choice) => {
+        const checked = choice.value === value;
+        return (
+          <button
+            key={choice.value}
+            type="button"
+            aria-pressed={checked}
+            onClick={() => onChange(choice.value)}
+            className={cn(
+              "flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-4",
+              checked ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {choice.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function FinanceSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-8">
+      <div className="h-28 animate-pulse rounded-xl bg-muted" />
+      <div className="h-64 animate-pulse rounded-xl bg-muted" />
     </div>
   );
 }

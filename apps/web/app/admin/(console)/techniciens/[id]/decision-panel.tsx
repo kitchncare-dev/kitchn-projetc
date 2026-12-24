@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
-import { Confirm } from "@/components/ui/confirm";
 import { TextField } from "@/components/ui/field";
 import { decideTechnician } from "@/lib/admin/technician-actions";
 import { DECISIONS } from "@/lib/admin/technicians";
@@ -35,6 +34,7 @@ export function DecisionPanel({ profileId, actions }: { profileId: string; actio
     const missing = decision.reason === "required" && reason.trim().length === 0;
     return (
       <form
+        className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           run(() => decideTechnician(profileId, chosen, reason), decision.done, () => {
@@ -43,33 +43,28 @@ export function DecisionPanel({ profileId, actions }: { profileId: string; actio
           });
         }}
       >
-        <Confirm
-          title={`${decision.label} ?`}
-          actions={
-            <>
-              <Button type="submit" variant={DESTRUCTIVE.has(chosen) ? "danger" : "default"} isDisabled={busy || missing} isPending={pending}>
-                {pending ? "Envoi…" : "Confirmer"}
-              </Button>
-              <Button variant="outline" isDisabled={pending} onPress={() => choose(null)}>
-                Retour
-              </Button>
-            </>
-          }
-        >
-          {decision.reason === "none" ? null : (
-            <TextField
-              label="Motif"
-              optional={decision.reason === "optional"}
-              description="Envoyé au technicien."
-              multiline
-              maxLength={1000}
-              isRequired={decision.reason === "required"}
-              value={reason}
-              onChange={setReason}
-            />
-          )}
-          <ActionNotes offline={offline} what="décider" message={message} />
-        </Confirm>
+        <p className="font-medium">{decision.label} ?</p>
+        {decision.reason === "none" ? null : (
+          <TextField
+            label="Motif"
+            optional={decision.reason === "optional"}
+            description="Envoyé au technicien."
+            multiline
+            maxLength={1000}
+            isRequired={decision.reason === "required"}
+            value={reason}
+            onChange={setReason}
+          />
+        )}
+        <ActionNotes offline={offline} what="décider" message={message} />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button type="submit" size="touch" variant={DESTRUCTIVE.has(chosen) ? "destructive" : "default"} isDisabled={busy || missing} isPending={pending}>
+            {pending ? "Envoi…" : `Confirmer`}
+          </Button>
+          <Button variant="outline" size="touch" isDisabled={pending} onPress={() => choose(null)}>
+            Retour
+          </Button>
+        </div>
       </form>
     );
   }
@@ -77,11 +72,13 @@ export function DecisionPanel({ profileId, actions }: { profileId: string; actio
   if (available.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {available.map((action) => (
           <Button
             key={action}
-            variant={PRIMARY.has(action) ? "default" : DESTRUCTIVE.has(action) ? "destructive" : "outline"}
+            size="touch"
+            variant={PRIMARY.has(action) ? "default" : DESTRUCTIVE.has(action) ? "ghost" : "outline"}
+            className={DESTRUCTIVE.has(action) ? "text-destructive" : undefined}
             isDisabled={busy}
             onPress={() => choose(action)}
           >

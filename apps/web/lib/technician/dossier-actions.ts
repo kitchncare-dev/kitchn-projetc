@@ -61,7 +61,7 @@ const UPLOAD_ERRORS: Record<
   },
   expiry_date_required: {
     field: "expires_on",
-    message: "Indiquez la date d’expiration inscrite sur le document.",
+    message: "Indiquez la date d'expiration inscrite sur le document.",
   },
   document_expired: {
     field: "expires_on",
@@ -113,10 +113,10 @@ export async function uploadDocument(
           (item) => item.field === "expires_on",
         );
         return onExpiry
-          ? fail("expires_on", "Indiquez une date d’expiration valide.")
+          ? fail("expires_on", "Indiquez une date d'expiration valide.")
           : fail(
               "file",
-              "Ce justificatif n’a pas pu être enregistré. Vérifiez le fichier, puis réessayez.",
+              "Ce justificatif n'a pas pu être enregistré. Vérifiez le fichier, puis réessayez.",
             );
       }
       return fail(null, GENERIC.unavailable);

@@ -13,7 +13,7 @@ export default function Page({ searchParams }: PageProps<"/technicien/notificati
       space={{
         basePath: "/technicien/notifications",
         emptyText:
-          "Vous serez prévenu ici des nouvelles propositions de mission, des décisions sur vos devis et de l’état de votre dossier.",
+          "Vous serez prévenu ici des nouvelles propositions de mission, des décisions sur vos devis et de l'état de votre dossier.",
         emptyAction: { href: "/technicien/propositions", label: "Voir les propositions" },
       }}
     />

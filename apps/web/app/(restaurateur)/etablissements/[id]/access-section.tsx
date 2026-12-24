@@ -28,9 +28,9 @@ export function AccessSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <ul className="flex flex-col">
+      <ul className="divide-y divide-border border-y border-border">
         {members.map((member) => (
-          <li key={member.user_id}>
+          <li key={member.user_id} className="py-1">
             <Checkbox
               isSelected={selected.includes(member.user_id)}
               onChange={(on) =>
@@ -50,7 +50,8 @@ export function AccessSection({
       <ActionNotes offline={offline} what="changer les accès" message={message} />
       <Button
         variant="outline"
-        className="self-start"
+        size="touch"
+        className="w-full sm:w-auto sm:self-start"
         isDisabled={busy || !changed}
         onPress={() => run(() => setEstablishmentAccess(establishmentId, selected), "Accès enregistrés")}
        isPending={pending}>

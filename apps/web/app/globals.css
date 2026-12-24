@@ -4,31 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Identité « Le fronton et la touche » (docs/web/identite-visuelle.md) : fronton émaillé, touche jaune, corps blanc
- * et surfaces inox. Toutes les couleurs, tailles et formes du site sont définies ici, nulle part ailleurs.
- */
+/* Taille d'affiche, réservée au titre de la page d'accueil publique (kitchn-design, section 1). */
 @theme {
-  /* Titre de la page d'accueil publique seulement */
-  --text-display: clamp(2.375rem, 1.35rem + 4.4vw, 4.5rem);
-  --text-display--line-height: 0.98;
-  --text-display--letter-spacing: -0.02em;
-  --text-4xl: 2.25rem;
-  --text-4xl--line-height: 1;
-  --text-4xl--letter-spacing: -0.01em;
-  --text-3xl: 1.875rem;
-  --text-3xl--line-height: 1.07;
-  --text-3xl--letter-spacing: -0.01em;
-  --text-2xl: 1.5rem;
-  --text-2xl--line-height: 1.12;
-  --text-xl: 1.25rem;
-  --text-xl--line-height: 1.2;
-  --text-lg: 1.125rem;
-  --text-lg--line-height: 1.35;
-  /* Largeur commune des pages : un seul bord gauche */
-  --container-page: 70rem;
-  /* Une seule ombre, pour ce qui flotte (menu, feuille, notification) */
-  --shadow-float: 0 12px 32px -8px rgb(9 20 21 / 0.28), 0 2px 6px rgb(9 20 21 / 0.12);
+  /* 30 px à 360 px de large (au lieu de 37) : le titre d'accueil tenait sur 5 lignes sur mobile. */
+  --text-display: clamp(1.875rem, 1rem + 4vw, 4.25rem);
+  --text-display--line-height: 1.04;
+  --text-display--letter-spacing: -0.03em;
 }
 
 @theme inline {
@@ -36,263 +17,247 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-text);
   --font-heading: var(--font-display);
-  --color-enamel: var(--enamel);
-  --color-enamel-raised: var(--enamel-raised);
-  --color-enamel-line: var(--enamel-line);
-  --color-enamel-muted: var(--enamel-muted);
-  --color-enamel-foreground: var(--enamel-foreground);
-  --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
-  --color-primary-edge: var(--primary-edge);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-link: var(--link);
-  --color-success: var(--success);
-  --color-success-soft: var(--success-soft);
-  --color-warning: var(--warning);
-  --color-warning-soft: var(--warning-soft);
-  --color-info: var(--info);
-  --color-info-soft: var(--info-soft);
-  --color-destructive: var(--destructive);
-  --color-destructive-soft: var(--destructive-soft);
-  --color-chart: var(--chart);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-brand: var(--brand);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* 4 px pour ce qui se presse ou se remplit, 6 px pour ce qui contient. Le rond est réservé à ce qui est rond. */
-  --radius-xs: 2px;
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
-  --radius-xl: 6px;
-  --radius-2xl: 6px;
-  --radius-3xl: 6px;
-  --radius-4xl: 6px;
-}
-
-/* Teinte Cuivre (sans attribut `data-palette`) : émail brun, touche cuivre poli. */
-:root {
-  --enamel: #3a1d15;
-  --enamel-raised: #512d22;
-  --enamel-line: #6c443a;
-  --enamel-muted: #dcbfb4;
-  --enamel-foreground: #ffffff;
-  --primary: #ff9c5e;
-  --primary-hover: #ffad79;
-  --primary-edge: #d86c2a;
-  --primary-foreground: #1b1614;
-  --background: #ffffff;
-  --foreground: #1b1614;
-  --card: #ffffff;
-  --card-foreground: #1b1614;
-  --popover: #ffffff;
-  --popover-foreground: #1b1614;
-  --secondary: #e8e3e0;
-  --secondary-foreground: #1b1614;
-  --muted: #f2efed;
-  --muted-foreground: #625852;
-  --accent: #f7e6dc;
-  --accent-foreground: #1b1614;
-  --border: #ddd6d2;
-  --input: #84786f;
-  --link: #8a3a17;
-  --ring: #1b1614;
-  /* Couleurs de statut : les mêmes dans toutes les teintes */
-  --success: #17713f;
-  --success-soft: #e0f1e7;
-  --warning: #a34a00;
-  --warning-soft: #fcebd6;
-  --info: #1a64a3;
-  --info-soft: #e1edf8;
-  --destructive: #b3261e;
-  --destructive-soft: #fbe8e6;
-  --chart: #8a3a17;
-  --radius: 4px;
-  /* Couleurs du corps de la page, lisibles depuis une zone `on-enamel` (onglet raccordé au corps) */
-  --page: var(--background);
-  --page-foreground: var(--foreground);
-  --page-muted: var(--muted);
-  --page-muted-foreground: var(--muted-foreground);
-  --page-accent: var(--accent);
-  --page-border: var(--border);
-  --page-input: var(--input);
-  --page-destructive: var(--destructive);
-}
-
-/* Teinte Pétrole, la référence : émail pétrole, touche jaune gaz. */
-:root[data-palette="encre"] {
-  --enamel: #0f3438;
-  --enamel-raised: #1a474c;
-  --enamel-line: #2f5b60;
-  --enamel-muted: #aac6c7;
-  --primary: #ffc21f;
-  --primary-hover: #ffce4d;
-  --primary-edge: #d99a00;
-  --primary-foreground: #121a19;
-  --foreground: #121a19;
-  --card-foreground: #121a19;
-  --popover-foreground: #121a19;
-  --secondary: #e1e8e5;
-  --secondary-foreground: #121a19;
-  --muted: #edf1ef;
-  --muted-foreground: #53605d;
-  --accent: #ddebeb;
-  --accent-foreground: #121a19;
-  --border: #d3dbd8;
-  --input: #74817d;
-  --link: #0c5159;
-  --ring: #121a19;
-  --chart: #0f5c64;
-}
-
-/* Teinte Inox : émail bleu acier, touche bleu froid. */
-:root[data-palette="inox"] {
-  --enamel: #1c2a36;
-  --enamel-raised: #2a3c4a;
-  --enamel-line: #415667;
-  --enamel-muted: #b1c2cf;
-  --primary: #8fd4f2;
-  --primary-hover: #abdff6;
-  --primary-edge: #4c9fc4;
-  --primary-foreground: #13181c;
-  --foreground: #13181c;
-  --card-foreground: #13181c;
-  --popover-foreground: #13181c;
-  --secondary: #e2e7ec;
-  --secondary-foreground: #13181c;
-  --muted: #eef1f4;
-  --muted-foreground: #55616b;
-  --accent: #dceaf3;
-  --accent-foreground: #13181c;
-  --border: #d5dbe1;
-  --input: #75818b;
-  --link: #1a557a;
-  --ring: #13181c;
-  --chart: #1a557a;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /*
- * Thème sombre : la touche garde sa couleur, le fronton reste émaillé (plus clair que le corps). Seuls le corps, les
- * surfaces, les textes et les statuts changent.
+ * Identité « Cuivre » (kitchn-design, section 1) : fond blanc cassé chaud, texte presque noir,
+ * un seul accent cuivre pour l'action principale. Aucune autre couleur dans le code.
  */
-.dark,
-:root[data-palette="encre"] .dark,
-:root[data-palette="encre"].dark,
-:root[data-palette="inox"] .dark,
-:root[data-palette="inox"].dark {
-  --foreground: #edf3f2;
-  --card-foreground: #edf3f2;
-  --popover-foreground: #edf3f2;
-  --secondary-foreground: #edf3f2;
-  --accent-foreground: #edf3f2;
-  --ring: #edf3f2;
-  --success: #62c993;
-  --success-soft: #12301f;
-  --warning: #f5a85c;
-  --warning-soft: #38230f;
-  --info: #80bcee;
-  --info-soft: #142c42;
-  --destructive: #f59088;
-  --destructive-soft: #3d1916;
+:root {
+  --background: #f7f5f1;
+  --foreground: #1c1a17;
+  --card: #fbfaf7;
+  --card-foreground: #1c1a17;
+  --popover: #fbfaf7;
+  --popover-foreground: #1c1a17;
+  --primary: #b4532a;
+  --primary-foreground: #ffffff;
+  --brand: #b4532a;
+  --secondary: #eeeae3;
+  --secondary-foreground: #1c1a17;
+  --muted: #eeeae3;
+  --muted-foreground: #645d53;
+  --accent: #f2e6dc;
+  --accent-foreground: #1c1a17;
+  --destructive: #b42318;
+  --border: #e3ded6;
+  --input: #8a8276;
+  --ring: #b4532a;
+  --chart-1: #b4532a;
+  --chart-2: #1c1a17;
+  --chart-3: #645d53;
+  --chart-4: #8a8276;
+  --chart-5: #e3ded6;
+  --radius: 0.625rem;
+  --sidebar: #fbfaf7;
+  --sidebar-foreground: #1c1a17;
+  --sidebar-primary: #b4532a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f2e6dc;
+  --sidebar-accent-foreground: #1c1a17;
+  --sidebar-border: #e3ded6;
+  --sidebar-ring: #b4532a;
 }
 
+/* Thème sombre (2026-12-18, demande du propriétaire) : noir et blanc. `--primary` passe au blanc cassé (boutons,
+ * liens, sélection) ; la couleur de la palette ne reste que dans `--brand`, pour quelques objets et lignes
+ * (points de la carte, pastille d'une action attendue, alerte d'une demande). En clair, `--brand` = `--primary`. */
 .dark {
-  --background: #14100e;
-  --card: #14100e;
-  --popover: #211b18;
-  --muted: #211b18;
-  --secondary: #2e2622;
-  --muted-foreground: #b5a8a0;
-  --border: #3b322d;
-  --input: #8a7d75;
-  --accent: #44291e;
-  --link: #ffb58a;
-  --enamel: #44251b;
-  --enamel-raised: #5c3529;
-  --chart: #d9784c;
+  --background: #1c1a17;
+  --foreground: #f2efea;
+  --card: #24211d;
+  --card-foreground: #f2efea;
+  --popover: #24211d;
+  --popover-foreground: #f2efea;
+  --primary: #f2efea;
+  --primary-foreground: #1c1a17;
+  --brand: #d9784c;
+  --secondary: #2e2a25;
+  --secondary-foreground: #f2efea;
+  --muted: #2e2a25;
+  --muted-foreground: #aaa297;
+  --accent: #2e2a25;
+  --accent-foreground: #f2efea;
+  --destructive: #f08a7e;
+  --border: #3a362f;
+  --input: #7d756a;
+  --ring: #f2efea;
+  /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
+   * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
+   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
+   * palettes. */
+  --chart-1: #d9784c;
+  --chart-2: #338ced;
+  --chart-3: #26a092;
+  --chart-4: #9887ef;
+  --chart-5: #3a362f;
+  --sidebar: #24211d;
+  --sidebar-foreground: #f2efea;
+  --sidebar-primary: #f2efea;
+  --sidebar-primary-foreground: #1c1a17;
+  --sidebar-accent: #2e2a25;
+  --sidebar-accent-foreground: #f2efea;
+  --sidebar-border: #3a362f;
+  --sidebar-ring: #f2efea;
+}
+
+/*
+ * Palettes au choix (console, « Apparence ») : `data-palette` sur <html> remplace les variables de la palette
+ * Cuivre. Une seule couleur d'accent par palette ; les bandes `dark` suivent la palette choisie.
+ */
+:root[data-palette="encre"] {
+  --primary: #1c1a17;
+  --brand: #1c1a17;
+  --primary-foreground: #ffffff;
+  --accent: #ece7df;
+  --ring: #1c1a17;
+  /* Quatre paliers nettement séparés : --chart-3 hérité de Cuivre valait --chart-2, les parts se confondaient. */
+  --chart-1: #1c1a17;
+  --chart-2: #6f675c;
+  --chart-3: #a69e92;
+  --chart-4: #d6d0c6;
+  --sidebar-primary: #1c1a17;
+  --sidebar-accent: #ece7df;
+  --sidebar-ring: #1c1a17;
 }
 
 :root[data-palette="encre"] .dark,
 :root[data-palette="encre"].dark {
-  --background: #0b1314;
-  --card: #0b1314;
-  --popover: #152123;
-  --muted: #152123;
-  --secondary: #1e2d2f;
-  --muted-foreground: #9fb2b1;
-  --border: #2a3b3d;
-  --input: #6e8584;
-  --accent: #16393d;
-  --link: #8ed1d5;
-  --enamel: #10363a;
-  --enamel-raised: #1b494e;
-  --chart: #2fa7ab;
+  --primary: #f2efea;
+  --primary-foreground: #1c1a17;
+  --brand: #f2efea;
+  --accent: #2e2a25;
+  --ring: #f2efea;
+  /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
+   * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
+   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
+   * palettes. */
+  --chart-1: #d9784c;
+  --chart-2: #338ced;
+  --chart-3: #26a092;
+  --chart-4: #9887ef;
+  --sidebar-primary: #f2efea;
+  --sidebar-primary-foreground: #1c1a17;
+  --sidebar-accent: #2e2a25;
+  --sidebar-ring: #f2efea;
+}
+
+:root[data-palette="inox"] {
+  --background: #f5f6f7;
+  --foreground: #15191d;
+  --card: #fbfbfc;
+  --card-foreground: #15191d;
+  --popover: #fbfbfc;
+  --popover-foreground: #15191d;
+  --primary: #2e5a78;
+  --primary-foreground: #ffffff;
+  --brand: #2e5a78;
+  --secondary: #e9ecef;
+  --secondary-foreground: #15191d;
+  --muted: #e9ecef;
+  --muted-foreground: #5b6670;
+  --accent: #e6edf2;
+  --accent-foreground: #15191d;
+  --border: #dde1e5;
+  --input: #7c8892;
+  --ring: #2e5a78;
+  --chart-1: #2e5a78;
+  --chart-2: #15191d;
+  --chart-3: #5b6670;
+  --chart-4: #7c8892;
+  --chart-5: #dde1e5;
+  --sidebar: #fbfbfc;
+  --sidebar-foreground: #15191d;
+  --sidebar-primary: #2e5a78;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6edf2;
+  --sidebar-accent-foreground: #15191d;
+  --sidebar-border: #dde1e5;
+  --sidebar-ring: #2e5a78;
 }
 
 :root[data-palette="inox"] .dark,
 :root[data-palette="inox"].dark {
-  --background: #0e1317;
-  --card: #0e1317;
-  --popover: #192127;
-  --muted: #192127;
-  --secondary: #232d35;
-  --muted-foreground: #a3b1bb;
-  --border: #2f3b44;
-  --input: #74838e;
-  --accent: #1d3a4c;
-  --link: #9ad3ee;
-  --enamel: #203140;
-  --enamel-raised: #2e4353;
-  --chart: #4c9fc4;
-}
-
-/*
- * Sur l'émail (fronton, menu de l'administration, pied de page) : les mêmes composants prennent les couleurs du
- * fronton. Il suffit de poser la classe `on-enamel` sur la zone.
- */
-.on-enamel,
-:root .on-enamel,
-:root[data-palette] .on-enamel {
-  --background: var(--enamel);
-  --foreground: var(--enamel-foreground);
-  --card: var(--enamel);
-  --card-foreground: var(--enamel-foreground);
-  --muted: var(--enamel-raised);
-  --muted-foreground: var(--enamel-muted);
-  --secondary: var(--enamel-raised);
-  --secondary-foreground: var(--enamel-foreground);
-  --accent: var(--enamel-raised);
-  --accent-foreground: var(--enamel-foreground);
-  --border: var(--enamel-line);
-  --input: var(--enamel-muted);
-  --link: var(--enamel-foreground);
-  --ring: var(--primary);
-  --success: #7fdcab;
-  --warning: #ffb26b;
-  --info: #93c9f7;
-  --destructive: #ffaea7;
-  --success-soft: var(--enamel-raised);
-  --warning-soft: var(--enamel-raised);
-  --info-soft: var(--enamel-raised);
-  --destructive-soft: var(--enamel-raised);
+  --background: #15191d;
+  --foreground: #eef1f3;
+  --card: #1c2126;
+  --card-foreground: #eef1f3;
+  --popover: #1c2126;
+  --popover-foreground: #eef1f3;
+  --primary: #eef1f3;
+  --brand: #8db4cf;
+  --primary-foreground: #15191d;
+  --secondary: #252b31;
+  --secondary-foreground: #eef1f3;
+  --muted: #252b31;
+  --muted-foreground: #9aa5af;
+  --accent: #252b31;
+  --accent-foreground: #eef1f3;
+  --border: #2e353c;
+  --input: #76828c;
+  --ring: #eef1f3;
+  /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
+   * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
+   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
+   * palettes. */
+  --chart-1: #d9784c;
+  --chart-2: #338ced;
+  --chart-3: #26a092;
+  --chart-4: #9887ef;
+  --chart-5: #2e353c;
+  --sidebar: #1c2126;
+  --sidebar-foreground: #eef1f3;
+  --sidebar-primary: #eef1f3;
+  --sidebar-primary-foreground: #15191d;
+  --sidebar-accent: #252b31;
+  --sidebar-accent-foreground: #eef1f3;
+  --sidebar-border: #2e353c;
+  --sidebar-ring: #eef1f3;
 }
 
 @layer base {
-  .on-enamel {
-    background-color: var(--enamel);
-    color: var(--enamel-foreground);
-  }
   * {
-    @apply border-border outline-ring;
+    @apply border-border outline-ring/50;
   }
   html {
     @apply font-sans;
@@ -300,8 +265,7 @@
   }
   body {
     @apply bg-background text-foreground;
-    caret-color: var(--foreground);
-    accent-color: var(--foreground);
+    caret-color: var(--primary);
     font-variant-numeric: tabular-nums;
   }
   h1,
@@ -318,92 +282,143 @@
     color: var(--primary-foreground);
   }
   a {
-    text-underline-offset: 0.22em;
+    text-underline-offset: 0.2em;
     text-decoration-thickness: 1px;
   }
   :focus-visible {
-    outline: 3px solid var(--ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  summary::-webkit-details-marker {
-    display: none;
-  }
 }
 
-/* Icônes (lucide-react) : trait 1,75, bouts et angles carrés, comme gravés. Réglage unique pour tout le site. */
-.lucide {
-  stroke-width: 1.75;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
+/* Bon d'intervention de la page d'accueil (components/site/intervention-ticket.tsx), seul mouvement de la page :
+   à son tour, chaque étape s'allume en cuivre, puis passe à l'encre quand la suivante commence ; le filet se trace
+   jusqu'à l'étape suivante ; la dernière (devis reçu, en attente de choix) reste en cuivre.
+   Sans animation (mouvement réduit, script désactivé), le bon s'affiche directement dans son état final. */
+.ticket-dot {
+  background: var(--foreground);
+  box-shadow: 0 0 0 4px var(--card);
 }
 
-/*
- * La touche : bouton principal du site. Son arête basse est une tranche, pas une ombre ; à l'appui, la touche descend
- * et l'arête disparaît.
- */
-@utility key {
-  border-color: transparent;
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  box-shadow: inset 0 -3px 0 0 var(--primary-edge);
-  &:hover {
-    background-color: var(--primary-hover);
+.ticket [data-last] .ticket-dot {
+  background: var(--primary);
+  box-shadow:
+    0 0 0 4px var(--card),
+    0 0 0 7px color-mix(in oklab, var(--primary) 30%, transparent);
+}
+
+.ticket [data-last] .ticket-title {
+  color: var(--primary);
+}
+
+.ticket-rail {
+  transform-origin: top;
+}
+
+/* Avant que le bon soit visible, les étapes attendent en gris. */
+@media (scripting: enabled) {
+  .ticket:not([data-play]) .ticket-dot {
+    background: var(--input);
+    box-shadow: 0 0 0 4px var(--card);
   }
-  &:active,
-  &[data-pressed] {
-    box-shadow: inset 0 0 0 0 var(--primary-edge);
-    transform: translateY(1px);
-  }
-  &:disabled,
-  &[data-disabled] {
-    background-color: var(--secondary);
+
+  .ticket:not([data-play]) .ticket-title {
     color: var(--muted-foreground);
-    box-shadow: none;
+  }
+
+  .ticket:not([data-play]) .ticket-rail {
+    transform: scaleY(0);
   }
 }
 
-/* Onglet courant, au bas du fronton : il a la couleur du corps et s'y raccorde. */
-@utility tab-current {
-  background-color: var(--page);
-  color: var(--page-foreground);
-}
-
-/* Retrouve les couleurs du corps de la page à l'intérieur d'une zone `on-enamel` (menu ouvert, champ de recherche). */
-@utility on-page {
-  --background: var(--page);
-  --foreground: var(--page-foreground);
-  --muted: var(--page-muted);
-  --muted-foreground: var(--page-muted-foreground);
-  --secondary: var(--page-muted);
-  --accent: var(--page-accent);
-  --border: var(--page-border);
-  --input: var(--page-input);
-  --ring: var(--page-foreground);
-  --destructive: var(--page-destructive);
-}
-
-/* Ce qui flotte (menu, liste de suggestions) : cerné d'encre, posé sur la seule ombre du site. */
-@utility float-panel {
-  @apply on-page;
-  border: 1.5px solid var(--page-foreground);
-  border-radius: var(--radius-xl);
-  background-color: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: var(--shadow-float);
-}
-
-/* Lien dans un texte : toujours souligné, couleur lien. */
-@utility text-anchor {
-  color: var(--link);
-  font-weight: 500;
-  text-decoration-line: underline;
-  text-underline-offset: 0.22em;
-  &:hover {
-    text-decoration-thickness: 2px;
+@keyframes ticket-dot-on {
+  0% {
+    background: var(--input);
+    box-shadow: 0 0 0 4px var(--card);
+    transform: scale(1);
+  }
+  40% {
+    background: var(--primary);
+    box-shadow:
+      0 0 0 4px var(--card),
+      0 0 0 10px color-mix(in oklab, var(--primary) 30%, transparent);
+    transform: scale(1.75);
+  }
+  100% {
+    background: var(--primary);
+    box-shadow:
+      0 0 0 4px var(--card),
+      0 0 0 7px color-mix(in oklab, var(--primary) 30%, transparent);
+    transform: scale(1);
   }
 }
 
-/* R03, recherche d'un technicien : ondes qui partent du lieu de la demande (seul mouvement de la page). */
+@keyframes ticket-dot-done {
+  from {
+    background: var(--primary);
+    box-shadow:
+      0 0 0 4px var(--card),
+      0 0 0 7px color-mix(in oklab, var(--primary) 30%, transparent);
+  }
+  to {
+    background: var(--foreground);
+    box-shadow: 0 0 0 4px var(--card);
+  }
+}
+
+@keyframes ticket-title-on {
+  from {
+    color: var(--muted-foreground);
+  }
+  to {
+    color: var(--primary);
+  }
+}
+
+@keyframes ticket-title-done {
+  from {
+    color: var(--primary);
+  }
+  to {
+    color: var(--foreground);
+  }
+}
+
+@keyframes trace-rail {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* --at : début du tour de l'étape ; --next : début du tour de la suivante (posés sur chaque ligne). */
+.ticket[data-play] .ticket-dot {
+  animation:
+    ticket-dot-on 700ms ease-out var(--at) both,
+    ticket-dot-done 600ms ease-out var(--next) forwards;
+}
+
+.ticket[data-play] .ticket-title {
+  animation:
+    ticket-title-on 500ms ease-out var(--at) both,
+    ticket-title-done 600ms ease-out var(--next) forwards;
+}
+
+.ticket[data-play] .ticket-rail {
+  animation: trace-rail 800ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--at) + 300ms) both;
+}
+
+.ticket[data-play] [data-last] .ticket-dot {
+  animation: ticket-dot-on 700ms ease-out var(--at) both;
+}
+
+.ticket[data-play] [data-last] .ticket-title {
+  animation: ticket-title-on 500ms ease-out var(--at) both;
+}
+
+/* R03, recherche d'un technicien : ondes cuivre qui partent du lieu de la demande (seul mouvement de la page). */
 @keyframes radar-wave {
   from {
     transform: scale(0.25);
@@ -475,11 +490,11 @@
   }
 }
 
-/* Mini-carte du technicien (MapLibre, ADR 0015) : boutons de zoom carrés, zone tactile de 44 px */
+/* Mini-carte du technicien (MapLibre, ADR 0015) : boutons de zoom en pilule, zone tactile de 44 px (kitchn-design) */
 .maplibregl-ctrl-group:not(:empty) {
-  border-radius: var(--radius-md);
+  border-radius: 9999px;
   overflow: hidden;
-  box-shadow: var(--shadow-float);
+  box-shadow: none;
 }
 /* Sélecteur renforcé : la feuille de MapLibre, chargée après, ramenait les boutons à 29 px. */
 .maplibregl-map .maplibregl-ctrl-group button {
@@ -487,13 +502,13 @@
   height: 44px;
 }
 
-/* Bulle d'un point de la carte (MapLibre Popup) : couleurs du thème, ombre de ce qui flotte */
+/* Bulle d'un point de la carte (MapLibre Popup) : couleurs du thème, conteneur net à 14 px, ombre « flotte » */
 .kitchn-popup .maplibregl-popup-content {
   background: var(--popover);
   color: var(--popover-foreground);
   border-radius: var(--radius-xl);
   padding: 1rem;
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-md, 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1));
   font: inherit;
 }
 .kitchn-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
@@ -528,26 +543,27 @@
 
 
 /*
- * Confirmation d'une action (2026-12-18) : à la place d'une fenêtre en bas de l'écran, l'élément qui a lancé l'action
- * porte un instant une coche verte (components/ui/toaster.tsx).
+ * Confirmation d'une action (2026-12-18) : à la place d'une fenêtre en bas de l'écran, l'élément qui a lancé
+ * l'action s'entoure un instant de cuivre et porte une coche (components/ui/toaster.tsx). Changement de couleur
+ * seul si les animations sont réduites.
  */
 [data-action-confirmed="static"] {
   position: relative;
 }
 [data-action-confirmed] {
-  outline: 2px solid var(--success);
-  outline-offset: 2px;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 40%, transparent);
 }
 [data-action-confirmed]::after {
   content: "";
   position: absolute;
   z-index: 1;
-  top: -9px;
-  right: -9px;
+  top: -8px;
+  right: -8px;
   width: 20px;
   height: 20px;
   border-radius: 9999px;
-  background-color: var(--success);
+  background-color: var(--primary);
   box-shadow: 0 0 0 2px var(--background);
   pointer-events: none;
 }
@@ -555,41 +571,34 @@
   content: "";
   position: absolute;
   z-index: 2;
-  top: -5px;
-  right: -2px;
+  top: -4px;
+  right: -1px;
   width: 6px;
   height: 10px;
-  border: solid var(--background);
+  border: solid var(--primary-foreground);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
+  [data-action-confirmed] {
+    animation: action-confirm-ring 1.6s ease-out;
+  }
   [data-action-confirmed]::after {
-    animation: action-confirm-pop 0.2s ease-out;
+    animation: action-confirm-pop 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
   }
   [data-action-confirmed]::before {
-    animation: action-confirm-fade 0.2s ease-out 0.1s both;
+    animation: action-confirm-fade 0.3s ease-out 0.1s both;
   }
 }
+@keyframes action-confirm-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 60%, transparent); }
+  25% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--primary) 40%, transparent); }
+  100% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent); }
+}
 @keyframes action-confirm-pop {
-  from { transform: scale(0.4); opacity: 0; }
+  from { transform: scale(0.3); opacity: 0; }
 }
 @keyframes action-confirm-fade {
   from { opacity: 0; }
-}
-
-/* Exemple de demande (components/site/request-example.tsx) : les voyants s'allument l'un après l'autre. */
-@media (prefers-reduced-motion: no-preference) {
-  [data-steps="wait"] .example-lamp {
-    opacity: 0;
-  }
-  [data-steps="play"] .example-lamp {
-    animation: example-lamp 160ms ease-out var(--at) both;
-  }
-}
-@keyframes example-lamp {
-  from {
-    opacity: 0;
-  }
 }

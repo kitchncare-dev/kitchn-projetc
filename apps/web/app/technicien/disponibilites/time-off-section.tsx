@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { insetClass } from "@/components/ui/confirm";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -50,12 +49,12 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
     setMessage(null);
     const found: typeof errors = {};
     if (!from) found.from = "Indiquez le premier jour.";
-    else if (from < parisDay()) found.from = "Choisissez aujourd’hui ou un jour à venir.";
+    else if (from < parisDay()) found.from = "Choisissez aujourd'hui ou un jour à venir.";
     if (to && from && to < from) found.to = "Le dernier jour suit le premier.";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     if (offline) {
-      setMessage("Une absence s’enregistre avec du réseau.");
+      setMessage("Une absence s'enregistre avec du réseau.");
       return;
     }
     create(
@@ -111,11 +110,11 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
           {visible.map((item) => (
             <li key={item.id} className="flex min-h-16 items-center justify-between gap-3 py-2">
               <span className="min-w-0">
-                <span className="block font-semibold first-letter:uppercase">{timeOffPeriod(item)}</span>
+                <span className="block font-medium first-letter:uppercase">{timeOffPeriod(item)}</span>
                 {item.reason ? <span className="block text-sm text-muted-foreground">{item.reason}</span> : null}
               </span>
               {locked ? null : (
-                <Button variant="destructive" isDisabled={offline} onPress={() => cancel(item)} aria-label={`Retirer l’absence ${timeOffPeriod(item)}`}>
+                <Button variant="ghost" size="touch" isDisabled={offline} onPress={() => cancel(item)} aria-label={`Retirer l'absence ${timeOffPeriod(item)}`}>
                   Retirer
                 </Button>
               )}
@@ -125,9 +124,9 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
       )}
 
       {locked ? null : (
-        <form onSubmit={submit} className={insetClass} noValidate>
-          <h3 className="text-lg font-bold">Ajouter une absence</h3>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        <form onSubmit={submit} className="mt-4 flex flex-col gap-4" noValidate>
+          <h3 className="font-semibold">Ajouter une absence</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="Premier jour"
               type="date"
@@ -151,8 +150,8 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
               Connexion nécessaire pour ajouter ou retirer une absence.
             </p>
           ) : null}
-          <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto sm:self-start lg:w-full" isDisabled={pending || offline} isPending={pending}>
-            {pending ? "Enregistrement…" : "Ajouter l’absence"}
+          <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending}>
+            {pending ? "Enregistrement…" : "Ajouter l'absence"}
           </Button>
         </form>
       )}

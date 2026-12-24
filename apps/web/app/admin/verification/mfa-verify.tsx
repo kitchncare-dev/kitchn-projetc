@@ -88,8 +88,9 @@ export function MfaVerify() {
         {pending ? "Vérification…" : "Valider"}
       </Button>
       <Button
-        variant="link"
-        className="self-start px-0"
+        variant="ghost"
+        size="touch"
+        className="-ml-5 self-start"
         isDisabled={pending}
         onPress={() => {
           setMode(mode === "code" ? "phrase" : "code");

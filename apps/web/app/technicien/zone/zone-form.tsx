@@ -6,8 +6,6 @@ import { useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { AddressField } from "@/components/ui/address-field";
 import { TextField } from "@/components/ui/field";
-import { FormSection } from "@/components/ui/form-section";
-import { segmentClass, segmentedClass } from "@/components/ui/segmented";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
 import { saveServiceArea } from "@/lib/technician/coverage-actions";
@@ -53,7 +51,7 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     if (offline) {
-      setMessage("Votre zone s’enregistre avec du réseau : l’adresse doit être retrouvée sur la carte.");
+      setMessage("Votre zone s'enregistre avec du réseau : l'adresse doit être retrouvée sur la carte.");
       return;
     }
     startTransition(async () => {
@@ -80,12 +78,12 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-10" noValidate>
-      <FormSection
-        split
-        title="Adresse de départ"
-        description="Votre atelier ou votre domicile. Elle n’est jamais montrée aux clients."
-      >
+    <form onSubmit={submit} className="flex flex-col gap-8" noValidate>
+      <fieldset className="flex flex-col gap-4" disabled={locked}>
+        <legend className="mb-2 text-xl font-semibold">Adresse de départ</legend>
+        <p className="-mt-2 text-sm text-muted-foreground">
+          Votre atelier ou votre domicile. Elle n&apos;est jamais montrée aux clients.
+        </p>
         <AddressField
           value={line1}
           onChange={setLine1}
@@ -126,18 +124,23 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
             isDisabled={locked}
           />
         </div>
-      </FormSection>
+      </fieldset>
 
-      <FormSection split title="Distance" description="Le rayon autour de votre adresse, plus des départements entiers si vous le souhaitez.">
-        <div className={segmentedClass} role="group" aria-label="Rayons courants">
+      <fieldset className="flex flex-col gap-3" disabled={locked}>
+        <legend className="mb-2 text-xl font-semibold">Distance</legend>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Rayons courants">
           {RADII.map((value) => (
             <button
               key={value}
               type="button"
               aria-pressed={radius === String(value)}
-              disabled={locked}
               onClick={() => setRadius(String(value))}
-              className={cn(segmentClass(radius === String(value)), "px-1")}
+              className={cn(
+                "min-h-11 rounded-md border px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                radius === String(value)
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-input hover:bg-accent",
+              )}
             >
               {value} km
             </button>
@@ -161,22 +164,22 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
           errorMessage={errors.department_codes}
           isDisabled={locked}
         />
-      </FormSection>
+      </fieldset>
 
       {locked ? null : (
-        <div className="flex flex-col gap-3 lg:pl-82">
+        <div className="flex flex-col gap-3">
           {message ? (
             <p role="alert" className="text-sm font-medium text-destructive">
               {message}
             </p>
           ) : null}
-          {offline ? (
+{offline ? (
             <p role="status" className="text-sm text-muted-foreground">
-              Connexion nécessaire pour enregistrer la zone : l’adresse doit être localisée.
+              Connexion nécessaire pour enregistrer la zone : l&apos;adresse doit être localisée.
             </p>
           ) : null}
-          <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={pending || offline} isPending={pending}>
-            {pending ? "Localisation de l’adresse…" : "Enregistrer"}
+          <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={pending || offline} isPending={pending}>
+            {pending ? "Localisation de l'adresse…" : "Enregistrer"}
           </Button>
         </div>
       )}

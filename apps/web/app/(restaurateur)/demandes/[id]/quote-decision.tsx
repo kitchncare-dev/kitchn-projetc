@@ -10,8 +10,9 @@ import {
   refuseQuote,
   scheduleQuote,
 } from "@/lib/customer/request-actions";
-import { formatCents, slotText, type Quote } from "@/lib/quote";
+import { formatCents, type Quote } from "@/lib/quote";
 
+import { slotText } from "./slot-text";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 
 // Choix du restaurateur sur le devis (R03, F15) : réparer maintenant, planifier, choisir un créneau, refuser. Un
@@ -54,8 +55,8 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
 
   if (step === "accept")
     return (
-      <div className="flex flex-col gap-3 border-t-[1.5px] border-foreground pt-4">
-        <p className="font-heading text-xl font-bold">Réparer maintenant pour {money(version.total_with_travel_fee_cents)} TTC ?</p>
+      <div className="flex flex-col gap-3 border-t border-border pt-4">
+        <p className="font-medium">Réparer maintenant pour {money(version.total_with_travel_fee_cents)} TTC ?</p>
         <p className="text-sm text-muted-foreground">Déplacement compris.</p>
         {notes}
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -77,8 +78,8 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
 
   if (step === "schedule")
     return (
-      <div className="flex flex-col gap-3 border-t-[1.5px] border-foreground pt-4">
-        <p className="font-heading text-xl font-bold">Planifier la réparation ?</p>
+      <div className="flex flex-col gap-3 border-t border-border pt-4">
+        <p className="font-medium">Planifier la réparation ?</p>
         <p className="text-sm text-muted-foreground">Déplacement de ce jour facturé à part : {money(version.travel_fee_cents)}.</p>
         {version.slots.length === 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -97,13 +98,13 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
 
   if (step === "refuse")
     return (
-      <div className="flex flex-col gap-3 border-t-[1.5px] border-foreground pt-4">
-        <p className="font-heading text-xl font-bold">Refuser le devis ?</p>
+      <div className="flex flex-col gap-3 border-t border-border pt-4">
+        <p className="font-medium">Refuser le devis ?</p>
         <p className="text-sm text-muted-foreground">Déplacement dû : {money(version.travel_fee_cents)}.</p>
         <TextField label="Motif" optional multiline value={reason} onChange={setReason} maxLength={1000} inputClassName="min-h-20" />
         {notes}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button variant="danger" size="touch" isDisabled={busy} onPress={() => run(() => refuseQuote(quote.id, reason), "Devis refusé", done)} isPending={pending}>
+          <Button variant="destructive" size="touch" isDisabled={busy} onPress={() => run(() => refuseQuote(quote.id, reason), "Devis refusé", done)} isPending={pending}>
             {pending ? "Envoi…" : "Refuser"}
           </Button>
           {back}
@@ -133,7 +134,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
       ) : null}
       {quote.status === "TO_SCHEDULE" && version.slots.length === 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
-          En attente des créneaux du technicien : vous serez prévenu dès qu’il les propose.
+          En attente des créneaux du technicien : vous serez prévenu dès qu&apos;il les propose.
         </p>
       ) : null}
       {notes}
@@ -150,7 +151,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
         ) : null}
       </div>
       {can("refuse") ? (
-        <Button variant="destructive" className="-ml-4 self-start" isDisabled={busy} onPress={() => setStep("refuse")}>
+        <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" isDisabled={busy} onPress={() => setStep("refuse")}>
           Refuser
         </Button>
       ) : null}

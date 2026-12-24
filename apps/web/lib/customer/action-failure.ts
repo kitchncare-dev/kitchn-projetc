@@ -47,7 +47,7 @@ export async function failureOf(
     return {
       ok: false,
       kind: "unavailable",
-      message: "L’enregistrement précédent est encore en cours. Réessayez dans quelques secondes.",
+      message: "L'enregistrement précédent est encore en cours. Réessayez dans quelques secondes.",
     };
   // Adresse introuvable (ADR 0017) : message affiché sous le champ « Numéro et rue »
   if (error.code === "address_not_found") {

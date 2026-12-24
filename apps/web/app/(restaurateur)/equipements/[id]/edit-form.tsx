@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { Button } from "@/components/ui/button";
@@ -24,14 +23,13 @@ export function EditEquipment({ equipmentId, version, initial }: { equipmentId: 
 
   if (!open)
     return (
-      <Button variant="outline" className="self-start" onPress={() => { setValues(initial); setOpen(true); }}>
-        <Pencil aria-hidden="true" />
-        Modifier la fiche
+      <Button variant="outline" size="touch" className="self-start" onPress={() => { setValues(initial); setOpen(true); }}>
+        Modifier
       </Button>
     );
   return (
     <form
-      className="flex max-w-2xl flex-col gap-4 rounded-xl bg-muted p-4 sm:p-5"
+      className="flex flex-col gap-4 border-y border-border py-4"
       onSubmit={(event) => {
         event.preventDefault();
         run(() => updateEquipment(equipmentId, values, version), "Fiche enregistrée", () => setOpen(false));

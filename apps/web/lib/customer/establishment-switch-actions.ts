@@ -17,7 +17,7 @@ export async function switchEstablishment(establishmentId: string): Promise<Swit
     if (establishment === null)
       return { ok: false, message: "Votre session a expiré. Connectez-vous, puis réessayez." };
     if (!establishment || establishment.archived_at)
-      return { ok: false, message: "Vous n’avez plus accès à cet établissement. Rechargez la page." };
+      return { ok: false, message: "Vous n'avez plus accès à cet établissement. Rechargez la page." };
     await storeActiveEstablishment(establishment.id);
     return { ok: true };
   } catch (error) {

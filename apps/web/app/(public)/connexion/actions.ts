@@ -35,7 +35,7 @@ function isLoginResponse(body: unknown): body is LoginResponse {
 const MESSAGES = {
   missing: "Saisissez votre adresse e-mail et votre mot de passe.",
   invalid: "Adresse e-mail ou mot de passe incorrect. Vérifiez votre saisie ou réinitialisez votre mot de passe.",
-  suspended: "Ce compte est suspendu : la connexion n’est pas possible pour le moment.",
+  suspended: "Ce compte est suspendu : la connexion n'est pas possible pour le moment.",
   throttled: "Trop de tentatives pour ce compte. Patientez quelques minutes, puis réessayez.",
   unavailable: "Le service ne répond pas pour le moment. Réessayez dans quelques instants.",
 } as const;

@@ -1,23 +1,15 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
-import { toggleClass } from "@/components/ui/control";
-
-// Choix unique illustré (équipement en panne, urgence, oui ou non…) : une ligne par choix, entièrement cliquable, bouton
-// radio natif. La ligne choisie prend le fond de sélection. Le parent porte `choiceListClass` : un seul bloc cerné, des
-// filets entre les choix. Aucun JavaScript propre au composant.
-
-/** Bloc qui contient les choix. */
-export const choiceListClass = "flex flex-col divide-y divide-border overflow-hidden rounded-xl border-[1.5px] border-foreground";
-
-/** Deux choix courts, côte à côte. */
-export const choicePairClass = "grid grid-cols-2 divide-x divide-border overflow-hidden rounded-xl border-[1.5px] border-foreground";
+// Choix unique présenté en cartes sélectionnables (équipement en panne, urgence, oui / non…) : bouton radio natif,
+// toute la carte cliquable. Carte choisie : fond teinté et filet double de la couleur d'action, pour se voir aussi avec
+// la palette Encre, où le filet seul se confondait avec une bordure ordinaire. Aucun JavaScript propre au composant.
 
 export const choiceCardClass = (checked: boolean) =>
   cn(
-    "flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3",
-    "has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 has-focus-visible:outline-ring",
-    checked ? "bg-accent font-medium" : "hover:bg-muted",
+    "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-[border-color,background-color,transform] duration-200",
+    "has-focus-visible:ring-3 has-focus-visible:ring-ring/50 motion-safe:active:scale-99",
+    checked ? "border-primary bg-accent font-medium ring-1 ring-primary ring-inset" : "border-border bg-card hover:border-input",
   );
 
 export function ChoiceCard({
@@ -25,7 +17,6 @@ export function ChoiceCard({
   value,
   checked,
   onChange,
-  disabled = false,
   children,
   className,
 }: {
@@ -33,20 +24,18 @@ export function ChoiceCard({
   value: string;
   checked: boolean;
   onChange: (value: string) => void;
-  disabled?: boolean;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <label className={cn(choiceCardClass(checked), disabled && "cursor-not-allowed text-muted-foreground hover:bg-transparent", className)}>
+    <label className={cn(choiceCardClass(checked), className)}>
       <input
         type="radio"
         name={name}
         value={value}
         checked={checked}
-        disabled={disabled}
         onChange={() => onChange(value)}
-        className={cn(toggleClass, "outline-none")}
+        className="size-5 shrink-0 accent-primary outline-none"
       />
       <span className="min-w-0 flex-1">{children}</span>
     </label>
