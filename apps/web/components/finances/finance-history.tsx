@@ -96,8 +96,12 @@ export function FinanceHistory({
                 max={max}
                 detail={
                   m.count === 0
-                    ? "Aucune opération"
-                    : `${m.count} opération${m.count > 1 ? "s" : ""} · déplacements ${formatCents(m.travel_cents)} · réparations ${formatCents(m.repair_cents)}`
+                    ? ["Aucune opération"]
+                    : [
+                        `${m.count} opération${m.count > 1 ? "s" : ""}`,
+                        `déplacements ${formatCents(m.travel_cents)}`,
+                        `réparations ${formatCents(m.repair_cents)}`,
+                      ]
                 }
               />
             </button>

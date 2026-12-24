@@ -203,8 +203,7 @@ function Groups({ id, title, groups }: { id: string; title: string; groups: Fina
               amount={formatCents(g.total_cents)}
               value={g.total_cents}
               total={total}
-              // Le nombre d'opérations d'abord : coupé en fin de ligne, il devenait « 4 o… ».
-              detail={[`${g.count} opération${g.count > 1 ? "s" : ""}`, g.detail].filter(Boolean).join(" · ")}
+              detail={[`${g.count} opération${g.count > 1 ? "s" : ""}`, g.detail]}
             />
           </li>
         ))}

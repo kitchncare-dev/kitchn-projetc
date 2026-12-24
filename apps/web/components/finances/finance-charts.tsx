@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
+import { RowMetaItems } from "@/components/ui/row-list";
 import type { FinanceBreakdown } from "@/lib/finances/types";
 import { formatCents } from "@/lib/quote";
 
@@ -27,7 +28,8 @@ export function Measure({
   ...scale
 }: {
   name: ReactNode;
-  detail?: ReactNode;
+  /** Précisions sous la barre, chacune entière. */
+  detail?: (string | null | undefined)[];
   amount: ReactNode;
   value: number;
   muted?: boolean;
@@ -46,7 +48,7 @@ export function Measure({
           style={{ width: `${Math.max(full > 0 ? (value / full) * 100 : 0, value > 0 ? 1 : 0)}%` }}
         />
       </span>
-      {detail ? <span className="block truncate text-sm text-muted-foreground tabular-nums">{detail}</span> : null}
+      {detail ? <RowMetaItems items={detail} /> : null}
     </span>
   );
 }
