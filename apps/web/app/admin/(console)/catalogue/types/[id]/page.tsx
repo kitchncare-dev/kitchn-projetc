@@ -51,7 +51,7 @@ async function TypeView({ params }: { params: Promise<{ id: string }> }) {
         back={<AdminBack />}
         title={type.name}
         meta={type.category_path.map((step) => step.name).join(" › ")}
-        status={type.is_active ? null : <Status tone="off">Désactivé : n&apos;est plus proposé à l&apos;ajout d&apos;un équipement</Status>}
+        status={type.is_active ? null : <Status tone="off">Désactivé : n’est plus proposé à l’ajout d’un équipement</Status>}
         lead={<EquipmentIcon name={type.name} className="size-14" />}
       />
       <PageBody className="gap-12">

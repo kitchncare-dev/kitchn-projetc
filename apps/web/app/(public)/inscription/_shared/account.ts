@@ -13,9 +13,9 @@ export const ACCOUNT_MESSAGES = {
   password: PASSWORD_MESSAGE,
   email_taken: "Un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez une autre adresse.",
   legal_consent:
-    "Cochez la case pour accepter les conditions d'utilisation et la politique de confidentialité.",
+    "Cochez la case pour accepter les conditions d’utilisation et la politique de confidentialité.",
   legal_changed:
-    "Les conditions d'utilisation ont été mises à jour. Rechargez la page pour lire et accepter la nouvelle version.",
+    "Les conditions d’utilisation ont été mises à jour. Rechargez la page pour lire et accepter la nouvelle version.",
 } as const;
 
 /** SIRET saisi : chiffres seulement (espaces d'un copier-coller retirés), 14 au plus. */

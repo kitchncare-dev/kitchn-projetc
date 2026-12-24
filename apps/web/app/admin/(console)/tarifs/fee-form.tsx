@@ -117,7 +117,7 @@ export function FeeForm({ current }: { current: TravelFeeSettings }) {
       {group("Coefficient par zone", "En pourcentage, de 50 à 300 : 100 applique le montant tel quel.", zones, "%")}
       {group("Coefficient par urgence", "En pourcentage, de 50 à 300.", URGENCIES, "%")}
       <VersionActions
-        notice="L'enregistrement crée une nouvelle version. Elle s'applique aux demandes envoyées ensuite ; les demandes déjà envoyées gardent leurs frais."
+        notice="L’enregistrement crée une nouvelle version. Elle s’applique aux demandes envoyées ensuite ; les demandes déjà envoyées gardent leurs frais."
         changed={changed}
         busy={busy}
         pending={pending}

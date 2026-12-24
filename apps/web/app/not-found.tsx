@@ -16,11 +16,11 @@ export default function NotFound() {
         illustration={<EmptyColdRoom className="w-full" />}
         actions={
           <Link href="/" prefetch={false} className={buttonVariants({ size: "touch" })}>
-            Retour à l&apos;accueil
+            Retour à l’accueil
           </Link>
         }
       >
-        <p>Nous avons vidé la chambre froide, étagère par étagère : cette page n&apos;y est pas.</p>
+        <p>Nous avons vidé la chambre froide, étagère par étagère : cette page n’y est pas.</p>
         <p>Cette adresse ne correspond à aucune page, ou elle ne fait pas partie de votre espace.</p>
       </ErrorScene>
     </main>

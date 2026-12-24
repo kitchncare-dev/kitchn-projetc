@@ -261,8 +261,8 @@ export function NewEquipmentForm({
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
-    if (!typeName.trim()) found.type = "Indiquez le type d'équipement : four, chambre froide…";
-    if (!typeId && typeName.trim() && !thermal) found.thermal_class = "Précisez s'il produit du chaud ou du froid.";
+    if (!typeName.trim()) found.type = "Indiquez le type d’équipement : four, chambre froide…";
+    if (!typeId && typeName.trim() && !thermal) found.thermal_class = "Précisez s’il produit du chaud ou du froid.";
     for (const attribute of required)
       if (attributeValue(attribute, values[attribute.code]) === undefined)
         found[`attributes.${attribute.code}`] = `Renseignez : ${attribute.label.toLocaleLowerCase("fr")}.`;
@@ -318,7 +318,7 @@ export function NewEquipmentForm({
     toast({
       tone: "info",
       title: "Gardé sur cet appareil",
-      description: "L'équipement sera ajouté dès le retour du réseau.",
+      description: "L’équipement sera ajouté dès le retour du réseau.",
     });
     if (stay) {
       reset();
@@ -458,7 +458,7 @@ export function NewEquipmentForm({
         >
           <CloudUpload aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-info" />
           <span>
-            <span className="block font-semibold">En attente d&apos;envoi : {queued}</span>
+            <span className="block font-semibold">En attente d’envoi : {queued}</span>
             <span className="block text-sm text-muted-foreground">
               Gardé sur cet appareil, il sera ajouté au retour du réseau. Vous pouvez ajouter le suivant.
             </span>
@@ -478,7 +478,7 @@ export function NewEquipmentForm({
               <p>
                 <span className="font-semibold">{establishment.name}</span>
                 <span className="block text-sm text-muted-foreground">
-                  Pour l&apos;ajouter ailleurs, changez d&apos;établissement depuis votre profil.
+                  Pour l’ajouter ailleurs, changez d’établissement depuis votre profil.
                 </span>
               </p>
             ) : null}
@@ -504,7 +504,7 @@ export function NewEquipmentForm({
             {needsLibrary ? (
               <Notice tone={blocked ? "danger" : "plain"}>
                 {blocked
-                  ? "Cet établissement n'a pas encore de bibliothèque, et votre rôle ne permet pas d'en créer une. Demandez à un responsable de la créer."
+                  ? "Cet établissement n’a pas encore de bibliothèque, et votre rôle ne permet pas d’en créer une. Demandez à un responsable de la créer."
                   : "Il sera rangé dans une nouvelle bibliothèque « Cuisine », que vous pourrez renommer."}
               </Notice>
             ) : null}
@@ -552,7 +552,7 @@ export function NewEquipmentForm({
           {typeName.trim() && !typeId ? (
             <div className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">
-                Type absent du catalogue : il est gardé tel que saisi. Précisez s&apos;il produit du chaud ou
+                Type absent du catalogue : il est gardé tel que saisi. Précisez s’il produit du chaud ou
                 du froid.
               </p>
               <div
@@ -635,7 +635,7 @@ export function NewEquipmentForm({
           <p className="text-sm text-muted-foreground">
             {quantity > 1
               ? `${quantity} appareils identiques, une fiche chacun. Les numéros de série se complètent ensuite sur chaque fiche.`
-              : `Plusieurs appareils identiques ? Ajoutez-les en une fois (jusqu'à ${MAX_QUANTITY}).`}
+              : `Plusieurs appareils identiques ? Ajoutez-les en une fois (jusqu’à ${MAX_QUANTITY}).`}
           </p>
         </FormSection>
 
@@ -645,7 +645,7 @@ export function NewEquipmentForm({
           description={
             quantity > 1
               ? "Une fiche par appareil : ajoutez les photos ensuite, sur chaque fiche."
-              : "Facultatif : l'appareil, ou sa plaque signalétique."
+              : "Facultatif : l’appareil, ou sa plaque signalétique."
           }
         >
           {quantity === 1 && photo ? (
@@ -765,7 +765,7 @@ export function NewEquipmentForm({
                 optional
                 value={serial}
                 onChange={(value) => { clear("serial_number"); setSerial(value); }}
-                description="Sur la plaque signalétique, souvent à l'arrière ou dans la porte."
+                description="Sur la plaque signalétique, souvent à l’arrière ou dans la porte."
                 errorMessage={errors.serial_number}
               />
             ) : null}
@@ -792,7 +792,7 @@ export function NewEquipmentForm({
 
       <FormActions split>
         <Button type="submit" size="touch" isDisabled={sending || blocked || preparing} isPending={sending}>
-          {sending ? "Ajout en cours" : quantity > 1 ? `Ajouter les ${quantity} équipements` : "Ajouter l'équipement"}
+          {sending ? "Ajout en cours" : quantity > 1 ? `Ajouter les ${quantity} équipements` : "Ajouter l’équipement"}
         </Button>
         <Button type="button" variant="ghost" size="touch" onPress={() => router.push("/equipements")}>
           Annuler

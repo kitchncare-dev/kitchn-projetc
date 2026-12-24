@@ -49,7 +49,7 @@ export function AccessPhotoSection({
       ) : (
         <p className="max-w-prose text-muted-foreground">
           {canUpdate
-            ? "Facultatif : une photo de l'entrée, de l'accueil ou de la porte de service aide le technicien à trouver le lieu."
+            ? "Facultatif : une photo de l’entrée, de l’accueil ou de la porte de service aide le technicien à trouver le lieu."
             : "Aucune photo."}
         </p>
       )}

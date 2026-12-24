@@ -86,7 +86,7 @@ export function AvailabilityForm({
         <Notice tone={queued.failed ? "danger" : "info"} role="status">
           {queued.failed
             ? `Envoi refusé : ${queued.error ?? "vérifiez vos horaires et enregistrez de nouveau."}`
-            : "En attente d'envoi : vos horaires partiront dès le retour du réseau."}
+            : "En attente d’envoi : vos horaires partiront dès le retour du réseau."}
         </Notice>
       ) : null}
 
@@ -99,7 +99,7 @@ export function AvailabilityForm({
 
       <fieldset className="flex flex-col gap-3" disabled={locked || !available}>
         <legend className="mb-3 font-heading text-xl font-bold">Horaires habituels</legend>
-        <div className={choiceListClass} role="radiogroup" aria-label="Type d'horaires">
+        <div className={choiceListClass} role="radiogroup" aria-label="Type d’horaires">
           {[
             { value: false, label: "À toute heure", hint: "Les demandes vous sont proposées jour et nuit." },
             { value: true, label: "Horaires fixes", hint: "Seulement pendant vos plages, heure de Paris." },

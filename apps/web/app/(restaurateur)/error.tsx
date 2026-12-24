@@ -10,7 +10,7 @@ export default function CustomerError({ retry }: { error: Error; retry: () => vo
     <main id="contenu" className="flex flex-1 flex-col">
       <ErrorScene
         code="Service indisponible"
-        title="Même nos machines ont besoin d'un technicien"
+        title="Même nos machines ont besoin d’un technicien"
         illustration={<BrokenCoffeeMachine className="w-full" />}
         actions={
           <Button type="button" size="touch" onPress={() => retry()}>

@@ -14,5 +14,5 @@ export const noticeCookie = (key: NoticeKey) => `kitchn_rappel_${key}`;
 
 export const hideLabel = (key: NoticeKey) => {
   const days = NOTICES[key].days;
-  return days === 1 ? "Masquer jusqu'à demain" : `Masquer pendant ${days} jours`;
+  return days === 1 ? "Masquer jusqu’à demain" : `Masquer pendant ${days} jours`;
 };

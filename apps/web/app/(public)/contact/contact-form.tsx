@@ -63,7 +63,7 @@ export function ContactForm() {
         }
       >
         <p>
-          Merci, nous avons bien reçu votre message. Nous vous répondrons à l&apos;adresse{" "}
+          Merci, nous avons bien reçu votre message. Nous vous répondrons à l’adresse{" "}
           <span className="font-medium text-foreground">{state.values.email}</span>.
         </p>
       </Outcome>

@@ -301,7 +301,7 @@ function PartRow({
               .filter(Boolean)
               .join(" · ")}
           </p>
-          {part.quantity === 0 ? <Status tone="todo">Épuisée : elle n&apos;est plus visible</Status> : null}
+          {part.quantity === 0 ? <Status tone="todo">Épuisée : elle n’est plus visible</Status> : null}
           {!part.located ? <Status tone="todo">Adresse non localisée</Status> : null}
         </div>
       </div>

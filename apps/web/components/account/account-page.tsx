@@ -56,7 +56,7 @@ async function AccountView({ secondFactorHref }: { secondFactorHref?: string }) 
           </Notice>
         )}
 
-        <FormSection split title="Profil" description="Votre nom s'affiche en entier dans votre organisation, abrégé ailleurs.">
+        <FormSection split title="Profil" description="Votre nom s’affiche en entier dans votre organisation, abrégé ailleurs.">
           <ProfileForm
             initial={{ first_name: profile.first_name, last_name: profile.last_name, phone: profile.phone ?? "" }}
           />
@@ -75,7 +75,7 @@ async function AccountView({ secondFactorHref }: { secondFactorHref?: string }) 
         </FormSection>
 
         {secondFactorHref ? (
-          <FormSection split title="Second facteur" description="Demandé à chaque connexion pour ouvrir l'administration.">
+          <FormSection split title="Second facteur" description="Demandé à chaque connexion pour ouvrir l’administration.">
             <Link href={secondFactorHref} className={buttonVariants({ variant: "outline", className: "self-start" })}>
               Voir le second facteur
             </Link>

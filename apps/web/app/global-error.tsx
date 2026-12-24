@@ -49,7 +49,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
                   Réessayer
                 </Button>
                 <Link href="/" prefetch={false} className={buttonVariants({ variant: "outline", size: "touch" })}>
-                  Retour à l&apos;accueil
+                  Retour à l’accueil
                 </Link>
               </>
             }

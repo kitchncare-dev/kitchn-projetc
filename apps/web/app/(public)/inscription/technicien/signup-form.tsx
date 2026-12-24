@@ -206,7 +206,7 @@ export function TechnicianSignupForm({
           <FieldLegend className="sr-only">Vous</FieldLegend>
           {locked ? (
             <p className="text-sm text-muted-foreground">
-              Votre compte est déjà créé avec l&apos;adresse {state.email}.
+              Votre compte est déjà créé avec l’adresse {state.email}.
             </p>
           ) : null}
           <div className="grid gap-5 sm:grid-cols-2">
@@ -306,7 +306,7 @@ export function TechnicianSignupForm({
             description={
               structure === "INDEPENDENT"
                 ? "Pour une entreprise individuelle ou une micro-entreprise : vos prénom et nom."
-                : "Celle qui figure sur le Kbis de la société ou de l'établissement."
+                : "Celle qui figure sur le Kbis de la société ou de l’établissement."
             }
           />
           <TextField
@@ -331,7 +331,7 @@ export function TechnicianSignupForm({
             errorMessage={errors.address_line1}
           />
           <TextField
-            label="Complément d'adresse"
+            label="Complément d’adresse"
             name="address_line2"
             autoComplete="address-line2"
             optional

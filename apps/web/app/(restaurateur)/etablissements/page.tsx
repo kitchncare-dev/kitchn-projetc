@@ -54,7 +54,7 @@ async function Establishments({ searchParams }: { searchParams: Promise<Record<s
       <PageBody className="gap-5">
         {list.items.length === 0 ? (
           <EmptyState title="Aucun établissement">
-            Un établissement, c&apos;est une adresse où un technicien peut intervenir, avec ses équipements.
+            Un établissement, c’est une adresse où un technicien peut intervenir, avec ses équipements.
           </EmptyState>
         ) : (
           <RowList>

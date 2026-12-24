@@ -40,11 +40,11 @@ export function PalettePicker({ saved }: { saved: PaletteId }) {
     >
       <FormSection
         split
-        title="Teinte de l'émail"
-        description="Couleur du bandeau et des boutons d'action. Cette page montre la teinte choisie avant de l'enregistrer."
+        title="Teinte de l’émail"
+        description="Couleur du bandeau et des boutons d’action. Cette page montre la teinte choisie avant de l’enregistrer."
       >
         <fieldset>
-          <legend className="sr-only">Teinte de l&apos;émail</legend>
+          <legend className="sr-only">Teinte de l’émail</legend>
           <div className={choiceListClass}>
             {PALETTES.map((palette) => (
               <ChoiceCard
@@ -84,7 +84,7 @@ export function PalettePicker({ saved }: { saved: PaletteId }) {
         </fieldset>
       </FormSection>
       <VersionActions
-        notice="S'applique à tout le site, pour tous les visiteurs : restaurateurs, techniciens et administration."
+        notice="S’applique à tout le site, pour tous les visiteurs : restaurateurs, techniciens et administration."
         changed={changed}
         busy={busy}
         pending={pending}

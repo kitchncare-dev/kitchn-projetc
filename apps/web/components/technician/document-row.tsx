@@ -147,7 +147,7 @@ export function DocumentRow({
     <li className="flex flex-col gap-4 py-5">
       <DocumentHeading type={type}>
         {type.description ? <p className="max-w-prose text-sm text-muted-foreground">{type.description}</p> : null}
-        {missing && document === null ? <Status tone="todo">À déposer avant d&apos;envoyer votre dossier</Status> : null}
+        {missing && document === null ? <Status tone="todo">À déposer avant d’envoyer votre dossier</Status> : null}
       </DocumentHeading>
 
       {document ? (
@@ -182,7 +182,7 @@ export function DocumentRow({
           {type.requires_expiry ? (
             <div className="flex flex-col gap-2 sm:w-56">
               <label htmlFor={expiryId} className="text-sm font-medium">
-                Date d&apos;expiration du document
+                Date d’expiration du document
               </label>
               <input
                 id={expiryId}
@@ -252,8 +252,8 @@ export function DocumentRow({
                 : file && type.requires_expiry && !error && expiresOn < today()
                   ? expiresOn
                     ? "Cette date est passée : retirez ce fichier et choisissez un document en cours de validité."
-                    : "Indiquez la date d'expiration : le fichier sera déposé aussitôt."
-                  : "Photo ou PDF, 10 Mo au plus. Il est déposé dès que vous l'avez choisi."}
+                    : "Indiquez la date d’expiration : le fichier sera déposé aussitôt."
+                  : "Photo ou PDF, 10 Mo au plus. Il est déposé dès que vous l’avez choisi."}
             </p>
           </div>
           {error?.message ? (

@@ -68,7 +68,7 @@ export function QuoteDocument({
         </Button>
       </div>
       <p className="-mt-3 text-sm text-muted-foreground">
-        Dans la fenêtre d&apos;impression, choisissez « Enregistrer au format PDF ».
+        Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».
       </p>
 
       <article id="devis-document" className="flex flex-col gap-6 rounded-xl border-[1.5px] border-foreground bg-card p-4 text-sm sm:p-8 sm:text-base">

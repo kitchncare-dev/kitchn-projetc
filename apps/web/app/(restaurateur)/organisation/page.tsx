@@ -50,7 +50,7 @@ async function OrganizationView() {
   if (info === null || members === null) return null; // session perdue
   if (!info || !members) return (
       <PageBody>
-        <Notice tone="plain">Votre rôle ne donne pas accès à l&apos;organisation.</Notice>
+        <Notice tone="plain">Votre rôle ne donne pas accès à l’organisation.</Notice>
       </PageBody>
     );
 
@@ -90,7 +90,7 @@ async function OrganizationView() {
                 <span className="block truncate font-semibold">{invitation.email}</span>
                 <span className="text-sm text-muted-foreground">{roleLabel(invitation.role)}</span>
               </span>
-              <Status tone="wait">Invité jusqu&apos;au {dateFormat.format(new Date(invitation.expires_at))}</Status>
+              <Status tone="wait">Invité jusqu’au {dateFormat.format(new Date(invitation.expires_at))}</Status>
             </li>
           ))}
         </ul>
@@ -100,7 +100,7 @@ async function OrganizationView() {
       {favorites ? (
         <Panel id="favorites-title" title="Techniciens favoris">
           <p className="max-w-prose text-muted-foreground">
-            Prévenus en premier de vos demandes, s&apos;ils sont compétents et disponibles.
+            Prévenus en premier de vos demandes, s’ils sont compétents et disponibles.
           </p>
           {favorites.items.length === 0 ? (
             <EmptyState

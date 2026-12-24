@@ -31,7 +31,7 @@ export function DiagnosisForm({ assignmentId }: { assignmentId: string }) {
     setMessage(null);
     if (Object.keys(found).length > 0 || identified === null) return;
     if (offline) {
-      setMessage("Le rapport s'envoie avec du réseau. Votre texte reste dans le champ.");
+      setMessage("Le rapport s’envoie avec du réseau. Votre texte reste dans le champ.");
       return;
     }
     startTransition(async () => {

@@ -276,7 +276,7 @@ export function CustomerSignupForm({
           <FieldLegend className="sr-only">Vous</FieldLegend>
           {locked ? (
             <p className="text-sm text-muted-foreground">
-              Votre compte est déjà créé avec l&apos;adresse {state.email}.
+              Votre compte est déjà créé avec l’adresse {state.email}.
             </p>
           ) : null}
           <div className="grid gap-5 sm:grid-cols-2">
@@ -375,7 +375,7 @@ export function CustomerSignupForm({
         <FieldSet hidden={step !== 3} disabled={pending}>
           <FieldLegend className="sr-only">Votre établissement</FieldLegend>
           <TextField
-            label="Nom de l'établissement"
+            label="Nom de l’établissement"
             name="establishment_name"
             isRequired
             value={values.establishment_name}
@@ -405,7 +405,7 @@ export function CustomerSignupForm({
             errorMessage={errors.address_line1}
           />
           <TextField
-            label="Complément d'adresse"
+            label="Complément d’adresse"
             name="address_line2"
             autoComplete="address-line2"
             optional
@@ -471,7 +471,7 @@ export function CustomerSignupForm({
             </Button>
           ) : (
             <Button type="submit" size="touch" isDisabled={pending} isPending={pending}>
-              {pending ? "Création en cours" : locked ? "Terminer l'inscription" : "Créer mon compte"}
+              {pending ? "Création en cours" : locked ? "Terminer l’inscription" : "Créer mon compte"}
             </Button>
           )}
         </div>

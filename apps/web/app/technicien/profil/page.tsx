@@ -124,7 +124,7 @@ async function Profile() {
     },
     {
       href: "/technicien/zone",
-      title: "Zone d'intervention",
+      title: "Zone d’intervention",
       action: "Indiquer ma zone",
       done: readiness.has_service_area,
       blocking: !readiness.has_service_area,

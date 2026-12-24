@@ -108,7 +108,7 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
         {documents && documents.length > 0 ? (
           <LegalAcceptance documents={documents} suite={suite} />
         ) : (
-          <Unavailable what="Les nouvelles conditions d'utilisation" retryHref={here} />
+          <Unavailable what="Les nouvelles conditions d’utilisation" retryHref={here} />
         )}
       </EntryMain>
     );
@@ -143,7 +143,7 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
       intro={
         <p>
           {invited
-            ? "Rejoignez l'organisation qui vous invite, ou créez votre propre espace."
+            ? "Rejoignez l’organisation qui vous invite, ou créez votre propre espace."
             : "Dites-nous comment vous utilisez Kitchn pour ouvrir votre espace."}
         </p>
       }

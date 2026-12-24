@@ -53,7 +53,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", {
 const EMPTY: Record<RequestsView, { title: string; text: string }> = {
   "en-cours": {
     title: "Aucune demande en cours",
-    text: "Vos demandes envoyées apparaîtront ici, avec leur avancement : recherche d'un technicien, technicien trouvé, devis, intervention.",
+    text: "Vos demandes envoyées apparaîtront ici, avec leur avancement : recherche d’un technicien, technicien trouvé, devis, intervention.",
   },
   cloturees: {
     title: "Aucune demande clôturée",
@@ -122,7 +122,7 @@ export function RequestsList({
       {showQueued ? (
         <section aria-labelledby="queued-title" className="flex flex-col gap-2">
           <h2 id="queued-title" className="text-lg font-bold">
-            En attente d&apos;envoi
+            En attente d’envoi
           </h2>
           <RowList>
             {queued.map((item) => (
@@ -208,7 +208,7 @@ function ReviewLink({ request, deadline }: { request: ServiceRequestSummary; dea
       <Link
         href={`/demandes/${encodeURIComponent(request.id)}#avis`}
         className={buttonVariants({ variant: "outline" })}
-        aria-label={`Noter l'intervention : ${request.equipment.display_name}`}
+        aria-label={`Noter l’intervention : ${request.equipment.display_name}`}
       >
         <Star aria-hidden="true" />
         Noter avant le {dayMonthFormat.format(new Date(deadline))}

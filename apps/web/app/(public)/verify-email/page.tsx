@@ -9,7 +9,7 @@ import { VerifyEmail } from "./verify-email";
 // de l'API (EMAIL_VERIFICATION_PATH) : /verify-email?token=…
 
 export const metadata: Metadata = {
-  title: "Vérification de l'adresse e-mail",
+  title: "Vérification de l’adresse e-mail",
   // Le jeton est dans l'adresse : ne pas l'envoyer à un autre site.
   referrer: "no-referrer",
   robots: { index: false },
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function VerifyEmailPage() {
   return (
-    <EntryPage title="Vérification de l'adresse e-mail">
+    <EntryPage title="Vérification de l’adresse e-mail">
       <Suspense fallback={<p className="text-muted-foreground">Vérification en cours…</p>}>
         <VerifyEmail />
       </Suspense>

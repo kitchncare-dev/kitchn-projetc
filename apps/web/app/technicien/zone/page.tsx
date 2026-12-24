@@ -9,7 +9,7 @@ import { ZoneForm } from "./zone-form";
 
 // T04 : zone d'intervention (adresse de départ, rayon, départements entiers).
 
-export const metadata: Metadata = { title: "Zone d'intervention" };
+export const metadata: Metadata = { title: "Zone d’intervention" };
 
 async function Zone() {
   const context = await getTechnicianContext();
@@ -28,7 +28,7 @@ async function Zone() {
 export default function ZonePage() {
   return (
     <ProfileSection
-      title="Zone d'intervention"
+      title="Zone d’intervention"
       meta="Les demandes vous sont proposées autour de votre adresse de départ."
     >
       <Suspense fallback={<FormSkeleton />}>

@@ -9,7 +9,7 @@ import { ContactForm } from "./contact-form";
 
 export const metadata: Metadata = {
   title: "Nous contacter",
-  description: "Une question sur Kitchn ? Écrivez à l'équipe, nous vous répondons par e-mail.",
+  description: "Une question sur Kitchn ? Écrivez à l’équipe, nous vous répondons par e-mail.",
 };
 
 export default function ContactPage() {
@@ -19,11 +19,11 @@ export default function ContactPage() {
       intro={
         <>
           <p>
-            Une question sur le service, une demande de partenariat ou un souci avec votre compte ? L&apos;équipe vous répond
+            Une question sur le service, une demande de partenariat ou un souci avec votre compte ? L’équipe vous répond
             par e-mail.
           </p>
           <p>
-            Une intervention est en cours ? Le plus rapide est d&apos;écrire au technicien depuis la demande, après vous être{" "}
+            Une intervention est en cours ? Le plus rapide est d’écrire au technicien depuis la demande, après vous être{" "}
             <Link href="/connexion" className="text-anchor">
               connecté
             </Link>

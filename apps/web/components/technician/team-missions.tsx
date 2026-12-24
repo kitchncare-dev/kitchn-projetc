@@ -87,7 +87,7 @@ function TeamMissionRow({ assignment }: { assignment: TeamAssignment }) {
           </fieldset>
           {target ? (
             <p className="text-sm">
-              {target.first_name} reprend la mission avec le même prix et le même code d&apos;arrivée ; {assignment.technician.first_name}{" "}
+              {target.first_name} reprend la mission avec le même prix et le même code d’arrivée ; {assignment.technician.first_name}{" "}
               et le client sont prévenus.
             </p>
           ) : null}
@@ -138,13 +138,13 @@ export function TeamMissions({ items }: { items: TeamAssignment[] | null }) {
   return (
     <Panel
       id="team-missions-title"
-      title="Missions de l'équipe"
-      description="Une mission peut changer de technicien tant qu'il n'est pas parti."
+      title="Missions de l’équipe"
+      description="Une mission peut changer de technicien tant qu’il n’est pas parti."
     >
       {items === null ? (
-        <TeamUnavailable what="Les missions de l'équipe" />
+        <TeamUnavailable what="Les missions de l’équipe" />
       ) : items.length === 0 ? (
-        <p className="text-muted-foreground">Aucune mission en cours dans l&apos;équipe.</p>
+        <p className="text-muted-foreground">Aucune mission en cours dans l’équipe.</p>
       ) : (
         <RowList>
           {items.map((assignment) => (

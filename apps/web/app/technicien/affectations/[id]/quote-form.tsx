@@ -113,7 +113,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
           price: (line.unit_price_cents / 100).toFixed(2).replace(".", ","),
           vat: line.vat_rate_bp,
         }))
-      : [{ key: "initiale-0", kind: "LABOR", label: "Main-d'œuvre", quantity: "1", price: "", vat: 2000 }],
+      : [{ key: "initiale-0", kind: "LABOR", label: "Main-d’œuvre", quantity: "1", price: "", vat: 2000 }],
   );
   const [slots, setSlots] = useState<Slot[]>(() => draft?.slots ?? [emptySlot()]);
   const [immediate, setImmediate] = useState(draft?.immediate ?? !revise);
@@ -165,7 +165,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
       return;
     }
     if (offline) {
-      setMessage("Le devis s'envoie avec du réseau. Il reste enregistré sur cet appareil en attendant.");
+      setMessage("Le devis s’envoie avec du réseau. Il reste enregistré sur cet appareil en attendant.");
       return;
     }
     startTransition(async () => {
@@ -268,7 +268,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
             </Button>
             <Button type="button" variant="secondary" onPress={() => setLines((all) => [...all, emptyLine("LABOR")])}>
               <Plus aria-hidden="true" />
-              Ajouter de la main-d&apos;œuvre
+              Ajouter de la main-d’œuvre
             </Button>
           </div>
         ) : null}
@@ -285,7 +285,7 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
         )}
         {immediate && !revise ? (
           <p className="text-sm text-muted-foreground">
-            S&apos;il préfère planifier la réparation, vous lui proposerez vos créneaux ensuite, depuis cette mission.
+            S’il préfère planifier la réparation, vous lui proposerez vos créneaux ensuite, depuis cette mission.
           </p>
         ) : (
           <SlotsEditor slots={slots} setSlots={setSlots} errors={errors} />
@@ -444,7 +444,7 @@ function ProposeSlotsBody({ assignmentId }: { assignmentId: string }) {
         setMessage(result.message);
         return;
       }
-      toast({ title: "Créneaux envoyés", description: "Le client est prévenu et choisit l'un d'eux." });
+      toast({ title: "Créneaux envoyés", description: "Le client est prévenu et choisit l’un d’eux." });
       router.refresh();
     });
   }

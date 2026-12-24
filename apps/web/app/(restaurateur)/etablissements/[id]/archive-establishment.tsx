@@ -19,7 +19,7 @@ export function ArchiveEstablishment({ establishmentId }: { establishmentId: str
   if (!confirming)
     return (
       <Button variant="destructive" className="-ml-4 self-start" onPress={() => setConfirming(true)}>
-        Archiver l&apos;établissement
+        Archiver l’établissement
       </Button>
     );
   return (

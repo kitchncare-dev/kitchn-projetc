@@ -50,7 +50,7 @@ async function Requests({
         <PageBody>
           <Notice tone="plain">
             Votre rôle dans {organization.trade_name ?? organization.legal_name} ne donne pas accès aux demandes
-            d&apos;intervention. Demandez-le à un responsable de votre organisation.
+            d’intervention. Demandez-le à un responsable de votre organisation.
           </Notice>
         </PageBody>
       </>
@@ -92,7 +92,7 @@ async function Requests({
             <CircleCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-success" />
             <span>
               <span className="block font-semibold">Demande envoyée</span>
-              <span className="block text-sm">Vous serez averti dès qu&apos;un technicien l&apos;accepte.</span>
+              <span className="block text-sm">Vous serez averti dès qu’un technicien l’accepte.</span>
             </span>
           </DismissibleConfirmation>
         ) : null}

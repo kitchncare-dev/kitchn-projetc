@@ -36,7 +36,7 @@ export function ForgotPasswordForm() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (email.trim() === "") {
-      setError("Saisissez l'adresse e-mail de votre compte.");
+      setError("Saisissez l’adresse e-mail de votre compte.");
       event.currentTarget
         .querySelector<HTMLInputElement>('input[name="email"]')
         ?.focus();
@@ -50,8 +50,8 @@ export function ForgotPasswordForm() {
     return (
       <Outcome tone="done" title="Consultez votre messagerie">
         <p>
-          Si un compte Kitchn existe avec l&apos;adresse <span className="font-medium text-foreground">{state.email}</span>, un
-          lien pour choisir un nouveau mot de passe vient de lui être envoyé. Il est valable 30 minutes et ne sert qu&apos;une
+          Si un compte Kitchn existe avec l’adresse <span className="font-medium text-foreground">{state.email}</span>, un
+          lien pour choisir un nouveau mot de passe vient de lui être envoyé. Il est valable 30 minutes et ne sert qu’une
           fois.
         </p>
         <p>

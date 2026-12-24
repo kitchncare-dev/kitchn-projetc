@@ -37,7 +37,7 @@ export function TypeEditor({ typeId, initial, categories }: { typeId: string; in
         <SelectField label="Catégorie" value={values.category_id} onChange={(category_id) => setValues({ ...values, category_id })} options={categories} error={fields.category_id} />
         <TextField label="Description" optional multiline maxLength={1000} value={values.description} onChange={(description) => setValues({ ...values, description })} errorMessage={fields.description} />
         <Checkbox isSelected={values.is_active} onChange={(is_active) => setValues({ ...values, is_active })}>
-          Actif (proposé à l&apos;ajout d&apos;un équipement)
+          Actif (proposé à l’ajout d’un équipement)
         </Checkbox>
       </FormSection>
       <div className="flex flex-col gap-3 lg:pl-82">
@@ -89,7 +89,7 @@ export function AttributesEditor({ typeId, initial, definitions }: { typeId: str
         title="Caractéristiques"
         description={
           <>
-            Demandées à l&apos;ajout d&apos;un équipement de ce type, dans cet ordre. Elles se créent dans l&apos;onglet{" "}
+            Demandées à l’ajout d’un équipement de ce type, dans cet ordre. Elles se créent dans l’onglet{" "}
             <Link href="/admin/catalogue/caracteristiques" className="text-anchor">
               Caractéristiques
             </Link>

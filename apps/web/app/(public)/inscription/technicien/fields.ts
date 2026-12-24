@@ -56,8 +56,8 @@ export const STRUCTURES = [
   },
   {
     value: "CHR",
-    label: "Service technique d'un CHR",
-    help: "L'équipe technique d'un hôtel, d'un restaurant ou d'un groupe, qui prend aussi des missions.",
+    label: "Service technique d’un CHR",
+    help: "L’équipe technique d’un hôtel, d’un restaurant ou d’un groupe, qui prend aussi des missions.",
   },
 ] as const;
 export type Structure = (typeof STRUCTURES)[number]["value"];
@@ -74,9 +74,9 @@ export const FIELD_MESSAGES: Record<TechnicianField, string> = {
     "Indiquez la raison sociale ; pour une entreprise individuelle, vos prénom et nom.",
   trade_name: "Le nom commercial ne peut pas dépasser 200 caractères.",
   siret:
-    "Ce SIRET n'est pas valide : vérifiez les 14 chiffres, sur votre avis de situation INSEE ou votre Kbis.",
-  address_line1: "Indiquez l'adresse de votre entreprise.",
-  address_line2: "Le complément d'adresse ne peut pas dépasser 200 caractères.",
+    "Ce SIRET n’est pas valide : vérifiez les 14 chiffres, sur votre avis de situation INSEE ou votre Kbis.",
+  address_line1: "Indiquez l’adresse de votre entreprise.",
+  address_line2: "Le complément d’adresse ne peut pas dépasser 200 caractères.",
   postal_code: "Indiquez un code postal à 5 chiffres.",
   city: "Indiquez la ville.",
   bio: `La présentation ne peut pas dépasser ${BIO_MAX_LENGTH} caractères.`,

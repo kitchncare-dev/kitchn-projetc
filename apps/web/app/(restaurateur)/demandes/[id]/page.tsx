@@ -355,7 +355,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           </Notice>
         ) : null}
         {request.status === "CANCELLED" && request.cancel_reason ? (
-          <Notice tone="plain" title="Motif de l'annulation">
+          <Notice tone="plain" title="Motif de l’annulation">
             {request.cancel_reason}
           </Notice>
         ) : null}
@@ -364,7 +364,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         {can("relaunch") ? (
           <Panel id="relaunch-title" title="Aucun technicien disponible" tone="highlight">
             <p className="max-w-prose text-muted-foreground">
-              Aucun technicien n&apos;a accepté pour le moment. Relancez la recherche : elle repart des plus proches, avec
+              Aucun technicien n’a accepté pour le moment. Relancez la recherche : elle repart des plus proches, avec
               les frais de déplacement du moment. Vous pouvez aussi supprimer la demande.
             </p>
             <RelaunchRequest
@@ -376,7 +376,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           </Panel>
         ) : null}
         {increase?.status === "PROPOSED" && can("accept_price_increase") ? (
-          <Panel id="increase-title" title="Aucun technicien n'a répondu" tone="highlight">
+          <Panel id="increase-title" title="Aucun technicien n’a répondu" tone="highlight">
             <PriceIncreaseDecision
               requestId={request.id}
               currentFee={request.travel_fee_cents}
@@ -426,7 +426,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
                 <li id="conversation" className="scroll-mt-6">
                   <ConversationSheet
                     title={`Messages avec ${technician}`}
-                    detail="Consignes d'accès, précisions, photos"
+                    detail="Consignes d’accès, précisions, photos"
                     initial={conversation}
                     viewerSide="CUSTOMER"
                     counterpart={technician}
@@ -497,7 +497,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           <div id="avis" className="scroll-mt-6">
             <Panel
               id="review-title"
-              title={reviewShown.review ? "Votre avis" : "Notez l'intervention"}
+              title={reviewShown.review ? "Votre avis" : "Notez l’intervention"}
               tone={reviewShown.review ? "default" : "highlight"}
             >
               <RequestReview requestId={request.id} state={reviewShown} technician={technician ?? "le technicien"} />

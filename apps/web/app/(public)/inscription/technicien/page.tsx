@@ -19,7 +19,7 @@ export default function TechnicianSignupPage() {
     <EntryPage
       back={<BackLink href="/inscription">Créer un compte</BackLink>}
       title="Compte technicien"
-      intro={<p>Trois étapes : vous, votre entreprise, puis vos justificatifs. L&apos;administration vérifie votre dossier avant votre première mission.</p>}
+      intro={<p>Trois étapes : vous, votre entreprise, puis vos justificatifs. L’administration vérifie votre dossier avant votre première mission.</p>}
     >
       <TechnicianSignupForm
         legalConsent={

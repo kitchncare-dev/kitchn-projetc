@@ -52,7 +52,7 @@ export function OfferResponse({
       }
       const result = await acceptOffer(offerId, idempotencyKey);
       if (result.ok) {
-        toast({ title: "Demande acceptée", description: "Le client est prévenu. Vous trouvez l'adresse dans la mission." });
+        toast({ title: "Demande acceptée", description: "Le client est prévenu. Vous trouvez l’adresse dans la mission." });
         router.push(result.assignmentId ? `/technicien/affectations/${result.assignmentId}` : "/technicien/affectations");
         return;
       }
@@ -98,7 +98,7 @@ export function OfferResponse({
       ) : null}
       {!available && canAccept ? (
         <p className="text-sm text-muted-foreground">
-          Vous êtes hors ligne : vous voyez cette demande, mais il faut être en ligne pour l&apos;accepter.
+          Vous êtes hors ligne : vous voyez cette demande, mais il faut être en ligne pour l’accepter.
         </p>
       ) : null}
       {message ? (

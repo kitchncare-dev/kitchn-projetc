@@ -84,7 +84,7 @@ export function EstablishmentSwitch({
       </ul>
       {message || offline ? (
         <p role="alert" className="px-4 pt-1 text-sm text-destructive">
-          {message ?? "Hors ligne : reconnectez-vous pour changer d'établissement."}
+          {message ?? "Hors ligne : reconnectez-vous pour changer d’établissement."}
         </p>
       ) : null}
     </div>

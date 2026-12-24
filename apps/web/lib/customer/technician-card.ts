@@ -53,7 +53,7 @@ export function overallRating(ratings: TechnicianRatings): number | null {
 }
 
 export function ratingsSummary(ratings: TechnicianRatings): string {
-  if (ratings.count === 0) return "Pas encore d'avis";
+  if (ratings.count === 0) return "Pas encore d’avis";
   const overall = overallRating(ratings);
   return `${formatRating(overall)} sur 5 · ${ratings.count} avis`;
 }
@@ -63,5 +63,5 @@ export function departureText(summary: TechnicianSummary, distanceKm?: number | 
   const place = `${summary.departure.city} (${summary.departure.postal_code})`;
   return distanceKm === null || distanceKm === undefined
     ? `Part de ${place}`
-    : `Part de ${place}, à ${formatKm(distanceKm)} de l'établissement`;
+    : `Part de ${place}, à ${formatKm(distanceKm)} de l’établissement`;
 }

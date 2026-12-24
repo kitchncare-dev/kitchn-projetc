@@ -166,7 +166,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
         result = await send(form, item.key);
       }
     } catch {
-      result = { ok: false, kind: "unavailable", message: "Le message n'est pas parti. Vérifiez la connexion, puis réessayez." };
+      result = { ok: false, kind: "unavailable", message: "Le message n’est pas parti. Vérifiez la connexion, puis réessayez." };
     }
     if (result.ok) {
       const message = result.message;
@@ -187,7 +187,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {data.open ? (
         <p className="shrink-0 text-sm text-muted-foreground">
-          Échangez avec {counterpart}, même après l&apos;intervention. Liens, e-mails et numéros de téléphone ne
+          Échangez avec {counterpart}, même après l’intervention. Liens, e-mails et numéros de téléphone ne
           sont pas acceptés : les échanges restent ici.
         </p>
       ) : data.items.length ? (
@@ -228,7 +228,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
         />
       ) : !data.open && data.items.length === 0 ? (
         <p className="shrink-0 text-sm text-muted-foreground">
-          La conversation s&apos;ouvre quand un technicien accepte la demande.
+          La conversation s’ouvre quand un technicien accepte la demande.
         </p>
       ) : null}
     </div>
@@ -309,7 +309,7 @@ function MessageList({
         <div className="flex flex-col items-start gap-2 rounded-xl bg-muted p-4">
           <MessageSquare aria-hidden="true" className="size-5 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">
-            Aucun message pour l&apos;instant. Écrivez à {counterpart} pour préciser un accès, un horaire ou envoyer une
+            Aucun message pour l’instant. Écrivez à {counterpart} pour préciser un accès, un horaire ou envoyer une
             photo.
           </p>
         </div>

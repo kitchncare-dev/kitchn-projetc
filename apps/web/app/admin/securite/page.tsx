@@ -21,7 +21,7 @@ async function SecurityView() {
   if (!status.enabled) return <MfaSetup />;
   return (
     <Notice tone="success" title="Le second facteur est activé.">
-      Un code de votre application d&apos;authentification est demandé à chaque connexion à l&apos;administration.
+      Un code de votre application d’authentification est demandé à chaque connexion à l’administration.
     </Notice>
   );
 }
@@ -42,7 +42,7 @@ export default function SecurityPage() {
         </Suspense>
       }
       title="Second facteur"
-      intro={<p>Obligatoire pour l&apos;administration. Il faut une application d&apos;authentification sur votre téléphone.</p>}
+      intro={<p>Obligatoire pour l’administration. Il faut une application d’authentification sur votre téléphone.</p>}
     >
       <Suspense fallback={<div aria-hidden="true" className="h-40 animate-pulse rounded-md bg-muted" />}>
         <SecurityView />

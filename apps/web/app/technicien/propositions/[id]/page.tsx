@@ -88,7 +88,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         <div className="flex min-w-0 flex-col gap-10">
           {offer.price_increased && pending ? (
             <Notice tone="info">
-              Le client a accepté d&apos;augmenter les frais de déplacement pour trouver un technicien.
+              Le client a accepté d’augmenter les frais de déplacement pour trouver un technicien.
             </Notice>
           ) : null}
           <Panel id="problem-title" title="Panne décrite par le client">
@@ -105,7 +105,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
             />
             {pending ? (
               <p className="text-sm text-muted-foreground">
-                L&apos;adresse exacte et le contact sur place s&apos;affichent une fois la demande acceptée.
+                L’adresse exacte et le contact sur place s’affichent une fois la demande acceptée.
               </p>
             ) : null}
           </Panel>

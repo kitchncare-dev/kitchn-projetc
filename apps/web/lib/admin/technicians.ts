@@ -64,7 +64,7 @@ export const DOCUMENT_STATUS_LABEL: Record<string, string> = {
 export const STRUCTURE_LABEL: Record<string, string> = {
   INDEPENDENT: "Indépendant",
   COMPANY: "Société",
-  CHR: "Service technique d'un CHR",
+  CHR: "Service technique d’un CHR",
 };
 
 export type TechnicianUser = { id: string; email: string; first_name: string; last_name: string };
@@ -144,7 +144,7 @@ export type DocumentTypeRow = {
 
 /** Décisions sur un dossier ; `reason` : motif obligatoire (envoyé au technicien), facultatif ou absent. */
 export const DECISIONS: Record<string, { label: string; done: string; reason: "required" | "optional" | "none" }> = {
-  start_review: { label: "Commencer l'instruction", done: "Instruction commencée", reason: "none" },
+  start_review: { label: "Commencer l’instruction", done: "Instruction commencée", reason: "none" },
   accept: { label: "Accepter", done: "Dossier accepté", reason: "optional" },
   request_changes: { label: "Demander un complément", done: "Complément demandé", reason: "required" },
   refuse: { label: "Refuser", done: "Dossier refusé", reason: "required" },

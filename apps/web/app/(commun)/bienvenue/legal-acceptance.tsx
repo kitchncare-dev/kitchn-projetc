@@ -17,7 +17,7 @@ export type PendingDocument = {
 };
 
 const LABELS: Record<string, string> = {
-  TERMS: "Conditions générales d'utilisation",
+  TERMS: "Conditions générales d’utilisation",
   PRIVACY: "Politique de confidentialité",
 };
 

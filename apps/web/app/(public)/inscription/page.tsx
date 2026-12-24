@@ -30,7 +30,7 @@ export default function SignupChoicePage() {
   return (
     <EntryPage
       title="Créer un compte"
-      intro={<p>Le formulaire n&apos;est pas le même selon votre métier. Dites-nous qui vous êtes.</p>}
+      intro={<p>Le formulaire n’est pas le même selon votre métier. Dites-nous qui vous êtes.</p>}
     >
       <RowList>
         {PROFILES.map(({ href, title, text, Icon }) => (

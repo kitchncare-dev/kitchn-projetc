@@ -10,7 +10,7 @@ export default function TechnicianError({ retry }: { error: Error; retry: () => 
     <main id="contenu" className="flex flex-1 flex-col">
       <ErrorScene
         code="Service indisponible"
-        title="Pour une fois, c'est nous qui sommes en panne"
+        title="Pour une fois, c’est nous qui sommes en panne"
         illustration={<BrokenCoffeeMachine className="w-full" />}
         actions={
           <Button type="button" size="touch" onPress={() => retry()}>

@@ -81,7 +81,7 @@ async function UsersView({ searchParams }: { searchParams: PageProps<"/admin/uti
 
         {result.items.length === 0 ? (
           <EmptyState title={q || statut ? "Aucun compte ne correspond" : "Aucun compte"}>
-            {q ? "Essayez avec une partie du nom ou de l'adresse e-mail." : null}
+            {q ? "Essayez avec une partie du nom ou de l’adresse e-mail." : null}
           </EmptyState>
         ) : (
           <RecordList headings={["Compte", "Statut", "Activité"]}>

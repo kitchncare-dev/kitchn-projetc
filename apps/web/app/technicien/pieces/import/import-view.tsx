@@ -267,14 +267,14 @@ function FileImport({ organizationId, ready }: { organizationId: string; ready: 
     <FormSection
       split
       title="Importer un fichier"
-      description="Un fichier CSV, tel que l'enregistre Excel ou votre logiciel de stock. Partez du modèle : une ligne par pièce, la référence interne et la quantité sont obligatoires."
+      description="Un fichier CSV, tel que l’enregistre Excel ou votre logiciel de stock. Partez du modèle : une ligne par pièce, la référence interne et la quantité sont obligatoires."
     >
       <div className="flex flex-col gap-4">
         <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
           <li>Une pièce dont la référence interne est déjà en ligne ne reçoit que sa quantité et son prix.</li>
-          <li>Aucune pièce n&apos;est retirée : une quantité de 0 la rend invisible jusqu&apos;à son retour en stock.</li>
+          <li>Aucune pièce n’est retirée : une quantité de 0 la rend invisible jusqu’à son retour en stock.</li>
           <li>Les pièces saisies à la main ne sont jamais modifiées.</li>
-          <li>Un classeur Excel s&apos;enregistre en CSV par « Fichier », « Enregistrer sous », « CSV ».</li>
+          <li>Un classeur Excel s’enregistre en CSV par « Fichier », « Enregistrer sous », « CSV ».</li>
         </ul>
         <a
           href="/modeles/pieces-detachees.csv"
@@ -284,7 +284,7 @@ function FileImport({ organizationId, ready }: { organizationId: string; ready: 
           Télécharger le modèle
         </a>
         {!ready ? (
-          <Notice tone="plain">Enregistrez d&apos;abord le lieu de retrait et le contact ci-dessus.</Notice>
+          <Notice tone="plain">Enregistrez d’abord le lieu de retrait et le contact ci-dessus.</Notice>
         ) : (
           <>
             {/* Champ natif masqué : son bouton serait en anglais selon le navigateur. */}
@@ -419,7 +419,7 @@ function SyncToken({
     <FormSection
       split
       title="Synchroniser votre logiciel de stock"
-      description="Votre logiciel, ou un outil d'automatisation comme Zapier ou Make, nous envoie vos pièces avec un jeton. Mêmes règles que l'import d'un fichier."
+      description="Votre logiciel, ou un outil d’automatisation comme Zapier ou Make, nous envoie vos pièces avec un jeton. Mêmes règles que l’import d’un fichier."
     >
       <div className="flex flex-col gap-4">
         {created ? (
@@ -446,13 +446,13 @@ function SyncToken({
           <p className="text-muted-foreground">Aucun jeton : votre logiciel ne peut pas encore envoyer de pièces.</p>
         ) : null}
         {!ready ? (
-          <Notice tone="plain">Enregistrez d&apos;abord le lieu de retrait et le contact ci-dessus.</Notice>
+          <Notice tone="plain">Enregistrez d’abord le lieu de retrait et le contact ci-dessus.</Notice>
         ) : confirm ? (
           <div className="flex flex-col gap-3 rounded-xl bg-muted p-4">
             <p>
               {confirm === "revoke"
                 ? "Révoquer le jeton ? Votre logiciel ne pourra plus envoyer de pièces ; vos pièces restent en ligne."
-                : "Remplacer le jeton ? L'actuel cesse aussitôt de fonctionner : il faudra donner le nouveau à votre logiciel."}
+                : "Remplacer le jeton ? L’actuel cesse aussitôt de fonctionner : il faudra donner le nouveau à votre logiciel."}
             </p>
             <div className="flex flex-wrap gap-3">
               <Button

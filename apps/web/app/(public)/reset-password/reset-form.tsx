@@ -23,7 +23,7 @@ function InvalidLink({ missing }: { missing: boolean }) {
   return (
     <Outcome
       tone="problem"
-      title={missing ? "Ce lien est incomplet" : "Ce lien n'est plus valable"}
+      title={missing ? "Ce lien est incomplet" : "Ce lien n’est plus valable"}
       action={
         <Link href="/mot-de-passe-oublie" className={buttonVariants({ size: "touch" })}>
           Recevoir un nouveau lien
@@ -32,8 +32,8 @@ function InvalidLink({ missing }: { missing: boolean }) {
     >
       <p>
         {missing
-          ? "Ouvrez le lien directement depuis l'e-mail reçu, sans le recopier."
-          : "Un lien de réinitialisation est valable 30 minutes et ne sert qu'une fois. Demandez-en un nouveau."}
+          ? "Ouvrez le lien directement depuis l’e-mail reçu, sans le recopier."
+          : "Un lien de réinitialisation est valable 30 minutes et ne sert qu’une fois. Demandez-en un nouveau."}
       </p>
     </Outcome>
   );

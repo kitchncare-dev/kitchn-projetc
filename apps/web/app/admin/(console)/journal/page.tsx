@@ -233,7 +233,7 @@ async function JournalView({ searchParams }: { searchParams: PageProps<"/admin/j
           <Notice tone="warning">Ces filtres ne sont pas acceptés. Retirez-les pour revoir tout le journal.</Notice>
         ) : !result ? null : result.items.length === 0 ? (
           <EmptyState title={filtered ? "Aucune entrée pour ces filtres" : "Le journal est vide"}>
-            {filtered ? "Élargissez les dates ou retirez un filtre." : "Chaque décision prise dans l'administration s'inscrit ici."}
+            {filtered ? "Élargissez les dates ou retirez un filtre." : "Chaque décision prise dans l’administration s’inscrit ici."}
           </EmptyState>
         ) : (
           <>

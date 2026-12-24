@@ -63,7 +63,7 @@ async function EstablishmentView({ params }: { params: Promise<{ id: string }> }
                 />
               </Panel>
             ) : null}
-            <Panel id="libraries-title" title="Bibliothèques d'équipements">
+            <Panel id="libraries-title" title="Bibliothèques d’équipements">
               <LibrariesSection
                 establishmentId={establishment.id}
                 libraries={libraries ?? []}

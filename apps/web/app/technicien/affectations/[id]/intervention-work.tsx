@@ -77,7 +77,7 @@ export function StartIntervention({
     useCallback((assignment: Assignment) => {
       const next = assignment.scheduled_start;
       if (next?.status === "CONFIRMED" && lastStatus.current !== "CONFIRMED")
-        toast({ title: "Présence confirmée", description: "Vous pouvez démarrer l'intervention sans code." });
+        toast({ title: "Présence confirmée", description: "Vous pouvez démarrer l’intervention sans code." });
       lastStatus.current = next?.status;
       setPresence(next);
     }, []),
@@ -121,7 +121,7 @@ export function StartIntervention({
       ) : null}
       <ActionNotes offline={offline} what="démarrer" message={message} />
       <Button type="submit" size="touch" className="w-full sm:w-auto" isDisabled={busy} isPending={pending}>
-        {pending ? "Démarrage…" : "Démarrer l'intervention"}
+        {pending ? "Démarrage…" : "Démarrer l’intervention"}
       </Button>
     </form>
   );
@@ -191,7 +191,7 @@ export function InterventionWork({
   function validate(): ReportInput | null {
     const found: Record<string, string> = {};
     if (!current.work_done) found.work_done = "Décrivez les travaux faits.";
-    if (current.back_in_service === null) found.back_in_service = "Indiquez si l'équipement fonctionne.";
+    if (current.back_in_service === null) found.back_in_service = "Indiquez si l’équipement fonctionne.";
     parts.forEach((part) => {
       if (!part.label.trim() && !part.reference.trim()) return;
       if (!part.label.trim()) found[`label-${part.key}`] = "Nommez la pièce.";
@@ -257,7 +257,7 @@ export function InterventionWork({
         />
 
         <fieldset className="flex flex-col gap-2" aria-describedby={errors.back_in_service ? "service-error" : undefined}>
-          <legend className="mb-2 text-sm font-medium">L&apos;équipement fonctionne-t-il ?</legend>
+          <legend className="mb-2 text-sm font-medium">L’équipement fonctionne-t-il ?</legend>
           <div className={choicePairClass}>
             <ChoiceCard name="back-in-service" value="yes" checked={backInService === true} onChange={() => setBackInService(true)}>
               Oui, remis en service
@@ -331,7 +331,7 @@ export function InterventionWork({
           multiline
           optional
           label="Remarque"
-          description="Réserve, conseil d'utilisation, suite à prévoir."
+          description="Réserve, conseil d’utilisation, suite à prévoir."
           value={remark}
           onChange={setRemark}
           maxLength={1000}
@@ -342,7 +342,7 @@ export function InterventionWork({
 
         {confirming ? (
           <Confirm
-            title="Terminer l'intervention ?"
+            title="Terminer l’intervention ?"
             actions={
               <>
                 <Button size="touch" isDisabled={busy} onPress={complete} isPending={pending}>
@@ -365,7 +365,7 @@ export function InterventionWork({
                 if (validate()) setConfirming(true);
               }}
             >
-              Terminer l&apos;intervention
+              Terminer l’intervention
             </Button>
             {can("save_report") ? (
               <Button type="submit" variant="outline" size="touch" isDisabled={busy || !dirty} isPending={pending}>
@@ -425,7 +425,7 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
             <h3 className="text-lg font-bold">{title}</h3>
             {photos.length === 0 && !(pending && uploading?.kind === kind) ? (
               <p className="text-sm text-muted-foreground">
-                {kind === "BEFORE" ? "L'état trouvé en arrivant." : "Le travail terminé."}
+                {kind === "BEFORE" ? "L’état trouvé en arrivant." : "Le travail terminé."}
               </p>
             ) : (
               <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">

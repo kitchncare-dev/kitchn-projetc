@@ -23,35 +23,35 @@ const guarantees: FaqItem[] = [
   {
     id: "frais",
     question: "Combien coûte le déplacement ?",
-    answer: "Les frais s'affichent avant l'envoi de la demande. Vous décidez de l'envoyer en les connaissant.",
+    answer: "Les frais s’affichent avant l’envoi de la demande. Vous décidez de l’envoyer en les connaissant.",
   },
   {
     id: "technicien",
     question: "Qui intervient ?",
     answer:
-      "Un technicien dont le dossier et les justificatifs ont été vérifiés, compétent pour votre type d'équipement et proche de votre établissement.",
+      "Un technicien dont le dossier et les justificatifs ont été vérifiés, compétent pour votre type d’équipement et proche de votre établissement.",
   },
   {
     id: "suivi",
     question: "Comment savoir où il en est ?",
     answer:
-      "Vous suivez la demande à chaque étape. L'arrivée n'est confirmée que lorsque le technicien est réellement sur place.",
+      "Vous suivez la demande à chaque étape. L’arrivée n’est confirmée que lorsque le technicien est réellement sur place.",
   },
   {
     id: "diagnostic",
     question: "Saurai-je ce qui ne va pas ?",
-    answer: "Oui : le technicien envoie un diagnostic après son arrivée, même s'il ne propose pas de réparation.",
+    answer: "Oui : le technicien envoie un diagnostic après son arrivée, même s’il ne propose pas de réparation.",
   },
   {
     id: "devis",
     question: "Combien coûte la réparation ?",
     answer:
-      "Le devis détaille pièces, main-d'œuvre et TVA, ligne par ligne, avec les créneaux proposés. Vous choisissez de réparer tout de suite, de planifier ou de refuser.",
+      "Le devis détaille pièces, main-d’œuvre et TVA, ligne par ligne, avec les créneaux proposés. Vous choisissez de réparer tout de suite, de planifier ou de refuser.",
   },
   {
     id: "historique",
-    question: "Et l'historique de mes appareils ?",
-    answer: "Chaque équipement a sa fiche : documents, pannes et réparations restent rattachés à l'appareil.",
+    question: "Et l’historique de mes appareils ?",
+    answer: "Chaque équipement a sa fiche : documents, pannes et réparations restent rattachés à l’appareil.",
   },
 ];
 
@@ -75,7 +75,7 @@ const EQUIPMENT = [
 ];
 
 const TECHNICIAN_POINTS = [
-  { term: "Votre périmètre", text: "Vous déclarez vos compétences, votre zone d'intervention et vos horaires." },
+  { term: "Votre périmètre", text: "Vous déclarez vos compétences, votre zone d’intervention et vos horaires." },
   {
     term: "Vos missions",
     text: "Quand vous êtes en ligne, les demandes compatibles vous sont proposées. Vous acceptez celles qui vous conviennent.",
@@ -118,8 +118,8 @@ export default function HomePage() {
               La demande se suit étape par étape
             </h2>
             <p className="max-w-prose text-lg text-muted-foreground">
-              L&apos;arrivée n&apos;est confirmée que lorsque le technicien est réellement sur place. Le diagnostic et le devis
-              arrivent dans la même page, et c&apos;est vous qui décidez de la suite.
+              L’arrivée n’est confirmée que lorsque le technicien est réellement sur place. Le diagnostic et le devis
+              arrivent dans la même page, et c’est vous qui décidez de la suite.
             </p>
           </div>
           <RequestExample className="lg:col-span-6 lg:col-start-7" />
@@ -183,7 +183,7 @@ export default function HomePage() {
               Une question avant de commencer ?
             </h2>
             <p className="max-w-prose text-muted-foreground">
-              Écrivez à l&apos;équipe Kitchn, sans créer de compte. Nous vous répondons par e-mail.
+              Écrivez à l’équipe Kitchn, sans créer de compte. Nous vous répondons par e-mail.
             </p>
           </div>
           <Link href="/contact" className={cn(buttonVariants({ variant: "outline", size: "touch" }), "w-full shrink-0 sm:w-auto")}>

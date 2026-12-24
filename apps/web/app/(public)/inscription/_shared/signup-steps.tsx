@@ -20,7 +20,7 @@ export function SignupSteps({
       <ol
         className="grid gap-1"
         style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
-        aria-label="Étapes de l'inscription"
+        aria-label="Étapes de l’inscription"
       >
         {steps.map((title, index) => {
           const number = index + 1;

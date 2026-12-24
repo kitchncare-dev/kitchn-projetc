@@ -107,7 +107,7 @@ export function MemberRow({
 
           {confirmRevoke ? (
             <div className="flex flex-col gap-2">
-              <p className="font-heading text-lg font-bold">Retirer {name} de l&apos;organisation ?</p>
+              <p className="font-heading text-lg font-bold">Retirer {name} de l’organisation ?</p>
               <div className="flex flex-wrap gap-2">
                 <Button variant="danger" isDisabled={busy} onPress={() => run(() => revokeMember(member.user_id), "Membre retiré")} isPending={pending}>
                   {pending ? "Envoi…" : "Retirer"}
@@ -119,7 +119,7 @@ export function MemberRow({
             </div>
           ) : (
             <Button variant="destructive" className="-ml-4 self-start" onPress={() => setConfirmRevoke(true)}>
-              Retirer de l&apos;organisation
+              Retirer de l’organisation
             </Button>
           )}
           <ActionNotes offline={offline} what="changer les droits" message={message} />

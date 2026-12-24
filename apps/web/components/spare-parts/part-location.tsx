@@ -101,7 +101,7 @@ export function PartLocation({ part }: { part: SparePart }) {
             </a>
           </div>
           <p className="text-sm text-muted-foreground">
-            Appelez avant de vous déplacer : la pièce n&apos;est ni réservée ni payée sur la plateforme.
+            Appelez avant de vous déplacer : la pièce n’est ni réservée ni payée sur la plateforme.
           </p>
         </div>
       )}

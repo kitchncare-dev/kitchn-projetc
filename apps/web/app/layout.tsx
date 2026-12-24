@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     template: "%s · Kitchn",
   },
   description:
-    "Cafés, hôtels et restaurants : signalez une panne d'équipement, un technicien qualifié à proximité accepte la demande. Frais de déplacement affichés avant l'envoi.",
+    "Cafés, hôtels et restaurants : signalez une panne d’équipement, un technicien qualifié à proximité accepte la demande. Frais de déplacement affichés avant l’envoi.",
 };
 
 /** Barre du navigateur mobile dans la couleur du fronton : la page commence en haut de l'écran. */

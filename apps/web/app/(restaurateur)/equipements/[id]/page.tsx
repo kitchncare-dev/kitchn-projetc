@@ -66,7 +66,7 @@ function Facts({ equipment, labels }: { equipment: EquipmentDetail; labels: Map<
   const warranty =
     equipment.warranty_status === "YES"
       ? equipment.warranty_end_date
-        ? `Jusqu'au ${dateFormat.format(new Date(equipment.warranty_end_date))}`
+        ? `Jusqu’au ${dateFormat.format(new Date(equipment.warranty_end_date))}`
         : "Oui"
       : equipment.warranty_status === "NO"
         ? "Non"

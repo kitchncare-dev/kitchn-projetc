@@ -104,8 +104,8 @@ export function DayAvailability({
     setMessage(null);
     const found: typeof errors = {};
     if (!allDay) {
-      if (!start) found.start = "Indiquez l'heure de début.";
-      if (!end) found.end = "Indiquez l'heure de fin.";
+      if (!start) found.start = "Indiquez l’heure de début.";
+      if (!end) found.end = "Indiquez l’heure de fin.";
       // 00:00 en fin de créneau : minuit, à la fin du jour
       else if (start && end !== "00:00" && end <= start) found.end = "La fin suit le début.";
     }

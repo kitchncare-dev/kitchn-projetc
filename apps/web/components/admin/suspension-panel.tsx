@@ -19,8 +19,8 @@ const COPY = {
     reactivate: { label: "Réactiver le compte", effect: "Il pourra se reconnecter.", done: "Compte réactivé" },
   },
   organization: {
-    suspend: { label: "Suspendre l'organisation", effect: "Ses membres ne peuvent plus que consulter ses données.", done: "Organisation suspendue" },
-    reactivate: { label: "Réactiver l'organisation", effect: "Ses membres retrouvent leurs droits.", done: "Organisation réactivée" },
+    suspend: { label: "Suspendre l’organisation", effect: "Ses membres ne peuvent plus que consulter ses données.", done: "Organisation suspendue" },
+    reactivate: { label: "Réactiver l’organisation", effect: "Ses membres retrouvent leurs droits.", done: "Organisation réactivée" },
   },
 } as const;
 

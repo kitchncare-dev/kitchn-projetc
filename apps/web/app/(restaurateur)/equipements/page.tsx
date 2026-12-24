@@ -89,7 +89,7 @@ async function Equipment({
       <Fronton
         title={archived ? "Équipements archivés" : "Équipements"}
         // Un seul établissement à la fois : son nom est déjà dans la barre du haut, on dit seulement où en changer.
-        meta={establishments.length > 1 && current ? `${current.name}. Changez d'établissement en haut de l'écran.` : undefined}
+        meta={establishments.length > 1 && current ? `${current.name}. Changez d’établissement en haut de l’écran.` : undefined}
         action={
           canManage ? (
             <Link

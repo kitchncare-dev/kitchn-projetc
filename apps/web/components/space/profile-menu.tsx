@@ -169,7 +169,7 @@ export function ProfileMenu({
                   className="flex min-h-11 items-center gap-3 px-4 hover:bg-accent focus-visible:-outline-offset-3"
                 >
                   <ArrowLeftRight aria-hidden="true" className="size-5 text-muted-foreground" />
-                  Changer d&apos;espace
+                  Changer d’espace
                 </Link>
               </li>
             ) : null}

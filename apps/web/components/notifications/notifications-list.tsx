@@ -156,7 +156,7 @@ export function NotificationsList({
 
       {shown.length === 0 ? (
         <EmptyState
-          title={unreadOnly ? "Tout est lu" : "Aucune notification pour l'instant"}
+          title={unreadOnly ? "Tout est lu" : "Aucune notification pour l’instant"}
           action={
             <Link
               href={unreadOnly ? space.basePath : space.emptyAction.href}

@@ -38,7 +38,7 @@ function arrivalText(arrival: Arrival): string {
         : `Vous êtes sur place : arrivée confirmée après ${arrival.required_minutes} min.`;
     default:
       return arrival.last_distance_m !== null
-        ? `À ${arrival.last_distance_m >= 1000 ? `${(arrival.last_distance_m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(arrival.last_distance_m)} m`} de l'adresse.`
+        ? `À ${arrival.last_distance_m >= 1000 ? `${(arrival.last_distance_m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(arrival.last_distance_m)} m`} de l’adresse.`
         : "Position pas encore reçue.";
   }
 }
@@ -147,8 +147,8 @@ function LateCheck({
         </div>
       }
     >
-      Votre heure d&apos;arrivée prévue est dépassée. Confirmez avant {timeFormat.format(new Date(replyBefore))}, sinon la demande
-      sera proposée à d&apos;autres techniciens.
+      Votre heure d’arrivée prévue est dépassée. Confirmez avant {timeFormat.format(new Date(replyBefore))}, sinon la demande
+      sera proposée à d’autres techniciens.
     </Notice>
   );
 }
@@ -292,7 +292,7 @@ export function TravelTracker({
       </div>
     ) : (
       <div className="flex flex-col gap-3">
-        <p className="text-muted-foreground">Le départ n&apos;est plus possible pour cette mission.</p>
+        <p className="text-muted-foreground">Le départ n’est plus possible pour cette mission.</p>
         {codeForm}
         {withdrawal}
       </div>

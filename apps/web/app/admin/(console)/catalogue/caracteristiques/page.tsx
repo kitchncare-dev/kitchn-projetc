@@ -34,7 +34,7 @@ async function DefinitionsView() {
       <Fronton back={<AdminBack top />} title="Catalogue" tabs={<CatalogTabs current="caracteristiques" />} />
       <PageBody className="gap-6">
         <p className="max-w-prose text-muted-foreground">
-          Ce que l&apos;on demande au restaurateur quand il ajoute un équipement. Chaque type de produit choisit les siennes.
+          Ce que l’on demande au restaurateur quand il ajoute un équipement. Chaque type de produit choisit les siennes.
         </p>
         <NewDefinition />
         {sorted.length === 0 ? (

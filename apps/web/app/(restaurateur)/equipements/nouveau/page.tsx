@@ -38,7 +38,7 @@ async function Form({
   if (!permissions.has("equipment.manage")) {
     return (
       <p className="text-muted-foreground">
-        Votre rôle ne permet pas d&apos;ajouter un équipement. Demandez-le à un responsable de votre
+        Votre rôle ne permet pas d’ajouter un équipement. Demandez-le à un responsable de votre
         organisation.
       </p>
     );

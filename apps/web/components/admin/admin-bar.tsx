@@ -25,7 +25,7 @@ export function AdminBar({
     <header className="on-enamel border-b border-border lg:group-has-[[data-admin-rail]]/admin:hidden print:hidden">
       <div className={cn(pageWidth, "flex h-15 items-center justify-between gap-3 md:h-16")}>
         <div className="flex min-w-0 items-center gap-2">
-          <Mark href="/admin" label="Menu de l'administration" className="-ml-1" />
+          <Mark href="/admin" label="Menu de l’administration" className="-ml-1" />
           <ProfileMenu
             firstName={firstName}
             lastName={lastName}

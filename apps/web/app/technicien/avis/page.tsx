@@ -34,7 +34,7 @@ async function Reviews({ searchParams }: { searchParams: Promise<Record<string, 
         <Fronton back={back} title="Mes avis" />
         <PageBody>
           <EmptyState
-            title="Aucun avis pour l'instant"
+            title="Aucun avis pour l’instant"
             action={
               <Link href="/technicien/affectations" className={buttonVariants({ variant: "outline", size: "touch" })}>
                 Voir mes missions

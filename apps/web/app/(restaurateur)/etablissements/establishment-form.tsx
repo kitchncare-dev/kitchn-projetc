@@ -136,7 +136,7 @@ export function EstablishmentForm({
         <TextField label="Contact" optional maxLength={200} {...field("contact_name")} />
         <TextField label="Téléphone" optional type="tel" autoComplete="tel" maxLength={30} {...field("contact_phone")} />
         <TextField
-          label="Consignes d'accès"
+          label="Consignes d’accès"
           optional
           multiline
           maxLength={1000}
@@ -149,7 +149,7 @@ export function EstablishmentForm({
         <div className="flex flex-col gap-3">
           <ActionNotes offline={offline} what="enregistrer" message={message} />
           <Button type="submit" size="touch" className="sm:self-start" isDisabled={pending || offline} isPending={pending}>
-            {pending ? "Enregistrement…" : creating ? "Créer l'établissement" : "Enregistrer"}
+            {pending ? "Enregistrement…" : creating ? "Créer l’établissement" : "Enregistrer"}
           </Button>
         </div>
       )}

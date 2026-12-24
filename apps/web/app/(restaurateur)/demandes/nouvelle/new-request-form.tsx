@@ -73,13 +73,13 @@ const MAX_VIDEOS = 3;
 const URGENCIES: { value: Urgency; label: string; hint: string }[] = [
   { value: "URGENT", label: "Urgente", hint: "Le service est bloqué : un technicien au plus vite." },
   { value: "NORMAL", label: "Normale", hint: "La panne gêne mais le service continue." },
-  { value: "SCHEDULED", label: "Planifiée", hint: "Passage à la date et à l'heure de votre choix." },
+  { value: "SCHEDULED", label: "Planifiée", hint: "Passage à la date et à l’heure de votre choix." },
 ];
 
 // Pannes fréquentes : un clic les ajoute à la description, pour taper le moins possible.
 const SYMPTOMS: Record<"HOT" | "COLD", string[]> = {
-  HOT: ["Ne chauffe plus", "Ne s'allume plus", "Disjoncte", "Fuite d'eau", "Bruit anormal", "Message d'erreur"],
-  COLD: ["Ne refroidit plus", "Température trop haute", "Givre ou glace", "Fuite d'eau", "Bruit anormal", "Message d'erreur"],
+  HOT: ["Ne chauffe plus", "Ne s’allume plus", "Disjoncte", "Fuite d’eau", "Bruit anormal", "Message d’erreur"],
+  COLD: ["Ne refroidit plus", "Température trop haute", "Givre ou glace", "Fuite d’eau", "Bruit anormal", "Message d’erreur"],
 };
 
 const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -108,7 +108,7 @@ function scheduleBounds(): { min: string; max: string } {
 async function undoKeep(item: OutboxItem) {
   const removed = await cancelQueued(item.id);
   if (!removed) {
-    toast({ tone: "info", title: "Déjà en cours d'enregistrement : le brouillon ne peut plus être annulé." });
+    toast({ tone: "info", title: "Déjà en cours d’enregistrement : le brouillon ne peut plus être annulé." });
     return;
   }
   toast({
@@ -467,11 +467,11 @@ function RequestForm({
     if (preparing > 0) return;
     const nextErrors: Record<string, string> = {};
     if (addingNew) {
-      if (!newName.trim()) nextErrors.equipment = "Indiquez l'équipement en panne (par exemple : chambre froide).";
-      else if (!newThermal) nextErrors.equipment = "Précisez s'il produit du chaud ou du froid.";
-    } else if (!choice) nextErrors.equipment = "Choisissez l'équipement en panne.";
+      if (!newName.trim()) nextErrors.equipment = "Indiquez l’équipement en panne (par exemple : chambre froide).";
+      else if (!newThermal) nextErrors.equipment = "Précisez s’il produit du chaud ou du froid.";
+    } else if (!choice) nextErrors.equipment = "Choisissez l’équipement en panne.";
     if (!description.trim()) nextErrors.description = "Décrivez la panne en quelques mots.";
-    if (urgency === "SCHEDULED" && !scheduledFor) nextErrors.scheduled_for = "Choisissez la date et l'heure de passage.";
+    if (urgency === "SCHEDULED" && !scheduledFor) nextErrors.scheduled_for = "Choisissez la date et l’heure de passage.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       setMessage(INCOMPLETE);
@@ -481,9 +481,9 @@ function RequestForm({
     if (offline) {
       // Une vidéo ne se garde pas sur l'appareil (trop lourde) : elle part seulement en ligne
       if (videos.some((video) => !created.current.photos.has(video))) {
-        setErrors({ videos: "Les vidéos s'envoient seulement en ligne." });
+        setErrors({ videos: "Les vidéos s’envoient seulement en ligne." });
         setMessage(
-          "Hors ligne : retirez les vidéos pour garder la demande sur l'appareil, ou attendez le retour du réseau.",
+          "Hors ligne : retirez les vidéos pour garder la demande sur l’appareil, ou attendez le retour du réseau.",
         );
         return;
       }
@@ -582,7 +582,7 @@ function RequestForm({
     // Prévenir les techniciens se confirme en ligne, jamais en file (ADR 0013).
     if (!navigator.onLine) {
       setMessage(
-        "Connexion perdue : la demande n'est pas envoyée et reste dans vos brouillons. Renvoyez-la au retour du réseau.",
+        "Connexion perdue : la demande n’est pas envoyée et reste dans vos brouillons. Renvoyez-la au retour du réseau.",
       );
       return;
     }
@@ -812,9 +812,9 @@ function RequestForm({
 
         {here.length === 0 && !canAddEquipment ? (
           <p className="text-muted-foreground">
-            Aucun équipement n&apos;est enregistré dans cet établissement, et votre
-            rôle ne permet pas d&apos;en ajouter. Demandez à un responsable de
-            l&apos;ajouter.
+            Aucun équipement n’est enregistré dans cet établissement, et votre
+            rôle ne permet pas d’en ajouter. Demandez à un responsable de
+            l’ajouter.
           </p>
         ) : null}
         {!addingNew && errors.equipment ? (
@@ -839,7 +839,7 @@ function RequestForm({
         </div>
         <TextField
           label="Description"
-          description="Ce que vous constatez, depuis quand, un code d'erreur s'il s'affiche."
+          description="Ce que vous constatez, depuis quand, un code d’erreur s’il s’affiche."
           multiline
           value={description}
           onChange={(value) => {
@@ -887,7 +887,7 @@ function RequestForm({
               className={controlClass}
             />
             <p id={`${ids}-date-aide`} className="text-sm text-muted-foreground">
-              Au moins 24 h à l&apos;avance, au plus 30 jours.
+              Au moins 24 h à l’avance, au plus 30 jours.
             </p>
             {errors.scheduled_for ? (
               <p id={`${ids}-date-erreur`} className="text-sm text-destructive">
@@ -900,7 +900,7 @@ function RequestForm({
 
       <FormSection
         title={videoCaps ? "Photos et vidéos" : "Photos"}
-        description={`Facultatif : la plaque signalétique, le message d'erreur${
+        description={`Facultatif : la plaque signalétique, le message d’erreur${
           videoCaps ? `, une vidéo du bruit ou de la fuite (${videoCaps.maxDurationS} secondes au plus)` : ""
         }.`}
       >
@@ -1053,14 +1053,14 @@ function RequestForm({
           ) : (
             <p className="font-medium">
               {feeShown === null
-                ? "Calculés à l'envoi"
+                ? "Calculés à l’envoi"
                 : offline
-                  ? "Affichés au retour du réseau, avant l'envoi"
+                  ? "Affichés au retour du réseau, avant l’envoi"
                   : "Calcul en cours…"}
             </p>
           )}
           <p className="mt-1 text-sm text-muted-foreground">
-            {feeShown === undefined || feeShown === null ? null : "La réparation fait l'objet d'un devis, que vous acceptez ou non."}
+            {feeShown === undefined || feeShown === null ? null : "La réparation fait l’objet d’un devis, que vous acceptez ou non."}
           </p>
         </div>
         <Button
@@ -1098,7 +1098,7 @@ function RequestForm({
           {sending
             ? progress
             : offline
-              ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l'enverrez ensuite depuis « Demandes »."
+              ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l’enverrez ensuite depuis « Demandes »."
               : null}
         </p>
       </div>

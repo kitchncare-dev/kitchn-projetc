@@ -11,7 +11,7 @@ import { formatCents } from "@/lib/quote";
 const NATURES: { key: keyof FinanceBreakdown; label: string }[] = [
   { key: "travel_cents", label: "Déplacements" },
   { key: "parts_cents", label: "Pièces" },
-  { key: "labor_cents", label: "Main-d'œuvre" },
+  { key: "labor_cents", label: "Main-d’œuvre" },
   { key: "other_cents", label: "Autres" },
 ];
 

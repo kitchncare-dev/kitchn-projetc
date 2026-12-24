@@ -161,7 +161,7 @@ export function HomeBoard({
               ))}
             </RowList>
           ) : (
-            <EmptyState title={upcoming.length > 0 ? "Rien à mener aujourd'hui" : "Pas de mission pour le moment"}>
+            <EmptyState title={upcoming.length > 0 ? "Rien à mener aujourd’hui" : "Pas de mission pour le moment"}>
               {upcoming.length > 0
                 ? "Vos prochains rendez-vous sont dans « À venir »."
                 : "Les propositions que vous acceptez apparaissent ici."}

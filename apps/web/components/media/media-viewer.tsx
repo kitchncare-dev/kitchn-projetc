@@ -345,7 +345,7 @@ function Media({ item, pictureRef }: { item: MediaItem; pictureRef: RefObject<HT
   if (item.expired) return <Unavailable item={item} message={EXPIRED_MEDIA_MESSAGE} link={false} />;
   if (refusal.message) return <Unavailable item={item} message={refusal.message} link={false} />;
   if (item.kind === "pdf" && refusal.checking) return <p role="status">Chargement du document…</p>;
-  if (failed) return <Unavailable item={item} message="Ce fichier n'a pas pu être affiché ici." />;
+  if (failed) return <Unavailable item={item} message="Ce fichier n’a pas pu être affiché ici." />;
   switch (item.kind) {
     case "image":
       return (
@@ -380,7 +380,7 @@ function Media({ item, pictureRef }: { item: MediaItem; pictureRef: RefObject<HT
         <>
           <iframe src={item.src} title={item.name} className="hidden size-full max-w-4xl rounded-xl bg-background sm:block" />
           <div className="sm:hidden">
-            <Unavailable item={item} message="Les documents PDF s'ouvrent dans le lecteur de votre téléphone." />
+            <Unavailable item={item} message="Les documents PDF s’ouvrent dans le lecteur de votre téléphone." />
           </div>
         </>
       );

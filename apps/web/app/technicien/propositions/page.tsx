@@ -79,7 +79,7 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
             <DismissibleNotice notice="sans-proposition">
               Vous ne recevez pas de nouvelle proposition pour le moment.{" "}
               <Link href="/technicien/profil" className="text-anchor">
-                Voir ce qu&apos;il manque
+                Voir ce qu’il manque
               </Link>
             </DismissibleNotice>
           ) : null}

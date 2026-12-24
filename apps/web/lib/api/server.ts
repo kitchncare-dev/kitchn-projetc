@@ -25,7 +25,7 @@ export class ApiUnavailableError extends Error {
 
 function apiBaseUrl(): string {
   const base = process.env.API_URL;
-  if (!base) throw new ApiUnavailableError("API_URL n'est pas défini");
+  if (!base) throw new ApiUnavailableError("API_URL n’est pas défini");
   return base.replace(/\/+$/, "");
 }
 

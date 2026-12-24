@@ -365,7 +365,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           </Panel>
         ) : null}
         {primary === "start" && quote ? (
-          <Panel id="start-title" title="Démarrer l'intervention" tone="highlight">
+          <Panel id="start-title" title="Démarrer l’intervention" tone="highlight">
             <p className="text-sm text-muted-foreground">
               {quote.status === "SCHEDULED"
                 ? `Au créneau prévu, avec le code du client ou après ${assignment.arrival.required_minutes} minutes sur place.`
@@ -383,7 +383,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         {primary === "close" ? (
           <Panel id="close-title" title="Clôture" tone="highlight">
             <p className="text-sm text-muted-foreground">
-              Le devis n&apos;a pas abouti. Clôturez avec votre rapport.
+              Le devis n’a pas abouti. Clôturez avec votre rapport.
             </p>
             <CloseWithReport assignmentId={assignment.id} />
           </Panel>

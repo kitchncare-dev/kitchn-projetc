@@ -14,8 +14,8 @@ export function NotOperating({ what }: { what: string }) {
         </Link>
       }
     >
-      Vous recevrez des propositions de mission une fois votre dossier accepté par l&apos;administration et vos
-      justificatifs valables. Votre profil indique ce qu&apos;il reste à faire.
+      Vous recevrez des propositions de mission une fois votre dossier accepté par l’administration et vos
+      justificatifs valables. Votre profil indique ce qu’il reste à faire.
     </EmptyState>
   );
 }

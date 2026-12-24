@@ -58,37 +58,37 @@ const STATUS: Record<string, { title: string; text: string; tone: StatusTone }> 
   DRAFT: {
     tone: "todo",
     title: "Dossier à compléter",
-    text: "Déposez les pièces exigées, puis envoyez votre dossier : l'administration le vérifie avant votre première mission.",
+    text: "Déposez les pièces exigées, puis envoyez votre dossier : l’administration le vérifie avant votre première mission.",
   },
   SUBMITTED: {
     tone: "wait",
     title: "Dossier envoyé",
-    text: "L'administration va le vérifier. Vous pouvez encore déposer une pièce qui expire ou a été refusée.",
+    text: "L’administration va le vérifier. Vous pouvez encore déposer une pièce qui expire ou a été refusée.",
   },
   IN_REVIEW: {
     tone: "progress",
     title: "Dossier en cours de vérification",
-    text: "L'administration vérifie vos informations et vos justificatifs.",
+    text: "L’administration vérifie vos informations et vos justificatifs.",
   },
   CHANGES_REQUESTED: {
     tone: "todo",
     title: "Compléments demandés",
-    text: "L'administration a besoin d'informations ou de pièces supplémentaires. Complétez votre dossier, puis renvoyez-le.",
+    text: "L’administration a besoin d’informations ou de pièces supplémentaires. Complétez votre dossier, puis renvoyez-le.",
   },
   ACCEPTED: {
     tone: "done",
     title: "Dossier accepté",
-    text: "Vous pouvez recevoir des demandes d'intervention. Gardez vos justificatifs à jour.",
+    text: "Vous pouvez recevoir des demandes d’intervention. Gardez vos justificatifs à jour.",
   },
   REFUSED: {
     tone: "problem",
     title: "Dossier refusé",
-    text: "L'administration n'a pas accepté votre dossier.",
+    text: "L’administration n’a pas accepté votre dossier.",
   },
   SUSPENDED: {
     tone: "problem",
     title: "Compte technicien suspendu",
-    text: "Vous ne recevez plus de demandes d'intervention pour le moment.",
+    text: "Vous ne recevez plus de demandes d’intervention pour le moment.",
   },
 };
 
@@ -140,7 +140,7 @@ async function Dossier() {
         {fronton}
         <PageBody>
           <Notice tone="plain" title={`Le dossier de ${profile.organization.trade_name ?? profile.organization.legal_name}`}>
-            Son responsable dépose les justificatifs et l&apos;administration le vérifie pour toute l&apos;équipe. Vous n&apos;avez
+            Son responsable dépose les justificatifs et l’administration le vérifie pour toute l’équipe. Vous n’avez
             rien à fournir vous-même.
           </Notice>
         </PageBody>
@@ -239,7 +239,7 @@ async function Dossier() {
         }
       >
         {profile.decision_reason ? (
-          <Notice tone="warning" title="Message de l'administration">
+          <Notice tone="warning" title="Message de l’administration">
             {profile.decision_reason}
           </Notice>
         ) : null}

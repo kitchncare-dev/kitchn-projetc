@@ -72,7 +72,7 @@ function CredentialsNote({ shown, onClose }: { shown: Shown; onClose: () => void
           {copied ? "Copié" : "Copier le mot de passe"}
         </Button>
         <Button variant="ghost" onPress={onClose}>
-          C&apos;est transmis
+          C’est transmis
         </Button>
       </div>
     </section>
@@ -144,7 +144,7 @@ function TechnicianRow({
           ) : null}
           {canRemove ? (
             <Button variant="destructive" isDisabled={offline || pending} onPress={() => setConfirming(true)}>
-              Retirer de l&apos;équipe
+              Retirer de l’équipe
             </Button>
           ) : null}
         </div>
@@ -167,7 +167,7 @@ function TechnicianRow({
                       setMessage(result.message);
                       return;
                     }
-                    toast({ title: `${name} ne fait plus partie de l'équipe` });
+                    toast({ title: `${name} ne fait plus partie de l’équipe` });
                     setConfirming(false);
                     router.refresh();
                   })
@@ -181,11 +181,11 @@ function TechnicianRow({
             </>
           }
         >
-          Son compte n&apos;aura plus accès à l&apos;équipe ni à ses demandes. Ses missions passées restent dans
-          l&apos;historique.
+          Son compte n’aura plus accès à l’équipe ni à ses demandes. Ses missions passées restent dans
+          l’historique.
         </Confirm>
       ) : null}
-      <ActionNotes offline={offline} what="gérer l'équipe" message={message} />
+      <ActionNotes offline={offline} what="gérer l’équipe" message={message} />
     </li>
   );
 }
@@ -259,7 +259,7 @@ export function TeamView({ organizationId, technicians }: { organizationId: stri
               autoComplete="off"
               value={values.email}
               onChange={set("email")}
-              description="Elle sert d'identifiant ; une adresse ne peut servir qu'à un seul compte."
+              description="Elle sert d’identifiant ; une adresse ne peut servir qu’à un seul compte."
               errorMessage={fields.email}
             />
             <TextField
@@ -285,7 +285,7 @@ export function TeamView({ organizationId, technicians }: { organizationId: stri
       <Panel id="team-title" title="Techniciens">
         {members.length === 0 ? (
           <p className="max-w-prose text-muted-foreground">
-            Personne d&apos;autre pour l&apos;instant. Ajoutez vos techniciens : ils recevront les demandes de leur zone, et vous
+            Personne d’autre pour l’instant. Ajoutez vos techniciens : ils recevront les demandes de leur zone, et vous
             choisirez qui intervient.
           </p>
         ) : null}

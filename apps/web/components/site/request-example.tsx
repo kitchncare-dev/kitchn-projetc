@@ -70,7 +70,7 @@ export function RequestExample({ className }: { className?: string }) {
           })}
         </ol>
       </div>
-      <figcaption className="text-sm text-muted-foreground">Exemple de demande, une heure et demie après l&apos;envoi.</figcaption>
+      <figcaption className="text-sm text-muted-foreground">Exemple de demande, une heure et demie après l’envoi.</figcaption>
     </figure>
   );
 }

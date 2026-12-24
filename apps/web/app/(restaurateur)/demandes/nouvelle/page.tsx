@@ -96,7 +96,7 @@ async function Form({
   if (!permissions.has("request.create")) {
     return (
       <p className="text-muted-foreground">
-        Votre rôle ne permet pas d&apos;envoyer une demande d&apos;intervention.
+        Votre rôle ne permet pas d’envoyer une demande d’intervention.
         Demandez-le à un responsable de votre organisation.
       </p>
     );
@@ -128,7 +128,7 @@ async function Form({
         title="Aucun établissement"
         action={
           <Link href="/accueil" className={buttonVariants({ variant: "outline" })}>
-            Retour à l&apos;accueil
+            Retour à l’accueil
           </Link>
         }
       >

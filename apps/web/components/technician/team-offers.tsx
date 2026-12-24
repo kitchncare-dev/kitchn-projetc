@@ -109,7 +109,7 @@ function TeamOfferRow({ item }: { item: TeamOffer }) {
             </>
           }
         >
-          Le client est prévenu et {person.first_name} reçoit l&apos;adresse.
+          Le client est prévenu et {person.first_name} reçoit l’adresse.
         </Confirm>
       ) : null}
       <ActionNotes offline={offline} what="attribuer une demande" message={message} />
@@ -125,10 +125,10 @@ export function TeamOffers({ items }: { items: TeamOffer[] | null }) {
       description="Chaque technicien peut accepter la sienne ; vous pouvez aussi choisir qui intervient, parmi ceux qui sont en ligne."
     >
       {items === null ? (
-        <TeamUnavailable what="Les demandes de l'équipe" />
+        <TeamUnavailable what="Les demandes de l’équipe" />
       ) : items.length === 0 ? (
         <p className="text-muted-foreground">
-          Aucune demande en attente pour l&apos;équipe. Elles apparaissent ici dès qu&apos;un de vos techniciens en reçoit une.
+          Aucune demande en attente pour l’équipe. Elles apparaissent ici dès qu’un de vos techniciens en reçoit une.
         </p>
       ) : (
         <RowList>

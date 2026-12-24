@@ -89,8 +89,8 @@ export function RequestReview({ requestId, state, technician }: { requestId: str
   return (
     <div className="flex flex-col gap-5">
       <p className="max-w-prose text-muted-foreground">
-        Comment s&apos;est passée l&apos;intervention de {technician} ?
-        {state.deadline ? ` Vous pouvez noter jusqu'au ${dayFormat.format(new Date(state.deadline))}.` : ""} Votre avis ne
+        Comment s’est passée l’intervention de {technician} ?
+        {state.deadline ? ` Vous pouvez noter jusqu’au ${dayFormat.format(new Date(state.deadline))}.` : ""} Votre avis ne
         pourra plus être modifié.
       </p>
       <StarPicker legend="Ponctualité" value={punctuality} onChange={setPunctuality} />
@@ -98,7 +98,7 @@ export function RequestReview({ requestId, state, technician }: { requestId: str
       <TextField label="Commentaire" optional multiline value={comment} onChange={setComment} maxLength={1000} inputClassName="min-h-20" />
       {missing && (!punctuality || !competence) ? (
         <p role="alert" className="text-sm font-medium text-destructive">
-          Choisissez une note pour la ponctualité et pour l&apos;efficacité.
+          Choisissez une note pour la ponctualité et pour l’efficacité.
         </p>
       ) : null}
       {offline ? (

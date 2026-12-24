@@ -41,7 +41,7 @@ export function HistorySection({
   function declare() {
     key.current ??= crypto.randomUUID();
     const sent = key.current;
-    run(() => declareHistoryEntry(equipmentId, { kind, occurred_on: occurredOn, description }, sent), "Ajouté à l'historique", () => {
+    run(() => declareHistoryEntry(equipmentId, { kind, occurred_on: occurredOn, description }, sent), "Ajouté à l’historique", () => {
       key.current = null;
       setDeclaring(false);
       setKind("");
@@ -86,7 +86,7 @@ export function HistorySection({
             value={description}
             onChange={(value) => { key.current = null; setDescription(value); }}
           />
-          <ActionNotes offline={offline} what="compléter l'historique" message={message} />
+          <ActionNotes offline={offline} what="compléter l’historique" message={message} />
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button size="touch" isDisabled={busy || !kind || !description.trim()} onPress={declare} isPending={pending}>
               {pending ? "Envoi…" : "Ajouter"}
@@ -100,7 +100,7 @@ export function HistorySection({
 
       {entries.length === 0 ? (
         <EmptyState title="Carnet vide">
-          Les réparations faites avec Kitchn s&apos;inscrivent ici d&apos;elles-mêmes. Vous pouvez y ajouter les pannes passées.
+          Les réparations faites avec Kitchn s’inscrivent ici d’elles-mêmes. Vous pouvez y ajouter les pannes passées.
         </EmptyState>
       ) : (
         <RowList>
@@ -129,7 +129,7 @@ export function HistorySection({
                 {withdrawing === entry.id ? (
                   <div className="flex flex-col gap-3">
                     <TextField label="Motif" maxLength={500} value={reason} onChange={setReason} />
-                    <ActionNotes offline={offline} what="retirer l'entrée" message={message} />
+                    <ActionNotes offline={offline} what="retirer l’entrée" message={message} />
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Button
                         variant="danger"

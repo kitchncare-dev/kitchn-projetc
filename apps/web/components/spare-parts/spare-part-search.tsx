@@ -71,7 +71,7 @@ export async function SparePartSearch({
   const pages = result ? Math.max(1, Math.ceil(result.total / SPARE_PARTS_PAGE_SIZE)) : 1;
   const from = result?.distance_from ?? null;
   const place =
-    from === "ESTABLISHMENT" ? fromEstablishment?.name : from === "DEPOT" ? "votre dépôt" : "votre zone d'intervention";
+    from === "ESTABLISHMENT" ? fromEstablishment?.name : from === "DEPOT" ? "votre dépôt" : "votre zone d’intervention";
 
   return (
     // API muette : le filtre garde son état, sinon il disparaîtrait avec les résultats

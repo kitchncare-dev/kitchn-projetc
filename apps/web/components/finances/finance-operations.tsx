@@ -94,7 +94,7 @@ export function FinanceOperations({
               )
             }
           >
-            {offline ? "Elles s'afficheront au retour du réseau." : "Le chargement a échoué. Réessayez dans un instant."}
+            {offline ? "Elles s’afficheront au retour du réseau." : "Le chargement a échoué. Réessayez dans un instant."}
           </EmptyState>
         ) : (
           <RowsSkeleton rows={Math.min(count, 5) || 3} />

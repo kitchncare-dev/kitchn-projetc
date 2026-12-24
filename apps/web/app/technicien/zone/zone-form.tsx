@@ -53,7 +53,7 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     if (offline) {
-      setMessage("Votre zone s'enregistre avec du réseau : l'adresse doit être retrouvée sur la carte.");
+      setMessage("Votre zone s’enregistre avec du réseau : l’adresse doit être retrouvée sur la carte.");
       return;
     }
     startTransition(async () => {
@@ -84,7 +84,7 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
       <FormSection
         split
         title="Adresse de départ"
-        description="Votre atelier ou votre domicile. Elle n'est jamais montrée aux clients."
+        description="Votre atelier ou votre domicile. Elle n’est jamais montrée aux clients."
       >
         <AddressField
           value={line1}
@@ -172,11 +172,11 @@ export function ZoneForm({ area, locked }: { area: ServiceArea | null; locked: b
           ) : null}
           {offline ? (
             <p role="status" className="text-sm text-muted-foreground">
-              Connexion nécessaire pour enregistrer la zone : l&apos;adresse doit être localisée.
+              Connexion nécessaire pour enregistrer la zone : l’adresse doit être localisée.
             </p>
           ) : null}
           <Button type="submit" size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={pending || offline} isPending={pending}>
-            {pending ? "Localisation de l'adresse…" : "Enregistrer"}
+            {pending ? "Localisation de l’adresse…" : "Enregistrer"}
           </Button>
         </div>
       )}

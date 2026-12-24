@@ -25,7 +25,7 @@ export async function LegalConsent() {
   if (documents.length === 0) {
     return (
       <p role="alert" className="border-t border-border pt-6 text-sm text-destructive">
-        Les conditions d&apos;utilisation ne peuvent pas être affichées pour le moment, et elles doivent être
+        Les conditions d’utilisation ne peuvent pas être affichées pour le moment, et elles doivent être
         acceptées pour créer un compte. Rechargez la page dans quelques instants.
       </p>
     );
@@ -41,7 +41,7 @@ export function LegalConsentSkeleton() {
         <span className="h-4 w-full animate-pulse rounded-sm bg-muted" />
         <span className="h-4 w-2/3 animate-pulse rounded-sm bg-muted" />
       </span>
-      <span className="sr-only">Chargement des conditions d&apos;utilisation</span>
+      <span className="sr-only">Chargement des conditions d’utilisation</span>
     </div>
   );
 }

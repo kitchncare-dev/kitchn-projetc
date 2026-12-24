@@ -55,7 +55,7 @@ export function MfaSetup() {
         <p className="text-muted-foreground">Notez-la hors ligne : elle ne sera plus affichée. Elle sert si vous perdez votre téléphone.</p>
         <p className="rounded-xl bg-muted px-4 py-3 font-mono text-lg break-all">{step.phrase}</p>
         <Button size="touch" className="w-full sm:w-auto sm:self-start" onPress={() => router.replace(ADMIN_HOME)}>
-          J&apos;ai noté la phrase
+          J’ai noté la phrase
         </Button>
       </div>
     );
@@ -69,7 +69,7 @@ export function MfaSetup() {
           verify();
         }}
       >
-        <p>Scannez ce code avec votre application d&apos;authentification.</p>
+        <p>Scannez ce code avec votre application d’authentification.</p>
         {/* Sombre sur clair dans les deux thèmes : les lecteurs lisent mal un code inversé. */}
         <svg
           role="img"
@@ -85,7 +85,7 @@ export function MfaSetup() {
           {step.secret.match(/.{1,4}/g)?.join(" ")}
         </p>
         <a href={step.otpauth} className={buttonVariants({ variant: "outline", size: "touch", className: "w-full sm:w-auto sm:self-start" })}>
-          Ouvrir l&apos;application
+          Ouvrir l’application
         </a>
         <TextField label="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" maxLength={7} isRequired value={code} onChange={setCode} />
         <ActionNotes offline={offline} what="activer le second facteur" message={message} />

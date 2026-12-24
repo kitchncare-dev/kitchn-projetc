@@ -62,7 +62,7 @@ export function EquipmentActions({
       fileIds: [],
       label: `${archive ? "Archivage" : "Restauration"} : ${name}`,
     }).then(() => {
-      toast({ tone: "info", title: archive ? "Archivage en attente d'envoi" : "Restauration en attente d'envoi" });
+      toast({ tone: "info", title: archive ? "Archivage en attente d’envoi" : "Restauration en attente d’envoi" });
       setStep(null);
       router.push("/equipements");
     });
@@ -78,7 +78,7 @@ export function EquipmentActions({
           placeholder="Choisir"
           options={targets.map((library) => ({ value: library.id, label: library.label }))}
         />
-        <ActionNotes offline={offline} what="déplacer l'équipement" message={message} />
+        <ActionNotes offline={offline} what="déplacer l’équipement" message={message} />
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button
             size="touch"

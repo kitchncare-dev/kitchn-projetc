@@ -41,7 +41,7 @@ export function SpaceList({ rows, suite }: { rows: SpaceRow[]; suite: string }) 
     <>
       {offline ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Connexion nécessaire pour changer d&apos;espace.
+          Connexion nécessaire pour changer d’espace.
         </p>
       ) : null}
       <RowList>

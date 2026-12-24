@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Vérification" };
 
 export default function VerificationPage() {
   return (
-    <EntryMain title="Vérification" intro={<p>Saisissez le code affiché par votre application d&apos;authentification.</p>}>
+    <EntryMain title="Vérification" intro={<p>Saisissez le code affiché par votre application d’authentification.</p>}>
       <Suspense fallback={<div aria-hidden="true" className="h-40 animate-pulse rounded-md bg-muted" />}>
         <MfaVerify />
       </Suspense>

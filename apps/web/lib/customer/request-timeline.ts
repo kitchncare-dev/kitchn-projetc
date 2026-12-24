@@ -160,7 +160,7 @@ export function requestTimeline({
   if (request.status === "SUBMITTED" && request.price_increase?.status !== "PROPOSED") {
     steps.push({
       key: "searching",
-      title: "Recherche d'un technicien",
+      title: "Recherche d’un technicien",
       at: null,
       status: "running",
       details: [],

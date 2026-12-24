@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: RouteContext<"/bff/dema
   const requestId = safeId(id);
   const key = request.headers.get("idempotency-key");
   if (!requestId) return bffError(404, "Demande introuvable", "not_found");
-  if (!key || !KEY.test(key)) return bffError(400, "Clé d'idempotence absente", "idempotency_key_required");
+  if (!key || !KEY.test(key)) return bffError(400, "Clé d’idempotence absente", "idempotency_key_required");
   try {
     const accessToken = await getFreshAccessToken();
     if (!accessToken) return sessionLost();

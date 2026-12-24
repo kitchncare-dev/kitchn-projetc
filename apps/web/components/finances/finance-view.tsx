@@ -105,7 +105,7 @@ export function FinanceView({
             )
           }
         >
-          {offline ? "Il s'affichera au retour du réseau." : "Le chargement a échoué. Réessayez dans un instant."}
+          {offline ? "Il s’affichera au retour du réseau." : "Le chargement a échoué. Réessayez dans un instant."}
         </EmptyState>
       ) : (
         <RowsSkeleton />
@@ -120,7 +120,7 @@ export function FinanceView({
           </Link>
         }
       >
-        Déplacements et devis acceptés s&apos;inscrivent ici dès qu&apos;ils sont dus.
+        Déplacements et devis acceptés s’inscrivent ici dès qu’ils sont dus.
       </EmptyState>
     );
   else if (tab === "operations")
@@ -171,7 +171,7 @@ function Summary({ data, net }: { data: FinancePage; net: boolean }) {
   const travel = net ? (data.net_travel_cents ?? data.travel_cents) : data.travel_cents;
   return (
     <div className="grid gap-10 lg:grid-cols-2 lg:gap-x-14">
-      <Panel id="repartition" title="Où va l'argent">
+      <Panel id="repartition" title="Où va l’argent">
         <Breakdown breakdown={data.breakdown} />
       </Panel>
       <Panel id="detail" title="Hors taxes et TVA">

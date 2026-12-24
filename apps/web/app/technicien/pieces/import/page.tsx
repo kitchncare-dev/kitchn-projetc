@@ -34,7 +34,7 @@ async function Import() {
     fetchSparePartIntegration(session.accessToken, organization.id),
     syncEndpoint(),
   ]);
-  if (!integration) return <TeamUnavailable what="L'import de vos pièces" />;
+  if (!integration) return <TeamUnavailable what="L’import de vos pièces" />;
   // Sans réglages enregistrés, on propose le lieu et le contact habituels (dernière pièce, sinon l'adresse du service)
   const defaults = integration.settings ?? {
     ...(await fetchPickup(session, organization)).defaults,

@@ -50,12 +50,12 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
     setMessage(null);
     const found: typeof errors = {};
     if (!from) found.from = "Indiquez le premier jour.";
-    else if (from < parisDay()) found.from = "Choisissez aujourd'hui ou un jour à venir.";
+    else if (from < parisDay()) found.from = "Choisissez aujourd’hui ou un jour à venir.";
     if (to && from && to < from) found.to = "Le dernier jour suit le premier.";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     if (offline) {
-      setMessage("Une absence s'enregistre avec du réseau.");
+      setMessage("Une absence s’enregistre avec du réseau.");
       return;
     }
     create(
@@ -115,7 +115,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
                 {item.reason ? <span className="block text-sm text-muted-foreground">{item.reason}</span> : null}
               </span>
               {locked ? null : (
-                <Button variant="destructive" isDisabled={offline} onPress={() => cancel(item)} aria-label={`Retirer l'absence ${timeOffPeriod(item)}`}>
+                <Button variant="destructive" isDisabled={offline} onPress={() => cancel(item)} aria-label={`Retirer l’absence ${timeOffPeriod(item)}`}>
                   Retirer
                 </Button>
               )}
@@ -152,7 +152,7 @@ export function TimeOffSection({ items, locked }: { items: TimeOff[]; locked: bo
             </p>
           ) : null}
           <Button type="submit" variant="outline" size="touch" className="w-full sm:w-auto sm:self-start lg:w-full" isDisabled={pending || offline} isPending={pending}>
-            {pending ? "Enregistrement…" : "Ajouter l'absence"}
+            {pending ? "Enregistrement…" : "Ajouter l’absence"}
           </Button>
         </form>
       )}

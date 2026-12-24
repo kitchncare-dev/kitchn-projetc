@@ -253,7 +253,7 @@ export function ScheduleCalendar({
                           )}
                         >
                           <span className="sr-only">
-                            {`${name}${isToday ? ", aujourd'hui" : ""}, ${plural(list.length).toLowerCase()}${blocked}`}
+                            {`${name}${isToday ? ", aujourd’hui" : ""}, ${plural(list.length).toLowerCase()}${blocked}`}
                           </span>
                           <span
                             aria-hidden="true"
@@ -306,7 +306,7 @@ export function ScheduleCalendar({
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground first-letter:uppercase">
-                    {open === today ? "Aujourd'hui" : weekdayFormat.format(noon(open))}
+                    {open === today ? "Aujourd’hui" : weekdayFormat.format(noon(open))}
                   </p>
                   <h3 id="jour-titre" className="mt-1 flex items-baseline gap-2">
                     <span className="font-heading text-3xl font-bold tabular-nums">{Number(open.slice(8, 10))}</span>
@@ -361,8 +361,8 @@ export function ScheduleCalendar({
         {monthDays.length === 0 ? (
           <EmptyState title={items.length === 0 ? "Rien de planifié" : "Rien de planifié ce mois-ci"}>
             {side === "technician"
-              ? "Vos interventions planifiées et vos réparations s'affichent ici, jour par jour."
-              : "Les interventions planifiées et les réparations aux créneaux choisis s'affichent ici."}
+              ? "Vos interventions planifiées et vos réparations s’affichent ici, jour par jour."
+              : "Les interventions planifiées et les réparations aux créneaux choisis s’affichent ici."}
           </EmptyState>
         ) : (
           monthDays.map(([key, list]) => (

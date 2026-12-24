@@ -42,7 +42,7 @@ const SUB_PAGES: { pattern: RegExp; parent: string; label: string }[] = [
   { pattern: /^\/admin\/justificatifs$/, parent: "/admin/techniciens", label: "Justificatifs" },
   { pattern: /^\/admin\/catalogue\/marques$/, parent: "/admin/catalogue", label: "Marques" },
   { pattern: /^\/admin\/catalogue\/caracteristiques$/, parent: "/admin/catalogue", label: "Caractéristiques" },
-  { pattern: /^\/admin\/catalogue\/types\/[^/]+$/, parent: "/admin/catalogue", label: "Type d'équipement" },
+  { pattern: /^\/admin\/catalogue\/types\/[^/]+$/, parent: "/admin/catalogue", label: "Type d’équipement" },
 ];
 
 /**

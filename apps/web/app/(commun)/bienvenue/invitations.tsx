@@ -103,7 +103,7 @@ function InvitationRow({
       <div className="min-w-0">
         <p className="font-semibold">{invitation.organization_name}</p>
         <p className="text-sm text-muted-foreground">
-          {roleLabel(invitation.role)} · valable jusqu&apos;au {day.format(new Date(invitation.expires_at))}
+          {roleLabel(invitation.role)} · valable jusqu’au {day.format(new Date(invitation.expires_at))}
         </p>
         {message ? (
           <p id={messageId} role="alert" className="mt-2 text-sm font-medium text-destructive">

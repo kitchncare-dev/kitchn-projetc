@@ -67,7 +67,7 @@ function FavoriteButton({ card }: { card: TechnicianCard }) {
         {card.is_favorite ? "Favori" : "Ajouter aux favoris"}
       </Button>
       <p className="max-w-prose text-sm text-muted-foreground">
-        Vos favoris sont prévenus en premier de vos prochaines demandes, s&apos;ils sont compétents et disponibles.
+        Vos favoris sont prévenus en premier de vos prochaines demandes, s’ils sont compétents et disponibles.
       </p>
       <ActionNotes offline={offline} what="changer vos favoris" message={message} />
     </div>
@@ -122,7 +122,7 @@ export function TechnicianSheet({ card, name, detail }: { card: TechnicianCard; 
           Avis des clients
         </h3>
         {card.reviews.length === 0 ? (
-          <p className="text-muted-foreground">Ce technicien n&apos;a pas encore reçu d&apos;avis.</p>
+          <p className="text-muted-foreground">Ce technicien n’a pas encore reçu d’avis.</p>
         ) : (
           <ul className="divide-y divide-border border-y border-border">
             {card.reviews.map((review) => (

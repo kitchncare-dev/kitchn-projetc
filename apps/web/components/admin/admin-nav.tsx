@@ -89,7 +89,7 @@ export function AdminRail({
       <div className="px-5 pt-3">
         <Wordmark href={HOME} />
       </div>
-      <nav aria-label="Rubriques de l'administration" className="flex flex-1 flex-col gap-5 overflow-y-auto px-2 py-4">
+      <nav aria-label="Rubriques de l’administration" className="flex flex-1 flex-col gap-5 overflow-y-auto px-2 py-4">
         <RailLink href={HOME} label="Accueil" current={isCurrent(HOME)} />
         {groupSections(sections).map(({ group, items }) => (
           <div key={group} className="flex flex-col gap-0.5">

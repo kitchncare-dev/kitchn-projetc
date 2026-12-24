@@ -48,7 +48,7 @@ function Fields({
         Exigé pour être accepté
       </Checkbox>
       <Checkbox isSelected={values.requires_expiry} onChange={(requires_expiry) => onChange({ ...values, requires_expiry })}>
-        Date d&apos;expiration demandée
+        Date d’expiration demandée
       </Checkbox>
       {showActive ? (
         <Checkbox isSelected={values.is_active} onChange={(is_active) => onChange({ ...values, is_active })}>

@@ -15,8 +15,8 @@ const GROUPS: SettingGroup[] = [
   {
     title: "Délais du restaurateur",
     fields: [
-      { key: "decision_minutes", label: "Choix après l'envoi du devis", unit: "min" },
-      { key: "scheduling_hours", label: "Choix d'un créneau ou refus", unit: "h" },
+      { key: "decision_minutes", label: "Choix après l’envoi du devis", unit: "min" },
+      { key: "scheduling_hours", label: "Choix d’un créneau ou refus", unit: "h" },
     ],
   },
 ];
@@ -32,7 +32,7 @@ async function QuoteSettingsView() {
           groups={GROUPS}
           current={current}
           save={updateQuoteSettings}
-          notice="L'enregistrement crée une nouvelle version. Elle s'applique aux délais qui commencent ensuite ; ceux déjà en cours ne changent pas."
+          notice="L’enregistrement crée une nouvelle version. Elle s’applique aux délais qui commencent ensuite ; ceux déjà en cours ne changent pas."
         />
       ) : null}
     </SettingsView>

@@ -22,7 +22,7 @@ export interface MediaItem {
 
 export const EXPIRED_MEDIA_MESSAGE = "Média effacé 7 jours après la clôture de la demande.";
 export const PROCESSING_VIDEO_MESSAGE = "Vidéo en préparation : elle sera lisible dans quelques minutes.";
-export const FAILED_VIDEO_MESSAGE = "Cette vidéo n'a pas pu être lue. Envoyez-la de nouveau, ou une autre.";
+export const FAILED_VIDEO_MESSAGE = "Cette vidéo n’a pas pu être lue. Envoyez-la de nouveau, ou une autre.";
 
 /** Média stocké tel que l'API le décrit (pièce jointe, photo ou vidéo d'un message). */
 export interface StoredMedia {

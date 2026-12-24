@@ -110,11 +110,11 @@ export function SkillsForm({
         <Notice tone={queued.failed ? "danger" : "info"} role="status">
           {queued.failed
             ? `Envoi refusé : ${queued.error ?? "vérifiez vos choix et enregistrez de nouveau."}`
-            : "En attente d'envoi : vos derniers choix partiront dès le retour du réseau."}
+            : "En attente d’envoi : vos derniers choix partiront dès le retour du réseau."}
         </Notice>
       ) : null}
 
-      <FormSection title="Catégories" description="Une famille cochée couvre tout ce qu'elle contient.">
+      <FormSection title="Catégories" description="Une famille cochée couvre tout ce qu’elle contient.">
         {tree.length === 0 ? (
           <p className="text-muted-foreground">Le catalogue est vide pour le moment.</p>
         ) : (
@@ -129,7 +129,7 @@ export function SkillsForm({
       </FormSection>
 
       <FormSection
-        title="Types d'équipement précis"
+        title="Types d’équipement précis"
         description={
           remaining.length === 0
             ? "Tous les types du catalogue sont couverts par vos catégories."

@@ -61,8 +61,8 @@ export function OfflineBanner() {
             </span>
             <button
               type="button"
-              aria-label="Masquer jusqu'au retour du réseau"
-              title="Masquer jusqu'au retour du réseau"
+              aria-label="Masquer jusqu’au retour du réseau"
+              title="Masquer jusqu’au retour du réseau"
               onClick={() => setOfflineHidden(true)}
               className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             >

@@ -66,7 +66,7 @@ export function FinanceHistory({
           )
         }
       >
-        {offline ? "Il s'affichera au retour du réseau." : "Le chargement a échoué. Réessayez dans un instant."}
+        {offline ? "Il s’affichera au retour du réseau." : "Le chargement a échoué. Réessayez dans un instant."}
       </EmptyState>
     ) : (
       <RowsSkeleton rows={5} />
@@ -77,7 +77,7 @@ export function FinanceHistory({
   if (months.length === 0)
     return (
       <EmptyState title={side === "technician" ? "Aucune recette pour le moment" : "Aucune dépense pour le moment"}>
-        Chaque mois d&apos;activité s&apos;ajoute ici avec son total.
+        Chaque mois d’activité s’ajoute ici avec son total.
       </EmptyState>
     );
 

@@ -19,7 +19,7 @@ export default function ForgotPasswordPage() {
       title="Mot de passe oublié"
       intro={
         <p>
-          Indiquez l&apos;adresse e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.
+          Indiquez l’adresse e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.
         </p>
       }
     >

@@ -40,7 +40,7 @@ function listHref(status: string, page = 1) {
 const EMPTY: Record<string, { title: string; text: string }> = {
   PENDING: {
     title: "Aucune proposition en attente",
-    text: "Les demandes de votre zone, pour vos compétences, apparaissent ici dès qu'un client les envoie. Vous êtes prévenu quand vous êtes en ligne.",
+    text: "Les demandes de votre zone, pour vos compétences, apparaissent ici dès qu’un client les envoie. Vous êtes prévenu quand vous êtes en ligne.",
   },
   ACCEPTED: { title: "Aucune proposition acceptée", text: "Les demandes que vous acceptez deviennent des missions." },
   DECLINED: { title: "Aucune proposition déclinée", text: "Les propositions que vous refusez restent visibles ici." },

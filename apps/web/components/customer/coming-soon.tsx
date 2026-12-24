@@ -14,7 +14,7 @@ export function ComingSoon({ title, text }: { title: string; text: string }) {
           href="/accueil"
           className={buttonVariants({ variant: "outline", size: "touch", className: "mt-8" })}
         >
-          Retour à l&apos;accueil
+          Retour à l’accueil
         </Link>
       </div>
     </main>

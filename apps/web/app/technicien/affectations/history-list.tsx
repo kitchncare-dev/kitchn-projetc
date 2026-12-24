@@ -46,7 +46,7 @@ export function HistoryList({ page, data }: { page: number; data: MissionHistory
         ))}
       </RowList>
       {pages > 1 ? (
-        <nav aria-label="Pages de l'historique" className="flex items-center justify-between gap-3">
+        <nav aria-label="Pages de l’historique" className="flex items-center justify-between gap-3">
           {page > 1 ? (
             <Link
               href={`/technicien/affectations?onglet=historique&page=${page - 1}`}

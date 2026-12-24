@@ -29,7 +29,7 @@ export default function CustomerWelcomePage() {
     <EntryMain
       back={<BackLink href={WELCOME}>Premiers pas</BackLink>}
       title="Créer votre espace restaurateur"
-      intro={<p>Votre compte est prêt. Il reste deux étapes : votre entreprise, puis l&apos;établissement où ont lieu les interventions.</p>}
+      intro={<p>Votre compte est prêt. Il reste deux étapes : votre entreprise, puis l’établissement où ont lieu les interventions.</p>}
     >
       <Suspense fallback={<FormSkeleton />}>
         <CustomerWelcome />

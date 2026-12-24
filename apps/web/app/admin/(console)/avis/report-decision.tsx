@@ -25,7 +25,7 @@ export function ReportDecision({ reportId }: { reportId: string }) {
           isDisabled={busy}
           onPress={() => run(() => resolveReviewReport(reportId, "KEPT"), "Avis conservé")}
         >
-          Conserver l&apos;avis
+          Conserver l’avis
         </Button>
       </div>
       <ActionNotes offline={offline} what="décider" message={message} />

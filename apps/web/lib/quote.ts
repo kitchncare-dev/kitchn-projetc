@@ -91,7 +91,7 @@ export type PendingQuote = {
 
 export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
   PART: "Pièce",
-  LABOR: "Main-d'œuvre",
+  LABOR: "Main-d’œuvre",
   OTHER: "Autre",
 };
 

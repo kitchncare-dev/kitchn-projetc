@@ -125,7 +125,7 @@ export function HomeBoard({
       >
         {!canCreate ? (
           <p className="max-w-prose text-muted-foreground">
-            Votre rôle ne permet pas d&apos;envoyer une demande. Demandez-le à un responsable de votre organisation.
+            Votre rôle ne permet pas d’envoyer une demande. Demandez-le à un responsable de votre organisation.
           </p>
         ) : null}
         {requests ? (
@@ -160,7 +160,7 @@ export function HomeBoard({
               </RowList>
             ) : (
               <EmptyState title="Tout est calme">
-                Une panne, un entretien à prévoir ? Les frais de déplacement s&apos;affichent avant l&apos;envoi.
+                Une panne, un entretien à prévoir ? Les frais de déplacement s’affichent avant l’envoi.
               </EmptyState>
             )}
           </section>

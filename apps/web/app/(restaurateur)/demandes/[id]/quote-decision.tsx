@@ -133,7 +133,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
       ) : null}
       {quote.status === "TO_SCHEDULE" && version.slots.length === 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
-          En attente des créneaux du technicien : vous serez prévenu dès qu&apos;il les propose.
+          En attente des créneaux du technicien : vous serez prévenu dès qu’il les propose.
         </p>
       ) : null}
       {notes}

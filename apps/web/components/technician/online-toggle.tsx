@@ -21,8 +21,8 @@ const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "
 
 /** « jusqu'à 18:00 » quand l'état a une fin connue. */
 function untilText(status: OnlineStatus): string | null {
-  if (status.online && status.until) return `jusqu'à ${timeFormat.format(new Date(status.until))}`;
-  if (!status.online && status.paused_until) return `pause jusqu'à ${timeFormat.format(new Date(status.paused_until))}`;
+  if (status.online && status.until) return `jusqu’à ${timeFormat.format(new Date(status.until))}`;
+  if (!status.online && status.paused_until) return `pause jusqu’à ${timeFormat.format(new Date(status.paused_until))}`;
   return null;
 }
 
@@ -86,7 +86,7 @@ export function OnlineToggle({ initial }: { initial: OnlineStatus }) {
         description: saved.online
           ? saved.source === "HOURS"
             ? `Vous êtes prévenu de chaque nouvelle demande pendant vos horaires${end ? `, ${end}` : ""}.`
-            : `Vous êtes prévenu de chaque nouvelle demande ${end ?? "pendant 30 min"}, prolongé tant que l'application est ouverte.`
+            : `Vous êtes prévenu de chaque nouvelle demande ${end ?? "pendant 30 min"}, prolongé tant que l’application est ouverte.`
           : `Les demandes restent visibles dans vos propositions, sans notification. Passez en ligne pour en accepter une.${saved.paused_until ? ` Vous repassez en ligne à la fin de la pause (${timeFormat.format(new Date(saved.paused_until))}).` : ""}`,
       });
     });

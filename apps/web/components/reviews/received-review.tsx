@@ -20,8 +20,8 @@ const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "lon
 function reportText(review: ReceivedReview): string | null {
   if (!review.report) return null;
   if (review.report.resolution === "COMMENT_HIDDEN") return "Signalement accepté : le commentaire est masqué.";
-  if (review.report.resolution === "KEPT") return "Signalement examiné : l'avis est conservé.";
-  return `Signalé le ${dayFormat.format(new Date(review.report.created_at))}, en attente de l'administration.`;
+  if (review.report.resolution === "KEPT") return "Signalement examiné : l’avis est conservé.";
+  return `Signalé le ${dayFormat.format(new Date(review.report.created_at))}, en attente de l’administration.`;
 }
 
 export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
@@ -50,7 +50,7 @@ export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
       {canReport && open ? (
         <div className={cn(insetClass, "max-w-2xl")}>
           <p className="max-w-prose text-sm">
-            Signalez un commentaire injurieux ou insultant. L&apos;administration le relit et peut masquer le commentaire ; les
+            Signalez un commentaire injurieux ou insultant. L’administration le relit et peut masquer le commentaire ; les
             notes restent.
           </p>
           <TextField
@@ -77,7 +77,7 @@ export function ReceivedReviewBlock({ review }: { review: ReceivedReview }) {
               size="touch"
               isDisabled={busy}
               isPending={pending}
-              onPress={() => run(() => reportReview(review.assignment_id, reason), "Avis signalé à l'administration", () => setOpen(false))}
+              onPress={() => run(() => reportReview(review.assignment_id, reason), "Avis signalé à l’administration", () => setOpen(false))}
             >
               {pending ? "Envoi…" : "Signaler"}
             </Button>

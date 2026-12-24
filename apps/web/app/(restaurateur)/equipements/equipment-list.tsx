@@ -143,7 +143,7 @@ export function EquipmentList({
     toast({
       title: archive ? `« ${item.display_name} » archivé` : `« ${item.display_name} » restauré`,
       description: archive
-        ? "Il n'apparaît plus dans vos équipements ni dans une nouvelle demande."
+        ? "Il n’apparaît plus dans vos équipements ni dans une nouvelle demande."
         : undefined,
       action: {
         label: "Annuler",
@@ -206,7 +206,7 @@ export function EquipmentList({
       {queuedCreates.length > 0 ? (
         <section aria-labelledby="queued-title" className="flex flex-col gap-2">
           <h2 id="queued-title" className="text-lg font-bold">
-            En attente d&apos;envoi
+            En attente d’envoi
           </h2>
           <RowList>
             {queuedCreates.map((item) => (
@@ -228,7 +228,7 @@ export function EquipmentList({
 
       {noEquipmentAtAll ? (
         <EmptyState
-          title="Aucun équipement pour l'instant"
+          title="Aucun équipement pour l’instant"
           action={
             canManage ? (
               <Link
@@ -254,8 +254,8 @@ export function EquipmentList({
           }
         >
           {q
-            ? "Vérifiez l'orthographe, ou cherchez par marque, modèle ou numéro de série."
-            : "Les équipements archivés n'apparaissent qu'avec « Voir les archivés »."}
+            ? "Vérifiez l’orthographe, ou cherchez par marque, modèle ou numéro de série."
+            : "Les équipements archivés n’apparaissent qu’avec « Voir les archivés »."}
         </EmptyState>
       ) : visible.length > 0 ? (
         <>

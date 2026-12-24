@@ -75,7 +75,7 @@ export function PickupFields({
               })
             }
             errorMessage={errors.address_line1}
-            description="Seule la ville est montrée dans la recherche ; l'adresse l'est avec les coordonnées."
+            description="Seule la ville est montrée dans la recherche ; l’adresse l’est avec les coordonnées."
             isRequired
           />
           <div className="grid grid-cols-[8rem_1fr] gap-4">

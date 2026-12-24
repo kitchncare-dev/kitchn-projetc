@@ -21,7 +21,7 @@ export default function RootError({ retry }: { error: Error; retry: () => void }
               Réessayer
             </Button>
             <Link href="/" prefetch={false} className={buttonVariants({ variant: "outline", size: "touch" })}>
-              Retour à l&apos;accueil
+              Retour à l’accueil
             </Link>
           </>
         }

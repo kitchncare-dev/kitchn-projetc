@@ -68,7 +68,7 @@ function BrandRow({ brand, types }: { brand: AdminBrand; types: TypeOption[] }) 
         >
           <TextField label="Nom" isRequired maxLength={100} value={name} onChange={setName} errorMessage={fields.name} />
           <Checkbox isSelected={active} onChange={setActive}>
-            Active (proposée à l&apos;ajout d&apos;un équipement)
+            Active (proposée à l’ajout d’un équipement)
           </Checkbox>
           <ActionNotes offline={offline} what="enregistrer" message={message} />
           <Button type="submit" className="sm:self-start" isDisabled={busy || !name.trim()} isPending={pending}>

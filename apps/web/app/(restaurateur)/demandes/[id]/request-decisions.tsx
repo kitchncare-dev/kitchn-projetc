@@ -157,7 +157,7 @@ export function CancelRequest({ requestId, free = false }: { requestId: string; 
       <p className="font-heading text-xl font-bold">Annuler cette demande ?</p>
       {free ? (
         <p className="text-sm text-muted-foreground">
-          Le technicien n&apos;est pas arrivé à l&apos;heure prévue : l&apos;annulation est sans frais. Il est prévenu.
+          Le technicien n’est pas arrivé à l’heure prévue : l’annulation est sans frais. Il est prévenu.
         </p>
       ) : null}
       <TextField label="Motif" optional multiline value={reason} onChange={setReason} maxLength={1000} inputClassName="min-h-20" />

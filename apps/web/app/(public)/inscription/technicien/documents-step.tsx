@@ -84,7 +84,7 @@ export function DocumentsStep({
         }
       >
         <p>
-          L&apos;administration vérifie vos informations et vos justificatifs. Vous recevrez des demandes d&apos;intervention
+          L’administration vérifie vos informations et vos justificatifs. Vous recevrez des demandes d’intervention
           une fois votre dossier accepté.
         </p>
         <p>
@@ -185,7 +185,7 @@ export function DocumentsStep({
         >
           {submitting ? "Envoi en cours" : "Envoyer mon dossier"}
         </Button>
-        <p className="text-sm text-muted-foreground">Vous pouvez aussi l&apos;envoyer plus tard.</p>
+        <p className="text-sm text-muted-foreground">Vous pouvez aussi l’envoyer plus tard.</p>
       </div>
     </div>
   );

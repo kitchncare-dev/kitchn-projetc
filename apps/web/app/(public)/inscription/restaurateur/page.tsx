@@ -18,7 +18,7 @@ export default function CustomerSignupPage() {
     <EntryPage
       back={<BackLink href="/inscription">Créer un compte</BackLink>}
       title="Compte restaurateur"
-      intro={<p>Trois étapes : vous, votre entreprise, puis l&apos;établissement où ont lieu les interventions.</p>}
+      intro={<p>Trois étapes : vous, votre entreprise, puis l’établissement où ont lieu les interventions.</p>}
     >
       <CustomerSignupForm
         legalConsent={

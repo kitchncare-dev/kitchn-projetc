@@ -41,7 +41,7 @@ export function VerifyEmail() {
     return (
       <Outcome tone="problem" title="Ce lien est incomplet">
         <p>
-          Ouvrez le lien directement depuis l&apos;e-mail reçu, sans le
+          Ouvrez le lien directement depuis l’e-mail reçu, sans le
           recopier.
         </p>
       </Outcome>
@@ -73,15 +73,15 @@ export function VerifyEmail() {
       return (
         <Outcome tone="done" title="Votre adresse est déjà vérifiée" action={homeLink}>
           <p>
-            Ce lien a déjà servi : rien d&apos;autre à faire.
+            Ce lien a déjà servi : rien d’autre à faire.
           </p>
         </Outcome>
       );
     case "invalid_link":
       return (
-        <Outcome tone="problem" title="Ce lien n'est plus valable">
+        <Outcome tone="problem" title="Ce lien n’est plus valable">
           <p>
-            Un lien est valable 48 heures et ne sert qu&apos;une fois.
+            Un lien est valable 48 heures et ne sert qu’une fois.
           </p>
           {result.signedIn ? (
             <ResendVerification variant="default" />

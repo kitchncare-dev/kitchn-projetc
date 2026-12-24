@@ -54,7 +54,7 @@ export default function ManagePartsPage({ searchParams }: PageProps<"/technicien
     <main id="contenu" className="flex flex-1 flex-col">
       <Fronton
         title="Pièces détachées"
-        meta="Votre stock à céder. Rien n'est réservé ni payé ici : on vous appelle."
+        meta="Votre stock à céder. Rien n’est réservé ni payé ici : on vous appelle."
         action={
           <>
             <a href="#new-part-title" className={buttonVariants({ size: "touch" })}>

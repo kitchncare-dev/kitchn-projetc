@@ -71,7 +71,7 @@ export function timeRange(item: ScheduleItem): string {
 
 /** « Aujourd'hui », « Demain » ou le jour en toutes lettres. */
 export function dayLabel(key: string, now = new Date()): string {
-  if (key === dayKey(now)) return "Aujourd'hui";
+  if (key === dayKey(now)) return "Aujourd’hui";
   if (key === dayKey(new Date(now.getTime() + 86_400_000))) return "Demain";
   const label = longDayFormat.format(new Date(`${key}T12:00:00Z`));
   return label.charAt(0).toUpperCase() + label.slice(1);
