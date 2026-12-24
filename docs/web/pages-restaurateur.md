@@ -4,6 +4,21 @@ Organisation active de type `CUSTOMER` (`espaces.md`). Adresses sans préfixe. `
 Pages **faites** : R00 (accueil), R01 (liste des demandes) et R02 (nouvelle demande), avec la navigation de l'espace et le bandeau « Adresse e-mail non vérifiée » (2026-12-05) ; R10 (équipements), R11 (ajout d'équipements) et P13 (notifications, `pages-communes.md`) (2026-12-07) ; R03 (suivi d'une demande), R12 (fiche d'un équipement), R20 et R21 (établissements), R30 (organisation) (2026-12-07). P12 `/compte` (mon compte, `pages-communes.md`) est faite (2026-12-08). Les autres sont **à faire** ; l'API de chaque page est **faite** sauf mention contraire.
 Rappel : sans `establishment.access_all`, un membre ne voit que les établissements qui lui sont attribués (l'API filtre déjà).
 
+## Composition des pages (2026-12-23)
+Identité « Le fronton et la touche » (`identite-visuelle.md`). Cette section dit **comment chaque page est composée aujourd'hui**. Plus bas, les mentions de pilules, de cartes par objet, de pastilles cuivre et de rangées de boutons décrivent des versions précédentes : seuls leurs contenus, leurs conditions et leurs appels restent valables.
+
+| Page | Fronton | Corps |
+|---|---|---|
+| R00 Accueil | Ce qui attend la personne : « Devis à décider », appareil, montant, temps restant, touche « Voir le devis ». Rien n'attend : nombre de demandes en cours et touche « Demander une intervention » | Demandes en cours en lignes, celles à décider d'abord ; recherche de pièces ; rendez-vous à venir dans la colonne d'appui |
+| R01 Demandes | Titre, touche « Nouvelle demande », onglets | Lignes : pictogramme de l'appareil, statut, date |
+| R02 Nouvelle demande | Titre, retour | Une question par bloc ; frais de déplacement posés contre le bouton d'envoi, qui suivent la lecture sur ordinateur |
+| R03 Suivi | Appareil, statut, et la décision du moment : montant du devis, temps restant, « Décider du devis » ou « Choisir un créneau ». Réparation reportée : « Réparation planifiée » et le créneau. Recherche en cours : le radar | Technicien et messages en lignes ; code de démarrage ; documents en trois cases (diagnostic, devis, compte rendu), grisées tant qu'elles sont vides ; avis ; suivi. Colonne d'appui : la demande et sa plaque |
+| Planning | Mois affiché | Calendrier et journée choisie côte à côte sur ordinateur |
+| R10 Équipements | Titre, « Ajouter un équipement » | Filtres et recherche sur une ligne ; appareils en lignes avec leur pictogramme |
+| R12 Fiche d'équipement | Appareil, emplacement, action | Onglets au bas du fronton ; caractéristiques en plaque |
+| R20, R21, R30 | Titre, action | Réglages en blocs : titre à gauche, champs à droite sur ordinateur |
+| Finances | Mois et total | Répartition en barres classées, une seule couleur ; paiements en lignes |
+
 ## Navigation de l'espace (faite)
 - **En haut** : à gauche, le profil (initiales, organisation, nom ; menu avec l'adresse e-mail, « Mon compte », « Établissements » (R20), « Organisation » (R30) et « Se déconnecter », fermé par Échap ou clic en dehors) ; à droite, la cloche vers `/notifications` avec le nombre de non-lues (composant client `components/customer/notification-bell.tsx`, relu toutes les minutes par `GET /bff/notifications/non-lues` et baissé dès qu'une notification est lue, même hors ligne) (`GET /v1/me/notifications/unread-count`, absent si l'API ne répond pas).
 - **En bas sur téléphone** (dans l'en-tête à partir de `md`) : Accueil, Demandes, Équipements ; la rubrique ouverte est marquée (`aria-current`).
@@ -15,7 +30,7 @@ Rappel : sans `establishment.access_all`, un membre ne voit que les établisseme
 - **Statut** : faite (`apps/web/app/(restaurateur)/accueil/`). `/` et la connexion y mènent un restaurateur.
 - **Affiche** : date du jour, **nom de l'établissement** en titre (2026-12-18, à la place de « Bonjour, {prénom} »), « Un équipement en panne ? » et le bouton « Demander une intervention » (permission `request.create` ; sinon une phrase explique qu'il faut demander ce droit).
 - **À venir** (2026-12-10, demande du propriétaire) : avec la permission `request.read`, les **3 rendez-vous les plus proches** (demandes planifiées à leur date, réparations au créneau choisi sur le devis) en cartes (équipement ; jour et heure, nature ; établissement et ville), lien vers le suivi R03 ; accès au calendrier par une **icône ronde à côté du titre « À venir »** (2026-12-18, demande du propriétaire, à la place du bouton « Voir le calendrier » en bas ; nom accessible « Voir le calendrier », avec le nombre de rendez-vous en plus). Données : `GET /v1/organizations/{org}/schedule` lu par le serveur, puis cache client (`GET /bff/planning`, clé `schedule`, par organisation et utilisateur) : lisible hors ligne avec la date de la copie. Vide : phrase explicative ; planning indisponible : message et « Réessayer », sans bloquer l'accueil.
-- **Non fait** : carte « devis à valider » : aucune route de l'API ne liste les devis en attente d'une organisation (à prévoir côté API, par exemple `GET /v1/organizations/{org}/quotes?awaiting_decision=true`).
+- **Devis à décider** (2026-12-23) : le fronton de l'accueil l'annonce avec son montant et le temps restant. Aucune route ne liste les devis en attente d'une organisation : la page lit le devis des 6 demandes en cours les plus récentes au plus (`GET /v1/service-requests/{id}/quote`). Une route dédiée (par exemple `GET /v1/organizations/{org}/quotes?awaiting_decision=true`) éviterait ces lectures.
 
 ### R05 `/planning` : calendrier (F18, F21)
 - **Statut** : faite (2026-12-10, `apps/web/app/(restaurateur)/planning/`, composant commun avec T14 `components/schedule/schedule-calendar.tsx`). Rubrique « Accueil » de la navigation.

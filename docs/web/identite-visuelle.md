@@ -30,7 +30,7 @@ Une machine de cuisine professionnelle a toujours la même construction : un **f
 |---|---|---|
 | **Le fronton** | Bandeau émaillé en tête de page : où je suis, quel est l'état, quoi faire. Une page connectée = un fronton | `components/ui/fronton.tsx` |
 | **La touche** | Le bouton principal : jaune, rectangulaire, avec une arête basse qui s'enfonce à l'appui. Une seule par écran | `components/ui/button-variants.ts` |
-| **Le voyant** | Le statut : une lampe et un texte, jamais un aplat coloré qu'on prendrait pour un bouton | `components/ui/status-pill.tsx` |
+| **Le voyant** | Le statut : une lampe et un texte, jamais un aplat coloré qu'on prendrait pour un bouton | `components/ui/status.tsx` |
 | **La plaque** | Les caractéristiques (équipement, entreprise, adresse) : grille cernée, libellé au-dessus de la valeur | `components/ui/plate.tsx` |
 | **Le bon** | Un document qui passe de main en main (devis, bon d'intervention) : seul usage de la carte avec l'annonce d'une pièce et la proposition à accepter | `components/ui/panel.tsx`, `tone="document"` |
 
@@ -52,7 +52,7 @@ Teinte de référence : **Pétrole** (identifiant `encre`). L'administration peu
 | Émail relevé | `--enamel-raised` | `#1A474C` | Bouton secondaire et bandeau posés sur le fronton |
 | Filet sur émail | `--enamel-line` | `#2F5B60` | Séparateurs du fronton |
 | Texte discret sur émail | `--enamel-muted` | `#AAC6C7` | Métadonnées du fronton |
-| **Action (jaune gaz)** | `--primary` | `#FFC21F` | La touche, et elle seule ; le repère de la rubrique courante |
+| **Action (jaune gaz)** | `--primary` | `#FFC21F` | La touche, et elle seule (et le petit voyant « à vous ») |
 | Arête de la touche | `--primary-edge` | `#D99A00` | Bas de la touche |
 | Texte sur l'action | `--primary-foreground` | `#121A19` | 10,9:1 |
 | Fond | `--background` | `#FFFFFF` | Corps de la page |
@@ -71,7 +71,9 @@ Teinte de référence : **Pétrole** (identifiant `encre`). L'administration peu
 
 **Pourquoi.** Le jaune orangé est la couleur des conduites de gaz dans les locaux techniques : le signal que ces métiers cherchent déjà des yeux. Posé sur l'émail pétrole (8,3:1), il se repère à bout de bras. Il n'est employé que pour l'action : un écran sans décision à prendre n'a pas de jaune, et c'est une information. Le pétrole vient des fours et pianos émaillés ; il s'éloigne du bleu de logiciel comme du vert de succès.
 
-**Interdit** : texte jaune sur fond clair (illisible), statut en jaune plein, deuxième touche jaune dans le même écran.
+**Interdit** : texte jaune sur fond clair (illisible), statut en jaune plein, deuxième touche jaune dans le même écran, jaune pour la rubrique courante (elle est à l'encre, ou blanche sur l'émail).
+
+**Graphiques** : une seule couleur, `--chart` (la teinte de l'émail, plus claire en sombre). Une répartition se lit en barres classées, avec le montant écrit au bout de la ligne : pas d'anneau, pas de couleur par part. Les anciennes `--chart-1` à `--chart-4` n'existent plus.
 
 ### Autres teintes
 | Teinte | Identifiant | Émail | Action | Arête | Lien |
@@ -113,7 +115,7 @@ Fond `#0B1314`, surface `#152123`, texte `#EDF3F2`. Le fronton reste émaillé (
 
 - **Icônes d'interface** : `lucide-react`, 20 px, trait 1,75, bouts et angles carrés (réglé une fois dans `globals.css`). Elles accompagnent une action ou une rubrique ; jamais devant un titre de section.
 - **Pictogrammes d'équipement** : `components/ui/equipment-icon.tsx`, vue de face au trait, un dessin par famille d'appareil (four, piano, friteuse, lave-vaisselle, machine à café, froid…). Ils servent à retrouver un appareil dans une liste d'un coup d'œil.
-- **Élévation de ligne** (page d'accueil publique) : les mêmes dessins, à l'échelle, alignés sous une hotte comme sur un plan de cuisiniste. Seule illustration du site.
+- **Élévation de ligne** (page d'accueil publique) : les mêmes dessins, à l'échelle, alignés sous une hotte comme sur un plan de cuisiniste. Seule illustration du site : accueil public et pages d'entrée (`components/site/kitchen-line.tsx`). Un seul appareil a son voyant allumé : celui qui est en panne.
 - Photos : celles des utilisateurs, jamais de banque d'images.
 
 ## 7. Composants et règles
@@ -141,33 +143,54 @@ Fond `#0B1314`, surface `#152123`, texte `#EDF3F2`. Le fronton reste émaillé (
 | Informations d'appui, sur ordinateur | **Panneau latéral** inox |
 | Réglages | Section : titre à gauche, champs à droite sur ordinateur |
 | Texte long, conversation, document | **Feuille** (`sheet.tsx`) |
+| Questions fréquentes de l'accueil public | **Conversation** en bulles, réponse sur l'émail (`site/faq.tsx`). Décision du propriétaire du 2026-12-08, réservée à cette page |
 
 ### Champs
 Rectangle de 52 px, contour `--input`, rayon 4 px ; libellé au-dessus en 500 ; aide dessous ; erreur en rouge avec icône. Focus : contour encre 2 px. Une seule source : `components/ui/control.ts`.
-Case à cocher et bouton radio : 22 px, choix en encre, ligne entière cliquable. Choix illustré : liste à filets, la ligne choisie prend le fond `--accent` et une barre d'encre à gauche.
+Case à cocher et bouton radio : 22 px, choix en encre, ligne entière cliquable. Choix exclusif : lignes à filets dans un cadre, la ligne choisie prend le fond `--accent` (`choice-card.tsx`).
 
 ### Navigation
-- **Restaurateur et technicien** : barre du bas sur téléphone, dans le fronton à partir de 768 px. Rubrique courante : icône et texte à l'encre, repère jaune au-dessus.
-- **Administration** : menu latéral émaillé et groupé à partir de 1024 px ; menu en page sur téléphone.
-- **Vues d'une même liste** : onglets soulignés au bas du fronton. **Filtres** : puces rectangulaires sous le fronton.
+- **Restaurateur et technicien** : barre du bas et en-tête compact jusqu'à 1024 px (téléphone **et tablette**), rubriques dans l'en-tête au-delà. Rubrique courante : texte à l'encre et trait de 3 px (blanc sur l'émail).
+- **Administration** : menu latéral émaillé à partir de 1024 px, groupé en Suivi, Comptes et Réglages, qui forme un L avec le fronton ; sur téléphone, `/admin` est le menu et chaque page a son retour dans le fronton.
+- **Vues d'une même liste** : onglets au bas du fronton ; l'onglet ouvert prend la couleur de la page, comme une chemise de classeur (`tab-links.tsx`). **Filtres** : puces rectangulaires sous le fronton.
 - Retour : lien fléché au-dessus du titre, dans le fronton.
 
 ### Statuts
 | Voyant | Sens | Exemples |
 |---|---|---|
 | Anneau orange | En attente de quelqu'un d'autre | Recherche d'un technicien |
-| Plein bleu | En cours | Technicien trouvé, en route, sur place |
+| Point bleu cerclé | En cours | Technicien trouvé, en route, sur place |
 | Carré jaune cerné d'encre | **À vous** | Devis à décider, départ à indiquer |
-| Plein vert | Terminé | Clôturée, acceptée |
-| Plein rouge | Problème | Annulée, refusée, sans technicien |
-| Gris | Inactif | Brouillon, hors ligne |
+| Disque vert coché | Terminé | Clôturée, acceptée |
+| Losange rouge | Problème | Sans technicien, dossier refusé ; urgence (`Urgent`) |
+| Cercle gris en pointillé | Inactif | Annulée, brouillon, hors ligne |
 
-La forme change avec le sens, pour ne pas dépendre de la seule couleur, et le texte est toujours écrit.
+La forme change avec le sens, pour ne pas dépendre de la seule couleur, et le texte est toujours écrit. Le suivi d'une demande (`trace.tsx`) emploie les mêmes voyants.
+
+**Le statut dit l'étape réelle, pas l'état technique.** Une réparation reportée affiche « Réparation planifiée » et son créneau, pas « Technicien sur place ». Une page qui change d'étape sans se recharger relit son fronton (`router.refresh()`).
+
+### Où trouver quoi
+| Besoin | Composant |
+|---|---|
+| Fronton, corps, colonne d'appui, retour | `ui/fronton.tsx` |
+| Bloc d'une page ; `tone="highlight"` : l'action du moment, seul bloc cerné ; `tone="document"` : le bon | `ui/panel.tsx` |
+| Lignes à filets | `ui/row-list.tsx` |
+| Filtres à gauche, recherche repliée à droite | `ui/list-tools.tsx` |
+| Bloc de formulaire (titre à gauche, champs à droite sur ordinateur) | `ui/form-section.tsx` |
+| Confirmation en deux temps, à sa place dans la page | `ui/confirm.tsx` |
+| Message dans la page | `ui/notice.tsx` |
+| Liste vide | `ui/empty-state.tsx` |
+| Documents d'une intervention (diagnostic, devis, compte rendu), visibles même s'ils ne sont pas encore fournis | `intervention/document-tile.tsx` |
+| Lignes et totaux d'un devis, identiques des deux côtés | `intervention/quote-breakdown.tsx` |
+| Pages d'entrée (connexion, inscription, mot de passe, contact) | `site/entry-page.tsx` |
+| Résultat d'une démarche (adresse vérifiée, lien expiré) | `site/outcome.tsx` |
+| Administration : page, menu, registre | `admin/admin-page.tsx`, `admin/admin-nav.tsx`, `admin/record-list.tsx` |
 
 ## 8. Mise en page
 
 - **Un seul bord gauche** : toutes les pages connectées partagent le même conteneur (1120 px), marges 16 px puis 24 et 32 px. Un formulaire est étroit mais commence au même bord.
 - **Téléphone** : fronton (contexte, état, action) puis contenu ; premier élément utile avant 400 px.
+- **Tablette** : la composition du téléphone, avec plus d'air. Les colonnes n'arrivent qu'à 1024 px.
 - **Ordinateur** : deux colonnes quand il y a un sujet et un appui (suivi et caractéristiques, calendrier et journée), tableau quand il y a des données à comparer.
 - **Rythme** : 12 px dans un bloc, 32 px entre deux blocs, 16 px entre le titre et son contenu.
 
@@ -179,3 +202,5 @@ La forme change avec le sens, pour ne pas dépendre de la seule couleur, et le t
 - [ ] Aucune couleur en dur ; contraste AA dans les trois teintes, en clair et en sombre.
 - [ ] États vide, chargement, erreur et hors ligne dessinés.
 - [ ] 360, 768 et 1280 px sans débordement.
+- [ ] Le nom lu d'un bouton contient son texte visible (commande vocale) : complément en `sr-only`, pas d'`aria-label` par-dessus un texte.
+- [ ] Le parcours va au bout : chaque action permise par l'API est atteignable depuis la page, pas seulement affichée dans un cas.
