@@ -45,7 +45,7 @@ export function UpcomingSchedule({
           title="Voir le calendrier"
           className={cn(buttonVariants({ variant: "secondary", size: "icon" }), "size-11")}
         >
-          <CalendarDays aria-hidden="true" className="size-5" />
+          <CalendarDays aria-hidden="true" className="size-5 dark:text-brand" />
         </Link>
       </div>
       {items === undefined ? (

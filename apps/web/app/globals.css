@@ -46,6 +46,9 @@
   --color-button-hover: var(--button-hover);
   --color-button-foreground: var(--button-foreground);
   --color-brand: var(--brand);
+  --color-hot: var(--hot);
+  --color-cold: var(--cold);
+  --color-success: var(--success);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -60,93 +63,101 @@
 }
 
 /*
- * Identité « Cuivre » (kitchn-design, section 1) : fond blanc cassé chaud, texte presque noir,
+ * Identité « Cuivre » (kitchn-design, section 1) : fond blanc cassé chaud, texte noir,
  * un seul accent cuivre pour l'action principale. Aucune autre couleur dans le code.
  */
 :root {
   --background: #f7f5f1;
-  --foreground: #1c1a17;
+  --foreground: #0a0a0a;
   --card: #fbfaf7;
-  --card-foreground: #1c1a17;
+  --card-foreground: #0a0a0a;
   --popover: #fbfaf7;
-  --popover-foreground: #1c1a17;
+  --popover-foreground: #0a0a0a;
   --primary: #b4532a;
   --primary-foreground: #ffffff;
   --brand: #b4532a;
+  /* Teintes de repère, utilisées en sombre seulement (voir .dark) : appareil chaud, appareil froid, terminé. */
+  --hot: #b4532a;
+  --cold: #1f6fb8;
+  --success: #1e7a5a;
   /* Bouton principal (style du propriétaire, 2026-12-24) : noir en clair, blanc en sombre, dans toutes les palettes. */
-  --button: #0a0a0a;
+  --button: #000000;
   --button-hover: #262626;
   --button-foreground: #ffffff;
   --secondary: #eeeae3;
-  --secondary-foreground: #1c1a17;
+  --secondary-foreground: #0a0a0a;
   --muted: #eeeae3;
   --muted-foreground: #645d53;
   --accent: #f2e6dc;
-  --accent-foreground: #1c1a17;
+  --accent-foreground: #0a0a0a;
   --destructive: #b42318;
   --border: #e3ded6;
   --input: #8a8276;
   --ring: #b4532a;
   --chart-1: #b4532a;
-  --chart-2: #1c1a17;
+  --chart-2: #0a0a0a;
   --chart-3: #645d53;
   --chart-4: #8a8276;
   --chart-5: #e3ded6;
   --radius: 0.625rem;
   --sidebar: #fbfaf7;
-  --sidebar-foreground: #1c1a17;
+  --sidebar-foreground: #0a0a0a;
   --sidebar-primary: #b4532a;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f2e6dc;
-  --sidebar-accent-foreground: #1c1a17;
+  --sidebar-accent-foreground: #0a0a0a;
   --sidebar-border: #e3ded6;
   --sidebar-ring: #b4532a;
 }
 
-/* Thème sombre (2026-12-18, demande du propriétaire) : noir et blanc. `--primary` passe au blanc cassé (boutons,
- * liens, sélection) ; la couleur de la palette ne reste que dans `--brand`, pour quelques objets et lignes
- * (points de la carte, pastille d'une action attendue, alerte d'une demande). En clair, `--brand` = `--primary`. */
+/* Thème sombre (2026-12-24, demande du propriétaire, remplace le « noir et blanc » du 2026-12-18) : fond noir, gris
+ * neutres, et des touches de couleur. `--primary` (liens, sélection, pastilles d'une action attendue) reprend la
+ * couleur de la palette ; les boutons principaux restent blancs (`--button`). `--hot`, `--cold` et `--success` teintent
+ * les pictogrammes d'équipement et les statuts, dans les trois palettes. */
 .dark {
-  --background: #1c1a17;
-  --foreground: #f2efea;
-  --card: #24211d;
-  --card-foreground: #f2efea;
-  --popover: #24211d;
-  --popover-foreground: #f2efea;
-  --primary: #f2efea;
-  --primary-foreground: #1c1a17;
-  --brand: #d9784c;
+  --background: #000000;
+  --foreground: #f5f5f5;
+  --card: #141414;
+  --card-foreground: #f5f5f5;
+  --popover: #1c1c1c;
+  --popover-foreground: #f5f5f5;
+  --primary: #e58a5f;
+  --primary-foreground: #0a0a0a;
+  --brand: #e58a5f;
+  --hot: #e58a5f;
+  --cold: #5aa9f5;
+  --success: #3fbf95;
   --button: #ffffff;
   --button-hover: #e5e5e5;
   --button-foreground: #000000;
-  --secondary: #2e2a25;
-  --secondary-foreground: #f2efea;
-  --muted: #2e2a25;
-  --muted-foreground: #aaa297;
-  --accent: #2e2a25;
-  --accent-foreground: #f2efea;
+  --secondary: #222222;
+  --secondary-foreground: #f5f5f5;
+  --muted: #222222;
+  --muted-foreground: #a8a8a8;
+  --accent: #2a2a2a;
+  --accent-foreground: #f5f5f5;
   --destructive: #f08a7e;
-  --border: #3a362f;
-  --input: #7d756a;
-  --ring: #f2efea;
+  --border: #2e2e2e;
+  --input: #7a7a7a;
+  --ring: #f5f5f5;
   /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
    * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
-   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * validées sur le fond des cartes (#141414) : bande de luminance, contraste 3:1, séparation daltonisme et vision
    * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
    * palettes. */
   --chart-1: #d9784c;
   --chart-2: #338ced;
   --chart-3: #26a092;
   --chart-4: #9887ef;
-  --chart-5: #3a362f;
-  --sidebar: #24211d;
-  --sidebar-foreground: #f2efea;
-  --sidebar-primary: #f2efea;
-  --sidebar-primary-foreground: #1c1a17;
-  --sidebar-accent: #2e2a25;
-  --sidebar-accent-foreground: #f2efea;
-  --sidebar-border: #3a362f;
-  --sidebar-ring: #f2efea;
+  --chart-5: #2e2e2e;
+  --sidebar: #141414;
+  --sidebar-foreground: #f5f5f5;
+  --sidebar-primary: #e58a5f;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #2a2a2a;
+  --sidebar-accent-foreground: #f5f5f5;
+  --sidebar-border: #2e2e2e;
+  --sidebar-ring: #f5f5f5;
 }
 
 /*
@@ -154,114 +165,114 @@
  * Cuivre. Une seule couleur d'accent par palette ; les bandes `dark` suivent la palette choisie.
  */
 :root[data-palette="encre"] {
-  --primary: #1c1a17;
-  --brand: #1c1a17;
+  --primary: #0a0a0a;
+  --brand: #0a0a0a;
   --primary-foreground: #ffffff;
   --accent: #ece7df;
-  --ring: #1c1a17;
+  --ring: #0a0a0a;
   /* Quatre paliers nettement séparés : --chart-3 hérité de Cuivre valait --chart-2, les parts se confondaient. */
-  --chart-1: #1c1a17;
+  --chart-1: #0a0a0a;
   --chart-2: #6f675c;
   --chart-3: #a69e92;
   --chart-4: #d6d0c6;
-  --sidebar-primary: #1c1a17;
+  --sidebar-primary: #0a0a0a;
   --sidebar-accent: #ece7df;
-  --sidebar-ring: #1c1a17;
+  --sidebar-ring: #0a0a0a;
 }
 
 :root[data-palette="encre"] .dark,
 :root[data-palette="encre"].dark {
-  --primary: #f2efea;
-  --primary-foreground: #1c1a17;
-  --brand: #f2efea;
-  --accent: #2e2a25;
-  --ring: #f2efea;
+  --primary: #f5f5f5;
+  --primary-foreground: #0a0a0a;
+  --brand: #f5f5f5;
+  --accent: #2a2a2a;
+  --ring: #f5f5f5;
   /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
    * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
-   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * validées sur le fond des cartes (#141414) : bande de luminance, contraste 3:1, séparation daltonisme et vision
    * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
    * palettes. */
   --chart-1: #d9784c;
   --chart-2: #338ced;
   --chart-3: #26a092;
   --chart-4: #9887ef;
-  --sidebar-primary: #f2efea;
-  --sidebar-primary-foreground: #1c1a17;
-  --sidebar-accent: #2e2a25;
-  --sidebar-ring: #f2efea;
+  --sidebar-primary: #f5f5f5;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #2a2a2a;
+  --sidebar-ring: #f5f5f5;
 }
 
 :root[data-palette="inox"] {
   --background: #f5f6f7;
-  --foreground: #15191d;
+  --foreground: #0a0c0e;
   --card: #fbfbfc;
-  --card-foreground: #15191d;
+  --card-foreground: #0a0c0e;
   --popover: #fbfbfc;
-  --popover-foreground: #15191d;
+  --popover-foreground: #0a0c0e;
   --primary: #2e5a78;
   --primary-foreground: #ffffff;
   --brand: #2e5a78;
   --secondary: #e9ecef;
-  --secondary-foreground: #15191d;
+  --secondary-foreground: #0a0c0e;
   --muted: #e9ecef;
   --muted-foreground: #5b6670;
   --accent: #e6edf2;
-  --accent-foreground: #15191d;
+  --accent-foreground: #0a0c0e;
   --border: #dde1e5;
   --input: #7c8892;
   --ring: #2e5a78;
   --chart-1: #2e5a78;
-  --chart-2: #15191d;
+  --chart-2: #0a0c0e;
   --chart-3: #5b6670;
   --chart-4: #7c8892;
   --chart-5: #dde1e5;
   --sidebar: #fbfbfc;
-  --sidebar-foreground: #15191d;
+  --sidebar-foreground: #0a0c0e;
   --sidebar-primary: #2e5a78;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e6edf2;
-  --sidebar-accent-foreground: #15191d;
+  --sidebar-accent-foreground: #0a0c0e;
   --sidebar-border: #dde1e5;
   --sidebar-ring: #2e5a78;
 }
 
 :root[data-palette="inox"] .dark,
 :root[data-palette="inox"].dark {
-  --background: #15191d;
+  --background: #000000;
   --foreground: #eef1f3;
-  --card: #1c2126;
+  --card: #13161a;
   --card-foreground: #eef1f3;
-  --popover: #1c2126;
+  --popover: #13161a;
   --popover-foreground: #eef1f3;
-  --primary: #eef1f3;
+  --primary: #8db4cf;
   --brand: #8db4cf;
-  --primary-foreground: #15191d;
-  --secondary: #252b31;
+  --primary-foreground: #0a0c0e;
+  --secondary: #20252a;
   --secondary-foreground: #eef1f3;
-  --muted: #252b31;
+  --muted: #20252a;
   --muted-foreground: #9aa5af;
-  --accent: #252b31;
+  --accent: #20252a;
   --accent-foreground: #eef1f3;
-  --border: #2e353c;
+  --border: #2a3036;
   --input: #76828c;
   --ring: #eef1f3;
   /* Graphiques en sombre (2026-12-21, demande du propriétaire) : exception à la retenue « un seul accent ». En
    * clair les graphiques restent dans les tons de la palette ; en sombre, ces tons se confondaient. Quatre teintes
-   * validées sur le fond des cartes (#24211d) : bande de luminance, contraste 3:1, séparation daltonisme et vision
+   * validées sur le fond des cartes (#141414) : bande de luminance, contraste 3:1, séparation daltonisme et vision
    * normale entre parts voisines du camembert (parts toujours légendées et chiffrées). Mêmes valeurs dans les trois
    * palettes. */
   --chart-1: #d9784c;
   --chart-2: #338ced;
   --chart-3: #26a092;
   --chart-4: #9887ef;
-  --chart-5: #2e353c;
-  --sidebar: #1c2126;
+  --chart-5: #2a3036;
+  --sidebar: #13161a;
   --sidebar-foreground: #eef1f3;
-  --sidebar-primary: #eef1f3;
-  --sidebar-primary-foreground: #15191d;
-  --sidebar-accent: #252b31;
+  --sidebar-primary: #8db4cf;
+  --sidebar-primary-foreground: #0a0c0e;
+  --sidebar-accent: #20252a;
   --sidebar-accent-foreground: #eef1f3;
-  --sidebar-border: #2e353c;
+  --sidebar-border: #2a3036;
   --sidebar-ring: #eef1f3;
 }
 

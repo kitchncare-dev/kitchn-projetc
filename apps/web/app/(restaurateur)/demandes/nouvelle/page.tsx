@@ -30,6 +30,29 @@ type Equipment = {
 };
 type CatalogType = { id: string; name: string; thermal_class: "HOT" | "COLD" };
 
+const EQUIPMENT_PAGE = 100;
+/** Au-delà, le formulaire serait trop lourd : la recherche porte sur les 500 équipements les plus demandés. */
+const EQUIPMENT_MAX = 500;
+
+/** Équipements de l'organisation, les plus souvent en demande d'abord ; `null` si l'API refuse. */
+async function loadEquipment(org: string, accessToken: string): Promise<Equipment[] | null> {
+  const load = async (offset: number) => {
+    const response = await apiFetch(
+      `/v1/organizations/${org}/equipment?sort=MOST_REQUESTED&limit=${EQUIPMENT_PAGE}&offset=${offset}`,
+      { accessToken },
+    );
+    return response.ok ? ((await response.json()) as { items: Equipment[]; total: number }) : null;
+  };
+  const firstPage = await load(0);
+  if (!firstPage) return null;
+  const offsets: number[] = [];
+  for (let offset = EQUIPMENT_PAGE; offset < Math.min(firstPage.total, EQUIPMENT_MAX); offset += EQUIPMENT_PAGE) offsets.push(offset);
+  const others = await Promise.all(offsets.map(load));
+  const items = [firstPage, ...others].flatMap((page) => page?.items ?? []);
+  // Un ajout entre deux lectures décale les pages : jamais deux fois le même appareil
+  return [...new Map(items.map((item) => [item.id, item])).values()];
+}
+
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
 
@@ -102,19 +125,17 @@ async function Form({
 
   const org = encodeURIComponent(organization.id);
   const auth = { accessToken: session.accessToken };
-  const [establishmentsResponse, equipmentResponse, typesResponse] =
+  const [establishmentsResponse, equipment, typesResponse] =
     await Promise.all([
       apiFetch(`/v1/organizations/${org}/establishments?limit=100`, auth),
-      apiFetch(`/v1/organizations/${org}/equipment?limit=100`, auth),
+      loadEquipment(org, session.accessToken),
       apiFetch("/v1/catalog/equipment-types?limit=100", auth),
     ]);
-  if (!establishmentsResponse.ok || !equipmentResponse.ok)
+  if (!establishmentsResponse.ok || !equipment)
     throw new Error("Formulaire indisponible");
   const establishments = (
     (await establishmentsResponse.json()) as { items: Establishment[] }
   ).items.filter((item) => !item.archived_at);
-  const equipment = ((await equipmentResponse.json()) as { items: Equipment[] })
-    .items;
   // Le catalogue ne sert qu'aux suggestions : la page reste utilisable sans lui.
   const catalog = typesResponse.ok
     ? ((await typesResponse.json()) as { items: CatalogType[] }).items

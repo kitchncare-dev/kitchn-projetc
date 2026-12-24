@@ -94,6 +94,24 @@ Décidé par le propriétaire, après un essai de refonte non retenu dans son en
 
 Le cuivre (`--primary`) reste la couleur des liens, de la sélection, des échéances et des statuts qui attendent une action. Les champs de saisie, listes déroulantes et recherches prennent les angles des boutons (`rounded-xl`, choix du propriétaire du même jour).
 
+## Noirs et couleurs en sombre (2026-12-24)
+Décidé par le propriétaire (« les noirs plus noirs, inspirés d'Uber » ; « en sombre, on dirait que le téléphone n'a plus de couleurs »). **Remplace** le thème sombre « noir et blanc » du 2026-12-18 et les valeurs de la skill `kitchn-design` (à mettre à jour par le propriétaire). Valeurs : `apps/web/app/globals.css`.
+
+| Rôle | Clair | Sombre |
+|---|---|---|
+| Fond | papier, inchangé | noir `#000000` |
+| Carte, fenêtre | inchangé | `#141414`, `#1c1c1c`, gris neutres (gris légèrement froids en Inox) |
+| Texte | `#0a0a0a` (Inox `#0a0c0e`) | `#f5f5f5` |
+| Bouton principal | noir `#000000` | blanc, inchangé |
+| Liens, sélection, pastille d'une action attendue (`--primary`) | inchangé | couleur de la palette : cuivre clair `#e58a5f`, bleu acier en Inox ; Encre reste blanche |
+| Appareil chaud, appareil froid (`--hot`, `--cold`) | dessin gris | pictogramme cuivre ou bleu ; gris si ni l'un ni l'autre |
+| Statut (`progress`, `success`) | gris | pastille bleue (recherche, en route), verte (terminée, en ligne) |
+| Rubrique ouverte, icône du calendrier | encre | cuivre (`--brand`) |
+
+La couleur aide à repérer, le texte dit toujours la même chose. Hors de cette liste, le sombre reste noir, gris et blanc.
+
+Calendrier : pastille de 12 px pour un rendez-vous, pastille chiffrée de 20 px à partir de deux (6 px avant).
+
 ## Contrôle avant de rendre une page
 En plus de la liste de `kitchn-design` (section 7) :
 1. La page pourrait-elle passer pour un gabarit généré par une IA ?

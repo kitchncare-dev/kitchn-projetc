@@ -23,8 +23,8 @@ import { DayAvailability } from "./day-availability";
 import { ScheduleCard } from "./schedule-card";
 import { useSchedule } from "./use-schedule";
 
-// Calendrier du planning (F21) : grille du mois en tuiles (lundi en premier), un point par rendez-vous (trois au
-// plus). Un clic sur un jour ouvre une tuile par-dessus le calendrier, depuis le jour cliqué, avec ses rendez-vous ;
+// Calendrier du planning (F21) : grille du mois en tuiles (lundi en premier), une pastille par jour occupé, avec le nombre
+// à partir de deux rendez-vous. Un clic sur un jour ouvre une tuile par-dessus le calendrier, depuis le jour cliqué, avec ses rendez-vous ;
 // technicien : un point gris signale un créneau bloqué, une tuile grisée une journée bloquée (day-availability.tsx) ;
 // elle couvre au moins le calendrier et s'allonge vers le bas si la liste est longue. Échap ou la croix la
 // referment et rendent le focus au jour. Sous le calendrier, les rendez-vous du mois, jour par jour.
@@ -40,7 +40,6 @@ const WEEKDAYS = [
   ["D", "dimanche"],
 ] as const;
 
-const MAX_DOTS = 3;
 const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
 const SLIDE: Transition = { type: "spring", duration: 0.5, bounce: 0 };
 const FADE: Transition = { duration: 0.24, ease: EASE_OUT };
@@ -249,21 +248,21 @@ export function ScheduleCalendar({
                           )}
                         >
                           {blocks.length > 0 ? (
-                            <span aria-hidden="true" className="absolute top-1.5 left-1.5 size-1.5 rounded-full bg-muted-foreground" />
+                            <span aria-hidden="true" className="absolute top-1.5 left-1.5 size-2.5 rounded-full bg-muted-foreground" />
                           ) : null}
-                          {list.length > 0 ? (
-                            <span aria-hidden="true" className="absolute top-1.5 right-1.5 flex gap-0.5">
-                              {list.slice(0, MAX_DOTS).map((item) => (
-                                <span
-                                  key={`${item.kind}-${item.service_request_id}`}
-                                  className="size-1.5 rounded-full bg-brand"
-                                />
-                              ))}
+                          {list.length === 1 ? (
+                            <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-3 rounded-full bg-brand" />
+                          ) : list.length > 1 ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute top-0.5 right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-xs font-medium text-background tabular-nums"
+                            >
+                              {list.length}
                             </span>
                           ) : null}
                           <span
                             className={cn(
-                              "absolute inset-x-0 bottom-1.5 text-center text-sm tabular-nums",
+                              "absolute inset-x-0 bottom-0.5 sm:bottom-1.5 text-center text-sm tabular-nums",
                               isToday ? "font-semibold text-foreground" : key < today ? "text-muted-foreground" : "font-medium",
                             )}
                           >
@@ -339,9 +338,9 @@ export function ScheduleCalendar({
 
       {availability ? (
         <p className="text-sm text-muted-foreground">
-          <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-brand align-middle" />
+          <span aria-hidden="true" className="mr-1.5 inline-block size-3 rounded-full bg-brand align-middle" />
           Rendez-vous
-          <span aria-hidden="true" className="mr-1.5 ml-4 inline-block size-1.5 rounded-full bg-muted-foreground align-middle" />
+          <span aria-hidden="true" className="mr-1.5 ml-4 inline-block size-2.5 rounded-full bg-muted-foreground align-middle" />
           Créneau bloqué
         </p>
       ) : availability === null ? (

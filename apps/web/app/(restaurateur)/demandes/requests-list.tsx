@@ -208,9 +208,10 @@ export function RequestsList({
  */
 function statusTone(request: ServiceRequestSummary, actionNeeded: boolean): StatusTone {
   if (actionNeeded) return "action";
-  if (request.status === "COMPLETED") return "done";
+  if (request.status === "COMPLETED") return "success";
   if (request.status === "NO_TECHNICIAN" || request.status === "CANCELLED") return "danger";
   if (request.status === "ASSIGNED" || request.status === "IN_PROGRESS") return "ink";
+  if (request.status === "SUBMITTED") return "progress";
   return "neutral";
 }
 

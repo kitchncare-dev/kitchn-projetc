@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CloudUpload, ImageIcon, LoaderCircle, Send, Undo2, Video, X } from "lucide-react";
+import { Camera, ChevronDown, CloudUpload, ImageIcon, LoaderCircle, Plus, Send, Undo2, Video, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EquipmentDrawing } from "@/components/ui/equipment-icon";
@@ -122,9 +122,23 @@ async function undoKeep(item: OutboxItem) {
   });
 }
 
+/** Équipements proposés sans chercher : les plus souvent en demande (ordre de l'API). */
+const EQUIPMENT_SHOWN = 4;
+/** Résultats affichés pour une recherche ; au-delà, on invite à préciser. */
+const EQUIPMENT_RESULTS = 6;
+/** Types du catalogue proposés pour un nouvel équipement. */
+const TYPE_RESULTS = 3;
+/** Pannes fréquentes montrées d'emblée ; les autres se déplient. */
+const SYMPTOMS_SHOWN = 3;
+
+/** Texte comparé sans casse ni accents : « refrigerateur » trouve « Réfrigérateur ». */
+const plain = (text: string) =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr").trim();
+
 /** Choix unique en carte (bouton radio natif, toute la carte cliquable). */
-/** Nombre d'équipements au-delà duquel un champ de recherche filtre la liste. */
-const EQUIPMENT_SEARCH_FROM = 6;
+/** Ligne « ajouter » d'une recherche : même hauteur et mêmes angles que les cartes de choix. */
+const ADD_ROW =
+  "flex min-h-12 w-full items-center gap-3 rounded-xl border border-dashed border-input/60 px-4 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function ChoiceRow(props: ComponentProps<typeof ChoiceCard>) {
   return (
@@ -186,7 +200,8 @@ export function NewRequestForm(props: FormProps) {
     props.draft?.id,
     props.initialEstablishmentId,
     props.initialEquipmentId,
-    ...props.equipment.map((item) => item.id),
+    // Trié : l'ordre (les plus demandés d'abord) peut changer sans que la saisie soit perdue
+    ...props.equipment.map((item) => item.id).sort(),
   ].join(":");
   return (
     <RequestForm
@@ -226,13 +241,25 @@ function RequestForm({
     initialEquipmentId ?? (here.length === 1 ? here[0].id : null),
   );
   const [equipmentQuery, setEquipmentQuery] = useState("");
-  // Au-delà de quelques équipements, la liste se filtre ; l'équipement choisi reste toujours visible.
-  const needle = equipmentQuery.trim().toLocaleLowerCase("fr");
+  // Sans recherche : les plus demandés, plus l'équipement choisi s'il n'en fait pas partie. Avec une recherche : les
+  // équipements qui correspondent (tous les mots), puis de quoi en ajouter un nouveau.
+  const needle = plain(equipmentQuery);
+  const words = needle.split(/\s+/);
+  const matches = needle
+    ? here.filter((item) => {
+        const text = plain(`${item.name} ${item.detail}`);
+        return words.every((word) => text.includes(word));
+      })
+    : [];
+  const frequent = here.slice(0, EQUIPMENT_SHOWN);
+  const chosen = here.find((item) => item.id === choice);
   const shown = needle
-    ? here.filter(
-        (item) => item.id === choice || `${item.name} ${item.detail ?? ""}`.toLocaleLowerCase("fr").includes(needle),
-      )
-    : here;
+    ? matches.slice(0, EQUIPMENT_RESULTS)
+    : chosen && !frequent.includes(chosen)
+      ? [chosen, ...frequent.slice(0, EQUIPMENT_SHOWN - 1)]
+      : frequent;
+  const newTypes = needle ? catalog.filter((type) => plain(type.name).includes(needle)).slice(0, TYPE_RESULTS) : [];
+  const typedIsType = newTypes.some((type) => plain(type.name) === needle);
   const addingNew = here.length === 0 || choice === OTHER;
   const [newName, setNewName] = useState("");
   const [newThermal, setNewThermal] = useState<"HOT" | "COLD" | null>(null);
@@ -389,6 +416,7 @@ function RequestForm({
 
   const thermal =
     (addingNew ? newThermal : here.find((item) => item.id === choice)?.thermalClass) ?? null;
+  const [allSymptoms, setAllSymptoms] = useState(false);
   const symptoms = thermal ? SYMPTOMS[thermal] : [...new Set([...SYMPTOMS.HOT, ...SYMPTOMS.COLD])];
 
   const suggestions = useMemo(() => {
@@ -399,6 +427,23 @@ function RequestForm({
       .filter((type) => type.name.toLocaleLowerCase("fr") !== query)
       .slice(0, 5);
   }, [catalog, newName]);
+
+  const pickEquipment = (id: string) => {
+    clear("equipment");
+    setChoice(id);
+    setEquipmentQuery("");
+  };
+  /** Nouvel équipement : type du catalogue (chaud ou froid déjà connu) ou nom saisi dans la recherche. */
+  const startNew = (name: string, type?: CatalogOption) => {
+    clear("equipment");
+    setChoice(OTHER);
+    setEquipmentQuery("");
+    if (name === newName && !type) return;
+    forgetNewEquipment();
+    setNewName(name);
+    setNewThermal(type?.thermalClass ?? null);
+    setNewTypeId(type?.id ?? null);
+  };
 
   const addSymptom = (symptom: string) => {
     clear("description");
@@ -710,51 +755,85 @@ function RequestForm({
       ) : null}
 
       <Section title="Équipement en panne">
-        {here.length > EQUIPMENT_SEARCH_FROM ? (
+        {here.length > EQUIPMENT_SHOWN || (here.length > 0 && canAddEquipment) ? (
           <SearchField
-            label="Rechercher un équipement"
-            placeholder="Nom ou marque"
+            label={canAddEquipment ? "Rechercher ou ajouter un équipement" : "Rechercher un équipement"}
+            placeholder={canAddEquipment ? "Rechercher ou ajouter" : "Nom ou marque"}
+            alwaysOpen
             value={equipmentQuery}
             onChange={setEquipmentQuery}
+            // Entrée choisit le seul résultat, et n'envoie jamais le formulaire
+            onSubmit={() => {
+              if (matches.length === 1) pickEquipment(matches[0].id);
+            }}
             autoComplete="off"
           />
         ) : null}
         {here.length > 0 ? (
-          <ul className="flex flex-col gap-1.5">
-            {shown.map((item) => (
-              <ChoiceRow
-                key={item.id}
-                name="equipment"
-                value={item.id}
-                checked={choice === item.id}
-                onChange={(value) => { clear("equipment"); setChoice(value); }}
-                className="min-h-12 py-2"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <EquipmentDrawing name={item.name} className="size-7 text-muted-foreground" />
-                  <span className="shrink-0">{item.name}</span>
-                  {item.detail ? (
-                    <span className="truncate text-sm font-normal text-muted-foreground">{item.detail}</span>
-                  ) : null}
-                </span>
-              </ChoiceRow>
-            ))}
-            {shown.length === 0 ? (
-              <li className="py-2 text-sm text-muted-foreground">Aucun équipement ne correspond à « {equipmentQuery.trim()} ».</li>
+          <div className="flex flex-col gap-2">
+            {shown.length > 0 && (needle || here.length > EQUIPMENT_SHOWN) ? (
+              <p className="text-sm font-medium text-muted-foreground">
+                {needle ? "Vos équipements" : "Les plus souvent en demande"}
+              </p>
             ) : null}
-            {canAddEquipment ? (
-              <ChoiceRow name="equipment" value={OTHER} checked={choice === OTHER} onChange={(value) => { clear("equipment"); setChoice(value); }} className="min-h-12 py-2">
-                <span>Un autre équipement</span>
-              </ChoiceRow>
+            <ul className="flex flex-col gap-1.5">
+              {shown.map((item) => (
+                <ChoiceRow
+                  key={item.id}
+                  name="equipment"
+                  value={item.id}
+                  checked={choice === item.id}
+                  onChange={pickEquipment}
+                  className="min-h-12 py-2"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <EquipmentDrawing name={item.name} className="size-7 text-muted-foreground" />
+                    <span className="shrink-0">{item.name}</span>
+                    {item.detail ? (
+                      <span className="truncate text-sm font-normal text-muted-foreground">{item.detail}</span>
+                    ) : null}
+                  </span>
+                </ChoiceRow>
+              ))}
+            </ul>
+            <p role="status" className="text-sm text-muted-foreground empty:hidden">
+              {needle && matches.length === 0
+                ? `Aucun de vos équipements ne correspond à « ${equipmentQuery.trim()} ».`
+                : matches.length > EQUIPMENT_RESULTS
+                  ? `${matches.length - EQUIPMENT_RESULTS} de plus : précisez votre recherche.`
+                  : null}
+            </p>
+            {needle && canAddEquipment ? (
+              <div role="group" aria-label="Ajouter un nouvel équipement" className="mt-2 flex flex-col gap-1.5">
+                <p className="text-sm font-medium text-muted-foreground">Nouvel équipement</p>
+                {newTypes.map((type) => (
+                  <button key={type.id} type="button" onClick={() => startNew(type.name, type)} className={ADD_ROW}>
+                    <Plus aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 truncate">{type.name}</span>
+                  </button>
+                ))}
+                {typedIsType ? null : (
+                  <button type="button" onClick={() => startNew(equipmentQuery.trim())} className={ADD_ROW}>
+                    <Plus aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 truncate">Ajouter « {equipmentQuery.trim()} »</span>
+                  </button>
+                )}
+              </div>
             ) : null}
-          </ul>
+            {!needle && canAddEquipment && choice !== OTHER ? (
+              <Button type="button" variant="ghost" size="touch" className="self-start px-3 text-base" onPress={() => startNew(newName)}>
+                <Plus aria-hidden="true" className="size-5" />
+                Nouvel équipement
+              </Button>
+            ) : null}
+          </div>
         ) : null}
 
         {addingNew && canAddEquipment ? (
           <div className="flex flex-col gap-4">
             <TextField
-              label={here.length > 0 ? "Lequel ?" : "Quel équipement ?"}
-              description={here.length > 0 ? undefined : "Il sera ajouté à vos équipements."}
+              label={here.length > 0 ? "Nouvel équipement" : "Quel équipement ?"}
+              description={"Il sera ajouté à vos équipements."}
               placeholder="Chambre froide, four, lave-vaisselle…"
               value={newName}
               onChange={(value) => {
@@ -838,7 +917,7 @@ function RequestForm({
 
       <Section title="Que se passe-t-il ?">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Pannes fréquentes">
-          {symptoms.map((symptom) => (
+          {(allSymptoms ? symptoms : symptoms.slice(0, SYMPTOMS_SHOWN)).map((symptom) => (
             <Button
               key={symptom}
               type="button"
@@ -850,6 +929,17 @@ function RequestForm({
               {symptom}
             </Button>
           ))}
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className="min-h-11"
+            aria-expanded={allSymptoms}
+            onPress={() => setAllSymptoms((open) => !open)}
+          >
+            {allSymptoms ? "Moins de choix" : "Autres pannes"}
+            <ChevronDown aria-hidden="true" className={cn("transition-transform", allSymptoms && "rotate-180")} />
+          </Button>
         </div>
         <TextField
           label="Description"

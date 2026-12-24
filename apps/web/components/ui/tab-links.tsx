@@ -16,7 +16,7 @@ export const tabClass = (current: boolean) =>
   cn(
     "flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 sm:px-5",
     "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-    current ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
+    current ? "bg-card text-foreground ring-1 ring-border dark:bg-input/40" : "text-muted-foreground hover:text-foreground",
   );
 
 export type TabLink = { key: string; label: string; href: string; current: boolean; count?: number };
