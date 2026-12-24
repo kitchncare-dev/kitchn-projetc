@@ -121,7 +121,7 @@ export function NewDefinition() {
         label="Code"
         isRequired
         maxLength={50}
-        description="Minuscules, chiffres et « _ », commençant par une lettre (par exemple power_kw). Il ne change plus ensuite."
+        description="Minuscules, chiffres et « _ », commençant par une lettre (par exemple power_kw). Il ne change plus ensuite."
         value={code}
         onChange={(value) => setCode(value.toLowerCase())}
         errorMessage={fields.code}

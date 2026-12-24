@@ -95,7 +95,7 @@ export function LegalAcceptance({ documents, suite }: { documents: PendingDocume
           {pending ? "Enregistrement…" : "Accepter"}
         </Button>
         <p className="mt-3 text-sm text-muted-foreground">
-          En cliquant sur « Accepter », vous acceptez ces nouvelles versions.
+          En cliquant sur « Accepter », vous acceptez ces nouvelles versions.
         </p>
       </div>
     </section>

@@ -44,7 +44,7 @@ import { requestTimeline } from "@/lib/customer/request-timeline";
 import { URGENCY_LABEL } from "@/lib/customer/requests";
 import { storedMediaItem } from "@/lib/media";
 import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
-import { dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
+import { dateTimeFormat, formatCents, slotText, type Diagnosis, type Quote } from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
@@ -55,7 +55,6 @@ import { CancelRequest, DeleteRequest, DraftActions, PriceIncreaseDecision, Rela
 import { RequestReview } from "./request-review";
 import { RequestTimeline } from "./request-timeline";
 import { SearchWatch } from "./search-radar";
-import { slotText } from "./slot-text";
 import { StartCode } from "./start-code";
 import { TechnicianSheet } from "./technician-sheet";
 
@@ -200,7 +199,9 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
     ? await estimateTravelFee(request.establishment.id, request.urgency)
     : null;
   const assignment = request.assignment;
-  const phase = phaseOf(request);
+  // Réparation reportée à un créneau : l'étape à lire est le rendez-vous, plus la visite de diagnostic
+  const planned = quote?.status === "SCHEDULED" && !intervention && !request.closed_at ? quote.chosen_slot : null;
+  const phase: { label: string; tone: StatusTone } = planned ? { label: "Réparation planifiée", tone: "wait" } : phaseOf(request);
   const quoteToDecide = quote ? quote.allowed_actions.some((action) => action !== "renew_start_code") : false;
   const deadline = quote ? quoteDeadline(quote) : null;
   const code = startCode === undefined ? undefined : startCode.start_code;
@@ -230,6 +231,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
               </a>
               {request.urgency === "URGENT" && !request.closed_at ? <Urgent>Urgente</Urgent> : null}
             </span>
+            {planned ? <span className="block font-heading text-xl font-bold first-letter:uppercase">{slotText(planned)}</span> : null}
             {request.status === "CANCELLED" && request.cancelled_at ? (
               <span className="text-sm text-muted-foreground">Le {at(request.cancelled_at)}</span>
             ) : null}

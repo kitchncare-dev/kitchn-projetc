@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
+import { AnimatePresence, motion, type Transition } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -19,6 +19,7 @@ import {
   type ScheduleSide,
 } from "@/lib/schedule/types";
 import { blocksOn } from "@/lib/technician/time-off";
+import { REDUCED_MOTION, useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { DayAvailability } from "./day-availability";
@@ -76,7 +77,7 @@ export function ScheduleCalendar({
 }) {
   const offline = useIsOffline();
   const query = useSchedule(side, ownerId, initial);
-  const reduceMotion = Boolean(useReducedMotion());
+  const reduceMotion = useMediaQuery(REDUCED_MOTION);
   const today = dayKey(new Date());
   const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
   const [direction, setDirection] = useState(0);

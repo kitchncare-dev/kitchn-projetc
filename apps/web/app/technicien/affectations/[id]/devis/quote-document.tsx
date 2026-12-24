@@ -68,7 +68,7 @@ export function QuoteDocument({
         </Button>
       </div>
       <p className="-mt-3 text-sm text-muted-foreground">
-        Dans la fenêtre d&apos;impression, choisissez « Enregistrer au format PDF ».
+        Dans la fenêtre d&apos;impression, choisissez « Enregistrer au format PDF ».
       </p>
 
       <article id="devis-document" className="flex flex-col gap-6 rounded-xl border-[1.5px] border-foreground bg-card p-4 text-sm sm:p-8 sm:text-base">
@@ -143,7 +143,7 @@ export function QuoteDocument({
           </table>
         </div>
 
-        <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 tabular-nums">
+        <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-y-1 tabular-nums [&>dt]:pr-6">
           <dt>Total HT</dt>
           <dd className="text-right">{money(version.subtotal_cents)}</dd>
           <dt>TVA</dt>

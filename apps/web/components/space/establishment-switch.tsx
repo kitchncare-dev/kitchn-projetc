@@ -25,7 +25,7 @@ function useSwitch() {
     startTransition(async () => {
       const result = await switchEstablishment(item.id);
       if (!result.ok) return setMessage(result.message);
-      toast({ title: `Vous êtes sur « ${item.name} »` });
+      toast({ title: `Vous êtes sur « ${item.name} »` });
       then();
     });
   };
@@ -98,7 +98,7 @@ export function SwitchToEstablishment({ establishment, href }: { establishment: 
   return (
     <div className="flex max-w-xl flex-col gap-4 rounded-xl bg-muted p-4 sm:p-5">
       <p>
-        Cette bibliothèque appartient à un autre établissement, « {establishment.name} ». Placez-vous dessus pour la voir.
+        Cette bibliothèque appartient à un autre établissement, « {establishment.name} ». Placez-vous dessus pour la voir.
       </p>
       <Button
         variant="outline"

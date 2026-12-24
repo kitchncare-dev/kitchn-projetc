@@ -274,7 +274,7 @@ function FileImport({ organizationId, ready }: { organizationId: string; ready: 
           <li>Une pièce dont la référence interne est déjà en ligne ne reçoit que sa quantité et son prix.</li>
           <li>Aucune pièce n&apos;est retirée : une quantité de 0 la rend invisible jusqu&apos;à son retour en stock.</li>
           <li>Les pièces saisies à la main ne sont jamais modifiées.</li>
-          <li>Un classeur Excel s&apos;enregistre en CSV par « Fichier », « Enregistrer sous », « CSV ».</li>
+          <li>Un classeur Excel s&apos;enregistre en CSV par « Fichier », « Enregistrer sous », « CSV ».</li>
         </ul>
         <a
           href="/modeles/pieces-detachees.csv"
@@ -509,7 +509,7 @@ function SyncToken({
           </pre>
           <p className="text-sm text-muted-foreground">
             La réponse indique les pièces créées et mises à jour, et chaque pièce refusée avec la raison. Le prix est en
-            centimes ; « condition » vaut NEW (neuve) ou USED (occasion).
+            centimes ; « condition » vaut NEW (neuve) ou USED (occasion).
           </p>
         </section>
         <ActionNotes offline={offline} what="gérer le jeton" message={message} />

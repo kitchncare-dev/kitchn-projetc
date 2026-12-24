@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ReceivedReviewBlock } from "@/components/reviews/received-review";
+import { slotText } from "@/lib/quote";
 import { fetchAssignmentReview } from "@/lib/technician/reviews-server";
 import type { ReceivedReview } from "@/lib/technician/reviews";
 import { establishmentKindLabel } from "@/lib/customer/establishment-kinds";
@@ -66,10 +67,6 @@ import { TravelTracker } from "./travel-tracker";
 export const metadata: Metadata = { title: "Mission" };
 
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
-
-function slotText(slot: { starts_at: string; ends_at: string }) {
-  return `${dateTimeFormat.format(new Date(slot.starts_at))} à ${timeFormat.format(new Date(slot.ends_at))}`;
-}
 
 const QUOTE_TONE: Record<Quote["status"], StatusTone> = {
   SUBMITTED: "wait",
@@ -230,7 +227,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
     ? "intervention"
     : startable && quote
       ? "start"
-      : closable
+      : closable && quote // devis expiré : il ne reste que la clôture
         ? "close"
         : onSite && !diagnosis
           ? "diagnosis"
@@ -252,7 +249,15 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {primary === "waiting" && quote ? (
               <Status tone={QUOTE_TONE[quote.status]} className="text-base">
-                Devis : {QUOTE_STATUS_LABEL[quote.status].toLowerCase()}
+                Devis {QUOTE_STATUS_LABEL[quote.status].toLowerCase()}
+              </Status>
+            ) : primary === "start" && quote ? (
+              <Status tone="todo" className="text-base">
+                {quote.chosen_slot ? `Réparation le ${slotText(quote.chosen_slot)}` : "Devis accepté : à vous de démarrer"}
+              </Status>
+            ) : primary === "quote" && quote?.status === "TO_SCHEDULE" ? (
+              <Status tone="todo" className="text-base">
+                Créneaux à proposer au client
               </Status>
             ) : (
               <Status tone={started ? "todo" : step.tone} className="text-base">
@@ -378,7 +383,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         {primary === "close" ? (
           <Panel id="close-title" title="Clôture" tone="highlight">
             <p className="text-sm text-muted-foreground">
-              {quote ? "Le devis n'a pas abouti." : "Pas de réparation à proposer ?"} Clôturez avec votre rapport.
+              Le devis n&apos;a pas abouti. Clôturez avec votre rapport.
             </p>
             <CloseWithReport assignmentId={assignment.id} />
           </Panel>
@@ -391,6 +396,12 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         {primary === "quote" ? (
           <Panel id="quote-title" title="Devis" tone="highlight">
             {quoteBlock}
+            {closable ? (
+              <div className="flex flex-col gap-3 border-t border-border pt-5">
+                <p className="text-sm text-muted-foreground">Pas de réparation à proposer ? Clôturez avec votre rapport, sans devis.</p>
+                <CloseWithReport assignmentId={assignment.id} />
+              </div>
+            ) : null}
           </Panel>
         ) : null}
         {primary === "travel" ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState, useTransition, type FormEvent } from "react";
+import { type FormEvent, useCallback, useRef, useState, useTransition } from "react";
 import { KeyRound, Navigation } from "lucide-react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
@@ -214,6 +214,8 @@ export function TravelTracker({
   const [arrival, setArrival] = useState(initialArrival);
   const [travelStartedAt, setTravelStartedAt] = useState(initialTravelStartedAt);
   const [lateness, setLateness] = useState(initialLateness);
+  // Le statut du fronton est rendu par le serveur : la page est relue à chaque changement d'étape, pas à chaque position
+  const shownStatus = useRef(initialArrival.status);
   const { geolocation, geoError, lastSentAt } = usePositionTracking(
     assignmentId,
     canSend && Boolean(travelStartedAt) && arrival.status !== "CONFIRMED",
@@ -223,6 +225,9 @@ export function TravelTracker({
         setLateness(assignment.lateness);
         if (assignment.arrival.status === "CONFIRMED") {
           toast({ title: "Arrivée confirmée", description: "Le client est prévenu. Vous pouvez faire le diagnostic." });
+        }
+        if (assignment.arrival.status !== shownStatus.current) {
+          shownStatus.current = assignment.arrival.status;
           router.refresh();
         }
       },
@@ -253,6 +258,8 @@ export function TravelTracker({
           ? `Le client est prévenu. Arrivée prévue vers ${timeFormat.format(new Date(expected))}.`
           : "Le client est prévenu de votre départ.",
       });
+      shownStatus.current = result.data.arrival.status;
+      router.refresh();
     });
   }
 

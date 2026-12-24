@@ -111,7 +111,7 @@ export function RequestReview({ requestId, state, technician }: { requestId: str
           {message}
         </p>
       ) : null}
-      <Button size="touch" className="self-start" isDisabled={busy} isPending={pending} onPress={submit}>
+      <Button size="touch" className="w-full sm:w-auto sm:self-start" isDisabled={busy} isPending={pending} onPress={submit}>
         {pending ? "Envoi…" : "Envoyer mon avis"}
       </Button>
     </div>

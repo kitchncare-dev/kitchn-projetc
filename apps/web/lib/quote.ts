@@ -74,3 +74,12 @@ export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
   LABOR: "Main-d'œuvre",
   OTHER: "Autre",
 };
+
+const slotDay = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "long", timeZone: "Europe/Paris" });
+const slotTime = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+
+/** Créneau d'intervention : « mar. 8 décembre, 09:00 – 11:00 ». */
+export function slotText(slot: Pick<QuoteSlot, "starts_at" | "ends_at">): string {
+  const [start, end] = [new Date(slot.starts_at), new Date(slot.ends_at)];
+  return `${slotDay.format(start)}, ${slotTime.format(start)}\u00a0–\u00a0${slotTime.format(end)}`;
+}

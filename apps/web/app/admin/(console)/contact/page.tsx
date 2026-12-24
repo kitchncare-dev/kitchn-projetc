@@ -72,7 +72,7 @@ async function Messages({ searchParams }: { searchParams: SearchParams }) {
       <PageBody>
         {data.items.length === 0 ? (
           <EmptyState title={status === "OPEN" ? "Aucun message à traiter" : "Aucun message traité"}>
-            Les messages envoyés depuis la page « Nous contacter » du site arrivent ici.
+            Les messages envoyés depuis la page « Nous contacter » du site arrivent ici.
           </EmptyState>
         ) : (
           <ul className="flex flex-col divide-y divide-border border-b border-border">

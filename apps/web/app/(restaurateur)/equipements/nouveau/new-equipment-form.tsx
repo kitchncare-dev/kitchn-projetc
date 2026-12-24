@@ -505,7 +505,7 @@ export function NewEquipmentForm({
               <Notice tone={blocked ? "danger" : "plain"}>
                 {blocked
                   ? "Cet établissement n'a pas encore de bibliothèque, et votre rôle ne permet pas d'en créer une. Demandez à un responsable de la créer."
-                  : "Il sera rangé dans une nouvelle bibliothèque « Cuisine », que vous pourrez renommer."}
+                  : "Il sera rangé dans une nouvelle bibliothèque « Cuisine », que vous pourrez renommer."}
               </Notice>
             ) : null}
           </FormSection>

@@ -1,21 +1,10 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SearchField } from "@/components/ui/search-field";
 
-// Outils des listes de l'administration : filtres et recherche sur une ligne, pagination. Tout passe par l'adresse.
-
-/** Filtres à gauche, recherche à droite ; dépliée sur téléphone, la recherche prend sa propre ligne. */
-export function ListTools({ children, search }: { children?: ReactNode; search?: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap lg:gap-6">
-      <div className="min-w-0 flex-1 max-sm:overflow-hidden">{children}</div>
-      {search}
-    </div>
-  );
-}
+// Recherche (à placer dans `ListTools`) et pagination des listes de l'administration. Tout passe par l'adresse.
 
 /** Recherche repliée derrière sa loupe ; « Rechercher » n'apparaît qu'avec la barre. */
 export function ListSearch({
@@ -33,7 +22,7 @@ export function ListSearch({
   hidden?: Record<string, string | null | undefined>;
 }) {
   return (
-    <form action={action} className="group/form flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center has-[[aria-expanded=true]]:basis-full lg:max-w-xl lg:has-[[aria-expanded=true]]:flex-1 lg:has-[[aria-expanded=true]]:basis-auto">
+    <form action={action} className="group/form flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
       {Object.entries(hidden).map(([name, current]) => (current ? <input key={name} type="hidden" name={name} value={current} /> : null))}
       <SearchField label={label} name="q" defaultValue={value} maxLength={100} placeholder={placeholder} className="sm:flex-1" />
       <Button type="submit" variant="secondary" size="touch" className="hidden group-has-[[aria-expanded=true]]/form:inline-flex">

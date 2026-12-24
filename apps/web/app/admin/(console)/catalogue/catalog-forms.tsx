@@ -94,7 +94,7 @@ export function CategoryRow({ category, current, typesHref }: { category: Row; c
             });
           }}
         >
-          <TextField label={`Nouvelle sous-catégorie de « ${category.name} »`} isRequired maxLength={100} value={childName} onChange={setChildName} errorMessage={fields.name} />
+          <TextField label={`Nouvelle sous-catégorie de « ${category.name} »`} isRequired maxLength={100} value={childName} onChange={setChildName} errorMessage={fields.name} />
           <ActionNotes offline={offline} what="ajouter" message={message} />
           <Button type="submit" className="sm:self-start" isDisabled={busy || !childName.trim()} isPending={pending}>
             {pending ? "Ajout…" : "Ajouter la catégorie"}

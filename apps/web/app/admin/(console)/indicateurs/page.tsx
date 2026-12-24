@@ -153,23 +153,21 @@ function CompareBars({
   return (
     <dl className="flex flex-col gap-5">
       {items.map((item) => (
-        <div key={item.label} className="flex flex-col gap-2">
-          <div className="flex items-start justify-between gap-4">
-            <dt className="min-w-0 flex-1">
-              <span className="block">{item.label}</span>
-              {item.detail ? <span className="block text-sm text-muted-foreground">{item.detail}</span> : null}
-            </dt>
-            <dd className="shrink-0 text-right tabular-nums">
-              <span className="block font-medium">{item.format(item.current)}</span>
-              <span className="block text-sm text-muted-foreground">
-                {previousName} : {item.format(item.previous)}
-              </span>
-            </dd>
-          </div>
-          <div aria-hidden="true" className="flex flex-col gap-0.5">
+        <div key={item.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2">
+          <dt>
+            <span className="block">{item.label}</span>
+            {item.detail ? <span className="block text-sm text-muted-foreground">{item.detail}</span> : null}
+          </dt>
+          <dd className="text-right tabular-nums">
+            <span className="block font-medium">{item.format(item.current)}</span>
+            <span className="block text-sm text-muted-foreground">
+              {previousName} : {item.format(item.previous)}
+            </span>
+          </dd>
+          <dd aria-hidden="true" className="col-span-full flex flex-col gap-0.5">
             <span className="h-2.5 rounded-r-[2px] bg-chart" style={{ width: width(item.current ?? 0, maxOf(item)) }} />
             <span className="h-2.5 rounded-r-[2px] bg-input" style={{ width: width(item.previous ?? 0, maxOf(item)) }} />
-          </div>
+          </dd>
         </div>
       ))}
     </dl>
@@ -187,18 +185,16 @@ function Meter({ label, detail, value, previous, max, text, previousText }: {
   previousText: string;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-4">
-        <dt className="min-w-0 flex-1">
-          <span className="block">{label}</span>
-          {detail ? <span className="block text-sm text-muted-foreground">{detail}</span> : null}
-        </dt>
-        <dd className="shrink-0 text-right tabular-nums">
-          <span className="block font-medium">{text}</span>
-          <span className="block text-sm text-muted-foreground">{previousText}</span>
-        </dd>
-      </div>
-      <div aria-hidden="true" className="relative h-2.5 bg-secondary">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2">
+      <dt>
+        <span className="block">{label}</span>
+        {detail ? <span className="block text-sm text-muted-foreground">{detail}</span> : null}
+      </dt>
+      <dd className="text-right tabular-nums">
+        <span className="block font-medium">{text}</span>
+        <span className="block text-sm text-muted-foreground">{previousText}</span>
+      </dd>
+      <dd aria-hidden="true" className="relative col-span-full h-2.5 bg-secondary">
         <span
           className="absolute inset-y-0 left-0 rounded-r-[2px] bg-chart"
           style={{ width: value === null ? "0%" : `${Math.min((value / max) * 100, 100)}%` }}
@@ -209,7 +205,7 @@ function Meter({ label, detail, value, previous, max, text, previousText }: {
             style={{ left: `${Math.min((previous / max) * 100, 100)}%` }}
           />
         ) : null}
-      </div>
+      </dd>
     </div>
   );
 }
@@ -316,15 +312,15 @@ function Dashboard({ data, max }: { data: PlatformKpis; max: string }) {
         <Block id="requests-title" title="Demandes" description="Envoyées dans le mois, selon leur statut actuel.">
           <dl className="flex flex-col gap-4">
             {statuses.map((s) => (
-              <div key={s.label} className="flex flex-col gap-2">
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="min-w-0 flex-1">{s.label}</dt>
-                  <dd className="shrink-0 tabular-nums">
-                    <span className="font-medium">{formatCount(s.value)}</span>
-                    <span className="text-sm text-muted-foreground"> · {share(s.value)}</span>
-                  </dd>
-                </div>
-                <span aria-hidden="true" className="block h-2.5 rounded-r-[2px] bg-chart" style={{ width: width(s.value, statusMax) }} />
+              <div key={s.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2">
+                <dt>{s.label}</dt>
+                <dd className="text-right tabular-nums">
+                  <span className="font-medium">{formatCount(s.value)}</span>
+                  <span className="text-sm text-muted-foreground"> · {share(s.value)}</span>
+                </dd>
+                <dd aria-hidden="true" className="col-span-full h-2.5">
+                  <span className="block h-full rounded-r-[2px] bg-chart" style={{ width: width(s.value, statusMax) }} />
+                </dd>
               </div>
             ))}
           </dl>

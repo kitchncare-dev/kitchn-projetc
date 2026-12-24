@@ -85,7 +85,7 @@ function ShellFallback() {
 export default function TechnicianLayout({ children }: { children: ReactNode }) {
   return (
     // Place réservée sous le contenu pour la barre de navigation fixe du téléphone.
-    <div className="flex flex-1 flex-col pb-16 md:pb-0">
+    <div className="flex flex-1 flex-col pb-16 lg:pb-0">
       <Suspense fallback={<ShellFallback />}>
         <TechnicianSpace>{children}</TechnicianSpace>
       </Suspense>

@@ -92,7 +92,7 @@ function parisDateTime(local: string): string | null {
 const failureOf = (response: Response) =>
   failureFrom(
     response,
-    "Cette demande a peut-être déjà été enregistrée. Consultez « Mes demandes » avant de la recréer.",
+    "Cette demande a peut-être déjà été enregistrée. Consultez « Mes demandes » avant de la recréer.",
   );
 
 async function json<T>(response: Response): Promise<T> {

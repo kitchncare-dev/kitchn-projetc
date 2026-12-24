@@ -1,5 +1,6 @@
-import { Ban, ChevronDown, CircleAlert, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+import { ChevronDown, LoaderCircle } from "lucide-react";
 
+import { Lamp, type StatusTone } from "@/components/ui/status";
 import {
   Trace,
   TraceCollapsible,
@@ -24,12 +25,12 @@ const stepFormat = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
+/** Mêmes voyants que les statuts ; seule l'étape en cours tourne. */
+const STEP_LAMP: Record<Exclude<TraceStatus, "running">, StatusTone> = { done: "done", action: "todo", error: "problem", neutral: "off" };
+
 function StepIcon({ status }: { status: TraceStatus }) {
   if (status === "running") return <LoaderCircle className="motion-safe:animate-spin" />;
-  if (status === "action") return <CircleAlert />;
-  if (status === "error") return <CircleX />;
-  if (status === "neutral") return <Ban />;
-  return <CircleCheck />;
+  return <Lamp tone={STEP_LAMP[status]} />;
 }
 
 const STATUS_TEXT: Record<TraceStatus, string> = {
@@ -43,7 +44,7 @@ const STATUS_TEXT: Record<TraceStatus, string> = {
 function Line({ step }: { step: TimelineStep }) {
   return (
     <TraceLine status={step.status}>
-      <TraceIcon status={step.status}>
+      <TraceIcon>
         <StepIcon status={step.status} />
       </TraceIcon>
       {/* Mobile : l'heure sous le titre ; ordinateur : à droite. */}

@@ -330,7 +330,7 @@ function PartRow({
       />
       {mode === "withdraw" ? (
         <div className="flex flex-col gap-3 rounded-xl bg-muted p-4">
-          <p className="font-semibold">Retirer « {part.name} » ? Elle ne sera plus visible. Pour la proposer de nouveau, il faudra la ressaisir.</p>
+          <p className="font-semibold">Retirer « {part.name} » ? Elle ne sera plus visible. Pour la proposer de nouveau, il faudra la ressaisir.</p>
           {part.external_ref ? (
             <p className="text-sm text-muted-foreground">
               Pièce importée : vos imports et votre logiciel ne pourront plus la remettre en ligne. Pour une rupture de
@@ -417,7 +417,7 @@ export function ManageView({
     <>
       {parts.length === 0 ? (
         <EmptyState
-          title={query.q ? `Aucune pièce pour « ${query.q} »` : "Aucune pièce en ligne"}
+          title={query.q ? `Aucune pièce pour « ${query.q} »` : "Aucune pièce en ligne"}
           action={
             query.q ? (
               <Link href={BASE} className={buttonVariants({ variant: "outline" })}>

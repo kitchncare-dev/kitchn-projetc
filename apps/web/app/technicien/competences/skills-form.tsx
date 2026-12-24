@@ -140,7 +140,7 @@ export function SkillsForm({
           <>
             <SearchField className="max-w-md" label="Rechercher un type" value={filter} onChange={setFilter} />
             {shown.length === 0 ? (
-              <p className="text-muted-foreground">Aucun type ne correspond à « {filter.trim()} ».</p>
+              <p className="text-muted-foreground">Aucun type ne correspond à « {filter.trim()} ».</p>
             ) : (
               <ul className="border-t border-border sm:grid sm:grid-cols-2 sm:gap-x-10">
                 {shown.map((type) => (

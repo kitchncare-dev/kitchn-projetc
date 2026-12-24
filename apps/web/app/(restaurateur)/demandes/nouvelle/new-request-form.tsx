@@ -733,7 +733,7 @@ function RequestForm({
               </ChoiceRow>
             ))}
             {shown.length === 0 ? (
-              <li className="px-4 py-3 text-sm text-muted-foreground">Aucun équipement ne correspond à « {equipmentQuery.trim()} ».</li>
+              <li className="px-4 py-3 text-sm text-muted-foreground">Aucun équipement ne correspond à « {equipmentQuery.trim()} ».</li>
             ) : null}
             {canAddEquipment ? (
               <ChoiceRow name="equipment" value={OTHER} checked={choice === OTHER} onChange={(value) => { clear("equipment"); setChoice(value); }}>
@@ -1091,14 +1091,14 @@ function RequestForm({
         {cancelled && !sending ? (
           <p id={`${ids}-annule`} className="text-sm font-medium">
             Envoi annulé : la demande reste dans vos brouillons. Modifiez-la puis renvoyez-la, ou reprenez-la plus
-            tard depuis « Demandes ».
+            tard depuis « Demandes ».
           </p>
         ) : null}
         <p className="text-sm text-muted-foreground empty:hidden" aria-live="polite">
           {sending
             ? progress
             : offline
-              ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l'enverrez ensuite depuis « Demandes »."
+              ? "Connexion nécessaire pour envoyer la demande. Le brouillon sera enregistré au retour du réseau ; vous l'enverrez ensuite depuis « Demandes »."
               : null}
         </p>
       </div>

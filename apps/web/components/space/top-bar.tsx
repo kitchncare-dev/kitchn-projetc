@@ -63,12 +63,12 @@ export function TopBar({
       >
         Aller au contenu
       </a>
-      <div className={cn(pageWidth, "flex h-15 items-center gap-1 pr-2 pl-3 sm:pr-4 sm:pl-6 md:h-16 md:gap-3 lg:px-8")}>
-        <Mark href={home} label="Kitchn, accueil" className="md:hidden" />
-        <Wordmark href={home} className="hidden md:mr-4 md:inline-flex lg:mr-8" />
+      <div className={cn(pageWidth, "flex h-15 items-center gap-1 pr-2 pl-3 sm:pr-4 sm:pl-6 lg:h-16 lg:gap-3 lg:px-8")}>
+        <Mark href={home} label="Kitchn, accueil" className="lg:hidden" />
+        <Wordmark href={home} className="hidden lg:mr-4 lg:inline-flex xl:mr-8" />
         {nav}
         {/* Sur ordinateur, le profil passe à droite, après la cloche. */}
-        <div className="min-w-0 flex-1 md:order-last md:max-w-60 md:flex-none">
+        <div className="min-w-0 flex-1 lg:order-last lg:max-w-60 lg:flex-none">
           <ProfileMenu
             firstName={firstName}
             lastName={lastName}
@@ -82,7 +82,7 @@ export function TopBar({
             currentEstablishmentId={currentEstablishmentId}
           />
         </div>
-        <div className="flex shrink-0 items-center md:ml-auto md:gap-2">
+        <div className="flex shrink-0 items-center md:gap-2 lg:ml-auto">
           {actions}
           <NotificationBell ownerId={ownerId} initial={unreadCount} href={notificationsHref} />
         </div>

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 
 import { AdminBack } from "@/components/admin/admin-nav";
 import { AdminPage } from "@/components/admin/admin-page";
-import { ListSearch, ListTools, Pager } from "@/components/admin/list-controls";
+import { ListSearch, Pager } from "@/components/admin/list-controls";
 import { RecordList, RecordRow } from "@/components/admin/record-list";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Fronton, PageBody } from "@/components/ui/fronton";
+import { ListTools } from "@/components/ui/list-tools";
 import { Notice } from "@/components/ui/notice";
 import { Status } from "@/components/ui/status";
 import { TabLinks } from "@/components/ui/tab-links";

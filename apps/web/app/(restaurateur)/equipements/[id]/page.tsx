@@ -86,7 +86,7 @@ function Facts({ equipment, labels }: { equipment: EquipmentDetail; labels: Map<
   const items = rows.map(([label, value]) => ({ label, value, wide: typeof value === "string" && value.length > 18 }));
   return (
     <div className="flex flex-col gap-5">
-      <Plate items={items} className="max-w-2xl" />
+      <Plate items={items} />
       {equipment.description ? <p className="max-w-prose whitespace-pre-line">{equipment.description}</p> : null}
     </div>
   );

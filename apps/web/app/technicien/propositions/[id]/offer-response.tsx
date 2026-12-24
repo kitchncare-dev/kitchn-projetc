@@ -89,7 +89,7 @@ export function OfferResponse({
   return (
     <section
       aria-label="Votre réponse"
-      className="sticky bottom-16 z-10 -mx-4 mt-auto flex flex-col gap-3 border-t-[1.5px] border-foreground bg-background p-4 sm:-mx-6 sm:px-6 md:bottom-0 lg:top-6 lg:bottom-auto lg:mx-0 lg:mt-0 lg:rounded-xl lg:border-[1.5px] lg:p-5"
+      className="sticky bottom-16 z-10 -mx-4 mt-auto flex flex-col gap-3 border-t-[1.5px] border-foreground bg-background p-4 sm:-mx-6 sm:px-6 lg:top-6 lg:bottom-auto lg:mx-0 lg:mt-0 lg:rounded-xl lg:border-[1.5px] lg:p-5"
     >
       {offline ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -122,14 +122,14 @@ export function OfferResponse({
           </div>
         </>
       ) : (
-        <div className="flex gap-3 lg:flex-col">
+        <div className="flex flex-wrap gap-3 lg:flex-col">
           {canAccept ? (
-            <Button size="touch" className="min-w-0 flex-1 lg:flex-none" isDisabled={pending || offline} onPress={accept} isPending={pending}>
+            <Button size="touch" className="grow lg:grow-0" isDisabled={pending || offline} onPress={accept} isPending={pending}>
               {pending ? "Acceptation…" : available ? "Accepter la demande" : "Passer en ligne et accepter"}
             </Button>
           ) : null}
           {canDecline ? (
-            <Button variant="outline" size="touch" isDisabled={pending || offline} onPress={() => setConfirmDecline(true)}>
+            <Button variant="outline" size="touch" className="grow lg:grow-0" isDisabled={pending || offline} onPress={() => setConfirmDecline(true)}>
               Décliner
             </Button>
           ) : null}

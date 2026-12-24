@@ -10,9 +10,8 @@ import {
   refuseQuote,
   scheduleQuote,
 } from "@/lib/customer/request-actions";
-import { formatCents, type Quote } from "@/lib/quote";
+import { formatCents, slotText, type Quote } from "@/lib/quote";
 
-import { slotText } from "./slot-text";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 
 // Choix du restaurateur sur le devis (R03, F15) : réparer maintenant, planifier, choisir un créneau, refuser. Un

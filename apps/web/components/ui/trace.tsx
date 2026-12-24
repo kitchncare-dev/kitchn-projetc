@@ -10,14 +10,6 @@ import { cn } from "@/lib/utils";
 
 export type TraceStatus = "done" | "running" | "action" | "error" | "neutral";
 
-const ICON_TONE: Record<TraceStatus, string> = {
-  done: "text-foreground",
-  running: "text-info",
-  action: "text-foreground",
-  error: "text-destructive",
-  neutral: "text-muted-foreground",
-};
-
 /** Liste des étapes. */
 export function Trace({ className, children, label }: { className?: string; children: ReactNode; label?: string }) {
   return (
@@ -60,15 +52,12 @@ export function TraceLine({
   );
 }
 
-/** Icône de l'étape (lucide), colorée selon son état. */
-export function TraceIcon({ status = "done", children }: { status?: TraceStatus; children: ReactNode }) {
+/** Voyant de l'étape (`Lamp`), ou roue de l'étape en cours. */
+export function TraceIcon({ children }: { children: ReactNode }) {
   return (
     <span
       data-slot="trace-icon"
-      className={cn(
-        "relative grid size-5 shrink-0 place-items-center bg-background [&_svg]:size-5",
-        ICON_TONE[status],
-      )}
+      className="relative grid size-5 shrink-0 place-items-center bg-background text-info [&_svg]:size-4.5"
     >
       {children}
     </span>

@@ -119,7 +119,7 @@ export function Toaster() {
   const assertive = current.filter((item) => item.tone === "error");
   return (
     // Au-dessus de la barre de navigation du téléphone ; en bas à droite sur ordinateur.
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:inset-x-auto md:right-6 md:bottom-6 md:items-end md:px-0">
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:inset-x-auto md:right-6 lg:bottom-6 md:items-end md:px-0">
       <div role="status" aria-live="polite" className="flex w-full flex-col gap-2 md:w-96">
         {said ? (
           <p key={said.id} className="sr-only">

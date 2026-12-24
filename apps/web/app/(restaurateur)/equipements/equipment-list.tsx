@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { FilterChips } from "@/components/ui/filter-chips";
+import { ListTools } from "@/components/ui/list-tools";
 import { RowChevron, RowList, RowMeta, RowTitle, rowClass, rowLinkClass } from "@/components/ui/row-list";
 import { SearchField } from "@/components/ui/search-field";
 import { Status } from "@/components/ui/status";
@@ -140,7 +141,7 @@ export function EquipmentList({
     // La ligne disparaît : le focus revient sur le décompte, juste au-dessus de la liste.
     if (archive && !archived) countRef.current?.focus();
     toast({
-      title: archive ? `« ${item.display_name} » archivé` : `« ${item.display_name} » restauré`,
+      title: archive ? `« ${item.display_name} » archivé` : `« ${item.display_name} » restauré`,
       description: archive
         ? "Il n'apparaît plus dans vos équipements ni dans une nouvelle demande."
         : undefined,
@@ -177,15 +178,17 @@ export function EquipmentList({
       ) : null}
 
       {noEquipmentAtAll ? null : (
-        <div className="flex flex-col gap-3">
-          <SearchField
-            className="sm:max-w-xl"
-            label="Rechercher un équipement"
-            placeholder="Nom, marque, modèle, n° de série"
-            value={search}
-            onChange={setSearch}
-            autoComplete="off"
-          />
+        <ListTools
+          search={
+            <SearchField
+              label="Rechercher un équipement"
+              placeholder="Nom, marque, modèle, n° de série"
+              value={search}
+              onChange={setSearch}
+              autoComplete="off"
+            />
+          }
+        >
           {libraries.length > 1 ? (
             <FilterChips
               label="Filtrer par bibliothèque"
@@ -197,7 +200,7 @@ export function EquipmentList({
               }))}
             />
           ) : null}
-        </div>
+        </ListTools>
       )}
 
       {queuedCreates.length > 0 ? (
@@ -252,7 +255,7 @@ export function EquipmentList({
         >
           {q
             ? "Vérifiez l'orthographe, ou cherchez par marque, modèle ou numéro de série."
-            : "Les équipements archivés n'apparaissent qu'avec « Voir les archivés »."}
+            : "Les équipements archivés n'apparaissent qu'avec « Voir les archivés »."}
         </EmptyState>
       ) : visible.length > 0 ? (
         <>

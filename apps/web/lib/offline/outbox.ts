@@ -111,7 +111,7 @@ export async function loadOutbox(ownerId: string) {
 export async function enqueue<V>(
   input: Pick<OutboxItem<V>, "kind" | "ownerId" | "variables" | "fileIds" | "label">,
 ): Promise<OutboxItem<V>> {
-  if (!handlers.has(input.kind)) throw new Error(`Action « ${input.kind} » non autorisée en file.`);
+  if (!handlers.has(input.kind)) throw new Error(`Action « ${input.kind} » non autorisée en file.`);
   const item: OutboxItem<V> = {
     ...input,
     id: crypto.randomUUID(),

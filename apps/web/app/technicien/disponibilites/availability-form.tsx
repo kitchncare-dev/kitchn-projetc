@@ -73,7 +73,7 @@ export function AvailabilityForm({
           .sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start))
       : [];
     if (fixed && weekly.length === 0) {
-      setError("Cochez au moins un jour, ou choisissez « À toute heure ».");
+      setError("Cochez au moins un jour, ou choisissez « À toute heure ».");
       return;
     }
     const failure = await save({ is_available: available, weekly_hours: weekly });

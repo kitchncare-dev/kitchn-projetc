@@ -80,7 +80,7 @@ export function ProfileMenu({
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left hover:bg-secondary md:px-2"
       >
-        <Avatar firstName={firstName} lastName={lastName} size="sm" className="hidden md:inline-flex" />
+        <Avatar firstName={firstName} lastName={lastName} size="sm" className="hidden sm:inline-flex" />
         <span aria-hidden="true" className="min-w-0">
           <span className="block truncate leading-tight font-semibold">{establishment?.name ?? organization}</span>
           <span className="block truncate text-sm leading-tight text-muted-foreground">
@@ -95,7 +95,7 @@ export function ProfileMenu({
           className={cn(
             "float-panel absolute left-0 z-20 max-h-[calc(100dvh-10rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto",
             placement === "above" ? "bottom-full mb-2" : "top-full mt-2",
-            placement === "end" && "md:right-0 md:left-auto",
+            placement === "end" && "lg:right-0 lg:left-auto",
           )}
         >
           <div className="px-4 py-3">

@@ -3,12 +3,13 @@ import Link from "next/link";
 
 import { AdminBack } from "@/components/admin/admin-nav";
 import { AdminPage } from "@/components/admin/admin-page";
-import { ListSearch, ListTools, Pager } from "@/components/admin/list-controls";
+import { ListSearch, Pager } from "@/components/admin/list-controls";
 import { RecordList, RecordRow } from "@/components/admin/record-list";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Fronton, PageBody } from "@/components/ui/fronton";
+import { ListTools } from "@/components/ui/list-tools";
 import { Notice } from "@/components/ui/notice";
 import { Status } from "@/components/ui/status";
 import { TabLinks } from "@/components/ui/tab-links";

@@ -65,7 +65,7 @@ async function AccountView({ secondFactorHref }: { secondFactorHref?: string }) 
         <FormSection
           split
           title="Affichage"
-          description="Pour cet appareil. « Auto » suit le réglage de votre téléphone ou de votre ordinateur."
+          description="Pour cet appareil. « Auto » suit le réglage de votre téléphone ou de votre ordinateur."
         >
           <ColorSchemeSwitch className="max-w-sm" />
         </FormSection>

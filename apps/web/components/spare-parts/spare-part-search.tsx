@@ -87,7 +87,7 @@ export async function SparePartSearch({
         </EmptyState>
       ) : result.items.length === 0 ? (
         <EmptyState
-          title={query.q ? `Aucune pièce pour « ${query.q} »` : "Aucune pièce proposée"}
+          title={query.q ? `Aucune pièce pour « ${query.q} »` : "Aucune pièce proposée"}
           action={
             query.q ? (
               <Link href={base} className={buttonVariants({ variant: "outline" })}>

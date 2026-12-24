@@ -77,7 +77,7 @@ export function SpaceNav({
 
   if (placement === "top") {
     return (
-      <nav aria-label={label} className="hidden self-stretch md:block">
+      <nav aria-label={label} className="hidden self-stretch lg:block">
         <ul className="flex h-full items-stretch gap-1">
           {ITEMS.map((item) => (
             <li key={item.href} className="flex">
@@ -85,9 +85,9 @@ export function SpaceNav({
                 href={item.href}
                 aria-current={isCurrent(item.href) ? "page" : undefined}
                 className={cn(
-                  "relative inline-flex min-h-11 items-center px-3 text-sm font-semibold transition-colors duration-100 focus-visible:-outline-offset-3 lg:px-4",
+                  "relative inline-flex min-h-11 items-center px-3 text-sm font-semibold transition-colors duration-100 focus-visible:-outline-offset-3 xl:px-4",
                   isCurrent(item.href)
-                    ? "text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-foreground lg:after:inset-x-4"
+                    ? "text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-foreground xl:after:inset-x-4"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -103,11 +103,11 @@ export function SpaceNav({
   return (
     <nav
       aria-label={label}
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul
         className={cn(
-          "grid",
+          "mx-auto grid max-w-2xl",
           ITEMS.length === 5 ? "grid-cols-5" : ITEMS.length === 4 ? "grid-cols-4" : "grid-cols-3",
         )}
       >

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
+import { AnimatePresence, motion, type Transition } from "motion/react";
 import {
   Input as InputPrimitive,
   TextField as TextFieldPrimitive,
@@ -11,6 +11,7 @@ import {
 import { controlClass } from "@/components/ui/control";
 import { FieldDescription, FieldError, Label } from "@/components/ui/field";
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, isPasswordValid } from "@/lib/auth/password";
+import { REDUCED_MOTION, useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
 // Champ « mot de passe » d'une création de compte (inscriptions restaurateur et technicien).
@@ -127,7 +128,7 @@ export function NewPasswordField({
   const [selection, setSelection] = useState({ start: 0, end: 0, scroll: 0 });
   const input = useRef<HTMLInputElement>(null);
   const frame = useRef(0);
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useMediaQuery(REDUCED_MOTION);
 
   const chars = Array.from(value);
   const level = passwordStrength(value);
