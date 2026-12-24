@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+
 import type { GcpHttp } from '../gcp/http.js';
 import type { ActionRecord } from '../policy/engine.js';
-import { WorkflowExecutor } from './workflow-executor.js';
+import type { RunbookId } from '../llm/catalogue.js';
+import { repoPolicies } from '../testing/fakes.js';
+import { WorkflowExecutor, WORKFLOWS } from './workflow-executor.js';
 
 const action: ActionRecord = {
   id: 'inc-1-scale_cloud_run',
@@ -47,8 +51,17 @@ describe('WorkflowExecutor', () => {
   it('échec du workflow, et runbook sans workflow (catalogue fermé)', async () => {
     const executor = new WorkflowExecutor(http([{ state: 'FAILED', error: { payload: 'cible refusée' } }]), 'p', 'r', () => Promise.resolve());
     expect(await executor.execute(action, 10_000)).toEqual({ state: 'failed', detail: 'FAILED cible refusée' });
-    expect(executor.canExecute('cloud_sql_scale')).toBe(false);
-    expect((await executor.execute({ ...action, runbook: 'cloud_sql_scale' }, 10_000)).state).toBe('failed');
+    expect(executor.canExecute('cloud_sql_diagnostic')).toBe(false);
+    expect((await executor.execute({ ...action, runbook: 'cloud_sql_diagnostic' }, 10_000)).state).toBe('failed');
+  });
+
+  it('chaque runbook « change » du dépôt a son workflow, déclaré dans Terraform', () => {
+    const terraform = readFileSync(new URL('../../../../infra/modules/sre-agent/execution.tf', import.meta.url), 'utf8');
+    for (const [id, runbook] of Object.entries(repoPolicies().runbooks)) {
+      const workflow = WORKFLOWS[id as RunbookId];
+      expect([id, workflow !== undefined]).toEqual([id, runbook.kind === 'change']);
+      if (workflow) expect(terraform).toContain(`${workflow} `);
+    }
   });
 
   it('toujours en cours au délai : « running »', async () => {

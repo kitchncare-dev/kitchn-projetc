@@ -46,6 +46,14 @@ const outputSchema = z.discriminatedUnion('action', [
     target: z.string(),
     parameters: z.strictObject({ tier: z.string().regex(/^db-[a-z0-9-]{1,40}$/) }),
   }),
+  z.strictObject({ ...common, action: z.literal('restart_cloud_run'), target: z.string(), parameters: z.strictObject({}) }),
+  z.strictObject({
+    ...common,
+    action: z.literal('limit_cloud_run_instances'),
+    target: z.string(),
+    parameters: z.strictObject({ max_instances: z.number().int().min(1).max(10) }),
+  }),
+  z.strictObject({ ...common, action: z.literal('run_cloud_run_job'), target: z.string(), parameters: z.strictObject({}) }),
 ]);
 
 export type ModelProposal = z.infer<typeof outputSchema>;

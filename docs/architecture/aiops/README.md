@@ -187,7 +187,9 @@ Décision enregistrée avec le diagnostic (`diagnostics/{id}.decision`) : `outco
 Livrable : le moteur accepte ou refuse une proposition du modèle de façon indépendante, avec la raison.
 
 ### Phase 5 : workflows et exécution (P1, remédiation)
-- [ ] `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-sql-diagnostic`, `sre-cloud-sql-scale`.
+- [x] `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-run-restore`.
+- [ ] *(Terraform écrit le 2026-12-24, non appliqué, jamais exécuté)* `sre-cloud-run-restart`, `sre-cloud-run-job`, `sre-cloud-sql-scale` ; droits : module `sre-remediation`. À appliquer : `infra/envs/dev`, puis `infra/envs/aiops-dev`, puis un essai de chaque runbook.
+- [ ] Retour automatique à la capacité précédente après `scale_cloud_run` et `limit_cloud_run_instances`.
 - [ ] Connecteurs Google Cloud, comptes d'exécution, préconditions revérifiées, relances, délais, conditions d'arrêt.
 - [ ] Retour du résultat à l'agent, journalisation de chaque opération.
 

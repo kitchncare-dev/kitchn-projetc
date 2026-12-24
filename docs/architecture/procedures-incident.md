@@ -30,14 +30,15 @@ Règles communes :
 
 **Corriger** : correctif par PR, avec un test qui reproduit l'erreur.
 
-## 3. Connexions à la base saturées
+## 3. Connexions à la base saturées (alerte « Base : connexions presque épuisées », plus de 18 pendant 5 min)
 Repères : chaque instance de l'API ouvre 5 connexions au plus (`database-config.ts`), le worker aussi ; dev en `db-f1-micro`, qui accepte peu de connexions. Total = 5 × (instances de l'API + instances du worker) + migrations.
 
 **Constater** : Cloud SQL, connexions actives proches du maximum ; journaux de l'API avec `P2024` ou `too many connections`.
 
 **Stabiliser**
 - Ne pas monter le nombre d'instances de l'API : chaque instance prend 5 connexions de plus.
-- Abaisser temporairement le maximum d'instances de `my-api` si une rafale de démarrages sature la base, le temps de la corriger.
+- Abaisser temporairement le maximum d'instances de `my-api` si une rafale de démarrages sature la base, le temps de la corriger. En dev, l'agent peut le proposer (`limit_cloud_run_instances`) ; le maximum est ensuite à remonter à la main.
+- En dev, l'agent peut aussi proposer un palier supérieur (`cloud_sql_scale`) : la base redémarre ; reporter `db_tier` dans Terraform.
 
 **Corriger** (décision humaine, `chantiers-techniques.md`, « Connexions ») : taille de machine supérieure (Cloud SQL, `db_tier`), taille du pool par instance, ou pooler de connexions ; à trancher avec les chiffres d'un test de charge.
 
@@ -54,7 +55,7 @@ Repères : 3 conversions en parallèle au plus, job `my-api-video`, balayage par
 **Constater** : exécutions du job `my-api-video` (en cours, en échec, durée) ; vidéos `PENDING` ou `PROCESSING` depuis longtemps (côté interface : « vidéo en préparation » qui ne finit pas) ; worker en marche (`/etat`, alerte « Worker arrêté »).
 
 **Stabiliser**
-- Worker arrêté : le relancer (`/start_all`) ; le balayage reprend les vidéos en attente.
+- Worker arrêté : le relancer (`/start_all`, ou en dev l'action `restart_cloud_run` proposée par l'agent) ; le balayage reprend les vidéos en attente.
 - Job en échec répété (mémoire, délai) : lire ses journaux ; après trois tentatives, la vidéo passe en `FAILED` (affichée en échec dans l'interface).
 - File longue mais saine : attendre ; relever le plafond de 3 est une décision (ADR 0026, coût), pas un geste d'urgence.
 
@@ -66,7 +67,7 @@ Repères : service `file-scanner`, appelé par `my-api-worker` après chaque dé
 **Constater** : journaux du worker `file_scan_failed`, `file_scan_late` (plus d'une heure d'attente), `file_infected` ; journaux de `file-scanner` (`scan_failed`, `clamav_signatures_stale`) ; dernière exécution du job.
 
 **Stabiliser**
-- Service qui ne démarre pas : bucket des signatures vide (lancer le job) ou mémoire insuffisante. Le balayage reprend seul les fichiers en attente.
+- Service qui ne démarre pas : bucket des signatures vide (lancer le job, ou en dev approuver `run_cloud_run_job` proposé par l'agent) ou mémoire insuffisante. Le balayage reprend seul les fichiers en attente.
 - Un seul fichier en échec répété : trop gros une fois décompressé. Demander une autre version au déposant.
 - Panne longue : `file_scanner_enabled = false` (Terraform) rouvre les fichiers **sans analyse**. C'est une décision du propriétaire, pas un geste d'urgence.
 

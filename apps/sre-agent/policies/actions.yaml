@@ -67,8 +67,39 @@ runbooks:
   cloud_sql_scale:
     description: Changer le palier de l'instance (redémarrage, coût)
     kind: change
-    certified_level: L1
+    # Exécutable en dev depuis le 2026-12-24 (demande du propriétaire), toujours après approbation sur Telegram :
+    # l'instance redémarre et coûte plus cher. Staging et prod restent L1 par leur environnement.
+    certified_level: L2
     requires_approval: true
     diagnoses: [database_saturation]
     severities: [critical, high]
+    min_confidence: 0.8
+
+  # Trois runbooks ajoutés le 2026-12-24 à la demande du propriétaire (fiches : ADR 0021). Dev seulement
+  # (permissions.yaml), toujours soumis à approbation sur Telegram, quel que soit le niveau.
+  restart_cloud_run:
+    description: Redémarrer un service bloqué (nouvelle révision, même image, même configuration)
+    kind: change
+    certified_level: L2
+    requires_approval: true
+    diagnoses: [worker_stopped, dependency_failure]
+    severities: [critical, high]
+    min_confidence: 0.8
+
+  limit_cloud_run_instances:
+    description: Baisser le nombre maximal d'instances quand les connexions saturent la base
+    kind: change
+    certified_level: L2
+    requires_approval: true
+    diagnoses: [database_saturation]
+    severities: [critical, high]
+    min_confidence: 0.8
+
+  run_cloud_run_job:
+    description: Relancer un job planifié en échec ou en retard (signatures antivirus), sans paramètre
+    kind: change
+    certified_level: L2
+    requires_approval: true
+    diagnoses: [scheduled_job_failed]
+    severities: [critical, high, medium]
     min_confidence: 0.8

@@ -1,0 +1,129 @@
+# Runbook cloud_sql_scale (ADR 0021) : passer l'instance Cloud SQL à un palier supérieur (redémarrage, coût). Lancé
+# par sre-agent après approbation du propriétaire. Tout est revérifié ici : cible, palier de la liste (TIERS, du plus
+# petit au plus grand), hausse d'au plus MAX_STEPS_UP crans, interrupteur général, mode maintenance, instance prête.
+# Seul le champ settings.tier est envoyé ; aucune connexion à la base.
+# Identité : sre-orchestrator-sa ; modification avec un jeton court de sre-remediation-sa.
+main:
+  params: [input]
+  steps:
+    - check:
+        assign:
+          - target: ${input.target}
+          - wanted: ${input.parameters.tier}
+          - targets: ${text.split(sys.get_env("TARGETS"), ",")}
+          - tiers: ${text.split(sys.get_env("TIERS"), ",")}
+    - check_values:
+        switch:
+          - condition: ${not(target in targets)}
+            raise: "cible_refusee"
+          - condition: ${not(wanted in tiers)}
+            raise: "palier_refuse"
+    - kill_switch:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/kill_switch"}
+          auth:
+            type: OAuth2
+        result: switch_doc
+    - check_kill_switch:
+        switch:
+          - condition: ${map.get(switch_doc.body, ["fields", "enabled", "booleanValue"]) != false}
+            raise: "interrupteur_active"
+    - maintenance:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/maintenance"}
+          auth:
+            type: OAuth2
+        result: maintenance_doc
+    - check_maintenance:
+        switch:
+          - condition: ${map.get(maintenance_doc.body, ["fields", "active", "booleanValue"]) != false}
+            raise: "maintenance_active"
+    - impersonate:
+        call: http.post
+        args:
+          url: ${"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + sys.get_env("REMEDIATION_SA") + ":generateAccessToken"}
+          auth:
+            type: OAuth2
+          body:
+            scope: ["https://www.googleapis.com/auth/cloud-platform"]
+            lifetime: "1800s"
+        result: token
+    - prepare:
+        assign:
+          - headers:
+              Authorization: ${"Bearer " + token.body.accessToken}
+          - instance_url: ${"https://sqladmin.googleapis.com/v1/projects/" + sys.get_env("APP_PROJECT") + "/instances/" + target}
+    - read_before:
+        call: http.get
+        args:
+          url: ${instance_url}
+          headers: ${headers}
+        result: before
+    - current:
+        assign:
+          - old_tier: ${before.body.settings.tier}
+          - old_rank: -1
+          - new_rank: -1
+    - rank_tiers:
+        for:
+          value: tier
+          index: i
+          in: ${tiers}
+          steps:
+            - rank:
+                assign:
+                  - old_rank: ${if(tier == old_tier, i, old_rank)}
+                  - new_rank: ${if(tier == wanted, i, new_rank)}
+    - check_step:
+        switch:
+          - condition: ${before.body.state != "RUNNABLE"}
+            raise: "instance_non_prete"
+          - condition: ${old_rank < 0}
+            raise: "palier_actuel_inconnu"
+          - condition: ${new_rank <= old_rank}
+            raise: "palier_non_superieur"
+          - condition: ${new_rank - old_rank > int(sys.get_env("MAX_STEPS_UP"))}
+            raise: "hausse_trop_grande"
+    # settingsVersion : refusé par Cloud SQL si les réglages ont changé depuis la lecture
+    - patch:
+        call: http.request
+        args:
+          method: PATCH
+          url: ${instance_url}
+          headers: ${headers}
+          body:
+            settings:
+              tier: ${wanted}
+              settingsVersion: ${before.body.settings.settingsVersion}
+    - init_wait:
+        assign:
+          - attempts: 0
+    # Une minute avant la première lecture : l'instance reste « prête » quelques secondes avant de redémarrer
+    - first_wait:
+        call: sys.sleep
+        args:
+          seconds: 45
+    - wait:
+        call: sys.sleep
+        args:
+          seconds: 15
+    - read_instance:
+        call: http.get
+        args:
+          url: ${instance_url}
+          headers: ${headers}
+        result: instance
+    # Quinze minutes au plus ; au-delà, « en_cours » : la vérification de l'agent relira le palier
+    - settled:
+        switch:
+          - condition: ${(instance.body.state != "RUNNABLE" or instance.body.settings.tier != wanted) and attempts < 60}
+            assign:
+              - attempts: ${attempts + 1}
+            next: wait
+    - done:
+        return:
+          status: ${if(instance.body.state == "RUNNABLE" and instance.body.settings.tier == wanted, "ok", "en_cours")}
+          target: ${target}
+          tier: ${old_tier + " -> " + wanted}

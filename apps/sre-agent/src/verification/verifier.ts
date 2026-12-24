@@ -81,6 +81,9 @@ export function judge(action: ActionRecord, evidence: Evidence, now: Date, t: Ve
   if (evidence.related?.some((i) => i.openedAt.getTime() > finishedAt.getTime())) {
     return { outcome: 'failed', reason: 'relapse' };
   }
+  // Job relancé : son exécution réussie est la preuve. L'alerte porte sur un journal ou un échec passé et ne se
+  // referme que par auto_close (60 min) : l'attendre ferait échouer une relance réussie.
+  if (action.runbook === 'run_cloud_run_job' && changeInPlace === true) return { outcome: 'proven' };
   // Un autre incident lié déjà en cours avant l'action : rien n'est prouvé tant qu'il dure
   const relatedFiring = evidence.related === null || evidence.related.length > 0;
 
@@ -118,7 +121,7 @@ export interface VerificationDeps {
     Pick<MaintenanceRepository, 'readMaintenance'> &
     Pick<BaselineRepository, 'readBaseline'>;
   executor: Pick<Executor, 'status'>;
-  collectors: Pick<Collectors, 'revisions' | 'cloudRunConfig' | 'requestCounts'>;
+  collectors: Pick<Collectors, 'revisions' | 'cloudRunConfig' | 'requestCounts' | 'cloudSql' | 'cloudRunJob'>;
   logger: Logger;
   notifier?: Notifier;
   thresholds: VerificationThresholds;
@@ -251,7 +254,9 @@ export class VerificationService {
       this.deps.logger.log('INFO', 'verification_succeeded', { actionId: action.id, runbook: action.runbook, target: action.target });
       const minutes = Math.round((now.getTime() - finishedAt.getTime()) / MINUTE);
       await this.notify(
-        `✅ ${label} : rétablissement vérifié (${minutes} min après l'action) : changement en place, incident résolu et stable, erreurs sous le seuil.`,
+        action.runbook === 'run_cloud_run_job'
+          ? `✅ ${label} : la tâche s'est terminée avec succès. L'alerte se refermera d'elle-même.`
+          : `✅ ${label} : rétablissement vérifié (${minutes} min après l'action) : changement en place, incident résolu et stable, erreurs sous le seuil.`,
       );
       return 'succeeded';
     }
@@ -289,7 +294,8 @@ export class VerificationService {
         if (revisions.length === 0 || typeof p.revision !== 'string') return null;
         return revisions.some((r) => r.name === p.revision && r.trafficPercent === 100);
       }
-      case 'scale_cloud_run': {
+      case 'scale_cloud_run':
+      case 'limit_cloud_run_instances': {
         const settings = settingsOf(await this.deps.collectors.cloudRunConfig(target, this.signal()));
         if (!settings) return null;
         if (typeof p.min_instances === 'number' && settings.minInstances !== p.min_instances) return false;
@@ -304,6 +310,23 @@ export class VerificationService {
         const settings = settingsOf(config);
         if (!settings || !baseline) return null;
         return driftFromBaseline(settings, baseline).length === 0;
+      }
+      case 'restart_cloud_run': {
+        // Une révision créée depuis la proposition sert tout le trafic
+        const serving = (await this.deps.collectors.revisions(target, this.signal())).find((r) => r.trafficPercent === 100);
+        if (!serving?.createdAt) return null;
+        return serving.ready === true && Date.parse(serving.createdAt) >= action.createdAt.getTime();
+      }
+      case 'run_cloud_run_job': {
+        const { latestExecution: latest } = await this.deps.collectors.cloudRunJob(target.project, target.location, action.target, this.signal());
+        if (!latest?.createdAt || latest.status === 'running' || latest.status === 'unknown') return null;
+        return latest.status === 'succeeded' && Date.parse(latest.createdAt) >= action.createdAt.getTime();
+      }
+      case 'cloud_sql_scale': {
+        const sql = await this.deps.collectors.cloudSql(target.project, action.target, this.signal());
+        // Encore en redémarrage : on attend le top suivant
+        if (!sql.tier || sql.state !== 'RUNNABLE') return null;
+        return sql.tier === p.tier;
       }
       default:
         // Runbook sans workflow : jamais exécuté, donc jamais vérifié

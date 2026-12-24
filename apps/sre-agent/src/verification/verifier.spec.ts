@@ -5,7 +5,7 @@ import { InMemoryIncidentRepository } from '../incidents/repository.js';
 import type { Notification, Notifier } from '../notify/bridge-notifier.js';
 import { MemoryLogger } from '../observability/logger.js';
 import type { ActionRecord } from '../policy/engine.js';
-import { fakeCloudRunConfig, fakeCollectors, repoPolicies } from '../testing/fakes.js';
+import { fakeCloudRunConfig, fakeCloudSql, fakeCollectors, repoPolicies } from '../testing/fakes.js';
 import { judge, VerificationService, type Evidence } from './verifier.js';
 
 const thresholds = repoPolicies().thresholds.verification;
@@ -248,6 +248,50 @@ describe('Vérification après action : balayage', () => {
     await ctx.service.sweep();
     expect(ctx.status()).toBe('verification_failed');
     expect(ctx.notifier.sent[0]).toContain("n'est pas en place");
+  });
+
+  it('redémarrage : prouvé par une révision créée depuis la proposition', async () => {
+    const serving = (createdAt: string) => () =>
+      Promise.resolve([{ name: 'my-api-worker-00044-new', createdAt, trafficPercent: 100, ready: true }]);
+    const restart = action({ runbook: 'restart_cloud_run', target: 'my-api-worker', parameters: {} });
+    const done = setup({ collectors: { revisions: serving('2026-12-22T09:58:00Z') } });
+    done.repository.actions.set('inc-1-rollback_cloud_run', restart);
+    await done.service.sweep();
+    expect(done.status()).toBe('succeeded');
+    const unchanged = setup({ collectors: { revisions: serving('2026-12-22T09:00:00Z') } });
+    unchanged.repository.actions.set('inc-1-rollback_cloud_run', restart);
+    await unchanged.service.sweep();
+    expect(unchanged.status()).toBe('verification_failed');
+  });
+
+  it('job relancé : son succès suffit, même si l’alerte ne s’est pas encore refermée', async () => {
+    const execution = (status: 'succeeded' | 'running' | 'failed', createdAt = '2026-12-22T09:55:00Z') => () =>
+      Promise.resolve({ latestExecution: { createdAt, completedAt: null, status }, recentExecutions: [] });
+    const verdictOf = async (cloudRunJob: Collectors['cloudRunJob']) => {
+      const ctx = setup({ collectors: { cloudRunJob } });
+      ctx.repository.incidents.set('inc-1', incident({ state: 'FIRING', resolvedAt: null }));
+      ctx.repository.actions.set('inc-1-rollback_cloud_run', action({ runbook: 'run_cloud_run_job', target: 'file-scanner-signatures', parameters: {} }));
+      await ctx.service.sweep();
+      return ctx.status();
+    };
+    expect(await verdictOf(execution('succeeded'))).toBe('succeeded');
+    expect(await verdictOf(execution('running'))).toBe('verifying');
+    expect(await verdictOf(execution('failed'))).toBe('verification_failed');
+    // Succès d'avant la proposition : ce n'est pas notre relance
+    expect(await verdictOf(execution('succeeded', '2026-12-22T06:00:00Z'))).toBe('verification_failed');
+  });
+
+  it('palier de la base : attendu pendant le redémarrage, prouvé une fois en place', async () => {
+    const scale = action({ runbook: 'cloud_sql_scale', target: 'monapp-dev-db', parameters: { tier: 'db-g1-small' } });
+    const verdictOf = async (state: string, tier: string) => {
+      const ctx = setup({ collectors: { cloudSql: () => Promise.resolve(fakeCloudSql({ state, tier })), requestCounts: () => Promise.resolve([]) } });
+      ctx.repository.actions.set('inc-1-rollback_cloud_run', scale);
+      await ctx.service.sweep();
+      return ctx.status();
+    };
+    expect(await verdictOf('RUNNABLE', 'db-g1-small')).toBe('succeeded');
+    expect(await verdictOf('MAINTENANCE', 'db-g1-small')).toBe('verifying');
+    expect(await verdictOf('RUNNABLE', 'db-f1-micro')).toBe('verification_failed');
   });
 
   it('mode maintenance : suspendue, puis « unverified » à l’échéance (pas un échec)', async () => {

@@ -144,13 +144,10 @@ export class Diagnoser {
           const decision = await this.decider.decide(incident, result.proposal, {
             revisions: (target ? facts.revisions.get(target) : undefined) ?? [],
             cloudSql: (target ? facts.cloudSql.get(target) : undefined) ?? null,
+            job: (target ? facts.jobs.get(target) : undefined) ?? null,
+            currentSettings: (target ? facts.cloudRunSettings.get(target) : undefined) ?? null,
             // Référence relue au moment de décider (jamais celle du contexte envoyé au modèle) ; erreur : aucune
-            ...(restoring
-              ? {
-                  currentSettings: facts.cloudRunSettings.get(target) ?? null,
-                  baseline: await this.repository.readBaseline(target).catch(() => null),
-                }
-              : {}),
+            ...(restoring ? { baseline: await this.repository.readBaseline(target).catch(() => null) } : {}),
           });
           return this.finish(incident, started, 'done', result.proposal, 'ok', usage, context.context_gaps, tools.calls, decision);
         }

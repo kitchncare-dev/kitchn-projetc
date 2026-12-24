@@ -131,6 +131,39 @@ describe('Collecteurs : configuration en direct', () => {
     expect(findPersonalData(JSON.stringify([sql, redis]))).toBeNull();
   });
 
+  it('job Cloud Run : dates et issue des exécutions seulement ; Redis : part de mémoire utilisée', async () => {
+    const http = {
+      get: (url: string) => {
+        if (url.includes('/executions')) {
+          return Promise.resolve({
+            executions: [
+              {
+                createTime: '2026-12-24T06:23:00Z',
+                failedCount: 1,
+                conditions: [{ type: 'Completed', executionReason: 'NON_ZERO_EXIT_CODE', message: 'jean@exemple.fr' }],
+              },
+            ],
+          });
+        }
+        if (url.includes('/jobs/')) {
+          return Promise.resolve({ latestCreatedExecution: { createTime: '2026-12-24T06:23:00Z', completionStatus: 'EXECUTION_FAILED' } });
+        }
+        if (url.includes('timeSeries')) {
+          return Promise.resolve({ timeSeries: [{ points: [{ value: { doubleValue: 0.61 } }, { value: { doubleValue: 0.853 } }] }] });
+        }
+        return Promise.resolve({ state: 'READY' });
+      },
+    } as unknown as GcpHttp;
+    const collectors = new GcpCollectors(http);
+    expect(await collectors.cloudRunJob('p', 'r', 'file-scanner-signatures', signal)).toEqual({
+      latestExecution: { createdAt: '2026-12-24T06:23:00Z', completedAt: null, status: 'failed' },
+      recentExecutions: [
+        { createdAt: '2026-12-24T06:23:00Z', completedAt: null, succeededTasks: 0, failedTasks: 1, reason: 'NON_ZERO_EXIT_CODE' },
+      ],
+    });
+    expect((await collectors.redis('p', 'r', 'queues-dev', signal)).memoryUsageRatio).toBe(0.85);
+  });
+
   it('agrège les métriques en une vingtaine de points, quelle que soit la fenêtre', () => {
     const until = new Date('2026-12-20T12:00:00Z');
     expect(alignmentSeconds(new Date(until.getTime() - 3_600_000), until)).toBe(300);

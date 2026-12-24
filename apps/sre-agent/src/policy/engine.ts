@@ -1,4 +1,4 @@
-import type { CloudSqlState, Revision } from '../diagnostics/collectors.js';
+import type { CloudRunJobState, CloudSqlState, Revision } from '../diagnostics/collectors.js';
 import { driftFromBaseline, type CloudRunBaseline, type ServiceSettings } from '../baselines/baseline.js';
 import { allowedTargets, type RunbookId, type TargetAllowlist } from '../llm/catalogue.js';
 import type { ModelProposal } from '../llm/schemas.js';
@@ -88,7 +88,9 @@ export interface BreakerState {
 export interface Facts {
   revisions: Revision[];
   cloudSql: CloudSqlState | null;
-  /** restore_cloud_run_config : réglages lus en direct sur la cible, et sa dernière configuration validée. */
+  /** run_cloud_run_job : dernière exécution du job visé. */
+  job?: CloudRunJobState | null;
+  /** Réglages lus en direct sur la cible ; pour restore_cloud_run_config, sa dernière configuration validée. */
   currentSettings?: ServiceSettings | null;
   baseline?: CloudRunBaseline | null;
 }
@@ -248,6 +250,10 @@ function checkParameters(proposal: ModelProposal, policies: PolicySet): string |
     }
     case 'cloud_sql_scale':
       return t.cloud_sql_scale.tiers.includes(proposal.parameters.tier) ? null : 'tier_not_permitted';
+    case 'limit_cloud_run_instances':
+      return proposal.parameters.max_instances < t.limit_cloud_run_instances.lowest_max_instances
+        ? 'max_instances_below_limit'
+        : null;
     default:
       return null;
   }
@@ -315,6 +321,33 @@ function checkPreconditions(
       if (from < 0) return fail('current_tier_not_in_policy');
       if (to <= from) return fail('tier_not_an_upgrade');
       if (to - from > t.cloud_sql_scale.max_steps_up) return fail('tier_step_too_large');
+      return ok();
+    }
+    case 'restart_cloud_run': {
+      // Redémarrer ne répare ni une révision qui ne démarre pas, ni un service réglé à 0 instance. Et si le trafic est
+      // épinglé sur une ancienne révision (après un retour arrière), la nouvelle ne prendrait pas le relais.
+      const newest = facts.revisions
+        .filter((r) => r.createdAt !== null)
+        .sort((a, b) => Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? ''))[0];
+      if (!newest) return fail('revisions_unknown');
+      if (newest.ready !== true) return fail('latest_revision_not_ready');
+      if (newest.trafficPercent !== 100) return fail('traffic_not_on_latest_revision');
+      if (!facts.currentSettings) return fail('current_config_unknown');
+      if (facts.currentSettings.minInstances < 1) return fail('min_instances_zero');
+      return ok();
+    }
+    case 'limit_cloud_run_instances': {
+      const settings = facts.currentSettings;
+      if (!settings) return fail('current_config_unknown');
+      const wanted = proposal.parameters.max_instances;
+      if (wanted >= settings.maxInstances) return fail('not_a_reduction');
+      if (wanted < settings.minInstances) return fail('below_min_instances');
+      return ok();
+    }
+    case 'run_cloud_run_job': {
+      if (!facts.job) return fail('job_state_unknown');
+      const latest = facts.job.latestExecution;
+      if (latest && latest.status !== 'succeeded' && latest.status !== 'failed') return fail('job_already_running');
       return ok();
     }
     default:

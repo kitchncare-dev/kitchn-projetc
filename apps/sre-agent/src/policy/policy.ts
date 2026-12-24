@@ -73,6 +73,9 @@ const thresholdsSchema = z.strictObject({
     regression_window_minutes: positiveInt,
     min_healthy_minutes: positiveInt,
   }),
+  limit_cloud_run_instances: z.strictObject({
+    lowest_max_instances: positiveInt,
+  }),
   circuit_breaker: z.strictObject({
     max_failures: positiveInt,
     window_minutes: positiveInt,

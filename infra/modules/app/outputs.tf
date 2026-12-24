@@ -77,3 +77,8 @@ output "file_scanner_sa_emails" {
     signatures = google_service_account.file_scanner_signatures.email
   }
 }
+
+# Job relançable par l'agent SRE (module sre-remediation)
+output "file_scanner_signatures_job" {
+  value = google_cloud_run_v2_job.file_scanner_signatures.name
+}

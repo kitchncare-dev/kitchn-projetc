@@ -37,9 +37,26 @@ components:
     name: queues-{env}
     hosts: []
     depends_on: []
+  # Jobs : seules les dates et l'issue des exécutions sont lues, jamais leurs journaux
+  my-api-migrate:
+    kind: cloud_run_job
+    name: my-api-migrate
+    hosts: []
+    depends_on: [database]
+  # Antivirus (ADR 0028)
+  file-scanner:
+    kind: cloud_run_service
+    name: file-scanner
+    hosts: []
+    depends_on: []
+  file-scanner-signatures:
+    kind: cloud_run_job
+    name: file-scanner-signatures
+    hosts: []
+    depends_on: []
 
 policy_rules:
-  # Noms des règles d'alerte d'infra/modules/observability (alerts.tf, queues.tf)
+  # Noms des règles d'alerte d'infra/modules/observability (alerts.tf, queues.tf, file-scanner.tf)
   - contains: "l'api"
     components: [my-api]
   - contains: api (/health)
@@ -48,6 +65,8 @@ policy_rules:
     components: [my-web-app]
   - contains: "base :"
     components: [database]
+  - contains: connexions
+    components: [my-api]
   - contains: /dbup
     components: [my-api, database]
   - contains: worker
@@ -55,6 +74,13 @@ policy_rules:
   - contains: balayages
     components: [my-api-worker, redis]
   - contains: migration
-    components: [database]
+    components: [my-api-migrate, database]
+  # Une mémoire Redis pleine vient le plus souvent d'un worker qui ne vide plus les files
   - contains: redis
-    components: [redis]
+    components: [redis, my-api-worker]
+  - contains: signatures antivirus
+    components: [file-scanner-signatures, file-scanner]
+  - contains: analyses antivirus
+    components: [file-scanner, file-scanner-signatures, my-api-worker]
+  - contains: fichier infecté
+    components: [my-api-worker]

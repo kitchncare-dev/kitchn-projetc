@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { ToolDeclaration, ToolSession } from '../llm/vertex-gemini.js';
 import { settingsOf, type ServiceSettings } from '../baselines/baseline.js';
-import type { CloudSqlState, Collectors, Revision } from './collectors.js';
+import type { CloudRunJobState, CloudSqlState, Collectors, Revision } from './collectors.js';
 import type { Component } from './components.js';
 import { findPersonalData } from './privacy.js';
 
@@ -15,6 +15,7 @@ import { findPersonalData } from './privacy.js';
 export class FactStore {
   readonly revisions = new Map<string, Revision[]>();
   readonly cloudSql = new Map<string, CloudSqlState>();
+  readonly jobs = new Map<string, CloudRunJobState>();
   /** Réglages lus en direct (ingress, min/max d'instances) des services Cloud Run ; null si illisibles. */
   readonly cloudRunSettings = new Map<string, ServiceSettings | null>();
 
@@ -47,6 +48,11 @@ export class ComponentReader {
         const sql = await this.collectors.cloudSql(this.project, c.name, signal);
         this.facts.cloudSql.set(c.name, sql);
         return sql;
+      }
+      case 'cloud_run_job': {
+        const job = await this.collectors.cloudRunJob(this.project, this.region, c.name, signal);
+        this.facts.jobs.set(c.name, job);
+        return job;
       }
       case 'redis_instance':
         return this.collectors.redis(this.project, this.region, c.name, signal);
@@ -111,7 +117,7 @@ export class InvestigationTools implements ToolSession {
       {
         name: 'get_component_config',
         description:
-          'Configuration en direct d\u2019un composant : Cloud Run (accès, révision prête, conditions, instances, ressources, sondes, noms des variables), Cloud SQL (état, palier, disque, opérations récentes) ou Redis (état, mémoire, version).',
+          'Configuration en direct d\u2019un composant : Cloud Run (accès, révision prête, conditions, instances, ressources, sondes, noms des variables), Cloud SQL (état, palier, disque, opérations récentes), Redis (état, mémoire et part utilisée, version) ou job Cloud Run (dernières exécutions et leur issue).',
         parameters: { component: component(all) },
       },
       {

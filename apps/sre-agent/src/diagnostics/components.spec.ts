@@ -12,6 +12,8 @@ describe('Composants et rattachement des alertes', () => {
     expect(componentsOf(map, 'prod').filter((c) => c.kind !== 'cloud_run_service').map((c) => c.name)).toEqual([
       'monapp-prod-db',
       'queues-prod',
+      'my-api-migrate',
+      'file-scanner-signatures',
     ]);
   });
 
@@ -48,11 +50,16 @@ describe('Composants et rattachement des alertes', () => {
       ["[DEV] Erreurs serveur de l'API", ['my-api']],
       ["[DEV] Lenteur de l'API", ['my-api']],
       ['[DEV] Worker arrêté', ['my-api-worker', 'redis']],
-      ['[DEV] Migration de base échouée', ['database']],
+      ['[DEV] Migration de base échouée', ['my-api-migrate', 'database']],
       ['[DEV] Base : CPU > 80 %', ['database']],
       ['[DEV] Base : mémoire > 90 %', ['database']],
       ['[DEV] Base : disque > 80 %', ['database']],
-      ['[DEV] Redis : mémoire > 80 %', ['redis']],
+      ['[DEV] Base : connexions presque épuisées', ['database', 'my-api']],
+      ['[DEV] Redis : mémoire > 80 %', ['redis', 'my-api-worker']],
+      ['[DEV] Fichier infecté bloqué', ['my-api-worker']],
+      ['[DEV] Analyses antivirus en retard', ['file-scanner', 'file-scanner-signatures', 'my-api-worker']],
+      ['[DEV] Signatures antivirus périmées', ['file-scanner-signatures', 'file-scanner']],
+      ['[DEV] Mise à jour des signatures antivirus échouée', ['file-scanner-signatures', 'file-scanner']],
       ['[DEV] Balayages du worker arrêtés', ['my-api-worker', 'redis']],
     ];
     for (const [name, expected] of policies) {

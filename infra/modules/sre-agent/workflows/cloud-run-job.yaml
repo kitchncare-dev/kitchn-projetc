@@ -1,0 +1,108 @@
+# Runbook run_cloud_run_job (ADR 0021) : relancer un job planifié en échec ou en retard, sans aucun paramètre (ni
+# commande, ni variable). Lancé par sre-agent après approbation du propriétaire. Tout est revérifié ici : cible,
+# interrupteur général, mode maintenance, aucune exécution en cours.
+# Identité : sre-orchestrator-sa ; lancement avec un jeton court de sre-remediation-sa.
+main:
+  params: [input]
+  steps:
+    - check:
+        assign:
+          - target: ${input.target}
+          - targets: ${text.split(sys.get_env("TARGETS"), ",")}
+    - check_target:
+        switch:
+          - condition: ${not(target in targets)}
+            raise: "cible_refusee"
+    - kill_switch:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/kill_switch"}
+          auth:
+            type: OAuth2
+        result: switch_doc
+    - check_kill_switch:
+        switch:
+          - condition: ${map.get(switch_doc.body, ["fields", "enabled", "booleanValue"]) != false}
+            raise: "interrupteur_active"
+    - maintenance:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/maintenance"}
+          auth:
+            type: OAuth2
+        result: maintenance_doc
+    - check_maintenance:
+        switch:
+          - condition: ${map.get(maintenance_doc.body, ["fields", "active", "booleanValue"]) != false}
+            raise: "maintenance_active"
+    - impersonate:
+        call: http.post
+        args:
+          url: ${"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + sys.get_env("REMEDIATION_SA") + ":generateAccessToken"}
+          auth:
+            type: OAuth2
+          body:
+            scope: ["https://www.googleapis.com/auth/cloud-platform"]
+            lifetime: "1800s"
+        result: token
+    - prepare:
+        assign:
+          - headers:
+              Authorization: ${"Bearer " + token.body.accessToken}
+          - job_url: ${"https://run.googleapis.com/v2/projects/" + sys.get_env("APP_PROJECT") + "/locations/" + sys.get_env("APP_REGION") + "/jobs/" + target}
+    - read_before:
+        call: http.get
+        args:
+          url: ${job_url}
+          headers: ${headers}
+        result: before
+    - previous:
+        assign:
+          - previous_name: ${default(map.get(before.body, ["latestCreatedExecution", "name"]), "")}
+          - previous_status: ${default(map.get(before.body, ["latestCreatedExecution", "completionStatus"]), "")}
+    - check_idle:
+        switch:
+          - condition: ${previous_status == "EXECUTION_RUNNING" or previous_status == "EXECUTION_PENDING"}
+            raise: "execution_deja_en_cours"
+    - run:
+        call: http.post
+        args:
+          url: ${job_url + ":run"}
+          headers: ${headers}
+          body: {}
+        result: operation
+    - init_wait:
+        assign:
+          - attempts: 0
+    - wait:
+        call: sys.sleep
+        args:
+          seconds: 15
+    - read_job:
+        call: http.get
+        args:
+          url: ${job_url}
+          headers: ${headers}
+        result: job
+    - latest:
+        assign:
+          - name: ${default(map.get(job.body, ["latestCreatedExecution", "name"]), "")}
+          - state: ${default(map.get(job.body, ["latestCreatedExecution", "completionStatus"]), "")}
+    - finished:
+        switch:
+          - condition: ${name != previous_name and state == "EXECUTION_SUCCEEDED"}
+            next: done
+          - condition: ${name != previous_name and (state == "EXECUTION_FAILED" or state == "EXECUTION_CANCELLED")}
+            raise: "execution_en_echec"
+          # 18 minutes au plus : le délai du job des signatures est de 15 minutes
+          - condition: ${attempts < 72}
+            assign:
+              - attempts: ${attempts + 1}
+            next: wait
+    - too_long:
+        raise: "execution_trop_longue"
+    - done:
+        return:
+          status: "ok"
+          target: ${target}
+          execution: ${name}

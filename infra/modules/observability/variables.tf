@@ -123,6 +123,12 @@ variable "error_logs_threshold" {
   default     = 20
 }
 
+variable "db_connections_threshold" {
+  description = "Connexions à la base au-delà desquelles on alerte. db-f1-micro en accepte 25, dont 3 réservées ; à relever avec le palier."
+  type        = number
+  default     = 18
+}
+
 # ---------------- Agent SRE (ADR 0018, plan AIOps lot 2) ----------------
 # Vides par défaut : rien n'est créé, la prod reste inchangée tant que le lot 2 n'est pas validé en dev.
 

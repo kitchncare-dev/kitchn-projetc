@@ -69,6 +69,10 @@ module "sre_agent" {
   bridge_service_account = "sa-telegram-bridge@kitchn-dev-515310.iam.gserviceaccount.com"
   remediation_project_id = data.google_project.app_dev.project_id
   remediation_targets    = ["my-api", "my-web-app"]
+  # Runbooks du 2026-12-24 (ADR 0021), toujours approuvés sur Telegram. Droits : module sre_remediation d'envs/dev.
+  worker_targets = ["my-api-worker"]
+  job_targets    = ["file-scanner-signatures"]
+  sql_targets    = ["monapp-dev-db"]
 
   github_repo         = "kitchncare-dev/kitchn-projetc"
   github_subject_repo = "kitchncare-dev@359126054/kitchn-projetc@1465363100"

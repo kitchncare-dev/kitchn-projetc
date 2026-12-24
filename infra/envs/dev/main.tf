@@ -77,14 +77,17 @@ data "google_cloud_run_v2_service" "sre_agent" {
 }
 
 # Actions correctives de l'agent SRE (lot 5, L2 validé par le propriétaire le 2026-12-20) : retour arrière et
-# instances de my-api et my-web-app seulement, par le compte sre-remediation-sa du projet AIOps.
+# instances de my-api et my-web-app, retour arrière et redémarrage du worker, relance du job des signatures antivirus,
+# palier de la base (2026-12-24), par le compte sre-remediation-sa du projet AIOps, après approbation sur Telegram.
 # Couper : remediation_service_account = "".
 module "sre_remediation" {
   source                      = "../../modules/sre-remediation"
   project_id                  = "kitchn-dev-515310"
   region                      = "europe-west9"
   remediation_service_account = local.sre_agent_service_account == "" ? "" : "sre-remediation-sa@kitchn-aiops-dev-515310.iam.gserviceaccount.com"
-  services                    = ["my-api", "my-web-app"]
+  services                    = ["my-api", "my-web-app", "my-api-worker"]
+  jobs                        = [module.app.file_scanner_signatures_job]
+  cloud_sql_instances         = [module.app.db_instance_name]
   runtime_service_accounts    = [module.app.runtime_sa_email, module.app.web_runtime_sa_email]
   artifact_repo_id            = module.app.artifact_repo_id
 }

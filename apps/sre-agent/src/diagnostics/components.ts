@@ -3,7 +3,7 @@ import { z } from 'zod';
 // Composants de l'application et rattachement d'une alerte à ses composants (policies/components.yaml, lot 3 bis).
 // Liste FERMÉE : le contexte du diagnostic et les outils d'enquête du modèle ne lisent que ces composants.
 
-export const COMPONENT_KINDS = ['cloud_run_service', 'cloud_sql_instance', 'redis_instance'] as const;
+export const COMPONENT_KINDS = ['cloud_run_service', 'cloud_run_job', 'cloud_sql_instance', 'redis_instance'] as const;
 export type ComponentKind = (typeof COMPONENT_KINDS)[number];
 
 const componentId = z.string().regex(/^[a-z][a-z0-9-]{0,40}$/);

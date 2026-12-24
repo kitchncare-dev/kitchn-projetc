@@ -222,6 +222,37 @@ locals {
   }
 }
 
+# Connexions : l'API et le worker en ouvrent 5 par instance. Épuisées, chaque nouvelle requête échoue.
+resource "google_monitoring_alert_policy" "db_connections" {
+  project      = var.project_id
+  display_name = "[${local.env_label}] Base : connexions presque épuisées"
+  combiner     = "OR"
+  severity     = "ERROR"
+
+  conditions {
+    display_name = "Plus de ${var.db_connections_threshold} connexions pendant 5 min"
+    condition_threshold {
+      filter          = "metric.type=\"cloudsql.googleapis.com/database/postgresql/num_backends\" AND ${local.db_filter}"
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.db_connections_threshold
+      duration        = "300s"
+      aggregations {
+        alignment_period     = "60s"
+        per_series_aligner   = "ALIGN_MEAN"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+      trigger { count = 1 }
+    }
+  }
+
+  documentation {
+    content   = "Plus de ${var.db_connections_threshold} connexions ouvertes sur ${var.db_instance_name} depuis 5 minutes. Vérifier : nombre d'instances de l'API (5 connexions chacune), palier de l'instance. Ne pas ajouter d'instances. Fiche : docs/architecture/procedures-incident.md, section 3."
+    mime_type = "text/markdown"
+  }
+  alert_strategy { auto_close = "1800s" }
+  notification_channels = local.channels
+}
+
 resource "google_monitoring_alert_policy" "saturation" {
   for_each = local.saturation
 

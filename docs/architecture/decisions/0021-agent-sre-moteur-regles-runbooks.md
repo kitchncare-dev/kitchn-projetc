@@ -45,6 +45,9 @@ Chaque runbook décrit : identifiant ; description ; services concernés ; droit
 | `cloud_sql_diagnostic` | CPU, mémoire, disque, connexions, état, opérations en cours (API d'administration, **sans connexion à la base**) | instance de l'environnement | automatique (lecture) |
 | `cloud_sql_scale` | Changer le palier de l'instance | instance de l'environnement | **approbation humaine** (redémarrage de l'instance, coût) |
 | `restore_cloud_run_config` | Remettre l'accès public (ingress) et le nombre d'instances à la **dernière configuration validée** (fiche ci-dessous, 2026-12-21) | `my-api`, `my-web-app` | **approbation humaine**, toujours |
+| `restart_cloud_run` | Redémarrer un service bloqué : révision identique (même image, mêmes réglages) (2026-12-24) | `my-api-worker`, dev seulement | **approbation humaine**, toujours |
+| `limit_cloud_run_instances` | Baisser le nombre maximal d'instances quand les connexions saturent la base (2026-12-24) | `my-api`, dev seulement | **approbation humaine**, toujours |
+| `run_cloud_run_job` | Relancer un job planifié, sans aucun paramètre (2026-12-24) | `file-scanner-signatures`, dev seulement | **approbation humaine**, toujours |
 | `feature_flag_disable` | Couper une fonctionnalité | — | **reporté** : le projet n'a pas de mécanisme de feature flags |
 | `escalate` | Pas d'action : prévenir un humain avec le diagnostic | — | toujours permis |
 
@@ -63,7 +66,11 @@ Cas d'incidents et réponse attendue :
 | Problème Cloud SQL | `cloud_sql_diagnostic` | automatique |
 | Saturation Cloud SQL | `cloud_sql_scale` | approbation |
 | Incident de droits (IAM) | diagnostic seulement | humain |
-| Worker arrêté, migration échouée | diagnostic seulement (en dev, `rollback_cloud_run` si la cause est une régression de déploiement du worker) | humain |
+| Worker ou balayages arrêtés | en dev, `restart_cloud_run`, ou `rollback_cloud_run` si la cause est une régression de déploiement ; ailleurs, diagnostic seulement | approbation |
+| Connexions à la base épuisées | en dev, `limit_cloud_run_instances` ou `cloud_sql_scale` | approbation |
+| Signatures antivirus en échec ou périmées | en dev, `run_cloud_run_job` | approbation |
+| Migration échouée | diagnostic seulement (issue des exécutions du job) : une migration ne se rejoue jamais seule | humain |
+| Redis presque plein | diagnostic (mémoire utilisée, état du worker) ; si le worker est arrêté, `restart_cloud_run` | approbation |
 | Configuration d'un service modifiée (accès coupé, instances) | `restore_cloud_run_config` | approbation |
 
 ### Fiche du runbook `restore_cloud_run_config` (proposée le 2026-12-21, à valider par le propriétaire)
@@ -85,6 +92,26 @@ Demandée par le propriétaire : « un runbook pour restaurer la dernière confi
 | Retour arrière | La configuration précédente figure dans le compte rendu ; le propriétaire la remet à la main ou par `/shutdown` / `/start_all`. |
 | Autonomie | `certified_level: L2` et `requires_approval: true` : **toujours** approuvé sur Telegram, même si un niveau L3 était un jour accordé. Staging et prod restent en L1 par leur environnement. |
 
+### Fiches des runbooks du 2026-12-24 (demandés par le propriétaire)
+Communes aux quatre : **dev seulement**, `certified_level: L2` et `requires_approval: true` (approuvés sur Telegram même si un niveau L3 était accordé), refus si l'interrupteur, le mode maintenance ou le disjoncteur l'imposent, limites communes (1 action par cible et par heure, 6 par jour), pas de relance automatique. Le workflow revérifie la cible, l'interrupteur, la maintenance et les paramètres.
+
+| Rubrique | `restart_cloud_run` | `limit_cloud_run_instances` | `run_cloud_run_job` | `cloud_sql_scale` |
+|---|---|---|---|---|
+| Workflow | `sre-cloud-run-restart` | `sre-cloud-run-scale` | `sre-cloud-run-job` | `sre-cloud-sql-scale` |
+| Cible | `my-api-worker` | `my-api` | `file-scanner-signatures` | `monapp-dev-db` |
+| Paramètres | aucun | `max_instances` | aucun | `tier` (liste fermée) |
+| Diagnostics | `worker_stopped`, `dependency_failure` | `database_saturation` | `scheduled_job_failed` | `database_saturation` |
+| Préconditions | dernière révision prête et servant 100 % du trafic ; minimum d'au moins 1 instance | configuration lue ; valeur sous le maximum actuel, pas sous le minimum, jamais sous 2 | état du job lu, aucune exécution en cours | instance prête, palier supérieur, 2 crans au plus |
+| Carence | 30 min | 30 min | 60 min (ClamAV bloque un client trop insistant) | 120 min |
+| Droits de `sre-remediation-sa` | rôle `sreRemediationCloudRun` sur le worker | déjà accordés | rôle `sreRemediationRunJob` sur ce job (lire, lancer) | rôle `sreRemediationCloudSqlScale`, condition IAM sur cette instance |
+| Preuve | une révision créée depuis la proposition sert tout le trafic, incident résolu | maximum en place, incident résolu | exécution réussie depuis la proposition ; l'alerte n'est pas attendue (elle ne se referme qu'au bout d'une heure) | palier en place, instance prête, incident résolu |
+| Retour arrière | `rollback_cloud_run` | à la main (console), ou prochain `apply` Terraform | sans objet | à la main ; **reporter `db_tier` dans Terraform**, sinon le prochain `apply` ramène l'ancien palier |
+
+- **Limite assumée** : Cloud SQL n'a pas de droit limité au palier. `cloudsql.instances.update` permet de modifier d'autres réglages de l'instance ; seul le workflow utilise ce compte, et il n'envoie que `settings.tier`.
+- **Disque de la base** : pas de runbook. L'augmentation automatique du stockage est active par défaut et Terraform ne la coupe pas.
+- **Redis** : pas de runbook d'agrandissement. Une mémoire pleine vient le plus souvent d'un worker arrêté, et agrandir une instance BASIC peut vider les files. Le contexte contient la part de mémoire utilisée.
+- **Données envoyées au modèle** : pour un job, dates, issue et code de Cloud Run des 5 dernières exécutions, jamais ses journaux ; pour Redis, la part de mémoire utilisée. Le service `file-scanner` rejoint les composants lus : ses erreurs passent par le même masquage (ADR 0019).
+
 ### Outils d'enquête du modèle (lecture seule, 2026-12-20)
 Pendant le diagnostic, le modèle peut **lire** davantage sur l'état des composants par l'appel de fonctions de Gemini (`src/diagnostics/investigation.ts`). Ce ne sont pas des runbooks : aucun n'écrit, et ils ne passent pas par le moteur de règles.
 | Outil | Paramètres (listes fermées) | Lecture |
@@ -103,7 +130,7 @@ Garde-fous :
 - Ajouter un outil ou un composant = une PR relue sur `src/diagnostics/investigation.ts` ou `policies/components.yaml`, et le droit de lecture correspondant (`infra/modules/observability/sre-agent.tf`).
 
 ### Workflows (Cloud Workflows)
-Un workflow par runbook qui agit : `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-run-restore` (2026-12-21), `sre-cloud-sql-diagnostic`, `sre-cloud-sql-scale`. Chacun refuse d'agir si l'interrupteur général est activé ou si le **mode maintenance** (`control/maintenance`, posé par `/shutdown`) est actif.
+Un workflow par runbook qui agit : `sre-cloud-run-rollback`, `sre-cloud-run-scale`, `sre-cloud-run-restore` (2026-12-21), `sre-cloud-run-restart`, `sre-cloud-run-job` et `sre-cloud-sql-scale` (2026-12-24). Les runbooks de lecture n'en ont pas : leurs données sont déjà dans le contexte du diagnostic. Chacun refuse d'agir si l'interrupteur général est activé ou si le **mode maintenance** (`control/maintenance`, posé par `/shutdown`) est actif.
 - Entrée unique : `{ runbook_id, incident_id, target, parameters }`. Le workflow **revérifie** les paramètres, l'interrupteur, les préconditions et la liste des cibles, exécute par les connecteurs Google Cloud, contrôle le résultat, écrit l'exécution (collection `runbook_executions`) et rend un statut.
 - **Jamais** d'expression, de commande ou d'URL libre en entrée.
 
@@ -111,7 +138,7 @@ Un workflow par runbook qui agit : `sre-cloud-run-rollback`, `sre-cloud-run-scal
 Un workflow réussi ne prouve pas le rétablissement : l'action passe en `verifying`, et c'est le code de l'agent (jamais le modèle) qui rend le verdict.
 - **Déclenchement** : top Cloud Scheduler `sre-verify` toutes les 5 min (`kind = "verify"` sur `sre-alerts`), et au battement par sécurité. Sans action à vérifier : une lecture Firestore, aucune écriture.
 - **Preuves**, toutes exigées :
-  1. le changement est en place sur la cible : révision demandée à 100 % du trafic (retour arrière), nombre d'instances demandé (instances), aucun écart avec la référence (restauration) ;
+  1. le changement est en place sur la cible : révision demandée à 100 % du trafic (retour arrière), nombre d'instances demandé (instances), aucun écart avec la référence (restauration) ; pour les runbooks du 2026-12-24, voir leurs fiches ;
   2. l'incident d'origine est résolu, **sans réouverture** depuis la fin du workflow, depuis au moins `stabilisation_minutes`, et aucun autre incident de la même alerte ou de la même cible n'est en cours (Monitoring ouvre un nouvel incident quand une condition refermée se redéclenche : ouvert après l'action, c'est une rechute) ;
   3. la part de réponses 5xx de la cible depuis l'action reste sous `max_error_ratio` ; sous `min_requests` requêtes, cette preuve est neutre (l'absence de trafic ne prouve rien, l'incident décide). Seuls comptent les points de mesure entièrement postérieurs à `settle_minutes` (jamais d'erreur d'avant l'action).
 - **Délais** (`policies/thresholds.yaml`, bloc `verification`) : pas de verdict avant `settle_minutes` (5) ; stabilisation 10 min ; échéance `deadline_minutes` (60) après la fin du workflow (sans trafic, l'alerte 5xx ne se referme que par `auto_close`, 30 min). La cible reste verrouillée jusqu'au verdict (aucune autre action sur elle).

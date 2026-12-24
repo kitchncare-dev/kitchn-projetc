@@ -205,10 +205,12 @@ resource "google_cloud_run_v2_service" "my_api_worker" {
     }
   }
 
-  # Image déployée par le CI ; instances minimum (0 / 1) changées par l'interrupteur du bot Telegram
+  # Image déployée par le CI ; instances minimum (0 / 1) changées par l'interrupteur du bot Telegram ;
+  # annotation de date posée par l'agent SRE quand il redémarre le worker (sre-cloud-run-restart)
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
+      template[0].annotations,
       template[0].scaling[0].min_instance_count,
       scaling,
       client,

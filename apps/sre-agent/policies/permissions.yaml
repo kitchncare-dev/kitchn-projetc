@@ -15,6 +15,10 @@ environments:
       restore_cloud_run_config: [my-api, my-web-app]
       cloud_sql_diagnostic: [monapp-dev-db]
       cloud_sql_scale: [monapp-dev-db]
+      # Dev seulement, demandés par le propriétaire le 2026-12-24 (ADR 0021)
+      restart_cloud_run: [my-api-worker]
+      limit_cloud_run_instances: [my-api]
+      run_cloud_run_job: [file-scanner-signatures]
 
   staging:
     autonomy_level: L1
