@@ -12,7 +12,6 @@ import { fetchUnreadCount } from "@/lib/customer/notifications-server";
 import { OfflineProvider } from "@/lib/offline/provider";
 import { getSessionContext, type MyOrganization, type SessionContext } from "@/lib/session/context";
 import { CHOOSE_SPACE, WELCOME, spaceAccess } from "@/lib/session/spaces";
-import { hasMyPhoto } from "@/lib/technician/my-photo";
 
 // Espace restaurateur (docs/web/espaces.md, docs/web/pages-restaurateur.md). La session est renouvelée avant,
 // par proxy.ts ; ici, le contexte décide de l'accès.
@@ -51,10 +50,9 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
     notFound();
   }
   const { organization } = access;
-  const [unread, choice, hasPhoto] = await Promise.all([
+  const [unread, choice] = await Promise.all([
     unreadCount(session.accessToken),
     establishmentChoice(session, organization),
-    hasMyPhoto(session),
   ]);
 
   return (
@@ -64,7 +62,7 @@ async function CustomerSpace({ children }: { children: ReactNode }) {
         firstName={session.me.first_name}
         lastName={session.me.last_name}
         email={session.me.email}
-        hasPhoto={hasPhoto}
+        hasPhoto={session.me.has_photo === true}
         organization={organization.trade_name ?? organization.legal_name}
         ownerId={session.me.id}
         unreadCount={unread}

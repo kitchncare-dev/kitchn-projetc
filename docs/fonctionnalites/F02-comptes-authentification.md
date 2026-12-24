@@ -23,6 +23,7 @@ Un utilisateur crée son compte en acceptant les documents légaux en vigueur, s
 - **Réinitialisation du mot de passe (F02b)** : `POST /v1/auth/password-reset/request` répond toujours 202, que le compte existe ou non (pas d'énumération). Pour un compte actif, il crée un jeton aléatoire de 32 octets, valable **30 minutes**, à usage unique, stocké sous forme d'empreinte SHA-256 ; une nouvelle demande rend caducs les jetons précédents. `POST /v1/auth/password-reset/confirm` définit le nouveau mot de passe, consomme le jeton (`invalid_reset_token`, 400, sinon) et **ferme toutes les sessions** du compte.
 - **Envoi de l'e-mail** : interface `PasswordResetNotifier`, implémentée par `MailPasswordResetNotifier` (F12) : lien `/reset-password?token=…` déposé dans la file des e-mails, envoyé par SendGrid (ADR 0010). Le jeton n'apparaît jamais dans les journaux.
 - **Vérification de l'adresse e-mail** (F12) : lien `/verify-email?token=…` envoyé à l'inscription et sur demande (`/v1/auth/email-verification/request`, 409 `email_already_verified`) ; jeton de 48 heures, usage unique, empreinte stockée avec l'adresse visée ; `/confirm` positionne `email_verified_at` (`invalid_verification_token`, 400). Détails : `F12-notifications.md`.
+- **Photo de profil** (demande du propriétaire, 2026-12-24) : facultative, une image, vue de la personne seule ; rangée dans une de ses organisations actives. Un technicien garde celle de son dossier (F10), qui passe avant.
 - **Données personnelles** : l'adresse IP n'est pas enregistrée pour l'instant (elle serait celle du BFF) ; l'agent utilisateur est tronqué à 500 caractères. Le front transmet celui du **navigateur de la personne** à la connexion, à l'inscription et au renouvellement (`apps/web/lib/api/browser-headers.ts`, 2026-12-23) : il sert à nommer les appareils de « Mon compte ». Les sessions ouvertes avant prennent leur nom à leur prochain renouvellement.
 
 ## Données concernées
@@ -42,6 +43,7 @@ Droits de `app_runtime` : `SELECT, INSERT, UPDATE` sur `users` et `auth_sessions
 | POST | `/v1/me/password` | Changer son mot de passe | faite |
 | GET | `/v1/me` | Son profil et les documents légaux à accepter | faite |
 | PATCH | `/v1/me` | Modifier son profil | faite |
+| PUT, DELETE, GET | `/v1/me/photo` | Sa photo de profil | faite |
 | GET | `/v1/legal-documents/current` | Documents légaux en vigueur | faite |
 | POST | `/v1/me/legal-acceptances` | Accepter des documents légaux | faite |
 | POST | `/v1/auth/email-verification/request` et `/confirm` | Vérification de l'adresse e-mail | faite (F12) |

@@ -47,8 +47,11 @@ Règles de mise à jour :
 | F02 | POST | `/v1/auth/password-reset/request` | Demander la réinitialisation du mot de passe (réponse identique si le compte n'existe pas ; lien envoyé par e-mail, F12) | public | OK | Yes |
 | F02 | POST | `/v1/auth/password-reset/confirm` | Définir un nouveau mot de passe (jeton reçu par e-mail) | public | OK | Yes |
 | F02 | POST | `/v1/me/password` | Changer son mot de passe (ancien mot de passe exigé) | connecté | OK | Yes |
-| F02 | GET | `/v1/me` | Son profil et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) ; `provisional_account` : mot de passe provisoire à changer, seules quelques routes sont permises (403 `password_change_required` ailleurs) | connecté | OK | Yes |
+| F02 | GET | `/v1/me` | Son profil, `has_photo` et les documents légaux à accepter (organisations et rôles ajoutés par F04 et F03) ; `provisional_account` : mot de passe provisoire à changer, seules quelques routes sont permises (403 `password_change_required` ailleurs) | connecté | OK | Yes |
 | F02 | PATCH | `/v1/me` | Modifier son profil (nom, téléphone) | connecté | OK | Yes |
+| F02 | PUT | `/v1/me/photo` | Déposer ou remplacer la photo de son compte (image seulement, sinon 422 `unsupported_file_type` ; 409 `organization_required` sans organisation active, `technician_photo_expected` pour un technicien, dont la photo est sur son dossier) | connecté | OK | Yes |
+| F02 | DELETE | `/v1/me/photo` | Retirer la photo de son compte (sans effet s'il n'y en a pas) | connecté | OK | Yes |
+| F02 | GET | `/v1/me/photo` | Lien temporaire (5 min) vers sa photo de profil : celle du dossier technicien, sinon celle du compte (404 `photo_not_found`) | connecté | OK | Yes |
 | F02 | GET | `/v1/legal-documents/current` | Versions en vigueur des CGU et de la politique de confidentialité | public | OK | Yes |
 | F02 | POST | `/v1/me/legal-acceptances` | Accepter une nouvelle version des CGU / de la politique | connecté | OK | Yes |
 | **F03 Rôles, permissions et périmètre** | | | | | | |

@@ -61,9 +61,13 @@ model User {
   mfaLastUsedStep    Int?       @map("mfa_last_used_step")
   /// Empreinte Argon2id de la phrase de secours (usage unique)
   mfaRecoveryHash    String?    @map("mfa_recovery_hash")
+  /// Photo de profil facultative d'une personne sans profil technicien (qui a la sienne) ; fichier d'une de ses
+  /// organisations, vu d'elle seule
+  photoFileId        String?    @map("photo_file_id") @db.Uuid
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  photo            File?                 @relation("UserPhoto", fields: [photoFileId], references: [id], onDelete: Restrict)
   sessions         AuthSession[]
   legalAcceptances UserLegalAcceptance[]
   roles            UserRole[]
@@ -119,6 +123,7 @@ model User {
   sparePartsCreated      SparePart[]            @relation("SparePartCreatedBy")
   sparePartSyncTokens    SparePartIntegration[] @relation("SparePartSyncTokenCreatedBy")
 
+  @@index([photoFileId])
   @@map("users")
 }
 
@@ -903,6 +908,7 @@ model File {
   establishmentAccessPhoto Establishment[]           @relation("EstablishmentAccessPhoto")
   technicianProfilePhoto   TechnicianProfile[]       @relation("TechnicianProfilePhoto")
   sparePartPhoto           SparePart[]               @relation("SparePartPhoto")
+  userPhoto                User[]                    @relation("UserPhoto")
   videoConversion          VideoConversion?
 
   @@unique([id, organizationId])

@@ -40,7 +40,7 @@ export function MyAvatar({ hasPhoto, ...props }: Omit<AvatarProps, "src" | "onEr
   return (
     <Avatar
       {...props}
-      src={hasPhoto && unreadable !== current ? `/bff/technicien/photo?v=${current}` : null}
+      src={hasPhoto && unreadable !== current ? `/bff/compte/photo?v=${current}` : null}
       onError={() => {
         failed.current = true;
         setUnreadable(current);
