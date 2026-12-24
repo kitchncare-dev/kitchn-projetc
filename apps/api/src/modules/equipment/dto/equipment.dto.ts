@@ -361,6 +361,9 @@ export class MoveEquipmentDto {
   version!: number;
 }
 
+export const EQUIPMENT_SORTS = ['RECENT', 'MOST_REQUESTED'] as const;
+export type EquipmentSort = (typeof EQUIPMENT_SORTS)[number];
+
 export class EquipmentQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
@@ -416,6 +419,16 @@ export class EquipmentQueryDto extends PaginationQueryDto {
   @Transform(queryBoolean)
   @IsBoolean()
   include_archived?: boolean;
+
+  @ApiPropertyOptional({
+    enum: EQUIPMENT_SORTS,
+    default: 'RECENT',
+    description:
+      "RECENT : dernier ajouté d'abord ; MOST_REQUESTED : le plus de demandes d'intervention d'abord",
+  })
+  @IsOptional()
+  @IsIn(EQUIPMENT_SORTS)
+  sort?: EquipmentSort;
 }
 
 // ---------------------------------------------------------------------------

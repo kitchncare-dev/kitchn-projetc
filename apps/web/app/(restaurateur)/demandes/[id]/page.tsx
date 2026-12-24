@@ -122,7 +122,7 @@ function phaseOf(request: ServiceRequestDetail): Phase {
 const PHASE_CLASS: Record<Phase["tone"], string> = {
   search: "bg-accent text-primary hover:bg-accent/70",
   active: "bg-primary text-primary-foreground hover:bg-primary/85",
-  done: "bg-foreground text-background hover:bg-foreground/85",
+  done: "bg-foreground text-background hover:bg-foreground/85 dark:bg-success dark:hover:bg-success/85",
   danger: "bg-destructive/10 text-destructive hover:bg-destructive/15",
   neutral: "bg-muted text-foreground hover:bg-muted/70",
 };

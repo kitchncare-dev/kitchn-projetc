@@ -676,6 +676,40 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Équipements (e2e)', () => {
     expect((await list(owner, { library_id: storeId })).total).toBe(4);
   });
 
+  it('trie par nombre de demandes d’intervention, sinon du plus récent au plus ancien', async () => {
+    const recent = await list(owner, { library_id: storeId });
+    const oldest = recent.items.at(-1)!;
+    expect(recent.items[0].id).not.toBe(oldest.id);
+    // Insertion directe : ces sites sont hors des départements desservis
+    const ownerUrl = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+    ownerUrl.searchParams.delete('schema');
+    const db = new pg.Client({ connectionString: ownerUrl.toString() });
+    await db.connect();
+    try {
+      await db.query(
+        `INSERT INTO app.service_requests
+           (organization_id, establishment_id, equipment_id, urgency, description, created_by)
+         VALUES ($1, $2, $3, 'NORMAL', 'Ne refroidit plus', $4)`,
+        [orgId, oldest.establishment.id, oldest.id, owner.id],
+      );
+    } finally {
+      await db.end();
+    }
+    const active = await list(owner, {
+      library_id: storeId,
+      sort: 'MOST_REQUESTED',
+    });
+    expect(active.total).toBe(recent.total);
+    expect(active.items.map((item) => item.id)).toEqual([
+      oldest.id,
+      ...recent.items.slice(0, -1).map((item) => item.id),
+    ]);
+    await http()
+      .get(`/v1/organizations/${orgId}/equipment?sort=AUTRE`)
+      .set(owner.auth)
+      .expect(422);
+  });
+
   it('isole les organisations : rien n’est visible ni modifiable depuis une autre organisation', async () => {
     const outsiderEquipment = await http()
       .post(`/v1/libraries/${outsiderLibraryId}/equipment`)

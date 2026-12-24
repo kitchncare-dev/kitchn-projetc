@@ -172,7 +172,13 @@ export class EquipmentService {
       this.prisma.client.equipment.findMany({
         where,
         include: EQUIPMENT_INCLUDE,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: [
+          ...(query.sort === 'MOST_REQUESTED'
+            ? [{ serviceRequests: { _count: 'desc' as const } }]
+            : []),
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
         ...page,
       }),
       this.prisma.client.equipment.count({ where }),

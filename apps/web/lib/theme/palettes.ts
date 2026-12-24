@@ -17,19 +17,19 @@ export const PALETTES: Palette[] = [
     id: "cuivre",
     name: "Cuivre",
     description: "Papier chaud et cuivre des casseroles.",
-    swatches: ["#f7f5f1", "#1c1a17", "#b4532a"],
+    swatches: ["#f7f5f1", "#0a0a0a", "#b4532a"],
   },
   {
     id: "encre",
     name: "Encre",
     description: "Noir et papier, sans couleur : l'action principale en encre, comme un bon imprimé.",
-    swatches: ["#f7f5f1", "#1c1a17", "#1c1a17"],
+    swatches: ["#f7f5f1", "#0a0a0a", "#0a0a0a"],
   },
   {
     id: "inox",
     name: "Inox",
     description: "Gris acier et bleu froid, la teinte des plans de travail et des chambres froides.",
-    swatches: ["#f5f6f7", "#15191d", "#2e5a78"],
+    swatches: ["#f5f6f7", "#0a0c0e", "#2e5a78"],
   },
 ];
 

@@ -101,7 +101,7 @@ function TechnicianRow({
         </div>
         <div className="flex flex-wrap gap-2">
           {technician.provisional_account ? <StatusPill tone="action">Première connexion à faire</StatusPill> : null}
-          <StatusPill tone={technician.online ? "ink" : "neutral"}>{technician.online ? "En ligne" : "Hors ligne"}</StatusPill>
+          <StatusPill tone={technician.online ? "success" : "neutral"}>{technician.online ? "En ligne" : "Hors ligne"}</StatusPill>
           {technician.verification_status !== "ACCEPTED" ? (
             <StatusPill tone="danger">{STATUS[technician.verification_status] ?? "Dossier en cours"}</StatusPill>
           ) : null}

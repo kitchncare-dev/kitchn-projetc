@@ -87,7 +87,7 @@ export function SpaceNav({
                   isCurrent(item.href) && "text-foreground",
                 )}
               >
-                <item.icon aria-hidden="true" className="size-4" />
+                <item.icon aria-hidden="true" className={cn("size-4", isCurrent(item.href) && "dark:text-brand")} />
                 {item.label}
               </Link>
             </li>
@@ -122,7 +122,7 @@ export function SpaceNav({
               >
                 <item.icon
                   aria-hidden="true"
-                  className="size-5"
+                  className={cn("size-5", current && "dark:text-brand")}
                   strokeWidth={current ? 2.25 : 1.75}
                 />
                 {item.label}

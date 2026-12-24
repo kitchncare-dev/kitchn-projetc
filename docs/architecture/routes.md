@@ -125,7 +125,7 @@ Règles de mise à jour :
 | F08 | GET | `/v1/organizations/{id}/libraries` | Bibliothèques des établissements accessibles (destination d'un déplacement) | equipment.read | OK | Yes |
 | F08 | GET | `/v1/libraries/{id}` | Détail d'une bibliothèque | equipment.read | OK | Yes |
 | F08 | PATCH | `/v1/libraries/{id}` | Renommer une bibliothèque | library.manage | OK | Yes |
-| F08 | GET | `/v1/organizations/{id}/equipment` | Rechercher les équipements (établissement, bibliothèque, Chaud / Froid, catégorie, type, marque, garantie, texte, archivés) | equipment.read | OK | Yes |
+| F08 | GET | `/v1/organizations/{id}/equipment` | Rechercher les équipements (établissement, bibliothèque, Chaud / Froid, catégorie, type, marque, garantie, texte, archivés ; `sort` : `RECENT` par défaut ou `MOST_REQUESTED`, le plus de demandes d'intervention d'abord) | equipment.read | OK | Yes |
 | F08 | POST | `/v1/libraries/{id}/equipment` | Ajouter un équipement (type du catalogue ou saisi, marque de la liste ou saisie) (`Idempotency-Key`) | equipment.manage | OK | Yes |
 | F08 | POST | `/v1/libraries/{id}/equipment/batch` | Ajouter plusieurs appareils identiques (quantité, une fiche par machine) (`Idempotency-Key`) | equipment.manage | OK | Yes |
 | F08 | GET | `/v1/equipment/{id}` | Fiche d'un équipement (avec `allowed_actions`) | equipment.read | OK | Yes |

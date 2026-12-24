@@ -153,6 +153,14 @@ const DRAWINGS: Record<EquipmentKind, ReactNode> = {
   ),
 };
 
+const HOT = new Set<EquipmentKind>(["oven", "range", "fryer", "griddle", "pot", "coffee"]);
+const COLD = new Set<EquipmentKind>(["ice", "blast", "coldroom", "fridge", "counter", "display", "chest", "compressor"]);
+
+/** Teinte du dessin en sombre (2026-12-24) : chaud, froid, ou gris (lave-vaisselle, appareil inconnu). */
+const tintOf = (kind: EquipmentKind) => (HOT.has(kind) ? "dark:text-hot" : COLD.has(kind) ? "dark:text-cold" : "");
+/** Fond de la case, même teinte. */
+const tileOf = (kind: EquipmentKind) => (HOT.has(kind) ? "dark:bg-hot/15" : COLD.has(kind) ? "dark:bg-cold/15" : "");
+
 /** Le dessin seul, décoratif. `name` : type ou nom de l'appareil. */
 export function EquipmentDrawing({ name, className }: { name?: string | null; className?: string }) {
   return (
@@ -164,7 +172,7 @@ export function EquipmentDrawing({ name, className }: { name?: string | null; cl
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn("size-8 shrink-0", className)}
+      className={cn("size-8 shrink-0", tintOf(equipmentKind(name)), className)}
     >
       {DRAWINGS[equipmentKind(name)]}
     </svg>
@@ -174,7 +182,7 @@ export function EquipmentDrawing({ name, className }: { name?: string | null; cl
 /** Pictogramme dans sa case, en tête d'une ligne de liste. */
 export function EquipmentIcon({ name, className }: { name?: string | null; className?: string }) {
   return (
-    <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground", className)}>
+    <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground", tileOf(equipmentKind(name)), className)}>
       <EquipmentDrawing name={name} />
     </span>
   );

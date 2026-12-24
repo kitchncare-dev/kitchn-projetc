@@ -53,7 +53,7 @@ function TeamMissionRow({ assignment }: { assignment: TeamAssignment }) {
             </p>
           </div>
         </div>
-        <StatusPill tone={assignment.travel_started_at ? "ink" : "neutral"}>{stage(assignment)}</StatusPill>
+        <StatusPill tone={assignment.travel_started_at ? "ink" : "progress"}>{stage(assignment)}</StatusPill>
       </div>
       {candidates.length > 0 && !open ? (
         <Button variant="secondary" className="self-start" isDisabled={offline} onPress={() => setOpen(true)}>

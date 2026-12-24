@@ -83,7 +83,7 @@ export function MissionCard({ assignment }: { assignment: Assignment }) {
         href={`/technicien/affectations/${encodeURIComponent(assignment.id)}`}
         lead={<EquipmentIcon name={equipmentName(request.equipment)} />}
       >
-        <StatusPill tone={step.action ? "action" : "neutral"}>{step.label}</StatusPill>
+        <StatusPill tone={step.action ? "action" : "progress"}>{step.label}</StatusPill>
         <div className="flex flex-col gap-1">
           <CardTitle>{equipmentName(request.equipment)}</CardTitle>
           <CardMeta className="flex items-start gap-2">
