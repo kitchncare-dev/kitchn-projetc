@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 
 import type { MapCenter, MissionMap, MissionMapPoint } from "@/lib/technician/mission-map";
+import { formatKm } from "@/lib/text-format";
 import { isDarkApplied } from "@/lib/theme/color-scheme";
 import { useDarkMode } from "@/lib/theme/use-color-scheme";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,6 @@ export const LOCALE: Record<string, string> = {
   "Popup.Close": "Fermer",
 };
 
-const kmFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 // Repères du technicien, sur le modèle des applications de carte (2026-12-18) :
 // - position (localisation autorisée) : flèche de navigation claire cerclée de sombre, halo qui respire (2026-12-18) ;
@@ -99,7 +99,7 @@ function homePin() {
 }
 
 function label(point: MissionMapPoint) {
-  const distance = point.distance_km !== null ? `, ${kmFormat.format(point.distance_km)} km` : "";
+  const distance = point.distance_km !== null ? `, ${formatKm(point.distance_km)}` : "";
   const zone = point.in_zone === null ? "" : point.in_zone ? ", dans votre zone" : ", hors de votre zone";
   return `${point.kind === "OFFER" ? "Proposition" : "Mission acceptée"} : ${point.equipment}, ${point.city}${distance}${zone}`;
 }

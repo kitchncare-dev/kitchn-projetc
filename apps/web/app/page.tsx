@@ -93,8 +93,8 @@ export default function HomePage() {
         {/* Le fronton de l'accueil : la promesse, la touche, et la ligne de cuisine posée sur le bord. */}
         <section className="on-enamel overflow-hidden">
           <div className={cn(pageWidth, "pt-10 pb-10 sm:pt-16 sm:pb-12 lg:pt-20")}>
-            <h1 className="max-w-4xl text-display font-extrabold text-balance">
-              <span className="block">Signalez la panne.</span> Un technicien qualifié, à proximité, prend la demande.
+            <h1 className="max-w-5xl text-display font-extrabold text-balance">
+              <span className="block">Signalez la panne.</span> Un technicien qualifié, à{"\u00a0"}proximité, prend la demande.
             </h1>
             <div className="mt-6 flex flex-col gap-7 lg:mt-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
               <p className="max-w-xl text-lg text-muted-foreground">

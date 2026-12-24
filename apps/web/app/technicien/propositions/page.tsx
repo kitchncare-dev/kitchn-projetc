@@ -84,8 +84,13 @@ async function Offers({ searchParams }: { searchParams: Promise<Record<string, s
             </DismissibleNotice>
           ) : null}
           {pending ? <OnlineNote initial={online} /> : null}
-          {team ? <TeamOffers items={teamOffers} /> : null}
           <OffersList key={`${status}:${page}`} ownerId={session.me.id} status={status} page={page} initial={initial} />
+          {/* Ses propres propositions d'abord : l'attribution à l'équipe ne les pousse plus hors de l'écran. */}
+          {team ? (
+            <div className="pt-6">
+              <TeamOffers items={teamOffers} />
+            </div>
+          ) : null}
         </div>
         {pending && map !== undefined ? <MissionMap ownerId={session.me.id} initial={map} collapsible /> : null}
       </PageBody>

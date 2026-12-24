@@ -15,21 +15,12 @@ import { RowChevron, RowList, RowMeta, RowTitle, rowLinkClass } from "@/componen
 import { requestsBffPath, requestsKey, type RequestsPage, type ServiceRequestSummary } from "@/lib/customer/requests";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
-import { dateTimeFormat, formatCents } from "@/lib/quote";
+import { QUOTE_CHOICE_LABEL, dateTimeFormat, formatCents, type PendingQuote } from "@/lib/quote";
 import type { SchedulePage } from "@/lib/schedule/types";
 
 // Accueil du restaurateur (R00). Le fronton répond à « est-ce qu'on attend quelque chose de moi ? » : une décision en
 // attente (devis, hausse des frais, relance) prend le titre et la touche ; sinon la touche sert à demander une
 // intervention. Dessous, les demandes en cours, puis les rendez-vous. Même cache que « Demandes » (ADR 0013).
-
-/** Devis qui attend un choix : lu sur les demandes en cours, jamais calculé ici. */
-export type PendingQuote = {
-  requestId: string;
-  kind: "decide" | "slot";
-  totalCents: number;
-  currency: string;
-  deadline: string | null;
-};
 
 /** Relecture tant qu'une demande est en recherche, comme la liste R01. */
 const LIVE_EVERY_MS = 10_000;
@@ -93,9 +84,7 @@ export function HomeBoard({
           waiting.length > 1
             ? `${waiting.length} décisions vous attendent`
             : firstQuote
-              ? firstQuote.kind === "decide"
-                ? "Devis à décider"
-                : "Créneau à choisir"
+              ? QUOTE_CHOICE_LABEL[firstQuote.kind]
               : first
                 ? "Une décision vous attend"
                 : total > 0
@@ -164,11 +153,7 @@ export function HomeBoard({
                       key={request.id}
                       request={request}
                       showEstablishment={showEstablishment}
-                      state={
-                        quote
-                          ? { tone: "todo", label: quote.kind === "decide" ? "Devis à décider" : "Créneau à choisir" }
-                          : undefined
-                      }
+                      state={quote ? { tone: "todo", label: QUOTE_CHOICE_LABEL[quote.kind] } : undefined}
                     />
                   );
                 })}

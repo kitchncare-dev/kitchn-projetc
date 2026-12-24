@@ -1,3 +1,5 @@
+import { formatKm } from "@/lib/text-format";
+
 // Fiche d'un technicien vue par le restaurateur qu'il a servi (R03) et favoris de l'organisation (R30).
 // L'API ne donne que la ville de départ et une distance : jamais l'adresse ni la position du technicien.
 
@@ -61,5 +63,5 @@ export function departureText(summary: TechnicianSummary, distanceKm?: number | 
   const place = `${summary.departure.city} (${summary.departure.postal_code})`;
   return distanceKm === null || distanceKm === undefined
     ? `Part de ${place}`
-    : `Part de ${place}, à ${decimal.format(distanceKm)} km de l'établissement`;
+    : `Part de ${place}, à ${formatKm(distanceKm)} de l'établissement`;
 }

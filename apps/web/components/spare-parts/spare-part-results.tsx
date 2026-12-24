@@ -11,12 +11,12 @@ import { RowList } from "@/components/ui/row-list";
 import { useIsOffline } from "@/lib/offline/connection";
 import { revealSparePartContact } from "@/lib/spare-parts/actions";
 import { CONDITION_LABEL, type SparePart, type SparePartContact } from "@/lib/spare-parts/types";
+import { formatKm } from "@/lib/text-format";
 
 // Résultats d'une recherche de pièces (F31) : en lignes à filets. Les coordonnées ne sont lues qu'à la demande
 // (« Voir les coordonnées »), en ligne : on appelle le contact pour obtenir la pièce.
 
 const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-const km = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 function Contact({ contact }: { contact: SparePartContact }) {
   const tel = contact.contact_phone.replace(/[^\d+]/g, "");
@@ -77,7 +77,7 @@ function PartRow({ part }: { part: SparePart }) {
           {details ? <p className="text-sm text-muted-foreground">{details}</p> : null}
           <p className="text-sm text-muted-foreground tabular-nums">
             {part.place.city} ({part.place.department_code})
-            {part.distance_km !== null ? `, à ${km.format(part.distance_km)} km` : ""} · {part.seller_name}
+            {part.distance_km !== null ? `, à ${formatKm(part.distance_km)}` : ""} · {part.seller_name}
           </p>
           {part.description ? <p className="mt-1 max-w-prose text-sm">{part.description}</p> : null}
         </div>

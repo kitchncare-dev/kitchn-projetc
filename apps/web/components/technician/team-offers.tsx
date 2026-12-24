@@ -9,7 +9,7 @@ import { ChoiceCard, choiceListClass } from "@/components/ui/choice-card";
 import { Confirm } from "@/components/ui/confirm";
 import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { Panel } from "@/components/ui/panel";
-import { RowMeta, RowTitle } from "@/components/ui/row-list";
+import { RowList, RowMetaItems, RowTitle } from "@/components/ui/row-list";
 import { Urgent } from "@/components/ui/status";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -17,6 +17,7 @@ import { formatCents } from "@/lib/quote";
 import { equipmentName, urgencyText, type EquipmentSnapshot } from "@/lib/technician/offers";
 import type { TeamOffer } from "@/lib/technician/team";
 import { assignOffer } from "@/lib/technician/team-actions";
+import { formatKm } from "@/lib/text-format";
 import { TeamUnavailable } from "@/components/technician/team-unavailable";
 
 // Demandes proposées à l'équipe (R14), vues par son responsable : une ligne par demande, avec les techniciens qui
@@ -36,12 +37,12 @@ function TeamOfferRow({ item }: { item: TeamOffer }) {
   const person = recipients.find((recipient) => recipient.offer_id === chosen);
 
   return (
-    <li className="flex flex-col gap-4 py-5">
-      <div className="flex items-start gap-3">
+    <li className="flex flex-col gap-4 px-4 py-5 sm:px-3">
+      <div className="flex items-start gap-3 sm:gap-4">
         <EquipmentIcon name={name} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <RowTitle>{name}</RowTitle>
-          <RowMeta>{[urgencyText(offer.urgency, offer.scheduled_for), place].filter(Boolean).join(" · ")}</RowMeta>
+          <RowMetaItems items={[offer.urgency === "URGENT" ? null : urgencyText(offer.urgency, offer.scheduled_for), place]} />
         </div>
         {offer.urgency === "URGENT" ? <Urgent /> : null}
       </div>
@@ -66,7 +67,7 @@ function TeamOfferRow({ item }: { item: TeamOffer }) {
                 </span>
                 <span className="text-sm text-muted-foreground">
                   {recipient.online
-                    ? [recipient.distance_km !== null ? `${recipient.distance_km}\u00a0km` : null, formatCents(recipient.technician_fee_cents)]
+                    ? [recipient.distance_km !== null ? formatKm(recipient.distance_km) : null, formatCents(recipient.technician_fee_cents)]
                         .filter(Boolean)
                         .join(" · ")
                     : "hors ligne"}
@@ -130,11 +131,11 @@ export function TeamOffers({ items }: { items: TeamOffer[] | null }) {
           Aucune demande en attente pour l&apos;équipe. Elles apparaissent ici dès qu&apos;un de vos techniciens en reçoit une.
         </p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <RowList>
           {items.map((item) => (
             <TeamOfferRow key={item.offer.service_request_id} item={item} />
           ))}
-        </ul>
+        </RowList>
       )}
     </Panel>
   );

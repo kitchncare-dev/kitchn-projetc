@@ -19,7 +19,7 @@ export function LogoutAll() {
   const [confirming, setConfirming] = useState(false);
   if (!confirming)
     return (
-      <Button variant="destructive" onPress={() => setConfirming(true)}>
+      <Button variant="destructive" className="self-start max-sm:-ml-4" onPress={() => setConfirming(true)}>
         Déconnecter tous les appareils
       </Button>
     );

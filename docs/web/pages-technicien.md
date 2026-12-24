@@ -11,7 +11,7 @@ Identité « Le fronton et la touche » (`identite-visuelle.md`). Cette section 
 | T00 Accueil | La mission la plus engagée : appareil, lieu, étape, « Ouvrir la mission » et l'itinéraire tant que le technicien n'est pas sur place. Sans mission : la proposition en attente, ou l'état en ligne | Missions en cours et propositions en lignes ; à venir dans la colonne d'appui |
 | T02 Dossier | État du dossier et ce qui manque | Blocs de formulaire ; justificatifs en lignes, un dépôt par ligne |
 | T03 à T05 | Titre, retour au profil | Blocs de réglage ; bouton d'enregistrement en fin de page |
-| T10 Propositions | Titre, onglets | Lignes : appareil, ville, distance, montant perçu ; carte « Autour de vous » repliée sur téléphone |
+| T10 Propositions | Titre, onglets | Ses propositions, un bon par offre : délai, appareil, ville, distance, montant perçu. Dessous, pour qui gère une équipe, l'attribution des demandes de l'équipe (ordre choisi par le propriétaire le 2026-12-24) ; carte « Autour de vous » repliée sur téléphone |
 | T11 Proposition | Appareil, ville, distance, état, montant perçu | Panne, plaques « Où et quand » et « Équipement » ; réponse fixée au-dessus de la barre du bas sur téléphone, en colonne d'appui sur ordinateur. Les deux boutons passent l'un sous l'autre quand la largeur manque |
 | T12 Missions | Titre, onglets En cours et Historique | Lignes |
 | T13 Mission | Appareil, adresse, **étape réelle**, « Itinéraire » et « Appeler » | **L'action du moment** dans le seul bloc cerné, puis documents en trois cases, messages, trajet. Colonne d'appui : lieu et contact, panne, votre accord |

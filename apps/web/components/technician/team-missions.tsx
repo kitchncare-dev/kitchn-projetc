@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceCard, choiceListClass } from "@/components/ui/choice-card";
 import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { Panel } from "@/components/ui/panel";
-import { RowMeta, RowTitle } from "@/components/ui/row-list";
+import { RowList, RowMetaItems, RowTitle } from "@/components/ui/row-list";
 import { Status, type StatusTone } from "@/components/ui/status";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -42,16 +42,16 @@ function TeamMissionRow({ assignment }: { assignment: TeamAssignment }) {
   const state = stage(assignment);
 
   return (
-    <li className="flex flex-col gap-4 py-4">
+    <li className="flex flex-col gap-4 px-4 py-4 sm:px-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
           <EquipmentIcon name={equipment} />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <RowTitle>{equipment}</RowTitle>
             <Status tone={state.tone}>
               {name(assignment.technician)} · {state.label}
             </Status>
-            <RowMeta>{[urgencyText(request.urgency, request.scheduled_for), request.place.city].filter(Boolean).join(" · ")}</RowMeta>
+            <RowMetaItems items={[urgencyText(request.urgency, request.scheduled_for), request.place.city]} />
           </div>
         </div>
         {candidates.length > 0 && !open ? (
@@ -146,11 +146,11 @@ export function TeamMissions({ items }: { items: TeamAssignment[] | null }) {
       ) : items.length === 0 ? (
         <p className="text-muted-foreground">Aucune mission en cours dans l&apos;équipe.</p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <RowList>
           {items.map((assignment) => (
             <TeamMissionRow key={assignment.id} assignment={assignment} />
           ))}
-        </ul>
+        </RowList>
       )}
     </Panel>
   );

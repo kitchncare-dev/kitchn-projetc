@@ -12,11 +12,11 @@ import { addressDirectionsHref, directionsHref } from "@/lib/maps/directions";
 import { useIsOffline } from "@/lib/offline/connection";
 import { revealSparePartContact } from "@/lib/spare-parts/actions";
 import type { SparePart, SparePartContact } from "@/lib/spare-parts/types";
+import { formatKm } from "@/lib/text-format";
 
 // Lieu de retrait d'une pièce (fiche technicien, F31). L'adresse exacte et le téléphone ne sont lus qu'à la demande
 // (« Voir le lieu ») ; ensuite : carte du lieu, « Y aller » (application de navigation de l'appareil) et « Appeler ».
 
-const km = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 export function PartLocation({ part }: { part: SparePart }) {
   const offline = useIsOffline();
@@ -39,7 +39,7 @@ export function PartLocation({ part }: { part: SparePart }) {
             <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>
               {part.place.city} ({part.place.department_code})
-              {part.distance_km !== null ? `, à ${km.format(part.distance_km)} km de vous` : ""} · chez{" "}
+              {part.distance_km !== null ? `, à ${formatKm(part.distance_km)} de vous` : ""} · chez{" "}
               {part.seller_name}
             </span>
           </p>

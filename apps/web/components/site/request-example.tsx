@@ -11,11 +11,11 @@ import { cn } from "@/lib/utils";
 // (globals.css, « Exemple de demande »). Sans script ou sans mouvement, tout est allumé d'emblée.
 
 const STEPS = [
-  { time: "14 h 02", title: "Demande envoyée" },
-  { time: "14 h 06", title: "Julien M. prend la demande" },
-  { time: "14 h 41", title: "Arrivée sur place" },
-  { time: "15 h 10", title: "Diagnostic reçu" },
-  { time: "15 h 32", title: "Devis reçu", detail: "À vous : réparer, planifier ou refuser" },
+  { time: "14:02", title: "Demande envoyée" },
+  { time: "14:06", title: "Julien M. prend la demande" },
+  { time: "14:41", title: "Arrivée sur place" },
+  { time: "15:10", title: "Diagnostic reçu" },
+  { time: "15:32", title: "Devis reçu", detail: "À vous : réparer, planifier ou refuser" },
 ];
 
 /** Écart entre deux voyants (ms). */

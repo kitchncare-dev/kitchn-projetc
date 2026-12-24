@@ -192,7 +192,7 @@ function Summary({ data, net }: { data: FinancePage; net: boolean }) {
 
 function Groups({ id, title, groups }: { id: string; title: string; groups: FinanceGroups }) {
   const others = groups.others;
-  const max = Math.max(1, others?.total_cents ?? 0, ...groups.items.map((g) => g.total_cents));
+  const total = groups.items.reduce((sum, g) => sum + g.total_cents, others?.total_cents ?? 0);
   return (
     <Panel id={id} title={title}>
       <ul className="flex flex-col gap-5">
@@ -202,7 +202,7 @@ function Groups({ id, title, groups }: { id: string; title: string; groups: Fina
               name={g.name}
               amount={formatCents(g.total_cents)}
               value={g.total_cents}
-              max={max}
+              total={total}
               // Le nombre d'opérations d'abord : coupé en fin de ligne, il devenait « 4 o… ».
               detail={[`${g.count} opération${g.count > 1 ? "s" : ""}`, g.detail].filter(Boolean).join(" · ")}
             />
@@ -210,7 +210,7 @@ function Groups({ id, title, groups }: { id: string; title: string; groups: Fina
         ))}
         {others ? (
           <li>
-            <Measure name={`Autres (${others.count})`} amount={formatCents(others.total_cents)} value={others.total_cents} max={max} muted />
+            <Measure name={`Autres (${others.count})`} amount={formatCents(others.total_cents)} value={others.total_cents} total={total} muted />
           </li>
         ) : null}
       </ul>

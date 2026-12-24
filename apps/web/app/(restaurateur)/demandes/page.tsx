@@ -10,6 +10,7 @@ import { Notice } from "@/components/ui/notice";
 import { TabLinks } from "@/components/ui/tab-links";
 import { withoutParam } from "@/lib/url-params";
 import { REQUEST_VIEWS, parsePage, parseView, viewHref } from "@/lib/customer/requests";
+import { fetchPendingQuotes } from "@/lib/customer/pending-quotes-server";
 import { fetchRequestsPage } from "@/lib/customer/requests-server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
@@ -58,6 +59,7 @@ async function Requests({
 
   const initial = await fetchRequestsPage(session.accessToken, organization.id, view, page);
   if (!initial) return null; // session perdue : proxy.ts redirige à la prochaine navigation
+  const quotes = view === "en-cours" ? await fetchPendingQuotes(session.accessToken, initial.items) : [];
 
   return (
     <>
@@ -100,6 +102,7 @@ async function Requests({
           view={view}
           page={page}
           initial={initial}
+          quotes={quotes}
         />
       </PageBody>
     </>

@@ -8,7 +8,7 @@ import { CalendarDays, TrendingUp } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EquipmentIcon } from "@/components/ui/equipment-icon";
-import { RowLink, RowList, RowMeta, RowTitle } from "@/components/ui/row-list";
+import { RowLink, RowList, RowMeta, RowMetaItems, RowTitle } from "@/components/ui/row-list";
 import { Status, Urgent } from "@/components/ui/status";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -24,6 +24,7 @@ import {
   type Offer,
   type OffersPage,
 } from "@/lib/technician/offers";
+import { formatKm } from "@/lib/text-format";
 
 // T10 : liste des propositions, branchée sur le cache client (ADR 0013) : lisible hors ligne, relue toutes les
 // 30 secondes en attente (une proposition peut être prise par un autre technicien à tout moment).
@@ -144,14 +145,11 @@ const offerHref = (offer: Offer) =>
     ? `/technicien/affectations/${encodeURIComponent(offer.assignment_id)}`
     : `/technicien/propositions/${encodeURIComponent(offer.id)}`;
 
-const offerPlace = (offer: Offer) =>
-  [
-    establishmentKindLabel(offer.place.kind),
-    offer.place.city,
-    offer.distance_km !== null ? `${Math.round(offer.distance_km)}\u00a0km` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+const offerPlace = (offer: Offer) => [
+  establishmentKindLabel(offer.place.kind),
+  offer.place.city,
+  offer.distance_km !== null ? formatKm(offer.distance_km) : null,
+];
 
 const offerFee = (offer: Offer) => formatCents(offer.technician_fee_cents ?? offer.travel_fee_cents, offer.currency);
 
@@ -182,7 +180,7 @@ function OfferCard({ offer }: { offer: Offer }) {
           <EquipmentIcon name={name} />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <RowTitle className="text-lg">{name}</RowTitle>
-            <RowMeta>{offerPlace(offer)}</RowMeta>
+            <RowMetaItems items={offerPlace(offer)} />
             {offer.price_increased ? (
               <RowMeta className="flex items-center gap-2 text-foreground">
                 <TrendingUp aria-hidden="true" className="size-4 shrink-0" />
@@ -207,7 +205,7 @@ function OfferRow({ offer }: { offer: Offer }) {
       <RowLink href={offerHref(offer)} lead={<EquipmentIcon name={name} />} trail={<span className="font-semibold">{offerFee(offer)}</span>}>
         <RowTitle>{name}</RowTitle>
         <Status tone={offer.status === "ACCEPTED" ? "done" : "off"}>{OFFER_STATUS_LABEL[offer.status]}</Status>
-        <RowMeta>{offerPlace(offer)}</RowMeta>
+        <RowMetaItems items={offerPlace(offer)} />
       </RowLink>
     </li>
   );

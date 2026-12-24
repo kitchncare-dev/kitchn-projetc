@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { EquipmentIcon } from "@/components/ui/equipment-icon";
-import { RowLink, RowTitle } from "@/components/ui/row-list";
+import { RowLink, RowMetaItems, RowTitle } from "@/components/ui/row-list";
 import { Status, Urgent, type StatusTone } from "@/components/ui/status";
 import { REQUEST_STATUS_LABEL, URGENCY_LABEL, type ServiceRequestSummary } from "@/lib/customer/requests";
 
@@ -89,9 +89,7 @@ export function RequestRow({
             </span>
           ) : null}
         </span>
-        {place || when ? (
-          <span className="text-sm text-muted-foreground">{[place, when].filter(Boolean).join(" · ")}</span>
-        ) : null}
+        {place || when ? <RowMetaItems items={[place, when]} /> : null}
         {children}
       </RowLink>
     </li>

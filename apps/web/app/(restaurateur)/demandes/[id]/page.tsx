@@ -44,7 +44,15 @@ import { requestTimeline } from "@/lib/customer/request-timeline";
 import { URGENCY_LABEL } from "@/lib/customer/requests";
 import { storedMediaItem } from "@/lib/media";
 import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
-import { dateTimeFormat, formatCents, slotText, type Diagnosis, type Quote } from "@/lib/quote";
+import {
+  QUOTE_CHOICE_LABEL,
+  dateTimeFormat,
+  formatCents,
+  quoteChoice,
+  slotText,
+  type Diagnosis,
+  type Quote,
+} from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
@@ -201,7 +209,12 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
   const assignment = request.assignment;
   // Réparation reportée à un créneau : l'étape à lire est le rendez-vous, plus la visite de diagnostic
   const planned = quote?.status === "SCHEDULED" && !intervention && !request.closed_at ? quote.chosen_slot : null;
-  const phase: { label: string; tone: StatusTone } = planned ? { label: "Réparation planifiée", tone: "wait" } : phaseOf(request);
+  const choice = quote ? quoteChoice(quote) : null;
+  const phase: { label: string; tone: StatusTone } = planned
+    ? { label: "Réparation planifiée", tone: "wait" }
+    : choice
+      ? { label: QUOTE_CHOICE_LABEL[choice], tone: "todo" }
+      : phaseOf(request);
   const quoteToDecide = quote ? quote.allowed_actions.some((action) => action !== "renew_start_code") : false;
   const deadline = quote ? quoteDeadline(quote) : null;
   const code = startCode === undefined ? undefined : startCode.start_code;

@@ -73,7 +73,7 @@ Teinte de référence : **Pétrole** (identifiant `encre`). L'administration peu
 
 **Interdit** : texte jaune sur fond clair (illisible), statut en jaune plein, deuxième touche jaune dans le même écran, jaune pour la rubrique courante (elle est à l'encre, ou blanche sur l'émail).
 
-**Graphiques** : une seule couleur, `--chart` (la teinte de l'émail, plus claire en sombre). Une répartition se lit en barres classées, avec le montant écrit au bout de la ligne : pas d'anneau, pas de couleur par part. Les anciennes `--chart-1` à `--chart-4` n'existent plus.
+**Graphiques** : une seule couleur, `--chart` (la teinte de l'émail, plus claire en sombre). Une répartition se lit en barres classées, avec le montant écrit au bout de la ligne : pas d'anneau, pas de couleur par part. **Le rail gris représente le total** : 40 % du mois remplit 40 % du rail. Des valeurs comparées entre elles (les mois de l'historique) n'ont pas de rail. Les anciennes `--chart-1` à `--chart-4` n'existent plus.
 
 ### Autres teintes
 | Teinte | Identifiant | Émail | Action | Arête | Lien |
@@ -103,6 +103,12 @@ Fond `#0B1314`, surface `#152123`, texte `#EDF3F2`. Le fronton reste émaillé (
 - **Archivo, chasse 86 %** : la linéale resserrée des plaques de constructeurs. « Cellule de refroidissement » tient sur une ligne de téléphone sans réduire le corps. Fichier `app/fonts/archivo-condensed-latin.woff2` (33 Ko, licence OFL), graisses 500 à 800.
 - **IBM Plex Sans** : dessinée pour des notices techniques, elle distingue `0 O`, `1 l I`. Un numéro de série ou un code d'erreur se dicte au téléphone sans se tromper.
 - Chiffres tabulaires partout. Casse de phrase. Aucune capitale espacée.
+
+**Écriture des valeurs** (2026-12-24), la même sur tous les écrans :
+- **Distance** : `formatKm` (`lib/text-format.ts`), « 4,5 km », « moins de 1 km » ; jamais arrondie différemment d'un écran à l'autre.
+- **Heure** : « 14:02 ». **Durée restante** : avec ses unités, « 14 min 16 s », « 8 h 59 », pour ne pas la confondre avec une heure.
+- **Apostrophe courbe** (’) dans tout texte affiché, comme dans les textes de l'API.
+- Un nombre ne se sépare pas de son unité (espace insécable ; `keepUnits` pour un texte reçu de l'API). Des précisions séparées par « · » passent par `RowMetaItems` : la ligne se coupe entre deux précisions, jamais dans une date.
 
 ## 5. Formes
 

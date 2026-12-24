@@ -69,6 +69,26 @@ export type Quote = {
   allowed_actions: string[];
 };
 
+/** Choix que le devis attend du client, d'après les actions permises par l'API ; `null` : aucun. */
+export type QuoteChoice = "decide" | "slot";
+
+export function quoteChoice(quote: Quote): QuoteChoice | null {
+  if (quote.allowed_actions.includes("accept") || quote.allowed_actions.includes("schedule")) return "decide";
+  return quote.allowed_actions.includes("choose_slot") && quote.version.slots.length > 0 ? "slot" : null;
+}
+
+/** Même mot sur l'accueil, dans la liste et sur la demande. */
+export const QUOTE_CHOICE_LABEL: Record<QuoteChoice, string> = { decide: "Devis à décider", slot: "Créneau à choisir" };
+
+/** Devis qui attend un choix, rattaché à sa demande dans une liste. */
+export type PendingQuote = {
+  requestId: string;
+  kind: QuoteChoice;
+  totalCents: number;
+  currency: string;
+  deadline: string | null;
+};
+
 export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
   PART: "Pièce",
   LABOR: "Main-d'œuvre",

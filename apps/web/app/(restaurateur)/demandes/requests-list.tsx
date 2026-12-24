@@ -30,6 +30,7 @@ import {
 } from "@/lib/customer/requests";
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
+import { QUOTE_CHOICE_LABEL, type PendingQuote } from "@/lib/quote";
 import { cn } from "@/lib/utils";
 
 // Liste R01 branchée sur le cache client (ADR 0013) : premier affichage rendu par le serveur, puis cache
@@ -69,11 +70,14 @@ export function RequestsList({
   view,
   page,
   initial,
+  quotes,
 }: {
   organizationId: string;
   view: RequestsView;
   page: number;
   initial: RequestsPage;
+  /** Devis qui attendent un choix : la demande le dit, comme sur l'accueil. */
+  quotes: PendingQuote[];
 }) {
   const offline = useIsOffline();
   const queryClient = useQueryClient();
@@ -101,6 +105,10 @@ export function RequestsList({
   const showQueued = page === 1 && view !== "cloturees" && queued.length > 0;
   const stale = offline || query.isError;
   const showEstablishment = new Set(items.map((entry) => entry.establishment.id)).size > 1;
+  const quoteState = (request: ServiceRequestSummary) => {
+    const quote = quotes.find((entry) => entry.requestId === request.id);
+    return quote && !request.closed_at ? { tone: "todo" as const, label: QUOTE_CHOICE_LABEL[quote.kind] } : undefined;
+  };
 
   return (
     <>
@@ -158,7 +166,7 @@ export function RequestsList({
                 />
               ) : (
                 <Fragment key={item.id}>
-                  <RequestRow request={item} showEstablishment={showEstablishment} wide />
+                  <RequestRow request={item} showEstablishment={showEstablishment} state={quoteState(item)} wide />
                   {reviewable?.[item.id] ? <ReviewLink request={item} deadline={reviewable[item.id]} /> : null}
                 </Fragment>
               ),

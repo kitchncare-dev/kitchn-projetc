@@ -1,4 +1,4 @@
-import { ChevronDown, LoaderCircle } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { Lamp, type StatusTone } from "@/components/ui/status";
 import {
@@ -25,13 +25,8 @@ const stepFormat = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
-/** Mêmes voyants que les statuts ; seule l'étape en cours tourne. */
-const STEP_LAMP: Record<Exclude<TraceStatus, "running">, StatusTone> = { done: "done", action: "todo", error: "problem", neutral: "off" };
-
-function StepIcon({ status }: { status: TraceStatus }) {
-  if (status === "running") return <LoaderCircle className="motion-safe:animate-spin" />;
-  return <Lamp tone={STEP_LAMP[status]} />;
-}
+/** Mêmes voyants que les statuts, sans mouvement : pendant la recherche, seul le radar bouge. */
+const STEP_LAMP: Record<TraceStatus, StatusTone> = { done: "done", running: "progress", action: "todo", error: "problem", neutral: "off" };
 
 const STATUS_TEXT: Record<TraceStatus, string> = {
   done: "faite",
@@ -45,7 +40,7 @@ function Line({ step }: { step: TimelineStep }) {
   return (
     <TraceLine status={step.status}>
       <TraceIcon>
-        <StepIcon status={step.status} />
+        <Lamp tone={STEP_LAMP[step.status]} />
       </TraceIcon>
       {/* Mobile : l'heure sous le titre ; ordinateur : à droite. */}
       <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">

@@ -36,6 +36,7 @@ import {
 import { bffGet } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import { enqueue } from "@/lib/offline/outbox";
+import { keepUnits } from "@/lib/text-format";
 import { cn } from "@/lib/utils";
 
 // Liste P13 (espaces restaurateur et technicien) branchée sur le cache client (ADR 0013) : premier affichage rendu par le serveur, puis cache
@@ -255,7 +256,7 @@ function NotificationRow({
         <span className="order-last text-sm text-muted-foreground md:order-none">
           {dateTimeFormat.format(new Date(notification.created_at))}
         </span>
-        <span className="max-w-prose text-sm text-muted-foreground">{notification.body}</span>
+        <span className="max-w-prose text-sm text-muted-foreground">{keepUnits(notification.body)}</span>
       </span>
     </>
   );

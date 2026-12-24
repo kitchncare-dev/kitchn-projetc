@@ -3,12 +3,12 @@ import Link from "next/link";
 import { Package } from "lucide-react";
 
 import { CONDITION_LABEL, type SparePart } from "@/lib/spare-parts/types";
+import { formatKm } from "@/lib/text-format";
 
 // Résultats en vignettes (espace technicien, F31), comme les planches d'un catalogue : photo, nom, état, prix, distance. Toute la vignette mène à
 // la fiche de la pièce ; `suffix` y garde la recherche en cours, pour revenir aux mêmes résultats.
 
 const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-const km = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 export function SparePartPhoto({ part, size }: { part: SparePart; size: "card" | "detail" }) {
   if (!part.has_photo)
@@ -64,7 +64,7 @@ export function SparePartCards({ items, base, suffix }: { items: SparePart[]; ba
               </p>
               <p className="line-clamp-1 text-sm text-muted-foreground tabular-nums">
                 {part.place.city}
-                {part.distance_km !== null ? `, à ${km.format(part.distance_km)} km` : ""}
+                {part.distance_km !== null ? `, à ${formatKm(part.distance_km)}` : ""}
               </p>
             </div>
           </Link>

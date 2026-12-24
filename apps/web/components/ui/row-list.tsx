@@ -29,6 +29,24 @@ export function RowMeta({ className, ...props }: ComponentProps<"span">) {
   return <span className={cn("block text-sm text-muted-foreground", className)} {...props} />;
 }
 
+/**
+ * Précisions séparées par un point médian (« Brasserie Oberkampf · Prévue sam. 26 déc. »). Chacune reste entière : la
+ * ligne se coupe entre deux précisions, et le point qui se trouverait en début de ligne est masqué.
+ */
+export function RowMetaItems({ items }: { items: (string | null | undefined | false)[] }) {
+  return (
+    <span className="block overflow-hidden text-sm text-muted-foreground">
+      <span className="-ml-3 flex flex-wrap">
+        {items.filter(Boolean).map((item, index) => (
+          <span key={index} className="relative max-w-full pl-3 before:absolute before:left-1 before:content-['·']">
+            {item}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 /** Indice de navigation, inutile sur téléphone où toute la ligne se touche. */
 export function RowChevron() {
   return <ChevronRight aria-hidden="true" className="hidden size-5 shrink-0 text-muted-foreground group-hover/row:text-foreground sm:block" />;

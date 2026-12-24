@@ -52,7 +52,7 @@ export function TraceLine({
   );
 }
 
-/** Voyant de l'étape (`Lamp`), ou roue de l'étape en cours. */
+/** Voyant de l'étape (`Lamp`). */
 export function TraceIcon({ children }: { children: ReactNode }) {
   return (
     <span

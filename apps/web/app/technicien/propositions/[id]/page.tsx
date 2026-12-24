@@ -21,6 +21,7 @@ import {
   urgencyText,
 } from "@/lib/technician/offers";
 import { fetchOffer } from "@/lib/technician/offers-server";
+import { formatKm } from "@/lib/text-format";
 
 import { OfferResponse } from "./offer-response";
 
@@ -51,7 +52,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         meta={
           <p>
             {offer.place.city}
-            {offer.distance_km !== null ? ` · à ${Math.round(offer.distance_km)}\u00a0km` : ""}
+            {offer.distance_km !== null ? ` · à ${formatKm(offer.distance_km)}` : ""}
           </p>
         }
         status={
