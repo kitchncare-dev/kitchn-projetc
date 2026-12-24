@@ -6,7 +6,9 @@ import { ChevronLeft, Wrench } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cardClass } from "@/components/ui/card-list";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { StatusPill } from "@/components/ui/status-pill";
+import { TabLinks } from "@/components/ui/tab-links";
 import { apiFetch } from "@/lib/api/server";
 import { THERMAL_LABEL } from "@/lib/customer/equipment";
 import {
@@ -171,8 +173,11 @@ async function EquipmentView({
     <div className="flex flex-col">
       <div className="mb-8 flex flex-col gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-balance">{equipment.display_name}</h1>
-          <p className="text-sm text-muted-foreground">
+          <div className="flex items-center gap-3">
+            <EquipmentIcon name={equipment.equipment_type?.name ?? equipment.display_name} />
+            <h1 className="text-3xl font-bold tracking-tight text-balance">{equipment.display_name}</h1>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
             {equipment.establishment.name} · {equipment.library.name} · {THERMAL_LABEL[equipment.thermal_class]}
           </p>
           {archived ? <StatusPill className="mt-3">Archivé</StatusPill> : null}
@@ -202,26 +207,18 @@ async function EquipmentView({
         />
       </div>
 
-      <nav aria-label="Sections de la fiche" className="mb-6">
-        <ul className="grid grid-cols-4 gap-1 rounded-full bg-muted p-1 sm:inline-grid">
-          {EQUIPMENT_TABS.map((item) => (
-            <li key={item.value}>
-              <Link
-                href={item.value === "infos" ? `/equipements/${equipment.id}` : `/equipements/${equipment.id}?onglet=${item.value}`}
-                aria-current={item.value === tab ? "page" : undefined}
-                replace
-                scroll={false}
-                className={cn(
-                  "flex min-h-11 items-center justify-center rounded-full px-2 text-sm sm:px-5 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  item.value === tab ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <div className="mb-6">
+        <TabLinks
+          label="Sections de la fiche"
+          keepScroll
+          items={EQUIPMENT_TABS.map((item) => ({
+            key: item.value,
+            label: item.label,
+            href: item.value === "infos" ? `/equipements/${equipment.id}` : `/equipements/${equipment.id}?onglet=${item.value}`,
+            current: item.value === tab,
+          }))}
+        />
+      </div>
 
       <Suspense key={tab} fallback={<div aria-hidden="true" className="h-40 animate-pulse rounded-md bg-muted" />}>
         <TabContent tab={tab} equipment={equipment} token={token} canManage={canManage} />

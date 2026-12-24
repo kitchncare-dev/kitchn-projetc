@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { Camera, CloudUpload, ImageIcon, LoaderCircle, Send, Undo2, Video, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { EquipmentDrawing } from "@/components/ui/equipment-icon";
 import { TextField } from "@/components/ui/field";
 import { SearchField } from "@/components/ui/search-field";
 import { toast } from "@/components/ui/toaster";
@@ -729,7 +730,8 @@ function RequestForm({
                 onChange={(value) => { clear("equipment"); setChoice(value); }}
                 className="min-h-12 py-2"
               >
-                <span className="flex min-w-0 items-baseline gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <EquipmentDrawing name={item.name} className="size-7 text-muted-foreground" />
                   <span className="shrink-0">{item.name}</span>
                   {item.detail ? (
                     <span className="truncate text-sm font-normal text-muted-foreground">{item.detail}</span>

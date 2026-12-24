@@ -139,7 +139,7 @@ Proposition prise par un autre technicien entre-temps : message « Cette mission
 **Lien vers la mission** (2026-12-10) : une proposition acceptée porte `assignment_id` (API) ; dans T10, sa carte mène directement à la fiche de mission (mention « Acceptée » seule depuis le 2026-12-10) et T11 affiche le bouton « Voir la fiche de mission », que la mission soit en cours ou terminée. Après « Accepter », la redirection utilise ce même `assignment_id`.
 
 ### T12 `/technicien/affectations` : mes missions (F14)
-- **Onglets** (2026-12-10, demande du propriétaire : une mission clôturée doit rester trouvable) : « En cours » (par défaut) et « Historique » (`?onglet=historique&page=`), en pilules.
+- **Onglets** (2026-12-10, demande du propriétaire : une mission clôturée doit rester trouvable) : « En cours » (par défaut) et « Historique » (`?onglet=historique&page=`).
 - **Historique** : `GET /v1/me/interventions` (20 par page, plus récentes d'abord) : équipement, date de clôture, issue (« Réparation faite » ou « Clôturée avec le rapport »), établissement et ville ; chaque carte ouvre la fiche T13 de la mission terminée. Lu en ligne (pas de cache client). Vide : « Aucune mission terminée ».
 - **Données** : `GET /v1/me/assignments` (en cours), `GET /v1/me/interventions` (terminées).
 - **Statut** : faite pour les missions **en cours** (`apps/web/app/technicien/affectations/`) : l'API ne renvoie que les affectations actives. Chaque ligne montre l'étape (à démarrer, en route, arrivée en vérification, sur place). Liste en cache (`GET /bff/technicien/missions`, clé `technician-assignments`) : adresse et contact lisibles hors ligne.

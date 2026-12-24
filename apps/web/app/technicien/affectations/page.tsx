@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { FilterChips } from "@/components/ui/filter-chips";
+import { TabLinks } from "@/components/ui/tab-links";
 import { getTechnicianContext } from "@/lib/technician/context";
 import { parsePage } from "@/lib/technician/offers";
 import { fetchAssignments, fetchMissionHistory } from "@/lib/technician/offers-server";
@@ -57,7 +57,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/technicien/
   const page = parsePage(one(params.page));
   return (
     <>
-      <FilterChips
+      <TabLinks
         label="Missions"
         items={[
           { key: "en-cours", label: "En cours", href: "/technicien/affectations", current: !history },

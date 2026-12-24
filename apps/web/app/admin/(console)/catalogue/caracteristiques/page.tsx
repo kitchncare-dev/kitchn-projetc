@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CatalogTabs } from "@/components/admin/catalog-tabs";
 import { fetchAttributeDefinitions } from "@/lib/admin/catalog-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 
@@ -34,11 +35,14 @@ async function DefinitionsView() {
 export default function DefinitionsPage() {
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
-      <div className="mx-auto w-full max-w-2xl">
+      <div className="mx-auto w-full max-w-3xl">
         <Suspense fallback={<div aria-hidden="true" className="h-9 w-1/2 animate-pulse rounded-md bg-muted" />}>
           <PlatformGate permission="admin:catalog.manage">
-            <h1 className="text-3xl font-semibold tracking-tight">Caractéristiques</h1>
-            <div className="mt-8">
+            <h1 className="text-3xl font-semibold tracking-tight">Catalogue</h1>
+            <div className="mt-6">
+              <CatalogTabs current="caracteristiques" />
+            </div>
+            <div className="mt-6">
               <Suspense fallback={<div aria-hidden="true" className="h-96 animate-pulse rounded-md bg-muted" />}>
                 <DefinitionsView />
               </Suspense>

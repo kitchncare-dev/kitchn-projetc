@@ -6,7 +6,7 @@ import { CircleCheck, Plus } from "lucide-react";
 import { SwitchToEstablishment } from "@/components/space/establishment-switch";
 import { DismissibleConfirmation } from "@/components/site/dismissible-confirmation";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { FilterChips } from "@/components/ui/filter-chips";
+import { TabLinks } from "@/components/ui/tab-links";
 import { withoutParam } from "@/lib/url-params";
 import { currentEstablishment } from "@/lib/customer/current-establishment";
 import { equipmentHref } from "@/lib/customer/equipment";
@@ -100,7 +100,7 @@ async function Equipment({
       ) : null}
 
       {libraries.length > 1 ? (
-        <FilterChips
+        <TabLinks
           label="Filtrer par bibliothèque"
           items={[{ id: undefined, label: "Toutes" }, ...libraries.map((library) => ({
             id: library.id,

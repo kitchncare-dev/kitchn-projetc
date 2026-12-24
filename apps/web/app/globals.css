@@ -42,6 +42,9 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-button: var(--button);
+  --color-button-hover: var(--button-hover);
+  --color-button-foreground: var(--button-foreground);
   --color-brand: var(--brand);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
@@ -70,6 +73,10 @@
   --primary: #b4532a;
   --primary-foreground: #ffffff;
   --brand: #b4532a;
+  /* Bouton principal (style du propriétaire, 2026-12-24) : noir en clair, blanc en sombre, dans toutes les palettes. */
+  --button: #0a0a0a;
+  --button-hover: #262626;
+  --button-foreground: #ffffff;
   --secondary: #eeeae3;
   --secondary-foreground: #1c1a17;
   --muted: #eeeae3;
@@ -109,6 +116,9 @@
   --primary: #f2efea;
   --primary-foreground: #1c1a17;
   --brand: #d9784c;
+  --button: #ffffff;
+  --button-hover: #e5e5e5;
+  --button-foreground: #000000;
   --secondary: #2e2a25;
   --secondary-foreground: #f2efea;
   --muted: #2e2a25;

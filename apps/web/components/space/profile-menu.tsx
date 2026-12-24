@@ -8,6 +8,7 @@ import { EstablishmentSwitch, type EstablishmentOption } from "@/components/spac
 import { LogoutForm } from "@/components/site/logout-form";
 import { Avatar } from "@/components/ui/avatar";
 import { ColorSchemeSwitch } from "@/components/ui/color-scheme-switch";
+import { cn } from "@/lib/utils";
 
 /** Bouton du profil (initiales) et son menu : identité, thème (clair, sombre, automatique), « Mon compte », « Changer d'espace », « Se déconnecter ». */
 export function ProfileMenu({
@@ -21,6 +22,7 @@ export function ProfileMenu({
   adminLink = false,
   establishments = [],
   currentEstablishmentId = null,
+  placement = "below",
 }: {
   firstName: string;
   lastName: string;
@@ -37,6 +39,8 @@ export function ProfileMenu({
   /** Restaurateur : ses établissements ; à partir de deux, le menu permet d'en changer. */
   establishments?: EstablishmentOption[];
   currentEstablishmentId?: string | null;
+  /** Le menu s'ouvre sous le bouton, ou au-dessus quand il est en bas d'une colonne. */
+  placement?: "below" | "above";
 }) {
   const [open, setOpen] = useState(false);
   const several = establishments.length > 1;
@@ -87,7 +91,10 @@ export function ProfileMenu({
       {open ? (
         <div
           id={panelId}
-          className="absolute top-full left-0 z-20 mt-2 w-80 max-h-[calc(100dvh-10rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md"
+          className={cn(
+            placement === "above" ? "bottom-full mb-2" : "top-full mt-2",
+            "absolute left-0 z-20 w-80 max-h-[calc(100dvh-10rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md",
+          )}
         >
           <div className="px-3 py-2">
             <p className="font-medium">

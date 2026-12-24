@@ -214,7 +214,7 @@ function Meter({ label, detail, value, previous, max, text, previousText }: {
 
 function MonthSwitch({ month, max }: { month: string; max: string }) {
   const iconButton =
-    "inline-flex size-11 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+    "inline-flex size-11 items-center justify-center rounded-xl bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
   const next = shiftMonth(month, 1);
   return (
     <nav aria-label="Choisir le mois" className="flex items-center gap-2">

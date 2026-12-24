@@ -6,7 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { chipClass } from "@/components/ui/filter-chips";
+import { TabLinks } from "@/components/ui/tab-links";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/platform";
 import { COMPLIANCE_LABEL, FILTER_LABEL, STRUCTURE_LABEL, VERIFICATION_LABEL, VERIFICATION_STATUSES } from "@/lib/admin/technicians";
@@ -43,24 +43,15 @@ async function TechniciansView({ searchParams }: { searchParams: PageProps<"/adm
 
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Filtrer par statut">
-        <ul className="flex flex-wrap gap-2">
-          {[...VERIFICATION_STATUSES, ALL].map((value) => {
-            const current = value === statut;
-            return (
-              <li key={value}>
-                <Link
-                  href={href(value, q)}
-                  aria-current={current ? "page" : undefined}
-                  className={chipClass(current)}
-                >
-                  {value === ALL ? "Tous" : FILTER_LABEL[value]}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <TabLinks
+        label="Dossiers par statut"
+        items={[...VERIFICATION_STATUSES, ALL].map((value) => ({
+          key: value,
+          label: value === ALL ? "Tous" : FILTER_LABEL[value],
+          href: href(value, q),
+          current: value === statut,
+        }))}
+      />
 
       <form action="/admin/techniciens" className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {statut !== "SUBMITTED" ? <input type="hidden" name="statut" value={statut} /> : null}

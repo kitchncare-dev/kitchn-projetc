@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
+import { tabClass, tabListClass } from "@/components/ui/tab-links";
 
 import { BreakdownPie } from "./finance-charts";
 import { FinanceHistory } from "./finance-history";
@@ -233,7 +234,7 @@ function Groups({ id, title, groups }: { id: string; title: string; groups: Fina
 function MonthSwitch({ month, max, onChange }: { month: string; max: string; onChange: (month: string) => void }) {
   const atMax = month >= max;
   const iconButton =
-    "inline-flex size-11 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
+    "inline-flex size-11 items-center justify-center rounded-xl bg-muted text-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
   return (
     <div className="flex items-center gap-2">
       <button
@@ -270,7 +271,7 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
     <div
       role="tablist"
       aria-label="Finances"
-      className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1 sm:w-fit"
+      className={cn(tabListClass, "grid grid-cols-3")}
       onKeyDown={(event) => {
         // Flèches gauche et droite : onglet voisin (motif ARIA des onglets)
         const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -292,10 +293,7 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
             aria-controls={`finances-${t.value}`}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.value)}
-            className={cn(
-              "flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-5",
-              selected ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
-            )}
+            className={tabClass(selected)}
           >
             {t.label}
           </button>
@@ -307,7 +305,7 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
 
 function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) => void }) {
   return (
-    <div role="group" aria-label="Montants affichés" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+    <div role="group" aria-label="Montants affichés" className={cn(tabListClass, "grid grid-cols-2")}>
       {VIEWS.map((choice) => {
         const checked = choice.value === value;
         return (
@@ -316,10 +314,7 @@ function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) =
             type="button"
             aria-pressed={checked}
             onClick={() => onChange(choice.value)}
-            className={cn(
-              "flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-4",
-              checked ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
-            )}
+            className={tabClass(checked)}
           >
             {choice.label}
           </button>

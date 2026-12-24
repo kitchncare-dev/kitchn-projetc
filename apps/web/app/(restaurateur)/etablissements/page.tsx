@@ -63,7 +63,7 @@ async function Establishments({ searchParams }: { searchParams: Promise<Record<s
       )}
       <Link
         href={archived ? "/etablissements" : "/etablissements?archives=1"}
-        className={buttonVariants({ variant: "ghost", size: "touch", className: "-ml-4 self-start text-sm" })}
+        className={buttonVariants({ variant: "ghost", size: "touch", className: "-ml-4 self-start px-4 text-sm" })}
       >
         {archived ? "Masquer les archivés" : "Afficher les archivés"}
       </Link>

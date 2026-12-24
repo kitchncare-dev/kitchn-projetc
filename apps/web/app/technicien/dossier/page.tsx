@@ -294,7 +294,7 @@ async function Dossier() {
           ) : null}
           {optionalEmpty.length > 0 ? (
             <details className="group mt-2">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-full font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                 <Plus aria-hidden="true" className="size-5 transition-transform duration-200 group-open:rotate-45" />
                 {canUpload ? "Ajouter une pièce facultative" : "Voir les pièces facultatives"} ({optionalEmpty.length})
               </summary>

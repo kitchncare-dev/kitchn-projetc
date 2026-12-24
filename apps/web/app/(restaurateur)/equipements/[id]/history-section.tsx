@@ -117,7 +117,7 @@ export function HistorySection({
                   <p className="text-sm text-muted-foreground">Retiré : {entry.withdrawal_reason}</p>
                 ) : null}
                 {entry.allowed_actions.includes("withdraw") && withdrawing !== entry.id ? (
-                  <Button variant="ghost" size="touch" className="-ml-5 self-start text-destructive" onPress={() => { setReason(""); setWithdrawing(entry.id); }}>
+                  <Button variant="ghost" size="touch" className="-ml-4 self-start px-4 text-destructive" onPress={() => { setReason(""); setWithdrawing(entry.id); }}>
                     Retirer
                   </Button>
                 ) : null}

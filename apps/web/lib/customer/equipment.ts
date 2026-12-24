@@ -13,6 +13,9 @@ export type EquipmentSummary = {
   library: { id: string; name: string };
   display_name: string;
   thermal_class: ThermalClass;
+  /** Type du catalogue ; absent des copies gardées sur l'appareil avant le 2026-12-24. */
+  equipment_type?: { name: string } | null;
+  custom_type_name?: string | null;
   brand: { name: string } | null;
   custom_brand_name: string | null;
   model: string | null;

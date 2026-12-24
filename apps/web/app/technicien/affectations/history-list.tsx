@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button-variants";
 import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components/ui/card-list";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { HISTORY_PAGE_SIZE, OUTCOME_LABEL, type MissionHistoryPage } from "@/lib/technician/offers";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +31,7 @@ export function HistoryList({ page, data }: { page: number; data: MissionHistory
       <CardList>
         {data.items.map((item) => (
           <li key={item.id}>
-            <CardLink href={`/technicien/affectations/${item.id}`}>
+            <CardLink href={`/technicien/affectations/${item.id}`} lead={<EquipmentIcon name={item.equipment_name} />}>
               <CardTitle>{item.equipment_name}</CardTitle>
               <CardMeta className="tabular-nums">
                 <span className="font-medium text-foreground">{dayFormat.format(new Date(item.completed_at))}</span>

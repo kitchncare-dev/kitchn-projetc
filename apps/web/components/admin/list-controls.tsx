@@ -1,27 +1,12 @@
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { FilterChips } from "@/components/ui/filter-chips";
 
-// Filtres en liens et pagination des listes de l'administration (A10, A12) : tout passe par l'adresse.
+// Filtres secondaires (puces) et pagination des listes de l'administration (A10, A12) : tout passe par l'adresse.
 
 export function FilterLinks({ label, options }: { label: string; options: { label: string; href: string; current: boolean }[] }) {
-  return (
-    <nav aria-label={label}>
-      <ul className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <li key={option.href}>
-            <Link
-              href={option.href}
-              aria-current={option.current ? "page" : undefined}
-              className={buttonVariants({ variant: option.current ? "default" : "outline", size: "lg", className: "min-h-11 px-3" })}
-            >
-              {option.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
+  return <FilterChips label={label} items={options.map((option) => ({ ...option, key: option.href }))} />;
 }
 
 export function Pager({ page, pages, href }: { page: number; pages: number; href: (page: number) => string }) {

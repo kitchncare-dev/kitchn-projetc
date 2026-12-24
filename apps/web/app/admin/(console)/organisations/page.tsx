@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { FilterLinks, Pager } from "@/components/admin/list-controls";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
+import { TabLinks } from "@/components/ui/tab-links";
 import {
   ACCOUNT_STATUSES,
   ORGANIZATION_STATUS_FILTER_LABEL,
@@ -58,9 +59,10 @@ async function OrganizationsView({ searchParams }: { searchParams: PageProps<"/a
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <FilterLinks
+        <TabLinks
           label="Filtrer par type"
-          options={[null, ...ORGANIZATION_TYPES].map((value) => ({
+          items={[null, ...ORGANIZATION_TYPES].map((value) => ({
+            key: value ?? "all",
             label: value ? ORGANIZATION_TYPE_FILTER_LABEL[value] : "Tous les types",
             href: href({ ...filter, type: value }),
             current: value === filter.type,

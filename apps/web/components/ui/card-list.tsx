@@ -40,15 +40,17 @@ export function CardMeta({ className, ...props }: ComponentProps<"p">) {
   return <p className={cn("text-sm text-muted-foreground", className)} {...props} />;
 }
 
-/** Carte cliquable vers une page : contenu à gauche, flèche à droite. */
+/** Carte cliquable vers une page : dessin éventuel (`lead`), contenu, flèche à droite. */
 export function CardLink({
   href,
+  lead,
   children,
   className,
   ...props
-}: { href: string; children: ReactNode; className?: string } & Omit<ComponentProps<typeof Link>, "href" | "className" | "children">) {
+}: { href: string; lead?: ReactNode; children: ReactNode; className?: string } & Omit<ComponentProps<typeof Link>, "href" | "className" | "children">) {
   return (
     <Link href={href} className={cn(cardLinkClass, className)} {...props}>
+      {lead}
       <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
       <ChevronRight
         aria-hidden="true"

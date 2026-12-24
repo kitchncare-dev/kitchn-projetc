@@ -596,7 +596,7 @@ function Composer({
         </p>
       ) : null}
       {video ? (
-        <p className="flex min-h-11 items-center gap-2 self-start rounded-full bg-muted py-1 pr-1 pl-4 text-sm">
+        <p className="flex min-h-11 items-center gap-2 self-start rounded-xl bg-muted py-1 pr-1 pl-4 text-sm">
           <Video aria-hidden="true" className="size-4 shrink-0" />
           <span className="max-w-48 truncate">{video.name}</span>
           <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer la vidéo" onPress={() => setVideo(null)}>
@@ -605,7 +605,7 @@ function Composer({
         </p>
       ) : null}
       {photo ? (
-        <p className="flex min-h-11 items-center gap-2 self-start rounded-full bg-muted py-1 pr-1 pl-4 text-sm">
+        <p className="flex min-h-11 items-center gap-2 self-start rounded-xl bg-muted py-1 pr-1 pl-4 text-sm">
           <Camera aria-hidden="true" className="size-4 shrink-0" />
           <span className="max-w-48 truncate">{photo.name}</span>
           <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer la photo" onPress={() => setPhoto(null)}>

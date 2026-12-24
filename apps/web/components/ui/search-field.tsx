@@ -77,7 +77,7 @@ export function SearchField({
             setUnfolded(true);
             requestAnimationFrame(() => inputRef.current?.focus());
           }}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30"
+          className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30"
         >
           <Search aria-hidden="true" className="size-5" />
         </button>

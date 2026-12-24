@@ -28,8 +28,14 @@ async function AdminShell({ children }: { children: ReactNode }) {
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col">
-      <Suspense fallback={<div aria-hidden="true" className="h-17 border-b border-border" />}>
+    <div className="group/admin flex flex-1 flex-col">
+      <a
+        href="#contenu"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:bg-background focus:px-3 focus:py-2"
+      >
+        Aller au contenu
+      </a>
+      <Suspense fallback={<div aria-hidden="true" className="h-17 border-b border-border lg:group-has-[[data-admin-rail]]/admin:hidden" />}>
         <AdminShell>{children}</AdminShell>
       </Suspense>
       {/* Confirmations des actions (useOnlineAction) : l'espace d'administration n'a pas le fournisseur hors ligne qui l'affiche ailleurs. */}

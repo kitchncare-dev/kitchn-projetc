@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { chipClass } from "@/components/ui/filter-chips";
+import { TabLinks } from "@/components/ui/tab-links";
 import { CONTACT_MESSAGES_PAGE_SIZE } from "@/lib/admin/contact-messages";
 import { fetchContactMessages } from "@/lib/admin/contact-messages-server";
 import { PlatformGate, requirePlatform } from "@/lib/admin/guard";
@@ -40,23 +40,13 @@ async function Messages({ searchParams }: { searchParams: SearchParams }) {
   const pages = Math.max(1, Math.ceil(data.total / CONTACT_MESSAGES_PAGE_SIZE));
   const base = status === "HANDLED" ? "/admin/contact?statut=traites" : "/admin/contact?";
   const filters = [
-    { label: data.open_count > 0 ? `À traiter (${data.open_count})` : "À traiter", href: "/admin/contact", current: status === "OPEN" },
-    { label: "Traités", href: "/admin/contact?statut=traites", current: status === "HANDLED" },
+    { key: "open", label: "À traiter", count: data.open_count, href: "/admin/contact", current: status === "OPEN" },
+    { key: "handled", label: "Traités", href: "/admin/contact?statut=traites", current: status === "HANDLED" },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Filtrer les messages">
-        <ul className="flex flex-wrap gap-2">
-          {filters.map((filter) => (
-            <li key={filter.href}>
-              <Link href={filter.href} aria-current={filter.current ? "page" : undefined} className={chipClass(filter.current)}>
-                {filter.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <TabLinks label="Messages de contact" items={filters} />
       {data.items.length === 0 ? (
         <div className="border-y border-border py-8">
           <h2 className="text-xl font-semibold">{status === "OPEN" ? "Aucun message à traiter" : "Aucun message traité"}</h2>

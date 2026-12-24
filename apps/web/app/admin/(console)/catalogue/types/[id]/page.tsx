@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { Section } from "@/components/admin/detail";
 import { categoryTree } from "@/lib/admin/catalog";
 import { fetchAttributeDefinitions, fetchCategories, fetchType } from "@/lib/admin/catalog-server";
+import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { requirePlatform } from "@/lib/admin/guard";
 import { safeId } from "@/lib/customer/equipment-server";
 import { THERMAL_LABEL } from "@/lib/customer/equipment";
@@ -37,7 +38,10 @@ async function TypeView({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{type.name}</h1>
+        <div className="flex items-center gap-3">
+          <EquipmentIcon name={type.name} />
+          <h1 className="text-3xl font-semibold tracking-tight">{type.name}</h1>
+        </div>
         <p className="mt-2 text-muted-foreground">
           {THERMAL_LABEL[type.thermal_class]} · {type.category_path.map((step) => step.name).join(" › ")}
           {type.is_active ? "" : " · désactivé"}

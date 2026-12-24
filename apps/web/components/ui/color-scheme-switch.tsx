@@ -14,7 +14,7 @@ const ICONS: Record<ColorScheme, typeof Sun | null> = { light: Sun, dark: MoonSt
 export function ColorSchemeSwitch({ className }: { className?: string }) {
   const choice = useColorSchemeChoice();
   return (
-    <div role="group" aria-label="Thème" className={cn("flex rounded-full bg-muted p-1", className)}>
+    <div role="group" aria-label="Thème" className={cn("flex rounded-xl bg-muted p-1", className)}>
       {COLOR_SCHEMES.map(({ value, label }) => {
         const Icon = ICONS[value];
         const checked = choice === value;
@@ -27,7 +27,7 @@ export function ColorSchemeSwitch({ className }: { className?: string }) {
             title={label}
             onClick={() => saveColorScheme(value)}
             className={cn(
-              "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               checked ? "bg-background text-foreground " : "text-muted-foreground hover:text-foreground",
             )}
           >
