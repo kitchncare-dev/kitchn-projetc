@@ -10,6 +10,10 @@ limits:
     scale_cloud_run: 30
     restore_cloud_run_config: 30
     cloud_sql_scale: 120
+    restart_cloud_run: 30
+    limit_cloud_run_instances: 30
+    # ClamAV bloque un client qui télécharge trop souvent
+    run_cloud_run_job: 60
   # Une action réservée mais jamais terminée libère sa cible au bout de ce délai
   action_lock_minutes: 30
 
@@ -24,6 +28,10 @@ cloud_sql_scale:
   # en db-custom-1-3840 avec la haute disponibilité au lancement (décision du 2026-12-17 : PITR seul maintenant).
   tiers: [db-f1-micro, db-g1-small, db-custom-1-3840, db-custom-2-7680]
   max_steps_up: 2
+
+limit_cloud_run_instances:
+  # Le maximum d'instances ne descend jamais en dessous
+  lowest_max_instances: 2
 
 rollback_cloud_run:
   # La révision en cause a été mise en service au plus tant de minutes avant l'ouverture de l'incident

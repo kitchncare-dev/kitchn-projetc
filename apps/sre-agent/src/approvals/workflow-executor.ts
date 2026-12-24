@@ -10,6 +10,11 @@ export const WORKFLOWS: Partial<Record<RunbookId, string>> = {
   rollback_cloud_run: 'sre-cloud-run-rollback',
   scale_cloud_run: 'sre-cloud-run-scale',
   restore_cloud_run_config: 'sre-cloud-run-restore',
+  restart_cloud_run: 'sre-cloud-run-restart',
+  // Même workflow que scale_cloud_run : il revérifie les bornes ; « à la baisse seulement » est vérifié par le moteur
+  limit_cloud_run_instances: 'sre-cloud-run-scale',
+  run_cloud_run_job: 'sre-cloud-run-job',
+  cloud_sql_scale: 'sre-cloud-sql-scale',
 };
 
 export interface ExecutionResult {

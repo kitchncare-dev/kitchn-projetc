@@ -15,6 +15,7 @@ const DIAGNOSIS_LABELS: Record<string, string> = {
   permission_error: 'erreur de droits',
   worker_stopped: 'worker arrêté',
   migration_failed: 'migration en échec',
+  scheduled_job_failed: 'tâche planifiée en échec',
   external_provider_failure: "panne d'un fournisseur externe",
   transient: 'incident passager',
   unknown: 'cause inconnue',
@@ -29,6 +30,18 @@ const ACTION_LABELS: Record<string, string> = {
   cloud_sql_diagnostic: 'diagnostic Cloud SQL (lecture seule)',
   cloud_sql_scale: 'changement de taille de la base',
   restore_cloud_run_config: 'retour à la dernière configuration validée',
+  restart_cloud_run: 'redémarrage',
+  limit_cloud_run_instances: 'baisse du nombre maximal d’instances',
+  run_cloud_run_job: 'relance de la tâche planifiée',
+};
+
+/** Conséquences à connaître avant d'approuver. */
+const ACTION_WARNINGS: Record<string, string> = {
+  cloud_sql_scale:
+    'À savoir : la base redémarre (coupure de quelques minutes) et coûte plus cher. Reporte ensuite le palier dans Terraform (db_tier), sinon le prochain apply la ramène en arrière.',
+  limit_cloud_run_instances:
+    'À savoir : le service encaisse moins de trafic, et le maximum ne remonte pas tout seul : à toi de le remettre après l’incident.',
+  restart_cloud_run: 'À savoir : les tâches en cours sont interrompues, puis reprises par la nouvelle instance.',
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -91,6 +104,8 @@ export function diagnosisMessage(incident: IncidentRecord, record: DiagnosisReco
     lines.push(`Sans le blocage : ${OUTCOME_LABELS[decision.simulated.outcome] ?? decision.simulated.outcome} (${decision.simulated.reason})`);
   }
   if (decision.approval) {
+    const warning = ACTION_WARNINGS[proposal.action];
+    if (warning) lines.push(warning);
     const until = decision.approval.expiresAt.toLocaleTimeString('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' });
     lines.push('', `Approuver avant ${until} ? Rien n'est exécuté sans ton accord.`);
   }

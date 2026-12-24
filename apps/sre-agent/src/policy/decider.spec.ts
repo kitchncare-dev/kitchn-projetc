@@ -138,7 +138,7 @@ describe('Règles versionnées', () => {
     components: readFileSync(`${dir}components.yaml`, 'utf8'),
   };
 
-  it('les fichiers du dépôt sont valides, L2 seulement en dev et pour trois runbooks, jamais L3', () => {
+  it('les fichiers du dépôt sont valides, L2 au plus et en dev seulement, jamais L3', () => {
     const policies = parsePolicies(sources);
     // Validé par le propriétaire le 2026-12-20 : dev en L2 (approbation sur Telegram) ; staging et prod en L1
     expect(policies.environments).toMatchObject({
@@ -149,8 +149,22 @@ describe('Règles versionnées', () => {
     const certified = Object.entries(policies.runbooks)
       .filter(([, r]) => r.certified_level !== 'L1')
       .map(([id, r]) => `${id}:${r.certified_level}`);
-    expect(certified.sort()).toEqual(['restore_cloud_run_config:L2', 'rollback_cloud_run:L2', 'scale_cloud_run:L2']);
-    expect(policies.runbooks.cloud_sql_scale?.requires_approval).toBe(true);
+    expect(certified.sort()).toEqual([
+      'cloud_sql_scale:L2',
+      'limit_cloud_run_instances:L2',
+      'restart_cloud_run:L2',
+      'restore_cloud_run_config:L2',
+      'rollback_cloud_run:L2',
+      'run_cloud_run_job:L2',
+      'scale_cloud_run:L2',
+    ]);
+    // Demandés par le propriétaire le 2026-12-24 : toujours approuvés, et cibles en dev seulement
+    for (const id of ['cloud_sql_scale', 'restart_cloud_run', 'limit_cloud_run_instances', 'run_cloud_run_job'] as const) {
+      expect([id, policies.runbooks[id]?.requires_approval]).toEqual([id, true]);
+    }
+    for (const env of ['staging', 'prod'] as const) {
+      expect(Object.keys(policies.environments[env]?.runbooks ?? {})).not.toContain('restart_cloud_run');
+    }
     // La restauration change l'exposition publique : toujours approuvée par un humain
     expect(policies.runbooks.restore_cloud_run_config?.requires_approval).toBe(true);
     expect(parsePolicies({ ...sources, thresholds: `${sources.thresholds}\n# commentaire` }).version).not.toBe(policies.version);

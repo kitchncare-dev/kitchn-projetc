@@ -1,4 +1,4 @@
-import { allowedTargets, DEFAULT_TARGETS, rollbackOnlyServices } from '../llm/catalogue.js';
+import { allowedTargets, DEFAULT_TARGETS, restartableServices, rollbackOnlyServices, runnableJobs, type TargetAllowlist } from '../llm/catalogue.js';
 import { validateProposal, type ModelProposal } from '../llm/schemas.js';
 import { proposalText, repoPolicies } from '../testing/fakes.js';
 import { evaluate, type ActionRecord, type EngineInput } from './engine.js';
@@ -299,5 +299,77 @@ describe('Moteur de règles', () => {
     const blocked = input({ killSwitchEnabled: true, breaker: { open: true, resetAt: null }, configLevel: 'L1' });
     expect(evaluate(blocked, repoPolicies(), { simulate: true })).toMatchObject({ outcome: 'needs_approval', effectiveLevel: 'L3' });
     expect(evaluate({ ...blocked, proposal: proposal({ confidence: 0.2 }) }, repoPolicies(), { simulate: true }).rule).toBe('confidence');
+  });
+});
+
+describe('Runbooks du 2026-12-24 : redémarrage, baisse des instances, relance d\u2019un job (dev seulement)', () => {
+  const allowlistOf = (env: string): TargetAllowlist => ({
+    ...DEFAULT_TARGETS,
+    restartableCloudRunServices: restartableServices(env),
+    runnableCloudRunJobs: runnableJobs(env),
+  });
+  const propose = (overrides: object): ModelProposal => {
+    const result = validateProposal(proposalText({ requires_approval: false, ...overrides }), allowlistOf('dev'), []);
+    if (!result.valid) throw new Error(`proposition de test invalide : ${result.reason}`);
+    return result.proposal;
+  };
+  const restart = propose({ diagnosis: 'worker_stopped', action: 'restart_cloud_run', target: 'my-api-worker', parameters: {} });
+  const limit = (max: number) =>
+    propose({ diagnosis: 'database_saturation', action: 'limit_cloud_run_instances', target: 'my-api', parameters: { max_instances: max } });
+  const runJob = propose({ diagnosis: 'scheduled_job_failed', severity: 'medium', action: 'run_cloud_run_job', target: 'file-scanner-signatures', parameters: {} });
+
+  const settings = { ingress: 'INGRESS_TRAFFIC_ALL' as const, minInstances: 1, maxInstances: 3 };
+  const worker = [
+    { name: 'my-api-worker-00043-xyz', createdAt: '2026-12-19T08:00:00Z', trafficPercent: 100, ready: true },
+    { name: 'my-api-worker-00042-abc', createdAt: '2026-12-18T16:00:00Z', trafficPercent: 0, ready: true },
+  ];
+  const job = (status: 'succeeded' | 'failed' | 'running' | 'cancelled' | 'unknown') => ({
+    latestExecution: { createdAt: '2026-12-19T09:50:00Z', completedAt: null, status },
+    recentExecutions: [],
+  });
+  const facts = { revisions: worker, cloudSql: null, currentSettings: settings, job: job('failed') };
+  const run = (p: ModelProposal, f: Partial<EngineInput['facts']> = {}, env: 'dev' | 'staging' | 'prod' = 'dev', policies = L3) =>
+    evaluate(input({ proposal: p, env, allowlist: allowlistOf(env), facts: { ...facts, ...f } }), policies);
+
+  it('approbation toujours exigée, même au niveau L3', () => {
+    for (const p of [restart, limit(2), runJob]) {
+      expect(run(p)).toMatchObject({ outcome: 'needs_approval', reason: 'runbook' });
+      expect(run(p, {}, 'dev', repoPolicies())).toMatchObject({ outcome: 'needs_approval', effectiveLevel: 'L2' });
+    }
+  });
+
+  it('refusés en staging et en prod, même si leur niveau montait', () => {
+    const policies = policiesAt('L3');
+    for (const env of ['staging', 'prod'] as const) {
+      const environment = policies.environments[env];
+      if (environment) environment.autonomy_level = 'L3';
+      for (const p of [restart, limit(2), runJob]) expect(run(p, {}, env, policies)).toMatchObject({ outcome: 'refused', rule: 'target' });
+    }
+  });
+
+  it('redémarrage : inutile si la révision ne démarre pas, si le trafic est ailleurs ou si le minimum est à 0', () => {
+    const [current, previous] = worker;
+    if (!current || !previous) throw new Error('données de test');
+    expect(run(restart, { revisions: [] }).reason).toBe('revisions_unknown');
+    expect(run(restart, { revisions: [{ ...current, ready: false }, previous] }).reason).toBe('latest_revision_not_ready');
+    expect(run(restart, { revisions: [{ ...current, trafficPercent: 0 }, { ...previous, trafficPercent: 100 }] }).reason).toBe(
+      'traffic_not_on_latest_revision',
+    );
+    expect(run(restart, { currentSettings: { ...settings, minInstances: 0 } }).reason).toBe('min_instances_zero');
+    expect(run(restart, { currentSettings: null }).reason).toBe('current_config_unknown');
+  });
+
+  it('baisse des instances : seulement à la baisse, jamais sous 2 ni sous le minimum', () => {
+    expect(run(limit(1)).reason).toBe('max_instances_below_limit');
+    expect(run(limit(3)).reason).toBe('not_a_reduction');
+    expect(run(limit(2), { currentSettings: { ...settings, minInstances: 3, maxInstances: 5 } }).reason).toBe('below_min_instances');
+    expect(run(limit(2), { currentSettings: null }).reason).toBe('current_config_unknown');
+  });
+
+  it('relance d\u2019un job : jamais pendant une exécution, ni sans connaître son état ; jamais la migration', () => {
+    expect(run(runJob, { job: job('running') }).reason).toBe('job_already_running');
+    expect(run(runJob, { job: job('unknown') }).reason).toBe('job_already_running');
+    expect(run(runJob, { job: null }).reason).toBe('job_state_unknown');
+    for (const env of ['dev', 'staging', 'prod']) expect(allowedTargets('run_cloud_run_job', allowlistOf(env))).not.toContain('my-api-migrate');
   });
 });

@@ -126,6 +126,7 @@ export const fakeCollectors = (overrides: Partial<Collectors> = {}): Collectors 
       statusMessage: null,
       tier: 'BASIC',
       memorySizeGb: 1,
+      memoryUsageRatio: 0.12,
       redisVersion: 'REDIS_7_2',
       persistenceMode: 'RDB',
       authEnabled: true,
@@ -133,6 +134,11 @@ export const fakeCollectors = (overrides: Partial<Collectors> = {}): Collectors 
       replicaCount: 0,
       maxmemoryPolicy: 'noeviction',
       scheduledMaintenance: null,
+    }),
+  cloudRunJob: () =>
+    Promise.resolve({
+      latestExecution: { createdAt: '2026-12-19T09:50:00Z', completedAt: '2026-12-19T09:52:00Z', status: 'failed' },
+      recentExecutions: [],
     }),
   ...overrides,
 });

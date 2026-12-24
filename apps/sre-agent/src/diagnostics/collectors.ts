@@ -87,11 +87,28 @@ export interface CloudRunConfig {
   }[];
 }
 
+export type JobExecutionStatus = 'succeeded' | 'failed' | 'running' | 'cancelled' | 'unknown';
+
+/** Exécutions d'un job Cloud Run : dates et issue seulement, jamais ses journaux ni ses variables. */
+export interface CloudRunJobState {
+  latestExecution: { createdAt: string | null; completedAt: string | null; status: JobExecutionStatus } | null;
+  recentExecutions: {
+    createdAt: string | null;
+    completedAt: string | null;
+    succeededTasks: number;
+    failedTasks: number;
+    /** Code de Cloud Run (NonZeroExitCode…), pas le message. */
+    reason: string | null;
+  }[];
+}
+
 export interface RedisDetails {
   state: string | null;
   statusMessage: string | null;
   tier: string | null;
   memorySizeGb: number | null;
+  /** Part de mémoire utilisée (0 à 1), plus haute valeur de la dernière heure ; null si illisible. */
+  memoryUsageRatio: number | null;
   redisVersion: string | null;
   persistenceMode: string | null;
   authEnabled: boolean | null;
@@ -120,6 +137,7 @@ export interface Collectors {
   cloudRunConfig(target: CloudRunTarget, signal: AbortSignal): Promise<CloudRunConfig>;
   cloudSql(project: string, instance: string, signal: AbortSignal): Promise<CloudSqlDetails>;
   redis(project: string, location: string, instance: string, signal: AbortSignal): Promise<RedisDetails>;
+  cloudRunJob(project: string, location: string, job: string, signal: AbortSignal): Promise<CloudRunJobState>;
 }
 
 const MAX_SYSTEM_LOGS = 20;
@@ -283,6 +301,47 @@ const redisSchema = z.looseObject({
   redisConfigs: z.record(z.string(), z.string()).optional(),
   maintenanceSchedule: z.looseObject({ startTime: z.string().optional() }).optional(),
 });
+
+const jobSchema = z.looseObject({
+  latestCreatedExecution: z
+    .looseObject({
+      createTime: z.string().optional(),
+      completionTime: z.string().optional(),
+      completionStatus: z.string().optional(),
+    })
+    .optional(),
+});
+const executionsSchema = z.looseObject({
+  executions: z
+    .array(
+      z.looseObject({
+        createTime: z.string().optional(),
+        completionTime: z.string().optional(),
+        succeededCount: z.number().optional(),
+        failedCount: z.number().optional(),
+        conditions: z
+          .array(z.looseObject({ type: z.string().optional(), executionReason: z.string().optional() }))
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+const gaugeSchema = z.looseObject({
+  timeSeries: z
+    .array(
+      z.looseObject({
+        points: z.array(z.looseObject({ value: z.looseObject({ doubleValue: z.number().optional() }).optional() })).optional(),
+      }),
+    )
+    .optional(),
+});
+const EXECUTION_STATUSES: Record<string, JobExecutionStatus> = {
+  EXECUTION_SUCCEEDED: 'succeeded',
+  EXECUTION_FAILED: 'failed',
+  EXECUTION_RUNNING: 'running',
+  EXECUTION_PENDING: 'running',
+  EXECUTION_CANCELLED: 'cancelled',
+};
 
 const lastSegment = (name: string): string => name.split('/').pop() ?? name;
 const short = (text: string | undefined, max: number): string | null => (text ? safeText(text, max) : null);
@@ -541,10 +600,11 @@ export class GcpCollectors implements Collectors {
   }
 
   async redis(project: string, location: string, instance: string, signal: AbortSignal): Promise<RedisDetails> {
-    const raw = await this.http.get(
-      `https://redis.googleapis.com/v1/projects/${project}/locations/${location}/instances/${instance}`,
-      signal,
-    );
+    const name = `projects/${project}/locations/${location}/instances/${instance}`;
+    const [raw, memoryUsageRatio] = await Promise.all([
+      this.http.get(`https://redis.googleapis.com/v1/${name}`, signal),
+      this.redisMemoryRatio(project, name, signal).catch(() => null),
+    ]);
     const r = redisSchema.parse(raw);
     // Adresse IP, port et plage réservée exclus
     return {
@@ -552,6 +612,7 @@ export class GcpCollectors implements Collectors {
       statusMessage: short(r.statusMessage, 200),
       tier: r.tier ?? null,
       memorySizeGb: r.memorySizeGb ?? null,
+      memoryUsageRatio,
       redisVersion: r.redisVersion ?? null,
       persistenceMode: r.persistenceConfig?.persistenceMode ?? null,
       authEnabled: r.authEnabled ?? null,
@@ -559,6 +620,54 @@ export class GcpCollectors implements Collectors {
       replicaCount: r.replicaCount ?? null,
       maxmemoryPolicy: r.redisConfigs?.['maxmemory-policy'] ?? null,
       scheduledMaintenance: r.maintenanceSchedule?.startTime ?? null,
+    };
+  }
+
+  private async redisMemoryRatio(project: string, instanceId: string, signal: AbortSignal): Promise<number | null> {
+    const until = new Date();
+    const params = new URLSearchParams({
+      filter: `metric.type="redis.googleapis.com/stats/memory/usage_ratio" AND resource.labels.instance_id="${instanceId}"`,
+      'interval.startTime': new Date(until.getTime() - 3_600_000).toISOString(),
+      'interval.endTime': until.toISOString(),
+      'aggregation.alignmentPeriod': '300s',
+      'aggregation.perSeriesAligner': 'ALIGN_MAX',
+    });
+    const raw = await this.http.get(
+      `https://monitoring.googleapis.com/v3/projects/${project}/timeSeries?${params.toString()}`,
+      signal,
+    );
+    const values = (gaugeSchema.parse(raw).timeSeries ?? [])
+      .flatMap((s) => s.points ?? [])
+      .map((p) => p.value?.doubleValue)
+      .filter((v) => v !== undefined);
+    return values.length > 0 ? Math.round(Math.max(...values) * 100) / 100 : null;
+  }
+
+  async cloudRunJob(project: string, location: string, job: string, signal: AbortSignal): Promise<CloudRunJobState> {
+    const base = `https://run.googleapis.com/v2/projects/${project}/locations/${location}/jobs/${job}`;
+    const [state, list] = await Promise.all([
+      this.http.get(base, signal).then((r) => jobSchema.parse(r)),
+      this.http
+        .get(`${base}/executions?pageSize=5`, signal)
+        .then((r) => executionsSchema.parse(r).executions ?? [])
+        .catch(() => []),
+    ]);
+    const latest = state.latestCreatedExecution;
+    return {
+      latestExecution: latest
+        ? {
+            createdAt: latest.createTime ?? null,
+            completedAt: latest.completionTime ?? null,
+            status: EXECUTION_STATUSES[latest.completionStatus ?? ''] ?? 'unknown',
+          }
+        : null,
+      recentExecutions: list.slice(0, 5).map((e) => ({
+        createdAt: e.createTime ?? null,
+        completedAt: e.completionTime ?? null,
+        succeededTasks: e.succeededCount ?? 0,
+        failedTasks: e.failedCount ?? 0,
+        reason: short(e.conditions?.find((c) => c.executionReason)?.executionReason, 60),
+      })),
     };
   }
 }

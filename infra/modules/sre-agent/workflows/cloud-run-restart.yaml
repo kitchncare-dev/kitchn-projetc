@@ -1,0 +1,123 @@
+# Runbook restart_cloud_run (ADR 0021) : redémarrer un service bloqué, en créant une révision identique (même image,
+# mêmes réglages, une annotation de date en plus). Lancé par sre-agent après approbation du propriétaire. Tout est
+# revérifié ici : cible, interrupteur général, mode maintenance, trafic non épinglé, minimum d'instances non nul.
+# Identité : sre-orchestrator-sa ; modification avec un jeton court de sre-remediation-sa.
+main:
+  params: [input]
+  steps:
+    - check:
+        assign:
+          - target: ${input.target}
+          - targets: ${text.split(sys.get_env("TARGETS"), ",")}
+    - check_target:
+        switch:
+          - condition: ${not(target in targets)}
+            raise: "cible_refusee"
+    - kill_switch:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/kill_switch"}
+          auth:
+            type: OAuth2
+        result: switch_doc
+    - check_kill_switch:
+        switch:
+          - condition: ${map.get(switch_doc.body, ["fields", "enabled", "booleanValue"]) != false}
+            raise: "interrupteur_active"
+    - maintenance:
+        call: http.get
+        args:
+          url: ${"https://firestore.googleapis.com/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/databases/(default)/documents/control/maintenance"}
+          auth:
+            type: OAuth2
+        result: maintenance_doc
+    - check_maintenance:
+        switch:
+          - condition: ${map.get(maintenance_doc.body, ["fields", "active", "booleanValue"]) != false}
+            raise: "maintenance_active"
+    - impersonate:
+        call: http.post
+        args:
+          url: ${"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + sys.get_env("REMEDIATION_SA") + ":generateAccessToken"}
+          auth:
+            type: OAuth2
+          body:
+            scope: ["https://www.googleapis.com/auth/cloud-platform"]
+            lifetime: "900s"
+        result: token
+    - prepare:
+        assign:
+          - headers:
+              Authorization: ${"Bearer " + token.body.accessToken}
+          - service_url: ${"https://run.googleapis.com/v2/projects/" + sys.get_env("APP_PROJECT") + "/locations/" + sys.get_env("APP_REGION") + "/services/" + target}
+    - read_before:
+        call: http.get
+        args:
+          url: ${service_url}
+          headers: ${headers}
+        result: before
+    - current:
+        assign:
+          # Sans nom de révision imposé : Cloud Run en choisit un nouveau
+          - template: ${map.delete(before.body.template, "revision")}
+          - min_instances: ${default(map.get(template, ["scaling", "minInstanceCount"]), 0)}
+          - traffic: ${default(map.get(before.body, "traffic"), [])}
+          - annotations: ${map.get(template, "annotations")}
+    - check_service:
+        switch:
+          - condition: ${min_instances < 1}
+            raise: "aucune_instance_minimum"
+          - condition: ${len(traffic) > 1}
+            raise: "trafic_reparti"
+    # Trafic épinglé sur une révision (après un retour arrière) : la nouvelle révision ne prendrait pas le relais
+    - check_traffic:
+        switch:
+          - condition: ${len(traffic) == 1 and map.get(traffic[0], "type") != "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"}
+            raise: "trafic_epingle"
+    - default_annotations:
+        switch:
+          - condition: ${annotations == null}
+            assign:
+              - annotations: {}
+    - mark_restart:
+        assign:
+          - annotations["sre-agent-restarted-at"]: ${time.format(sys.now())}
+          - template.annotations: ${annotations}
+    - patch:
+        call: http.request
+        args:
+          method: PATCH
+          url: ${service_url + "?updateMask=template"}
+          headers: ${headers}
+          body:
+            template: ${template}
+    - init_wait:
+        assign:
+          - attempts: 0
+    - wait:
+        call: sys.sleep
+        args:
+          seconds: 5
+    - read_service:
+        call: http.get
+        args:
+          url: ${service_url}
+          headers: ${headers}
+        result: service
+    # Cinq minutes au plus : la nouvelle instance doit démarrer avant que l'ancienne s'arrête
+    - reconciled:
+        switch:
+          - condition: ${map.get(service.body, "reconciling") == true and attempts < 60}
+            assign:
+              - attempts: ${attempts + 1}
+            next: wait
+    # La nouvelle révision n'a pas démarré : l'ancienne sert toujours
+    - check_ready:
+        switch:
+          - condition: ${map.get(service.body, "reconciling") != true and map.get(service.body, ["terminalCondition", "state"]) != "CONDITION_SUCCEEDED"}
+            raise: "nouvelle_revision_non_prete"
+    - done:
+        return:
+          status: ${if(map.get(service.body, "reconciling") == true, "en_cours", "ok")}
+          target: ${target}
+          latest_revision: ${map.get(service.body, "latestReadyRevision")}

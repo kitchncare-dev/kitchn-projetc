@@ -161,3 +161,23 @@ variable "remediation_targets" {
   description = "Services Cloud Run que les workflows peuvent modifier (même liste que policies/permissions.yaml et que les droits de sre-remediation-sa)"
   default     = ["my-api", "my-web-app"]
 }
+
+# Listes vides par défaut (staging, prod) : même listes que policies/permissions.yaml et que le module sre-remediation.
+
+variable "worker_targets" {
+  type        = list(string)
+  description = "Services sans trafic que les workflows peuvent redémarrer ou ramener à la révision précédente (worker, dev seulement)"
+  default     = []
+}
+
+variable "job_targets" {
+  type        = list(string)
+  description = "Jobs Cloud Run que le workflow sre-cloud-run-job peut relancer"
+  default     = []
+}
+
+variable "sql_targets" {
+  type        = list(string)
+  description = "Instances Cloud SQL dont le workflow sre-cloud-sql-scale peut augmenter le palier"
+  default     = []
+}

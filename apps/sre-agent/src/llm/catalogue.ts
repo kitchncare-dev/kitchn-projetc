@@ -8,6 +8,9 @@ export const RUNBOOK_IDS = [
   'cloud_sql_diagnostic',
   'cloud_sql_scale',
   'restore_cloud_run_config',
+  'restart_cloud_run',
+  'limit_cloud_run_instances',
+  'run_cloud_run_job',
 ] as const;
 
 export type RunbookId = (typeof RUNBOOK_IDS)[number];
@@ -23,6 +26,7 @@ export const DIAGNOSES = [
   'permission_error',
   'worker_stopped',
   'migration_failed',
+  'scheduled_job_failed',
   'external_provider_failure',
   'transient',
   'unknown',
@@ -37,6 +41,10 @@ export interface TargetAllowlist {
   readOnlyCloudRunServices: readonly string[];
   /** Services permis pour le seul retour arrière : ni nombre d'instances, ni configuration (ADR 0020). */
   rollbackOnlyCloudRunServices: readonly string[];
+  /** Services que l'agent peut redémarrer (même image, même configuration). */
+  restartableCloudRunServices: readonly string[];
+  /** Jobs que l'agent peut relancer, sans aucun paramètre. */
+  runnableCloudRunJobs: readonly string[];
   cloudSqlInstances: readonly string[];
 }
 
@@ -44,6 +52,8 @@ export const DEFAULT_TARGETS: TargetAllowlist = {
   cloudRunServices: ['my-api', 'my-web-app'],
   readOnlyCloudRunServices: ['my-api-worker'],
   rollbackOnlyCloudRunServices: [],
+  restartableCloudRunServices: [],
+  runnableCloudRunJobs: [],
   cloudSqlInstances: [],
 };
 
@@ -55,6 +65,19 @@ export function rollbackOnlyServices(env: string): readonly string[] {
   return env === 'dev' ? ['my-api-worker'] : [];
 }
 
+/** Worker redémarrable en dev seulement (décision du propriétaire du 2026-12-24, ADR 0021). */
+export function restartableServices(env: string): readonly string[] {
+  return env === 'dev' ? ['my-api-worker'] : [];
+}
+
+/** Job relançable en dev seulement (2026-12-24, ADR 0021). Jamais la migration : elle ne se rejoue pas seule. */
+export function runnableJobs(env: string): readonly string[] {
+  return env === 'dev' ? ['file-scanner-signatures'] : [];
+}
+
+/** Seul service relié à la base dont on peut baisser le plafond (le worker a une instance par conception). */
+const DATABASE_CLIENTS: readonly string[] = ['my-api'];
+
 export function allowedTargets(action: ActionId, targets: TargetAllowlist): readonly string[] {
   switch (action) {
     case 'cloud_run_diagnostic':
@@ -64,6 +87,12 @@ export function allowedTargets(action: ActionId, targets: TargetAllowlist): read
     case 'scale_cloud_run':
     case 'restore_cloud_run_config':
       return targets.cloudRunServices;
+    case 'restart_cloud_run':
+      return targets.restartableCloudRunServices;
+    case 'limit_cloud_run_instances':
+      return targets.cloudRunServices.filter((s) => DATABASE_CLIENTS.includes(s));
+    case 'run_cloud_run_job':
+      return targets.runnableCloudRunJobs;
     case 'cloud_sql_diagnostic':
     case 'cloud_sql_scale':
       return targets.cloudSqlInstances;
@@ -112,6 +141,28 @@ export function describeCatalogue(targets: TargetAllowlist): object[] {
         'Remettre l\u2019accès public (ingress) et le nombre d\u2019instances d\u2019un service à sa dernière configuration validée ' +
         '(reference_config dans le contexte). Aucun paramètre : les valeurs sont celles de la référence enregistrée.',
       targets: allowedTargets('restore_cloud_run_config', targets),
+      parameters: {},
+    },
+    {
+      id: 'restart_cloud_run',
+      purpose:
+        'Redémarrer un service bloqué (même image, même configuration), quand rien n\u2019indique une régression de ' +
+        'déploiement ni une erreur de configuration.',
+      targets: allowedTargets('restart_cloud_run', targets),
+      parameters: {},
+    },
+    {
+      id: 'limit_cloud_run_instances',
+      purpose:
+        'Baisser le nombre maximal d\u2019instances d\u2019un service quand ses connexions saturent la base ' +
+        '(5 connexions par instance). Réduit la capacité du service.',
+      targets: allowedTargets('limit_cloud_run_instances', targets),
+      parameters: { max_instances: 'entier, inférieur au maximum actuel' },
+    },
+    {
+      id: 'run_cloud_run_job',
+      purpose: 'Relancer un job planifié en échec ou en retard (mise à jour des signatures antivirus).',
+      targets: allowedTargets('run_cloud_run_job', targets),
       parameters: {},
     },
     { id: 'none', purpose: 'Aucune action utile (incident passager ou déjà résolu).', targets: [], parameters: {} },
