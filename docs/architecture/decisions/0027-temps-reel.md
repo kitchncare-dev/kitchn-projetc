@@ -1,7 +1,7 @@
 # 0027 : Temps réel dans le front (relevé optimisé, SSE ou Socket.IO)
 
 - **Date** : 2026-12-22
-- **Statut** : **acceptée** par le propriétaire le 2026-12-25 : **option 1, puis option 2 (SSE)** ; Socket.IO est abandonné. Les deux sont codées (voir « Mise en œuvre ») ; l'option 2 reste **éteinte** jusqu'à sa mise en service par un humain (`../temps-reel-mise-en-service.md`).
+- **Statut** : **acceptée** par le propriétaire le 2026-12-25 : **option 1, puis option 2 (SSE)** ; Socket.IO est abandonné. Les deux sont codées (voir « Mise en œuvre ») ; l'option 2 s'allume par Terraform (`realtime_enabled`), appliqué par un humain (`../temps-reel-mise-en-service.md`).
 - **Précise ou modifie** :
   - `0003-stack-marketplace.md`, ligne « Temps réel : Socket.IO (adaptateur Redis) », jamais mise en œuvre ; l'option recommandée la remplace ;
   - `0004-authentification-sessions.md` (le navigateur ne détient aucun jeton) ;

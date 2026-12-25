@@ -109,9 +109,10 @@ resource "google_monitoring_alert_policy" "api_latency" {
   conditions {
     display_name = "Latence p95 > ${var.latency_p95_ms} ms pendant 10 min"
     condition_threshold {
-      filter          = "metric.type=\"run.googleapis.com/request_latencies\" AND resource.type=\"cloud_run_revision\" AND resource.label.service_name=\"${var.api_service}\""
+      # Hors flux temps réel (log-metrics.tf) ; cette métrique est en secondes
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.api_latency.name}\" AND resource.type=\"cloud_run_revision\""
       comparison      = "COMPARISON_GT"
-      threshold_value = var.latency_p95_ms
+      threshold_value = var.latency_p95_ms / 1000
       duration        = "600s"
       aggregations {
         alignment_period     = "300s"

@@ -31,3 +31,35 @@ resource "google_logging_metric" "error_logs" {
     service_name = "EXTRACT(resource.labels.service_name)"
   }
 }
+
+# Durée des requêtes de l'API, tirée des journaux de requêtes de Cloud Run, SANS le flux temps réel (ADR 0027) : il
+# reste ouvert 4 minutes par construction. La métrique intégrée (run.googleapis.com/request_latencies) ne distingue
+# pas les routes : elle compterait chaque flux comme une requête très lente.
+resource "google_logging_metric" "api_latency" {
+  project     = var.project_id
+  name        = "api_request_latency"
+  description = "Durée des requêtes de l'API en secondes, hors flux temps réel (ADR 0027)"
+  filter      = <<-EOT
+    resource.type="cloud_run_revision"
+    AND resource.labels.service_name="${var.api_service}"
+    AND logName="projects/${var.project_id}/logs/run.googleapis.com%2Frequests"
+    AND NOT httpRequest.requestUrl:"/v1/me/events"
+  EOT
+
+  value_extractor = "EXTRACT(httpRequest.latency)"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "DISTRIBUTION"
+    unit        = "s"
+  }
+
+  # De 10 ms à environ 11 min, par pas de 25 % : assez fin autour du seuil d'alerte
+  bucket_options {
+    exponential_buckets {
+      num_finite_buckets = 50
+      growth_factor      = 1.25
+      scale              = 0.01
+    }
+  }
+}
