@@ -35,20 +35,19 @@ export class EventsController {
   })
   @ApiNoContentResponse({
     description:
-      'Temps réel indisponible (éteint, Redis absent, instance pleine) : garder les relevés',
+      'Temps réel indisponible (en-tête X-Realtime : off éteint, redis injoignable, full instance pleine) : garder les relevés',
   })
   async stream(
     @CurrentAuth() auth: AuthContext,
     @Res() res: Response,
   ): Promise<void> {
-    const keys = this.streams.accepts(auth.userId)
-      ? await this.events.audiencesOf(auth.userId)
-      : null;
-    // Relu après l'attente : l'instance a pu se remplir, ou le navigateur partir
-    if (!keys || res.closed || !this.streams.accepts(auth.userId)) {
-      res.status(HttpStatus.NO_CONTENT).end();
-      return;
-    }
-    this.streams.open(auth.userId, keys, res);
+    const refusal = await this.streams.refusal(auth.userId);
+    const keys = refusal ? null : await this.events.audiencesOf(auth.userId);
+    if (res.closed) return;
+    if (!keys || !this.streams.open(auth.userId, keys, res))
+      res
+        .status(HttpStatus.NO_CONTENT)
+        .set('X-Realtime', refusal ?? 'full')
+        .end();
   }
 }

@@ -35,7 +35,12 @@ export default defineConfig({
       cwd: "../api",
       url: `http://127.0.0.1:${API_PORT}/health`,
       timeout: 120_000,
-      env: { PORT: String(API_PORT), JWT_SECRET: randomBytes(48).toString("hex"), AUTH_RATE_LIMIT: "1000" },
+      env: {
+        PORT: String(API_PORT),
+        JWT_SECRET: randomBytes(48).toString("hex"),
+        AUTH_RATE_LIMIT: "1000",
+        REALTIME_ENABLED: "true", // sans Redis : diffusion dans le processus
+      },
     },
     {
       command: `npx next start -p ${WEB_PORT}`,

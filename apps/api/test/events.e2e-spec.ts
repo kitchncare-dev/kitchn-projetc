@@ -483,7 +483,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Temps réel (e2e)', () => {
     );
   });
 
-  it('sans connexion : 401 ; trop de flux ou diffusion coupée : 204 ; fermés avec le navigateur', async () => {
+  it('sans connexion : 401 ; trop de flux : le plus ancien laisse sa place ; diffusion coupée : 204 ; fermés avec le navigateur', async () => {
     await http().get('/v1/me/events').expect(401);
     const streams = app.get(EventStreams);
     await vi.waitFor(() => expect(streams.size).toBe(0));
@@ -491,7 +491,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Temps réel (e2e)', () => {
       Array.from({ length: 8 }, () => listen(client)),
     );
     expect(many.map((stream) => stream.status)).toEqual(Array(8).fill(200));
-    expect((await listen(client)).status).toBe(204);
+    // Le 9e remplace le plus ancien : une page rechargée n'est jamais condamnée aux relevés
+    expect((await listen(client)).status).toBe(200);
+    await vi.waitFor(() => expect(streams.size).toBe(8));
     expect((await listen(tech)).status).toBe(200);
 
     const ready = vi.spyOn(app.get(EventBus), 'ready').mockReturnValue(false);

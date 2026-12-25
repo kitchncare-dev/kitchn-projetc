@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 
-import { LIVE_SAFETY_MS, subscribeLive, useLive, type LiveType } from "@/lib/offline/live";
+import { subscribeLive, useLive, type LiveType } from "@/lib/offline/live";
 
 // Relecture périodique allégée (ADR 0027, option 1) : l'écart part de `baseMs` et s'allonge jusqu'à `maxMs` tant que
 // rien ne change ; il revient au départ dès qu'un changement arrive, que la personne revient sur la page ou agit.
 // Page cachée ou hors ligne : aucune requête. Une seule relecture à la fois.
 // Avec le temps réel (option 2), un écran qui dit ce qu'il écoute (`liveTypes`, `liveId`) relit à chaque événement,
-// et une fois par minute par sécurité ; flux coupé, il reprend ses écarts.
+// et plus du tout périodiquement ; flux coupé, il reprend ses écarts.
 
 const GROWTH = 1.5;
 /** Écart aléatoire de ±10 % : les écrans ouverts au même moment ne relisent pas tous en même temps. */
@@ -38,21 +38,19 @@ export function useAdaptivePolling(
   const onRead = useEffectEvent(read);
   const wake = useRef<(() => void) | null>(null);
   const live = useLive() && Boolean(liveTypes);
-  const firstMs = live ? LIVE_SAFETY_MS : baseMs;
-  const lastMs = live ? LIVE_SAFETY_MS : maxMs;
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     let timer: number | undefined;
-    let delay = firstMs;
+    let delay = baseMs;
     let busy = false;
     let again = false;
 
     const active = () => document.visibilityState === "visible" && navigator.onLine;
     const plan = () => {
       window.clearTimeout(timer);
-      if (!controller.signal.aborted && active()) timer = window.setTimeout(() => void tick(), jitter(delay));
+      if (!live && !controller.signal.aborted && active()) timer = window.setTimeout(() => void tick(), jitter(delay));
     };
     async function tick() {
       if (busy || !active()) return;
@@ -60,9 +58,9 @@ export function useAdaptivePolling(
       window.clearTimeout(timer);
       try {
         const changed = await onRead(controller.signal);
-        delay = changed ? firstMs : Math.min(lastMs, delay * GROWTH);
+        delay = changed ? baseMs : Math.min(maxMs, delay * GROWTH);
       } catch {
-        delay = Math.min(lastMs, delay * GROWTH);
+        delay = Math.min(maxMs, delay * GROWTH);
       } finally {
         busy = false;
         // Changement annoncé pendant la relecture : elle a pu partir trop tôt
@@ -73,7 +71,7 @@ export function useAdaptivePolling(
       }
     }
     const onReturn = () => {
-      delay = firstMs;
+      delay = baseMs;
       void tick();
     };
     const stopLive = liveTypes
@@ -83,8 +81,8 @@ export function useAdaptivePolling(
         })
       : undefined;
     wake.current = () => {
-      if (delay === firstMs) return;
-      delay = firstMs;
+      if (delay === baseMs) return;
+      delay = baseMs;
       if (!busy) plan();
     };
 
@@ -105,7 +103,7 @@ export function useAdaptivePolling(
       window.removeEventListener("online", onReturn);
       window.removeEventListener("pageshow", onReturn);
     };
-  }, [enabled, firstMs, lastMs, immediate, live, liveTypes, liveId]);
+  }, [enabled, baseMs, maxMs, immediate, live, liveTypes, liveId]);
 
   /** À appeler quand la personne agit : la prochaine relecture revient à l'écart court. */
   return useCallback(() => wake.current?.(), []);
