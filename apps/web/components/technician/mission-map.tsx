@@ -10,6 +10,7 @@ import { MissionMapCanvas } from "@/components/technician/mission-map-canvas";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { bffGet } from "@/lib/offline/bff";
+import { useLiveInterval } from "@/lib/offline/live";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
   missionMapBffPath,
@@ -84,13 +85,14 @@ export function MissionMap({
   // Zone autour de la position si elle est connue, sinon autour du point de départ
   const effectiveZone: MapZone = position ? "POSITION" : "START";
 
+  const every = useLiveInterval();
   const query = useQuery({
     queryKey: [...missionMapKey(ownerId), positionKey(position), effectiveZone],
     queryFn: ({ signal }) => bffGet<MissionMapData>(missionMapBffPath(position, effectiveZone), signal),
     initialData: position ? undefined : (initial ?? undefined),
     initialDataUpdatedAt: position ? undefined : initial?.fetchedAt,
     placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
+    refetchInterval: every(60_000),
   });
 
   // Position déjà autorisée sur cet appareil : la carte se centre d'elle-même, sans rien demander

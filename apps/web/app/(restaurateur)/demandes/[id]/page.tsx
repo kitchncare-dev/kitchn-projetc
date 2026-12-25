@@ -479,6 +479,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
               viewerSide="CUSTOMER"
               counterpart={technician ?? "le technicien"}
               href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
+              liveId={request.id}
               unreadFrom={{ trackedRequest: request.id }}
               send={sendRequestMessage.bind(null, request.id)}
               videoTarget={{ kind: "request-messages", id: request.id }}

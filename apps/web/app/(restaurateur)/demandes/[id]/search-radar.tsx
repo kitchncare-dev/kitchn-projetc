@@ -11,7 +11,8 @@ import { useAdaptivePolling } from "@/lib/offline/use-adaptive-polling";
 // R03 : la page suit d'elle-même l'avancement de la demande (F14 à F16). Le navigateur relit une empreinte courte
 // de l'état (/bff/demandes/{id}/etat) et ne relit toute la page que si elle a changé : technicien trouvé, en route,
 // arrivé, devis reçu, clôture. La même relecture donne les messages non lus à la ligne « Messages ». Rien n'est
-// décidé ici : l'état et le rythme viennent de l'API (ADR 0027, option 1 ; un canal poussé viendra ensuite).
+// décidé ici : l'état et le rythme viennent de l'API. Avec le temps réel (ADR 0027), la relecture suit les
+// événements ; sans lui, les écarts ci-dessous.
 
 /**
  * Écart entre deux relectures, selon le rythme conseillé par l'API. Recherche : voir l'acceptation tout de suite.
@@ -24,6 +25,8 @@ const EVERY: Record<TrackingPace, { baseMs: number; maxMs: number }> = {
   IDLE: { baseMs: 10_000, maxMs: 30_000 },
   FINAL: { baseMs: 15_000, maxMs: 30_000 },
 };
+
+const LIVE_TYPES = ["request.changed", "conversation.changed"] as const;
 
 /**
  * Relit l'état de la demande (page visible et en ligne) et relit la page quand il change ; annonce le technicien
@@ -83,7 +86,7 @@ export function SearchWatch({
       if (changed) router.refresh();
       return changed || newMessages;
     },
-    { enabled, ...EVERY[pace ?? (status === "SUBMITTED" ? "SEARCH" : "ACTIVE")] },
+    { enabled, ...EVERY[pace ?? (status === "SUBMITTED" ? "SEARCH" : "ACTIVE")], liveTypes: LIVE_TYPES, liveId: requestId },
   );
 
   return null;

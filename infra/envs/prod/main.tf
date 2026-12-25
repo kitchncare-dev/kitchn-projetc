@@ -19,6 +19,10 @@ locals {
   # Antivirus des fichiers (ADR 0028) : passer à true APRÈS le premier déploiement réussi de file-scanner
   # (apps/file-scanner/README.md, « Mise en service »). false = les PDF restent visibles sans analyse, comme avant.
   file_scanner_enabled = false
+
+  # Temps réel (SSE, ADR 0027). À allumer après l'essai en dev. false = relevés périodiques, sans redéploiement
+  # (docs/architecture/temps-reel-mise-en-service.md).
+  realtime_enabled = false
 }
 
 module "app" {
@@ -30,6 +34,7 @@ module "app" {
   min_instances = 1
   max_instances = 3
   file_scanner_enabled = local.file_scanner_enabled
+  realtime_enabled     = local.realtime_enabled
 }
 
 # Observabilité (ADR 0016). Pour l'instant, la prod sert à éprouver les mesures et les scénarios

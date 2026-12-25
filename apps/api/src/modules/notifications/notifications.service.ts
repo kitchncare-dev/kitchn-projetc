@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service.js';
+import { ChangePublisher } from '../../core/events/change-publisher.js';
 import { requestContext } from '../../core/database/request-context.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Page } from '../../core/pagination/pagination.js';
@@ -55,6 +56,7 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly mailQueue: MailQueue,
     private readonly mailSettings: MailSettings,
+    private readonly changes: ChangePublisher,
   ) {}
 
   /**
@@ -88,6 +90,7 @@ export class NotificationsService {
         }),
     );
     if (count === 0) return false;
+    await this.changes.notificationsChanged(recipient.id);
     if (input.email) {
       await this.mailQueue.enqueue(
         notificationEmail({

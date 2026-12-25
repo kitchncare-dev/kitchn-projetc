@@ -58,6 +58,15 @@ variable "file_scanner_enabled" {
   default = false
 }
 
+# ---------------- Temps réel (SSE, ADR 0027) ----------------
+
+# true : l'API ouvre les flux et, avec le worker, annonce les changements par Redis. Une instance de my-api et une de
+# my-web-app restent alors allumées tant qu'un onglet est visible (docs/architecture/temps-reel-mise-en-service.md).
+variable "realtime_enabled" {
+  type    = bool
+  default = false
+}
+
 # Cloud Scheduler peut appeler un job d'une autre région : celle de l'agent SRE, où il est déjà utilisé.
 variable "scheduler_region" {
   type    = string

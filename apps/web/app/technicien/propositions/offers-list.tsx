@@ -10,6 +10,7 @@ import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components
 import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { bffGet } from "@/lib/offline/bff";
+import { useLiveInterval } from "@/lib/offline/live";
 import { useIsOffline } from "@/lib/offline/connection";
 import {
   OFFERS_PAGE_SIZE,
@@ -58,12 +59,13 @@ export function OffersList({
   initial: OffersPage;
 }) {
   const offline = useIsOffline();
+  const every = useLiveInterval();
   const query = useQuery({
     queryKey: offersKey(ownerId, status, page),
     queryFn: ({ signal }) => bffGet<OffersPage>(offersBffPath(status, page), signal),
     initialData: initial,
     initialDataUpdatedAt: initial.fetchedAt,
-    refetchInterval: status === "PENDING" && !offline ? 30_000 : false,
+    refetchInterval: status === "PENDING" && !offline ? every(30_000) : false,
   });
   const { items, total } = query.data;
   const pages = Math.max(1, Math.ceil(total / OFFERS_PAGE_SIZE));

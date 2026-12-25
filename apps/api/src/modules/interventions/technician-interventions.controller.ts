@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
+import { Announces } from '../../core/events/announces.decorator.js';
 import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 import { ASSIGNMENT_READ } from '../dispatch/assignments.controller.js';
 import { MAX_FILE_BYTES } from '../files/file-type.js';
@@ -76,6 +77,7 @@ export class TechnicianInterventionsController {
   }
 
   @Put('intervention/report')
+  @Announces('nothing')
   @RequireOrganizationPermission(INTERVENTION_UPDATE, 'assignment')
   @ApiOperation({
     summary:
@@ -91,6 +93,7 @@ export class TechnicianInterventionsController {
   }
 
   @Post('intervention/photos')
+  @Announces('nothing')
   @Idempotent()
   @RequireOrganizationPermission(INTERVENTION_UPDATE, 'assignment')
   // Garde d'accès d'abord, puis lecture du fichier en mémoire, limitée à 10 Mo
@@ -128,6 +131,7 @@ export class TechnicianInterventionsController {
   }
 
   @Post('intervention/photos/:photoId/remove')
+  @Announces('nothing')
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(INTERVENTION_UPDATE, 'assignment')
   @ApiOperation({

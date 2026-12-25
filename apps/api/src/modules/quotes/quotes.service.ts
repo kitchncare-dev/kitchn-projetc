@@ -4,6 +4,7 @@ import {
   asQuotesSystem,
 } from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
+import { ChangePublisher } from '../../core/events/change-publisher.js';
 import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type { Prisma, QuoteSetting } from '../../generated/prisma/client.js';
@@ -142,6 +143,7 @@ export class QuotesService {
     private readonly audit: AuditService,
     private readonly startCodes: StartCodesService,
     private readonly history: EquipmentHistoryService,
+    private readonly changes: ChangePublisher,
   ) {}
 
   // ------------------------------------------------------------------ rapport de diagnostic
@@ -742,7 +744,7 @@ export class QuotesService {
               { status: 'TO_SCHEDULE', schedulingDeadline: { lte: now } },
             ],
           },
-          select: { id: true },
+          select: { id: true, serviceRequestId: true },
           orderBy: { decisionDeadline: 'asc' },
           take: 200,
         }),
@@ -750,7 +752,7 @@ export class QuotesService {
     let count = 0;
     if (due.length) {
       const settings = await this.settings.current();
-      for (const { id } of due) {
+      for (const { id, serviceRequestId } of due) {
         try {
           const notices = await asQuotesSystem(
             async () =>
@@ -766,6 +768,7 @@ export class QuotesService {
                   ).notices,
               ),
           );
+          await this.changes.requestChanged(serviceRequestId);
           await this.send(notices);
           count += 1;
         } catch (error) {
@@ -813,7 +816,10 @@ export class QuotesService {
               return ok;
             }),
         );
-        if (done) closed += 1;
+        if (done) {
+          closed += 1;
+          await this.changes.requestChanged(quote.serviceRequestId);
+        }
       } catch (error) {
         this.logger.error(
           `Clôture de la demande du devis expiré ${quote.id} non faite : ${(error as Error).message}`,
@@ -944,6 +950,7 @@ export class QuotesService {
     const current = await this.prisma.client.quote.findUnique({
       where: { id: quoteId },
       select: {
+        serviceRequestId: true,
         status: true,
         decisionDeadline: true,
         schedulingDeadline: true,
@@ -970,6 +977,7 @@ export class QuotesService {
             )
           ).notices,
       );
+      await this.changes.requestChanged(current.serviceRequestId);
       await this.send(notices);
     }
     const quote = await this.prisma.client.quote.findUniqueOrThrow({

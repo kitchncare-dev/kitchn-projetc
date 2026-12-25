@@ -36,10 +36,10 @@ locals {
       unit  = "ratio"
     },
     {
-      title = "Latence de l'API : p50, p95, p99 (ms)"
+      title = "Latence de l'API hors temps réel : p50, p95, p99 (ms)"
       queries = [
         for q in ["0.5", "0.95", "0.99"] :
-        "histogram_quantile(${q}, sum by (le) (rate(run_googleapis_com:request_latencies_bucket{${local.run_sel},service_name=\"${var.api_service}\"}[5m])))"
+        "1000 * histogram_quantile(${q}, sum by (le) (rate(logging_googleapis_com:user_${google_logging_metric.api_latency.name}_bucket{${local.run_sel}}[5m])))"
       ]
       unit = "ms"
     },

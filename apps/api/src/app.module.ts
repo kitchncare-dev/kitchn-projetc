@@ -4,6 +4,7 @@ import {
   type NestModule,
 } from '@nestjs/common';
 import { DatabaseModule } from './core/database/database.module.js';
+import { EventsModule } from './core/events/events.module.js';
 import { IdempotencyModule } from './core/idempotency/idempotency.module.js';
 import { RequestContextMiddleware } from './core/database/request-context.js';
 import { HealthModule } from './health/health.module.js';
@@ -27,6 +28,7 @@ import { QuotesModule } from './modules/quotes/quotes.module.js';
 import { InterventionsModule } from './modules/interventions/interventions.module.js';
 import { MessagesModule } from './modules/messages/messages.module.js';
 import { TrackingModule } from './modules/tracking/tracking.module.js';
+import { EventStreamModule } from './modules/events/event-stream.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { ClientTechniciansModule } from './modules/client-technicians/client-technicians.module.js';
 import { SparePartsModule } from './modules/spare-parts/spare-parts.module.js';
@@ -40,6 +42,7 @@ import { UsersModule } from './modules/users/users.module.js';
 @Module({
   imports: [
     DatabaseModule,
+    EventsModule,
     IdempotencyModule,
     HealthModule,
     AuthModule,
@@ -65,6 +68,7 @@ import { UsersModule } from './modules/users/users.module.js';
     InterventionsModule,
     MessagesModule,
     TrackingModule,
+    EventStreamModule,
     ReviewsModule,
     ClientTechniciansModule,
     SparePartsModule,

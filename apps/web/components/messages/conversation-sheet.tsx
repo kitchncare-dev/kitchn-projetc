@@ -13,10 +13,11 @@ import { useAdaptivePolling } from "@/lib/offline/use-adaptive-polling";
 // Ligne « Messages » de R03 et T13 (F22) : pastille du nombre de messages non lus, puis messagerie en plein écran
 // (téléphone) ou en grande fenêtre (ordinateur). Un message n'est lu que messagerie ouverte, pas sur la page :
 // l'ouverture enregistre la lecture (API), la pastille revient à zéro. Le nombre vient d'une lecture
-// légère, jamais de la conversation entière (ADR 0027, option 1).
+// légère, jamais de la conversation entière (ADR 0027).
 
 const UNREAD_MS = 15_000;
 const UNREAD_MAX_MS = 30_000;
+const LIVE_TYPES = ["conversation.changed"] as const;
 
 export function ConversationSheet({
   title,
@@ -67,7 +68,14 @@ export function ConversationSheet({
       onCount(count, startedAt);
       return count !== unread;
     },
-    { enabled: Boolean(countHref) && initial.open && !offline, baseMs: UNREAD_MS, maxMs: UNREAD_MAX_MS, immediate: false },
+    {
+      enabled: Boolean(countHref) && initial.open && !offline,
+      baseMs: UNREAD_MS,
+      maxMs: UNREAD_MAX_MS,
+      immediate: false,
+      liveTypes: LIVE_TYPES,
+      liveId: conversation.liveId,
+    },
   );
 
   const unreadText = unread === 1 ? "1 message non lu" : `${unread} messages non lus`;
