@@ -74,3 +74,8 @@ export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
   LABOR: "Main-d'œuvre",
   OTHER: "Autre",
 };
+
+/** À planifier, sans créneau proposé : c'est au technicien d'agir, le client attend (F15). */
+export function awaitsSlots(quote: Quote): boolean {
+  return quote.status === "TO_SCHEDULE" && quote.version.slots.length === 0;
+}

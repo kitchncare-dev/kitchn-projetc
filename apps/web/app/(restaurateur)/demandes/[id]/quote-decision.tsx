@@ -10,7 +10,7 @@ import {
   refuseQuote,
   scheduleQuote,
 } from "@/lib/customer/request-actions";
-import { formatCents, type Quote } from "@/lib/quote";
+import { awaitsSlots, formatCents, type Quote } from "@/lib/quote";
 
 import { slotText } from "./slot-text";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
@@ -132,11 +132,6 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
           ))}
         </ul>
       ) : null}
-      {quote.status === "TO_SCHEDULE" && version.slots.length === 0 ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          En attente des créneaux du technicien : vous serez prévenu dès qu&apos;il les propose.
-        </p>
-      ) : null}
       {notes}
       <div className="flex flex-col gap-2 sm:flex-row">
         {can("accept") ? (
@@ -152,7 +147,7 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
       </div>
       {can("refuse") ? (
         <Button variant="ghost" size="touch" className="-ml-4 self-start px-4 text-destructive" isDisabled={busy} onPress={() => setStep("refuse")}>
-          Refuser
+          {awaitsSlots(quote) ? "Refuser le devis" : "Refuser"}
         </Button>
       ) : null}
     </div>

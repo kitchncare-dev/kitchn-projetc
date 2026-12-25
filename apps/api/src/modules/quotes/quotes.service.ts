@@ -1207,7 +1207,7 @@ function technicianRecipient(quote: QuoteRow): NotificationRecipient {
 }
 
 /** Notifications d'un délai écoulé, aux deux parties ; data.to_status sert à connaître le statut obtenu. */
-function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
+export function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
   const data = {
     service_request_id: quote.serviceRequestId,
     quote_id: quote.id,
@@ -1240,6 +1240,8 @@ function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
           link: `/technicien/affectations/${quote.assignmentId}`,
           data,
           dedupeKey: `quote.to_schedule.technician:${dedupe}`,
+          // Sans créneau, lui seul peut débloquer la suite : e-mail, comme quand le client choisit de planifier
+          email: !quote.versions[0]?.slots.length,
         },
       },
     ];

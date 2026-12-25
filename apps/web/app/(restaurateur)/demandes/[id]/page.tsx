@@ -36,7 +36,7 @@ import { URGENCY_LABEL } from "@/lib/customer/requests";
 import { storedMediaItem } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
-import { LINE_KIND_LABEL, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
+import { LINE_KIND_LABEL, awaitsSlots, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
@@ -161,14 +161,20 @@ function QuoteContent({ quote }: { quote: Quote }) {
   const { version } = quote;
   const money = (cents: number) => formatCents(cents, version.currency);
   const deadline = quoteDeadline(quote);
+  const waiting = awaitsSlots(quote);
   return (
     <>
       <div>
-        <p className="font-medium text-primary">
-          {CUSTOMER_QUOTE_STATUS[quote.status]}
+        <p className={waiting ? "font-medium" : "font-medium text-primary"}>
+          {waiting ? "En attente des créneaux du technicien" : CUSTOMER_QUOTE_STATUS[quote.status]}
           {version.number > 1 ? ` · version ${version.number}` : ""}
         </p>
-        {deadline ? (
+        {waiting ? (
+          <p className="text-sm text-muted-foreground">
+            Vous n&apos;avez rien à faire : vous serez prévenu dès qu&apos;il les propose
+            {deadline ? `, au plus tard le ${at(deadline)}. Sans créneau d'ici là, la demande est clôturée et seul le déplacement est dû.` : "."}
+          </p>
+        ) : deadline ? (
           <p className="text-sm text-muted-foreground">
             Avant {quote.status === "SUBMITTED" ? timeFormat.format(new Date(deadline)) : at(deadline)} · reste{" "}
             <Countdown deadline={deadline} />
@@ -274,7 +280,8 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
     : null;
   const assignment = request.assignment;
   const phase = phaseOf(request);
-  const quoteToDecide = quote ? quote.allowed_actions.some((action) => action !== "renew_start_code") : false;
+  // Refuser reste possible en attendant les créneaux du technicien, mais rien n'est alors attendu du client
+  const quoteToDecide = quote ? quote.allowed_actions.some((action) => ["accept", "schedule", "choose_slot"].includes(action)) : false;
   const deadline = quote ? quoteDeadline(quote) : null;
   const code = startCode === undefined ? undefined : startCode.start_code;
   const technician = assignment ? technicianName(assignment.technician) : null;
@@ -372,6 +379,8 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-sm text-primary">
             Devis à choisir · reste <Countdown deadline={deadline} />
           </p>
+        ) : quote && awaitsSlots(quote) ? (
+          <p className="text-sm text-muted-foreground">Réparation à planifier : le technicien doit vous proposer ses créneaux.</p>
         ) : line ? (
           <p className="text-sm text-muted-foreground">{line}</p>
         ) : null}

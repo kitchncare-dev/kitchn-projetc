@@ -48,6 +48,7 @@ import {
 
 import { DiagnosisForm } from "./diagnosis-form";
 import { CloseWithReport, InterventionWork, StartIntervention } from "./intervention-work";
+import { awaitsSlots } from "@/lib/quote";
 import { ProposeSlotsForm, QuoteForm } from "./quote-form";
 import { TravelTracker } from "./travel-tracker";
 
@@ -78,7 +79,7 @@ function QuoteSummary({ quote }: { quote: Quote }) {
     <div className="flex flex-col gap-4">
       <div>
         <p className="font-medium">
-          {QUOTE_STATUS_LABEL[quote.status]}
+          {awaitsSlots(quote) ? "À planifier : à vous de proposer des créneaux" : QUOTE_STATUS_LABEL[quote.status]}
           {version.number > 1 ? ` · version ${version.number}` : ""}
         </p>
         {deadline ? <p className="text-sm text-muted-foreground">{deadline}</p> : null}
