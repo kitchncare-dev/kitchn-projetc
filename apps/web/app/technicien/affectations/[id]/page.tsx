@@ -48,7 +48,8 @@ import {
 
 import { DiagnosisForm } from "./diagnosis-form";
 import { CloseWithReport, InterventionWork, StartIntervention } from "./intervention-work";
-import { ProposeSlotsForm, QuoteForm } from "./quote-form";
+import { awaitsTechnician } from "@/lib/quote";
+import { CustomerSlot, ProposeSlotsForm, QuoteForm } from "./quote-form";
 import { TravelTracker } from "./travel-tracker";
 
 // T13 : mission en cours (F14, F15, F16) : lieu et contact, panne, trajet et arrivée, rapport rapide, devis,
@@ -61,7 +62,7 @@ export const metadata: Metadata = { title: "Mission" };
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 function slotText(slot: { starts_at: string; ends_at: string }) {
-  return `${dateTimeFormat.format(new Date(slot.starts_at))} à ${timeFormat.format(new Date(slot.ends_at))}`;
+  return `${dateTimeFormat.format(new Date(slot.starts_at))} – ${timeFormat.format(new Date(slot.ends_at))}`;
 }
 
 function QuoteSummary({ quote }: { quote: Quote }) {
@@ -70,7 +71,9 @@ function QuoteSummary({ quote }: { quote: Quote }) {
     quote.status === "SUBMITTED"
       ? `Choix du client attendu avant ${timeFormat.format(new Date(quote.decision_deadline))}`
       : quote.status === "TO_SCHEDULE" && quote.scheduling_deadline
-        ? quote.version.slots.length
+        ? quote.customer_slot
+          ? `Votre réponse est attendue avant le ${dateTimeFormat.format(new Date(quote.scheduling_deadline))}`
+          : quote.version.slots.length
           ? `Créneau à choisir avant le ${dateTimeFormat.format(new Date(quote.scheduling_deadline))}`
           : `Le client planifie la réparation : proposez vos créneaux avant le ${dateTimeFormat.format(new Date(quote.scheduling_deadline))}`
         : null;
@@ -78,7 +81,7 @@ function QuoteSummary({ quote }: { quote: Quote }) {
     <div className="flex flex-col gap-4">
       <div>
         <p className="font-medium">
-          {QUOTE_STATUS_LABEL[quote.status]}
+          {awaitsTechnician(quote) ? (quote.customer_slot ? "À planifier : le client propose un créneau" : "À planifier : à vous de proposer des créneaux") : QUOTE_STATUS_LABEL[quote.status]}
           {version.number > 1 ? ` · version ${version.number}` : ""}
         </p>
         {deadline ? <p className="text-sm text-muted-foreground">{deadline}</p> : null}
@@ -226,7 +229,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   ) : (
     <DiagnosisForm assignmentId={assignment.id} />
   );
-  const quoteNeedsWork = !quote || quote.allowed_actions.includes("propose_slots") || quote.allowed_actions.includes("revise");
+  const quoteNeedsWork = !quote || ["accept_slot", "propose_slots", "revise"].some((action) => quote.allowed_actions.includes(action));
   const quoteBlock = (
     <>
       {quote ? <QuoteSummary quote={quote} /> : null}
@@ -235,7 +238,17 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
         <QuoteForm assignmentId={assignment.id} revise={false} />
       ) : quote.allowed_actions.includes("propose_slots") ? (
         <div className="mt-4 border-t border-border pt-6">
-          <ProposeSlotsForm assignmentId={assignment.id} />
+          {quote.customer_slot ? (
+            <CustomerSlot
+              key={quote.customer_slot.starts_at}
+              assignmentId={assignment.id}
+              slot={quote.customer_slot}
+              text={slotText(quote.customer_slot)}
+              acceptable={quote.allowed_actions.includes("accept_slot")}
+            />
+          ) : (
+            <ProposeSlotsForm assignmentId={assignment.id} />
+          )}
         </div>
       ) : quote.allowed_actions.includes("revise") ? (
         <div className="mt-4 flex flex-col gap-3 border-t border-border pt-6">

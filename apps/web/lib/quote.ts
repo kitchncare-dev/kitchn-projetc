@@ -62,6 +62,8 @@ export type Quote = {
   decision_deadline: string;
   scheduling_deadline: string | null;
   chosen_slot: QuoteSlot | null;
+  /** À planifier : créneau proposé par le client, en attente de la réponse du technicien. */
+  customer_slot?: Pick<QuoteSlot, "starts_at" | "ends_at"> | null;
   travel_fee_included: boolean | null;
   decided_at: string | null;
   technician: { id: string; first_name: string; last_name: string };
@@ -74,3 +76,8 @@ export const LINE_KIND_LABEL: Record<QuoteLineKind, string> = {
   LABOR: "Main-d'œuvre",
   OTHER: "Autre",
 };
+
+/** À planifier, au technicien d'agir : aucun créneau de sa part, ou celui du client attend sa réponse (F15). */
+export function awaitsTechnician(quote: Quote): boolean {
+  return quote.status === "TO_SCHEDULE" && (Boolean(quote.customer_slot) || quote.version.slots.length === 0);
+}

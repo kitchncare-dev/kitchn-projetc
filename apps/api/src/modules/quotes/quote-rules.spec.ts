@@ -133,6 +133,11 @@ describe('actions permises', () => {
     expect(customerActions('SUBMITTED', false)).toEqual(['schedule', 'refuse']);
     expect(customerActions('TO_SCHEDULE', true)).toEqual([
       'choose_slot',
+      'propose_slot',
+      'refuse',
+    ]);
+    expect(customerActions('TO_SCHEDULE', true, false)).toEqual([
+      'propose_slot',
       'refuse',
     ]);
     // R22 : un devis expiré clôt la demande pour de bon, plus de réouverture
@@ -143,5 +148,17 @@ describe('actions permises', () => {
   it('technicien : nouvelle version d’un devis rouvert', () => {
     expect(technicianActions('REOPENED')).toEqual(['revise']);
     expect(technicianActions('TO_SCHEDULE')).toEqual([]);
+  });
+
+  it('technicien : créneau proposé par le restaurateur', () => {
+    expect(technicianActions('TO_SCHEDULE', true, 'pending')).toEqual([
+      'accept_slot',
+      'propose_slots',
+    ]);
+    // Passé sans réponse : il ne peut plus que proposer les siens
+    expect(technicianActions('TO_SCHEDULE', false, 'past')).toEqual([
+      'propose_slots',
+    ]);
+    expect(technicianActions('SCHEDULED', true, 'pending')).toEqual([]);
   });
 });

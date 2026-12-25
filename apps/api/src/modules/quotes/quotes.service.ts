@@ -24,6 +24,7 @@ import type {
   CreateDiagnosisDto,
   CreateQuoteDto,
   ProposeQuoteSlotsDto,
+  QuoteSlotInputDto,
   DiagnosisDto,
   QuoteDto,
 } from './dto/quote.dto.js';
@@ -440,11 +441,19 @@ export class QuotesService {
       );
       const version = quote.versions[0];
       if (
-        !technicianActions(status, version.slots.length > 0).includes(
-          'propose_slots',
-        )
+        !technicianActions(
+          status,
+          version.slots.length > 0,
+          customerSlotState(quote, now),
+        ).includes('propose_slots')
       )
         throw NOT_ALLOWED(status);
+      const known = new Set(version.slots.map((s) => s.startsAt.getTime()));
+      if (input.slots.some((s) => known.has(Date.parse(s.starts_at))))
+        throw invalid(
+          'Un de ces créneaux est déjà proposé',
+          'invalid_quote_slots',
+        );
       await tx.quoteSlot.createMany({
         data: input.slots.map((slot) => ({
           organizationId: quote.organizationId,
@@ -456,7 +465,8 @@ export class QuotesService {
       });
       await tx.quote.update({
         where: { id: quote.id },
-        data: { schedulingDeadline },
+        // Ces créneaux répondent à celui du restaurateur, qui n'est plus en attente
+        data: { schedulingDeadline, ...NO_CUSTOMER_SLOT },
       });
       list.push({
         recipient: quote.requestedBy,
@@ -469,13 +479,105 @@ export class QuotesService {
             service_request_id: quote.serviceRequestId,
             quote_id: quote.id,
           },
-          dedupeKey: `quote.slots_proposed:${quote.id}:${quote.currentVersion}`,
+          dedupeKey: `quote.slots_proposed:${quote.id}:${now.getTime()}`,
           email: true,
         },
       });
       return list;
     });
     await this.send(notices);
+    return this.read(existing.id, { kind: 'technician', userId });
+  }
+
+  /**
+   * Créneau du restaurateur accepté par le technicien : il rejoint ceux du devis et l'intervention est planifiée.
+   * Les heures acceptées sont vérifiées : le restaurateur a pu en proposer d'autres entre-temps.
+   */
+  async acceptSlot(
+    assignmentId: string,
+    userId: string,
+    input: QuoteSlotInputDto,
+    now = new Date(),
+  ): Promise<QuoteDto> {
+    await this.assignments.requireArrived(assignmentId, userId);
+    const existing = await this.prisma.client.quote.findUnique({
+      where: { assignmentId },
+      select: { id: true },
+    });
+    if (!existing) throw QUOTE_NOT_FOUND();
+    const settings = await this.settings.current();
+    const { notices, error } = await this.prisma.client.$transaction(
+      async (tx) => {
+        const quote = await this.lock(tx, existing.id);
+        const { status, notices: list } = await this.applyDeadlines(
+          tx,
+          quote,
+          settings,
+          now,
+        );
+        const startsAt = quote.customerSlotStartsAt;
+        const endsAt = quote.customerSlotEndsAt;
+        const version = quote.versions[0];
+        if (status !== 'TO_SCHEDULE' || !startsAt || !endsAt) {
+          // Les délais écoulés sont enregistrés malgré le refus de l'action
+          if (list.length) return { notices: list, error: NOT_ALLOWED(status) };
+          throw NOT_ALLOWED(status);
+        }
+        if (
+          startsAt.getTime() !== Date.parse(input.starts_at) ||
+          endsAt.getTime() !== Date.parse(input.ends_at)
+        )
+          throw conflict(
+            'Le client a proposé un autre créneau entre-temps',
+            'quote_slot_changed',
+          );
+        if (startsAt <= now)
+          throw conflict('Ce créneau est déjà passé', 'quote_slot_past');
+        const slot = await tx.quoteSlot.create({
+          data: {
+            organizationId: quote.organizationId,
+            technicianOrganizationId: quote.technicianOrganizationId,
+            quoteVersionId: version.id,
+            startsAt,
+            endsAt,
+          },
+        });
+        await tx.quote.update({
+          where: { id: quote.id },
+          data: {
+            status: 'SCHEDULED',
+            chosenSlotId: slot.id,
+            ...NO_CUSTOMER_SLOT,
+          },
+        });
+        await this.addHistory(tx, quote, 'TO_SCHEDULE', 'SCHEDULED', userId);
+        await this.recordAudit(tx, quote, AuditAction.QuoteSlotChosen, userId, {
+          version: quote.currentVersion,
+          slot_id: slot.id,
+          starts_at: startsAt.toISOString(),
+          total_cents: version.totalCents,
+          proposed_by: 'customer',
+        });
+        list.push({
+          recipient: quote.requestedBy,
+          input: {
+            type: 'quote.slot_accepted',
+            title: 'Créneau accepté',
+            body: `Le technicien accepte votre créneau : intervention prévue le ${when(startsAt)}.`,
+            link: `/demandes/${quote.serviceRequestId}`,
+            data: {
+              service_request_id: quote.serviceRequestId,
+              quote_id: quote.id,
+            },
+            dedupeKey: `quote.slot_accepted:${quote.id}:${slot.id}`,
+            email: true,
+          },
+        });
+        return { notices: list, error: null };
+      },
+    );
+    await this.send(notices);
+    if (error) throw error;
     return this.read(existing.id, { kind: 'technician', userId });
   }
 
@@ -636,7 +738,11 @@ export class QuotesService {
           throw conflict('Ce créneau est déjà passé', 'quote_slot_past');
         await tx.quote.update({
           where: { id: quote.id },
-          data: { status: 'SCHEDULED', chosenSlotId: slot.id },
+          data: {
+            status: 'SCHEDULED',
+            chosenSlotId: slot.id,
+            ...NO_CUSTOMER_SLOT,
+          },
         });
         await this.addHistory(tx, quote, 'TO_SCHEDULE', 'SCHEDULED', userId);
         await this.recordAudit(tx, quote, AuditAction.QuoteSlotChosen, userId, {
@@ -649,6 +755,59 @@ export class QuotesService {
           type: 'quote.slot_chosen',
           title: 'Créneau choisi',
           body: `Le restaurateur a choisi le créneau du ${when(slot.startsAt)}.`,
+        };
+      },
+    );
+  }
+
+  /**
+   * Créneau proposé par le restaurateur (un seul à la fois, une nouvelle proposition remplace la précédente) : le
+   * technicien l'accepte ou en propose d'autres. Comme pour ses créneaux, le délai de planification repart.
+   */
+  proposeSlot(
+    quoteId: string,
+    access: OrganizationAccess,
+    userId: string,
+    input: QuoteSlotInputDto,
+  ) {
+    return this.decide(
+      quoteId,
+      access,
+      userId,
+      'propose_slot',
+      async (tx, quote, now, settings) => {
+        const startsAt = new Date(input.starts_at);
+        const endsAt = new Date(input.ends_at);
+        const problem = slotsProblem(
+          [{ starts_at: startsAt, ends_at: endsAt }],
+          now,
+        );
+        if (problem) throw invalid(problem, 'invalid_quote_slots');
+        if (
+          quote.versions[0]?.slots.some(
+            (s) => s.startsAt.getTime() === startsAt.getTime(),
+          )
+        )
+          throw invalid(
+            'Le technicien propose déjà un créneau à cette heure : choisissez-le',
+            'invalid_quote_slots',
+          );
+        const schedulingDeadline = new Date(
+          now.getTime() + settings.schedulingHours * 3_600_000,
+        );
+        await tx.quote.update({
+          where: { id: quote.id },
+          data: {
+            customerSlotStartsAt: startsAt,
+            customerSlotEndsAt: endsAt,
+            schedulingDeadline,
+          },
+        });
+        return {
+          type: 'quote.slot_requested',
+          title: 'Créneau proposé par le client',
+          body: `Le restaurateur propose le ${when(startsAt)}. Acceptez ce créneau ou proposez-en d’autres avant le ${when(schedulingDeadline)}.`,
+          email: true,
         };
       },
     );
@@ -1190,6 +1349,20 @@ export class QuotesService {
   }
 }
 
+/** Plus de créneau du restaurateur en attente : choisi, accepté ou remplacé par ceux du technicien. */
+const NO_CUSTOMER_SLOT = {
+  customerSlotStartsAt: null,
+  customerSlotEndsAt: null,
+} as const;
+
+function customerSlotState(
+  quote: Pick<QuoteRow, 'customerSlotStartsAt'>,
+  now: Date,
+): 'none' | 'pending' | 'past' {
+  if (!quote.customerSlotStartsAt) return 'none';
+  return quote.customerSlotStartsAt > now ? 'pending' : 'past';
+}
+
 function customerViewer(access: OrganizationAccess): Viewer {
   return {
     kind: 'customer',
@@ -1207,7 +1380,7 @@ function technicianRecipient(quote: QuoteRow): NotificationRecipient {
 }
 
 /** Notifications d'un délai écoulé, aux deux parties ; data.to_status sert à connaître le statut obtenu. */
-function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
+export function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
   const data = {
     service_request_id: quote.serviceRequestId,
     quote_id: quote.id,
@@ -1240,6 +1413,8 @@ function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
           link: `/technicien/affectations/${quote.assignmentId}`,
           data,
           dedupeKey: `quote.to_schedule.technician:${dedupe}`,
+          // Sans créneau, lui seul peut débloquer la suite : e-mail, comme quand le client choisit de planifier
+          email: !quote.versions[0]?.slots.length,
         },
       },
     ];
@@ -1249,7 +1424,7 @@ function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
       input: {
         type: 'quote.expired',
         title: 'Devis expiré',
-        body: 'Aucun créneau n’a été choisi : le devis a expiré et la demande est clôturée, sans autre frais que le déplacement. Créez une nouvelle demande si la panne persiste.',
+        body: 'Aucun créneau n’a été convenu à temps : le devis a expiré et la demande est clôturée, sans autre frais que le déplacement. Créez une nouvelle demande si la panne persiste.',
         link: `/demandes/${quote.serviceRequestId}`,
         data,
         dedupeKey: `quote.expired:${dedupe}`,
@@ -1261,7 +1436,7 @@ function deadlineNotices(quote: QuoteRow, step: DeadlineStep): Notice[] {
       input: {
         type: 'quote.expired',
         title: 'Devis expiré',
-        body: 'Le restaurateur n’a choisi aucun créneau : le devis a expiré et la mission est terminée.',
+        body: 'Aucun créneau n’a été convenu à temps : le devis a expiré et la mission est terminée.',
         link: `/technicien/affectations/${quote.assignmentId}`,
         data,
         dedupeKey: `quote.expired.technician:${dedupe}`,
@@ -1310,7 +1485,11 @@ function toQuoteDto(quote: QuoteRow, viewer: Viewer): QuoteDto {
         : []),
     ];
   if (viewer.kind === 'technician' && viewer.userId === quote.technicianUserId)
-    actions = technicianActions(status, version.slots.length > 0);
+    actions = technicianActions(
+      status,
+      version.slots.length > 0,
+      customerSlotState(quote, new Date()),
+    );
   const slot = (s: { id: string; startsAt: Date; endsAt: Date }) => ({
     id: s.id,
     starts_at: s.startsAt.toISOString(),
@@ -1361,6 +1540,15 @@ function toQuoteDto(quote: QuoteRow, viewer: Viewer): QuoteDto {
     decision_deadline: quote.decisionDeadline.toISOString(),
     scheduling_deadline: quote.schedulingDeadline?.toISOString() ?? null,
     chosen_slot: quote.chosenSlot ? slot(quote.chosenSlot) : null,
+    customer_slot:
+      status === 'TO_SCHEDULE' &&
+      quote.customerSlotStartsAt &&
+      quote.customerSlotEndsAt
+        ? {
+            starts_at: quote.customerSlotStartsAt.toISOString(),
+            ends_at: quote.customerSlotEndsAt.toISOString(),
+          }
+        : null,
     travel_fee_included: quote.travelFeeIncluded,
     decided_at: quote.decidedAt?.toISOString() ?? null,
     history: quote.statusHistory.map((entry) => ({

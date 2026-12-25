@@ -224,6 +224,86 @@ jobs:
 
 
   # ==========================================
+  # PARCOURS (vraie API + vrai front + vrai navigateur, contre les régressions des écrans)
+  # ==========================================
+  # Détails et règle d'ajout : docs/architecture/tests-parcours.md
+
+  parcours:
+    name: ci-parcours
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: apps/web
+
+    # Même base jetable que ci-api
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: app
+          # Base jetable du job : pas de mot de passe (aucun identifiant dans le dépôt).
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Base de test du job uniquement (jamais une base Cloud SQL).
+      DATABASE_URL: postgresql://app@localhost:5432/app?schema=app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            apps/api/package-lock.json
+            apps/web/package-lock.json
+
+      - name: Compiler l'API
+        working-directory: apps/api
+        run: |
+          npm ci
+          npm run build
+
+      - name: Compiler le front
+        run: |
+          npm ci
+          npm run build
+
+      # Même raison que dans ci-api : la migration F11 crée PostGIS dans le schéma « app »
+      - name: Retirer le PostGIS préinstallé par l'image
+        run: psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS postgis_tiger_geocoder, postgis_topology, fuzzystrmatch, postgis CASCADE;"
+
+      - name: Installer le navigateur
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Parcours dans le navigateur
+        run: npm run test:e2e
+
+      # Captures et traces pas à pas (comptes et données fictifs)
+      - name: Garder les captures en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parcours
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+
+  # ==========================================
   # AGENT SRE (lint + tests + image Docker qui démarre avec ses règles)
   # ==========================================
 
@@ -343,7 +423,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, api, web, sre-agent, file-scanner, security]
+    needs: [changes, api, web, parcours, sre-agent, file-scanner, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

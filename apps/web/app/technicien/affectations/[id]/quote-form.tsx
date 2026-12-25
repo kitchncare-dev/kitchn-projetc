@@ -1,24 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, useTransition, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { Plus, X } from "lucide-react";
 
+import { SlotsEditor, emptySlot, slotsOut, type Slot } from "@/components/quote/slots-editor";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
+import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { useIsOffline } from "@/lib/offline/connection";
-import { proposeQuoteSlots, submitQuote, type QuoteInput } from "@/lib/technician/mission-actions";
+import { acceptQuoteSlot, proposeQuoteSlots, submitQuote, type QuoteInput } from "@/lib/technician/mission-actions";
 import { LINE_KIND_LABEL, type QuoteLineKind } from "@/lib/technician/offers";
-import { parisDateTime, parisDay } from "@/lib/technician/paris-time";
 
 // T13, devis (F15) : lignes (pièces, main-d'œuvre), créneaux proposés et intervention immédiate. Confirmé en
 // ligne : il engage un prix et lance le délai de choix du client. Les totaux sont calculés par l'API et montrés
 // après l'envoi. Le brouillon reste sur cet appareil (saisie longue, sur place, parfois sans réseau).
 
 const MAX_LINES = 30;
-const MAX_SLOTS = 5;
 const VAT_RATES = [
   { bp: 2000, label: "20 %" },
   { bp: 1000, label: "10 %" },
@@ -27,13 +27,11 @@ const VAT_RATES = [
 ];
 
 type Line = { key: string; kind: QuoteLineKind; label: string; quantity: string; price: string; vat: number };
-type Slot = { key: string; date: string; start: string; end: string };
 type Draft = { lines: Line[]; slots: Slot[]; immediate: boolean; note: string };
 
 let counter = 0;
 const nextKey = () => `k${Date.now().toString(36)}${++counter}`;
 const emptyLine = (kind: QuoteLineKind): Line => ({ key: nextKey(), kind, label: "", quantity: "1", price: "", vat: 2000 });
-const emptySlot = (): Slot => ({ key: nextKey(), date: parisDay(1), start: "08:00", end: "12:00" });
 
 /** « 45,50 » → 4550 centimes ; `null` si illisible. */
 function toCents(value: string): number | null {
@@ -47,15 +45,6 @@ function toQuantity(value: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
   const quantity = Number(normalized);
   return quantity >= 0.01 && quantity <= 9999 ? quantity : null;
-}
-
-/** Créneaux saisis → format de l'API (heure de Paris) ; les erreurs vont dans `found`. */
-function slotsOut(slots: Slot[], found: Record<string, string>) {
-  return slots.map((slot) => {
-    if (!slot.date || !slot.start || !slot.end) found[`slot-${slot.key}`] = "Indiquez le jour et les heures.";
-    else if (slot.end <= slot.start) found[`slot-${slot.key}`] = "La fin suit le début.";
-    return { starts_at: parisDateTime(slot.date, slot.start), ends_at: parisDateTime(slot.date, slot.end) };
-  });
 }
 
 const storageKey = (assignmentId: string) => `kitchn:devis:${assignmentId}`;
@@ -318,98 +307,6 @@ function QuoteFormBody({ assignmentId, revise, initialLines }: QuoteFormProps) {
   );
 }
 
-const fieldClass =
-  "min-h-11 rounded-xl border border-input bg-card px-4 text-base outline-none transition-[border-color,box-shadow] duration-200 hover:border-foreground/60 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/20";
-
-/** Créneaux proposés au client (heure de Paris), communs au devis et aux créneaux proposés après coup. */
-function SlotsEditor({
-  slots,
-  setSlots,
-  errors,
-}: {
-  slots: Slot[];
-  setSlots: Dispatch<SetStateAction<Slot[]>>;
-  errors: Record<string, string>;
-}) {
-  const updateSlot = (key: string, change: Partial<Slot>) =>
-    setSlots((all) => all.map((slot) => (slot.key === key ? { ...slot, ...change } : slot)));
-  return (
-    <>
-      <p className="text-sm text-muted-foreground">Créneaux proposés au client, heure de Paris (12 h au plus chacun, dans les 90 jours).</p>
-      <ul className="flex flex-col gap-3">
-        {slots.map((slot, index) => (
-          <li key={slot.key} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="flex flex-col gap-2">
-                <label htmlFor={`${slot.key}-date`} className="text-sm font-medium">
-                  Créneau {index + 1}
-                </label>
-                <input
-                  id={`${slot.key}-date`}
-                  type="date"
-                  min={parisDay()}
-                  value={slot.date}
-                  onChange={(event) => updateSlot(slot.key, { date: event.target.value })}
-                  className={fieldClass}
-                />
-              </div>
-              <label className="sr-only" htmlFor={`${slot.key}-start`}>
-                Début du créneau {index + 1}
-              </label>
-              <input
-                id={`${slot.key}-start`}
-                type="time"
-                step={900}
-                value={slot.start}
-                onChange={(event) => updateSlot(slot.key, { start: event.target.value })}
-                className={fieldClass}
-              />
-              <span aria-hidden="true" className="pb-3">
-                à
-              </span>
-              <label className="sr-only" htmlFor={`${slot.key}-end`}>
-                Fin du créneau {index + 1}
-              </label>
-              <input
-                id={`${slot.key}-end`}
-                type="time"
-                step={900}
-                value={slot.end}
-                onChange={(event) => updateSlot(slot.key, { end: event.target.value })}
-                className={fieldClass}
-              />
-              {slots.length > 1 ? (
-                <button
-                  type="button"
-                  aria-label={`Retirer le créneau ${index + 1}`}
-                  onClick={() => setSlots((all) => all.filter((other) => other.key !== slot.key))}
-                  className="inline-flex size-11 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </button>
-              ) : null}
-            </div>
-            {errors[`slot-${slot.key}`] ? <p className="text-sm text-destructive">{errors[`slot-${slot.key}`]}</p> : null}
-          </li>
-        ))}
-      </ul>
-      {slots.length < MAX_SLOTS ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="touch"
-          className="self-start"
-          onPress={() => setSlots((all) => [...all, { ...emptySlot(), date: all.at(-1)?.date ?? parisDay(1), start: "14:00", end: "18:00" }])}
-        >
-          <Plus aria-hidden="true" data-icon="inline-start" />
-          Proposer un autre créneau
-        </Button>
-      ) : null}
-      {errors.slots ? <p className="text-sm text-destructive">{errors.slots}</p> : null}
-    </>
-  );
-}
-
 /**
  * Devis envoyé avec « tout de suite » et sans créneau : le client a choisi de planifier, le technicien propose
  * ses créneaux (prix inchangé). Confirmé en ligne : le client est prévenu.
@@ -471,5 +368,57 @@ function ProposeSlotsBody({ assignmentId }: { assignmentId: string }) {
         {pending ? "Envoi…" : "Envoyer les créneaux"}
       </Button>
     </form>
+  );
+}
+
+/** Créneau proposé par le client : l'accepter planifie l'intervention ; sinon le technicien répond par les siens. */
+export function CustomerSlot({
+  assignmentId,
+  slot,
+  text,
+  acceptable,
+}: {
+  assignmentId: string;
+  slot: { starts_at: string; ends_at: string };
+  text: string;
+  acceptable: boolean;
+}) {
+  const { run, pending, offline, message, busy } = useOnlineAction();
+  const [others, setOthers] = useState(!acceptable);
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h3 className="font-semibold">Créneau proposé par le client</h3>
+        <p className="mt-2 border-l-2 border-primary pl-3">{text}</p>
+        {acceptable ? null : <p className="mt-2 text-sm text-muted-foreground">Ce créneau est passé : proposez les vôtres.</p>}
+      </div>
+      {message ? (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {message}
+        </p>
+      ) : null}
+      {offline ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Connexion nécessaire pour répondre.
+        </p>
+      ) : null}
+      {others ? (
+        <ProposeSlotsForm assignmentId={assignmentId} />
+      ) : (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            size="touch"
+            isDisabled={busy}
+            isPending={pending}
+            onPress={() => run(() => acceptQuoteSlot(assignmentId, slot), "Créneau accepté : intervention planifiée")}
+          >
+            {pending ? "Envoi…" : "Accepter ce créneau"}
+          </Button>
+          <Button variant="outline" size="touch" isDisabled={pending} onPress={() => setOthers(true)}>
+            Proposer d&apos;autres créneaux
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

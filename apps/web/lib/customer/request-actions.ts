@@ -76,6 +76,11 @@ export async function chooseQuoteSlot(quoteId: string, slotId: string) {
   return post(`${quote(quoteId)}/choose-slot`, { slot_id: slotId });
 }
 
+/** Créneau proposé au technicien (remplace le précédent) : il l'accepte ou en propose d'autres. */
+export async function proposeQuoteSlot(quoteId: string, slot: { starts_at: string; ends_at: string }) {
+  return post(`${quote(quoteId)}/propose-slot`, slot);
+}
+
 export async function refuseQuote(quoteId: string, reason: string) {
   return post(`${quote(quoteId)}/refuse`, reasonOf(reason));
 }

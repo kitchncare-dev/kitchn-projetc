@@ -13,6 +13,7 @@ Une fois son arrivée confirmée, le technicien envoie un **rapport rapide** (ca
 - Le technicien propose les **créneaux** (R08) ; le restaurateur en choisit un.
 - **Choix dans les 15 minutes** (délai modifiable) : **immédiat** (déplacement compris dans le total), **planifier** (déplacement prélevé tout de suite, deux factures ; 48 h pour choisir un créneau ou refuser), **refus** (déplacement prélevé).
 - **Refus = demande clôturée (2026-12-10)** : dans la même transaction, la demande passe à `COMPLETED` (« Clôturée », historique : auteur = restaurateur), l'affectation est terminée (`COMPLETED`) : le technicien n'est plus affecté et perd l'accès à la demande. Le constat du rapport de diagnostic entre dans l'historique de l'équipement (`VERIFIED`, `BREAKDOWN`), audit `service_request.closed`. La notification `quote.refused` au technicien l'indique.
+- **Créneau proposé par le restaurateur (2026-12-25)** : devis à planifier, il peut proposer un créneau, que le technicien en ait proposé ou non. Un seul à la fois ; une nouvelle proposition remplace la précédente. Le technicien l'accepte (intervention planifiée) ou répond par ses créneaux. Choix d'implémentation à confirmer : chaque proposition relance le délai de 48 h, comme celles du technicien.
 - **Pièce manquante (R05, 2026-12-10, à développer)** : le devis indique un délai de livraison (3 j, 5 j…) et des créneaux d'installation ; la demande redevient visible des autres techniciens pendant **2 h** ; un technicien qui a la pièce peut reprendre le devis sans le renégocier, en proposant seulement un autre prix de pièce (accepté ou refusé par le restaurateur) ; sans reprise, l'auteur du devis le garde.
 - **Sans réponse** dans le délai : le devis passe « à planifier ». **Sans créneau ni refus en 48 h** : il expire sans autre prélèvement et **la demande est clôturée pour de bon** (R22, 2026-12-15) : plus de réouverture ; les deux parties sont prévenues.
 
@@ -34,7 +35,9 @@ Une fois son arrivée confirmée, le technicien envoie un **rapport rapide** (ca
 | `SUBMITTED` | `refuse` | `REFUSED` | prélevé seul |
 | `SUBMITTED` | délai de choix écoulé | `TO_SCHEDULE` (délai : fin du délai de choix + 48 h) | prélevé seul |
 | `TO_SCHEDULE` | `choose_slot` (créneau de la version en vigueur, `invalid_quote_slot` 422 ; futur, `quote_slot_past` 409) ; seulement si la version a des créneaux | `SCHEDULED` | inchangé |
-| `TO_SCHEDULE` sans créneau | `propose_slots` (technicien : 1 à 5 créneaux ajoutés à la version en vigueur, prix inchangé, une seule fois) | `TO_SCHEDULE` (nouveau délai de 48 h) | inchangé |
+| `TO_SCHEDULE` sans créneau, ou créneau du restaurateur en attente | `propose_slots` (technicien : 1 à 5 créneaux ajoutés à la version en vigueur, prix inchangé, une fois par demande du restaurateur) | `TO_SCHEDULE` (nouveau délai de 48 h) | inchangé |
+| `TO_SCHEDULE` | `propose_slot` (restaurateur : un créneau futur, 12 h au plus, dans les 90 jours) | `TO_SCHEDULE` (nouveau délai de 48 h) | inchangé |
+| `TO_SCHEDULE`, créneau du restaurateur en attente | `accept_slot` (technicien ; `quote_slot_changed` ou `quote_slot_past` 409) | `SCHEDULED` | inchangé |
 | `TO_SCHEDULE` | `refuse` | `REFUSED` | inchangé |
 | `TO_SCHEDULE` | délai de planification écoulé | `EXPIRED` | inchangé |
 | `EXPIRED` | `reopen` (restaurateur) | `REOPENED` | inchangé |
@@ -42,7 +45,7 @@ Une fois son arrivée confirmée, le technicien envoie un **rapport rapide** (ca
 
 - Toute autre action : `quote_action_not_allowed` (409). Les décisions du restaurateur demandent `quote.approve` ; organisation suspendue : `organization_suspended` (409).
 - **Délais** : appliqués avant chaque décision et à chaque lecture (l'état rendu est toujours à jour), et chaque minute par le worker (file `quotes`, contexte système `quotes`, ADR 0012) pour prévenir les deux parties à temps. Un passage de délai est enregistré dans l'historique sans auteur, même si l'action demandée est ensuite refusée.
-- **Notifications** : au restaurateur (créateur de la demande) `quote.submitted` (e-mail), `quote.to_schedule`, `quote.expired`, `quote.revised` (aussi pour des créneaux proposés après coup, e-mail) ; au technicien `quote.accepted`, `quote.to_schedule`, `quote.slot_chosen`, `quote.refused`, `quote.expired`, `quote.reopened` (e-mail).
+- **Notifications** : au restaurateur (créateur de la demande) `quote.submitted` (e-mail), `quote.to_schedule`, `quote.expired`, `quote.revised` (aussi pour des créneaux proposés après coup, e-mail), `quote.slot_accepted` (e-mail) ; au technicien `quote.accepted`, `quote.to_schedule`, `quote.slot_chosen`, `quote.slot_requested` (créneau du restaurateur, e-mail), `quote.refused`, `quote.expired`, `quote.reopened` (e-mail). `quote.to_schedule` part aussi par e-mail au technicien quand le devis n'a pas de créneau : lui seul peut débloquer la suite (2026-12-25).
 - **Facturation** : rien n'est prélevé par F15. `travel_fee_included` et `decided_at` disent à F17 quoi facturer et quand (une facture si `true`, deux sinon). Le déplacement reste dû même sans devis (R01).
 - **Audit** : `quote.accepted`, `quote.slot_chosen`, `quote.refused`, `quote_settings.updated`.
 - **Paramètres** (`GET` / `PUT /v1/admin/quote-settings`, `admin:quote.manage`) : délai de choix (1 à 240 min, défaut 15), délai de planification (1 à 720 h, défaut 48). Chaque modification crée une version, auditée ; elle s'applique aux devis envoyés ensuite (le délai de choix est posé à l'envoi) et aux passages « à planifier » suivants.
@@ -58,10 +61,11 @@ Migration `f15_quotes` : `quote_settings`, `diagnostic_reports`, `quotes`, `quot
 | GET / POST | `/v1/assignments/{id}/quote` | `assignment.read` / `quote.write` | faite |
 | POST | `/v1/assignments/{id}/quote/revise` | `quote.write` | faite |
 | POST | `/v1/assignments/{id}/quote/slots` | `quote.write` | faite (2026-12-10) |
+| POST | `/v1/assignments/{id}/quote/accept-slot` | `quote.write` | faite (2026-12-25) |
 | GET | `/v1/service-requests/{id}/diagnosis` | `request.read` | faite |
 | GET | `/v1/service-requests/{id}/quote` | `request.read` | faite |
 | GET | `/v1/quotes/{id}` | `request.read` | faite |
-| POST | `/v1/quotes/{id}/accept`, `/schedule`, `/choose-slot`, `/refuse`, `/reopen` | `quote.approve` | faite |
+| POST | `/v1/quotes/{id}/accept`, `/schedule`, `/choose-slot`, `/propose-slot`, `/refuse`, `/reopen` | `quote.approve` | faite |
 | GET / PUT | `/v1/admin/quote-settings` | `admin:quote.manage` | faite |
 
 Idempotence : en-tête facultatif `Idempotency-Key` sur la acceptation d'un devis (intervention immédiate) ; même clé et même requête = réponse enregistrée rejouée, sans nouvel effet (`../architecture/api.md`).

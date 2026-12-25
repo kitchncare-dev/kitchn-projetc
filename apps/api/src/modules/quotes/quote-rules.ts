@@ -125,8 +125,10 @@ export function customerActions(
         ? ['accept', 'schedule', 'refuse']
         : ['schedule', 'refuse'];
     case 'TO_SCHEDULE':
-      // Devis envoyé sans créneau : le restaurateur attend ceux du technicien, il peut encore refuser
-      return hasSlots ? ['choose_slot', 'refuse'] : ['refuse'];
+      // Le restaurateur peut toujours proposer son créneau, ou en changer tant que le technicien n'a pas répondu
+      return hasSlots
+        ? ['choose_slot', 'propose_slot', 'refuse']
+        : ['propose_slot', 'refuse'];
     default:
       return [];
   }
@@ -136,8 +138,14 @@ export function customerActions(
 export function technicianActions(
   status: QuoteStatusValue,
   hasSlots = true,
+  customerSlot: 'none' | 'pending' | 'past' = 'none',
 ): string[] {
   if (status === 'REOPENED') return ['revise'];
+  // Créneau proposé par le restaurateur : l'accepter (s'il n'est pas passé) ou en proposer d'autres
+  if (status === 'TO_SCHEDULE' && customerSlot !== 'none')
+    return customerSlot === 'pending'
+      ? ['accept_slot', 'propose_slots']
+      : ['propose_slots'];
   // À planifier sans créneau (réparation proposée tout de suite) : le technicien propose ses créneaux
   if (status === 'TO_SCHEDULE' && !hasSlots) return ['propose_slots'];
   return [];

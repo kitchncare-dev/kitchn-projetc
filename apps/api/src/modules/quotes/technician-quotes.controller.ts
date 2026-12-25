@@ -26,6 +26,7 @@ import {
   ProposeQuoteSlotsDto,
   DiagnosisDto,
   QuoteDto,
+  QuoteSlotInputDto,
 } from './dto/quote.dto.js';
 import { QUOTE_WRITE, QuotesService } from './quotes.service.js';
 
@@ -115,5 +116,21 @@ export class TechnicianQuotesController {
     @Body() body: ProposeQuoteSlotsDto,
   ): Promise<QuoteDto> {
     return this.quotes.proposeSlots(id, auth.userId, body);
+  }
+
+  @Post('quote/accept-slot')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(QUOTE_WRITE, 'assignment')
+  @ApiOperation({
+    summary:
+      'Accepter le créneau proposé par le restaurateur : intervention planifiée (409 s’il en a proposé un autre)',
+  })
+  @ApiOkResponse({ type: QuoteDto })
+  acceptSlot(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+    @Body() body: QuoteSlotInputDto,
+  ): Promise<QuoteDto> {
+    return this.quotes.acceptSlot(id, auth.userId, body);
   }
 }

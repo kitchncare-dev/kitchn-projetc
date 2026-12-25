@@ -25,6 +25,7 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 | `architecture/temps-reel-mise-en-service.md` | Allumer le temps réel (SSE) : alerte de latence à adapter, variables, coût, vérification, retour en arrière | Humain |
 | `architecture/performance-requetes.md` | Règles pour alléger les requêtes et les données envoyées (pages, agrégats, chargement à la demande, cache) | Humain, agents |
 | `architecture/tests-de-charge.md` | Tests de charge k6 en dev : procédure (agent SRE, paliers, relevés), scripts dans `apps/api/load/` | Humain |
+| `architecture/tests-parcours.md` | Tests de parcours dans un navigateur, contre les régressions des écrans | Humain, agents |
 | `architecture/procedures-incident.md` | Fiches d'incident pour l'humain : lenteur, 5xx, connexions de la base, 429, file vidéo, antivirus | Humain |
 | `architecture/chantiers-techniques.md` | Chantiers d'infrastructure et de socle à venir (hors carte des fonctionnalités) | Humain, agents |
 | `architecture/cartes/` | Cartes visuelles : chaîne complète, infrastructure, déploiement, supervision, agent SRE | Humain, agents |

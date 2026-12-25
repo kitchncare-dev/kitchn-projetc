@@ -176,6 +176,7 @@ Page de travail sur le terrain, pensée **pour le téléphone** (mobile d'abord,
 | Envoyer le devis | diagnostic envoyé, pas encore de devis | `POST /v1/assignments/{id}/quote` | suivi du devis, compte à rebours de 15 minutes |
 | Envoyer une nouvelle version | devis : `revise` (devis rouvert) | formulaire prérempli ; `POST /v1/assignments/{id}/quote/revise` | devis de nouveau « à planifier » |
 | Envoyer mes créneaux | devis : `propose_slots` (à planifier, envoyé sans créneau) | 1 à 5 créneaux ; `POST /v1/assignments/{id}/quote/slots` | le client choisit un créneau ; nouveau délai de 48 h |
+| Accepter ce créneau | devis : `accept_slot` (créneau proposé par le client) | `POST /v1/assignments/{id}/quote/accept-slot` | intervention planifiée ; sinon « Proposer d'autres créneaux » |
 
 Géolocalisation refusée ou indisponible : message invitant à l'autoriser ou à saisir le code du client. Limite du web : l'envoi s'arrête si la page est fermée ou le téléphone verrouillé ; l'application mobile (F30) lèvera cette limite.
 **Mission terminée** (2026-12-10) : la demande complète n'est plus lisible (`GET /v1/assignments/{id}` : 404) ; la fiche montre le résumé `GET /v1/me/interventions/{id}` (équipement, date de clôture, issue, établissement et adresse, panne ; ni contact, ni consignes, ni pièces jointes), le rapport rapide, le devis, le compte rendu et les messages.

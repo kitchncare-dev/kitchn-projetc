@@ -84,6 +84,7 @@ export class ScheduleService {
             status: true,
             decisionDeadline: true,
             schedulingDeadline: true,
+            customerSlotStartsAt: true,
             chosenSlot: { select: { endsAt: true } },
             versions: {
               orderBy: { number: 'desc' },
@@ -110,7 +111,10 @@ export class ScheduleService {
           quote: quote && {
             status: quote.status,
             decisionDeadline: quote.decisionDeadline,
-            hasSlots: (quote.versions[0]?.slots.length ?? 0) > 0,
+            // Il a proposé son créneau : c'est au technicien de répondre, même si d'autres restent à choisir
+            hasSlots:
+              (quote.versions[0]?.slots.length ?? 0) > 0 &&
+              quote.customerSlotStartsAt === null,
             slotEndsAt: quote.chosenSlot?.endsAt ?? null,
           },
           repairStarted: row.intervention !== null,

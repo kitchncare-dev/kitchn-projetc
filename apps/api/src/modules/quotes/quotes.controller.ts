@@ -23,6 +23,7 @@ import {
 import { REQUEST_READ } from '../requests/service-request.mapper.js';
 import {
   ChooseSlotDto,
+  QuoteSlotInputDto,
   DiagnosisDto,
   QuoteDto,
   RefuseQuoteDto,
@@ -129,6 +130,23 @@ export class QuotesController {
     @Body() body: ChooseSlotDto,
   ): Promise<QuoteDto> {
     return this.quotes.chooseSlot(id, access, auth.userId, body.slot_id);
+  }
+
+  @Post('quotes/:id/propose-slot')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrganizationPermission(QUOTE_APPROVE, 'quote')
+  @ApiOperation({
+    summary:
+      'Proposer un créneau au technicien (devis à planifier) : remplace la proposition précédente, nouveau délai',
+  })
+  @ApiOkResponse({ type: QuoteDto })
+  proposeSlot(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+    @Param('id', UUID_PARAM) id: string,
+    @Body() body: QuoteSlotInputDto,
+  ): Promise<QuoteDto> {
+    return this.quotes.proposeSlot(id, access, auth.userId, body);
   }
 
   @Post('quotes/:id/refuse')
