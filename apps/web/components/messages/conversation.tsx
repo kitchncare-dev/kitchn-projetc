@@ -148,8 +148,8 @@ export function Conversation({ conversation, viewerSide, counterpart, href, send
       return;
     }
     setPending((list) => list.map((p) => (p.key === item.key ? { ...item, status: "failed", error: result.message } : p)));
-    // Conversation fermée entre-temps (désistement) : relire pour passer en lecture seule
-    if (result.kind === "conflict") void refresh();
+    // Conversation fermée entre-temps (désistement), ou messages en attente bloqués avec celui-ci : relire
+    if (result.kind === "conflict" || data.held?.length) void refresh();
   }
 
   return (
@@ -165,6 +165,7 @@ export function Conversation({ conversation, viewerSide, counterpart, href, send
       ) : null}
       <MessageList
         items={data.items}
+        held={data.held ?? []}
         total={data.total}
         pending={pending}
         viewerSide={viewerSide}
@@ -228,6 +229,7 @@ const atBottom = (element: HTMLElement) => element.scrollHeight - element.scroll
 
 function MessageList({
   items,
+  held,
   total,
   pending,
   viewerSide,
@@ -238,6 +240,8 @@ function MessageList({
   onDiscard,
 }: {
   items: Message[];
+  /** Messages de la personne retenus par l'API (peut-être un numéro de téléphone découpé). */
+  held: Message[];
   total: number;
   pending: Pending[];
   viewerSide: MessageSide;
@@ -268,7 +272,7 @@ function MessageList({
   const photos = entries.map((entry) => entry.message);
   const media: MediaItem[] = entries.map((entry) => entry.item);
   const openIndex = openPhoto === null ? -1 : photos.findIndex((message) => message.id === openPhoto);
-  const count = items.length + pending.length;
+  const count = items.length + held.length + pending.length;
   const last = items.at(-1)?.id;
   // Un échec d'envoi ajoute un message sous la bulle : il doit rester visible
   const pendingState = pending.map((p) => p.status).join();
@@ -427,6 +431,22 @@ function MessageList({
             </Fragment>
           );
         })}
+        {held.map((message) => (
+          <Bubble
+            key={message.id}
+            ours
+            meta="En attente"
+            body={message.body}
+            dimmed
+            photo={null}
+            footer={
+              <p className="max-w-prose text-right text-sm text-muted-foreground">
+                Ce message ressemble à une partie de numéro de téléphone. Sinon, il partira tout seul dans quelques
+                minutes.
+              </p>
+            }
+          />
+        ))}
         {pending.map((item) => (
           <Bubble
             key={item.key}

@@ -14,12 +14,16 @@ export type Message = {
   body: string | null;
   photo: ({ size_bytes: number } & StoredMedia) | null;
   created_at: string;
+  /** Message en attente, vu de son auteur seul : il part à cette heure, sauf s'il complète un numéro de téléphone. */
+  held_until?: string | null;
 };
 
 export type Conversation = {
   open: boolean;
   allowed_actions: string[];
   items: Message[];
+  /** Messages en attente de la personne connectée (absent d'une copie gardée avant cette version). */
+  held?: Message[];
   total: number;
   /** Messages de l'autre côté reçus depuis la dernière ouverture de la messagerie par la personne connectée. */
   unread_count: number;

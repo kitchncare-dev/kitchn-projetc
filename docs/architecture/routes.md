@@ -333,12 +333,12 @@ Règles de mise à jour :
 | F21 | — | ~~`/v1/me/calendar`~~, ~~`/v1/me/working-hours`~~ | Remplacées par `GET /v1/me/schedule` (F18) et les routes de F11 (`coverage`, `availability`, `time-off`) : pas de route | — | OK | Yes |
 | **F22 Messagerie** | | | | | | |
 | F22 | GET | `/v1/service-requests/{id}/messages` | Conversation de la demande (restaurateur) : ouverte ou en lecture seule, `allowed_actions`, 300 derniers messages ; `?after={messageId}` : seulement ce qui est arrivé depuis | request.read | OK | Yes |
-| F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté, aussi après la clôture : texte (2 000 caractères), photo, ou les deux ; coordonnées refusées (`422 message_contact_details`) ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté, aussi après la clôture : texte (2 000 caractères), photo, ou les deux ; suite possible d'un numéro retenue 2 min (`held_until`) ; coordonnées refusées (`422 message_contact_details`) ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/service-requests/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo ou la vidéo d'un message (410 `media_expired` après la rétention ; `?variant=poster` : aperçu d'une vidéo) | request.read | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages/videos` | Préparer une vidéo (45 s, 500 Mo, 10 par conversation) : session de dépôt direct (ADR 0026) (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages/videos/{fileId}/complete` | Fin d'envoi : message créé (texte facultatif), vidéo convertie en quelques minutes (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), toujours ouverte après la clôture ; `?after=` comme ci-dessus | assignment.read | OK | Yes |
-| F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur, aussi après la clôture ; coordonnées refusées (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur, aussi après la clôture ; suite possible d'un numéro retenue 2 min (`held_until`) ; coordonnées refusées (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo ou la vidéo d'un message (410 `media_expired` après la rétention ; `?variant=poster`) | assignment.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages/videos` | Préparer une vidéo (technicien) (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages/videos/{fileId}/complete` | Fin d'envoi d'une vidéo (technicien) (`Idempotency-Key`) | message.send | OK | Yes |

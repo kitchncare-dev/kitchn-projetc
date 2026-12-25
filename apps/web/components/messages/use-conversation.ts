@@ -44,6 +44,7 @@ function merge(current: ConversationData, next: ConversationData): ConversationD
   const known = new Map(current.items.map((message) => [message.id, message]));
   let changed =
     next.open !== current.open || next.total !== current.total || next.unread_count !== current.unread_count;
+  if (JSON.stringify(next.held ?? []) !== JSON.stringify(current.held ?? [])) changed = true;
   if (next.allowed_actions.join() !== current.allowed_actions.join()) changed = true;
   for (const message of next.items) {
     const previous = known.get(message.id);
@@ -162,7 +163,9 @@ export function useConversation({
 
   const add = useCallback((message: Message) => {
     setData((current) =>
-      current.items.some((m) => m.id === message.id)
+      message.held_until
+        ? { ...current, held: [...(current.held ?? []).filter((m) => m.id !== message.id), message] }
+        : current.items.some((m) => m.id === message.id)
         ? current
         : { ...current, items: [...current.items, message], total: current.total + 1 },
     );
