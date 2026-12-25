@@ -12,6 +12,8 @@ import { MaintenanceProcessor } from '../modules/notifications/maintenance.proce
 import { NotificationsModule } from '../modules/notifications/notifications.module.js';
 import { InterventionsModule } from '../modules/interventions/interventions.module.js';
 import { InterventionsProcessor } from '../modules/interventions/interventions.processor.js';
+import { MessagesModule } from '../modules/messages/messages.module.js';
+import { MessagesProcessor } from '../modules/messages/messages.processor.js';
 import { QuotesProcessor } from '../modules/quotes/quotes.processor.js';
 import { QuotesModule } from '../modules/quotes/quotes.module.js';
 
@@ -23,6 +25,7 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
  * - « dispatch » : avancement des vagues de diffusion des demandes, chaque minute (F14, ADR 0011) ;
  * - « quotes » : délais des devis (choix du restaurateur, planification), chaque minute (F15, ADR 0012) ;
  * - « interventions » : relance du technicien toutes les 3 h tant que l'intervention n'est pas terminée (F16, R22).
+ * - « messages » : départ des messages retenus (numéro peut-être découpé), toutes les 10 s (F22) ;
  * - « files » : analyse antivirus des PDF et des photos HEIC, si le service est déployé (ADR 0028).
  * Les modules importés déclarent des contrôleurs : Nest construit aussi leurs intercepteurs, d'où les modules
  * globaux de l'API (base, temps réel, idempotence). Sans eux, le worker s'arrête avant d'ouvrir son port de santé.
@@ -38,6 +41,7 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
     DispatchModule,
     QuotesModule,
     InterventionsModule,
+    MessagesModule,
   ],
   providers: [
     MailProcessor,
@@ -46,6 +50,7 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
     DispatchProcessor,
     QuotesProcessor,
     InterventionsProcessor,
+    MessagesProcessor,
   ],
 })
 export class WorkerModule {}

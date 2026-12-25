@@ -89,6 +89,14 @@ export class MessageDto {
   @ApiProperty({ nullable: true, type: MessagePhotoDto })
   photo!: MessagePhotoDto | null;
   @ApiProperty({ format: 'date-time' }) created_at!: string;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description:
+      'Message en attente, vu de son auteur seul : il pourrait poursuivre un numéro de téléphone. Il part à cette heure (même identifiant), ou jamais si un message suivant complète le numéro. Null : message envoyé',
+  })
+  held_until!: string | null;
 }
 
 export class ConversationDto {
@@ -110,6 +118,19 @@ export class ConversationDto {
       'Messages les plus récents (300 au plus), du plus ancien au plus récent ; avec « after », ceux arrivés depuis',
   })
   items!: MessageDto[];
+  @ApiProperty({
+    type: [MessageDto],
+    description:
+      'Messages en attente de la personne connectée (held_until), toujours tous',
+  })
+  held!: MessageDto[];
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Messages retirés avant d’avoir été lus (morceaux d’un numéro de téléphone) : à enlever de l’écran',
+  })
+  withdrawn!: string[];
   @ApiProperty({ description: 'Nombre total de messages de la conversation' })
   total!: number;
   @ApiProperty({

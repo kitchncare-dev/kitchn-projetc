@@ -37,8 +37,17 @@ import {
   MAX_MESSAGE_PHOTOS,
   messageNotificationKey,
   notificationBody,
+  PHONE_HOLD_MS,
+  SPLIT_PHONE_MESSAGES,
+  SPLIT_PHONE_WINDOW_MS,
   type MessageSide,
 } from './message-rules.js';
+import {
+  hasPhoneFragment,
+  splitPhone,
+  type SplitPhone,
+} from './spoken-phone.js';
+import { ChangePublisher } from '../../core/events/change-publisher.js';
 
 export const MESSAGE_SEND = 'message.send';
 
@@ -62,6 +71,10 @@ const CONVERSATION_CLOSED = () =>
     'La conversation n’est pas ouverte : elle commence quand un technicien accepte la demande et passe en lecture seule après un désistement',
     'conversation_closed',
   );
+type Hold = Prisma.MessageHoldGetPayload<object>;
+/** Résultat d'un envoi : le message parti, ou retenu (visible de son auteur seul). */
+type Created = { sent: MessageRow } | { held: Hold };
+
 const invalid = (detail: string, code: string) =>
   new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, detail, code);
 const PHOTO_NOT_FOUND = () =>
@@ -83,7 +96,9 @@ const isOpen = (assignment: Assignment) =>
  * client) ; en lecture seule après un désistement. Les coordonnées (liens, e-mails, téléphones) sont refusées
  * (modération automatique). Un message (texte, photo ou les deux) n'est jamais modifié ni supprimé.
  * Chaque message prévient l'autre côté dans le centre de notifications (une notification par fenêtre de 10 min).
- * Seul module qui écrit dans service_request_messages.
+ * Un message qui poursuit peut-être un numéro de téléphone est retenu 30 s (message_holds) ; si le numéro se
+ * complète, les morceaux déjà partis mais pas encore lus sont retirés (withdrawn_at).
+ * Seul module qui écrit dans service_request_messages et message_holds.
  */
 @Injectable()
 export class MessagesService {
@@ -95,6 +110,7 @@ export class MessagesService {
     private readonly requests: ServiceRequestsService,
     private readonly files: FilesService,
     private readonly notifications: NotificationsService,
+    private readonly changes: ChangePublisher,
   ) {}
 
   // ------------------------------------------------------------------ restaurateur
@@ -141,13 +157,14 @@ export class MessagesService {
     const assignment =
       await this.assignments.openConversationForRequest(serviceRequestId);
     if (!assignment) throw CONVERSATION_CLOSED();
-    const row = await this.create(assignment, 'CUSTOMER', userId, body, {
+    const created = await this.create(assignment, 'CUSTOMER', userId, body, {
       upload,
     });
-    await this.notify(assignment.technicianUserId, userId, row, {
+    if ('held' in created) return heldDto(created.held);
+    await this.notify(assignment.technicianUserId, userId, created.sent, {
       link: `/technicien/affectations/${assignment.id}#conversation`,
     });
-    return toDto(row, userId);
+    return toDto(created.sent, userId);
   }
 
   /** Vidéo d'un membre de l'organisation cliente (ADR 0026) : prépare l'envoi direct au stockage. */
@@ -172,14 +189,15 @@ export class MessagesService {
     const assignment =
       await this.assignments.openConversationForRequest(serviceRequestId);
     if (!assignment) throw CONVERSATION_CLOSED();
-    const row = await this.create(assignment, 'CUSTOMER', userId, body, {
+    const created = await this.create(assignment, 'CUSTOMER', userId, body, {
       videoFileId: fileId,
     });
     await this.files.launchVideoConversion('message');
-    await this.notify(assignment.technicianUserId, userId, row, {
+    if ('held' in created) return heldDto(created.held);
+    await this.notify(assignment.technicianUserId, userId, created.sent, {
       link: `/technicien/affectations/${assignment.id}#conversation`,
     });
-    return toDto(row, userId);
+    return toDto(created.sent, userId);
   }
 
   // ------------------------------------------------------------------ technicien
@@ -226,13 +244,14 @@ export class MessagesService {
     const assignment = await this.assignments.find(assignmentId);
     if (!isOpen(assignment)) throw CONVERSATION_CLOSED();
     const recipientId = await this.technicianRecipient(assignment);
-    const row = await this.create(assignment, 'TECHNICIAN', userId, body, {
+    const created = await this.create(assignment, 'TECHNICIAN', userId, body, {
       upload,
     });
-    await this.notify(recipientId, userId, row, {
+    if ('held' in created) return heldDto(created.held);
+    await this.notify(recipientId, userId, created.sent, {
       link: `/demandes/${assignment.serviceRequestId}#conversation`,
     });
-    return toDto(row, userId);
+    return toDto(created.sent, userId);
   }
 
   /** Vidéo d'un membre de l'organisation du technicien (ADR 0026) : prépare l'envoi direct au stockage. */
@@ -256,14 +275,15 @@ export class MessagesService {
     const assignment = await this.assignments.find(assignmentId);
     if (!isOpen(assignment)) throw CONVERSATION_CLOSED();
     const recipientId = await this.technicianRecipient(assignment);
-    const row = await this.create(assignment, 'TECHNICIAN', userId, body, {
+    const created = await this.create(assignment, 'TECHNICIAN', userId, body, {
       videoFileId: fileId,
     });
     await this.files.launchVideoConversion('message');
-    await this.notify(recipientId, userId, row, {
+    if ('held' in created) return heldDto(created.held);
+    await this.notify(recipientId, userId, created.sent, {
       link: `/demandes/${assignment.serviceRequestId}#conversation`,
     });
-    return toDto(row, userId);
+    return toDto(created.sent, userId);
   }
 
   /** Destinataire côté client : après la clôture, la demande n'est plus lisible par le technicien, son créateur l'est. */
@@ -275,6 +295,147 @@ export class MessagesService {
         : await this.assignments.completedRequestCreator(assignment.id);
     if (!recipientId) throw OUT_OF_SCOPE('assignment');
     return recipientId;
+  }
+
+  // ------------------------------------------------------------------ messages retenus
+
+  /**
+   * Fait partir un message retenu, au nom de son auteur (contexte posé par MessageHoldsService) ; `false` si un
+   * message suivant l'a bloqué entre-temps. ApiException : l'auteur ne peut plus écrire dans cette conversation.
+   */
+  async releaseHold(hold: Hold): Promise<boolean> {
+    const assignment = await this.assignments.find(hold.assignmentId);
+    if (!isOpen(assignment)) throw CONVERSATION_CLOSED();
+    const customer = hold.authorSide === 'CUSTOMER';
+    const recipientId = customer
+      ? assignment.technicianUserId
+      : await this.technicianRecipient(assignment);
+    const row = await this.prisma.client.$transaction(async (tx) => {
+      const { count } = await tx.messageHold.updateMany({
+        where: { id: hold.id, status: 'PENDING' },
+        data: { status: 'RELEASED', body: null },
+      });
+      if (!count) return null;
+      // Même identifiant : l'écran de l'auteur remplace le message en attente. Date du départ : non lu pour l'autre
+      return tx.serviceRequestMessage.create({
+        data: {
+          id: hold.id,
+          organizationId: hold.organizationId,
+          serviceRequestId: hold.serviceRequestId,
+          assignmentId: hold.assignmentId,
+          technicianOrganizationId: hold.technicianOrganizationId,
+          authorUserId: hold.authorUserId,
+          authorSide: hold.authorSide,
+          authorFirstName: hold.authorFirstName,
+          body: hold.body,
+        },
+        include: MESSAGE_INCLUDE,
+      });
+    });
+    if (!row) return false;
+    await this.notify(recipientId, hold.authorUserId, row, {
+      link: customer
+        ? `/technicien/affectations/${assignment.id}#conversation`
+        : `/demandes/${assignment.serviceRequestId}#conversation`,
+    });
+    return true;
+  }
+
+  /**
+   * Numéro de téléphone découpé en plusieurs messages : ce texte en poursuit-il un, ou l'achève-t-il ? Relit les
+   * derniers messages de la personne dans cette conversation, partis ou en attente. Verrou : deux envois simultanés
+   * se voient l'un l'autre.
+   */
+  private async splitPhoneIn(
+    tx: Tx,
+    assignmentId: string,
+    userId: string,
+    text: string | null,
+  ): Promise<{ status: SplitPhone['status']; sentIds: string[] }> {
+    if (!text || !hasPhoneFragment(text)) return { status: null, sentIds: [] };
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`message_holds:${assignmentId}:${userId}`}))`;
+    const query = {
+      where: {
+        assignmentId,
+        authorUserId: userId,
+        body: { not: null },
+        createdAt: { gte: new Date(Date.now() - SPLIT_PHONE_WINDOW_MS) },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: SPLIT_PHONE_MESSAGES,
+      select: { id: true, body: true, createdAt: true },
+    } as const;
+    const sent = await tx.serviceRequestMessage.findMany(query);
+    const held = await tx.messageHold.findMany({
+      ...query,
+      where: { ...query.where, status: 'PENDING' },
+    });
+    const previous = [
+      ...sent.map((message) => ({ ...message, sent: true })),
+      ...held.map((message) => ({ ...message, sent: false })),
+    ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const { status, parts } = splitPhone(
+      previous.map(({ body }) => body ?? ''),
+      text,
+    );
+    return {
+      status,
+      sentIds: parts.flatMap((rank) => {
+        const part = previous[rank];
+        return part?.sent ? [part.id] : [];
+      }),
+    };
+  }
+
+  /**
+   * Retire les morceaux déjà partis que personne n'a encore lus de l'autre côté ; lus, ils restent (trop tard).
+   * Une photo n'est jamais retirée. Renvoie les identifiants retirés.
+   */
+  private async withdraw(
+    tx: Tx,
+    assignmentId: string,
+    side: MessageSide,
+    ids: string[],
+  ): Promise<string[]> {
+    if (!ids.length) return [];
+    const [read] = await tx.$queryRaw<{ at: Date | null }[]>`
+      SELECT app.conversation_read_at(${assignmentId}::uuid, ${side}) AS at`;
+    const where = {
+      id: { in: ids },
+      fileId: null,
+      withdrawnAt: null,
+      ...(read?.at ? { createdAt: { gt: read.at } } : {}),
+    };
+    const unread = await tx.serviceRequestMessage.findMany({
+      where,
+      select: { id: true },
+    });
+    await tx.serviceRequestMessage.updateMany({
+      where,
+      data: { withdrawnAt: new Date() },
+    });
+    return unread.map(({ id }) => id);
+  }
+
+  /** Après un numéro complété : la notification qui citait un message retiré disparaît, les écrans se relisent. */
+  private async announceWithdrawal(
+    assignment: Assignment,
+    side: MessageSide,
+    ids: string[],
+  ): Promise<void> {
+    if (!ids.length) return;
+    try {
+      const recipientId =
+        side === 'CUSTOMER'
+          ? assignment.technicianUserId
+          : await this.technicianRecipient(assignment);
+      await this.notifications.withdrawMessages(recipientId, ids);
+    } catch (error) {
+      this.logger.error(
+        `Notification d'un message retiré non supprimée : ${(error as Error).message}`,
+      );
+    }
+    await this.changes.conversationChanged(assignment.serviceRequestId);
   }
 
   // ------------------------------------------------------------------ commun
@@ -363,15 +524,24 @@ export class MessagesService {
           },
         }
       : {};
-    const [rows, total, unread] = await Promise.all([
+    const visible = { ...where, withdrawnAt: null };
+    const [rows, total, unread, held, withdrawn] = await Promise.all([
       this.prisma.client.serviceRequestMessage.findMany({
-        where: { ...where, ...since },
+        where: { ...visible, ...since },
         include: MESSAGE_INCLUDE,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: MAX_LISTED_MESSAGES,
       }),
-      this.prisma.client.serviceRequestMessage.count({ where }),
+      this.prisma.client.serviceRequestMessage.count({ where: visible }),
       this.unread(where, userId, reader),
+      this.prisma.client.messageHold.findMany({
+        where: { ...where, authorUserId: userId, status: 'PENDING' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+      this.prisma.client.serviceRequestMessage.findMany({
+        where: { ...where, withdrawnAt: { not: null } },
+        select: { id: true },
+      }),
     ]);
     return {
       open,
@@ -380,6 +550,8 @@ export class MessagesService {
         access.permissions.has(MESSAGE_SEND),
       ),
       items: rows.reverse().map((row) => toDto(row, userId)),
+      held: held.map(heldDto),
+      withdrawn: withdrawn.map(({ id }) => id),
       total,
       unread_count: unread,
     };
@@ -403,6 +575,7 @@ export class MessagesService {
     return this.prisma.client.serviceRequestMessage.count({
       where: {
         ...where,
+        withdrawnAt: null,
         authorSide: { not: reader.side },
         ...(read ? { createdAt: { gt: read.lastReadAt } } : {}),
       },
@@ -464,7 +637,7 @@ export class MessagesService {
     userId: string,
     body: string | null | undefined,
     media: { upload?: UploadedFileData; videoFileId?: string },
-  ): Promise<MessageRow> {
+  ): Promise<Created> {
     const { upload, videoFileId } = media;
     const text = body?.trim() || null;
     const hasFile = Boolean(upload) || Boolean(videoFileId);
@@ -492,49 +665,29 @@ export class MessagesService {
     const prepared =
       upload && !videoFileId ? await this.files.prepare(upload) : null;
     try {
-      return await this.prisma.client.$transaction(async (tx) => {
-        let fileId: string | null = null;
-        if (hasFile) {
-          const photos = await tx.serviceRequestMessage.count({
-            where: { assignmentId: assignment.id, fileId: { not: null } },
-          });
-          if (photos >= MAX_MESSAGE_PHOTOS)
-            throw new ApiException(
-              HttpStatus.CONFLICT,
-              `${MAX_MESSAGE_PHOTOS} photos au plus par conversation`,
-              'too_many_photos',
-            );
-          if (videoFileId) {
-            await this.assertVideoRoom(tx, assignment.id);
-            const video = await this.files.receiveVideo(
-              tx,
-              videoFileId,
-              userId,
-            );
-            // Préparée pour ce côté de la conversation seulement
-            if (video.organizationId !== ownerOrganizationId)
-              throw new ApiException(
-                HttpStatus.NOT_FOUND,
-                'Vidéo introuvable',
-                'video_not_found',
-              );
-            fileId = video.id;
-          } else if (prepared) {
-            fileId = (
-              await this.files.store(
-                tx,
-                ownerOrganizationId,
-                userId,
-                prepared,
-                {
-                  ephemeral: true,
-                },
-              )
-            ).id;
+      const created = await this.prisma.client.$transaction(
+        async (tx): Promise<Created | { withdrawn: string[] }> => {
+          const { status: split, sentIds } = await this.splitPhoneIn(
+            tx,
+            assignment.id,
+            userId,
+            text,
+          );
+          if (split === 'complete') {
+            // Les morceaux en attente ne partiront jamais ; l'erreur est renvoyée une fois ce blocage enregistré
+            await tx.messageHold.updateMany({
+              where: {
+                assignmentId: assignment.id,
+                authorUserId: userId,
+                status: 'PENDING',
+              },
+              data: { status: 'BLOCKED', body: null },
+            });
+            return {
+              withdrawn: await this.withdraw(tx, assignment.id, side, sentIds),
+            };
           }
-        }
-        return tx.serviceRequestMessage.create({
-          data: {
+          const data = {
             organizationId: assignment.organizationId,
             serviceRequestId: assignment.serviceRequestId,
             assignmentId: assignment.id,
@@ -542,12 +695,75 @@ export class MessagesService {
             authorUserId: userId,
             authorSide: side,
             authorFirstName: author.firstName,
-            body: text,
-            fileId,
-          },
-          include: MESSAGE_INCLUDE,
-        });
-      });
+          };
+          if (split === 'partial') {
+            const held = await tx.messageHold.create({
+              data: {
+                ...data,
+                body: text,
+                heldUntil: new Date(Date.now() + PHONE_HOLD_MS),
+              },
+            });
+            // Une photo ou une vidéo part tout de suite, sans sa légende
+            if (!hasFile) return { held };
+          }
+          let fileId: string | null = null;
+          if (hasFile) {
+            const photos = await tx.serviceRequestMessage.count({
+              where: { assignmentId: assignment.id, fileId: { not: null } },
+            });
+            if (photos >= MAX_MESSAGE_PHOTOS)
+              throw new ApiException(
+                HttpStatus.CONFLICT,
+                `${MAX_MESSAGE_PHOTOS} photos au plus par conversation`,
+                'too_many_photos',
+              );
+            if (videoFileId) {
+              await this.assertVideoRoom(tx, assignment.id);
+              const video = await this.files.receiveVideo(
+                tx,
+                videoFileId,
+                userId,
+              );
+              // Préparée pour ce côté de la conversation seulement
+              if (video.organizationId !== ownerOrganizationId)
+                throw new ApiException(
+                  HttpStatus.NOT_FOUND,
+                  'Vidéo introuvable',
+                  'video_not_found',
+                );
+              fileId = video.id;
+            } else if (prepared) {
+              fileId = (
+                await this.files.store(
+                  tx,
+                  ownerOrganizationId,
+                  userId,
+                  prepared,
+                  {
+                    ephemeral: true,
+                  },
+                )
+              ).id;
+            }
+          }
+          const sent = await tx.serviceRequestMessage.create({
+            data: { ...data, body: split === 'partial' ? null : text, fileId },
+            include: MESSAGE_INCLUDE,
+          });
+          return { sent };
+        },
+      );
+      if ('withdrawn' in created) {
+        await this.announceWithdrawal(assignment, side, created.withdrawn);
+        throw invalid(
+          created.withdrawn.length
+            ? 'Vos derniers messages forment un numéro de téléphone : ceux qui n’étaient pas encore lus ont été retirés, les échanges restent sur la plateforme'
+            : 'Vos derniers messages forment un numéro de téléphone : la suite n’a pas été envoyée, les échanges restent sur la plateforme',
+          'message_contact_details',
+        );
+      }
+      return created;
     } catch (error) {
       // Désistement pendant l'envoi : la RLS refuse l'écriture
       if (error instanceof ApiException) throw error;
@@ -594,6 +810,21 @@ export class MessagesService {
   }
 }
 
+/** Message en attente, renvoyé à son auteur seul. */
+function heldDto(hold: Hold): MessageDto {
+  return {
+    id: hold.id,
+    assignment_id: hold.assignmentId,
+    author_side: hold.authorSide,
+    author_first_name: hold.authorFirstName,
+    mine: true,
+    body: hold.body,
+    photo: null,
+    created_at: hold.createdAt.toISOString(),
+    held_until: hold.heldUntil.toISOString(),
+  };
+}
+
 function toDto(row: MessageRow, userId: string): MessageDto {
   return {
     id: row.id,
@@ -612,5 +843,6 @@ function toDto(row: MessageRow, userId: string): MessageDto {
         }
       : null,
     created_at: row.createdAt.toISOString(),
+    held_until: null,
   };
 }

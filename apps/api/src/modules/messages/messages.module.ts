@@ -4,6 +4,7 @@ import { FilesModule } from '../files/files.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { RequestsModule } from '../requests/requests.module.js';
+import { MessageHoldsService } from './message-holds.service.js';
 import { MessagesController } from './messages.controller.js';
 import { MessagesService } from './messages.service.js';
 import { TechnicianMessagesController } from './technician-messages.controller.js';
@@ -21,7 +22,7 @@ import { TechnicianMessagesController } from './technician-messages.controller.j
     RequestsModule,
   ],
   controllers: [MessagesController, TechnicianMessagesController],
-  providers: [MessagesService],
-  exports: [MessagesService],
+  providers: [MessagesService, MessageHoldsService],
+  exports: [MessagesService, MessageHoldsService],
 })
 export class MessagesModule {}

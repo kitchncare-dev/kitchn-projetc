@@ -106,6 +106,35 @@ export class NotificationsService {
     return true;
   }
 
+  /**
+   * Retire les notifications non lues de messages retirés (F22) : leur texte en donnait un extrait. La clé de
+   * dédoublonnage est libérée, pour que le message suivant prévienne à nouveau.
+   */
+  async withdrawMessages(
+    recipientId: string,
+    messageIds: string[],
+  ): Promise<void> {
+    if (!messageIds.length) return;
+    const parent = requestContext.getStore() ?? {};
+    const { count } = await requestContext.run(
+      { ...parent, userId: recipientId },
+      async () =>
+        await this.prisma.client.notification.updateMany({
+          where: {
+            userId: recipientId,
+            type: 'message.created',
+            readAt: null,
+            deletedAt: null,
+            OR: messageIds.map((id) => ({
+              data: { path: ['message_id'], equals: id },
+            })),
+          },
+          data: { deletedAt: new Date(), dedupeKey: null },
+        }),
+    );
+    if (count) await this.changes.notificationsChanged(recipientId);
+  }
+
   async list(
     userId: string,
     unreadOnly: boolean,
