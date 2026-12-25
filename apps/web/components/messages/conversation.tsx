@@ -11,6 +11,7 @@ import { MediaViewer } from "@/components/media/media-viewer";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { TextField } from "@/components/ui/field";
+import { MediaPicker } from "@/components/ui/media-picker";
 import { formatDuration, isViewable, storedMediaItem, type MediaItem } from "@/lib/media";
 import { bffGet, SessionLostError } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -24,7 +25,7 @@ import {
   type SendResult,
 } from "@/lib/messages/types";
 import { videoCapabilities } from "@/lib/video-actions";
-import { checkVideo, uploadVideo, VIDEO_ACCEPT, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
+import { checkVideo, uploadVideo, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
 
 // Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). La conversation est
 // relue toutes les 5 secondes tant que la page est visible et la conversation ouverte (pas de temps réel : ADR 0003
@@ -521,11 +522,9 @@ function Composer({
   const [body, setBody] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [video, setVideo] = useState<File | null>(null);
-  const videoInput = useRef<HTMLInputElement>(null);
   // Photo en cours de compression : l'envoi attend, sinon le message partirait sans elle
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
   const empty = body.trim() === "" && !photo && !video;
 
   function submit(event?: FormEvent) {
@@ -618,62 +617,45 @@ function Composer({
           Hors ligne : reconnectez-vous pour envoyer un message.
         </p>
       ) : null}
-      <div className="flex items-center justify-between gap-3">
-        <input
-          ref={input}
-          type="file"
-          accept="image/*"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            setPreparing(true);
-            void compressPhoto(file)
-              .then(pick)
-              .finally(() => setPreparing(false));
-          }}
-        />
-        {videos ? (
-          <input
-            ref={videoInput}
-            type="file"
-            accept={VIDEO_ACCEPT}
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              void pickVideo(file);
-            }}
-          />
-        ) : null}
+      {/* Trois boutons ne tiennent pas sur 360 px : « Envoyer » passe alors à la ligne, sur toute la largeur. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="touch"
-            onPress={() => input.current?.click()}
-            isDisabled={Boolean(photo) || Boolean(video) || preparing}
+          <MediaPicker
+            onFiles={([file]) => {
+              setPreparing(true);
+              void compressPhoto(file)
+                .then(pick)
+                .finally(() => setPreparing(false));
+            }}
           >
-            <Camera aria-hidden="true" data-icon="inline-start" />
-            Photo
-          </Button>
+            {(open) => (
+              <Button variant="outline" size="touch" onPress={open} isDisabled={Boolean(photo) || Boolean(video) || preparing}>
+                <Camera aria-hidden="true" data-icon="inline-start" />
+                Photo
+              </Button>
+            )}
+          </MediaPicker>
           {videos ? (
-            <Button
-              variant="outline"
-              size="touch"
-              onPress={() => videoInput.current?.click()}
-              isDisabled={Boolean(photo) || Boolean(video) || preparing || offline}
+            <MediaPicker
+              kind="video"
+              hint={`${videos.maxDurationS} secondes au plus.`}
+              onFiles={([file]) => void pickVideo(file)}
             >
-              <Video aria-hidden="true" data-icon="inline-start" />
-              Vidéo
-            </Button>
+              {(open) => (
+                <Button
+                  variant="outline"
+                  size="touch"
+                  onPress={open}
+                  isDisabled={Boolean(photo) || Boolean(video) || preparing || offline}
+                >
+                  <Video aria-hidden="true" data-icon="inline-start" />
+                  Vidéo
+                </Button>
+              )}
+            </MediaPicker>
           ) : null}
         </div>
-        <Button type="submit" size="touch" isDisabled={empty || offline || preparing}>
+        <Button type="submit" size="touch" className="grow sm:grow-0" isDisabled={empty || offline || preparing}>
           Envoyer
         </Button>
       </div>

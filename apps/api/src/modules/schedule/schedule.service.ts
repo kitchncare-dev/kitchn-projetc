@@ -5,11 +5,19 @@ import {
   OrganizationAccessService,
   type OrganizationAccess,
 } from '../organizations/organization-access.service.js';
-import type { ScheduleDto, ScheduleItemDto } from './dto/schedule.dto.js';
+import type {
+  OngoingInterventionsDto,
+  ScheduleDto,
+  ScheduleItemDto,
+} from './dto/schedule.dto.js';
+import { ongoingStep, stepNeedsDecision } from './ongoing-rules.js';
 
 /** Un rendez-vous commencé depuis moins longtemps reste affiché (réparation en cours de créneau, retard). */
 const KEEP_STARTED_MS = 4 * 3_600_000;
 const MAX_ITEMS = 200;
+/** Interventions en cours lues au plus (accueil). */
+const MAX_ONGOING = 50;
+const QUOTE_APPROVE = 'quote.approve';
 
 const REQUEST_SELECT = {
   id: true,
@@ -40,16 +48,120 @@ export class ScheduleService {
     userId: string,
     now = new Date(),
   ): Promise<ScheduleDto> {
+    return this.read(now, await this.customerScope(access, userId), {});
+  }
+
+  /**
+   * Interventions en cours du restaurateur (accueil) : acceptées et pas terminées. Une seule lecture, assez légère
+   * pour être refaite pendant que l'écran est ouvert.
+   */
+  async ongoingForCustomer(
+    access: OrganizationAccess,
+    userId: string,
+    now = new Date(),
+  ): Promise<OngoingInterventionsDto> {
+    const rows = await this.prisma.client.assignment.findMany({
+      where: {
+        organizationId: access.organization.id,
+        status: 'ACTIVE',
+        serviceRequest: {
+          ...(await this.customerScope(access, userId)),
+          status: { in: ['ASSIGNED', 'IN_PROGRESS'] },
+        },
+      },
+      select: {
+        travelStartedAt: true,
+        arrivalConfirmedAt: true,
+        expectedArrivalAt: true,
+        technicianUser: { select: { firstName: true, lastName: true } },
+        serviceRequest: {
+          select: { ...REQUEST_SELECT, urgency: true, scheduledFor: true },
+        },
+        diagnosticReport: { select: { id: true } },
+        intervention: { select: { status: true } },
+        quote: {
+          select: {
+            status: true,
+            decisionDeadline: true,
+            schedulingDeadline: true,
+            chosenSlot: { select: { endsAt: true } },
+            versions: {
+              orderBy: { number: 'desc' },
+              take: 1,
+              select: { slots: { select: { id: true }, take: 1 } },
+            },
+          },
+        },
+      },
+      orderBy: [{ assignedAt: 'desc' }, { id: 'asc' }],
+      take: MAX_ONGOING,
+    });
+    const planningSince = new Date(now.getTime() - KEEP_STARTED_MS);
+    const canDecide = access.permissions.has(QUOTE_APPROVE);
+    const items = rows.flatMap((row) => {
+      const { quote, serviceRequest: request } = row;
+      const step = ongoingStep(
+        {
+          scheduledFor:
+            request.urgency === 'SCHEDULED' ? request.scheduledFor : null,
+          travelStartedAt: row.travelStartedAt,
+          arrivalConfirmedAt: row.arrivalConfirmedAt,
+          diagnosed: row.diagnosticReport !== null,
+          quote: quote && {
+            status: quote.status,
+            decisionDeadline: quote.decisionDeadline,
+            hasSlots: (quote.versions[0]?.slots.length ?? 0) > 0,
+            slotEndsAt: quote.chosenSlot?.endsAt ?? null,
+          },
+          repairStarted: row.intervention !== null,
+        },
+        now,
+        planningSince,
+      );
+      if (!step) return [];
+      const deadline =
+        step === 'QUOTE_TO_DECIDE'
+          ? quote?.decisionDeadline
+          : step === 'SLOT_TO_CHOOSE'
+            ? quote?.schedulingDeadline
+            : null;
+      return [
+        {
+          service_request_id: request.id,
+          step,
+          action_required: canDecide && stepNeedsDecision(step),
+          expected_arrival_at:
+            step === 'ON_THE_WAY'
+              ? (row.expectedArrivalAt?.toISOString() ?? null)
+              : null,
+          deadline: deadline?.toISOString() ?? null,
+          equipment_name: names(request).equipment,
+          establishment_name: names(request).establishment,
+          technician: {
+            first_name: row.technicianUser.firstName,
+            last_name: row.technicianUser.lastName,
+          },
+        },
+      ];
+    });
+    // Tri stable : à rang égal, l'ordre de la base (la plus récente d'abord) est gardé
+    items.sort((a, b) => Number(b.action_required) - Number(a.action_required));
+    return { items };
+  }
+
+  private async customerScope(
+    access: OrganizationAccess,
+    userId: string,
+  ): Promise<Prisma.ServiceRequestWhereInput> {
     const establishments = await this.access.accessibleEstablishmentIds(
       access,
       userId,
     );
-    const scope: Prisma.ServiceRequestWhereInput = {
+    return {
       organizationId: access.organization.id,
       deletedAt: null,
       ...(establishments ? { establishmentId: { in: establishments } } : {}),
     };
-    return this.read(now, scope, {});
   }
 
   async forTechnician(userId: string, now = new Date()): Promise<ScheduleDto> {
@@ -145,6 +257,22 @@ export class ScheduleService {
   }
 }
 
+/** Noms lus dans les instantanés pris à l'envoi de la demande. */
+function names(request: RequestRow) {
+  const equipment = (request.equipmentSnapshot ?? {}) as {
+    display_name?: string;
+  };
+  const place = (request.establishmentSnapshot ?? {}) as {
+    name?: string;
+    city?: string;
+  };
+  return {
+    equipment: equipment.display_name ?? 'Équipement',
+    establishment: place.name ?? '',
+    city: place.city ?? '',
+  };
+}
+
 function item(
   request: RequestRow,
   event: {
@@ -154,21 +282,15 @@ function item(
     assignmentId: string | null;
   },
 ): ScheduleItemDto {
-  const equipment = (request.equipmentSnapshot ?? {}) as {
-    display_name?: string;
-  };
-  const place = (request.establishmentSnapshot ?? {}) as {
-    name?: string;
-    city?: string;
-  };
+  const { equipment, establishment, city } = names(request);
   return {
     kind: event.kind,
     starts_at: event.startsAt.toISOString(),
     ends_at: event.endsAt?.toISOString() ?? null,
     service_request_id: request.id,
     assignment_id: event.assignmentId,
-    equipment_name: equipment.display_name ?? 'Équipement',
-    establishment_name: place.name ?? '',
-    city: place.city ?? '',
+    equipment_name: equipment,
+    establishment_name: establishment,
+    city,
   };
 }

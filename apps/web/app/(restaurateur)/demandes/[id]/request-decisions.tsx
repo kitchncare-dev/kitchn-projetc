@@ -15,6 +15,7 @@ import {
   relaunchRequest,
 } from "@/lib/customer/request-actions";
 import { toast } from "@/components/ui/toaster";
+import { MediaPicker } from "@/components/ui/media-picker";
 import { useIsOffline } from "@/lib/offline/connection";
 import { formatCents } from "@/lib/quote";
 
@@ -46,7 +47,6 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
   const { run, pending, offline, message, busy } = useOnlineAction();
   // Même clé à chaque nouvel essai du même envoi ou de la même photo (ADR 0013).
   const submitKey = useRef<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   // Action en cours, pour n'animer que le bouton concerné.
   const [action, setAction] = useState<"submit" | "photo" | null>(null);
 
@@ -65,9 +65,7 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
       const data = new FormData();
       data.set("file", await compressPhoto(file));
       return uploadRequestPhoto(requestId, data, key);
-    }, "Photo ajoutée", () => {
-      if (fileInput.current) fileInput.current.value = "";
-    });
+    }, "Photo ajoutée");
   }
 
   if (!canSubmit && !canAddPhoto) return null;
@@ -82,29 +80,19 @@ export function DraftActions({ requestId, canSubmit, canAddPhoto }: { requestId:
           </Button>
         ) : null}
         {canAddPhoto ? (
-          <>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*,application/pdf"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) addPhoto(file);
-              }}
-            />
-            <Button
-              variant="outline"
-              size="touch"
-              isDisabled={busy}
-              isPending={pending && action === "photo"}
-              onPress={() => fileInput.current?.click()}
-            >
-              {pending && action === "photo" ? "Envoi de la photo…" : "Ajouter une photo"}
-            </Button>
-          </>
+          <MediaPicker accept="image/*,application/pdf" onFiles={([file]) => addPhoto(file)}>
+            {(open) => (
+              <Button
+                variant="outline"
+                size="touch"
+                isDisabled={busy}
+                isPending={pending && action === "photo"}
+                onPress={open}
+              >
+                {pending && action === "photo" ? "Envoi de la photo…" : "Ajouter une photo"}
+              </Button>
+            )}
+          </MediaPicker>
         ) : null}
       </div>
     </div>

@@ -4,14 +4,16 @@ import { Suspense } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { OngoingInterventions } from "@/components/customer/ongoing-interventions";
 import { UpcomingSchedule } from "@/components/schedule/upcoming";
+import { fetchOngoing } from "@/lib/customer/ongoing-server";
 import { fetchCustomerSchedule } from "@/lib/schedule/server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 import { cn } from "@/lib/utils";
 
-// Accueil de l'espace restaurateur (docs/web/pages-restaurateur.md, R00) : salutation, action principale, puis les
-// rendez-vous les plus proches (interventions planifiées, réparations) et le lien vers le calendrier.
+// Accueil de l'espace restaurateur (docs/web/pages-restaurateur.md, R00) : interventions en cours, action
+// principale, puis les rendez-vous les plus proches (interventions planifiées, réparations) et le calendrier.
 
 export const metadata: Metadata = { title: "Accueil" };
 
@@ -28,10 +30,14 @@ async function Home() {
   if (!session || !organization) return null; // le layout a déjà redirigé
   const canCreate = organization.permissions.includes("request.create");
   const canRead = organization.permissions.includes("request.read");
-  // Le planning est un complément : son absence n'empêche pas d'afficher l'accueil
-  const planned = canRead
-    ? await fetchCustomerSchedule(session.accessToken, organization.id).catch(() => null)
-    : null;
+  const ownerId = `${organization.id}/${session.me.id}`;
+  // Compléments : leur absence n'empêche pas d'afficher l'accueil
+  const [ongoing, planned] = canRead
+    ? await Promise.all([
+        fetchOngoing(session.accessToken, organization.id).catch(() => null),
+        fetchCustomerSchedule(session.accessToken, organization.id).catch(() => null),
+      ])
+    : [null, null];
 
   return (
     <>
@@ -44,6 +50,8 @@ async function Home() {
           {organization.trade_name ?? organization.legal_name}
         </h1>
       </header>
+
+      {canRead ? <OngoingInterventions ownerId={ownerId} initial={ongoing} /> : null}
 
       <section aria-labelledby="equipement-en-panne" className="mt-10">
         <h2 id="equipement-en-panne" className="text-xl font-semibold">
@@ -85,7 +93,7 @@ async function Home() {
         <div className="mt-12">
           <UpcomingSchedule
             side="customer"
-            ownerId={`${organization.id}/${session.me.id}`}
+            ownerId={ownerId}
             initial={planned}
           />
         </div>

@@ -12,7 +12,7 @@ import {
   CurrentOrganizationAccess,
   RequireOrganizationPermission,
 } from '../organizations/require-organization-permission.decorator.js';
-import { ScheduleDto } from './dto/schedule.dto.js';
+import { OngoingInterventionsDto, ScheduleDto } from './dto/schedule.dto.js';
 import { ScheduleService } from './schedule.service.js';
 
 const REQUEST_READ = 'request.read';
@@ -36,6 +36,20 @@ export class ScheduleController {
     @CurrentOrganizationAccess() access: OrganizationAccess,
   ): Promise<ScheduleDto> {
     return this.schedule.forCustomer(access, auth.userId);
+  }
+
+  @Get('organizations/:id/ongoing-interventions')
+  @RequireOrganizationPermission(REQUEST_READ)
+  @ApiOperation({
+    summary:
+      'Interventions en cours des établissements accessibles : du technicien trouvé à la réparation, sans les rendez-vous à venir (planning)',
+  })
+  @ApiOkResponse({ type: OngoingInterventionsDto })
+  ongoing(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentOrganizationAccess() access: OrganizationAccess,
+  ): Promise<OngoingInterventionsDto> {
+    return this.schedule.ongoingForCustomer(access, auth.userId);
   }
 
   @Get('me/schedule')

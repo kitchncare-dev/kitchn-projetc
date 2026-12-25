@@ -32,12 +32,12 @@ import { useIsOffline } from "@/lib/offline/connection";
 import { cancelQueued, enqueue, restoreQueued, type OutboxItem } from "@/lib/offline/outbox";
 import { pendingFiles } from "@/lib/offline/storage";
 import { DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES } from "@/lib/technician/documents";
-import { buttonVariants } from "@/components/ui/button-variants";
 import { ChoiceCard } from "@/components/ui/choice-card";
+import { MediaPicker } from "@/components/ui/media-picker";
 import { cn } from "@/lib/utils";
 import { compressPhoto } from "@/lib/photo-compression";
 import { videoCapabilities } from "@/lib/video-actions";
-import { checkVideo, uploadVideo, VIDEO_ACCEPT, type VideoCapabilities } from "@/lib/video-upload";
+import { checkVideo, uploadVideo, type VideoCapabilities } from "@/lib/video-upload";
 import { SearchRadar } from "@/components/customer/search-radar";
 
 export type EquipmentOption = {
@@ -272,7 +272,6 @@ function RequestForm({
   // Vidéos (ADR 0026) : seulement si l'API les accepte, envoyées en ligne après les photos
   const [videos, setVideos] = useState<File[]>([]);
   const [videoCaps, setVideoCaps] = useState<VideoCapabilities | null>(null);
-  const videoRef = useRef<HTMLInputElement>(null);
   // Photos en cours de compression : l'envoi attend, sinon elles partiraient sans être jointes
   const [preparing, setPreparing] = useState(0);
   const [fee, setFee] = useState<{ key: string; cents: number | null } | null>(null);
@@ -329,7 +328,6 @@ function RequestForm({
     keysFor().equipment = crypto.randomUUID();
   };
   const messageRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const ids = useId();
 
   // Frais de déplacement de l'établissement et de l'urgence choisis, relus à chaque changement.
@@ -463,11 +461,8 @@ function RequestForm({
     forgetNewEquipment();
   };
 
-  const addPhotos = async (files: FileList | null) => {
-    if (!files) return;
-    // Copie avant de vider le champ (qui vide aussi sa liste de fichiers) ; photos compressées une à une (mémoire)
-    const chosen = Array.from(files);
-    if (fileRef.current) fileRef.current.value = "";
+  const addPhotos = async (chosen: File[]) => {
+    // Photos compressées une à une (mémoire)
     const accepted: File[] = [];
     const refused: string[] = [];
     setPreparing((count) => count + chosen.length);
@@ -490,10 +485,8 @@ function RequestForm({
   };
 
   /** Vidéos choisies : format, taille et durée (45 s) vérifiés tout de suite, avant l'envoi. */
-  const addVideos = async (files: FileList | null) => {
-    if (!files || !videoCaps) return;
-    const chosen = Array.from(files);
-    if (videoRef.current) videoRef.current.value = "";
+  const addVideos = async (chosen: File[]) => {
+    if (!videoCaps) return;
     const accepted: File[] = [];
     const refused: string[] = [];
     setPreparing((count) => count + chosen.length);
@@ -1059,58 +1052,37 @@ function RequestForm({
         ) : null}
         <div className="flex flex-wrap gap-3">
         {photos.length + videos.length < maxPhotos ? (
-          <div>
-            <input
-              ref={fileRef}
-              id={`${ids}-fichiers`}
-              type="file"
-              multiple
-              accept={DOCUMENT_ACCEPT}
-              className="peer sr-only"
-              onChange={(event) => void addPhotos(event.target.files)}
-            />
-            <label
-              htmlFor={`${ids}-fichiers`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "touch",
-                // Bordure pleine : la bordure atténuée de « outline » passait presque inaperçue sur le fond.
-                className: "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
-              })}
-            >
-              <Camera aria-hidden="true" className="size-4" />
-              Ajouter des photos
-            </label>
-          </div>
+          <MediaPicker title="Ajouter des photos" accept={DOCUMENT_ACCEPT} multiple onFiles={(files) => void addPhotos(files)}>
+            {(open) => (
+              // Bordure pleine : la bordure atténuée de « outline » passait presque inaperçue sur le fond.
+              <Button type="button" variant="outline" size="touch" className="border-foreground/40" onPress={open}>
+                <Camera aria-hidden="true" className="size-4" />
+                Ajouter des photos
+              </Button>
+            )}
+          </MediaPicker>
         ) : null}
         {videoCaps && videos.length < MAX_VIDEOS && photos.length + videos.length < maxPhotos ? (
-          <div>
-            <input
-              ref={videoRef}
-              id={`${ids}-videos`}
-              type="file"
-              multiple
-              accept={VIDEO_ACCEPT}
-              disabled={offline}
-              className="peer sr-only"
-              onChange={(event) => void addVideos(event.target.files)}
-            />
-            <label
-              htmlFor={`${ids}-videos`}
-              aria-disabled={offline}
-              className={buttonVariants({
-                variant: "outline",
-                size: "touch",
-                className: cn(
-                  "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
-                  offline && "pointer-events-none opacity-50",
-                ),
-              })}
-            >
-              <Video aria-hidden="true" className="size-4" />
-              Ajouter une vidéo
-            </label>
-          </div>
+          <MediaPicker
+            kind="video"
+            hint={`${videoCaps.maxDurationS} secondes au plus.`}
+            multiple
+            onFiles={(files) => void addVideos(files)}
+          >
+            {(open) => (
+              <Button
+                type="button"
+                variant="outline"
+                size="touch"
+                className="border-foreground/40"
+                isDisabled={offline}
+                onPress={open}
+              >
+                <Video aria-hidden="true" className="size-4" />
+                Ajouter une vidéo
+              </Button>
+            )}
+          </MediaPicker>
         ) : null}
         </div>
         {preparing > 0 ? (

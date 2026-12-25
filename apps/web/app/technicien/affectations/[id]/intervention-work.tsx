@@ -23,6 +23,7 @@ import {
 } from "@/lib/technician/intervention-actions";
 import type { Assignment, ScheduledStart } from "@/lib/technician/offers";
 import { toast } from "@/components/ui/toaster";
+import { MediaPicker } from "@/components/ui/media-picker";
 import { usePositionTracking } from "./position-tracking";
 import { START_CODE_HINT, START_CODE_PATTERN, StartCodeField, cleanStartCode } from "./start-code-field";
 import { compressPhoto } from "@/lib/photo-compression";
@@ -389,7 +390,6 @@ export function InterventionWork({
 function InterventionPhotos({ assignmentId, intervention }: { assignmentId: string; intervention: Intervention }) {
   const { run, offline, message, busy, pending } = useOnlineAction();
   const [uploading, setUploading] = useState<{ kind: PhotoKind; name: string } | null>(null);
-  const inputs = { BEFORE: useRef<HTMLInputElement>(null), AFTER: useRef<HTMLInputElement>(null) };
   const canAdd = intervention.allowed_actions.includes("add_photo");
   const canRemove = intervention.allowed_actions.includes("remove_photo");
   const [viewing, setViewing] = useState<{ kind: PhotoKind; index: number } | null>(null);
@@ -409,10 +409,7 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
       const data = new FormData();
       data.set("file", await compressPhoto(file));
       return addInterventionPhoto(assignmentId, kind, data, key);
-    }, "Photo ajoutée", () => {
-      const input = inputs[kind].current;
-      if (input) input.value = "";
-    });
+    }, "Photo ajoutée");
   }
 
   return (
@@ -465,32 +462,21 @@ function InterventionPhotos({ assignmentId, intervention }: { assignmentId: stri
               </ul>
             )}
             {canAdd ? (
-              <>
-                <input
-                  ref={inputs[kind]}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) add(kind, file);
-                  }}
-                />
-                <Button
-                  variant="outline"
-                  size="touch"
-                  className="self-start"
-                  isDisabled={busy}
-                  isPending={pending && uploading?.kind === kind}
-                  onPress={() => inputs[kind].current?.click()}
-                >
-                  {pending && uploading?.kind === kind ? null : <Camera aria-hidden="true" data-icon="inline-start" />}
-                  Ajouter une photo {PHOTO_KIND_LABEL[kind].toLowerCase()}
-                </Button>
-              </>
+              <MediaPicker title={`Ajouter une photo ${PHOTO_KIND_LABEL[kind].toLowerCase()}`} onFiles={([file]) => add(kind, file)}>
+                {(open) => (
+                  <Button
+                    variant="outline"
+                    size="touch"
+                    className="self-start"
+                    isDisabled={busy}
+                    isPending={pending && uploading?.kind === kind}
+                    onPress={open}
+                  >
+                    {pending && uploading?.kind === kind ? null : <Camera aria-hidden="true" data-icon="inline-start" />}
+                    Ajouter une photo {PHOTO_KIND_LABEL[kind].toLowerCase()}
+                  </Button>
+                )}
+              </MediaPicker>
             ) : null}
           </div>
         );

@@ -1226,6 +1226,77 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(chosen.status).toBe('SCHEDULED');
     });
 
+    it('accueil du restaurateur : interventions en cours, étape par étape, jamais celles d’une autre organisation', async () => {
+      const ongoing = async (requestId: string) =>
+        (
+          (
+            await http()
+              .get(`/v1/organizations/${clientOrgId}/ongoing-interventions`)
+              .set(client.auth)
+              .expect(200)
+          ).body as {
+            items: {
+              service_request_id: string;
+              step: string;
+              action_required: boolean;
+              expected_arrival_at: string | null;
+              deadline: string | null;
+              technician: Record<string, string>;
+            }[];
+          }
+        ).items.find((item) => item.service_request_id === requestId);
+
+      const { requestId, assignmentId } = await assignedRequest('Plancha');
+      const found = await ongoing(requestId);
+      expect(found).toMatchObject({
+        step: 'TECHNICIAN_FOUND',
+        action_required: false,
+        equipment_name: 'Plancha',
+      });
+      // Du technicien, seulement son nom
+      expect(Object.keys(found!.technician).sort()).toEqual([
+        'first_name',
+        'last_name',
+      ]);
+
+      await http()
+        .post(`/v1/assignments/${assignmentId}/start-travel`)
+        .set(tech.auth)
+        .send({})
+        .expect(200);
+      expect((await ongoing(requestId))?.step).toBe('ON_THE_WAY');
+      await arrive(assignmentId);
+      expect((await ongoing(requestId))?.step).toBe('ON_SITE');
+      await diagnose(assignmentId).expect(201);
+      expect((await ongoing(requestId))?.step).toBe('DIAGNOSED');
+      const quote = (
+        await http()
+          .post(`/v1/assignments/${assignmentId}/quote`)
+          .set(tech.auth)
+          .send(quoteBody(true))
+          .expect(201)
+      ).body as Quote;
+      const toDecide = await ongoing(requestId);
+      expect(toDecide).toMatchObject({
+        step: 'QUOTE_TO_DECIDE',
+        action_required: true,
+      });
+      expect(toDecide?.deadline).not.toBeNull();
+      await http()
+        .post(`/v1/quotes/${quote.id}/refuse`)
+        .set(client.auth)
+        .send({})
+        .expect(200);
+      expect(await ongoing(requestId)).toBeUndefined();
+
+      // Ni le technicien, ni un tiers, ne lisent cette liste
+      for (const outsider of [tech, rival])
+        await http()
+          .get(`/v1/organizations/${clientOrgId}/ongoing-interventions`)
+          .set(outsider.auth)
+          .expect(404);
+    });
+
     it('cloisonnement en base : ni un tiers ni un autre technicien ne lisent rapports, devis et positions', async () => {
       for (const outsider of [rival.id, randomUUID()]) {
         await runtime.query('BEGIN');
