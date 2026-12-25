@@ -2,7 +2,9 @@
 
 Service Cloud Run `sre-agent` du projet AIOps (ADR 0018 à 0024, plan `docs/architecture/aiops/README.md`).
 
-**État : lots 1 à 4.** L'agent reçoit les alertes Cloud Monitoring par Pub/Sub, les enregistre dans Firestore et, à l'ouverture d'un incident, demande un diagnostic à Gemini (Vertex AI). Le moteur de règles décide ensuite de la proposition. **Rien n'est exécuté** : les workflows arrivent au lot 5, et tout est en niveau L1.
+**Vue d'ensemble, liste des runbooks et alertes couvertes : `docs/architecture/aiops/guide.md`.**
+
+**État : lots 1 à 5, en dev.** L'agent reçoit les alertes Cloud Monitoring par Pub/Sub, les enregistre dans Firestore et, à l'ouverture d'un incident, demande un diagnostic à Gemini (Vertex AI). Le moteur de règles décide ensuite de la proposition. En dev (L2), une action s'exécute seulement après « Approuver » sur Telegram ; staging et prod restent en L1 (aucune exécution).
 
 ## Fonctionnement
 - `POST /pubsub/alerts`
