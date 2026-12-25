@@ -278,6 +278,9 @@ function MessageList({
   const marker = useRef<HTMLLIElement>(null);
   const opening = useRef(firstUnread !== null);
   const stick = useRef(true);
+  // Position au dernier défilement : seul un retour en arrière signifie que la personne relit plus haut. Une liste qui
+  // change de hauteur s'éloigne aussi du bas, sans que personne n'ait bougé.
+  const lastTop = useRef(0);
   const [below, setBelow] = useState(false);
   const place = useCallback(() => {
     const element = scroller.current;
@@ -286,6 +289,7 @@ function MessageList({
       const line = marker.current.getBoundingClientRect();
       const list = element.getBoundingClientRect();
       element.scrollTop += line.top + line.height / 2 - (list.top + list.height / 2);
+      stick.current = atBottom(element);
     } else if (stick.current) element.scrollTop = element.scrollHeight;
   }, []);
   const toBottom = useCallback(() => {
@@ -293,6 +297,15 @@ function MessageList({
     stick.current = true;
     place();
   }, [place]);
+  // Hauteur de la liste modifiée après coup (bouton « Vidéo » qui arrive, clavier du téléphone, saisie sur plusieurs
+  // lignes) : la position voulue est reprise, sinon le dernier message passe sous la zone de saisie
+  const empty = count === 0;
+  useEffect(() => {
+    if (empty || !scroller.current) return;
+    const observer = new ResizeObserver(place);
+    observer.observe(scroller.current);
+    return () => observer.disconnect();
+  }, [empty, place]);
   const previousLast = useRef(last);
   useLayoutEffect(() => {
     place();
@@ -308,7 +321,7 @@ function MessageList({
     opening.current = false;
   };
 
-  if (count === 0)
+  if (empty)
     return (
       <div className="min-h-0 flex-1">
         <div className="flex flex-col items-start gap-2 rounded-xl bg-muted p-4">
@@ -336,8 +349,11 @@ function MessageList({
         aria-live="polite"
         tabIndex={0}
         onScroll={(event) => {
-          stick.current = atBottom(event.currentTarget);
-          if (stick.current) setBelow(false);
+          const { scrollTop } = event.currentTarget;
+          const bottom = atBottom(event.currentTarget);
+          stick.current = bottom || (stick.current && scrollTop >= lastTop.current);
+          lastTop.current = scrollTop;
+          if (bottom) setBelow(false);
         }}
         onWheel={userMoves}
         onTouchMove={userMoves}

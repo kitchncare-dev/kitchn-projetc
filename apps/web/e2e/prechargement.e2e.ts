@@ -88,6 +88,14 @@ test("messages : une requête par message, déjà là à l'ouverture, au niveau 
   await row.click();
   await expect(customer.getByText("Tout dernier message")).toBeInViewport();
   await expect(marker).toHaveCount(0);
+  // La zone de saisie s'agrandit (bouton « Vidéo » arrivé après l'ouverture, clavier) : le dernier message reste visible
+  const log = customer.getByRole("log");
+  const before = (await log.boundingBox())!.height;
+  await log.evaluate((element) => {
+    (element.nextElementSibling as HTMLElement).style.paddingTop = "120px";
+  });
+  await expect.poll(async () => (await log.boundingBox())!.height).toBeLessThan(before - 60);
+  await expect(customer.getByText("Tout dernier message")).toBeInViewport();
 });
 
 test("sans temps réel : les relevés prennent le relais", async ({ world, customerAt, technicianAt }) => {
