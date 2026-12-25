@@ -3,14 +3,14 @@
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, ChevronDown, CloudUpload, ImageIcon, LoaderCircle, Minus, Plus, X } from "lucide-react";
+import { Camera, ChevronDown, CloudUpload, ImageIcon, Minus, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
 import { choiceCardClass } from "@/components/ui/choice-card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
+import { MediaPicker } from "@/components/ui/media-picker";
 import {
   EQUIPMENT_KEY,
   MAX_QUANTITY,
@@ -161,7 +161,7 @@ export function NewEquipmentForm({
   // Photo (un seul appareil) : compressée au choix, jointe après l'ajout
   const [photo, setPhoto] = useState<File | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const photoInput = useRef<HTMLInputElement>(null);
+  const photoButton = useRef<HTMLButtonElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const errorRef = useRef<HTMLParagraphElement>(null);
   const [queued, setQueued] = useState<string | null>(null);
@@ -673,7 +673,7 @@ export function NewEquipmentForm({
                 isDisabled={sending}
                 onPress={() => {
                   setPhoto(null);
-                  requestAnimationFrame(() => photoInput.current?.focus());
+                  requestAnimationFrame(() => photoButton.current?.focus());
                 }}
               >
                 <X aria-hidden="true" />
@@ -681,38 +681,23 @@ export function NewEquipmentForm({
             </div>
           ) : null}
           {quantity === 1 && !photo ? (
-            <div>
-              <input
-                ref={photoInput}
-                id="equipment-photo"
-                type="file"
-                accept="image/*"
-                disabled={preparing}
-                aria-describedby={errors.photo ? "equipment-photo-error" : undefined}
-                className="peer sr-only"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  void choosePhoto(file);
-                }}
-              />
-              <label
-                htmlFor="equipment-photo"
-                className={buttonVariants({
-                  variant: "outline",
-                  size: "touch",
-                  className:
-                    "cursor-pointer border-foreground/40 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
-                })}
-              >
-                {preparing ? (
-                  <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
-                ) : (
-                  <Camera aria-hidden="true" className="size-4" />
-                )}
-                {preparing ? "Préparation…" : "Ajouter une photo"}
-              </label>
-            </div>
+            <MediaPicker onFiles={([file]) => void choosePhoto(file)}>
+              {(open) => (
+                <Button
+                  ref={photoButton}
+                  type="button"
+                  variant="outline"
+                  size="touch"
+                  className="self-start border-foreground/40"
+                  isPending={preparing}
+                  aria-describedby={errors.photo ? "equipment-photo-error" : undefined}
+                  onPress={open}
+                >
+                  {preparing ? null : <Camera aria-hidden="true" className="size-4" />}
+                  {preparing ? "Préparation…" : "Ajouter une photo"}
+                </Button>
+              )}
+            </MediaPicker>
           ) : null}
           {errors.photo ? (
             <p id="equipment-photo-error" role="alert" className="text-sm text-destructive">

@@ -1,10 +1,9 @@
 "use client";
 
-import { useRef } from "react";
-
 import { ActionNotes } from "@/components/customer/action-notes";
 import { MyAvatar, refreshMyPhoto } from "@/components/space/my-avatar";
 import { Button } from "@/components/ui/button";
+import { MediaPicker } from "@/components/ui/media-picker";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { removeProfilePhoto, setProfilePhoto, type PhotoOwner } from "@/lib/account/photo-actions";
 import { compressPhoto } from "@/lib/photo-compression";
@@ -24,7 +23,6 @@ export function PhotoSection({
   owner: PhotoOwner;
 }) {
   const { run, pending, offline, message, busy } = useOnlineAction();
-  const fileInput = useRef<HTMLInputElement>(null);
 
   function upload(file: File) {
     // Compression dans l'action : l'indicateur d'envoi la couvre
@@ -47,24 +45,14 @@ export function PhotoSection({
               : "Facultatif : une photo de vous aide le restaurateur à vous reconnaître. Sans photo, vos initiales sont affichées."}
         </p>
       </div>
-      {/* Champ natif masqué : son bouton serait en anglais selon le navigateur. */}
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/*"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) upload(file);
-        }}
-      />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button variant="outline" size="touch" isDisabled={busy} isPending={pending} onPress={() => fileInput.current?.click()}>
-          {pending ? "Envoi…" : hasPhoto ? "Remplacer la photo" : "Ajouter une photo"}
-        </Button>
+        <MediaPicker camera="user" onFiles={([file]) => upload(file)}>
+          {(open) => (
+            <Button variant="outline" size="touch" isDisabled={busy} isPending={pending} onPress={open}>
+              {pending ? "Envoi…" : hasPhoto ? "Remplacer la photo" : "Ajouter une photo"}
+            </Button>
+          )}
+        </MediaPicker>
         {hasPhoto ? (
           <Button
             variant="ghost"

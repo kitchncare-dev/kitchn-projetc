@@ -15,6 +15,7 @@ import { TextField } from "@/components/ui/field";
 import { Panel } from "@/components/ui/panel";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/toaster";
+import { MediaPicker } from "@/components/ui/media-picker";
 import { useIsOffline } from "@/lib/offline/connection";
 import { compressPhoto } from "@/lib/photo-compression";
 import {
@@ -231,7 +232,6 @@ function PartRow({
   const [mode, setMode] = useState<"view" | "edit" | "withdraw">("view");
   const [message, setMessage] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   function act(action: () => Promise<{ ok: true } | { ok: false; message: string }>, success: string, after?: () => void) {
     setMessage(null);
@@ -304,29 +304,6 @@ function PartRow({
           </div>
         </div>
       </div>
-      {/* Champ natif masqué : son bouton serait en anglais selon le navigateur. */}
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/*"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (!file) return;
-          act(
-            async () => {
-              const data = new FormData();
-              data.set("file", await compressPhoto(file));
-              return setSparePartPhoto(organizationId, part.id, data);
-            },
-            part.has_photo ? "Photo remplacée" : "Photo ajoutée",
-            () => setVersion((current) => current + 1),
-          );
-        }}
-      />
       {mode === "withdraw" ? (
         <div className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4">
           <p>Retirer « {part.name} » ? Elle ne sera plus visible. Pour la proposer de nouveau, il faudra la ressaisir.</p>
@@ -355,9 +332,25 @@ function PartRow({
           <Button variant="outline" isDisabled={offline || pending} onPress={() => setMode("edit")}>
             Modifier
           </Button>
-          <Button variant="secondary" isDisabled={offline || pending} isPending={pending} onPress={() => fileInput.current?.click()}>
-            {part.has_photo ? "Remplacer la photo" : "Ajouter une photo"}
-          </Button>
+          <MediaPicker
+            onFiles={([file]) =>
+              act(
+                async () => {
+                  const data = new FormData();
+                  data.set("file", await compressPhoto(file));
+                  return setSparePartPhoto(organizationId, part.id, data);
+                },
+                part.has_photo ? "Photo remplacée" : "Photo ajoutée",
+                () => setVersion((current) => current + 1),
+              )
+            }
+          >
+            {(open) => (
+              <Button variant="secondary" isDisabled={offline || pending} isPending={pending} onPress={open}>
+                {part.has_photo ? "Remplacer la photo" : "Ajouter une photo"}
+              </Button>
+            )}
+          </MediaPicker>
           {part.allowed_actions.includes("remove_photo") ? (
             <Button
               variant="ghost"

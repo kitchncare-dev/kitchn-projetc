@@ -11,6 +11,7 @@ import { cardClass } from "@/components/ui/card-list";
 import { cn } from "@/lib/utils";
 import { compressPhoto } from "@/lib/photo-compression";
 import { TextField } from "@/components/ui/field";
+import { MediaPicker } from "@/components/ui/media-picker";
 import { addEquipmentDocument, removeEquipmentDocument } from "@/lib/customer/equipment-detail-actions";
 import {
   DOCUMENT_KINDS,
@@ -41,7 +42,6 @@ export function DocumentsSection({
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const key = useRef<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   function add() {
     if (!file) return;
@@ -123,24 +123,21 @@ export function DocumentsSection({
             <span id="document-file-label" className="text-sm font-medium">
               Fichier
             </span>
-            {/* Champ natif masqué : son bouton serait en anglais selon le navigateur. */}
-            <input
-              ref={fileInput}
-              id="document-file"
-              type="file"
-              accept="image/*,application/pdf"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(event) => {
-                key.current = null;
-                setFile(event.target.files?.[0] ?? null);
-              }}
-            />
             <div className="flex min-w-0 items-center gap-3">
-              <Button variant="outline" size="touch" className="shrink-0" aria-describedby="document-file-label" onPress={() => fileInput.current?.click()}>
-                Choisir un fichier
-              </Button>
+              <MediaPicker
+                title="Ajouter un document"
+                accept="image/*,application/pdf"
+                onFiles={([chosen]) => {
+                  key.current = null;
+                  setFile(chosen);
+                }}
+              >
+                {(open) => (
+                  <Button variant="outline" size="touch" className="shrink-0" aria-describedby="document-file-label" onPress={open}>
+                    Choisir un fichier
+                  </Button>
+                )}
+              </MediaPicker>
               <span className="min-w-0 truncate text-sm text-muted-foreground">{file ? file.name : "Aucun fichier"}</span>
             </div>
           </div>

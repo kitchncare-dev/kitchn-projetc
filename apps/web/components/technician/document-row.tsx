@@ -2,8 +2,10 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Check, LoaderCircle, Paperclip, X } from "lucide-react";
+import { Button as AriaButton } from "react-aria-components";
 
 import { Button } from "@/components/ui/button";
+import { MediaPicker } from "@/components/ui/media-picker";
 import {
   archiveDocument,
   uploadDocument,
@@ -62,9 +64,9 @@ export function DocumentRow({
   // Fichier choisi, en attente de sa date d'expiration ou d'un nouvel essai
   const [file, setFile] = useState<File | null>(null);
   const [expiresOn, setExpiresOn] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const pickerRef = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | null>(null);
-  const fileId = useId();
+  const fileActionId = useId();
   const fileLabelId = useId();
   const fileHintId = useId();
   const expiryId = useId();
@@ -125,7 +127,8 @@ export function DocumentRow({
     cancelTimer();
     setFile(null);
     setError(null);
-    inputRef.current?.focus();
+    // Le bouton de choix revient au rendu suivant
+    requestAnimationFrame(() => pickerRef.current?.focus());
   }
 
   async function remove() {
@@ -228,25 +231,6 @@ export function DocumentRow({
             <span id={fileLabelId} className="text-sm font-medium">
               Fichier
             </span>
-            {/* Le sélecteur natif affiche ses textes dans la langue du navigateur : il reste dans la page,
-                pour le clavier et les lecteurs d'écran, mais c'est ce cadre en français qu'on voit et touche. */}
-            <input
-              ref={inputRef}
-              id={fileId}
-              type="file"
-              accept={DOCUMENT_ACCEPT}
-              disabled={pending}
-              onChange={(event) => {
-                const chosen = event.currentTarget.files?.[0];
-                // Champ vidé : le même fichier peut être choisi de nouveau après une erreur
-                event.currentTarget.value = "";
-                chooseFile(chosen);
-              }}
-              aria-labelledby={fileLabelId}
-              aria-invalid={error?.field === "file" || undefined}
-              aria-describedby={error?.field === "file" ? errorId : fileHintId}
-              className="peer sr-only"
-            />
             {file ? (
               <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4">
                 <span className="flex min-w-0 items-center gap-2 text-sm">
@@ -277,21 +261,30 @@ export function DocumentRow({
                 )}
               </div>
             ) : (
-              <label
-                htmlFor={fileId}
-                className={cn(
-                  inputClass,
-                  "flex min-h-12 cursor-pointer items-center gap-3 p-1.5 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 peer-aria-invalid:border-destructive",
+              <MediaPicker title={type.label} accept={DOCUMENT_ACCEPT} onFiles={([chosen]) => chooseFile(chosen)}>
+                {(open) => (
+                  <AriaButton
+                    ref={pickerRef}
+                    onPress={open}
+                    aria-labelledby={`${fileLabelId} ${fileActionId}`}
+                    aria-describedby={error?.field === "file" ? errorId : fileHintId}
+                    className={cn(
+                      inputClass,
+                      "flex min-h-12 cursor-pointer items-center gap-3 p-1.5 text-left",
+                      error?.field === "file" && "border-destructive",
+                    )}
+                  >
+                    <span
+                      id={fileActionId}
+                      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-secondary px-4 text-sm font-medium text-secondary-foreground"
+                    >
+                      <Paperclip aria-hidden="true" className="size-4" />
+                      Choisir un fichier
+                    </span>
+                    <span className="min-w-0 truncate text-sm text-muted-foreground">Aucun fichier choisi</span>
+                  </AriaButton>
                 )}
-              >
-                <span className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-secondary px-4 text-sm font-medium text-secondary-foreground">
-                  <Paperclip aria-hidden="true" className="size-4" />
-                  Choisir un fichier
-                </span>
-                <span className="min-w-0 truncate text-sm text-muted-foreground">
-                  Aucun fichier choisi
-                </span>
-              </label>
+              </MediaPicker>
             )}
             <p id={fileHintId} role="status" className="text-sm text-muted-foreground">
               {pending

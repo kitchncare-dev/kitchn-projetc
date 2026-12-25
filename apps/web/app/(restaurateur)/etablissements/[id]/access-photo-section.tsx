@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
 import { MediaPhoto } from "@/components/media/media-gallery";
 import { Button } from "@/components/ui/button";
+import { MediaPicker } from "@/components/ui/media-picker";
 import { removeEstablishmentAccessPhoto, setEstablishmentAccessPhoto } from "@/lib/customer/establishment-actions";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 import { compressPhoto } from "@/lib/photo-compression";
@@ -22,7 +23,6 @@ export function AccessPhotoSection({
   canUpdate: boolean;
 }) {
   const { run, pending, offline, message, busy } = useOnlineAction();
-  const fileInput = useRef<HTMLInputElement>(null);
   // Change à chaque envoi réussi : l'image est relue (la route BFF n'est jamais mise en cache)
   const [version, setVersion] = useState(0);
   const href = `/bff/etablissements/${encodeURIComponent(establishmentId)}/photo-acces?v=${version}`;
@@ -55,24 +55,14 @@ export function AccessPhotoSection({
       )}
       {canUpdate ? (
         <>
-          {/* Champ natif masqué : son bouton serait en anglais selon le navigateur. */}
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) upload(file);
-            }}
-          />
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="outline" size="touch" isDisabled={busy} isPending={pending} onPress={() => fileInput.current?.click()}>
-              {pending ? "Envoi…" : hasPhoto ? "Remplacer la photo" : "Ajouter une photo"}
-            </Button>
+            <MediaPicker onFiles={([file]) => upload(file)}>
+              {(open) => (
+                <Button variant="outline" size="touch" isDisabled={busy} isPending={pending} onPress={open}>
+                  {pending ? "Envoi…" : hasPhoto ? "Remplacer la photo" : "Ajouter une photo"}
+                </Button>
+              )}
+            </MediaPicker>
             {hasPhoto ? (
               <Button
                 variant="ghost"
