@@ -91,7 +91,7 @@ const isOpen = (assignment: Assignment) =>
  * client) ; en lecture seule après un désistement. Les coordonnées (liens, e-mails, téléphones) sont refusées
  * (modération automatique). Un message (texte, photo ou les deux) n'est jamais modifié ni supprimé.
  * Chaque message prévient l'autre côté dans le centre de notifications (une notification par fenêtre de 10 min).
- * Un message qui poursuit peut-être un numéro de téléphone est retenu 2 min (message_holds).
+ * Un message qui poursuit peut-être un numéro de téléphone est retenu 30 s (message_holds).
  * Seul module qui écrit dans service_request_messages et message_holds.
  */
 @Injectable()

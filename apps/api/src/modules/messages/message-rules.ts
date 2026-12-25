@@ -16,7 +16,7 @@ export const INCREMENTAL_OVERLAP_MS = 30_000;
 /** Une notification au plus par conversation et par destinataire dans cette fenêtre. */
 export const NOTIFICATION_WINDOW_MS = 10 * 60_000;
 /** Suite possible d'un numéro de téléphone : le message attend ce délai avant de partir (R23). */
-export const PHONE_HOLD_MS = 2 * 60_000;
+export const PHONE_HOLD_MS = 30_000;
 /** Messages précédents relus pour reconnaître un numéro découpé. */
 export const SPLIT_PHONE_WINDOW_MS = 30 * 60_000;
 export const SPLIT_PHONE_MESSAGES = 20;

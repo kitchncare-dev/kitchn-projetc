@@ -970,7 +970,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           expect(rows).toEqual([]);
         });
         // Avant l'échéance, rien ne part
-        await sweep(1);
+        await sweep(0);
         expect(bodies((await seen()).items)).toEqual(['06 12']);
 
         // Un message ordinaire passe pendant l'attente
@@ -1002,7 +1002,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         const held = (await write('34 à table, 56 au bar').expect(201))
           .body as Message & { held_until: string };
         expect(held.held_until).not.toBeNull();
-        await Promise.all([sweep(3), sweep(3)]);
+        await Promise.all([sweep(0.6), sweep(0.6)]);
         const { items, unread_count } = await seen();
         expect(items.filter(({ id }) => id === held.id)).toMatchObject([
           { body: '34 à table, 56 au bar', held_until: null, mine: false },

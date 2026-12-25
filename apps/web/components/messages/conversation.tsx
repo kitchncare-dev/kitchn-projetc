@@ -441,8 +441,8 @@ function MessageList({
             photo={null}
             footer={
               <p className="max-w-prose text-right text-sm text-muted-foreground">
-                Ce message ressemble à une partie de numéro de téléphone. Sinon, il partira tout seul dans quelques
-                minutes.
+                Ce message ressemble à une partie de numéro de téléphone. Sinon, il partira tout seul dans moins
+                d&apos;une minute.
               </p>
             }
           />

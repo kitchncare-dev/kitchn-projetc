@@ -16,8 +16,8 @@ import {
 import { MessageHoldsService } from './message-holds.service.js';
 
 export const MESSAGES_SWEEP_JOB = 'messages-sweep';
-/** Messages en attente à échéance : toutes les 30 s (une seule exécution même avec plusieurs instances). */
-export const MESSAGES_SWEEP_EVERY_MS = 30_000;
+/** Messages en attente à échéance : toutes les 10 s, pour partir au plus près de l'échéance (une seule exécution même avec plusieurs instances). */
+export const MESSAGES_SWEEP_EVERY_MS = 10_000;
 
 /** Départ des messages retenus (F22), dans le worker my-api-worker (ADR 0010). */
 @Injectable()
