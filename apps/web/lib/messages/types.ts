@@ -24,6 +24,8 @@ export type Conversation = {
   items: Message[];
   /** Messages en attente de la personne connectée (absent d'une copie gardée avant cette version). */
   held?: Message[];
+  /** Messages retirés avant d'avoir été lus (morceaux d'un numéro de téléphone) : à enlever de l'écran. */
+  withdrawn?: string[];
   total: number;
   /** Messages de l'autre côté reçus depuis la dernière ouverture de la messagerie par la personne connectée. */
   unread_count: number;
