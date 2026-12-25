@@ -114,7 +114,7 @@ Les 42 Ko restants viennent du recouvrement de 30 s : les 30 messages venaient d
 - **Annonce des changements** (`apps/api/src/core/events/`) : `ChangePublisher` calcule les destinataires et publie sur Redis, canal `events`, un type et un identifiant. Une écriture réussie sur une demande, une affectation, une proposition ou un devis est annoncée par un intercepteur commun (`modules/events/announce.interceptor.ts`) : une nouvelle route ne peut pas l'oublier ; `@Announces(…)` règle les exceptions (message, lecture, position). Les traitements du worker (vagues, retards, délais des devis) l'appellent eux-mêmes.
 - **Destinataires** : les membres qui voient tous les établissements de l'organisation cliente, ceux à qui l'établissement est attribué, le technicien concerné et ceux qui gèrent son équipe. Le restaurateur reçoit l'identifiant de la demande, le technicien celui de son affectation, jamais l'inverse.
 - **Flux** : `GET /v1/me/events`, relayé par `/bff/evenements`. Fermé au bout de 4 min environ, signe de vie toutes les 25 s, 50 flux par instance (`REALTIME_MAX_STREAMS`) et 8 par personne. Au-delà, sans Redis ou éteint : réponse 204, le front garde les relevés de l'option 1.
-- **Front** (`lib/offline/live.ts`) : un flux par onglet, fermé 30 s après que l'onglet est caché. Flux ouvert : un relevé de sécurité par minute sur les suivis, toutes les 2 minutes sur les listes. T13 est désormais relue seule quand la mission change.
+- **Front** (`lib/offline/live.ts`) : un flux par onglet, fermé 30 s après que l'onglet est caché. Flux ouvert : aucun relevé périodique (voir la correction du 2026-12-25 ; à l'origine, un relevé de sécurité toutes les 1 à 2 min). T13 est désormais relue seule quand la mission change.
 
 Mesure locale, mêmes écrans que ci-dessus, avec Redis et deux instances de l'API :
 
@@ -143,3 +143,10 @@ Points soumis au choix ; le premier est tranché (1 puis 2), les délais actuels
 - **Front** : une route `/bff/evenements` qui relaie le flux, et un fournisseur commun qui invalide les requêtes React Query et repasse au relevé en cas d'échec.
 - **Infra** : la concurrence de `my-api` et `my-web-app` est à régler ; le délai des services ne change pas (les flux se ferment avant 5 min).
 - **Documentation** : ADR 0003 (ligne « Temps réel »), `vue-ensemble.md`, `routes.md`.
+
+### Correction du 2026-12-25 : relevés qui continuaient
+- **Neuvième flux refusé** : une page rechargée plusieurs fois pouvait épuiser les 8 places d'une personne et la laisser aux relevés. Le nouveau flux remplace maintenant le plus ancien.
+- **API gelée entre deux requêtes** (Cloud Run) : la connexion à Redis est vérifiée à l'ouverture d'un flux et attendue 5 s au plus, au lieu d'un refus immédiat ; une connexion muette est remplacée, une annonce perdue est republiée une fois.
+- **Relevés de sécurité supprimés** flux ouvert (ils tournaient toutes les 1 à 2 min) : tout est relu à la réouverture du flux, toutes les 4 à 5 min.
+- **Premier nouvel essai** après un refus : 5 s au lieu de 30 s, puis le double à chaque fois jusqu'à 5 min.
+- Le 204 dit pourquoi dans l'en-tête `X-Realtime` (`docs/architecture/temps-reel-mise-en-service.md`).

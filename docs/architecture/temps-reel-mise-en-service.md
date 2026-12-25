@@ -14,12 +14,22 @@ En prod, la métrique, l'alerte et le tableau de bord changeront aussi au procha
 
 ## 3. Coût et capacité
 - Une instance de `my-api` et une de `my-web-app` restent allumées tant qu'un onglet est **visible** (30 s de plus une fois caché). En dev aussi : fermer les onglets pour laisser les services redescendre à zéro.
+- 8 flux par personne et par instance ; un neuvième remplace le plus ancien. Cloud Run ne signale pas toujours à l'API qu'une page a été quittée : ses flux restent comptés jusqu'à leur fin (4 à 5 min).
 - Chaque flux occupe une place de requête (80 par instance par défaut). La limite de 50 flux par instance en garde 30 pour le reste ; au-delà, les écrans restent aux relevés. Pour plus d'écrans : augmenter `max_instance_request_concurrency` des deux services et `REALTIME_MAX_STREAMS`, après un test de charge.
 
 ## 4. Vérifier
 1. Ouvrir le suivi d'une demande (restaurateur) et la mission (technicien) sur deux navigateurs, envoyer un message : il s'affiche en une seconde environ.
-2. Dans les outils du navigateur, `/bff/evenements` reste ouvert et reçoit `ready` puis `ping`. Un 204 : temps réel éteint, Redis absent ou instance pleine.
-3. Journal de l'API : « Temps réel coupé, les écrans gardent leurs relevés » signale Redis injoignable. Rien n'est perdu, les écrans relisent.
+2. Dans les outils du navigateur (onglet Réseau), `/bff/evenements` reste ouvert (200) et reçoit `ready` puis `ping`. Un 204 porte la raison dans l'en-tête `X-Realtime` :
+
+   | `X-Realtime` | Raison | Que faire |
+   |---|---|---|
+   | `off` | `REALTIME_ENABLED` n'est pas à `true` sur `my-api` | Appliquer le Terraform (section 2) |
+   | `redis` | L'API n'a pas pu écouter Redis en 5 s | Journal de l'API : « Temps réel coupé… » donne l'erreur |
+   | `full` | 50 flux ouverts sur l'instance | Section 3 |
+   | `api-<statut>` | L'API a répondu autre chose (`api-404` : version de l'API sans le temps réel) | Redéployer l'API |
+
+   Flux ouvert, les listes et les suivis ne sont **plus relus périodiquement**, seulement à chaque événement et à la réouverture du flux (4 à 5 min). Restent normaux : la position d'un technicien en route (60 s), son signal « en ligne » (5 min), et une conversation dont une vidéo est en cours de conversion.
+3. Journal de l'API au démarrage : « Temps réel allumé (Redis) » ou « Temps réel éteint (REALTIME_ENABLED) ». Ensuite, « Temps réel coupé, les écrans gardent leurs relevés » signale Redis injoignable. Rien n'est perdu, les écrans relisent.
 4. **Contrôler la nouvelle mesure** : sur le tableau de bord, « Latence de l'API hors temps réel » doit montrer, au bout de quelques minutes d'usage, des valeurs plausibles (dizaines à centaines de ms). Courbe vide : la métrique ne lit pas les journaux, et l'alerte de lenteur ne préviendrait plus. La corriger avant de laisser allumé.
 
 ## Revenir en arrière

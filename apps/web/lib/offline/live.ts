@@ -4,7 +4,8 @@ import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 // Temps réel (ADR 0027, option 2) : un seul flux par onglet (/bff/evenements), partagé par tous les écrans. Un
 // événement dit seulement ce qui a changé ; l'écran relit par ses routes habituelles. Flux coupé, refusé ou Redis
-// absent : les écrans reprennent d'eux-mêmes leurs relevés (option 1).
+// absent : les écrans reprennent d'eux-mêmes leurs relevés (option 1). Flux ouvert : aucun relevé périodique ; tout est
+// relu quand il se rouvre, toutes les 4 à 5 minutes, ce qui rattrape un événement perdu.
 
 export type LiveType =
   | "request.changed"
@@ -17,16 +18,13 @@ export type LiveTopic = { types: readonly LiveType[]; id?: string };
 /** `null` : le flux vient d'être rouvert, un événement a pu être manqué, tout est à relire une fois. */
 type Listener = (event: { type: LiveType; id?: string } | null) => void;
 
-/** Flux ouvert : relevé de sécurité, au cas où un événement se perdrait. */
-export const LIVE_SAFETY_MS = 60_000;
-
 /** Onglet caché plus longtemps : flux fermé (il garde des instances allumées), rouvert au retour. */
 const HIDDEN_GRACE_MS = 30_000;
 /** Reconnexion normale (toutes les 4 à 5 min) : passé ce délai, on repasse aux relevés. */
 const RECONNECT_GRACE_MS = 5_000;
 /** Le serveur donne signe de vie toutes les 25 s. */
 const SILENCE_MS = 60_000;
-const RETRY_MIN_MS = 30_000;
+const RETRY_MIN_MS = 5_000;
 const RETRY_MAX_MS = 300_000;
 
 const statusListeners = new Set<() => void>();
@@ -162,8 +160,8 @@ export function useLiveEvents(onEvent: Listener) {
   }, []);
 }
 
-/** Écart d'une liste relue périodiquement : le sien sans flux, celui de sécurité avec. */
+/** Écart d'une liste relue périodiquement ; aucun relevé flux ouvert : tout est relu à sa réouverture (4 à 5 min). */
 export function useLiveInterval() {
   const active = useLive();
-  return (ms: number) => (active ? Math.max(ms, LIVE_SAFETY_MS * 2) : ms);
+  return (ms: number) => (active ? (false as const) : ms);
 }
