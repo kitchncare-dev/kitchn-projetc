@@ -173,6 +173,9 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   const startable = !started && (quote?.status === "ACCEPTED" || quote?.status === "SCHEDULED");
   const closable =
     Boolean(diagnosis) && !started && (!quote || quote.status === "EXPIRED");
+  // Rapport envoyé, pas encore de devis : le devis est facultatif (F15), les deux suites restent ouvertes. Cause
+  // identifiée : le devis en tête, la clôture repliée ; sinon l'inverse.
+  const quoteFirst = closable && !quote && Boolean(diagnosis?.cause_identified);
   const interventionSection = started ? (
     <Panel id="intervention-title" title="Intervention" tone="highlight">
       {started.status === "STARTED" ? (
@@ -255,13 +258,22 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
     </>
   );
 
+  const closeBlock = (
+    <>
+      <p className="text-sm text-muted-foreground">
+        {quote ? "Le devis n'a pas abouti." : "Pas de réparation à proposer ?"} Clôturez avec votre rapport.
+      </p>
+      <CloseWithReport assignmentId={assignment.id} />
+    </>
+  );
+
   // L'action du moment passe en tête, dans la seule carte de la page ; le reste se replie en lignes (2026-12-18).
   type Primary = "intervention" | "start" | "close" | "diagnosis" | "quote" | "travel";
   const primary: Primary = started
     ? "intervention"
     : startable && quote
       ? "start"
-      : closable
+      : closable && !quoteFirst
         ? "close"
         : onSite && !diagnosis
           ? "diagnosis"
@@ -329,10 +341,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
       ) : null}
       {primary === "close" ? (
         <Panel id="close-title" title="Clôture" tone="highlight">
-          <p className="text-sm text-muted-foreground">
-            {quote ? "Le devis n'a pas abouti." : "Pas de réparation à proposer ?"} Clôturez avec votre rapport.
-          </p>
-          <CloseWithReport assignmentId={assignment.id} />
+          {closeBlock}
         </Panel>
       ) : null}
       {primary === "diagnosis" ? (
@@ -352,6 +361,8 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
       ) : null}
 
       <ul className="divide-y divide-border border-y border-border">
+        {closable && primary === "quote" ? <Fold title="Clôturer sans devis">{closeBlock}</Fold> : null}
+        {closable && !quote && primary === "close" ? <Fold title="Proposer un devis">{quoteBlock}</Fold> : null}
         {conversation ? (
           <MissionConversationRow assignmentId={assignment.id} conversation={conversation} counterpart={place.name ?? "le restaurant"} />
         ) : conversation === undefined ? (

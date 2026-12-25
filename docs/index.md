@@ -20,6 +20,7 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | Lancer un test de charge (k6, dev) | `architecture/tests-de-charge.md` (scripts : `apps/api/load/`) |
 | Réagir à une alerte (fiches pour l'humain) | `architecture/procedures-incident.md` |
 | Savoir pourquoi un choix technique a été fait | `architecture/decisions/` (ADR) |
+| Agent SRE : ce qu'il fait, runbooks en place, alertes couvertes | `architecture/aiops/guide.md` |
 | Agent SRE (AIOps) : plan, phases, MVP | `architecture/aiops/README.md` |
 
 ## Produit (`produit/`, modifié par le propriétaire uniquement)

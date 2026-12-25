@@ -1,7 +1,7 @@
 # ADR 0021 : agent SRE, moteur de règles et catalogue de runbooks
 
 - **Date** : 2026-12-19
-- **Statut** : **accepté par le propriétaire le 2026-12-20**. Moteur et règles écrits (lot 4) : `apps/sre-agent/src/policy/` et `apps/sre-agent/policies/*.yaml`. Aucun workflow n'existe (lot 5) : rien n'est exécuté.
+- **Statut** : **accepté par le propriétaire le 2026-12-20**. Moteur et règles écrits (lot 4) : `apps/sre-agent/src/policy/` et `apps/sre-agent/policies/*.yaml`. Workflows en place en dev depuis le lot 5 (exécution après approbation, L2). Liste à jour des runbooks et des alertes couvertes : `../aiops/guide.md`.
 - **ADR liés** : 0018, 0019, 0020, 0022.
 
 ## Contexte
