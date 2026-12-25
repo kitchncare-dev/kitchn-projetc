@@ -13,6 +13,8 @@ import { MediaGallery, MediaPhoto } from "@/components/media/media-gallery";
 import { ConversationUnavailable } from "@/components/messages/conversation";
 import { ConversationSheet } from "@/components/messages/conversation-sheet";
 import { MissionWatch } from "@/components/offline/live-updates";
+import { PreloadedPage } from "@/lib/offline/preload";
+import { keepAhead, readAhead, type PageSearch } from "@/lib/offline/preload-server";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
@@ -134,17 +136,19 @@ function QuoteSummary({ quote }: { quote: Quote }) {
   );
 }
 
-async function Mission({ params }: { params: Promise<{ id: string }> }) {
+type MissionData = Exclude<Awaited<ReturnType<typeof loadMission>>, null | undefined>;
+
+/** Tout ce que la page affiche ; `null` : session perdue, `undefined` : mission introuvable. */
+async function loadMission(id: string) {
   const context = await getTechnicianContext();
   if (!context) return null;
-  const { id } = await params;
   const token = context.session.accessToken;
   const assignment = await fetchAssignment(token, id);
   if (assignment === null) return null;
   if (assignment === undefined) {
     // Mission terminée : la demande n'est plus lisible en entier ; son résumé, le rapport, le devis, le compte rendu
     // et les messages le sont encore (historique, F16).
-    const [summary, diagnosis, quote, done, conversation, review] = await Promise.all([
+    const [summary, diagnosis, quote, intervention, conversation, review] = await Promise.all([
       fetchMissionHistoryItem(token, id),
       fetchDiagnosis(token, id),
       fetchQuote(token, id),
@@ -152,27 +156,57 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
       fetchConversation(token, missionMessagesPath(id)),
       fetchAssignmentReview(token, id),
     ]);
-    if (summary === null) return null;
-    if (!summary) notFound();
-    return (
-      <CompletedMission
-        summary={summary}
-        diagnosis={diagnosis ?? undefined}
-        quote={quote ?? undefined}
-        intervention={done ?? undefined}
-        conversation={conversation ?? undefined}
-        review={review?.review ?? undefined}
-      />
-    );
+    if (!summary) return summary;
+    return { completed: true as const, summary, diagnosis, quote, intervention, conversation, review };
   }
-  const request = assignment.service_request;
-  const onSite = request.status === "IN_PROGRESS" || assignment.arrival.status === "CONFIRMED";
+  const onSite = assignment.service_request.status === "IN_PROGRESS" || assignment.arrival.status === "CONFIRMED";
   const [[diagnosis, quote, intervention], conversation] = await Promise.all([
     onSite
       ? Promise.all([fetchDiagnosis(token, id), fetchQuote(token, id), fetchIntervention(token, id)])
       : Promise.resolve([undefined, undefined, undefined] as const),
     fetchConversation(token, missionMessagesPath(id)),
   ]);
+  return { completed: false as const, assignment, onSite, diagnosis, quote, intervention, conversation };
+}
+
+/** Page préchargée depuis une liste : gardée par le navigateur seulement si tout a pu être lu. */
+async function loadMissionAhead(id: string, version: string): Promise<MissionData | null> {
+  "use cache: private";
+  keepAhead();
+  void version; // une copie par version
+  try {
+    const data = await loadMission(id);
+    return data?.conversation ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function Mission({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: PageSearch }) {
+  const { id } = await params;
+  const { data, version } = await readAhead(
+    searchParams,
+    (maj) => loadMissionAhead(id, maj),
+    () => loadMission(id),
+  );
+  if (data === null) return null;
+  if (data === undefined) notFound();
+  if (data.completed)
+    return (
+      <>
+        <PreloadedPage id={id} version={version} />
+        <CompletedMission
+          summary={data.summary}
+          diagnosis={data.diagnosis ?? undefined}
+          quote={data.quote ?? undefined}
+          intervention={data.intervention ?? undefined}
+          conversation={data.conversation ?? undefined}
+          review={data.review?.review ?? undefined}
+        />
+      </>
+    );
+  const { assignment, onSite, diagnosis, quote, intervention, conversation } = data;
+  const request = assignment.service_request;
   const started = intervention ?? undefined;
   const startable = !started && (quote?.status === "ACCEPTED" || quote?.status === "SCHEDULED");
   const closable =
@@ -298,6 +332,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="flex flex-col gap-6">
       <MissionWatch assignmentId={assignment.id} />
+      <PreloadedPage id={assignment.id} version={version} />
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <EquipmentIcon name={equipmentName(request.equipment)} />
@@ -488,7 +523,6 @@ function MissionConversationRow({
         counterpart={counterpart}
         href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
         liveId={assignmentId}
-        unreadFrom={{ href: `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages/non-lus` }}
         send={sendMissionMessage.bind(null, assignmentId)}
         videoTarget={{ kind: "mission-messages", id: assignmentId }}
       />
@@ -672,7 +706,7 @@ function MissionSkeleton() {
   );
 }
 
-export default function MissionPage({ params }: PageProps<"/technicien/affectations/[id]">) {
+export default function MissionPage({ params, searchParams }: PageProps<"/technicien/affectations/[id]">) {
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-2xl">
@@ -685,7 +719,7 @@ export default function MissionPage({ params }: PageProps<"/technicien/affectati
         </Link>
         <div className="mt-4">
           <Suspense fallback={<MissionSkeleton />}>
-            <Mission params={params} />
+            <Mission params={params} searchParams={searchParams} />
           </Suspense>
         </div>
       </div>

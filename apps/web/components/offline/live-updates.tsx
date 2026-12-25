@@ -8,6 +8,7 @@ import { NOTIFICATIONS_KEY } from "@/lib/customer/notifications";
 import { ONGOING_KEY } from "@/lib/customer/ongoing";
 import { REQUESTS_KEY } from "@/lib/customer/requests";
 import { subscribeLive, useLive, useLiveConnection, useLiveEvents, type LiveType } from "@/lib/offline/live";
+import { usePreloadVersions } from "@/lib/offline/preload";
 import { MISSION_MAP_KEY } from "@/lib/technician/mission-map";
 import { ASSIGNMENTS_KEY, OFFERS_KEY } from "@/lib/technician/offers";
 
@@ -30,6 +31,7 @@ export function LiveUpdates() {
   const pending = useRef(new Set<string>());
   const timer = useRef<number | undefined>(undefined);
   useLiveConnection();
+  usePreloadVersions();
 
   function reread(keys: readonly string[]) {
     if (!keys.length) return;

@@ -29,6 +29,7 @@ import {
   withoutRequest,
 } from "@/lib/customer/requests";
 import { bffGet } from "@/lib/offline/bff";
+import { usePreloadedLink } from "@/lib/offline/preload";
 import { useLiveInterval } from "@/lib/offline/live";
 import { useIsOffline } from "@/lib/offline/connection";
 import { cn } from "@/lib/utils";
@@ -234,6 +235,9 @@ function RequestRow({
   const decisionNeeded = request.allowed_actions.includes("accept_price_increase");
   const relaunchable = request.allowed_actions.includes("relaunch");
   const href = `/demandes/${encodeURIComponent(request.id)}`;
+  // Intervention en cours : son suivi est préchargé (ADR 0027)
+  const ongoing = request.status === "ASSIGNED" || request.status === "IN_PROGRESS";
+  const link = usePreloadedLink(href, request.id, request, ongoing);
   const closedAt = request.closed_at ? new Date(request.closed_at) : null;
   const sentAt = closedAt ?? new Date(request.submitted_at ?? request.created_at);
   const date = closedAt
@@ -245,7 +249,7 @@ function RequestRow({
     .join(" · ");
   return (
     <li>
-      <CardLink href={href} lead={<EquipmentIcon name={request.equipment.display_name} />}>
+      <CardLink {...link} lead={<EquipmentIcon name={request.equipment.display_name} />}>
         <div className="flex items-baseline justify-between gap-3">
           <CardTitle className="min-w-0 truncate">{request.equipment.display_name}</CardTitle>
           <time dateTime={sentAt.toISOString()} title={date} className="shrink-0 text-sm text-muted-foreground tabular-nums">

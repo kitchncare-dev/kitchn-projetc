@@ -37,6 +37,8 @@ import { storedMediaItem } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { fetchConversation, requestMessagesPath } from "@/lib/messages/server";
 import { LINE_KIND_LABEL, awaitsTechnician, dateTimeFormat, formatCents, type Diagnosis, type Quote } from "@/lib/quote";
+import { PreloadedPage } from "@/lib/offline/preload";
+import { keepAhead, readAhead, type PageSearch } from "@/lib/offline/preload-server";
 import { getSessionContext } from "@/lib/session/context";
 import { customerOrganization } from "@/lib/session/organizations";
 
@@ -245,23 +247,23 @@ function RowLink({ icon, label, detail }: { icon: ReactNode; label: string; deta
   );
 }
 
-async function RequestView({ params }: { params: Promise<{ id: string }> }) {
+type RequestData = NonNullable<Awaited<ReturnType<typeof loadRequest>>>;
+
+/** Tout ce que la page affiche ; `null` : session perdue, `undefined` : demande introuvable. */
+async function loadRequest(id: string) {
   const session = await getSessionContext();
   const organization = session ? customerOrganization(session) : undefined;
   if (!session || !organization) return null; // le layout a déjà redirigé
-  const { id } = await params;
   const token = session.accessToken;
 
   const [request, history] = await Promise.all([fetchRequest(token, id), fetchStatusHistory(token, id)]);
-  if (request === null) return null; // session perdue : proxy.ts redirige à la prochaine navigation
-  if (request === undefined) notFound();
+  if (!request) return request; // session perdue : proxy.ts redirige à la prochaine navigation
   const withTechnician = request.assignment !== null;
   const started = request.status === "IN_PROGRESS" || request.status === "COMPLETED";
-  // Demande clôturée : le prix final (devis réalisé + déplacement) remplace le déplacement en tête de page
-  const completed = request.status === "COMPLETED";
-  const [finalPrice, review] = completed
-    ? await Promise.all([fetchFinalPrice(token, id), request.assignment ? fetchReview(token, id) : undefined])
-    : [undefined, undefined];
+  const [finalPrice, review] =
+    request.status === "COMPLETED"
+      ? await Promise.all([fetchFinalPrice(token, id), request.assignment ? fetchReview(token, id) : undefined])
+      : [undefined, undefined];
   const [diagnosis, quote, intervention, conversation, startCode, technicianCard] = withTechnician
     ? await Promise.all([
         fetchRequestDiagnosis(token, id),
@@ -272,6 +274,50 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         fetchTechnicianCard(token, id),
       ])
     : [undefined, undefined, undefined, undefined, undefined, undefined];
+  // Frais d'une relance, au barème du moment (l'API les recalcule ; on les affiche sur le bouton).
+  const relaunchFee = request.allowed_actions.includes("relaunch")
+    ? await estimateTravelFee(request.establishment.id, request.urgency)
+    : null;
+  return {
+    request,
+    history,
+    finalPrice,
+    review,
+    diagnosis,
+    quote,
+    intervention,
+    conversation,
+    startCode,
+    technicianCard,
+    relaunchFee,
+  };
+}
+
+/** Page préchargée depuis une liste : gardée par le navigateur seulement si tout a pu être lu. */
+async function loadRequestAhead(id: string, version: string): Promise<RequestData | null> {
+  "use cache: private";
+  keepAhead();
+  void version; // une copie par version
+  try {
+    const data = await loadRequest(id);
+    return data && (!data.request.assignment || data.conversation) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function RequestView({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: PageSearch }) {
+  const { id } = await params;
+  const { data, version } = await readAhead(
+    searchParams,
+    (maj) => loadRequestAhead(id, maj),
+    () => loadRequest(id),
+  );
+  if (data === null) return null;
+  if (data === undefined) notFound();
+  const { request, history, finalPrice, review, diagnosis, quote, intervention, conversation } = data;
+  const { startCode, technicianCard, relaunchFee } = data;
+  const withTechnician = request.assignment !== null;
 
   const can = (action: string) => request.allowed_actions.includes(action);
   const currency = request.currency ?? "EUR";
@@ -281,10 +327,6 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
       : URGENCY_LABEL[request.urgency];
   const line = progress(request);
   const increase = request.price_increase;
-  // Frais d'une relance, au barème du moment (l'API les recalcule ; on les affiche sur le bouton).
-  const relaunchFee = request.allowed_actions.includes("relaunch")
-    ? await estimateTravelFee(request.establishment.id, request.urgency)
-    : null;
   const assignment = request.assignment;
   const phase = phaseOf(request);
   // Refuser reste possible en attendant les créneaux du technicien, mais rien n'est alors attendu du client
@@ -295,6 +337,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col gap-8">
+      <PreloadedPage id={request.id} version={version} />
       {/* En-tête : avec qui, quand, combien ; l'avatar à droite. */}
       <section aria-labelledby="request-heading" className="flex flex-col gap-5">
         <div className="flex items-start justify-between gap-4">
@@ -496,7 +539,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
               counterpart={technician ?? "le technicien"}
               href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
               liveId={request.id}
-              unreadFrom={{ trackedRequest: request.id }}
+              tracked={request.id}
               send={sendRequestMessage.bind(null, request.id)}
               videoTarget={{ kind: "request-messages", id: request.id }}
             />
@@ -569,7 +612,7 @@ function RequestSkeleton() {
   );
 }
 
-export default function RequestPage({ params }: PageProps<"/demandes/[id]">) {
+export default function RequestPage({ params, searchParams }: PageProps<"/demandes/[id]">) {
   return (
     <main id="contenu" className="flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12">
       <div className="mx-auto w-full max-w-2xl">
@@ -582,7 +625,7 @@ export default function RequestPage({ params }: PageProps<"/demandes/[id]">) {
         </Link>
         <div className="mt-4">
           <Suspense fallback={<RequestSkeleton />}>
-            <RequestView params={params} />
+            <RequestView params={params} searchParams={searchParams} />
           </Suspense>
         </div>
       </div>

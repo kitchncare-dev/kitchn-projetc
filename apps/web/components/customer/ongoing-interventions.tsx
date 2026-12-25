@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { CardLink, CardList, CardMeta, CardTitle } from "@/components/ui/card-list";
@@ -15,6 +15,7 @@ import {
 import { technicianName } from "@/lib/customer/request-detail";
 import { bffGet } from "@/lib/offline/bff";
 import { useLiveInterval } from "@/lib/offline/live";
+import { usePreloadedLink } from "@/lib/offline/preload";
 import { useIsOffline } from "@/lib/offline/connection";
 import { dateTimeFormat } from "@/lib/quote";
 import { dayKey } from "@/lib/schedule/types";
@@ -76,19 +77,27 @@ export function OngoingInterventions({ ownerId, initial }: { ownerId: string; in
         {items.map((item) => {
           const when = moment(item, updatedAt);
           return (
-            <li key={item.service_request_id}>
-              <CardLink href={`/demandes/${item.service_request_id}`}>
-                <StatusPill tone={item.action_required ? "action" : "progress"}>{STEP_LABEL[item.step]}</StatusPill>
-                <CardTitle>{item.equipment_name}</CardTitle>
-                {when ? <CardMeta className="font-medium text-foreground tabular-nums">{when}</CardMeta> : null}
-                <CardMeta>
-                  {[technicianName(item.technician), item.establishment_name].filter(Boolean).join(" · ")}
-                </CardMeta>
-              </CardLink>
-            </li>
+            <OngoingRow key={item.service_request_id} item={item}>
+              <StatusPill tone={item.action_required ? "action" : "progress"}>{STEP_LABEL[item.step]}</StatusPill>
+              <CardTitle>{item.equipment_name}</CardTitle>
+              {when ? <CardMeta className="font-medium text-foreground tabular-nums">{when}</CardMeta> : null}
+              <CardMeta>
+                {[technicianName(item.technician), item.establishment_name].filter(Boolean).join(" · ")}
+              </CardMeta>
+            </OngoingRow>
           );
         })}
       </CardList>
     </section>
+  );
+}
+
+/** Le suivi de l'intervention est préchargé : il s'affiche au clic sans attendre (ADR 0027). */
+function OngoingRow({ item, children }: { item: OngoingIntervention; children: ReactNode }) {
+  const link = usePreloadedLink(`/demandes/${item.service_request_id}`, item.service_request_id, item);
+  return (
+    <li>
+      <CardLink {...link}>{children}</CardLink>
+    </li>
   );
 }
