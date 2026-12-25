@@ -1,3 +1,5 @@
+import { plain, spellsPhone, withoutDates } from './spoken-phone.js';
+
 /** Règles de la messagerie d'une demande (F22), sans dépendance : testées seules. */
 
 /** Longueur maximale d'un message (caractères). */
@@ -57,11 +59,16 @@ const SEP = String.raw`[\s.\-/]*`;
 const CONTACT_PATTERNS: [ContactKind, RegExp][] = [
   [
     'email',
-    /[a-z0-9._%+-]+\s*(?:@|\(at\)|\[at\]|\barobase\b)\s*[a-z0-9-]+(?:\.[a-z0-9-]+)*\s*\.\s*[a-z]{2,}/i,
+    /[a-z0-9._%+-]+\s*(?:@|\(at\)|\[at\]|\baroba[sz]e?\b)\s*[a-z0-9-]+(?:\.[a-z0-9-]+)*\s*\.\s*[a-z]{2,}/i,
+  ],
+  // Fournisseur nommé, sans « point com » : « jean arobase gmail », « jean dupont chez hotmail »
+  [
+    'email',
+    /(?:@|\baroba[sz]e?|\bat|\bchez|\bsur)\s*(?:g\s?mail|hotmail|outlook|yahoo|icloud|laposte\s*\.\s*net|wanadoo|proton\s?mail)\b/i,
   ],
   [
     'link',
-    /https?:\/\/|\bwww\s*\.|\b[a-z0-9-]{2,}\s*\.\s*(?:com|fr|net|org|io|eu|be|ch|info|biz|me|co|app|link|ly|site|online|shop|store|pro)\b/i,
+    /https?:\/\/|\bwww\s*\.|\b[a-z0-9-]{2,}\s*\.\s*(?:com|fr|net|org|biz)\b|\b[a-z0-9-]{2,}\.(?:io|eu|be|ch|info|me|co|app|link|ly|site|online|shop|store|pro)\b/i,
   ],
   // Numéros français (06 12 34 56 78, 06.12.34.56.78, +33 6 12 34 56 78, 0033…) et internationaux (+xx…)
   [
@@ -70,19 +77,26 @@ const CONTACT_PATTERNS: [ContactKind, RegExp][] = [
       String.raw`(?:\+|\b00)${SEP}33${SEP}(?:\(0\))?${SEP}[1-9](?:${SEP}\d){8}|(?<!\d)0[1-9](?:${SEP}\d){8}(?!\d)|\+\d(?:${SEP}\d){7,13}`,
     ),
   ],
-  ['app', /\b(?:whats\s*app|telegram|snapchat|messenger|wa\.me)\b/i],
+  [
+    'app',
+    /\b(?:w(?:h)?at+'?s?\s*ap+|telegram|snapchat|messenger|instagram|facebook|viber|skype|wa\.me)\b/i,
+  ],
 ];
 
 /**
  * Modération automatique de la messagerie : refuse les coordonnées (liens, e-mails, numéros de téléphone,
  * applications de messagerie) pour que les échanges restent sur la plateforme. Renvoie la première trouvée (e-mail avant lien :
  * une adresse contient un nom de domaine).
+ * Les numéros écrits en lettres ou mal orthographiés sont lus par spoken-phone.ts.
  * Les montants (« 1 250 € »), heures (« 14h30 »), dates et références de pièces passent.
  */
 export function contactDetailsIn(text: string): ContactKind | null {
+  const clean = withoutDates(plain(text))
+    // « exemple point fr » ; « point » reste un mot partout ailleurs
+    .replace(/\s+(?:point|dot)\s+(?=(?:com|fr|net|org)\b)/g, '.');
   for (const [kind, pattern] of CONTACT_PATTERNS)
-    if (pattern.test(text)) return kind;
-  return null;
+    if (pattern.test(clean)) return kind;
+  return spellsPhone(text) ? 'phone' : null;
 }
 
 /** Message d'erreur de la modération, adressé à l'auteur. */
