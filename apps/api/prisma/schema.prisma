@@ -107,6 +107,7 @@ model User {
   interventionsAsTechnician  Intervention[]                 @relation("InterventionTechnicianUser")
   interventionPhotosCreated  InterventionPhoto[]            @relation("InterventionPhotoCreatedBy")
   messagesWritten            ServiceRequestMessage[]        @relation("ServiceRequestMessageAuthor")
+  messageHolds               MessageHold[]                  @relation("MessageHoldAuthor")
   reviewsWritten             ServiceRequestReview[]         @relation("ServiceRequestReviewAuthor")
   reviewsReceived            ServiceRequestReview[]         @relation("ServiceRequestReviewTechnician")
   reviewReportsMade          ReviewReport[]                 @relation("ReviewReportReporter")
@@ -1772,6 +1773,7 @@ model Assignment {
   quote             Quote?
   intervention      Intervention?
   messages          ServiceRequestMessage[]
+  messageHolds      MessageHold[]
   startCode         AssignmentStartCode?
   reviews           ServiceRequestReview[]
 
@@ -2279,6 +2281,43 @@ model ServiceRequestMessage {
   @@index([technicianOrganizationId])
   @@index([authorUserId])
   @@map("service_request_messages")
+}
+
+enum MessageHoldStatus {
+  /// En attente : visible de son auteur seul
+  PENDING
+  /// Parti : le message porte le même identifiant dans service_request_messages
+  RELEASED
+  /// Jamais envoyé : il complétait un numéro de téléphone, ou la conversation s'est fermée
+  BLOCKED
+
+  @@map("message_hold_status")
+}
+
+/// Message retenu avant l'envoi (F22) : il pourrait poursuivre un numéro de téléphone découpé en plusieurs messages.
+/// Le texte est effacé dès que l'attente se termine, partie ou non.
+model MessageHold {
+  id                       String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String            @map("organization_id") @db.Uuid
+  serviceRequestId         String            @map("service_request_id") @db.Uuid
+  assignmentId             String            @map("assignment_id") @db.Uuid
+  technicianOrganizationId String            @map("technician_organization_id") @db.Uuid
+  authorUserId             String            @map("author_user_id") @db.Uuid
+  authorSide               MessageAuthorSide @map("author_side")
+  authorFirstName          String            @map("author_first_name") @db.VarChar(100)
+  body                     String?           @db.VarChar(2000)
+  status                   MessageHoldStatus @default(PENDING)
+  heldUntil                DateTime          @map("held_until") @db.Timestamptz(6)
+  createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignment Assignment @relation(fields: [assignmentId, serviceRequestId, organizationId, technicianOrganizationId], references: [id, serviceRequestId, organizationId, technicianOrganizationId], onDelete: Restrict)
+  author     User       @relation("MessageHoldAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+
+  @@index([assignmentId, serviceRequestId, organizationId, technicianOrganizationId])
+  @@index([authorUserId, status])
+  @@index([status, heldUntil])
+  @@map("message_holds")
 }
 
 /// Dernière lecture de la conversation d'une demande par une personne (F22) : les messages de l'autre côté reçus

@@ -12,6 +12,8 @@ export const QUOTES_QUEUE = 'quotes';
 export const INTERVENTIONS_QUEUE = 'interventions';
 /** File des fichiers : analyse antivirus après un dépôt, et balayage toutes les 5 minutes (ADR 0028). */
 export const FILES_QUEUE = 'files';
+/** Messages en attente à faire partir (F22). */
+export const MESSAGES_QUEUE = 'messages';
 
 /**
  * Connexion à Redis (Memorystore, ADR 0010) : REDIS_HOST, REDIS_PORT, REDIS_AUTH (mot de passe AUTH) et

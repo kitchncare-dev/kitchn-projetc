@@ -49,6 +49,10 @@ const FILLERS = new Set(
 const CALL_CONTEXT =
   /\b(?:appel\w*|rappel\w*|tel|telephon\w*|portable|joindre|joignable|sms|texto\w*)\b/;
 
+/** Unités : « 34 euros », « vingt minutes » ne sont pas un morceau de numéro. */
+const UNIT =
+  /^(?:[€$%=]|euros?|centimes?|h|heures?|min|minutes?|secondes?|jours?|semaines?|mois|ans?|mm|cm|m|metres?|km|kg|g|grammes?|l|litres?|v|volts?|w|kw|watts?|amperes?|bars?|degres?|fois|pieces?|joints?|vis|unites?)$/;
+
 type NumberToken = {
   value: number;
   /** Écrit en chiffres : ses chiffres tels quels ; en lettres : ceux du nombre. */
@@ -105,6 +109,15 @@ function numbersIn(word: string): number[] | null {
 
 /** Suites de nombres du texte ; tout autre mot, une unité (€, %) ou une date les interrompt. */
 function runsOf(text: string): NumberToken[][] {
+  return scan(text).runs;
+}
+
+/** Suites de nombres, sans ceux qui portent une unité si `units` ; `others` : nombre d'autres mots. */
+function scan(
+  text: string,
+  units = false,
+): { runs: NumberToken[][]; others: number } {
+  let others = 0;
   const runs: NumberToken[][] = [[]];
   for (const [token] of text.matchAll(/\d+|[a-z]+|[€$%=|]/g)) {
     const run = runs[runs.length - 1];
@@ -117,9 +130,13 @@ function runsOf(text: string): NumberToken[][] {
     if (numbers)
       for (const value of numbers)
         run.push({ value, digits: String(value), word: true });
-    else if (run.length) runs.push([]);
+    else {
+      others += 1;
+      if (units && UNIT.test(token)) run.pop();
+      if (run.length) runs.push([]);
+    }
   }
-  return runs;
+  return { runs: runs.filter((run) => run.length), others };
 }
 
 /**
@@ -188,14 +205,16 @@ const VALID_DATE =
 /** Dates retirées : « 05/12/2026 14h » a dix chiffres, comme un numéro. */
 export const withoutDates = (text: string) => text.replace(VALID_DATE, ' le ');
 
-/** Un numéro de téléphone français est écrit dans ce texte, en lettres, en chiffres ou les deux. */
-export function spellsPhone(text: string): boolean {
-  const clean = withoutDates(plain(text))
-    // Heure (« 08:30 ») et nombre à virgule (« 2,5 ») isolés
+/** Texte prêt à être découpé : sans date, heure (« 08:30 »), nombre à virgule ni liste qui part de zéro. */
+const prepared = (text: string) =>
+  withoutDates(plain(text))
     .replace(/(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?!\d|:\d)/g, ' heure ')
     .replace(/(?<![\d,])\d+,\d+(?!\d|,\d)/g, ' decimal ')
-    // Liste qui part de zéro (« 0, 5, 10, 15 »)
     .replace(/(?<!\d)0(?=,\s*\d)/g, ' liste ');
+
+/** Un numéro de téléphone français est écrit dans ce texte, en lettres, en chiffres ou les deux. */
+export function spellsPhone(text: string): boolean {
+  const clean = prepared(text);
   const context = CALL_CONTEXT.test(clean);
   return runsOf(clean).some((run) =>
     holdsPhone(
@@ -204,4 +223,92 @@ export function spellsPhone(text: string): boolean {
       context && run.every((token) => token.digits.length <= 2),
     ),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Numéro découpé en plusieurs messages
+// ---------------------------------------------------------------------------
+
+const PHONE_DIGITS = 10;
+/** Début d'un numéro français, incomplet. */
+const isPhoneStart = (digits: string) => /^0(?:[1-9]\d{0,7})?$/.test(digits);
+
+/** Morceaux de numéro d'un message : suites d'au moins deux chiffres, ou un chiffre seul sans autre mot. */
+function fragmentsOf(text: string): NumberToken[][] {
+  const clean = prepared(text)
+    .replace(
+      /(?:\+|\b00|\bplus\s+)\s*(?:33|trente[\s-]*trois)\s*(?:\(0\))?/g,
+      ' 0 ',
+    )
+    // « le 05/12 » : une date sans année
+    .replace(/\b(?:le|du|au)\s+\d{1,2}\/\d{1,2}\b/g, ' date ')
+    // Chiffres collés à des lettres (« E06 », « 14h30 », « 4A-221 ») : une référence ou une heure
+    .replace(/\b(?=\w*\d)(?=\w*[a-z])\w+(?:-\w+)*/g, (word) =>
+      (word.match(/[a-z]+/g) ?? []).every((part) => numbersIn(part))
+        ? word
+        : ' reference ',
+    );
+  const { runs, others } = scan(clean, true);
+  return runs.filter(
+    (run) =>
+      run.reduce((total, token) => total + token.digits.length, 0) >= 2 ||
+      (others === 0 && runs.length === 1),
+  );
+}
+
+/** Ce message contient des nombres qui pourraient commencer ou poursuivre un numéro. */
+export const hasPhoneFragment = (text: string) => fragmentsOf(text).length > 0;
+
+/** Lectures de `run` à partir de `from`, ajoutées à `before` : numéro complet atteint, et suites lues en entier. */
+function extend(
+  before: string,
+  run: NumberToken[],
+  from = 0,
+): { complete: boolean; whole: string[] } {
+  const states = new Map<number, Set<string>>([[from, new Set([before])]]);
+  let complete = false;
+  for (let at = from; at < run.length; at += 1)
+    for (const read of states.get(at) ?? [])
+      for (const [digits, used] of readings(run, at)) {
+        const next = read + digits;
+        if (next.length > PHONE_DIGITS) continue;
+        if (isPhone(next, false)) complete = true;
+        const reached = states.get(at + used) ?? new Set<string>();
+        states.set(at + used, reached.add(next));
+      }
+  return { complete, whole: [...(states.get(run.length) ?? [])] };
+}
+
+/**
+ * Suite de messages d'une même personne, du plus ancien au plus récent : `complete` si `text` achève un numéro
+ * commencé avant lui, `partial` s'il le poursuit (à mettre en attente), `null` sinon. Le premier morceau ne se
+ * distingue pas d'un nombre ordinaire : il n'est jamais retenu. Les messages sans rapport, entre deux, sont ignorés.
+ */
+export function splitPhone(
+  previous: string[],
+  text: string,
+): 'partial' | 'complete' | null {
+  const starts = new Set<string>();
+  for (const message of previous)
+    for (const run of fragmentsOf(message)) {
+      for (const start of [...starts])
+        for (const next of extend(start, run).whole)
+          if (isPhoneStart(next)) starts.add(next);
+      for (let from = 0; from < run.length; from += 1)
+        for (const start of extend('', run, from).whole)
+          if (isPhoneStart(start)) starts.add(start);
+    }
+  let partial = false;
+  const reached = new Set(starts);
+  for (const run of fragmentsOf(text))
+    for (const start of [...reached]) {
+      const { complete, whole } = extend(start, run);
+      if (complete) return 'complete';
+      for (const next of whole)
+        if (isPhoneStart(next)) {
+          partial = true;
+          reached.add(next);
+        }
+    }
+  return partial ? 'partial' : null;
 }

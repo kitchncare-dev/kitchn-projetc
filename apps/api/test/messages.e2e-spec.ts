@@ -15,6 +15,7 @@ import {
   MemoryVideoSourceStorage,
   VideoSourceStorage,
 } from '../src/modules/files/video-source-storage.js';
+import { MessageHoldsService } from '../src/modules/messages/message-holds.service.js';
 import { Geocoder } from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
 import { enrollMfa } from './mfa-helper.js';
@@ -386,6 +387,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       author_side: string;
       author_first_name: string;
       mine: boolean;
+      held_until: string | null;
       body: string | null;
       photo: {
         original_name: string;
@@ -399,6 +401,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       open: boolean;
       allowed_actions: string[];
       items: Message[];
+      held: Message[];
       total: number;
       unread_count: number;
     };
@@ -927,6 +930,110 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
             .expect(422),
         ),
       ).toBe('message_contact_details');
+    });
+
+    describe('numéro de téléphone découpé en plusieurs messages', () => {
+      let split: { requestId: string; assignmentId: string };
+      const write = (body: string) =>
+        http()
+          .post(technicianPath(split.assignmentId))
+          .set(tech.auth)
+          .send({ body });
+      const seen = () => conversation(customerPath(split.requestId), client);
+      const own = () => conversation(technicianPath(split.assignmentId), tech);
+      const sweep = (minutes: number) =>
+        app.get(MessageHoldsService).sweep(minutesFrom(Date.now(), minutes));
+      const bodies = (items: Message[]) => items.map(({ body }) => body);
+
+      beforeAll(async () => {
+        split = await assignedRequest('Four numéro découpé');
+      });
+
+      it('premier bloc envoyé, le suivant attend, le numéro complet bloque tout', async () => {
+        const first = (await write('06 12').expect(201)).body as Message;
+        expect(first).toMatchObject({ held_until: null });
+        const second = (await write('34 56').expect(201)).body as Message;
+        expect(second).toMatchObject({
+          body: '34 56',
+          held_until: expect.any(String) as string,
+        });
+
+        // Vu de son auteur seul, ni compté ni notifié
+        expect(bodies((await own()).held)).toEqual(['34 56']);
+        const other = await seen();
+        expect(bodies(other.items)).toEqual(['06 12']);
+        expect(other).toMatchObject({ held: [], total: 1, unread_count: 1 });
+        await asUser(client.id, async () => {
+          const { rows } = await runtime.query(
+            'SELECT id FROM app.message_holds',
+          );
+          expect(rows).toEqual([]);
+        });
+        // Avant l'échéance, rien ne part
+        await sweep(1);
+        expect(bodies((await seen()).items)).toEqual(['06 12']);
+
+        // Un message ordinaire passe pendant l'attente
+        await write('Le joint est abîmé').expect(201);
+        const refused = await write('78 90').expect(422);
+        expect(code(refused)).toBe('message_contact_details');
+        expect((await own()).held).toEqual([]);
+
+        // Jamais envoyé, même après l'échéance, et le texte n'est pas gardé
+        await sweep(10);
+        expect(bodies((await seen()).items)).toEqual([
+          '06 12',
+          'Le joint est abîmé',
+        ]);
+        await asUser(tech.id, async () => {
+          const { rows } = await runtime.query(
+            'SELECT status, body FROM app.message_holds WHERE assignment_id = $1',
+            [split.assignmentId],
+          );
+          expect(rows).toEqual([{ status: 'BLOCKED', body: null }]);
+        });
+      });
+
+      it('sans suite : le message part à l’échéance, une seule fois, non lu', async () => {
+        await http()
+          .post(`${customerPath(split.requestId)}/read`)
+          .set(client.auth)
+          .expect(204);
+        const held = (await write('34 à table, 56 au bar').expect(201))
+          .body as Message & { held_until: string };
+        expect(held.held_until).not.toBeNull();
+        await Promise.all([sweep(3), sweep(3)]);
+        const { items, unread_count } = await seen();
+        expect(items.filter(({ id }) => id === held.id)).toMatchObject([
+          { body: '34 à table, 56 au bar', held_until: null, mine: false },
+        ]);
+        expect(unread_count).toBe(1);
+        expect((await own()).held).toEqual([]);
+      });
+
+      it('photo avec un morceau de numéro : la photo part, la légende attend', async () => {
+        split = await assignedRequest('Four numéro et photo');
+        await write('06 12').expect(201);
+        const sent = (
+          await http()
+            .post(technicianPath(split.assignmentId))
+            .set(tech.auth)
+            .field('body', '34 56')
+            .attach('file', PNG, { filename: 'plaque.png' })
+            .expect(201)
+        ).body as Message;
+        expect(sent).toMatchObject({ body: null, held_until: null });
+        expect(sent.photo).not.toBeNull();
+        expect(bodies((await own()).held)).toEqual(['34 56']);
+      });
+
+      it('envois simultanés : jamais le numéro entier', async () => {
+        const results = await Promise.all([write('34 56'), write('78 90')]);
+        expect(results.map(({ status }) => status)).toContain(422);
+        await sweep(10);
+        const text = bodies((await seen()).items).join(' ');
+        expect(/34 56.*78 90|78 90.*34 56/.test(text)).toBe(false);
+      });
     });
 
     it('toujours ouverte après la clôture, pour les deux côtés', async () => {

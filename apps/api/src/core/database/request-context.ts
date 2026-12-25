@@ -12,6 +12,7 @@ export interface RequestContext {
    * demandes (lecture et écriture entre l'organisation cliente et les techniciens) ; « quotes » celles des délais
    * des devis (passage périodique, sans utilisateur) ; « interventions » celles de la clôture d'une demande par le
    * technicien (F16 : statut de la demande, fin de l'affectation, entrée vérifiée de l'historique de l'équipement).
+   * « messages » : les messages en attente arrivés à échéance (F22, worker), pour les faire partir.
    * Jamais posé depuis une donnée reçue.
    */
   system?: SystemContext;
@@ -20,7 +21,8 @@ export interface RequestContext {
 }
 
 /** Traitements système connus des politiques RLS (fonction app.current_system()). */
-export type SystemContext = 'dispatch' | 'quotes' | 'interventions';
+export type SystemContext =
+  'dispatch' | 'quotes' | 'interventions' | 'messages';
 
 export const requestContext = new AsyncLocalStorage<RequestContext>();
 
@@ -64,6 +66,12 @@ export function asDispatchSystem<T>(fn: () => Promise<T>): Promise<T> {
 export function asQuotesSystem<T>(fn: () => Promise<T>): Promise<T> {
   const parent = requestContext.getStore() ?? {};
   return requestContext.run({ ...parent, system: 'quotes' }, fn);
+}
+
+/** Exécute fn dans le contexte système « messages » (messages en attente à échéance, F22). Attendre dans fn. */
+export function asMessagesSystem<T>(fn: () => Promise<T>): Promise<T> {
+  const parent = requestContext.getStore() ?? {};
+  return requestContext.run({ ...parent, system: 'messages' }, fn);
 }
 
 /** Exécute fn dans le contexte système « interventions » (clôture d'une demande, F16). Attendre dans fn. */

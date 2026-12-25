@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { splitPhone } from './spoken-phone.js';
 import {
   contactDetailsIn,
   conversationActions,
@@ -124,5 +125,81 @@ describe('contactDetailsIn : tenue à la charge', () => {
     const start = performance.now();
     contactDetailsIn(text.slice(0, 2000));
     expect(performance.now() - start).toBeLessThan(200);
+  });
+});
+
+describe('splitPhone (numéro découpé en plusieurs messages)', () => {
+  /** Verdict de chaque message, dans l'ordre. */
+  const verdicts = (messages: string[]) =>
+    messages.map((text, index) => splitPhone(messages.slice(0, index), text));
+
+  it.each([
+    [
+      ['06 12', '34 56 78'],
+      [null, 'complete'],
+    ],
+    [
+      ['06 12', '34 56', '78 90'],
+      [null, 'partial', 'complete'],
+    ],
+    [
+      ['06', '12', '34', '56', '78'],
+      [null, 'partial', 'partial', 'partial', 'complete'],
+    ],
+    [
+      ['zéro six douze', 'trente quatre', 'cinquante six 78'],
+      [null, 'partial', 'complete'],
+    ],
+    [
+      ['mon numéro commence par 06 12', 'ensuite 34 56', 'et la fin 78, merci'],
+      [null, 'partial', 'complete'],
+    ],
+    [
+      ['06 12', 'bonjour', '34 56', "j'arrive dans 20 minutes", '78'],
+      [null, null, 'partial', null, 'complete'],
+    ],
+    [
+      ['+33 6 12', '34 56 78'],
+      [null, 'complete'],
+    ],
+    [
+      ['0612', '345678'],
+      [null, 'complete'],
+    ],
+    [
+      ['06 12', '34 56 78 et encore 99'],
+      [null, 'complete'],
+    ],
+    [
+      [...'0612345678'],
+      [null, ...Array<string>(8).fill('partial'), 'complete'],
+    ],
+  ])('%j', (messages, expected) => {
+    expect(verdicts(messages)).toEqual(expected);
+  });
+
+  it.each([
+    [['Le code du portail est 4821', 'Étage 3, porte 12', 'Je pars à 14h30']],
+    [['Je passe le 05/12', 'plutôt vers 14 h 30', 'comptez 120 euros']],
+    [['Erreur E06 affichée', 'puis E12', 'et code 34']],
+    [
+      [
+        'Il est 08:30',
+        'je pars dans 20 minutes',
+        'au 12 rue Pasteur 75011 Paris',
+      ],
+    ],
+    [['Il faut 2 joints', 'et 3 vis', 'soit 45 euros']],
+    [['un ou deux', 'oui', 'plutôt deux', 'dix personnes']],
+    [['Référence 4A-221-3080', 'numéro de série 123456', 'puissance 34 kW']],
+  ])('laisse passer %j', (messages) => {
+    expect(verdicts(messages)).toEqual(messages.map(() => null));
+  });
+
+  it('beaucoup de messages longs : lu vite', () => {
+    const long = 'zéro six quatre vingt dix '.repeat(75);
+    const start = performance.now();
+    splitPhone(Array<string>(20).fill(long), long);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });
