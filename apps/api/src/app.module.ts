@@ -26,6 +26,7 @@ import { DispatchModule } from './modules/dispatch/dispatch.module.js';
 import { QuotesModule } from './modules/quotes/quotes.module.js';
 import { InterventionsModule } from './modules/interventions/interventions.module.js';
 import { MessagesModule } from './modules/messages/messages.module.js';
+import { TrackingModule } from './modules/tracking/tracking.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { ClientTechniciansModule } from './modules/client-technicians/client-technicians.module.js';
 import { SparePartsModule } from './modules/spare-parts/spare-parts.module.js';
@@ -63,6 +64,7 @@ import { UsersModule } from './modules/users/users.module.js';
     QuotesModule,
     InterventionsModule,
     MessagesModule,
+    TrackingModule,
     ReviewsModule,
     ClientTechniciansModule,
     SparePartsModule,

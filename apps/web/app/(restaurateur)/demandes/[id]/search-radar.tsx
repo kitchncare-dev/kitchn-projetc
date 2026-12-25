@@ -1,21 +1,29 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { toast } from "@/components/ui/toaster";
+import { publishUnread, type Tracking, type TrackingPace } from "@/lib/customer/tracking";
+import { bffGet, SessionLostError } from "@/lib/offline/bff";
+import { useAdaptivePolling } from "@/lib/offline/use-adaptive-polling";
 
 // R03 : la page suit d'elle-même l'avancement de la demande (F14 à F16). Le navigateur relit une empreinte courte
 // de l'état (/bff/demandes/{id}/etat) et ne relit toute la page que si elle a changé : technicien trouvé, en route,
-// arrivé, devis reçu, clôture. Rien n'est décidé ici : l'état vient de l'API. Temps réel par relecture, en
-// attendant un canal poussé (docs/architecture/decisions, temps réel).
+// arrivé, devis reçu, clôture. La même relecture donne les messages non lus à la ligne « Messages ». Rien n'est
+// décidé ici : l'état et le rythme viennent de l'API (ADR 0027, option 1 ; un canal poussé viendra ensuite).
 
-/** Pendant la recherche : assez souvent pour voir l'acceptation tout de suite. */
-const SEARCH_EVERY_MS = 4_000;
-/** Technicien affecté, intervention en cours : départ, arrivée, devis. */
-const ACTIVE_EVERY_MS = 10_000;
-/** Plus rien ne change : brouillon, demande clôturée ou annulée. */
-const FINAL = new Set(["DRAFT", "COMPLETED", "CANCELLED"]);
+/**
+ * Écart entre deux relectures, selon le rythme conseillé par l'API. Recherche : voir l'acceptation tout de suite.
+ * Départ, arrivée ou devis attendus : 10 s. Rien d'imminent : l'écart s'allonge jusqu'à 30 s. Demande clôturée :
+ * seulement les messages, tant que la conversation est ouverte.
+ */
+const EVERY: Record<TrackingPace, { baseMs: number; maxMs: number }> = {
+  SEARCH: { baseMs: 4_000, maxMs: 4_000 },
+  ACTIVE: { baseMs: 10_000, maxMs: 10_000 },
+  IDLE: { baseMs: 10_000, maxMs: 30_000 },
+  FINAL: { baseMs: 15_000, maxMs: 30_000 },
+};
 
 /**
  * Relit l'état de la demande (page visible et en ligne) et relit la page quand il change ; annonce le technicien
@@ -25,10 +33,13 @@ export function SearchWatch({
   requestId,
   status,
   technician,
+  messaging,
 }: {
   requestId: string;
   status: string;
   technician: string | null;
+  /** Conversation ouverte : la pastille des messages non lus reste suivie après la clôture. */
+  messaging: boolean;
 }) {
   const router = useRouter();
   const previous = useRef(status);
@@ -47,56 +58,33 @@ export function SearchWatch({
     previous.current = status;
   }, [status, technician]);
 
-  useEffect(() => {
-    if (FINAL.has(status)) return;
-    const every = status === "SUBMITTED" ? SEARCH_EVERY_MS : ACTIVE_EVERY_MS;
-    let known: string | null = null;
-    let busy = false;
-    let controller = new AbortController();
+  const enabled = status !== "DRAFT" && status !== "CANCELLED" && (status !== "COMPLETED" || messaging);
+  const [pace, setPace] = useState<TrackingPace | null>(null);
+  const known = useRef<string | null>(null);
+  const unread = useRef<number | null>(null);
 
-    async function check() {
-      if (busy || document.visibilityState !== "visible" || !navigator.onLine) return;
-      busy = true;
-      controller = new AbortController();
+  useAdaptivePolling(
+    async (signal) => {
+      const startedAt = Date.now();
+      let state: Tracking;
       try {
-        const response = await fetch(`/bff/demandes/${encodeURIComponent(requestId)}/etat`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (response.status === 401) {
-          router.refresh(); // la session a expiré : la page relue redirige vers la connexion
-          return;
-        }
-        if (!response.ok) return;
-        const state = (await response.json()) as { status: string; fingerprint: string };
-        // Premier tour : la page affichée date du rendu ; un statut différent suffit à la relire.
-        const changed = known === null ? state.status !== status : state.fingerprint !== known;
-        if (changed) router.refresh();
-        const fingerprint = state.fingerprint;
-        known = fingerprint;
-      } catch {
-        // Réseau coupé ou relecture abandonnée : on réessaie au prochain tour.
-      } finally {
-        busy = false;
+        state = await bffGet<Tracking>(`/bff/demandes/${encodeURIComponent(requestId)}/etat`, signal);
+      } catch (cause) {
+        if (cause instanceof SessionLostError) router.refresh(); // la page relue redirige vers la connexion
+        throw cause;
       }
-    }
-
-    void check();
-    const timer = window.setInterval(() => void check(), every);
-    const onReturn = () => void check();
-    document.addEventListener("visibilitychange", onReturn);
-    window.addEventListener("focus", onReturn);
-    window.addEventListener("online", onReturn);
-    window.addEventListener("pageshow", onReturn);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onReturn);
-      window.removeEventListener("focus", onReturn);
-      window.removeEventListener("online", onReturn);
-      window.removeEventListener("pageshow", onReturn);
-    };
-  }, [requestId, status, router]);
+      // Premier tour : la page affichée date du rendu ; un statut différent suffit à la relire.
+      const changed = known.current === null ? state.status !== status : state.fingerprint !== known.current;
+      const newMessages = unread.current !== null && unread.current !== state.unread_count;
+      known.current = state.fingerprint;
+      unread.current = state.unread_count;
+      publishUnread(requestId, state.unread_count, startedAt);
+      setPace(state.pace);
+      if (changed) router.refresh();
+      return changed || newMessages;
+    },
+    { enabled, ...EVERY[pace ?? (status === "SUBMITTED" ? "SEARCH" : "ACTIVE")] },
+  );
 
   return null;
 }

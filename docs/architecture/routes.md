@@ -219,6 +219,7 @@ Règles de mise à jour :
 | F13 | GET | `/v1/service-requests/{id}/status-history` | Historique des statuts | request.read | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/cancel` | Annuler une demande (brouillon, envoyée ou sans technicien ; après affectation : R01, R05) | request.cancel | OK | Yes |
 | F13 | POST | `/v1/service-requests/{id}/relaunch` | Relancer une demande sans technicien (frais recalculés, nouvelle recherche) | request.create | OK | Yes |
+| F13 | GET | `/v1/service-requests/{id}/tracking` | État court relu par l'écran de suivi : `status`, `fingerprint` (opaque, s'il change la page est relue), `unread_count`, `pace` (SEARCH, ACTIVE, IDLE, FINAL) | request.read | OK | Yes |
 | F13 | DELETE | `/v1/service-requests/{id}` | Supprimer un brouillon ou une demande sans technicien (suppression logique) | request.cancel | OK | Yes |
 | **F14 Matching, diffusion et choix du technicien** | | | | | | |
 | F14 | — | file `dispatch` (worker, chaque minute) | Avancer les vagues de diffusion, expirer les propositions (pas de route : tâche BullMQ, ADR 0011) | worker | OK | Yes |
@@ -252,7 +253,7 @@ Règles de mise à jour :
 | F14 | POST | `/v1/service-requests/{id}/start-code/renew` | Nouveau code (erreurs remises à zéro, blocage levé) | request.read | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste avant son arrivée (204) : demande relancée sur toutes les zones, sans frais de déplacement pour lui (R24) | assignment.update | OK | Yes |
 | F14 | — | file `dispatch` (worker, chaque minute) | `arrival-watch` : contrôle des retards, question « toujours en route ? », désistement constaté (R24) | worker | OK | Yes |
-| F14 | GET | `/v1/me/events` | Flux temps réel (SSE puis Socket.IO) des changements de statut | connecté | TODO | TODO |
+| F14 | GET | `/v1/me/events` | Flux temps réel (SSE, ADR 0027) : type et identifiant de ce qui a changé | connecté | TODO | TODO |
 | **F15 Diagnostic et devis** | | | | | | |
 | F15 | — | file `quotes` (worker, chaque minute) | Délais des devis : à planifier après 15 min sans choix, expiré après 48 h (pas de route : tâche BullMQ, ADR 0012) | worker | OK | Yes |
 | F15 | POST | `/v1/assignments/{id}/diagnosis` | Rapport rapide : cause identifiée ou non (une fois, après l'arrivée) | quote.write | OK | Yes |
@@ -328,16 +329,18 @@ Règles de mise à jour :
 | **F21 Planning technicien** | | | | | | |
 | F21 | — | ~~`/v1/me/calendar`~~, ~~`/v1/me/working-hours`~~ | Remplacées par `GET /v1/me/schedule` (F18) et les routes de F11 (`coverage`, `availability`, `time-off`) : pas de route | — | OK | Yes |
 | **F22 Messagerie** | | | | | | |
-| F22 | GET | `/v1/service-requests/{id}/messages` | Conversation de la demande (restaurateur) : ouverte ou en lecture seule, `allowed_actions`, 300 derniers messages | request.read | OK | Yes |
+| F22 | GET | `/v1/service-requests/{id}/messages` | Conversation de la demande (restaurateur) : ouverte ou en lecture seule, `allowed_actions`, 300 derniers messages ; `?after={messageId}` : seulement ce qui est arrivé depuis | request.read | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages` | Écrire au technicien affecté, aussi après la clôture : texte (2 000 caractères), photo, ou les deux ; coordonnées refusées (`422 message_contact_details`) ; jamais modifié (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/service-requests/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo ou la vidéo d'un message (410 `media_expired` après la rétention ; `?variant=poster` : aperçu d'une vidéo) | request.read | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages/videos` | Préparer une vidéo (45 s, 500 Mo, 10 par conversation) : session de dépôt direct (ADR 0026) (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages/videos/{fileId}/complete` | Fin d'envoi : message créé (texte facultatif), vidéo convertie en quelques minutes (`Idempotency-Key`) | message.send | OK | Yes |
-| F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), toujours ouverte après la clôture | assignment.read | OK | Yes |
+| F22 | GET | `/v1/assignments/{id}/messages` | Conversation de l'affectation (technicien), toujours ouverte après la clôture ; `?after=` comme ci-dessus | assignment.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages` | Écrire au restaurateur, aussi après la clôture ; coordonnées refusées (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | GET | `/v1/assignments/{id}/messages/{messageId}/photo` | Lien temporaire vers la photo ou la vidéo d'un message (410 `media_expired` après la rétention ; `?variant=poster`) | assignment.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages/videos` | Préparer une vidéo (technicien) (`Idempotency-Key`) | message.send | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages/videos/{fileId}/complete` | Fin d'envoi d'une vidéo (technicien) (`Idempotency-Key`) | message.send | OK | Yes |
+| F22 | GET | `/v1/service-requests/{id}/messages/unread-count` | Nombre de messages non lus, sans lire la conversation | request.read | OK | Yes |
+| F22 | GET | `/v1/assignments/{id}/messages/unread-count` | Même nombre, côté technicien | assignment.read | OK | Yes |
 | F22 | POST | `/v1/service-requests/{id}/messages/read` | Conversation lue (messagerie ouverte à l'écran) : remet `unread_count` à zéro | request.read | OK | Yes |
 | F22 | POST | `/v1/assignments/{id}/messages/read` | Conversation lue par le technicien (messagerie ouverte à l'écran) | assignment.read | OK | Yes |
 | F23 | GET | `/v1/service-requests/{id}/review` | Avis sur l'intervention (null s'il n'est pas donné), échéance `deadline` et `allowed_actions` (`review`) | request.read | OK | Yes |

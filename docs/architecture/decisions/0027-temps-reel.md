@@ -1,7 +1,7 @@
 # 0027 : Temps réel dans le front (relevé optimisé, SSE ou Socket.IO)
 
 - **Date** : 2026-12-22
-- **Statut** : **proposée**, à choisir par le propriétaire. Aucun code n'est écrit.
+- **Statut** : **acceptée** par le propriétaire le 2026-12-25 : **option 1, puis option 2 (SSE)** ; Socket.IO est abandonné. Option 1 faite (voir « Mise en œuvre ») ; option 2 à faire.
 - **Précise ou modifie** :
   - `0003-stack-marketplace.md`, ligne « Temps réel : Socket.IO (adaptateur Redis) », jamais mise en œuvre ; l'option recommandée la remplace ;
   - `0004-authentification-sessions.md` (le navigateur ne détient aucun jeton) ;
@@ -91,7 +91,27 @@ Le paquet B de la proposition d'allègement : une empreinte légère calculée p
 2. L'option 2 sur R03, T13, la messagerie, la cloche et les propositions du technicien. Les autres pages gardent le relevé lent ou leur cache (`staleTime`).
 3. Conditions pour passer à l'option 2 : un test de charge qui montre que le relevé optimisé ne suffit plus, ou une exigence produit de délai inférieur à quelques secondes ; et le coût des instances toujours allumées accepté par le propriétaire.
 
-## À décider par le propriétaire
+## Mise en œuvre de l'option 1 (2026-12-25)
+- `GET /v1/service-requests/{id}/tracking` : empreinte, messages non lus et rythme conseillé en une lecture courte (module `tracking`).
+- `GET …/messages?after=` : les nouveaux messages seulement ; `GET …/messages/unread-count` : le nombre seul.
+- Front : `lib/offline/use-adaptive-polling.ts` allonge l'écart quand rien ne change. Les délais des moments urgents n'ont pas changé : 4 s pendant la recherche, 10 s pour le départ, l'arrivée et le devis. Messagerie ouverte : 5 s pendant un échange, jusqu'à 15 s au calme.
+- BFF : les lectures `/v1/me/…` ne relisent plus le contexte de session (1 appel au lieu de 4) ; l'organisation des autres lectures est gardée 60 s par session (`lib/bff/organization.ts`).
+
+Mesure locale, conversation de 30 messages récents, conversation calme, appels reçus par l'API :
+
+| Écran, une minute | Avant | Après |
+|---|---|---|
+| R03, technicien en route, messagerie fermée | 14 appels, 50 Ko | 7 appels, 1 Ko |
+| R03, messagerie ouverte | 26 appels, 149 Ko | 12 appels, 42 Ko |
+| T13, mission | 8 appels, 34 Ko | 3 appels, moins de 1 Ko |
+| R01, liste des demandes | 4 appels, 2 Ko | 1 appel, moins de 1 Ko |
+| T10, propositions | 16 appels, 6 Ko | 4 appels, 1 Ko |
+| **Total** | **68 appels, 241 Ko** | **27 appels, 44 Ko** |
+
+Les 42 Ko restants viennent du recouvrement de 30 s : les 30 messages venaient d'être écrits. Le test de charge en dev (`tests-de-charge.md`, `K6_LEGACY=1` pour l'ancien rythme) reste à lancer.
+
+## Décidé par le propriétaire
+Points soumis au choix ; le premier est tranché (1 puis 2), les délais actuels sont gardés, le coût du point 3 est à surveiller à la mise en service du SSE.
 1. Le choix (1 seule, 1 puis 2, ou 3), et l'abandon de Socket.IO dans l'ADR 0003 si 2 est retenu.
 2. Le délai visé dans les phases urgentes (recherche, technicien en route, devis), qui fixe l'intervalle de l'option 1 ou le passage à l'option 2.
 3. Option 2 : le coût d'une instance `my-web-app` et d'une instance `my-api` allumées pendant les heures d'usage, et en dev la fin de la mise à zéro tant qu'un onglet reste ouvert.

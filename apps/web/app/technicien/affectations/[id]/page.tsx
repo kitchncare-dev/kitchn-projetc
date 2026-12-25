@@ -472,6 +472,7 @@ function MissionConversationRow({
         viewerSide="TECHNICIAN"
         counterpart={counterpart}
         href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
+        unreadFrom={{ href: `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages/non-lus` }}
         send={sendMissionMessage.bind(null, assignmentId)}
         videoTarget={{ kind: "mission-messages", id: assignmentId }}
       />

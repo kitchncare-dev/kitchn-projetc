@@ -18,7 +18,7 @@ Règles communes :
 - Base au plafond (processeur ou connexions) : ajouter des instances aggraverait la situation (5 connexions de plus par instance). Voir la fiche 3.
 - Une révision récente en cause (latence montée juste après un déploiement) : retour à la révision précédente (runbook `rollback_cloud_run` de l'agent, ou console Cloud Run, « Gérer le trafic »).
 
-**Corriger** : requête lente à alléger (`performance-requetes.md`), index manquant (migration), relevé périodique du front trop fréquent (ADR 0027, proposée).
+**Corriger** : requête lente à alléger (`performance-requetes.md`), index manquant (migration), relevé périodique du front trop fréquent (ADR 0027).
 
 ## 2. Erreurs serveur de l'API (alerte « Erreurs serveur », > 5 % de 5xx sur 5 min)
 **Constater** : journaux de `my-api` à la sévérité `ERROR`, regroupés par message ; révision en service ; état de Cloud SQL et de Redis (`/etat` sur Telegram).

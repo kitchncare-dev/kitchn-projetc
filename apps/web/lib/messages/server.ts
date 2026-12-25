@@ -62,14 +62,14 @@ export async function sendMessage(path: string, formData: FormData, key: string)
   }
 }
 
-/** Gestionnaire GET /bff/…/messages : conversation relue par le navigateur pendant que la page est ouverte. */
-export async function conversationResponse(path: (id: string) => string, id: string): Promise<Response> {
+/** Lecture JSON d'une conversation relayée telle quelle ; `suffix` : chemin ou paramètre ajouté, déjà vérifié. */
+async function relayMessages(path: (id: string) => string, id: string, suffix: string): Promise<Response> {
   const safe = safeId(id);
   if (!safe) return bffError(404, "Conversation introuvable", "not_found");
   try {
     const accessToken = await getFreshAccessToken();
     if (!accessToken) return sessionLost();
-    const response = await apiFetch(path(safe), { accessToken });
+    const response = await apiFetch(`${path(safe)}${suffix}`, { accessToken });
     if (response.status === 401) return sessionLost();
     if (!response.ok) return bffError(404, "Conversation introuvable", "not_found");
     return Response.json(await response.json(), { headers: NO_STORE });
@@ -78,6 +78,20 @@ export async function conversationResponse(path: (id: string) => string, id: str
       return bffError(503, "Le service ne répond pas pour le moment.", "unavailable");
     throw cause;
   }
+}
+
+/**
+ * Gestionnaire GET /bff/…/messages : conversation relue par le navigateur pendant que la messagerie est ouverte.
+ * `?apres=<message>` : seulement ce qui est arrivé depuis ce message.
+ */
+export function conversationResponse(request: Request, path: (id: string) => string, id: string): Promise<Response> {
+  const after = safeId(new URL(request.url).searchParams.get("apres") ?? "");
+  return relayMessages(path, id, after ? `?after=${after}` : "");
+}
+
+/** Gestionnaire GET /bff/…/messages/non-lus : le nombre seul, sans la conversation. */
+export function unreadMessagesResponse(path: (id: string) => string, id: string): Promise<Response> {
+  return relayMessages(path, id, "/unread-count");
 }
 
 /** Gestionnaire GET /bff/…/messages/{messageId} : photo ou vidéo du message (et son aperçu), voir storedMediaResponse. */

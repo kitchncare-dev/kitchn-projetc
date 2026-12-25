@@ -392,7 +392,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
         ) : null}
       </section>
 
-      <SearchWatch requestId={request.id} status={request.status} technician={technician} />
+      <SearchWatch requestId={request.id} status={request.status} technician={technician} messaging={Boolean(conversation?.open)} />
       {searchShown(request) ? (
         <SearchRadar
           establishment={request.establishment.name}
@@ -479,6 +479,7 @@ async function RequestView({ params }: { params: Promise<{ id: string }> }) {
               viewerSide="CUSTOMER"
               counterpart={technician ?? "le technicien"}
               href={`/bff/demandes/${encodeURIComponent(request.id)}/messages`}
+              unreadFrom={{ trackedRequest: request.id }}
               send={sendRequestMessage.bind(null, request.id)}
               videoTarget={{ kind: "request-messages", id: request.id }}
             />

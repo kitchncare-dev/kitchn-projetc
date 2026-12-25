@@ -1,7 +1,7 @@
 import { MEDIA_STATUSES } from '../../files/dto/video.dto.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { MAX_MESSAGE_LENGTH } from '../message-rules.js';
 
 export const MESSAGE_SIDES = ['CUSTOMER', 'TECHNICIAN'] as const;
@@ -34,9 +34,29 @@ export class SendMessageDto {
   body?: string | null;
 }
 
+/** Lecture de la conversation : entière, ou seulement ce qui suit un message déjà lu. */
+export class ConversationQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Dernier message déjà reçu : seuls les messages arrivés depuis sont renvoyés, avec quelques-uns déjà connus (à fusionner par identifiant). Message inconnu : conversation entière',
+  })
+  @IsOptional()
+  @IsUUID()
+  after?: string;
+}
+
 // ---------------------------------------------------------------------------
 // Sorties
 // ---------------------------------------------------------------------------
+
+export class UnreadMessagesDto {
+  @ApiProperty({
+    description:
+      'Messages de l’autre côté reçus après la dernière lecture de la personne connectée',
+  })
+  unread_count!: number;
+}
 
 export class MessagePhotoDto {
   @ApiProperty() original_name!: string;
@@ -87,7 +107,7 @@ export class ConversationDto {
   @ApiProperty({
     type: [MessageDto],
     description:
-      'Messages les plus récents (300 au plus), du plus ancien au plus récent',
+      'Messages les plus récents (300 au plus), du plus ancien au plus récent ; avec « after », ceux arrivés depuis',
   })
   items!: MessageDto[];
   @ApiProperty({ description: 'Nombre total de messages de la conversation' })

@@ -43,7 +43,7 @@ const E2E_MODULES = {
   idempotency: [],
   interventions: ['interventions', 'quotes', 'dispatch'],
   'mail-outbox': ['mail'],
-  messages: ['messages', 'files'],
+  messages: ['messages', 'files', 'tracking'],
   mfa: ['auth'],
   notifications: ['notifications', 'mail'],
   'on-site': ['dispatch', 'quotes', 'schedule'],

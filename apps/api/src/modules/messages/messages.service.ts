@@ -23,11 +23,16 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import type { OrganizationAccess } from '../organizations/organization-access.service.js';
 import { OUT_OF_SCOPE } from '../organizations/organization-access.service.js';
 import { ServiceRequestsService } from '../requests/service-requests.service.js';
-import type { ConversationDto, MessageDto } from './dto/message.dto.js';
+import type {
+  ConversationDto,
+  MessageDto,
+  UnreadMessagesDto,
+} from './dto/message.dto.js';
 import {
   CONTACT_REFUSAL,
   contactDetailsIn,
   conversationActions,
+  INCREMENTAL_OVERLAP_MS,
   MAX_LISTED_MESSAGES,
   MAX_MESSAGE_PHOTOS,
   messageNotificationKey,
@@ -99,6 +104,7 @@ export class MessagesService {
     access: OrganizationAccess,
     serviceRequestId: string,
     userId: string,
+    after?: string,
   ): Promise<ConversationDto> {
     const open =
       await this.assignments.openConversationForRequest(serviceRequestId);
@@ -108,7 +114,21 @@ export class MessagesService {
       access,
       userId,
       { serviceRequestId, side: 'CUSTOMER' },
+      after,
     );
+  }
+
+  /** Non lus d'une demande pour un membre de l'organisation cliente (accès déjà vérifié). */
+  async unreadForRequest(
+    serviceRequestId: string,
+    userId: string,
+  ): Promise<UnreadMessagesDto> {
+    return {
+      unread_count: await this.unread({ serviceRequestId }, userId, {
+        serviceRequestId,
+        side: 'CUSTOMER',
+      }),
+    };
   }
 
   /** Message d'un membre de l'organisation cliente, technicien affecté ou intervention clôturée. */
@@ -169,6 +189,7 @@ export class MessagesService {
     access: OrganizationAccess,
     assignmentId: string,
     userId: string,
+    after?: string,
   ): Promise<ConversationDto> {
     const assignment = await this.assignments.find(assignmentId);
     return this.conversation(
@@ -177,7 +198,22 @@ export class MessagesService {
       access,
       userId,
       { serviceRequestId: assignment.serviceRequestId, side: 'TECHNICIAN' },
+      after,
     );
+  }
+
+  /** Non lus d'une affectation pour un membre de l'organisation du technicien. */
+  async unreadForAssignment(
+    assignmentId: string,
+    userId: string,
+  ): Promise<UnreadMessagesDto> {
+    const { serviceRequestId } = await this.assignments.find(assignmentId);
+    return {
+      unread_count: await this.unread({ assignmentId }, userId, {
+        serviceRequestId,
+        side: 'TECHNICIAN',
+      }),
+    };
   }
 
   /** Message d'un membre de l'organisation du technicien : affectation active ou clôturée. */
@@ -312,32 +348,30 @@ export class MessagesService {
     access: OrganizationAccess,
     userId: string,
     reader: { serviceRequestId: string; side: MessageSide },
+    after?: string,
   ): Promise<ConversationDto> {
-    const read = await this.prisma.client.messageRead.findUnique({
-      where: {
-        serviceRequestId_userId: {
-          serviceRequestId: reader.serviceRequestId,
-          userId,
-        },
-      },
-      select: { lastReadAt: true },
-    });
+    const known = after
+      ? await this.prisma.client.serviceRequestMessage.findFirst({
+          where: { ...where, id: after },
+          select: { createdAt: true },
+        })
+      : null;
+    const since = known
+      ? {
+          createdAt: {
+            gte: new Date(known.createdAt.getTime() - INCREMENTAL_OVERLAP_MS),
+          },
+        }
+      : {};
     const [rows, total, unread] = await Promise.all([
       this.prisma.client.serviceRequestMessage.findMany({
-        where,
+        where: { ...where, ...since },
         include: MESSAGE_INCLUDE,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: MAX_LISTED_MESSAGES,
       }),
       this.prisma.client.serviceRequestMessage.count({ where }),
-      // Non lus : messages de l'autre côté reçus après la dernière lecture (tous, si jamais lue)
-      this.prisma.client.serviceRequestMessage.count({
-        where: {
-          ...where,
-          authorSide: { not: reader.side },
-          ...(read ? { createdAt: { gt: read.lastReadAt } } : {}),
-        },
-      }),
+      this.unread(where, userId, reader),
     ]);
     return {
       open,
@@ -349,6 +383,30 @@ export class MessagesService {
       total,
       unread_count: unread,
     };
+  }
+
+  /** Non lus : messages de l'autre côté reçus après la dernière lecture (tous, si jamais lue). */
+  private async unread(
+    where: Where,
+    userId: string,
+    reader: { serviceRequestId: string; side: MessageSide },
+  ): Promise<number> {
+    const read = await this.prisma.client.messageRead.findUnique({
+      where: {
+        serviceRequestId_userId: {
+          serviceRequestId: reader.serviceRequestId,
+          userId,
+        },
+      },
+      select: { lastReadAt: true },
+    });
+    return this.prisma.client.serviceRequestMessage.count({
+      where: {
+        ...where,
+        authorSide: { not: reader.side },
+        ...(read ? { createdAt: { gt: read.lastReadAt } } : {}),
+      },
+    });
   }
 
   /** Organisation propriétaire des fichiers d'un côté de la conversation. */

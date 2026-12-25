@@ -63,4 +63,4 @@ Tables `notifications` et `email_verification_tokens`, fonction `app.technician_
 - F13 à F17 : appeler `NotificationsService.notify(destinataire, { type, title, body, link, data, dedupeKey, email })` après la transaction métier (ou par une table `outbox_events` si l'envoi doit être garanti avec elle).
 - Préférences par canal : table `notification_preferences` ; `notify` la consultera avant d'envoyer l'e-mail.
 - F04 : e-mail d'invitation par le même module (`MailQueue`).
-- F14 : temps réel (Socket.IO, adaptateur Redis) sur la même instance Memorystore.
+- F14 : temps réel (SSE, ADR 0027) sur la même instance Memorystore.

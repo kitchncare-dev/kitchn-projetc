@@ -658,6 +658,100 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       });
     });
 
+    it('relevés légers : nouveaux messages seuls, compteur et état de suivi (ADR 0027)', async () => {
+      const own = await assignedRequest('Four relevés');
+      const customer = customerPath(own.requestId);
+      const technician = technicianPath(own.assignmentId);
+      const trackingPath = `/v1/service-requests/${own.requestId}/tracking`;
+      const tracking = async () =>
+        (await http().get(trackingPath).set(client.auth).expect(200)).body as {
+          status: string;
+          fingerprint: string;
+          unread_count: number;
+          pace: string;
+        };
+      const send = async (path: string, account: Account, body: string) =>
+        (
+          (await http().post(path).set(account.auth).send({ body }).expect(201))
+            .body as { id: string }
+        ).id;
+      const bodies = async (path: string, account: Account) =>
+        (await conversation(path, account)).items.map((item) => item.body);
+
+      const before = await tracking();
+      expect(before).toMatchObject({
+        status: 'ASSIGNED',
+        unread_count: 0,
+        pace: 'ACTIVE',
+      });
+
+      const first = await send(technician, tech, 'Premier');
+      const old = await send(technician, tech, 'Deuxième');
+      // Vieillis (connexion du propriétaire, hors RLS) : hors du recouvrement de 30 s, dates distinctes
+      const url = new URL(process.env.E2E_OWNER_DATABASE_URL ?? '');
+      url.searchParams.delete('schema');
+      const owner = new pg.Client({ connectionString: url.toString() });
+      await owner.connect();
+      try {
+        for (const [id, minutes] of [
+          [first, 10],
+          [old, 5],
+        ])
+          await owner.query(
+            'UPDATE app.service_request_messages SET created_at = created_at - make_interval(mins => $2::int) WHERE id = $1',
+            [id, minutes],
+          );
+      } finally {
+        await owner.end();
+      }
+      await send(technician, tech, 'Troisième');
+      expect(await bodies(`${customer}?after=${old}`, client)).toEqual([
+        'Deuxième',
+        'Troisième',
+      ]);
+      expect(
+        (await conversation(`${customer}?after=${old}`, client)).total,
+      ).toBe(3);
+      expect(await bodies(`${technician}?after=${old}`, tech)).toHaveLength(2);
+      // Message inconnu (autre conversation) : tout est renvoyé ; identifiant invalide : refusé
+      expect(await bodies(`${customer}?after=${randomUUID()}`, client)).toEqual(
+        ['Premier', 'Deuxième', 'Troisième'],
+      );
+      await http().get(`${customer}?after=abc`).set(client.auth).expect(422);
+
+      // Compteur seul, le même que celui de la conversation
+      const count = async (path: string, account: Account) =>
+        (
+          (
+            await http()
+              .get(`${path}/unread-count`)
+              .set(account.auth)
+              .expect(200)
+          ).body as { unread_count: number }
+        ).unread_count;
+      expect(await count(customer, client)).toBe(3);
+      expect(await count(technician, tech)).toBe(0);
+      // Un message change le compteur, pas l'empreinte ; un départ change l'empreinte
+      expect(await tracking()).toEqual({ ...before, unread_count: 3 });
+      await http().post(`${customer}/read`).set(client.auth).expect(204);
+      expect((await tracking()).unread_count).toBe(0);
+      await http()
+        .post(`/v1/assignments/${own.assignmentId}/start-travel`)
+        .set(tech.auth)
+        .send({})
+        .expect(200);
+      expect((await tracking()).fingerprint).not.toBe(before.fingerprint);
+
+      // Cloisonnement
+      for (const path of [
+        trackingPath,
+        `${customer}/unread-count`,
+        `${technician}/unread-count`,
+      ])
+        await http().get(path).set(rival.auth).expect(404);
+      await http().get(trackingPath).set(tech.auth).expect(404);
+    });
+
     it('cloisonnement : une autre organisation ne lit ni n’écrit', async () => {
       const intruder = await register('f22.intruder');
       await http()
