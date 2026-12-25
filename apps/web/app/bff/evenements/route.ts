@@ -21,7 +21,11 @@ export async function GET(request: Request) {
       headers: { accept: "text/event-stream" },
     });
     if (upstream.status === 401) return sessionLost();
-    if (upstream.status !== 200 || !upstream.body) return new Response(null, { status: 204, headers: NO_STORE });
+    if (upstream.status !== 200 || !upstream.body) {
+      // Raison du refus, lisible dans l'onglet Réseau : off (éteint), redis (injoignable), full (instance pleine)
+      const reason = upstream.headers.get("x-realtime") ?? `api-${upstream.status}`;
+      return new Response(null, { status: 204, headers: { ...NO_STORE, "x-realtime": reason } });
+    }
     return new Response(upstream.body, {
       headers: {
         "content-type": "text/event-stream; charset=utf-8",

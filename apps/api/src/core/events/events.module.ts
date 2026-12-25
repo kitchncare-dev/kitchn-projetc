@@ -1,6 +1,7 @@
 import {
   Global,
   Injectable,
+  Logger,
   Module,
   type OnApplicationShutdown,
 } from '@nestjs/common';
@@ -15,8 +16,13 @@ import {
 
 /** Temps réel (ADR 0027) : éteint sans REALTIME_ENABLED=true, posée par Terraform sur l'API et le worker. */
 export function createEventBus(env: NodeJS.ProcessEnv = process.env): EventBus {
-  if (env.REALTIME_ENABLED !== 'true') return new DisabledEventBus();
+  const logger = new Logger('TempsReel');
+  if (env.REALTIME_ENABLED !== 'true') {
+    logger.log('Temps réel éteint (REALTIME_ENABLED)');
+    return new DisabledEventBus();
+  }
   const connection = resolveRedisOptions(env);
+  logger.log(`Temps réel allumé (${connection ? 'Redis' : 'local'})`);
   return connection ? new RedisEventBus(connection) : new LocalEventBus();
 }
 
