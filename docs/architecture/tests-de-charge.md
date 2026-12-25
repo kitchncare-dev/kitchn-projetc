@@ -4,7 +4,7 @@ Scripts : `apps/api/load/` (mode d'emploi : `apps/api/load/README.md`). Décisio
 
 ## Ce qu'on cherche à savoir
 1. Combien d'écrans ouverts dev supporte avec le relevé périodique actuel du front (polling) avant que la latence p95 dépasse 800 ms, et quel maillon cède le premier : instances de l'API (3 au plus en dev), connexions à la base (5 par instance, `db-f1-micro`), processeur de la base.
-2. Le gain réel d'un allègement des requêtes ou du temps réel (ADR 0027, proposée) : même test avant et après.
+2. Le gain réel d'un allègement des requêtes ou du temps réel (ADR 0027) : même test avant (`K6_LEGACY=1`, anciens relevés du suivi) et après.
 3. Vidéos : temps d'attente dans la file de conversion quand plus de 3 vidéos arrivent ensemble (ADR 0026), durée réelle d'une conversion.
 
 ## Avant le test

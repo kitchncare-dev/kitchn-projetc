@@ -40,8 +40,10 @@ import { RequestDownloadLinkDto } from '../requests/dto/service-request.dto.js';
 import { REQUEST_READ } from '../requests/service-request.mapper.js';
 import {
   ConversationDto,
+  ConversationQueryDto,
   MessageDto,
   SendMessageDto,
+  UnreadMessagesDto,
 } from './dto/message.dto.js';
 import { MESSAGE_SEND, MessagesService } from './messages.service.js';
 
@@ -66,8 +68,22 @@ export class MessagesController {
     @CurrentAuth() auth: AuthContext,
     @CurrentOrganizationAccess() access: OrganizationAccess,
     @Param('id', UUID_PARAM) id: string,
+    @Query() query: ConversationQueryDto,
   ): Promise<ConversationDto> {
-    return this.messages.forRequest(access, id, auth.userId);
+    return this.messages.forRequest(access, id, auth.userId, query.after);
+  }
+
+  @Get('unread-count')
+  @RequireOrganizationPermission(REQUEST_READ, 'service_request')
+  @ApiOperation({
+    summary: 'Nombre de messages non lus, sans lire la conversation',
+  })
+  @ApiOkResponse({ type: UnreadMessagesDto })
+  unreadCount(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UUID_PARAM) id: string,
+  ): Promise<UnreadMessagesDto> {
+    return this.messages.unreadForRequest(id, auth.userId);
   }
 
   @Post()

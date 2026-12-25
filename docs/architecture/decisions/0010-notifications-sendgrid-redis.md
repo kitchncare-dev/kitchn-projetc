@@ -40,7 +40,7 @@ Le domaine d'expédition n'est pas encore acheté : SendGrid ne peut pas être c
 ### Reporté
 - Préférences par canal (`/v1/me/notification-preferences`), SMS et push : avec F13-F14 (fournisseurs à décider par ADR).
 - E-mail d'invitation à une organisation (F04) : à brancher sur le même module.
-- Temps réel (Socket.IO avec adaptateur Redis) : F14.
+- Temps réel (SSE, diffusion par Redis, ADR 0027) : F14.
 - Table `outbox_events` : quand un événement métier devra déclencher une notification dans la même transaction.
 
 ## Conséquences

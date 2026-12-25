@@ -6,6 +6,11 @@ export const MAX_MESSAGE_LENGTH = 2000;
 export const MAX_MESSAGE_PHOTOS = 50;
 /** Messages renvoyés au plus (les plus récents), dans l'ordre chronologique. */
 export const MAX_LISTED_MESSAGES = 300;
+/**
+ * Lecture à partir d'un message déjà reçu : on relit aussi les 30 s qui le précèdent, car un message daté avant peut
+ * être enregistré après (envoi d'une photo en cours). Le lecteur fusionne par identifiant.
+ */
+export const INCREMENTAL_OVERLAP_MS = 30_000;
 /** Une notification au plus par conversation et par destinataire dans cette fenêtre. */
 export const NOTIFICATION_WINDOW_MS = 10 * 60_000;
 /** Longueur de l'extrait du message dans la notification. */

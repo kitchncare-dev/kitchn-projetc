@@ -24,7 +24,7 @@ La stack de production est celle de la spécification : TypeScript de bout en bo
 | ORM | **Prisma 7** (driver adapter `@prisma/adapter-pg`) | Accès aux données typé, requêtes paramétrées ; schéma PostgreSQL `app` |
 | Migrations | **Prisma Migrate** (fichiers SQL versionnés) | Voir `0002-migrations-prisma.md` |
 | Cache et tâches | **Redis + BullMQ** | Diffusion par vagues, expirations, rappels, notifications (à partir de F12) |
-| Temps réel | **Socket.IO** (adaptateur Redis) | Canal de notification, jamais source de vérité (à partir de F14) |
+| Temps réel | **Relevé allégé, puis SSE** relayé par le BFF (ADR 0027, 2026-12-25 ; remplace Socket.IO) | Canal de notification, jamais source de vérité (à partir de F14) |
 | Authentification | Module NestJS (`@nestjs/jwt`, `argon2`) | Voir `0004-authentification-sessions.md` |
 | Tests | **Vitest + Supertest** (API, défaut de NestJS 12), **Playwright** (parcours navigateur) | |
 | Qualité | **oxlint** (API, défaut de NestJS 12), ESLint (front), Prettier, TypeScript strict | |
@@ -54,7 +54,7 @@ Un ADR est écrit **avant** la fonctionnalité qui en a besoin ; un agent ne cho
 |---|---|---|---|
 | Redis | F12, F14 | **Memorystore for Redis** BASIC 1 Go, IP privée, AUTH + TLS (décidé : `0010-notifications-sendgrid-redis.md`) | Taille pour F14 |
 | Workers BullMQ | F12, F14 | Service Cloud Run `my-api-worker`, CPU toujours alloué, une instance (décidé : `0010`) | Nombre d'instances avec F14 |
-| Socket.IO | F14 | Sur `my-api` avec affinité de session + adaptateur Redis | Limite de durée des connexions Cloud Run (60 min) |
+| SSE (ADR 0027, remplace Socket.IO) | F14 | Flux de `my-api` relayé par `my-web-app`, diffusion par Redis | Flux fermés avant 5 min puis rouverts ; une instance de chaque reste allumée tant qu'un écran est ouvert |
 | Stockage de fichiers | F08, F09, F10 | **Cloud Storage**, bucket privé, URLs signées courtes (décidé : `0008-stockage-fichiers-cloud-storage.md`) | Antivirus (décidé : `0028-antivirus-fichiers.md`) |
 | Cartographie | F11, F14 | **Google Maps Geocoding** + PostGIS (décidé : `0009-geocodage-google-maps.md`) ; fond de carte **OpenFreeMap + MapLibre GL** (décidé : `0015-fond-de-carte-openfreemap.md`) | Temps de trajet (F14) |
 | Email / SMS / push | F02, F12 | E-mail : **SendGrid** (décidé : `0010`) | SMS, push |

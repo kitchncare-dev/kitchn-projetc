@@ -15,6 +15,7 @@ import { MediaPicker } from "@/components/ui/media-picker";
 import { formatDuration, isViewable, storedMediaItem, type MediaItem } from "@/lib/media";
 import { bffGet, SessionLostError } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
+import { useAdaptivePolling } from "@/lib/offline/use-adaptive-polling";
 import { compressPhoto } from "@/lib/photo-compression";
 import {
   MESSAGE_MAX_LENGTH,
@@ -27,15 +28,16 @@ import {
 import { videoCapabilities } from "@/lib/video-actions";
 import { checkVideo, uploadVideo, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
 
-// Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). La conversation est
-// relue toutes les 5 secondes tant que la page est visible et la conversation ouverte (pas de temps réel : ADR 0003
-// prévoit Socket.IO plus tard). Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
+// Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). Messagerie ouverte,
+// seuls les nouveaux messages sont relus, toutes les 5 secondes pendant un échange, puis jusqu'à 15 secondes quand
+// rien n'arrive (ADR 0027, option 1 ; un canal poussé viendra ensuite). Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
 // (ADR 0013). Le message apparaît tout de suite, marqué « Envoi… », puis « Non envoyé » avec Réessayer en cas
 // d'échec. L'API décide si l'on peut écrire (allowed_actions) ; un message n'est jamais modifié.
 // Vidéo (ADR 0026, 45 s) : déposée directement au stockage avec sa progression, puis convertie en quelques minutes ;
 // la relecture périodique fait passer la bulle de « Vidéo en préparation » à la vidéo lisible.
 
 const POLL_MS = 5_000;
+const POLL_MAX_MS = 15_000;
 const COUNTER_FROM = MESSAGE_MAX_LENGTH - 200;
 
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
@@ -96,39 +98,39 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
     };
   }, [canSend, videoTarget, offline, videos]);
 
+  // Dernier message reçu du serveur (pas ceux que l'on vient d'envoyer) : la relecture repart de là
+  const cursor = useRef(initial.items.at(-1)?.id);
+  /** Relit la conversation, ou seulement la suite ; renvoie `true` si quelque chose a changé. */
   const refresh = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, onlyNew = false): Promise<boolean> => {
       try {
-        const next = await bffGet<ConversationData>(href, signal);
-        setData(next);
+        const after = onlyNew ? cursor.current : undefined;
+        const next = await bffGet<ConversationData>(after ? `${href}?apres=${encodeURIComponent(after)}` : href, signal);
+        const before = cursor.current;
+        cursor.current = next.items.at(-1)?.id ?? before;
+        setData((current) => merge(current, next));
         setRefreshError(null);
+        return cursor.current !== before;
       } catch (cause) {
-        if (signal?.aborted) return;
+        if (signal?.aborted) return false;
         setRefreshError(
           cause instanceof SessionLostError
             ? "Votre session a expiré : rechargez la page pour voir les nouveaux messages."
             : "Nouveaux messages indisponibles pour le moment.",
         );
+        return false;
       }
     },
     [href],
   );
 
-  // Relecture périodique : page visible, en ligne, conversation ouverte.
-  useEffect(() => {
-    if (!data.open || offline) return;
-    const controller = new AbortController();
-    const tick = () => {
-      if (document.visibilityState === "visible") void refresh(controller.signal);
-    };
-    const timer = window.setInterval(tick, POLL_MS);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, [data.open, offline, refresh]);
+  // Une vidéo en préparation change d'état sans nouveau message : la conversation entière est relue jusque-là
+  const converting = data.items.some((message) => ["PENDING", "PROCESSING"].includes(message.photo?.status ?? ""));
+  const wake = useAdaptivePolling((signal) => refresh(signal, !converting), {
+    enabled: data.open && !offline,
+    baseMs: POLL_MS,
+    maxMs: POLL_MAX_MS,
+  });
 
   // La messagerie est à l'écran : les messages de l'autre côté sont lus (à l'ouverture, puis à chaque arrivée).
   // Sans réseau, rien n'est envoyé : la pastille reviendra à la prochaine lecture de la conversation.
@@ -145,6 +147,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
   }, [href, received, offline, onRead]);
 
   async function deliver(item: Pending) {
+    wake();
     setPending((list) =>
       list.map((p) => (p.key === item.key ? { ...item, status: "sending", progress: 0, error: undefined } : p)),
     );
@@ -185,7 +188,8 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    // Écrire, c'est attendre une réponse : la relecture revient à son écart court
+    <div className="flex min-h-0 flex-1 flex-col gap-3" onInput={wake}>
       {data.open ? (
         <p className="shrink-0 text-sm text-muted-foreground">
           Échangez avec {counterpart}, même après l&apos;intervention. Liens, e-mails et numéros de téléphone ne
@@ -234,6 +238,27 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
       ) : null}
     </div>
   );
+}
+
+/**
+ * Copie à l'écran complétée par une relecture, entière ou partielle : un message n'est jamais modifié ni supprimé,
+ * seul l'état de son média change. Rien de neuf : même objet, l'écran n'est pas redessiné.
+ */
+function merge(current: ConversationData, next: ConversationData): ConversationData {
+  const known = new Map(current.items.map((message) => [message.id, message]));
+  let changed = next.open !== current.open || next.total !== current.total;
+  if (next.allowed_actions.join() !== current.allowed_actions.join()) changed = true;
+  for (const message of next.items) {
+    const previous = known.get(message.id);
+    if (previous && JSON.stringify(previous) === JSON.stringify(message)) continue;
+    known.set(message.id, message);
+    changed = true;
+  }
+  if (!changed) return current;
+  const items = [...known.values()].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+  );
+  return { ...next, items };
 }
 
 /** Première lecture impossible (API injoignable) : le bloc reste visible, avec un moyen de réessayer. */

@@ -1,7 +1,7 @@
 # Proposition : alléger les relevés périodiques du front
 
 - **Date** : 2026-12-22
-- **Statut** : **proposée**, à choisir par le propriétaire. Aucun code n'est écrit.
+- **Statut** : **acceptée** (2026-12-25) et faite : paquet B, avec une différence sur le point 5. Le contexte de session n'est gardé 60 s que pour les lectures `/bff` ; les pages le relisent toujours, pour qu'un changement de profil, d'organisation ou de rôle s'y voie aussitôt. Mesures : ADR 0027. Le constat ci-dessous décrit l'état d'avant.
 - **Liens** : `performance-requetes.md` (règles déjà appliquées), ADR 0013 (interface optimiste, hors ligne d'abord), ADR 0027 (temps réel, proposée), tests de charge (`tests-de-charge.md`).
 
 ## Constat (code du 2026-12-22)

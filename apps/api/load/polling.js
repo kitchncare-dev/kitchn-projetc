@@ -9,6 +9,7 @@
 // K6_USERS (restaurateurs simultanés au palier, 20 par défaut), K6_TECHS (techniciens, 10 par défaut),
 // K6_WRITE=1 avec K6_ESTABLISHMENT_ID et K6_EQUIPMENT_ID (écritures ; équipement SANS demande en cours, une seule
 // demande ouverte par équipement), K6_WRITE_PER_MIN (12 par défaut),
+// K6_LEGACY=1 (relevés d'avant le 2026-12-25, pour comparer avant et après sur la même base),
 // K6_RAMP et K6_PLATEAU (durées « 30s », « 2m » : montée 1m et palier 6m par défaut ; essai court : 10s et 30s).
 
 import http from 'k6/http';
@@ -30,6 +31,8 @@ import {
 const USERS = Number(__ENV.K6_USERS || 20);
 const TECHS = __ENV.K6_TECH_EMAIL ? Number(__ENV.K6_TECHS || 10) : 0;
 const WRITE = __ENV.K6_WRITE === '1';
+/** Relevés d'avant l'allègement (ADR 0027, option 1) : fiche entière, devis et conversation complète à chaque fois. */
+const LEGACY = __ENV.K6_LEGACY === '1';
 const WRITE_PER_MIN = Number(__ENV.K6_WRITE_PER_MIN || 12);
 
 // Montée 1 min, palier 6 min, descente 1 min : 8 min, sous la durée de vie des jetons
@@ -94,12 +97,14 @@ export function setup() {
   // La messagerie n'existe qu'avec un technicien affecté (sinon 409) : comme le front, on ne la relit qu'alors
   const detail = get(customer, `/v1/service-requests/${requestId}`, '/v1/service-requests/{id}');
   if (detail.status !== 200) fail(`Demande ${requestId} illisible (HTTP ${detail.status}).`);
-  // Cadence du front selon la phase (search-radar.tsx) : 4 s pendant la recherche, 10 s ensuite ; devis relu
-  // une fois le technicien arrivé
+  // Cadence du front selon la phase (search-radar.tsx) : 4 s pendant la recherche, 10 s ensuite ; avant
+  // l'allègement, le devis était relu en plus une fois le technicien arrivé
   const assignment = detail.json('assignment');
   const withMessages = Boolean(assignment);
   const withQuote = Boolean(assignment && assignment.arrived_at);
   if (!withMessages) console.warn('Demande en recherche (sans technicien) : état toutes les 4 s, sans messagerie.');
+  const messages = withMessages ? get(customer, `/v1/service-requests/${requestId}/messages`, '/v1/service-requests/{id}/messages') : null;
+  const lastMessage = messages && messages.status === 200 ? (messages.json('items') || []).slice(-1)[0] : null;
   const technician = TECHS > 0 ? login('K6_TECH_EMAIL', 'K6_TECH_PASSWORD') : null;
   let draftId = null;
   if (WRITE) {
@@ -114,7 +119,7 @@ export function setup() {
     }
     draftId = created.json('id');
   }
-  return { customer, technician, orgId: org.id, requestId, withMessages, withQuote, draftId, startedAt: Date.now() };
+  return { customer, technician, orgId: org.id, requestId, withMessages, withQuote, lastMessageId: lastMessage ? lastMessage.id : null, draftId, startedAt: Date.now() };
 }
 
 function guard(data) {
@@ -135,15 +140,40 @@ function record(res) {
 }
 
 /**
- * Une minute d'un restaurateur sur le suivi d'une demande (R03), comme le front :
- * - demande en recherche : état toutes les 4 s ;
- * - technicien affecté : état toutes les 10 s (plus le devis une fois le technicien arrivé), messagerie ouverte
- *   toutes les 5 s, pastille des non-lus toutes les 15 s (toute la conversation dans les deux cas, comme
- *   aujourd'hui) ;
+ * Une minute d'un restaurateur sur le suivi d'une demande (R03), messagerie ouverte, comme le front :
+ * - suivi léger (empreinte et non-lus) toutes les 4 s pendant la recherche, 10 s avec un technicien ;
+ * - nouveaux messages seuls : toutes les 5 s pendant un échange ; au calme, l'écart monte jusqu'à 15 s (10 s ici) ;
  * - cloche toutes les 60 s.
  * Les rendus complets de la page (`router.refresh()` quand l'état change) ne sont pas simulés.
  */
 export function customerScreen(data) {
+  if (LEGACY) return legacyCustomerScreen(data);
+  guard(data);
+  const t = data.customer;
+  const id = data.requestId;
+  const every = data.withMessages ? 10 : 4;
+  const offset = Math.floor(Math.random() * 15); // désynchronise les écrans
+  for (let s = 0; s < 60; s += 1) {
+    const tick = s + offset;
+    if (tick % every === 0) record(get(t, `/v1/service-requests/${id}/tracking`, '/v1/service-requests/{id}/tracking'));
+    if (data.withMessages && tick % 10 === 5) {
+      const after = data.lastMessageId ? `?after=${data.lastMessageId}` : '';
+      record(get(t, `/v1/service-requests/${id}/messages${after}`, '/v1/service-requests/{id}/messages (suite)'));
+    }
+    if (s === 0) record(get(t, '/v1/me/notifications/unread-count', '/v1/me/notifications/unread-count'));
+    sleep(1);
+  }
+}
+
+/**
+ * Avant l'allègement (K6_LEGACY=1) :
+ * - demande en recherche : état toutes les 4 s ;
+ * - technicien affecté : état toutes les 10 s (plus le devis une fois le technicien arrivé), messagerie ouverte
+ *   toutes les 5 s, pastille des non-lus toutes les 15 s (toute la conversation dans les deux cas) ;
+ * - cloche toutes les 60 s.
+ * Les rendus complets de la page (`router.refresh()` quand l'état change) ne sont pas simulés.
+ */
+function legacyCustomerScreen(data) {
   guard(data);
   const t = data.customer;
   const id = data.requestId;
