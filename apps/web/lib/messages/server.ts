@@ -89,11 +89,6 @@ export function conversationResponse(request: Request, path: (id: string) => str
   return relayMessages(path, id, after ? `?after=${after}` : "");
 }
 
-/** Gestionnaire GET /bff/…/messages/non-lus : le nombre seul, sans la conversation. */
-export function unreadMessagesResponse(path: (id: string) => string, id: string): Promise<Response> {
-  return relayMessages(path, id, "/unread-count");
-}
-
 /** Gestionnaire GET /bff/…/messages/{messageId} : photo ou vidéo du message (et son aperçu), voir storedMediaResponse. */
 export async function messagePhotoResponse(
   request: Request,

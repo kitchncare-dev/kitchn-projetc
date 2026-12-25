@@ -10,6 +10,7 @@ import { CardLink, CardList, CardMeta, CardTitle, cardClass } from "@/components
 import { EquipmentIcon } from "@/components/ui/equipment-icon";
 import { StatusPill } from "@/components/ui/status-pill";
 import { bffGet } from "@/lib/offline/bff";
+import { usePreloadedLink } from "@/lib/offline/preload";
 import { useIsOffline } from "@/lib/offline/connection";
 import { missionStep } from "@/lib/technician/mission-step";
 import {
@@ -72,15 +73,16 @@ export function MissionsList({ ownerId, initial }: { ownerId: string; initial: A
   );
 }
 
-/** Ligne d'une mission (étape, équipement, adresse, échéance), partagée avec l'accueil. */
+/** Ligne d'une mission (étape, équipement, adresse, échéance), partagée avec l'accueil ; la mission est préchargée. */
 export function MissionCard({ assignment }: { assignment: Assignment }) {
   const request = assignment.service_request;
   const step = missionStep(assignment);
   const where = [request.place.name, request.place.address_line1, request.place.city].filter(Boolean).join(", ");
+  const link = usePreloadedLink(`/technicien/affectations/${encodeURIComponent(assignment.id)}`, assignment.id, assignment);
   return (
     <li>
       <CardLink
-        href={`/technicien/affectations/${encodeURIComponent(assignment.id)}`}
+        {...link}
         lead={<EquipmentIcon name={equipmentName(request.equipment)} />}
       >
         <StatusPill tone={step.action ? "action" : "progress"}>{step.label}</StatusPill>

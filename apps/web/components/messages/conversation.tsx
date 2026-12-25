@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Camera, LoaderCircle, MessageSquare, Play, RotateCcw, Video, X } from "lucide-react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowDown, Camera, LoaderCircle, MessageSquare, Play, RotateCcw, Video, X } from "lucide-react";
 import { cn } from "cn";
 
+import type { ConversationState } from "@/components/messages/use-conversation";
 import { ExpiredTile, PendingVideoTile } from "@/components/media/media-gallery";
 import { MediaViewer } from "@/components/media/media-viewer";
 import { Button } from "@/components/ui/button";
@@ -13,14 +14,11 @@ import { Panel } from "@/components/ui/panel";
 import { TextField } from "@/components/ui/field";
 import { MediaPicker } from "@/components/ui/media-picker";
 import { formatDuration, isViewable, storedMediaItem, type MediaItem } from "@/lib/media";
-import { bffGet, SessionLostError } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
-import { useAdaptivePolling } from "@/lib/offline/use-adaptive-polling";
 import { compressPhoto } from "@/lib/photo-compression";
 import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_PHOTO_MAX_BYTES,
-  type Conversation as ConversationData,
   type Message,
   type MessageSide,
   type SendResult,
@@ -28,17 +26,13 @@ import {
 import { videoCapabilities } from "@/lib/video-actions";
 import { checkVideo, uploadVideo, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
 
-// Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). Messagerie ouverte,
-// seuls les nouveaux messages sont relus, toutes les 5 secondes pendant un échange, puis jusqu'à 15 secondes quand
-// rien n'arrive ; avec le temps réel, dès qu'un message est annoncé (ADR 0027). Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
+// Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). Les messages sont tenus à
+// jour par la page, messagerie ouverte ou non (use-conversation.ts) : à l'ouverture, ils sont déjà là. Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
 // (ADR 0013). Le message apparaît tout de suite, marqué « Envoi… », puis « Non envoyé » avec Réessayer en cas
 // d'échec. L'API décide si l'on peut écrire (allowed_actions) ; un message n'est jamais modifié.
 // Vidéo (ADR 0026, 45 s) : déposée directement au stockage avec sa progression, puis convertie en quelques minutes ;
 // la relecture périodique fait passer la bulle de « Vidéo en préparation » à la vidéo lisible.
 
-const POLL_MS = 5_000;
-const POLL_MAX_MS = 15_000;
-const LIVE_TYPES = ["conversation.changed"] as const;
 const COUNTER_FROM = MESSAGE_MAX_LENGTH - 200;
 
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
@@ -63,29 +57,28 @@ type Pending = {
 };
 
 export type ConversationProps = {
-  /** Conversation lue par le serveur au chargement de la page. */
-  initial: ConversationData;
+  /** Messages tenus à jour par la page. */
+  conversation: ConversationState;
   /** Côté de la personne connectée : ses messages et ceux de son équipe s'alignent à droite. */
   viewerSide: MessageSide;
   /** Qui lit de l'autre côté, pour les textes (« le technicien », « le restaurant »). */
   counterpart: string;
   /** Route /bff de lecture de la conversation ; la photo d'un message est à `${href}/{id}`. */
   href: string;
-  /** Identifiant annoncé par le temps réel : la demande (restaurateur) ou l'affectation (technicien). */
-  liveId: string;
   /** Action serveur d'envoi (confirmée en ligne). */
   send: (formData: FormData, key: string) => Promise<SendResult>;
-  /** Messagerie à l'écran (plein écran) : les messages reçus sont lus ; appelé après chaque lecture enregistrée. */
-  onRead?: () => void;
   /** Conversation où l'on peut envoyer une vidéo (ADR 0026) ; sans elle, photos seulement. */
   videoTarget?: VideoTarget;
 };
 
-export function Conversation({ initial, viewerSide, counterpart, href, liveId, send, onRead, videoTarget }: ConversationProps) {
+export function Conversation({ conversation, viewerSide, counterpart, href, send, videoTarget }: ConversationProps) {
   const photoHref = (messageId: string) => `${href}/${encodeURIComponent(messageId)}`;
-  const [data, setData] = useState(initial);
+  const { data, refreshError, refresh, wake, add, markRead, setOpen } = conversation;
+  useEffect(() => {
+    setOpen(true);
+    return () => setOpen(false);
+  }, [setOpen]);
   const [pending, setPending] = useState<Pending[]>([]);
-  const [refreshError, setRefreshError] = useState<string | null>(null);
   const offline = useIsOffline();
   const canSend = data.allowed_actions.includes("send_message");
   // Vidéos disponibles (bucket et job configurés) : demandé une fois, en ligne, si l'on peut écrire
@@ -101,41 +94,12 @@ export function Conversation({ initial, viewerSide, counterpart, href, liveId, s
     };
   }, [canSend, videoTarget, offline, videos]);
 
-  // Dernier message reçu du serveur (pas ceux que l'on vient d'envoyer) : la relecture repart de là
-  const cursor = useRef(initial.items.at(-1)?.id);
-  /** Relit la conversation, ou seulement la suite ; renvoie `true` si quelque chose a changé. */
-  const refresh = useCallback(
-    async (signal?: AbortSignal, onlyNew = false): Promise<boolean> => {
-      try {
-        const after = onlyNew ? cursor.current : undefined;
-        const next = await bffGet<ConversationData>(after ? `${href}?apres=${encodeURIComponent(after)}` : href, signal);
-        const before = cursor.current;
-        cursor.current = next.items.at(-1)?.id ?? before;
-        setData((current) => merge(current, next));
-        setRefreshError(null);
-        return cursor.current !== before;
-      } catch (cause) {
-        if (signal?.aborted) return false;
-        setRefreshError(
-          cause instanceof SessionLostError
-            ? "Votre session a expiré : rechargez la page pour voir les nouveaux messages."
-            : "Nouveaux messages indisponibles pour le moment.",
-        );
-        return false;
-      }
-    },
-    [href],
-  );
-
-  // Une vidéo en préparation change d'état sans nouveau message : la conversation entière est relue jusque-là
-  const converting = data.items.some((message) => ["PENDING", "PROCESSING"].includes(message.photo?.status ?? ""));
-  const wake = useAdaptivePolling((signal) => refresh(signal, !converting), {
-    enabled: data.open && !offline,
-    baseMs: POLL_MS,
-    maxMs: POLL_MAX_MS,
-    // La fin d'une conversion n'est pas annoncée : on garde le relevé jusque-là
-    liveTypes: converting ? undefined : LIVE_TYPES,
-    liveId,
+  // Premier message non lu à l'ouverture : « Nouveau » s'affiche au-dessus, et la liste s'ouvre à ce niveau. Il ne
+  // bouge plus ensuite, même quand la lecture est enregistrée.
+  const [firstUnread] = useState(() => {
+    if (!data.unread_count) return null;
+    const others = data.items.filter((message) => message.author_side !== viewerSide);
+    return others[Math.max(0, others.length - data.unread_count)]?.id ?? null;
   });
 
   // La messagerie est à l'écran : les messages de l'autre côté sont lus (à l'ouverture, puis à chaque arrivée).
@@ -146,11 +110,11 @@ export function Conversation({ initial, viewerSide, counterpart, href, liveId, s
     const controller = new AbortController();
     fetch(`${href}/read`, { method: "POST", signal: controller.signal })
       .then((response) => {
-        if (response.ok) onRead?.();
+        if (response.ok) markRead();
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [href, received, offline, onRead]);
+  }, [href, received, offline, markRead]);
 
   async function deliver(item: Pending) {
     wake();
@@ -179,13 +143,8 @@ export function Conversation({ initial, viewerSide, counterpart, href, liveId, s
       result = { ok: false, kind: "unavailable", message: "Le message n'est pas parti. Vérifiez la connexion, puis réessayez." };
     }
     if (result.ok) {
-      const message = result.message;
       setPending((list) => list.filter((p) => p.key !== item.key));
-      setData((current) =>
-        current.items.some((m) => m.id === message.id)
-          ? current
-          : { ...current, items: [...current.items, message], total: current.total + 1 },
-      );
+      add(result.message);
       return;
     }
     setPending((list) => list.map((p) => (p.key === item.key ? { ...item, status: "failed", error: result.message } : p)));
@@ -211,6 +170,7 @@ export function Conversation({ initial, viewerSide, counterpart, href, liveId, s
         viewerSide={viewerSide}
         counterpart={counterpart}
         photoHref={photoHref}
+        firstUnread={firstUnread}
         onRetry={(item) => void deliver(item)}
         onDiscard={(key) => setPending((list) => list.filter((p) => p.key !== key))}
       />
@@ -246,27 +206,6 @@ export function Conversation({ initial, viewerSide, counterpart, href, liveId, s
   );
 }
 
-/**
- * Copie à l'écran complétée par une relecture, entière ou partielle : un message n'est jamais modifié ni supprimé,
- * seul l'état de son média change. Rien de neuf : même objet, l'écran n'est pas redessiné.
- */
-function merge(current: ConversationData, next: ConversationData): ConversationData {
-  const known = new Map(current.items.map((message) => [message.id, message]));
-  let changed = next.open !== current.open || next.total !== current.total;
-  if (next.allowed_actions.join() !== current.allowed_actions.join()) changed = true;
-  for (const message of next.items) {
-    const previous = known.get(message.id);
-    if (previous && JSON.stringify(previous) === JSON.stringify(message)) continue;
-    known.set(message.id, message);
-    changed = true;
-  }
-  if (!changed) return current;
-  const items = [...known.values()].sort(
-    (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
-  );
-  return { ...next, items };
-}
-
 /** Première lecture impossible (API injoignable) : le bloc reste visible, avec un moyen de réessayer. */
 export function ConversationUnavailable() {
   const router = useRouter();
@@ -284,6 +223,9 @@ export function ConversationUnavailable() {
   );
 }
 
+/** En bas de la liste, à une ligne près. */
+const atBottom = (element: HTMLElement) => element.scrollHeight - element.scrollTop - element.clientHeight < 48;
+
 function MessageList({
   items,
   total,
@@ -291,6 +233,7 @@ function MessageList({
   viewerSide,
   counterpart,
   photoHref,
+  firstUnread,
   onRetry,
   onDiscard,
 }: {
@@ -300,6 +243,8 @@ function MessageList({
   viewerSide: MessageSide;
   counterpart: string;
   photoHref: (messageId: string) => string;
+  /** Premier message non lu à l'ouverture : la liste s'ouvre à ce niveau, sous le repère « Nouveau ». */
+  firstUnread: string | null;
   onRetry: (item: Pending) => void;
   onDiscard: (key: string) => void;
 }) {
@@ -328,12 +273,40 @@ function MessageList({
   // Un échec d'envoi ajoute un message sous la bulle : il doit rester visible
   const pendingState = pending.map((p) => p.status).join();
 
-  // Nouveau message : la liste descend en bas, sauf si la personne relit plus haut
+  // Ouverture : le repère « Nouveau » au milieu, jusqu'au premier geste ; sans non lu, en bas. Ensuite, un nouveau
+  // message fait descendre la liste, sauf si la personne relit plus haut : un bouton le lui signale.
+  const marker = useRef<HTMLLIElement>(null);
+  const opening = useRef(firstUnread !== null);
   const stick = useRef(true);
-  useLayoutEffect(() => {
+  const [below, setBelow] = useState(false);
+  const place = useCallback(() => {
     const element = scroller.current;
-    if (element && stick.current) element.scrollTop = element.scrollHeight;
-  }, [count, last, pendingState]);
+    if (!element) return;
+    if (opening.current && marker.current) {
+      const line = marker.current.getBoundingClientRect();
+      const list = element.getBoundingClientRect();
+      element.scrollTop += line.top + line.height / 2 - (list.top + list.height / 2);
+    } else if (stick.current) element.scrollTop = element.scrollHeight;
+  }, []);
+  const toBottom = useCallback(() => {
+    opening.current = false;
+    stick.current = true;
+    place();
+  }, [place]);
+  const previousLast = useRef(last);
+  useLayoutEffect(() => {
+    place();
+    if (previousLast.current === last) return;
+    previousLast.current = last;
+    if (scroller.current && !atBottom(scroller.current)) setBelow(true);
+  }, [place, count, last, pendingState]);
+  // Envoyer un message ramène en bas, sur sa propre bulle
+  useLayoutEffect(() => {
+    if (pending.length) toBottom();
+  }, [pending.length, toBottom]);
+  const userMoves = () => {
+    opening.current = false;
+  };
 
   if (count === 0)
     return (
@@ -363,9 +336,15 @@ function MessageList({
         aria-live="polite"
         tabIndex={0}
         onScroll={(event) => {
-          const element = event.currentTarget;
-          stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
+          stick.current = atBottom(event.currentTarget);
+          if (stick.current) setBelow(false);
         }}
+        onWheel={userMoves}
+        onTouchMove={userMoves}
+        onPointerDown={userMoves}
+        onKeyDown={userMoves}
+        // Une photo qui arrive change la hauteur : la position voulue est reprise
+        onLoadCapture={place}
         className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         {total > items.length ? (
@@ -378,49 +357,58 @@ function MessageList({
           const previous = items[index - 1];
           const grouped =
             previous !== undefined &&
+            message.id !== firstUnread &&
             previous.author_side === message.author_side &&
             previous.author_first_name === message.author_first_name &&
             new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() < 5 * 60_000;
           return (
-            <Bubble
-              key={message.id}
-              ours={ours}
-              meta={grouped ? null : `${message.mine ? "Vous" : message.author_first_name} · ${when(message.created_at)}`}
-              body={message.body}
-              photo={
-                message.photo?.expired ? (
-                  <ExpiredTile
-                    item={{ src: photoHref(message.id), kind: "image", name: "Photo", expired: true }}
-                    className="w-40"
-                  />
-                ) : message.photo && mediaOf(message)?.state ? (
-                  <PendingVideoTile item={mediaOf(message) as MediaItem} className="w-40" />
-                ) : message.photo && mediaOf(message)?.kind === "video" ? (
-                  <VideoBubble
-                    item={mediaOf(message) as MediaItem}
-                    label={`Lire en plein écran la vidéo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
-                    onOpen={() => setOpenPhoto(message.id)}
-                  />
-                ) : message.photo ? (
-                  <button
-                    type="button"
-                    onClick={() => setOpenPhoto(message.id)}
-                    aria-label={`Afficher en plein écran la photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
-                    className="block cursor-zoom-in overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <Image
-                      src={photoHref(message.id)}
-                      alt={`Photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
-                      width={240}
-                      height={180}
-                      unoptimized
-                      loading="lazy"
-                      className="h-auto max-h-60 w-60 max-w-full bg-muted object-cover"
+            <Fragment key={message.id}>
+              {message.id === firstUnread ? (
+                <li ref={marker} className="flex items-center gap-3 py-1 text-sm font-medium text-brand">
+                  <span aria-hidden="true" className="h-px flex-1 bg-brand" />
+                  Nouveau
+                  <span aria-hidden="true" className="h-px flex-1 bg-brand" />
+                </li>
+              ) : null}
+              <Bubble
+                ours={ours}
+                meta={grouped ? null : `${message.mine ? "Vous" : message.author_first_name} · ${when(message.created_at)}`}
+                body={message.body}
+                photo={
+                  message.photo?.expired ? (
+                    <ExpiredTile
+                      item={{ src: photoHref(message.id), kind: "image", name: "Photo", expired: true }}
+                      className="w-40"
                     />
-                  </button>
-                ) : null
-              }
-            />
+                  ) : message.photo && mediaOf(message)?.state ? (
+                    <PendingVideoTile item={mediaOf(message) as MediaItem} className="w-40" />
+                  ) : message.photo && mediaOf(message)?.kind === "video" ? (
+                    <VideoBubble
+                      item={mediaOf(message) as MediaItem}
+                      label={`Lire en plein écran la vidéo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                      onOpen={() => setOpenPhoto(message.id)}
+                    />
+                  ) : message.photo ? (
+                    <button
+                      type="button"
+                      onClick={() => setOpenPhoto(message.id)}
+                      aria-label={`Afficher en plein écran la photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                      className="block cursor-zoom-in overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <Image
+                        src={photoHref(message.id)}
+                        alt={`Photo envoyée par ${message.mine ? "vous" : message.author_first_name}`}
+                        width={240}
+                        height={180}
+                        unoptimized
+                        loading="lazy"
+                        className="h-auto max-h-60 w-60 max-w-full bg-muted object-cover"
+                      />
+                    </button>
+                  ) : null
+                }
+              />
+            </Fragment>
           );
         })}
         {pending.map((item) => (
@@ -465,6 +453,12 @@ function MessageList({
           />
         ))}
       </ol>
+      {below ? (
+        <Button variant="secondary" size="touch" className="shrink-0 self-center" onPress={toBottom}>
+          <ArrowDown aria-hidden="true" data-icon="inline-start" />
+          Nouveau message
+        </Button>
+      ) : null}
     </>
   );
 }

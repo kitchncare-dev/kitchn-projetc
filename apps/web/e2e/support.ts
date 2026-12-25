@@ -70,6 +70,8 @@ export type World = {
   technician: Account;
   /** Demande acceptée, technicien arrivé sur place : prête pour le rapport rapide. */
   arrivedMission: () => Promise<{ requestId: string; assignmentId: string }>;
+  /** Message du technicien, texte ou photo. */
+  technicianWrites: (assignmentId: string, content: string | Blob) => Promise<void>;
   quoteStatus: (requestId: string) => Promise<string>;
   requestStatus: (requestId: string) => Promise<string>;
 };
@@ -148,6 +150,11 @@ async function createWorld(): Promise<World> {
       const { start_code } = await send<{ start_code: { code: string } }>("GET", `/v1/service-requests/${request.id}/start-code`, customer.token);
       await send("POST", `/v1/assignments/${assignment.id}/arrival-code`, technician.token, { code: start_code.code });
       return { requestId: request.id, assignmentId: assignment.id };
+    },
+    async technicianWrites(assignmentId, content) {
+      const form = new FormData();
+      if (typeof content !== "string") form.set("file", content, "photo.png");
+      await send("POST", `/v1/assignments/${assignmentId}/messages`, technician.token, typeof content === "string" ? { body: content } : form);
     },
     quoteStatus: async (id) => (await send<{ status: string }>("GET", `/v1/service-requests/${id}/quote`, customer.token)).status,
     requestStatus: async (id) => (await send<{ status: string }>("GET", `/v1/service-requests/${id}`, customer.token)).status,
