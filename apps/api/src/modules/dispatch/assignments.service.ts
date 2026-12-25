@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { asDispatchSystem } from '../../core/database/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
+import { ChangePublisher } from '../../core/events/change-publisher.js';
 import type { Tx } from '../../core/database/transaction.js';
 import { ApiException } from '../../core/errors/api-exceptions.js';
 import type {
@@ -96,6 +97,7 @@ export class AssignmentsService implements OnModuleInit {
     private readonly audit: AuditService,
     private readonly startCodes: StartCodesService,
     private readonly dispatch: DispatchService,
+    private readonly changes: ChangePublisher,
   ) {}
 
   onModuleInit(): void {
@@ -493,7 +495,11 @@ export class AssignmentsService implements OnModuleInit {
         }),
     );
 
-    if (confirmed) await this.notifyArrival(request, id, userId);
+    if (confirmed) {
+      // La route des positions n'annonce rien d'elle-même (une position toutes les quelques secondes)
+      await this.changes.requestChanged(request.id);
+      await this.notifyArrival(request, id, userId);
+    }
     return this.get(id, userId);
   }
 
@@ -828,10 +834,16 @@ export class AssignmentsService implements OnModuleInit {
     );
     let count = 0;
     for (const { serviceRequestId } of orphans)
-      count += await this.endForCancelledRequest(serviceRequestId);
+      if (await this.endForCancelledRequest(serviceRequestId)) {
+        count += 1;
+        await this.changes.requestChanged(serviceRequestId);
+      }
     for (const assignment of due) {
       try {
-        if (await this.checkLate(assignment, rule, now)) count += 1;
+        if (await this.checkLate(assignment, rule, now)) {
+          count += 1;
+          await this.changes.requestChanged(assignment.serviceRequestId);
+        }
       } catch (error) {
         this.logger.error(
           `Contrôle du retard de ${assignment.id} en échec : ${(error as Error).message}`,

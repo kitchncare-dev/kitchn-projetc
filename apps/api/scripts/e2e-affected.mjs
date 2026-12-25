@@ -37,6 +37,8 @@ const E2E_MODULES = {
   catalog: ['catalog'],
   database: [],
   dispatch: ['dispatch', 'technicians', 'requests'],
+  events: ['events', 'dispatch', 'messages'],
+  'redis-event-bus': [],
   'equipment-documents': ['equipment', 'files'],
   'equipment-history': ['equipment'],
   equipment: ['equipment', 'catalog'],

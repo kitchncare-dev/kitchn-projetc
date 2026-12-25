@@ -29,6 +29,7 @@ import {
   withoutRequest,
 } from "@/lib/customer/requests";
 import { bffGet } from "@/lib/offline/bff";
+import { useLiveInterval } from "@/lib/offline/live";
 import { useIsOffline } from "@/lib/offline/connection";
 import { cn } from "@/lib/utils";
 
@@ -82,6 +83,7 @@ export function RequestsList({
 }) {
   const offline = useIsOffline();
   const queryClient = useQueryClient();
+  const every = useLiveInterval();
   const query = useQuery({
     queryKey: requestsKey(organizationId, view, page),
     queryFn: ({ signal }) => bffGet<RequestsPage>(requestsBffPath(view, page), signal),
@@ -89,7 +91,7 @@ export function RequestsList({
     initialDataUpdatedAt: initial.fetchedAt,
     // Une demande en recherche change de statut d'elle-même : la liste est relue tant qu'il y en a une.
     refetchInterval: (current) =>
-      current.state.data?.items.some((item) => item.status === "SUBMITTED") ? LIVE_EVERY_MS : false,
+      current.state.data?.items.some((item) => item.status === "SUBMITTED") ? every(LIVE_EVERY_MS) : false,
   });
   // La copie la plus récente l'emporte : `initialData` ne sert que sans cache ; une copie du serveur plus récente
   // que le cache de l'appareil (demande supprimée, statut changé depuis) le remplace aussitôt.

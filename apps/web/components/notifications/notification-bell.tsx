@@ -12,6 +12,7 @@ import {
 } from "@/lib/customer/notifications";
 import { pendingReads, unreadShown } from "@/lib/customer/notifications-outbox";
 import { bffGet } from "@/lib/offline/bff";
+import { useLiveInterval } from "@/lib/offline/live";
 
 // Cloche de l'en-tête (P13) : pastille des non lues, lue dans le cache client. Une notification ouverte, même
 // hors ligne, la fait baisser tout de suite (lecture en file, ADR 0013).
@@ -27,12 +28,13 @@ export function NotificationBell({
   /** Compteur lu par le serveur au premier rendu ; `null` si l'API ne répondait pas. */
   initial: UnreadCount | null;
 }) {
+  const every = useLiveInterval();
   const query = useQuery({
     queryKey: unreadCountKey(ownerId),
     queryFn: ({ signal }) => bffGet<UnreadCount>(UNREAD_COUNT_BFF_PATH, signal),
     initialData: initial ?? undefined,
     initialDataUpdatedAt: initial?.fetchedAt,
-    refetchInterval: 60_000,
+    refetchInterval: every(60_000),
   });
   const outbox = useOutbox();
   const fetchedAt = query.data?.fetchedAt ?? 0;

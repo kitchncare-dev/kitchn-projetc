@@ -30,7 +30,7 @@ import { checkVideo, uploadVideo, type VideoCapabilities, type VideoTarget } fro
 
 // Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). Messagerie ouverte,
 // seuls les nouveaux messages sont relus, toutes les 5 secondes pendant un échange, puis jusqu'à 15 secondes quand
-// rien n'arrive (ADR 0027, option 1 ; un canal poussé viendra ensuite). Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
+// rien n'arrive ; avec le temps réel, dès qu'un message est annoncé (ADR 0027). Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
 // (ADR 0013). Le message apparaît tout de suite, marqué « Envoi… », puis « Non envoyé » avec Réessayer en cas
 // d'échec. L'API décide si l'on peut écrire (allowed_actions) ; un message n'est jamais modifié.
 // Vidéo (ADR 0026, 45 s) : déposée directement au stockage avec sa progression, puis convertie en quelques minutes ;
@@ -38,6 +38,7 @@ import { checkVideo, uploadVideo, type VideoCapabilities, type VideoTarget } fro
 
 const POLL_MS = 5_000;
 const POLL_MAX_MS = 15_000;
+const LIVE_TYPES = ["conversation.changed"] as const;
 const COUNTER_FROM = MESSAGE_MAX_LENGTH - 200;
 
 const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
@@ -70,6 +71,8 @@ export type ConversationProps = {
   counterpart: string;
   /** Route /bff de lecture de la conversation ; la photo d'un message est à `${href}/{id}`. */
   href: string;
+  /** Identifiant annoncé par le temps réel : la demande (restaurateur) ou l'affectation (technicien). */
+  liveId: string;
   /** Action serveur d'envoi (confirmée en ligne). */
   send: (formData: FormData, key: string) => Promise<SendResult>;
   /** Messagerie à l'écran (plein écran) : les messages reçus sont lus ; appelé après chaque lecture enregistrée. */
@@ -78,7 +81,7 @@ export type ConversationProps = {
   videoTarget?: VideoTarget;
 };
 
-export function Conversation({ initial, viewerSide, counterpart, href, send, onRead, videoTarget }: ConversationProps) {
+export function Conversation({ initial, viewerSide, counterpart, href, liveId, send, onRead, videoTarget }: ConversationProps) {
   const photoHref = (messageId: string) => `${href}/${encodeURIComponent(messageId)}`;
   const [data, setData] = useState(initial);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -130,6 +133,9 @@ export function Conversation({ initial, viewerSide, counterpart, href, send, onR
     enabled: data.open && !offline,
     baseMs: POLL_MS,
     maxMs: POLL_MAX_MS,
+    // La fin d'une conversion n'est pas annoncée : on garde le relevé jusque-là
+    liveTypes: converting ? undefined : LIVE_TYPES,
+    liveId,
   });
 
   // La messagerie est à l'écran : les messages de l'autre côté sont lus (à l'ouverture, puis à chaque arrivée).

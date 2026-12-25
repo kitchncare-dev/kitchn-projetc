@@ -1,7 +1,7 @@
 # 0027 : Temps réel dans le front (relevé optimisé, SSE ou Socket.IO)
 
 - **Date** : 2026-12-22
-- **Statut** : **acceptée** par le propriétaire le 2026-12-25 : **option 1, puis option 2 (SSE)** ; Socket.IO est abandonné. Option 1 faite (voir « Mise en œuvre ») ; option 2 à faire.
+- **Statut** : **acceptée** par le propriétaire le 2026-12-25 : **option 1, puis option 2 (SSE)** ; Socket.IO est abandonné. Les deux sont codées (voir « Mise en œuvre ») ; l'option 2 reste **éteinte** jusqu'à sa mise en service par un humain (`../temps-reel-mise-en-service.md`).
 - **Précise ou modifie** :
   - `0003-stack-marketplace.md`, ligne « Temps réel : Socket.IO (adaptateur Redis) », jamais mise en œuvre ; l'option recommandée la remplace ;
   - `0004-authentification-sessions.md` (le navigateur ne détient aucun jeton) ;
@@ -109,6 +109,25 @@ Mesure locale, conversation de 30 messages récents, conversation calme, appels 
 | **Total** | **68 appels, 241 Ko** | **27 appels, 44 Ko** |
 
 Les 42 Ko restants viennent du recouvrement de 30 s : les 30 messages venaient d'être écrits. Le test de charge en dev (`tests-de-charge.md`, `K6_LEGACY=1` pour l'ancien rythme) reste à lancer.
+
+## Mise en œuvre de l'option 2 (2026-12-25)
+- **Annonce des changements** (`apps/api/src/core/events/`) : `ChangePublisher` calcule les destinataires et publie sur Redis, canal `events`, un type et un identifiant. Une écriture réussie sur une demande, une affectation, une proposition ou un devis est annoncée par un intercepteur commun (`modules/events/announce.interceptor.ts`) : une nouvelle route ne peut pas l'oublier ; `@Announces(…)` règle les exceptions (message, lecture, position). Les traitements du worker (vagues, retards, délais des devis) l'appellent eux-mêmes.
+- **Destinataires** : les membres qui voient tous les établissements de l'organisation cliente, ceux à qui l'établissement est attribué, le technicien concerné et ceux qui gèrent son équipe. Le restaurateur reçoit l'identifiant de la demande, le technicien celui de son affectation, jamais l'inverse.
+- **Flux** : `GET /v1/me/events`, relayé par `/bff/evenements`. Fermé au bout de 4 min environ, signe de vie toutes les 25 s, 50 flux par instance (`REALTIME_MAX_STREAMS`) et 8 par personne. Au-delà, sans Redis ou éteint : réponse 204, le front garde les relevés de l'option 1.
+- **Front** (`lib/offline/live.ts`) : un flux par onglet, fermé 30 s après que l'onglet est caché. Flux ouvert : un relevé de sécurité par minute sur les suivis, toutes les 2 minutes sur les listes. T13 est désormais relue seule quand la mission change.
+
+Mesure locale, mêmes écrans que ci-dessus, avec Redis et deux instances de l'API :
+
+| Pour les cinq écrans | Avant | Option 1 | Option 2 |
+|---|---|---|---|
+| Appels à l'API par minute | 68 | 27 | 4 |
+
+| Délai d'affichage | Mesuré |
+|---|---|
+| Message, pastille | moins de 0,5 s |
+| Nouvelle proposition, arrivée du technicien | 1 à 1,4 s |
+
+Redis coupé, les relevés reprennent seuls ; revenu, le temps réel reprend en moins de 45 s. Non mesuré : la tenue en charge sur Cloud Run.
 
 ## Décidé par le propriétaire
 Points soumis au choix ; le premier est tranché (1 puis 2), les délais actuels sont gardés, le coût du point 3 est à surveiller à la mise en service du SSE.

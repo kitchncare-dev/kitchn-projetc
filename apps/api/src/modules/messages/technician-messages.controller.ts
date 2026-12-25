@@ -22,6 +22,7 @@ import {
   ApiNoContentResponse,
 } from '@nestjs/swagger';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
+import { Announces } from '../../core/events/announces.decorator.js';
 import { Idempotent } from '../../core/idempotency/idempotent.decorator.js';
 import { ASSIGNMENT_READ } from '../dispatch/assignments.controller.js';
 import { MAX_FILE_BYTES } from '../files/file-type.js';
@@ -87,6 +88,7 @@ export class TechnicianMessagesController {
   }
 
   @Post()
+  @Announces('conversation')
   @Idempotent()
   @RequireOrganizationPermission(MESSAGE_SEND, 'assignment')
   // Garde d'accès d'abord, puis lecture de la photo en mémoire, limitée à 10 Mo ; un envoi JSON (texte seul)
@@ -129,6 +131,7 @@ export class TechnicianMessagesController {
   }
 
   @Post('read')
+  @Announces('nothing')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequireOrganizationPermission(ASSIGNMENT_READ, 'assignment')
   @ApiOperation({
@@ -163,6 +166,7 @@ export class TechnicianMessagesController {
   }
 
   @Post('videos')
+  @Announces('nothing')
   @Idempotent()
   @RequireOrganizationPermission(MESSAGE_SEND, 'assignment')
   @ApiOperation({
@@ -179,6 +183,7 @@ export class TechnicianMessagesController {
   }
 
   @Post('videos/:fileId/complete')
+  @Announces('conversation')
   @Idempotent()
   @RequireOrganizationPermission(MESSAGE_SEND, 'assignment')
   @ApiOperation({

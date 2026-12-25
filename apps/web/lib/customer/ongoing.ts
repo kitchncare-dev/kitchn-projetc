@@ -27,7 +27,8 @@ export type OngoingIntervention = {
 export type OngoingPage = { items: OngoingIntervention[]; fetchedAt: number };
 
 export const ONGOING_BFF_PATH = "/bff/interventions-en-cours";
-export const ongoingKey = (ownerId: string) => ["ongoing-interventions", ownerId] as const;
+export const ONGOING_KEY = "ongoing-interventions";
+export const ongoingKey = (ownerId: string) => [ONGOING_KEY, ownerId] as const;
 
 export const STEP_LABEL: Record<OngoingStep, string> = {
   TECHNICIAN_FOUND: "Technicien trouvé",

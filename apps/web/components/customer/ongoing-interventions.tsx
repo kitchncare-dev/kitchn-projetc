@@ -14,6 +14,7 @@ import {
 } from "@/lib/customer/ongoing";
 import { technicianName } from "@/lib/customer/request-detail";
 import { bffGet } from "@/lib/offline/bff";
+import { useLiveInterval } from "@/lib/offline/live";
 import { useIsOffline } from "@/lib/offline/connection";
 import { dateTimeFormat } from "@/lib/quote";
 import { dayKey } from "@/lib/schedule/types";
@@ -42,12 +43,13 @@ function moment(item: OngoingIntervention, readAt: number): string | null {
 export function OngoingInterventions({ ownerId, initial }: { ownerId: string; initial: OngoingPage | null }) {
   const offline = useIsOffline();
   const queryClient = useQueryClient();
+  const every = useLiveInterval();
   const query = useQuery({
     queryKey: ongoingKey(ownerId),
     queryFn: ({ signal }) => bffGet<OngoingPage>(ONGOING_BFF_PATH, signal),
     initialData: initial ?? undefined,
     initialDataUpdatedAt: initial?.fetchedAt,
-    refetchInterval: ({ state }) => (state.data?.items.length ? ACTIVE_MS : IDLE_MS),
+    refetchInterval: ({ state }) => every(state.data?.items.length ? ACTIVE_MS : IDLE_MS),
   });
   // La lecture du serveur, si elle est plus récente, remplace aussitôt celle gardée sur l'appareil
   const updatedAt = query.dataUpdatedAt;

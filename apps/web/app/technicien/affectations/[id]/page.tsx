@@ -12,6 +12,7 @@ import { InterventionReport } from "@/components/intervention/intervention-repor
 import { MediaGallery, MediaPhoto } from "@/components/media/media-gallery";
 import { ConversationUnavailable } from "@/components/messages/conversation";
 import { ConversationSheet } from "@/components/messages/conversation-sheet";
+import { MissionWatch } from "@/components/offline/live-updates";
 import { EquipmentFacts } from "@/components/technician/equipment-facts";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Panel } from "@/components/ui/panel";
@@ -283,6 +284,7 @@ async function Mission({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <MissionWatch assignmentId={assignment.id} />
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <EquipmentIcon name={equipmentName(request.equipment)} />
@@ -472,6 +474,7 @@ function MissionConversationRow({
         viewerSide="TECHNICIAN"
         counterpart={counterpart}
         href={`/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages`}
+        liveId={assignmentId}
         unreadFrom={{ href: `/bff/technicien/missions/${encodeURIComponent(assignmentId)}/messages/non-lus` }}
         send={sendMissionMessage.bind(null, assignmentId)}
         videoTarget={{ kind: "mission-messages", id: assignmentId }}

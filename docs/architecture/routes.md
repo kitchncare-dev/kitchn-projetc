@@ -253,7 +253,7 @@ Règles de mise à jour :
 | F14 | POST | `/v1/service-requests/{id}/start-code/renew` | Nouveau code (erreurs remises à zéro, blocage levé) | request.read | OK | Yes |
 | F14 | POST | `/v1/assignments/{id}/withdraw` | Le technicien se désiste avant son arrivée (204) : demande relancée sur toutes les zones, sans frais de déplacement pour lui (R24) | assignment.update | OK | Yes |
 | F14 | — | file `dispatch` (worker, chaque minute) | `arrival-watch` : contrôle des retards, question « toujours en route ? », désistement constaté (R24) | worker | OK | Yes |
-| F14 | GET | `/v1/me/events` | Flux temps réel (SSE, ADR 0027) : type et identifiant de ce qui a changé | connecté | TODO | TODO |
+| F14 | GET | `/v1/me/events` | Flux temps réel (SSE, ADR 0027) : type et identifiant de ce qui a changé ; 204 si le temps réel est éteint ou indisponible | connecté | OK | Yes |
 | **F15 Diagnostic et devis** | | | | | | |
 | F15 | — | file `quotes` (worker, chaque minute) | Délais des devis : à planifier après 15 min sans choix, expiré après 48 h (pas de route : tâche BullMQ, ADR 0012) | worker | OK | Yes |
 | F15 | POST | `/v1/assignments/{id}/diagnosis` | Rapport rapide : cause identifiée ou non (une fois, après l'arrivée) | quote.write | OK | Yes |

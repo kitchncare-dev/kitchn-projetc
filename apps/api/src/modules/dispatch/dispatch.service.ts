@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { asDispatchSystem } from '../../core/database/request-context.js';
 import { ClientTechniciansService } from '../client-technicians/client-technicians.service.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
+import { ChangePublisher } from '../../core/events/change-publisher.js';
 import type { Tx } from '../../core/database/transaction.js';
 import type {
   DispatchRound,
@@ -127,6 +128,7 @@ export class DispatchService implements OnModuleInit {
     private readonly settings: DispatchSettingsService,
     private readonly notifications: NotificationsService,
     private readonly favorites: ClientTechniciansService,
+    private readonly changes: ChangePublisher,
   ) {}
 
   onModuleInit(): void {
@@ -168,12 +170,13 @@ export class DispatchService implements OnModuleInit {
   /** Fait avancer la recherche d'une demande : vague en cours, nouveaux candidats, notifications, fin. */
   async advance(id: string, now: Date = new Date()): Promise<void> {
     const notices: Notice[] = [];
-    await asDispatchSystem(async () => {
+    const changed = await asDispatchSystem(async () => {
       const settings = await this.settings.current();
-      await this.prisma.client.$transaction(
+      return await this.prisma.client.$transaction(
         async (tx) => await this.step(tx, id, settings, now, notices),
       );
     });
+    if (changed) await this.changes.requestChanged(id);
     await this.send(notices);
   }
 
@@ -213,20 +216,21 @@ export class DispatchService implements OnModuleInit {
 
   // ------------------------------------------------------------------ interne
 
+  /** Renvoie vrai si la recherche a avancé (vague, technicien notifié, fin) : écrans à prévenir. */
   private async step(
     tx: Tx,
     id: string,
     settings: DispatchSetting,
     now: Date,
     notices: Notice[],
-  ): Promise<void> {
+  ): Promise<boolean> {
     // Verrou de la demande : un seul avancement à la fois (worker, envoi, relance, passage en ligne)
     await tx.$queryRaw`SELECT id FROM app.service_requests WHERE id = ${id}::uuid FOR UPDATE`;
     const request = (await tx.serviceRequest.findUnique({
       where: { id },
       select: REQUEST_SELECT,
     })) as DispatchRequest | null;
-    if (!request || request.status !== 'SUBMITTED') return;
+    if (!request || request.status !== 'SUBMITTED') return false;
 
     const rounds = await tx.dispatchRound.findMany({
       where: { serviceRequestId: id },
@@ -255,12 +259,12 @@ export class DispatchService implements OnModuleInit {
         notices,
       );
       await this.refresh(tx, request, round, settings, now, notices);
-      return;
+      return true;
     }
 
     if (open && open.endsAt > now) {
       await this.refresh(tx, request, open, settings, now, notices);
-      return;
+      return notices.length > 0;
     }
     let zone: DispatchZone | null = 'A';
     if (open) {
@@ -270,7 +274,7 @@ export class DispatchService implements OnModuleInit {
 
     if (!zone) {
       await this.finish(tx, request, notices);
-      return;
+      return true;
     }
     const round = await this.openRound(
       tx,
@@ -282,6 +286,7 @@ export class DispatchService implements OnModuleInit {
       notices,
     );
     await this.refresh(tx, request, round, settings, now, notices);
+    return true;
   }
 
   /** Nouvelle vague : au moins 10 min, même sans technicien ; relance plus chère proposée en vague C (urgence). */

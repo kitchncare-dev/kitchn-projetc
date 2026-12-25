@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../core/database/database.module.js';
+import { EventsModule } from '../core/events/events.module.js';
 import { IdempotencyModule } from '../core/idempotency/idempotency.module.js';
 import { DispatchModule } from '../modules/dispatch/dispatch.module.js';
 import { DispatchProcessor } from '../modules/dispatch/dispatch.processor.js';
@@ -24,11 +25,12 @@ import { QuotesModule } from '../modules/quotes/quotes.module.js';
  * - « interventions » : relance du technicien toutes les 3 h tant que l'intervention n'est pas terminée (F16, R22).
  * - « files » : analyse antivirus des PDF et des photos HEIC, si le service est déployé (ADR 0028).
  * Les modules importés déclarent des contrôleurs : Nest construit aussi leurs intercepteurs, d'où les modules
- * globaux de l'API (base, idempotence). Sans eux, le worker s'arrête avant d'ouvrir son port de santé.
+ * globaux de l'API (base, temps réel, idempotence). Sans eux, le worker s'arrête avant d'ouvrir son port de santé.
  */
 @Module({
   imports: [
     DatabaseModule,
+    EventsModule,
     IdempotencyModule,
     MailModule,
     NotificationsModule,

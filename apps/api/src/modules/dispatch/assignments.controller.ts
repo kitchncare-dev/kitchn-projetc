@@ -17,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { MediaDownloadQueryDto } from '../files/dto/video.dto.js';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
+import { Announces } from '../../core/events/announces.decorator.js';
 import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import {
   RequireOrganizationPermission,
@@ -176,6 +177,7 @@ export class AssignmentsController {
   }
 
   @Post('assignments/:id/positions')
+  @Announces('nothing')
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(ASSIGNMENT_UPDATE, 'assignment')
   @ApiOperation({

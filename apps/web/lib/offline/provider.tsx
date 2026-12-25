@@ -11,6 +11,7 @@ import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persi
 import type { Persister } from "@tanstack/query-persist-client-core";
 import { del, get, set } from "idb-keyval";
 
+import { LiveUpdates } from "@/components/offline/live-updates";
 import { Toaster, toast } from "@/components/ui/toaster";
 import { SessionLostError } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -149,6 +150,7 @@ export function OfflineProvider({ ownerId, children }: { ownerId: string; childr
         await processOutbox();
       }}
     >
+      <LiveUpdates />
       {children}
       <Toaster />
     </PersistQueryClientProvider>

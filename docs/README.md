@@ -21,7 +21,8 @@ Les agents IA le lisent avant de planifier ou de coder, pour qu'en développant 
 | `architecture/securite.md` | Rôles, permissions, isolation des organisations, audit, mesures obligatoires | Humain, agents |
 | `architecture/modele-donnees.md` | Conventions de la base, tables actuelles et prévues | Humain, agents |
 | `architecture/api.md` | Conventions des routes de l'API | Humain, agents |
-| `architecture/allegement-releves-proposition.md` | Proposition (à choisir) : alléger les relevés périodiques du front, coût par écran, trois paquets ; liée à l'ADR 0027 (temps réel, proposée) | Humain |
+| `architecture/allegement-releves-proposition.md` | Alléger les relevés périodiques du front (acceptée et faite, ADR 0027) : coût par écran avant, choix faits | Humain |
+| `architecture/temps-reel-mise-en-service.md` | Allumer le temps réel (SSE) : alerte de latence à adapter, variables, coût, vérification, retour en arrière | Humain |
 | `architecture/performance-requetes.md` | Règles pour alléger les requêtes et les données envoyées (pages, agrégats, chargement à la demande, cache) | Humain, agents |
 | `architecture/tests-de-charge.md` | Tests de charge k6 en dev : procédure (agent SRE, paliers, relevés), scripts dans `apps/api/load/` | Humain |
 | `architecture/procedures-incident.md` | Fiches d'incident pour l'humain : lenteur, 5xx, connexions de la base, 429, file vidéo, antivirus | Humain |
