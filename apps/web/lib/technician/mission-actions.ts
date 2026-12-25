@@ -86,3 +86,8 @@ export async function submitQuote(assignmentId: string, input: QuoteInput, revis
 export async function proposeQuoteSlots(assignmentId: string, slots: QuoteInput["slots"]) {
   return post<unknown>(`${base(assignmentId)}/quote/slots`, { slots });
 }
+
+/** Créneau proposé par le client, accepté tel quel (409 s'il en a proposé un autre entre-temps). */
+export async function acceptQuoteSlot(assignmentId: string, slot: { starts_at: string; ends_at: string }) {
+  return post<unknown>(`${base(assignmentId)}/quote/accept-slot`, slot);
+}

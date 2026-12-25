@@ -261,13 +261,15 @@ Règles de mise à jour :
 | F15 | POST | `/v1/assignments/{id}/quote` | Envoyer le devis (lignes, créneaux, réparation immédiate possible ou non) : 15 min pour choisir | quote.write | OK | Yes |
 | F15 | GET | `/v1/assignments/{id}/quote` | Devis (technicien) | assignment.read | OK | Yes |
 | F15 | POST | `/v1/assignments/{id}/quote/revise` | Nouvelle version d'un devis rouvert (nouveaux créneaux) : à planifier, nouveau délai | quote.write | OK | Yes |
-| F15 | POST | `/v1/assignments/{id}/quote/slots` | Créneaux d'un devis à planifier envoyé sans créneau (« tout de suite ») : prix inchangé, nouveau délai | quote.write | OK | Yes |
+| F15 | POST | `/v1/assignments/{id}/quote/slots` | Créneaux d'un devis à planifier envoyé sans créneau (« tout de suite »), ou en réponse à celui du restaurateur : prix inchangé, nouveau délai | quote.write | OK | Yes |
+| F15 | POST | `/v1/assignments/{id}/quote/accept-slot` | Accepter le créneau proposé par le restaurateur (heures vérifiées, 409 `quote_slot_changed`) : intervention planifiée, auditée | quote.write | OK | Yes |
 | F15 | GET | `/v1/service-requests/{id}/diagnosis` | Rapport de diagnostic (restaurateur) | request.read | OK | Yes |
 | F15 | GET | `/v1/service-requests/{id}/quote` | Devis de la demande (restaurateur) | request.read | OK | Yes |
 | F15 | GET | `/v1/quotes/{id}` | Détail d'un devis (version en vigueur, historique, actions permises) | request.read | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/accept` | Intervention immédiate : déplacement compris dans le total (audité) (`Idempotency-Key`) | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/schedule` | À planifier : déplacement prélevé seul, 48 h pour choisir un créneau ou refuser | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/choose-slot` | Choisir un créneau proposé (devis accepté pour une intervention planifiée, audité) | quote.approve | OK | Yes |
+| F15 | POST | `/v1/quotes/{id}/propose-slot` | Proposer un créneau au technicien (devis à planifier) : un seul à la fois, nouveau délai | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/refuse` | Refuser (motif facultatif ; déplacement prélevé seul, audité) | quote.approve | OK | Yes |
 | F15 | POST | `/v1/quotes/{id}/reopen` | Dépréciée (R22, 2026-12-15) : répond toujours 409, la demande est clôturée à l'expiration | quote.approve | OK | Yes |
 | F15 | GET | `/v1/admin/quote-settings` | Délais en vigueur (choix, planification) | admin:quote.manage | OK | Yes |

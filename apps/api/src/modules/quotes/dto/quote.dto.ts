@@ -253,6 +253,11 @@ export class QuoteStartCodeDto {
   locked!: boolean;
 }
 
+export class CustomerSlotDto {
+  @ApiProperty({ format: 'date-time' }) starts_at!: string;
+  @ApiProperty({ format: 'date-time' }) ends_at!: string;
+}
+
 export class QuoteDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) service_request_id!: string;
@@ -284,6 +289,13 @@ export class QuoteDto {
   @ApiProperty({ type: QuoteSlotDto, nullable: true })
   chosen_slot!: QuoteSlotDto | null;
   @ApiProperty({
+    type: CustomerSlotDto,
+    nullable: true,
+    description:
+      'À planifier : créneau proposé par le restaurateur, en attente de la réponse du technicien',
+  })
+  customer_slot!: CustomerSlotDto | null;
+  @ApiProperty({
     nullable: true,
     type: Boolean,
     description:
@@ -298,7 +310,7 @@ export class QuoteDto {
     type: [String],
     example: ['accept', 'schedule', 'refuse'],
     description:
-      'Restaurateur : accept, schedule, refuse, choose_slot, renew_start_code ; technicien : revise',
+      'Restaurateur : accept, schedule, refuse, choose_slot, propose_slot, renew_start_code ; technicien : revise, propose_slots, accept_slot',
   })
   allowed_actions!: string[];
   @ApiProperty({ format: 'date-time' }) created_at!: string;

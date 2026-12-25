@@ -7,7 +7,7 @@ Les tests de l'API vérifient les règles, mais aucun ne voyait qu'un **écran**
 
 | Fichier | Parcours |
 |---|---|
-| `devis.e2e.ts` | Réparer maintenant jusqu'à la fin de l'intervention ; planifier, proposer puis choisir un créneau ; aucune réponse dans le délai, même suite ; refus et clôture |
+| `devis.e2e.ts` | Réparer maintenant jusqu'à la fin de l'intervention ; planifier, proposer puis choisir un créneau ; créneau proposé par le client, accepté par le technicien ; aucune réponse dans le délai, même suite ; refus et clôture |
 
 À ajouter ensuite : création d'une demande et recherche d'un technicien, relance et annulation, messagerie avec photo, inscription et dossier du technicien.
 

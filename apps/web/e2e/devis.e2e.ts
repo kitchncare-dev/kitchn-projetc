@@ -68,8 +68,8 @@ for (const [title, plan] of [
     await customer.reload();
     await expect(customer.getByRole("button", { name: "Devis à décider" })).toHaveCount(0);
     await openQuote(customer);
-    await expect(customer.getByText("En attente des créneaux du technicien")).toBeVisible();
-    await expect(customer.getByText("Vous n'avez rien à faire")).toBeVisible();
+    await expect(customer.getByText("En attente des créneaux du technicien", { exact: true })).toBeVisible();
+    await expect(customer.getByRole("button", { name: "Proposer un créneau" })).toBeVisible();
 
     await technician.reload();
     await expect(technician.getByText("à vous de proposer des créneaux")).toBeVisible();
@@ -84,6 +84,35 @@ for (const [title, plan] of [
     await expect(technician.getByRole("button", { name: "Démarrer l'intervention" })).toBeVisible();
   });
 }
+
+test("le client propose son créneau : le technicien l'accepte", async ({ world, customerAt, technicianAt }) => {
+  const { requestId, assignmentId } = await world.arrivedMission();
+  const technician = await technicianAt(`/technicien/affectations/${assignmentId}`);
+  await sendReportAndQuote(technician);
+
+  const customer = await customerAt(`/demandes/${requestId}`);
+  await openQuote(customer);
+  await customer.getByRole("button", { name: "Planifier", exact: true }).click();
+  await customer.getByRole("button", { name: "Confirmer" }).click();
+  await customer.getByRole("button", { name: "Proposer un créneau" }).click();
+  await customer.getByLabel("Début du créneau 1").fill("09:00");
+  await customer.getByLabel("Fin du créneau 1").fill("11:00");
+  await customer.getByRole("button", { name: "Envoyer au technicien" }).click();
+  await expect(customer.getByText("Créneau proposé au technicien", { exact: true }).first()).toBeVisible();
+  await expect(customer.getByRole("button", { name: "Changer mon créneau" })).toBeVisible();
+
+  await technician.reload();
+  await expect(technician.getByText(/09:00 – 11:00/).first()).toBeVisible();
+  // L'autre réponse reste possible
+  await expect(technician.getByRole("button", { name: "Proposer d'autres créneaux" })).toBeVisible();
+  await technician.getByRole("button", { name: "Accepter ce créneau" }).click();
+  await expect.poll(() => world.quoteStatus(requestId)).toBe("SCHEDULED");
+  await expect(technician.getByRole("button", { name: "Démarrer l'intervention" })).toBeVisible();
+
+  await customer.reload();
+  await openQuote(customer);
+  await expect(customer.getByText(/09:00 – 11:00/).first()).toBeVisible();
+});
 
 test("refuser : la demande est clôturée des deux côtés", async ({ world, customerAt, technicianAt }) => {
   const { requestId, assignmentId } = await world.arrivedMission();

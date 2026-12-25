@@ -2,24 +2,26 @@
 
 import { useRef, useState } from "react";
 
+import { SlotsEditor, emptySlot, slotsOut, type Slot } from "@/components/quote/slots-editor";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import {
   acceptQuote,
   chooseQuoteSlot,
+  proposeQuoteSlot,
   refuseQuote,
   scheduleQuote,
 } from "@/lib/customer/request-actions";
-import { awaitsSlots, formatCents, type Quote } from "@/lib/quote";
+import { formatCents, type Quote } from "@/lib/quote";
 
 import { slotText } from "./slot-text";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
 
-// Choix du restaurateur sur le devis (R03, F15) : réparer maintenant, planifier, choisir un créneau, refuser. Un
+// Choix du restaurateur sur le devis (R03, F15) : réparer maintenant, planifier, choisir ou proposer un créneau, refuser. Un
 // devis expiré clôt la demande pour de bon (R22) : plus de réouverture. Confirmé en ligne (ADR 0013) : chaque choix engage un prix et prévient le technicien. Les boutons
 // affichés sont ceux de `allowed_actions` ; les montants viennent de l'API.
 
-type Step = "accept" | "schedule" | "refuse" | null;
+type Step = "accept" | "schedule" | "propose" | "refuse" | null;
 
 export function QuoteDecision({ quote }: { quote: Quote }) {
   const { run, pending, offline, message, busy } = useOnlineAction();
@@ -83,18 +85,20 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
         <p className="text-sm text-muted-foreground">Déplacement de ce jour facturé à part : {money(version.travel_fee_cents)}.</p>
         {version.slots.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Le technicien vous proposera ensuite ses créneaux ; vous serez prévenu pour en choisir un.
+            Vous pourrez ensuite proposer un créneau, ou choisir parmi ceux du technicien.
           </p>
         ) : null}
         {notes}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button size="touch" isDisabled={busy} onPress={() => run(() => scheduleQuote(quote.id), "Créneau à choisir", done)} isPending={pending}>
+          <Button size="touch" isDisabled={busy} onPress={() => run(() => scheduleQuote(quote.id), "Réparation à planifier", done)} isPending={pending}>
             {pending ? "Envoi…" : "Confirmer"}
           </Button>
           {back}
         </div>
       </div>
     );
+
+  if (step === "propose") return <ProposeSlot quoteId={quote.id} onDone={done} />;
 
   if (step === "refuse")
     return (
@@ -144,12 +148,68 @@ export function QuoteDecision({ quote }: { quote: Quote }) {
             Planifier
           </Button>
         ) : null}
+        {can("propose_slot") ? (
+          <Button
+            variant={version.slots.length > 0 || quote.customer_slot ? "outline" : "default"}
+            size="touch"
+            isDisabled={busy}
+            onPress={() => setStep("propose")}
+          >
+            {quote.customer_slot ? "Changer mon créneau" : version.slots.length > 0 ? "Proposer un autre créneau" : "Proposer un créneau"}
+          </Button>
+        ) : null}
       </div>
       {can("refuse") ? (
         <Button variant="ghost" size="touch" className="-ml-4 self-start px-4 text-destructive" isDisabled={busy} onPress={() => setStep("refuse")}>
-          {awaitsSlots(quote) ? "Refuser le devis" : "Refuser"}
+          {quote.status === "TO_SCHEDULE" ? "Refuser le devis" : "Refuser"}
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+/** Créneau du client : un seul à la fois, le technicien l'accepte ou en propose d'autres. */
+function ProposeSlot({ quoteId, onDone }: { quoteId: string; onDone: () => void }) {
+  const { run, pending, offline, message, busy } = useOnlineAction();
+  const [slots, setSlots] = useState<Slot[]>(() => [emptySlot()]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  function submit() {
+    const found: Record<string, string> = {};
+    const [slot] = slotsOut(slots, found);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+    run(() => proposeQuoteSlot(quoteId, slot), "Créneau proposé au technicien", onDone);
+  }
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-border pt-4">
+      <p className="font-medium">Quand le technicien peut-il venir ?</p>
+      <SlotsEditor
+        slots={slots}
+        setSlots={setSlots}
+        errors={errors}
+        max={1}
+        hint="Heure de Paris, 12 h au plus, dans les 90 jours. Le prix du devis ne change pas."
+      />
+      {offline ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Connexion nécessaire pour envoyer le créneau.
+        </p>
+      ) : null}
+      {message ? (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {message}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button size="touch" isDisabled={busy} onPress={submit} isPending={pending}>
+          {pending ? "Envoi…" : "Envoyer au technicien"}
+        </Button>
+        <Button variant="outline" size="touch" isDisabled={pending} onPress={onDone}>
+          Retour
+        </Button>
+      </div>
     </div>
   );
 }

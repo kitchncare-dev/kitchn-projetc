@@ -1925,6 +1925,9 @@ model Quote {
   schedulingDeadline       DateTime?   @map("scheduling_deadline") @db.Timestamptz(6)
   /// Créneau choisi (statut SCHEDULED)
   chosenSlotId             String?     @unique @map("chosen_slot_id") @db.Uuid
+  /// Créneau proposé par le restaurateur (à planifier), en attente de la réponse du technicien ; un seul à la fois
+  customerSlotStartsAt     DateTime?   @map("customer_slot_starts_at") @db.Timestamptz(6)
+  customerSlotEndsAt       DateTime?   @map("customer_slot_ends_at") @db.Timestamptz(6)
   /// Facturation du déplacement (F17) : true = compris dans le total du devis (intervention immédiate) ;
   /// false = prélevé seul, dès la décision (planifier, refus, absence de réponse) ; null = pas encore décidé
   travelFeeIncluded        Boolean?    @map("travel_fee_included")

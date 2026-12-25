@@ -58,6 +58,7 @@ type Quote = {
   decision_deadline: string;
   scheduling_deadline: string | null;
   chosen_slot: Slot | null;
+  customer_slot: { starts_at: string; ends_at: string } | null;
   travel_fee_included: boolean | null;
   history: {
     from_status: string | null;
@@ -986,7 +987,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(toSchedule).toMatchObject({
         status: 'TO_SCHEDULE',
         travel_fee_included: false,
-        allowed_actions: ['choose_slot', 'refuse'],
+        allowed_actions: ['choose_slot', 'propose_slot', 'refuse'],
       });
       expect(new Date(toSchedule.scheduling_deadline!).getTime()).toBe(
         decided + 48 * 3_600_000,
@@ -1174,7 +1175,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       ).body as Quote;
       expect(scheduled).toMatchObject({
         status: 'TO_SCHEDULE',
-        allowed_actions: ['refuse'],
+        allowed_actions: ['propose_slot', 'refuse'],
       });
       const toTech = await notifications(tech, 'quote.to_schedule');
       expect(
@@ -1215,7 +1216,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .expect(409);
 
       const forClient = await clientQuote(visit.requestId);
-      expect(forClient.allowed_actions).toEqual(['choose_slot', 'refuse']);
+      expect(forClient.allowed_actions).toEqual([
+        'choose_slot',
+        'propose_slot',
+        'refuse',
+      ]);
       const chosen = (
         await http()
           .post(`/v1/quotes/${created.id}/choose-slot`)
@@ -1224,6 +1229,105 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           .expect(200)
       ).body as Quote;
       expect(chosen.status).toBe('SCHEDULED');
+    });
+
+    it('créneau proposé par le restaurateur : le technicien en propose d’autres, puis accepte le sien', async () => {
+      const visit = await assignedRequest('Sauteuse');
+      await arrive(visit.assignmentId);
+      await diagnose(visit.assignmentId).expect(201);
+      const created = (
+        await http()
+          .post(`/v1/assignments/${visit.assignmentId}/quote`)
+          .set(tech.auth)
+          .send({ ...quoteBody(true), slots: [] })
+          .expect(201)
+      ).body as Quote;
+      const slot = (from: number) => ({
+        starts_at: hoursAhead(from),
+        ends_at: hoursAhead(from + 2),
+      });
+      const propose = (body: object) =>
+        http()
+          .post(`/v1/quotes/${created.id}/propose-slot`)
+          .set(client.auth)
+          .send(body);
+      const accept = (body: object) =>
+        http()
+          .post(`/v1/assignments/${visit.assignmentId}/quote/accept-slot`)
+          .set(tech.auth)
+          .send(body);
+
+      // Trop tôt : le restaurateur n'a pas encore choisi de planifier
+      await propose(slot(24)).expect(409);
+      await http()
+        .post(`/v1/quotes/${created.id}/schedule`)
+        .set(client.auth)
+        .expect(200);
+      expect(code(await propose(slot(-3)).expect(422))).toBe(
+        'invalid_quote_slots',
+      );
+      // Rien à accepter tant que rien n'est proposé
+      await accept(slot(24)).expect(409);
+
+      const first = slot(24);
+      const asked = (await propose(first).expect(200)).body as Quote;
+      expect(asked.status).toBe('TO_SCHEDULE');
+      expect(Date.parse(asked.customer_slot!.starts_at)).toBe(
+        Date.parse(first.starts_at),
+      );
+      expect(await notifications(tech, 'quote.slot_requested')).toHaveLength(1);
+
+      // Il change d'avis : l'ancien créneau ne peut plus être accepté
+      const second = slot(48);
+      await propose(second).expect(200);
+      expect(code(await accept(first).expect(409))).toBe('quote_slot_changed');
+
+      // Le restaurateur ne répond pas à la place du technicien, un tiers ne voit rien
+      await http()
+        .post(`/v1/assignments/${visit.assignmentId}/quote/accept-slot`)
+        .set(client.auth)
+        .send(second)
+        .expect(404);
+      await http()
+        .post(`/v1/quotes/${created.id}/propose-slot`)
+        .set(tech.auth)
+        .send(second)
+        .expect(404);
+
+      // Le technicien répond par ses créneaux : la proposition du restaurateur n'attend plus
+      const countered = (
+        await http()
+          .post(`/v1/assignments/${visit.assignmentId}/quote/slots`)
+          .set(tech.auth)
+          .send({ slots: [slot(30)] })
+          .expect(200)
+      ).body as Quote;
+      expect(countered).toMatchObject({
+        customer_slot: null,
+        allowed_actions: [],
+      });
+
+      // Aucun ne convient : nouvelle proposition, acceptée cette fois
+      const third = slot(72);
+      const back = (await propose(third).expect(200)).body as Quote;
+      expect(back.allowed_actions).toEqual([
+        'choose_slot',
+        'propose_slot',
+        'refuse',
+      ]);
+      const accepted = (await accept(third).expect(200)).body as Quote;
+      expect(accepted).toMatchObject({
+        status: 'SCHEDULED',
+        customer_slot: null,
+        allowed_actions: [],
+      });
+      expect(Date.parse(accepted.chosen_slot!.starts_at)).toBe(
+        Date.parse(third.starts_at),
+      );
+      expect(await notifications(client, 'quote.slot_accepted')).toHaveLength(
+        1,
+      );
+      expect(await audited('quote.slot_chosen')).toContain(created.id);
     });
 
     it('accueil du restaurateur : interventions en cours, étape par étape, jamais celles d’une autre organisation', async () => {
