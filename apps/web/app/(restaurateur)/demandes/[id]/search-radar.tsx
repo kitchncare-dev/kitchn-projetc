@@ -26,7 +26,8 @@ const EVERY: Record<TrackingPace, { baseMs: number; maxMs: number }> = {
   FINAL: { baseMs: 15_000, maxMs: 30_000 },
 };
 
-const LIVE_TYPES = ["request.changed", "conversation.changed"] as const;
+// Les messages sont relus par la messagerie elle-même (use-conversation.ts)
+const LIVE_TYPES = ["request.changed"] as const;
 
 /**
  * Relit l'état de la demande (page visible et en ligne) et relit la page quand il change ; annonce le technicien

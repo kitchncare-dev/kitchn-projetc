@@ -65,15 +65,23 @@ async function cacheFirst(request) {
   return response;
 }
 
+// Page préchargée (`?maj=<version>`, lib/offline/preload.tsx) : une seule copie par page, la dernière.
+function pageKey(request) {
+  const url = new URL(request.url);
+  url.searchParams.delete("maj");
+  return url.href;
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(PAGES_CACHE);
+  const key = pageKey(request);
   try {
     const response = await fetch(request);
-    if (cacheable(response)) await cache.put(request, response.clone());
+    if (cacheable(response)) await cache.put(key, response.clone());
     return response;
   } catch (error) {
     // Hors ligne : la dernière copie de la page (l'adresse RSC inclut déjà la variante demandée).
-    const cached = await cache.match(request);
+    const cached = await cache.match(key);
     if (cached) return cached;
     throw error;
   }

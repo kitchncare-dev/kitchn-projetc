@@ -22,6 +22,7 @@ export function useAdaptivePolling(
     baseMs,
     maxMs = baseMs,
     immediate = true,
+    periodic = true,
     liveTypes,
     liveId,
   }: {
@@ -30,6 +31,8 @@ export function useAdaptivePolling(
     maxMs?: number;
     /** Relire dès l'affichage ; inutile si la page vient d'être lue. */
     immediate?: boolean;
+    /** `false` : relire seulement aux événements du flux, jamais à intervalle. */
+    periodic?: boolean;
     /** Changements écoutés sur le flux temps réel (constante hors du composant) ; absent : relevé seul. */
     liveTypes?: readonly LiveType[];
     liveId?: string;
@@ -50,7 +53,7 @@ export function useAdaptivePolling(
     const active = () => document.visibilityState === "visible" && navigator.onLine;
     const plan = () => {
       window.clearTimeout(timer);
-      if (!live && !controller.signal.aborted && active()) timer = window.setTimeout(() => void tick(), jitter(delay));
+      if (periodic && !live && !controller.signal.aborted && active()) timer = window.setTimeout(() => void tick(), jitter(delay));
     };
     async function tick() {
       if (busy || !active()) return;
@@ -71,6 +74,7 @@ export function useAdaptivePolling(
       }
     }
     const onReturn = () => {
+      if (!periodic && !live) return;
       delay = baseMs;
       void tick();
     };
@@ -103,7 +107,7 @@ export function useAdaptivePolling(
       window.removeEventListener("online", onReturn);
       window.removeEventListener("pageshow", onReturn);
     };
-  }, [enabled, baseMs, maxMs, immediate, live, liveTypes, liveId]);
+  }, [enabled, baseMs, maxMs, immediate, periodic, live, liveTypes, liveId]);
 
   /** À appeler quand la personne agit : la prochaine relecture revient à l'écart court. */
   return useCallback(() => wake.current?.(), []);

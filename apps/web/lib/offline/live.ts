@@ -127,15 +127,17 @@ export function useLiveConnection() {
   }, []);
 }
 
-function subscribeStatus(listener: () => void) {
+export function subscribeLiveStatus(listener: () => void) {
   statusListeners.add(listener);
   return () => void statusListeners.delete(listener);
 }
 
+export const isLive = () => live;
+
 /** Le flux est ouvert : les relevés rapprochés sont inutiles. */
 export function useLive(): boolean {
   return useSyncExternalStore(
-    subscribeStatus,
+    subscribeLiveStatus,
     () => live,
     () => false,
   );

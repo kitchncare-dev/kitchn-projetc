@@ -150,3 +150,10 @@ Points soumis au choix ; le premier est tranché (1 puis 2), les délais actuels
 - **Relevés de sécurité supprimés** flux ouvert (ils tournaient toutes les 1 à 2 min) : tout est relu à la réouverture du flux, toutes les 4 à 5 min.
 - **Premier nouvel essai** après un refus : 5 s au lieu de 30 s, puis le double à chaque fois jusqu'à 5 min.
 - Le 204 dit pourquoi dans l'en-tête `X-Realtime` (`docs/architecture/temps-reel-mise-en-service.md`).
+
+### Préchargement par les événements (validé par le propriétaire le 2026-12-25)
+- **Messages** : la page de suivi tient la conversation à jour, messagerie fermée ou ouverte (`components/messages/use-conversation.ts`). Un message annoncé = **une** requête (`…/messages?apres=<dernier connu>`), qui rapporte le message et le nombre de non lus ; la route `/bff/…/messages/non-lus` disparaît. Le message reste non lu tant que la messagerie n'est pas ouverte.
+- **Images** : les 6 dernières photos (3 Mo au plus chacune) et chaque nouvelle sont chargées d'avance ; jamais les vidéos, ni rien en mode économie de données.
+- **Suivi** : les interventions en cours **à l'écran** (accueils, listes) sont préchargées une fois, puis une fois par événement qui les concerne, regroupés sur 1 s (`lib/offline/preload.tsx`). Le lien porte une version (`?maj=…`), retirée de l'adresse à l'ouverture : seule cette adresse est gardée, 5 min au plus et dans le navigateur ; une navigation ordinaire lit toujours l'API. Un événement arrivé entre le préchargement et le clic fait relire la page aussitôt.
+- Sans flux ouvert, onglet caché ou en économie de données : aucun préchargement, relevés habituels.
+- Vérifié par `apps/web/e2e/prechargement.e2e.ts`, qui coupe toutes les lectures avant le clic.
