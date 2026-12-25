@@ -131,7 +131,9 @@ describe('contactDetailsIn : tenue à la charge', () => {
 describe('splitPhone (numéro découpé en plusieurs messages)', () => {
   /** Verdict de chaque message, dans l'ordre. */
   const verdicts = (messages: string[]) =>
-    messages.map((text, index) => splitPhone(messages.slice(0, index), text));
+    messages.map(
+      (text, index) => splitPhone(messages.slice(0, index), text).status,
+    );
 
   it.each([
     [
@@ -194,6 +196,12 @@ describe('splitPhone (numéro découpé en plusieurs messages)', () => {
     [['Référence 4A-221-3080', 'numéro de série 123456', 'puissance 34 kW']],
   ])('laisse passer %j', (messages) => {
     expect(verdicts(messages)).toEqual(messages.map(() => null));
+  });
+
+  it('désigne les messages qui portent le numéro, pas les autres', () => {
+    expect(
+      splitPhone(['Bonjour', '06 12', 'porte 3', '34 56'], '78 90').parts,
+    ).toEqual([1, 3]);
   });
 
   it('beaucoup de messages longs : lu vite', () => {

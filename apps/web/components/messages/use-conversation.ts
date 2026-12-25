@@ -37,8 +37,8 @@ export type ConversationState = {
 };
 
 /**
- * Copie à l'écran complétée par une relecture, entière ou partielle : un message n'est jamais modifié ni supprimé,
- * seul l'état de son média change. Rien de neuf : même objet, l'écran n'est pas redessiné.
+ * Copie à l'écran complétée par une relecture, entière ou partielle : seul l'état d'un média change, et un message
+ * retiré par l'API disparaît. Rien de neuf : même objet, l'écran n'est pas redessiné.
  */
 function merge(current: ConversationData, next: ConversationData): ConversationData {
   const known = new Map(current.items.map((message) => [message.id, message]));
@@ -52,6 +52,7 @@ function merge(current: ConversationData, next: ConversationData): ConversationD
     known.set(message.id, message);
     changed = true;
   }
+  for (const id of next.withdrawn ?? []) if (known.delete(id)) changed = true;
   if (!changed) return current;
   const items = [...known.values()].sort(
     (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),

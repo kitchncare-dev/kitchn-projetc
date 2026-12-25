@@ -124,6 +124,13 @@ export class ConversationDto {
       'Messages en attente de la personne connectée (held_until), toujours tous',
   })
   held!: MessageDto[];
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Messages retirés avant d’avoir été lus (morceaux d’un numéro de téléphone) : à enlever de l’écran',
+  })
+  withdrawn!: string[];
   @ApiProperty({ description: 'Nombre total de messages de la conversation' })
   total!: number;
   @ApiProperty({

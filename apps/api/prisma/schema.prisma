@@ -2269,6 +2269,8 @@ model ServiceRequestMessage {
   /// Photo jointe (image, 10 Mo au plus)
   fileId                   String?           @unique @map("file_id") @db.Uuid
   createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Retiré avant d'avoir été lu (morceau d'un numéro de téléphone) : masqué pour les deux côtés, gardé en trace
+  withdrawnAt              DateTime?         @map("withdrawn_at") @db.Timestamptz(6)
 
   serviceRequest ServiceRequest @relation(fields: [serviceRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
   assignment     Assignment     @relation(fields: [assignmentId, serviceRequestId, organizationId, technicianOrganizationId], references: [id, serviceRequestId, organizationId, technicianOrganizationId], onDelete: Restrict)

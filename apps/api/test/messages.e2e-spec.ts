@@ -402,6 +402,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       allowed_actions: string[];
       items: Message[];
       held: Message[];
+      withdrawn: string[];
       total: number;
       unread_count: number;
     };
@@ -981,10 +982,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
 
         // Jamais envoyé, même après l'échéance, et le texte n'est pas gardé
         await sweep(10);
-        expect(bodies((await seen()).items)).toEqual([
-          '06 12',
-          'Le joint est abîmé',
-        ]);
+        expect(bodies((await seen()).items)).toEqual(['Le joint est abîmé']);
         await asUser(tech.id, async () => {
           const { rows } = await runtime.query(
             'SELECT status, body FROM app.message_holds WHERE assignment_id = $1',
@@ -1025,6 +1023,71 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         expect(sent).toMatchObject({ body: null, held_until: null });
         expect(sent.photo).not.toBeNull();
         expect(bodies((await own()).held)).toEqual(['34 56']);
+      });
+
+      it('morceaux déjà partis : retirés s’ils ne sont pas lus, gardés sinon', async () => {
+        split = await assignedRequest('Four numéro retiré');
+        const notified = async () =>
+          (
+            (
+              await http()
+                .get('/v1/me/notifications')
+                .set(client.auth)
+                .expect(200)
+            ).body as {
+              items: { type: string; data: Record<string, string> }[];
+            }
+          ).items.filter(
+            ({ type, data }) =>
+              type === 'message.created' &&
+              data.service_request_id === split.requestId,
+          );
+        const first = (await write('06 12').expect(201)).body as Message;
+        await http()
+          .post(`${customerPath(split.requestId)}/read`)
+          .set(client.auth)
+          .expect(204);
+        await write('Bonjour').expect(201);
+        const second = (await write('34 56').expect(201)).body as Message;
+        await sweep(0.6);
+        expect(bodies((await seen()).items)).toEqual([
+          '06 12',
+          'Bonjour',
+          '34 56',
+        ]);
+
+        // « 06 12 » a été lu : il reste. « 34 56 » ne l'était pas : retiré des deux côtés, sans compter
+        await write('78 90').expect(422);
+        for (const view of [await seen(), await own()]) {
+          expect(bodies(view.items)).toEqual(['06 12', 'Bonjour']);
+          expect(view).toMatchObject({ total: 2, withdrawn: [second.id] });
+        }
+        expect((await seen()).unread_count).toBe(1);
+        // Un message retiré ne revient pas, un autre ne se retire pas à la main hors de cette règle
+        await asUser(tech.id, async () => {
+          const { rowCount } = await runtime.query(
+            'UPDATE app.service_request_messages SET withdrawn_at = NULL WHERE id = $1',
+            [second.id],
+          );
+          expect(rowCount).toBe(0);
+        });
+        await asUser(client.id, async () => {
+          const { rowCount } = await runtime.query(
+            'UPDATE app.service_request_messages SET withdrawn_at = now() WHERE id = $1',
+            [first.id],
+          );
+          expect(rowCount).toBe(0);
+        });
+
+        // Rien de lu : tout le numéro disparaît, et la notification qui le citait ; la suivante prévient à nouveau
+        split = await assignedRequest('Four numéro jamais lu');
+        await write('06 12').expect(201);
+        expect(await notified()).toHaveLength(1);
+        await write('34 56 78 90').expect(422);
+        expect((await seen()).items).toEqual([]);
+        expect(await notified()).toEqual([]);
+        await write('Bonjour').expect(201);
+        expect(await notified()).toHaveLength(1);
       });
 
       it('envois simultanés : jamais le numéro entier', async () => {

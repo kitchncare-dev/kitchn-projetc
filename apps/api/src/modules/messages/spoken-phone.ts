@@ -279,36 +279,43 @@ function extend(
   return { complete, whole: [...(states.get(run.length) ?? [])] };
 }
 
+export type SplitPhone = {
+  status: 'partial' | 'complete' | null;
+  /** Numéro complet : rangs, dans `previous`, des messages qui en portent un morceau. */
+  parts: number[];
+};
+
 /**
  * Suite de messages d'une même personne, du plus ancien au plus récent : `complete` si `text` achève un numéro
  * commencé avant lui, `partial` s'il le poursuit (à mettre en attente), `null` sinon. Le premier morceau ne se
  * distingue pas d'un nombre ordinaire : il n'est jamais retenu. Les messages sans rapport, entre deux, sont ignorés.
  */
-export function splitPhone(
-  previous: string[],
-  text: string,
-): 'partial' | 'complete' | null {
-  const starts = new Set<string>();
-  for (const message of previous)
+export function splitPhone(previous: string[], text: string): SplitPhone {
+  /** Chiffres déjà réunis → rangs des messages qui les portent. */
+  const starts = new Map<string, Set<number>>();
+  const keep = (digits: string, parts: Iterable<number>) => {
+    if (!isPhoneStart(digits)) return false;
+    const known = starts.get(digits) ?? new Set<number>();
+    for (const part of parts) known.add(part);
+    starts.set(digits, known);
+    return true;
+  };
+  previous.forEach((message, rank) => {
     for (const run of fragmentsOf(message)) {
-      for (const start of [...starts])
+      for (const [start, parts] of [...starts])
         for (const next of extend(start, run).whole)
-          if (isPhoneStart(next)) starts.add(next);
+          keep(next, [...parts, rank]);
       for (let from = 0; from < run.length; from += 1)
-        for (const start of extend('', run, from).whole)
-          if (isPhoneStart(start)) starts.add(start);
+        for (const start of extend('', run, from).whole) keep(start, [rank]);
     }
+  });
   let partial = false;
-  const reached = new Set(starts);
   for (const run of fragmentsOf(text))
-    for (const start of [...reached]) {
+    for (const [start, parts] of [...starts]) {
       const { complete, whole } = extend(start, run);
-      if (complete) return 'complete';
-      for (const next of whole)
-        if (isPhoneStart(next)) {
-          partial = true;
-          reached.add(next);
-        }
+      if (complete)
+        return { status: 'complete', parts: [...parts].sort((a, b) => a - b) };
+      for (const next of whole) partial = keep(next, parts) || partial;
     }
-  return partial ? 'partial' : null;
+  return { status: partial ? 'partial' : null, parts: [] };
 }
