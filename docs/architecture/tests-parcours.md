@@ -26,4 +26,4 @@ DATABASE_URL="postgresql://app@localhost:5432/app?schema=app" npm --prefix apps/
 En cas d'échec, `apps/web/test-results/` contient une capture et une trace pas à pas.
 
 ## Dans la CI
-Pas encore branché : `.github/` est réservé à l'humain. Il faut un job `ci-parcours`, lancé quand l'API **ou** le front change, avec le même service PostgreSQL que `ci-api` : `npm ci` des deux applications, retrait du PostGIS préinstallé, compilation des deux, `npx playwright install --with-deps chromium`, `npm run test:e2e`, et envoi de `test-results/` en cas d'échec. Pour bloquer une fusion, le rendre obligatoire dans la protection de la branche `dev`.
+Job `ci-parcours` (`.github/workflows/ci.yml`), sur chaque PR qui touche l'API **ou** le front, et à chaque fusion dans `dev`. Il compte dans `ci-ok` : un parcours en échec fait échouer ce contrôle. En cas d'échec, l'archive `parcours` de l'exécution (7 jours) contient les captures et les traces ; une trace s'ouvre avec `npx playwright show-trace trace.zip`.

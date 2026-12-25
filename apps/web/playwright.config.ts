@@ -19,7 +19,7 @@ export default defineConfig({
   retries: 0,
   fullyParallel: true,
   workers: 2,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: "list",
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     viewport: { width: 360, height: 780 },
