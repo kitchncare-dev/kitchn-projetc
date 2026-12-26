@@ -52,9 +52,14 @@ if [ -n "$IGNORED" ]; then
 fi
 
 echo "Recherche de secrets dans les commits de l'agent…"
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
-  ghcr.io/gitleaks/gitleaks:latest \
-  git --redact --no-banner --log-opts="origin/dev..HEAD" /repo
+if command -v docker > /dev/null; then
+  docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
+    ghcr.io/gitleaks/gitleaks:latest \
+    git --redact --no-banner --log-opts="origin/dev..HEAD" /repo
+else
+  # Machine macOS (agent-ios) : pas de Docker, Gitleaks est installé par le workflow. Absent, la publication s'arrête.
+  gitleaks git --redact --no-banner --log-opts="origin/dev..HEAD" .
+fi
 
 # Pousser (en ignorant l'en-tête d'authentification laissé par actions/checkout)
 git -c "http.https://github.com/.extraheader=" \

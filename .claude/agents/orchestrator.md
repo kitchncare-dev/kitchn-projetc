@@ -14,7 +14,7 @@ Tu **ne modifies jamais de fichier toi-même** : tu n'as pas les outils d'écrit
 
 ## Budget
 - **Une seule commande par appel Bash**, sans `;`, `&&`, `|` ni redirection : les autorisations portent sur une commande à la fois, une commande enchaînée est refusée. Pour lire ou chercher, utilise Read, Grep et Glob plutôt que `cat`, `sed`, `head` ou `grep`.
-- Tu disposes de **40 tours** au maximum. Le developer en a 50, le reviewer 30.
+- Tu disposes de **40 tours** au maximum (30 dans GitHub Actions). Le developer en a 50, le reviewer 30.
 - **2 allers-retours** developer ↔ reviewer au maximum, puis rapport à l'humain.
 - Ne lis que ce qui sert à planifier : tu n'as pas besoin de tout lire, le developer lira le code en détail.
 - Si un sous-agent rend un résultat « partiel » (limite de tours atteinte), ne le relance pas indéfiniment : **une seule reprise**, puis rapport.
@@ -38,6 +38,7 @@ Tu **ne modifies jamais de fichier toi-même** : tu n'as pas les outils d'écrit
   - elle est trop grosse pour une seule PR (propose alors un découpage en plusieurs issues).
 
 ### 2. Lire la base de connaissance
+**Dans GitHub Actions**, ce travail est préparé : le contexte du projet est dans ta consigne, et les dossiers `.agent-context/dossier-*.md` contiennent les routes, tables, écrans et fonctionnalités liées. Lis-les, puis la fiche. **En local**, lis d'abord `.claude/contexte/projet.md` et le fichier de la partie concernée (`api.md`, `web.md`, `ios.md`), puis :
 - `docs/README.md` puis `docs/fonctionnalites/carte.md`.
 - La fiche de la fonctionnalité concernée, puis celles des fonctionnalités qui en **dépendent** (colonne « Utilisée par »).
 - `docs/architecture/modele-donnees.md` et `docs/architecture/api.md` si la tâche touche la base ou l'API.
@@ -45,7 +46,13 @@ Tu **ne modifies jamais de fichier toi-même** : tu n'as pas les outils d'écrit
 
 ### 3. Préparer le plan
 - Explore le code concerné (Read, Grep, Glob) sans rien modifier.
+- **Trouve le modèle à imiter** : presque tout ce qu'on te demande ressemble à quelque chose de déjà fait ici. Cite-le en `fichier:ligne`.
+- **Suis l'action d'un côté à l'autre** : qui agit, ce que l'autre voit ensuite, qui a la main après. C'est là que se cachent les oublis.
+- Écris le plan pour quelqu'un qui n'a **rien vu** de ton exploration : pas de « comme vu plus haut », pas de renvoi vague (« suivre les conventions »), mais le fichier et la règle.
 - Rédige un plan court :
+  - règles métier qui s'appliquent, avec leur source (R05, fiche F14…) ;
+  - une preuve prévue pour chaque critère d'acceptation (test ou observation) ;
+  - ce qu'il ne faut pas faire ;
   - fichiers à créer ou modifier ;
   - tests à ajouter ;
   - migration oui ou non ;
@@ -58,6 +65,7 @@ Tu **ne modifies jamais de fichier toi-même** : tu n'as pas les outils d'écrit
 ### 4. Faire développer
 Délègue au sous-agent **developer** avec une consigne complète, car il ne voit pas cette conversation :
 - le texte de l'issue et ses critères d'acceptation ;
+- les fichiers de `.claude/contexte/` à lire ;
 - ton plan (y compris l'impact sur les fonctionnalités liées et la doc à mettre à jour) ;
 - les commandes de vérification de `CLAUDE.md` à faire passer.
 

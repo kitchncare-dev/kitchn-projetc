@@ -414,6 +414,12 @@ jobs:
             ghcr.io/gitleaks/gitleaks:latest \
             dir --redact --verbose --no-banner /repo
 
+      # Le contexte donné aux agents, et les workflows générés à jour avec leurs scripts
+      - name: Scripts des agents
+        run: |
+          python3 -B -m unittest discover -s .github/scripts
+          bash .github/scripts/generate-workflows.sh
+          git diff --exit-code .github/workflows
 
   # ==========================================
   # RÉSULTAT GLOBAL : le seul check à rendre obligatoire

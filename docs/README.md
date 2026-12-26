@@ -49,6 +49,11 @@ Seul `graphify-out/cache/semantic/` est suivi : l'extraction par LLM (payante), 
 
 Sur un poste, à la main : `graphify update .` après un `git pull`.
 
+## Contexte donné aux agents
+Dans GitHub Actions, chaque agent reçoit dans sa consigne le projet en une page et les règles de sa partie (`.claude/contexte/`, réservé à l'humain), puis un dossier sur sa tâche : règles métier liées, routes, tables, écrans, code existant. Il est assemblé sans IA par `.github/scripts/build_agent_context.py`, **à partir de cette documentation** : une fiche, une ligne de `carte.md` ou un code `F<XX>` dans un titre mal tenus donnent un mauvais contexte.
+
+Pour essayer sur une issue, sans rien lancer : écrire son texte dans `.agent-context/issue.md` (dossier ignoré par git), puis `python3 -B .github/scripts/build_agent_context.py`.
+
 ## Ordre de lecture pour un agent
 
 1. Ce fichier.
