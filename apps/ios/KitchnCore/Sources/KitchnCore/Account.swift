@@ -1,0 +1,67 @@
+import Foundation
+
+/// Personne connectée (`MeDto`).
+public struct User: Decodable, Equatable, Sendable {
+  public let id: String
+  public let email: String
+  public let emailVerified: Bool
+  public let firstName: String
+  public let lastName: String
+  /// Mot de passe provisoire, donné par une société : à remplacer avant toute autre action
+  public let mustChoosePassword: Bool
+
+  public var fullName: String { "\(firstName) \(lastName)" }
+
+  enum CodingKeys: String, CodingKey {
+    case id, email
+    case emailVerified = "email_verified"
+    case firstName = "first_name"
+    case lastName = "last_name"
+    case mustChoosePassword = "provisional_account"
+  }
+}
+
+/// Organisation dont la personne est membre (`MyOrganizationDto`).
+public struct Organization: Decodable, Equatable, Identifiable, Sendable {
+  public let id: String
+  public let type: String
+  public let legalName: String
+  public let tradeName: String?
+  public let role: String
+
+  public var name: String { tradeName ?? legalName }
+
+  /// Une valeur inconnue (ajoutée à l'API après cette version) garde un libellé neutre.
+  public var spaceLabel: String {
+    switch type {
+    case "CUSTOMER": "Espace restaurateur"
+    case "TECHNICIAN": "Espace technicien"
+    default: "Organisation"
+    }
+  }
+
+  public var roleLabel: String {
+    switch role {
+    case "CUSTOMER_OWNER", "TECHNICIAN_OWNER": "Propriétaire"
+    case "CUSTOMER_MANAGER": "Responsable"
+    case "CUSTOMER_EMPLOYEE": "Employé"
+    case "TECHNICIAN_MEMBER": "Technicien"
+    default: "Membre"
+    }
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id, type, role
+    case legalName = "legal_name"
+    case tradeName = "trade_name"
+  }
+}
+
+public struct Account: Equatable, Sendable {
+  public let user: User
+  public let organizations: [Organization]
+}
+
+struct Page<Item: Decodable & Sendable>: Decodable, Sendable {
+  let items: [Item]
+}

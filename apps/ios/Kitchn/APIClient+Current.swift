@@ -5,9 +5,11 @@ extension APIClient {
   /// L'API de Config/Kitchn.xcconfig ou, pour un parcours XCUITest, des réponses simulées.
   static var current: APIClient {
     #if DEBUG
-      if let scenario = ProcessInfo.processInfo.environment["KITCHN_FAKE_API"] {
-        return APIClient(
-          baseURL: URL(filePath: "/"), transport: FakeAPI(offline: scenario == "offline"))
+      if let name = ProcessInfo.processInfo.environment["KITCHN_FAKE_API"] {
+        guard let scenario = FakeAPI.Scenario(rawValue: name) else {
+          fatalError("Scénario inconnu : \(name)")
+        }
+        return .fake(scenario)
       }
     #endif
     guard
@@ -16,21 +18,16 @@ extension APIClient {
     else {
       fatalError("KITCHN_API_URL absente ou invalide dans Config/Kitchn.xcconfig")
     }
-    return APIClient(baseURL: url)
+    return APIClient(baseURL: url, tokens: keychain)
+  }
+
+  /// Le trousseau survit à la suppression de l'application : après une réinstallation, on repart déconnecté.
+  private static var keychain: KeychainTokenStore {
+    let store = KeychainTokenStore(service: Bundle.main.bundleIdentifier ?? "dev.kitchn.app")
+    if !UserDefaults.standard.bool(forKey: "installed") {
+      store.delete()
+      UserDefaults.standard.set(true, forKey: "installed")
+    }
+    return store
   }
 }
-
-#if DEBUG
-  /// Réponses simulées des parcours : données inventées, aucun appel au réseau.
-  private struct FakeAPI: HTTPTransport {
-    let offline: Bool
-
-    func send(_ request: URLRequest) async throws -> (body: Data, status: Int) {
-      if offline { throw URLError(.notConnectedToInternet) }
-      switch request.url?.lastPathComponent {
-      case "version": return (Data(#"{"version": "1.0.0"}"#.utf8), 200)
-      default: return (Data(#"{"detail": "Introuvable.", "code": "not_found"}"#.utf8), 404)
-      }
-    }
-  }
-#endif
