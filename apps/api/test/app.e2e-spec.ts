@@ -35,6 +35,18 @@ describe('Routes techniques (e2e)', () => {
     });
   });
 
+  it('chaque réponse porte les en-têtes de sécurité, sans annoncer le serveur', async () => {
+    for (const path of ['/health', '/inconnue']) {
+      const { headers } = await request(app.getHttpServer()).get(path);
+      expect(headers).toMatchObject({
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'DENY',
+        'cache-control': 'no-store',
+      });
+      expect(headers['x-powered-by']).toBeUndefined();
+    }
+  });
+
   it('une route inconnue renvoie le format d’erreur unique', async () => {
     await request(app.getHttpServer())
       .get('/inconnue')

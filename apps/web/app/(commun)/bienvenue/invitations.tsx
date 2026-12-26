@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 
+import { ResendVerification } from "@/components/site/resend-verification";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useIsOffline } from "@/lib/offline/connection";
@@ -22,7 +23,14 @@ export type Invitation = {
 const day = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" });
 
 /** Invitations en attente : « Rejoindre » ouvre l'espace de l'organisation, « Refuser » la retire de la liste. */
-export function Invitations({ invitations }: { invitations: Invitation[] }) {
+export function Invitations({
+  invitations,
+  emailVerified,
+}: {
+  invitations: Invitation[];
+  /** Répondre exige une adresse vérifiée (contrôlé par l'API) : l'invitation est nominative. */
+  emailVerified: boolean;
+}) {
   const offline = useIsOffline();
   // Refus affiché tout de suite ; la ligne revient si l'API refuse.
   const [declined, setDeclined] = useState<string[]>([]);
@@ -46,12 +54,21 @@ export function Invitations({ invitations }: { invitations: Invitation[] }) {
           Connexion nécessaire pour répondre à une invitation.
         </p>
       ) : null}
+      {emailVerified ? null : (
+        <div className="flex flex-col items-start gap-3">
+          <p>
+            Pour répondre, confirmez d&apos;abord votre adresse e-mail avec le lien que nous vous avons envoyé, puis
+            rechargez cette page.
+          </p>
+          <ResendVerification />
+        </div>
+      )}
       <ul className="divide-y divide-border border-y border-border">
         {visible.map((invitation) => (
           <InvitationRow
             key={invitation.id}
             invitation={invitation}
-            offline={offline}
+            disabled={offline || !emailVerified}
             onDeclined={() => setDeclined((current) => [...current, invitation.id])}
             onRestored={() => setDeclined((current) => current.filter((id) => id !== invitation.id))}
           />
@@ -63,12 +80,12 @@ export function Invitations({ invitations }: { invitations: Invitation[] }) {
 
 function InvitationRow({
   invitation,
-  offline,
+  disabled,
   onDeclined,
   onRestored,
 }: {
   invitation: Invitation;
-  offline: boolean;
+  disabled: boolean;
   onDeclined: () => void;
   onRestored: () => void;
 }) {
@@ -116,7 +133,7 @@ function InvitationRow({
         <Button
           variant="outline"
           size="touch"
-          isDisabled={joining || offline}
+          isDisabled={joining || disabled}
           onPress={() => void decline()}
           aria-describedby={message ? messageId : undefined}
         >
@@ -124,7 +141,7 @@ function InvitationRow({
         </Button>
         <Button
           size="touch"
-          isDisabled={joining || offline}
+          isDisabled={joining || disabled}
           onPress={join}
           aria-describedby={message ? messageId : undefined}
         >

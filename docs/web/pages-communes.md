@@ -156,8 +156,8 @@ Affichée tant que l'utilisateur n'a aucune organisation, ou s'il a des document
 | Bouton | Affiché si | Action | Ensuite |
 |---|---|---|---|
 | Accepter | documents à accepter | `POST /v1/me/legal-acceptances` (les versions affichées) | étape suivante, ou retour à l'adresse `suite` |
-| Rejoindre (par invitation) | invitation en attente | `POST /v1/invitations/{id}/accept`, puis `GET /v1/me/organizations` pour le type | cookie `kitchn_org` posé : l'organisation devient active ; accueil de son espace |
-| Refuser (par invitation) | invitation en attente | `POST /v1/invitations/{id}/decline` | invitation retirée de la liste tout de suite (remise si l'API refuse) |
+| Rejoindre (par invitation) | invitation en attente, adresse e-mail vérifiée (sinon boutons désactivés et « Renvoyer le lien ») | `POST /v1/invitations/{id}/accept`, puis `GET /v1/me/organizations` pour le type | cookie `kitchn_org` posé : l'organisation devient active ; accueil de son espace |
+| Refuser (par invitation) | invitation en attente, adresse e-mail vérifiée | `POST /v1/invitations/{id}/decline` | invitation retirée de la liste tout de suite (remise si l'API refuse) |
 | Je suis restaurateur | aucune organisation | lien | `/bienvenue/restaurateur` |
 | Je suis technicien | aucune organisation (**écart** : la fiche prévoyait « aucun profil technicien » ; un restaurateur ne peut donc pas encore devenir aussi technicien depuis l'interface) | lien | `/bienvenue/technicien` |
 

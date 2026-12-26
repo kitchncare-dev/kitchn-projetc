@@ -15,7 +15,10 @@ const date = new Intl.DateTimeFormat('fr-FR', {
 const amount = (cents: number | null) =>
   cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',');
 const cell = (value: string) =>
-  /[";\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+/** Texte saisi par quelqu'un (nom, ville) : une apostrophe devant =, +, -, @… empêche le tableur d'y voir une formule. */
+const text = (value: string) =>
+  /^\s*[=+\-@]|^[\t\r]/.test(value) ? `'${value}` : value;
 
 export function financeCsv(
   side: 'customer' | 'technician',
@@ -40,9 +43,9 @@ export function financeCsv(
   const lines = rows.map((o) => [
     date.format(new Date(o.occurred_at)),
     KIND[o.kind],
-    o.establishment_name,
-    o.city,
-    o.equipment_name,
+    text(o.establishment_name),
+    text(o.city),
+    text(o.equipment_name),
     amount(o.amount_cents),
     amount(o.subtotal_cents),
     amount(o.vat_cents),

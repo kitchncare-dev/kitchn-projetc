@@ -14,6 +14,7 @@ import { Geocoder } from '../src/modules/geocoding/geocoder.js';
 import { MemoryGeocoder } from '../src/modules/geocoding/memory-geocoder.js';
 import { enrollMfa } from './mfa-helper.js';
 import { PNG } from './photo-helper.js';
+import { verifyEmail } from './verify-email-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; auth: Auth };
@@ -452,6 +453,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Temps réel (e2e)', () => {
       .set(client.auth)
       .send({ email, role: 'CUSTOMER_EMPLOYEE' })
       .expect(201);
+    await verifyEmail(app, email);
     await http()
       .post(`/v1/invitations/${(invitation.body as { id: string }).id}/accept`)
       .set(staff.auth)

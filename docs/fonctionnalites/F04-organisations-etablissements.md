@@ -41,8 +41,8 @@ Tables `organizations`, `organization_memberships`, `organization_invitations`, 
 | POST | `/v1/organizations/{id}/members/{userId}/revoke` | `organization.manage_members` | faite |
 | GET | `/v1/organizations/{id}/invitations` | `organization.manage_members` | faite |
 | POST | `/v1/organizations/{id}/invitations` | `organization.manage_members` | faite |
-| POST | `/v1/invitations/{id}/accept` | connecté (adresse invitée) | faite |
-| POST | `/v1/invitations/{id}/decline` | connecté (adresse invitée) | faite |
+| POST | `/v1/invitations/{id}/accept` | connecté (adresse invitée et vérifiée) | faite |
+| POST | `/v1/invitations/{id}/decline` | connecté (adresse invitée et vérifiée) | faite |
 | GET | `/v1/organizations/{id}/establishments` | `establishment.read` | faite |
 | POST | `/v1/organizations/{id}/establishments` | `establishment.create` | faite |
 | GET | `/v1/establishments/{id}` | `establishment.read` + accès | faite |
@@ -66,7 +66,7 @@ Tables `organizations`, `organization_memberships`, `organization_invitations`, 
 ## Critères d'acceptation
 - [x] Création d'organisation, propriétaire automatique, rôle et permissions dans `GET /v1/me/organizations` et `GET /v1/me/permissions`.
 - [x] **Isolation** : un non-membre reçoit 404 sur l'organisation, ses membres, ses invitations et ses établissements, en lecture comme en écriture (tests e2e).
-- [x] Invitations : visibles et acceptables par le seul compte invité ; rôle de mauvaise portée refusé.
+- [x] Invitations : visibles et acceptables par le seul compte invité, une fois son adresse e-mail vérifiée ; rôle de mauvaise portée refusé.
 - [x] Employé limité aux établissements attribués ; changement de rôle effectif immédiatement ; dernier propriétaire protégé.
 - [x] Archivage, pagination, SIRET unique, organisation technicienne sans établissement.
 - [x] Tests unitaires du contrôle d'accès (404 / 403, organisation suspendue ou archivée, accès aux établissements).

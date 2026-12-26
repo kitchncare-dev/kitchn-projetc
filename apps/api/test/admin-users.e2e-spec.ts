@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/core/database/prisma.service.js';
 import { enrollMfa } from './mfa-helper.js';
+import { verifyEmail } from './verify-email-helper.js';
 
 type Account = {
   id: string;
@@ -120,6 +121,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(owner.auth)
         .send({ email: member.email, role: 'CUSTOMER_EMPLOYEE' })
         .expect(201);
+      await verifyEmail(app, member.email);
       await http()
         .post(
           `/v1/invitations/${(invitation.body as { id: string }).id}/accept`,

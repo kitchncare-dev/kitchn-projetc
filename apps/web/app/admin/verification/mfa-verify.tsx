@@ -9,13 +9,15 @@ import { TextField } from "@/components/ui/field";
 import { recoverMfa, verifyMfaCode } from "@/lib/admin/mfa-actions";
 import { ADMIN_HOME, ADMIN_SECURITY } from "@/lib/admin/platform";
 import { useIsOffline } from "@/lib/offline/connection";
+import { safeNextPath } from "@/lib/safe-redirect";
 
 // A02 : code du second facteur pour la session, ou phrase de secours (téléphone perdu : le second facteur
 // est désactivé et doit être réactivé).
 
 /** Retour après validation : seulement une adresse de l'administration. */
 function nextPath(suite: string | null) {
-  return suite && /^\/admin(\/|\?|$)/.test(suite) && !suite.startsWith("/admin/verification") ? suite : ADMIN_HOME;
+  const next = safeNextPath(suite, ADMIN_HOME);
+  return /^\/admin(\/|\?|$)/.test(next) && !next.startsWith("/admin/verification") ? next : ADMIN_HOME;
 }
 
 export function MfaVerify() {

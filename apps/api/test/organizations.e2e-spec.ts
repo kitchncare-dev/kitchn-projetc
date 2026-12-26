@@ -5,6 +5,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { verifyEmail } from './verify-email-helper.js';
 
 type Account = { id: string; email: string; auth: { Authorization: string } };
 
@@ -70,6 +71,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .set(owner.auth)
         .send({ email: account.email, role })
         .expect(201);
+      await verifyEmail(app, account.email);
       await http()
         .post(
           `/v1/invitations/${(invitation.body as { id: string }).id}/accept`,
@@ -255,6 +257,18 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         .post(`/v1/invitations/${id}/accept`)
         .set(outsider.auth)
         .expect(404);
+      // Adresse pas encore vérifiée : rien ne prouve que ce compte appartient à la personne invitée
+      for (const answer of ['accept', 'decline'])
+        await http()
+          .post(`/v1/invitations/${id}/${answer}`)
+          .set(employee.auth)
+          .expect(403)
+          .expect((res) => expect(res.body.code).toBe('email_not_verified'));
+      await http()
+        .get(`/v1/organizations/${orgId}`)
+        .set(employee.auth)
+        .expect(404);
+      await verifyEmail(app, employee.email);
       await http()
         .post(`/v1/invitations/${id}/accept`)
         .set(employee.auth)

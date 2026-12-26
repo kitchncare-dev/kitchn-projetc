@@ -269,5 +269,16 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect(again.recoveryPhrase).not.toBe(recoveryPhrase);
       await http().get('/v1/admin/roles').set(third.auth).expect(200);
     });
+
+    it('compte les essais sur un quart d’heure, pas une minute', async () => {
+      // La limite est relevée pour les tests (AUTH_RATE_LIMIT) : seule la fenêtre annoncée est contrôlée
+      const session = await login();
+      const res = await http()
+        .post('/v1/auth/mfa/verify')
+        .set(session.auth)
+        .send({ code: '000000' })
+        .expect(422);
+      expect(Number(res.headers['x-ratelimit-reset'])).toBeGreaterThan(60);
+    });
   },
 );
