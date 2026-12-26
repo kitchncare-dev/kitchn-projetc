@@ -70,8 +70,8 @@ Règles de mise à jour :
 | F04 | POST | `/v1/organizations/{id}/invitations` | Inviter une adresse e-mail avec un rôle (code), valable 14 jours ; e-mail de notification à brancher | organization.manage_members | OK | Yes |
 | F04 | GET | `/v1/organizations/{id}/invitations` | Invitations en attente de l'organisation | organization.manage_members | OK | Yes |
 | F04 | GET | `/v1/me/invitations` | Invitations en attente adressées à son adresse e-mail | connecté | OK | Yes |
-| F04 | POST | `/v1/invitations/{id}/accept` | Accepter une invitation adressée à son adresse e-mail (devient membre avec le rôle prévu) | connecté | OK | Yes |
-| F04 | POST | `/v1/invitations/{id}/decline` | Refuser une invitation adressée à son adresse e-mail | connecté | OK | Yes |
+| F04 | POST | `/v1/invitations/{id}/accept` | Accepter une invitation adressée à son adresse e-mail (devient membre avec le rôle prévu) ; adresse vérifiée exigée (403 `email_not_verified`) | connecté | OK | Yes |
+| F04 | POST | `/v1/invitations/{id}/decline` | Refuser une invitation adressée à son adresse e-mail ; adresse vérifiée exigée | connecté | OK | Yes |
 | F04 | PATCH | `/v1/organizations/{id}/members/{userId}` | Changer le rôle d'un membre (audité) | organization.manage_members | OK | Yes |
 | F04 | POST | `/v1/organizations/{id}/members/{userId}/revoke` | Retirer un membre (audité) | organization.manage_members | OK | Yes |
 | F04 | GET | `/v1/organizations/{id}/establishments` | Lister les établissements (tous avec `establishment.access_all`, sinon ceux attribués ; `include_archived`) | establishment.read | OK | Yes |

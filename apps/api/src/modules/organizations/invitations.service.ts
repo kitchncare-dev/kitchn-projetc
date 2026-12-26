@@ -11,6 +11,13 @@ import { OrganizationsService } from './organizations.service.js';
 /** Durée de validité d'une invitation. */
 export const INVITATION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
+/** L'inscription ouvre une session sans vérifier l'adresse : sans ce contrôle, n'importe qui prendrait la place de l'invité. */
+const EMAIL_NOT_VERIFIED = () =>
+  new ApiException(
+    HttpStatus.FORBIDDEN,
+    'Confirmez d’abord votre adresse e-mail pour répondre à cette invitation',
+    'email_not_verified',
+  );
 const INVITATION_NOT_FOUND = () =>
   new ApiException(
     HttpStatus.NOT_FOUND,
@@ -49,7 +56,7 @@ const INCLUDE = {
 
 /**
  * Invitations (F04) : une adresse e-mail est invitée avec un rôle ; le compte qui porte cette adresse voit
- * l'invitation (GET /v1/me/invitations) et l'accepte ou la refuse. Aucun e-mail n'est envoyé pour l'instant
+ * l'invitation (GET /v1/me/invitations) et, une fois cette adresse vérifiée, l'accepte ou la refuse. Aucun e-mail n'est envoyé pour l'instant
  * (le module d'e-mail ajoutera une notification). Seul module qui écrit dans organization_invitations.
  */
 @Injectable()
@@ -200,6 +207,7 @@ export class InvitationsService {
       });
       if (!current || current.organization.archivedAt)
         throw INVITATION_NOT_FOUND();
+      if (!user.emailVerifiedAt) throw EMAIL_NOT_VERIFIED();
       if (current.status !== 'PENDING') {
         throw new ApiException(
           HttpStatus.CONFLICT,

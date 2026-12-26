@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { requestContext } from '../src/core/database/request-context.js';
 import { RlsPool } from '../src/core/database/rls-pool.js';
+import { verifyEmail } from './verify-email-helper.js';
 
 /**
  * Row-Level Security (ADR 0007), vérifiée DIRECTEMENT en base avec le rôle de l'API (membre de app_runtime) :
@@ -207,13 +208,11 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     it('l’API reste fonctionnelle à travers la RLS (création, invitation, acceptation)', async () => {
       const invitee = await register();
       const me = await http().get('/v1/me').set(invitee.auth).expect(200);
+      const { email } = me.body as { email: string };
       const invitation = await http()
         .post(`/v1/organizations/${orgId}/invitations`)
         .set(owner.auth)
-        .send({
-          email: (me.body as { email: string }).email,
-          role: 'CUSTOMER_EMPLOYEE',
-        })
+        .send({ email, role: 'CUSTOMER_EMPLOYEE' })
         .expect(201);
       const pending = await http()
         .get('/v1/me/invitations')
@@ -222,6 +221,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       expect((pending.body as { id: string }[]).map((i) => i.id)).toContain(
         (invitation.body as { id: string }).id,
       );
+      await verifyEmail(app, email);
       await http()
         .post(
           `/v1/invitations/${(invitation.body as { id: string }).id}/accept`,

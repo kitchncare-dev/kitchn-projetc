@@ -14,6 +14,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentAuth, type AuthContext } from '../../core/auth/auth-context.js';
 import { AuthenticatedOnly } from '../../core/auth/permissions.decorator.js';
 import { AuthThrottlerGuard } from './auth-throttler.guard.js';
@@ -25,6 +26,9 @@ import {
   MfaVerifyResultDto,
 } from './dto/mfa.dto.js';
 import { MfaService } from './mfa.service.js';
+
+/** Fenêtre du nombre d'essais (10 par compte et par instance) : un code à 6 chiffres ne doit pas se deviner. */
+const MFA_WINDOW_MS = 15 * 60_000;
 
 /** Second facteur (TOTP) des comptes administrateurs (F06, lot 3). */
 @ApiTags('authentification : second facteur')
@@ -58,6 +62,7 @@ export class MfaController {
   @HttpCode(HttpStatus.OK)
   @AuthenticatedOnly()
   @UseGuards(AuthThrottlerGuard)
+  @Throttle({ default: { ttl: MFA_WINDOW_MS } })
   @ApiOperation({
     summary:
       'Valider un code TOTP : active le second facteur (renvoie la phrase de secours une fois), puis valide chaque session',
@@ -74,6 +79,7 @@ export class MfaController {
   @HttpCode(HttpStatus.OK)
   @AuthenticatedOnly()
   @UseGuards(AuthThrottlerGuard)
+  @Throttle({ default: { ttl: MFA_WINDOW_MS } })
   @ApiOperation({
     summary:
       'Utiliser la phrase de secours : désactive le second facteur et ferme les autres sessions (réenrôlement exigé)',

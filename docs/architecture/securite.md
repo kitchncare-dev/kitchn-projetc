@@ -101,7 +101,12 @@ Sans `establishment.access_all`, un membre ne voit que les établissements qui l
 | Validation | Un DTO d'entrée par opération, `ValidationPipe` global avec `whitelist` et `forbidNonWhitelisted` ; longueurs maximales sur tous les textes |
 | SQL | Client Prisma ou `$queryRaw` en gabarit ; `$queryRawUnsafe` / `$executeRawUnsafe` interdits ; aucune concaténation de SQL |
 | Base | L'API se connecte avec un utilisateur IAM sans droit de structure (`decisions/0006-acces-base-moindre-privilege.md`), sur réseau privé (`decisions/0005-reseau-prive-cloud-sql.md`) |
-| Abus | Limitation de débit sur les routes d'authentification et de récupération |
+| Abus | Limitation de débit sur les routes d'authentification et de récupération ; second facteur : 10 essais par quart d'heure et par compte (par instance) |
+| Navigateur (front) | En-têtes sur toutes les réponses (`apps/web/next.config.ts`) : politique de contenu (`Content-Security-Policy` : scripts du site seulement, stockage et carte autorisés, aucun affichage dans un cadre), HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`. **Un nouveau domaine appelé par le navigateur s'ajoute à cette liste**, sinon il est bloqué |
+| Réponses de l'API | `Cache-Control: no-store`, `nosniff`, HSTS, pas de `X-Powered-By` (`apps/api/src/app.setup.ts`) |
+| Adresse de retour (`?suite=`) | Toujours par `safeNextPath` (`apps/web/lib/safe-redirect.ts`) : un chemin du site, jamais une autre origine |
+| Invitations | Répondre exige une adresse e-mail **vérifiée** (`403 email_not_verified`) : l'inscription ouvre une session avant la vérification |
+| Exports CSV | Un texte saisi qui commence par `=`, `+`, `-` ou `@` est précédé d'une apostrophe (pas de formule dans le tableur) |
 | Fichiers | Type réel vérifié, taille maximale, nom aléatoire, stockage privé, URL signée courte |
 | Secrets | Secret Manager → variables d'environnement ; jamais dans Git, le front ou un log |
 | Paiement | Aucun numéro de carte stocké ; webhooks à signature vérifiée et traitement idempotent |

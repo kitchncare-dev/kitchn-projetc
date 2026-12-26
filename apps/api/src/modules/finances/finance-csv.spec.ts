@@ -38,6 +38,20 @@ describe('financeCsv', () => {
     );
   });
 
+  it('neutralise une formule glissée dans un nom', () => {
+    const [, line] = financeCsv('technician', [
+      {
+        ...row,
+        establishment_name: '=HYPERLINK("https://exemple.invalid";"Four")',
+        city: '@SUM(A1)',
+        equipment_name: ' +33',
+      },
+    ]).split('\r\n');
+    expect(line).toContain(
+      `;"'=HYPERLINK(""https://exemple.invalid"";""Four"")";'@SUM(A1);' +33;`,
+    );
+  });
+
   it('ajoute la colonne « Perçu » pour le technicien', () => {
     const [header, line] = financeCsv('technician', [row]).split('\r\n');
     expect(header).toContain(

@@ -10,6 +10,7 @@ Les tests de l'API vérifient les règles, mais aucun ne voyait qu'un **écran**
 | `devis.e2e.ts` | Réparer maintenant jusqu'à la fin de l'intervention ; planifier, proposer puis choisir un créneau ; créneau proposé par le client, accepté par le technicien ; aucune réponse dans le délai, même suite ; refus et clôture |
 | `temps-reel.e2e.ts` | Flux ouvert : 25 s sans aucune requête, puis le devis s'affiche de lui-même |
 | `prechargement.e2e.ts` | Messages, photo et suivi déjà là au clic, toutes lectures coupées ; repère « Nouveau » ; relevés de secours sans flux |
+| `securite.e2e.ts` | Adresse de retour piégée après connexion ; en-têtes de sécurité ; écrans courants sans blocage par la politique de contenu |
 
 À ajouter ensuite : création d'une demande et recherche d'un technicien, relance et annulation, messagerie avec photo, inscription et dossier du technicien.
 

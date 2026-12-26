@@ -9,6 +9,8 @@ export function safeNextPath(value: unknown, fallback = "/"): string {
     const base = "https://kitchn.invalid";
     const url = new URL(value, base);
     if (url.origin !== base) return fallback;
+    // « /.//site » ou « /a/..//site » : une fois normalisé, le chemin commence par « // » et désigne un autre site.
+    if (url.pathname.startsWith("//")) return fallback;
     if (url.pathname === "/connexion") return fallback;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {

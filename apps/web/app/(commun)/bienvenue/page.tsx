@@ -119,7 +119,7 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">Invitations en attente</h1>
         </div>
-        <Invitations invitations={invitations ?? []} />
+        <Invitations invitations={invitations ?? []} emailVerified={session.me.email_verified} />
         <Link
           href="/"
           prefetch={false}
@@ -146,7 +146,7 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
       {invitations === null ? (
         <Unavailable what="Vos invitations" retryHref={here} />
       ) : invitations.length > 0 ? (
-        <Invitations invitations={invitations} />
+        <Invitations invitations={invitations} emailVerified={session.me.email_verified} />
       ) : null}
 
       {/* Étape 3 : choix du profil. */}

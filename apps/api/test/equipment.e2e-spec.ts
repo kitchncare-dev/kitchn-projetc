@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/core/database/prisma.service.js';
 import { enrollMfa } from './mfa-helper.js';
+import { verifyEmail } from './verify-email-helper.js';
 
 type Auth = { Authorization: string };
 type Account = { id: string; email: string; auth: Auth };
@@ -169,6 +170,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Équipements (e2e)', () => {
       .set(owner.auth)
       .send({ email: employee.email, role: 'CUSTOMER_EMPLOYEE' })
       .expect(201);
+    await verifyEmail(app, employee.email);
     await http()
       .post(`/v1/invitations/${(invitation.body as { id: string }).id}/accept`)
       .set(employee.auth)

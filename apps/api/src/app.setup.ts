@@ -4,13 +4,27 @@ import {
   UnprocessableEntityException,
   ValidationPipe,
 } from '@nestjs/common';
+import type { NextFunction, Request, Response } from 'express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { HttpExceptionFilter } from './core/errors/http-exception.filter.js';
 import { frenchValidationMessage } from './core/errors/validation-messages.js';
 import { API_VERSION } from './health/health.controller.js';
 
 /** Réglages communs à l'application et aux tests e2e. */
 export function configureApp(app: INestApplication): void {
+  (app as NestExpressApplication).disable('x-powered-by');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Strict-Transport-Security': 'max-age=31536000',
+      // Données personnelles : aucune copie dans un cache ; une route peut choisir une autre valeur
+      'Cache-Control': 'no-store',
+    });
+    next();
+  });
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalPipes(
     new ValidationPipe({
