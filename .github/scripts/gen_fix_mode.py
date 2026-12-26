@@ -9,7 +9,7 @@ FIX_HEADER = """# Label « ai-fix » sur une PR ai/* => corrections par les agen
 # (une seule fois par PR ; ensuite, intervention humaine).
 #
 #   1. Contexte      : workflow (issue liée, description de la PR, journaux des échecs de la CI,
-#                      dernière relecture IA, demandes humaines)
+#                      dernière relecture IA, demandes humaines), et note sur le projet
 #   2. Correction    : developer (uniquement les points demandés)
 #   3. Vérification  : workflow (sans IA) : tests, lint, build, fichiers non commités ou générés
 #   4. Relecture     : reviewer, en lecture seule
@@ -96,14 +96,15 @@ def apply(text: str) -> str:
         "if: >-\n"
         "      github.event.label.name == 'ai-fix' &&\n"
         "      github.event.pull_request.head.repo.full_name == github.repository &&\n"
-        "      startsWith(github.event.pull_request.head.ref, 'ai/')")
+        "      startsWith(github.event.pull_request.head.ref, 'ai/') &&\n"
+        "      !contains(github.event.pull_request.head.ref, '-ios-app-')")
     text = replace_once(text, "      ISSUE_NUMBER: ${{ github.event.issue.number }}\n"
                               "      COMMENT_ON: ${{ github.event.issue.number }}\n",
                         "      COMMENT_ON: ${{ github.event.pull_request.number }}\n")
     text = replace_once(text, "          ref: dev\n", "          ref: ${{ github.event.pull_request.head.ref }}\n")
 
     start = text.index("      - name: Préparer le contexte des agents\n")
-    end = text.index("      - name: Prévenir dans l'issue\n")
+    end = text.index("      # Sans IA : projet, règles, fiches")
     text = text[:start] + FIX_CONTEXT + "\n" + text[end:]
     text = replace_once(text, "- name: Prévenir dans l'issue", "- name: Prévenir dans la PR")
     text = replace_once(text, "🤖 Les agents démarrent", "🛠 Les agents corrigent cette PR")

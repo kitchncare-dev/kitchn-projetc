@@ -67,8 +67,21 @@ section() {  # titre, statut, sortie (20 dernières lignes)
     fi
   fi
 
-  if ! echo "$CHANGED" | grep -qE '^apps/(api|web)/'; then
-    echo "Ni l'API ni le front ne sont modifiés : pas de test à lancer."
+  # Application iPhone : seulement sur la machine macOS de agent-ios (Xcode)
+  if echo "$CHANGED" | grep -q '^apps/ios/'; then
+    for STEP in lint test ui; do
+      if ! command -v xcodebuild > /dev/null; then
+        section "iPhone : $STEP" "⛔ impossible sans Xcode" "Une tâche sur apps/ios se lance avec le label ai-ios."; OK=false
+      elif LOG=$(bash apps/ios/scripts/verify.sh "$STEP" 2>&1); then
+        section "iPhone : $STEP" "✅ passé" "$LOG"
+      else
+        section "iPhone : $STEP" "⛔ échec" "$LOG"; OK=false
+      fi
+    done
+  fi
+
+  if ! echo "$CHANGED" | grep -qE '^apps/(api|web|ios)/'; then
+    echo "Ni l'API, ni le front, ni l'application iPhone ne sont modifiés : pas de test à lancer."
   fi
 } > "$OUT"
 

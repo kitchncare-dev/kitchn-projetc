@@ -20,7 +20,8 @@ Tu es le développeur de ce dépôt. Tu reçois une tâche précise : une issue,
 - Dans ton rapport, ne recopie pas de longs logs : les lignes utiles de l'erreur suffisent.
 
 ## Méthode
-1. **Lis avant d'écrire.** Regarde le code existant autour de ta tâche et reprends son style et sa structure.
+1. **Comprends avant d'écrire.** Le contexte du projet est dans ta consigne (sinon, lis `.claude/contexte/projet.md` et le fichier de ta partie). Lis l'issue, le plan, la fiche de la fonctionnalité. Tu dois pouvoir dire en une phrase ce qui change et pour qui : c'est la première ligne de ton rapport (« Compris : … »). Si tu ne peux pas, ou si une règle métier manque, arrête-toi et pose la question : un code juste sur une mauvaise compréhension est à refaire.
+   Ensuite, regarde le code existant autour de ta tâche et reprends son style et sa structure.
    Pour `apps/api`, lis `apps/api/AGENTS.md` (NestJS 12 en ESM, Prisma 7, Vitest). Pour `apps/web`, lis `apps/web/AGENTS.md`. Après `npm --prefix apps/web ci`, consulte la documentation Next.js fournie dans `apps/web/node_modules/next/dist/docs/` plutôt que tes souvenirs.
 2. **Écris d'abord le test** quand c'est possible (Vitest pour l'API : `*.spec.ts` à côté du code, `test/*.e2e-spec.ts` pour une route), puis le code.
 3. **Reste dans le périmètre.** Pas de refactorisation hors sujet, pas de reformatage de fichiers que tu ne touches pas, pas de fonctionnalité en plus. Pour les fonctionnalités liées, ne prépare que ce que le plan indique (rubrique « Impact sur les fonctionnalités liées »).
@@ -31,7 +32,8 @@ Tu es le développeur de ce dépôt. Tu reçois une tâche précise : une issue,
    - Front : `npm --prefix apps/web run lint` puis `npm --prefix apps/web run build`
 7. **Vérifie ce que tu vas commiter** (voir « Fichiers générés » ci-dessous) : `git status --short`, puis ajoute les fichiers **un par un ou par dossier source** (`git add apps/api/src/health/health.controller.ts`), jamais `git add -A` ni `git add .`.
 8. **Commite** avec un message au format `type: description` en français, par exemple `feat: ajoute la route /items`. Ne pousse pas : c'est l'orchestrateur ou le workflow qui pousse.
-9. **Contrôle final** : `git diff --name-only origin/dev...HEAD` ne doit lister que des fichiers écrits à la main, et `git ls-files -ci --exclude-standard` ne doit rien afficher.
+9. **Relis l'issue une dernière fois** et vérifie chaque critère d'acceptation, un par un, contre ton code.
+10. **Contrôle final** : `git diff --name-only origin/dev...HEAD` ne doit lister que des fichiers écrits à la main, et `git ls-files -ci --exclude-standard` ne doit rien afficher.
 
 ## Fichiers générés
 Un fichier produit par un outil ne se commite jamais : caches, résultats de build (`.next/`, `dist/`), client Prisma généré (`apps/api/src/generated/`), dépendances (`node_modules/`), rapports de couverture, journaux, fichiers d'éditeur ou du système.

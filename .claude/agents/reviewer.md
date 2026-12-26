@@ -26,7 +26,7 @@ Tu as deux missions, lancées par le workflow dans des étapes séparées :
 1. Récupère le contexte : l'issue (`gh issue view <numéro>`) et les changements :
    - pour une branche locale : `git diff --stat origin/dev...HEAD` puis `git diff origin/dev...HEAD` ;
    - pour une PR : `gh pr diff <numéro>` et `gh pr view <numéro>`.
-2. Lis les fichiers modifiés en entier quand c'est nécessaire pour comprendre le contexte.
+2. Comprends ce qui était voulu **avant** de lire le code : le contexte du projet (dans ta consigne, sinon `.claude/contexte/`), la fiche de la fonctionnalité et ses règles métier. Un code propre qui répond à la mauvaise question est à refuser. Puis lis les fichiers modifiés en entier quand c'est nécessaire pour comprendre le contexte.
 3. **Vérifie les secrets dans tout le dépôt** (section ci-dessous), pas seulement dans le diff.
 4. Relance toi-même les vérifications de la partie modifiée :
    - API : `npm --prefix apps/api ci`, puis `npm --prefix apps/api run lint`, `run test`, `run test:e2e` et `run build` ;
@@ -52,7 +52,9 @@ Tu as deux missions, lancées par le workflow dans des étapes séparées :
 **Bloquant** (entraîne `CHANGES_REQUESTED`) :
 - Un secret, un fichier sensible suivi par git, ou une donnée personnelle réelle, n'importe où dans le dépôt.
 - Les tests, le lint ou le build échouent.
-- Le code ne répond pas à l'issue ou à ses critères d'acceptation.
+- Le code ne répond pas à l'issue, ou un critère d'acceptation n'a pas de preuve (test ou lecture du code).
+- Une règle métier est inventée, ou contredit la fiche ou `regles-a-valider.md`.
+- Un côté du parcours est cassé : l'autre personne ne voit plus ce qu'elle attend, ou n'a plus son bouton.
 - Aucun test pour une nouvelle fonctionnalité ou une correction de bug de l'API.
 - Un fichier de `infra/`, `ops/`, `.github/`, `.claude/`, `docs/produit/` ou un `CLAUDE.md` est modifié.
 - Une faille de sécurité : SQL construit par concaténation, entrée non validée, secret ou `API_URL` exposé au navigateur, désactivation d'une protection.

@@ -1,12 +1,12 @@
 name: Tâche pour les agents IA
-description: Décrire une tâche à confier à l'orchestrateur. Le propriétaire pose ensuite le label « ai-dev » pour la lancer.
+description: Décrire une tâche à confier à l'orchestrateur. Le propriétaire pose ensuite le label « ai-dev » (ou « ai-ios » pour l'iPhone) pour la lancer.
 title: "[Tâche] "
 body:
   - type: markdown
     attributes:
       value: |
         Plus la tâche est précise, meilleur est le résultat. Une issue = une petite PR.
-        **La tâche n'est lancée que lorsque le propriétaire du dépôt ajoute le label `ai-dev`.**
+        **La tâche n'est lancée que lorsque le propriétaire du dépôt ajoute le label `ai-dev`, ou `ai-ios` pour l'application iPhone.**
 
   - type: dropdown
     id: partie
@@ -16,6 +16,7 @@ body:
         - API (apps/api)
         - Front (apps/web)
         - API et front
+        - Application iPhone (apps/ios) — label « ai-ios »
         - Documentation uniquement
     validations:
       required: true
@@ -24,6 +25,7 @@ body:
     id: fonctionnalite
     attributes:
       label: Fonctionnalité (code de docs/fonctionnalites/carte.md)
+      description: "Ce code décide des règles, routes et écrans donnés aux agents. Plusieurs codes possibles. Vide : ils sont devinés d'après le texte."
       placeholder: "F01"
 
   - type: textarea

@@ -88,6 +88,13 @@ jobs:
           fi
           echo "Issue liée : ${ISSUE:-aucune}"
 
+      # Sans IA : projet, règles, fiches et code liés à la tâche ; script de dev, pas celui de la PR
+      - name: Réunir le contexte du projet
+        id: context
+        run: |
+          git show origin/dev:.github/scripts/build_agent_context.py > "$RUNNER_TEMP/build_agent_context.py"
+          python3 -B "$RUNNER_TEMP/build_agent_context.py"
+
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -153,10 +160,17 @@ jobs:
             Le rapport Gitleaks de tout l'historique (secrets masqués) est dans `.gitleaks-report.json`
             (${{ steps.gitleaks.outputs.count }} résultat(s)). Tiens-en compte dans la vérification des secrets.
 
+            Lis aussi la fiche de la fonctionnalité et les dossiers cités à la fin de ce message
+            (« Le reste de ton dossier »), puis reprends chaque critère d'acceptation et cherche sa preuve.
+
             Rends ta relecture dans la sortie structurée :
             - verdict : "APPROVE" ou "CHANGES_REQUESTED" ;
             - review : ta relecture complète en français, au format de tes instructions
               (y compris la première ligne « VERDICT: ... »). Ne recopie jamais un secret.
+
+            <contexte_du_projet>
+            ${{ steps.context.outputs.briefing }}
+            </contexte_du_projet>
           claude_args: |
             --agent reviewer
             --settings .claude/settings.json
