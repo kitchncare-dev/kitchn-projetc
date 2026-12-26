@@ -1,0 +1,6 @@
+// Adresse de l'API. « $() » empêche xcconfig de lire « // » comme un commentaire.
+// Défaut : l'API lancée sur le Mac, que le simulateur voit sous localhost. Pour une autre adresse, créer
+// Config/Local.xcconfig (ignoré par git) avec sa propre ligne KITCHN_API_URL.
+KITCHN_API_URL = http:/$()/localhost:8080
+
+#include? "Local.xcconfig"

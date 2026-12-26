@@ -52,6 +52,7 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | `F13-demandes-intervention.md` | Demandes d'intervention et frais de déplacement |
 | `F14-diffusion-matching.md` | Diffusion aux techniciens, affectation, arrivée sur place |
 | `F15-diagnostic-devis.md` | Diagnostic et devis |
+| `F30-applications-mobiles.md` | Applications mobiles (iPhone) |
 
 ## Front web (`web/`)
 - `README.md` : plan du site (toutes les pages, numérotées P, R, T, A), organisation du code.
@@ -97,6 +98,7 @@ Point d'entrée pour lire la documentation. Les règles de mise à jour (qui mod
 | 0022 | Agent SRE : autonomie progressive (accepté) |
 | 0023 | Staging temporaire, à la demande (principe accepté, mise en œuvre proposée) |
 | 0024 | Durabilité des files Redis et BullMQ (accepté) |
+| 0029 | Application iPhone native (proposée) |
 
 ## Hors de `docs/`
 - `CLAUDE.md` (racine) : règles pour les agents.

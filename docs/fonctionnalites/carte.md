@@ -38,7 +38,7 @@ Priorités : **P0** fondations, **P1** MVP exploitable (premier objectif de mise
 | F27 | Maintenance préventive et demandes récurrentes (hebdomadaires, mensuelles, semestrielles ; hors horizon de 30 jours, R04) | P3 | prévue | F20, F13 | — | à rédiger |
 | F28 | Automatisation documentaire (lecture de factures) | P3 | prévue | F09 | — | à rédiger |
 | F29 | Analytics et pilotage | P3 | en cours (2026-12-18 : indicateurs de la plateforme dans la console d'administration, montants engagés avant paiement ; restaurateurs et techniciens à faire) | F17 | — | `F29-analytics-pilotage.md` |
-| F30 | Applications iOS et Android | P3 | prévue | parcours P1 stabilisés | — | à rédiger |
+| F30 | Applications iOS et Android | P3 | en cours (2026-12-26 : socle de l'application iPhone native, ADR 0029) | parcours P1 stabilisés | — | `F30-applications-mobiles.md` |
 | F31 | Pièces détachées proposées par les services techniques des CHR (recherche par tout utilisateur connecté, coordonnées à appeler ; place de marché plus tard) | P2 | faite (API et écrans, 2026-12-23, avec la recherche au fil de la frappe, l'import CSV et la route de synchronisation poussée par le CHR, R28 ; synchronisation automatique, réservation et paiement : plus tard, avec un ADR) | F04, F08, F10, F11 | place de marché (F17) | `F31-pieces-detachees.md` |
 
 ## Avant de lancer une fonctionnalité

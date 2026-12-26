@@ -19,7 +19,7 @@ jobs:
   # ==========================================
   # QUELLES PARTIES ONT CHANGÉ ?
   # ==========================================
-  # Compare la PR à sa branche cible et dit si l'API, le front, l'agent SRE et/ou l'antivirus sont touchés.
+  # Compare la PR à sa branche cible et dit si l'API, le front, l'agent SRE, l'antivirus et/ou l'application iPhone sont touchés.
   # Une modification de ce fichier (ci.yml) relance tout, pour tester la CI elle-même.
 
   changes:
@@ -32,6 +32,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       sre: ${{ steps.filter.outputs.sre }}
       scanner: ${{ steps.filter.outputs.scanner }}
+      ios: ${{ steps.filter.outputs.ios }}
 
     steps:
       # Sur une PR, GitHub prépare un commit de fusion "PR + branche cible".
@@ -51,19 +52,22 @@ jobs:
           web=false
           sre=false
           scanner=false
+          ios=false
           # Fusion dans dev : tout est vérifié, quelles que soient les parties modifiées
-          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; sre=true; scanner=true; fi
+          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; sre=true; scanner=true; ios=true; fi
           if echo "$CHANGED" | grep -q '^apps/api/'; then api=true; fi
           if echo "$CHANGED" | grep -q '^apps/web/'; then web=true; fi
           if echo "$CHANGED" | grep -q '^apps/sre-agent/'; then sre=true; fi
           if echo "$CHANGED" | grep -q '^apps/file-scanner/'; then scanner=true; fi
-          if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; sre=true; scanner=true; fi
+          if echo "$CHANGED" | grep -q '^apps/ios/'; then ios=true; fi
+          if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; sre=true; scanner=true; ios=true; fi
 
           echo "api=$api" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "sre=$sre" >> "$GITHUB_OUTPUT"
           echo "scanner=$scanner" >> "$GITHUB_OUTPUT"
-          echo "### Parties testées : API = $api, Web = $web, Agent SRE = $sre, Antivirus = $scanner" >> "$GITHUB_STEP_SUMMARY"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+          echo "### Parties testées : API = $api, Web = $web, Agent SRE = $sre, Antivirus = $scanner, iPhone = $ios" >> "$GITHUB_STEP_SUMMARY"
 
 
   # ==========================================
@@ -396,6 +400,46 @@ jobs:
 
 
   # ==========================================
+  # APPLICATION IPHONE (style + tests + parcours dans le simulateur)
+  # ==========================================
+  # Machine macOS de GitHub : gratuite tant que le dépôt est public. Sans signature, donc sans clé Apple.
+
+  ios:
+    name: ci-ios
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version d'Xcode
+        run: xcodebuild -version
+
+      - name: Style
+        run: bash apps/ios/scripts/verify.sh lint
+
+      - name: Tests unitaires (Swift Testing)
+        run: bash apps/ios/scripts/verify.sh test
+
+      # Compile l'application, puis joue les parcours
+      - name: Parcours dans le simulateur (XCUITest)
+        run: bash apps/ios/scripts/verify.sh ui
+
+      - name: Joindre les captures d'écran et le journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-ios
+          path: |
+            apps/ios/build/captures
+            apps/ios/build/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+
+  # ==========================================
   # SECURITY (toujours lancé)
   # ==========================================
 
@@ -423,7 +467,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, api, web, parcours, sre-agent, file-scanner, security]
+    needs: [changes, api, web, parcours, sre-agent, file-scanner, ios, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
