@@ -33,6 +33,8 @@ module "app" {
   db_tier       = "db-f1-micro"
   min_instances = 1
   max_instances = 3
+  # Étape 2 de l'ADR 0005 : base sans IP publique, comme en dev
+  db_public_ip  = false
   file_scanner_enabled = local.file_scanner_enabled
   realtime_enabled     = local.realtime_enabled
 }
