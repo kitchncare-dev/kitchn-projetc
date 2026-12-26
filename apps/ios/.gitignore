@@ -1,0 +1,7 @@
+# Xcode et Swift Package Manager
+build/
+.build/
+.swiftpm/
+xcuserdata/
+# Adresse de l'API propre à un poste
+Config/Local.xcconfig
