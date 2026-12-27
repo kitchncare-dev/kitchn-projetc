@@ -17,7 +17,7 @@ Les dossiers `Kitchn/` et `KitchnUITests/` sont **synchronisés** : un fichier c
 
 ## Écrire du code
 - Un écran : une classe `@MainActor @Observable` dans `KitchnCore`, avec un `enum State` (chargement, vide, contenu, échec), et une vue qui en couvre tous les cas. Modèle : `AppSession` et `RootView`. Un écran qui se relit suit `RequestList` et `RequestListView`. Un formulaire suit `SignInForm` et `SignInView`, avec les éléments de `FormParts.swift`.
-- Une route : une fonction de `APIClient`, dans une extension par domaine (`APIClient+Account.swift`), erreurs en `APIError`. `send` ajoute le jeton et le renouvelle ; `sessionEnded` ramène à la connexion par `AppSession.end()`. Lis d'abord le contrôleur et le DTO dans `apps/api`.
+- Une route : une fonction de `APIClient`, dans une extension par domaine (`APIClient+Account.swift`), erreurs en `APIError`. Une action qui ne doit pas se répéter porte une `key` (`Idempotency-Key`), gardée d'un essai à l'autre (`NewRequestForm`). `send` ajoute le jeton et le renouvelle ; `sessionEnded` ramène à la connexion par `AppSession.end()`. Lis d'abord le contrôleur et le DTO dans `apps/api`.
 - Un champ JSON en `snake_case` se relie par des `CodingKeys` explicites. Un statut inconnu ne doit pas faire planter l'application.
 - Couleurs : seulement celles de `Assets.xcassets` (`.paper`, `.ink`, `.inkMuted`, `.danger`, et l'accent, cuivre). Mêmes rôles que sur le site, sombre compris.
 - Composants iOS natifs, texte dynamique, zones d'appui de 44 pt, libellés VoiceOver. Français, vouvoiement, aucun emoji.

@@ -1,6 +1,6 @@
 # F30 : Applications iOS et Android
 
-- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur en lecture ; Android non commencé)
+- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance ; Android non commencé)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-24)
 - **Dépend de** : parcours P1 stabilisés (F02, F13 à F16), F12 (notifications), F22 (messagerie)
 - **Utilisée par / prévue pour** : aucune
@@ -30,6 +30,11 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | POST | `/v1/me/password` | Remplacer un mot de passe provisoire | faite (F02) |
 | GET | `/v1/organizations/{id}/service-requests` | Demandes, par vue et par pages de 20 | faite (F13) |
 | GET | `/v1/service-requests/{id}`, `…/status-history` | Suivi d'une demande | faites (F13) |
+| GET | `/v1/organizations/{id}/establishments`, `…/equipment` | Choix du lieu et de l'équipement | faites (F07, F08) |
+| GET | `/v1/establishments/{id}/travel-fee-estimate` | Frais de déplacement avant l'envoi ou la relance | faite (F13) |
+| POST | `/v1/establishments/{id}/service-requests` | Créer le brouillon | faite (F13) |
+| PATCH, DELETE | `/v1/service-requests/{id}` | Modifier ou supprimer un brouillon | faites (F13) |
+| POST | `…/attachments`, `…/submit`, `…/cancel`, `…/relaunch`, `…/price-increase/accept` ou `decline` | Photos, envoi, décisions | faites (F13, F14) |
 | GET | `/v1/service-requests/{id}/start-code` | Code à donner au technicien | faite (F16) |
 
 ## Écrans
@@ -40,7 +45,8 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | Premier mot de passe | `FirstPasswordView.swift` | oui (vide : sans objet) |
 | Compte | `AccountView.swift` ; chargement et échec dans `RootView.swift` | oui |
 | Demandes (R01) | `RequestListView.swift`, dans `CustomerSpaceView.swift` | oui |
-| Suivi d'une demande (R03, lecture) | `RequestTrackingView.swift` | oui (vide : sans objet) |
+| Suivi d'une demande (R03, sans diagnostic ni devis) | `RequestTrackingView.swift` | oui (vide : sans objet) |
+| Nouvelle demande, brouillon repris (R02) | `NewRequestView.swift`, `PhotoSection.swift` | oui |
 
 ## Session
 - Une coupure laisse la session ouverte ; seul un refus de l'API (jeton expiré ou révoqué, compte suspendu) ramène à la connexion, avec la raison.
@@ -51,7 +57,10 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 ## Demandes du restaurateur
 - La liste se relit toutes les 10 secondes tant qu'un technicien est recherché, le suivi tant que la demande peut avancer ; seulement écran affiché. Après un échec, ce qui a déjà été lu reste à l'écran avec un avertissement.
 - Rien n'est encore gardé sur le téléphone : ouverte hors ligne, l'application n'affiche pas les demandes.
-- Pas encore dans l'application : créer une demande, la modifier, l'annuler ou la relancer, répondre à une hausse des frais, lire et décider le devis, noter. L'écran renvoie alors au site.
+- **Nouvelle demande** : établissement (s'il y en a plusieurs), équipement, pannes fréquentes, description, urgence, 10 photos au plus (appareil photo ou photothèque, réduites à 3 000 px, sans position GPS). Le brouillon est enregistré, puis ses photos, puis la demande part ; après un échec, un nouvel essai reprend où le précédent s'est arrêté.
+- **Avant l'envoi**, l'application demande confirmation avec le montant du déplacement. Le site, lui, laisse 10 secondes pour annuler : la confirmation est l'usage sur iPhone.
+- **Décisions** : reprendre un brouillon, annuler (motif facultatif), supprimer, relancer au prix du moment, accepter ou refuser une hausse des frais. Seules celles que donne `allowed_actions` s'affichent.
+- Pas encore dans l'application : ajouter un équipement, joindre une vidéo ou un PDF, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne, lire et décider le devis, noter.
 - Documents légaux à accepter (`pending_legal_document_ids`) : le site les présente avant l'espace, l'application pas encore. À faire avant l'App Store.
 
 ## Découpage proposé
@@ -60,7 +69,7 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | F30a | Socle, tests, `ci-ios`, agent (fait) |
 | F30b | Connexion, trousseau, renouvellement de la session, déconnexion (fait) |
 | F30c | Restaurateur : demandes et suivi, en lecture (fait) |
-| F30d | Restaurateur : nouvelle demande avec photos, annulation, relance |
+| F30d | Restaurateur : nouvelle demande avec photos, annulation, relance (fait) |
 | F30e | Restaurateur : diagnostic, devis et créneaux, avis |
 | F30f | Messagerie |
 | F30g | Notifications push (ADR APNs, API et application) |

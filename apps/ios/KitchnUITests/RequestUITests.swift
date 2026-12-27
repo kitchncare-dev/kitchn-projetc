@@ -34,6 +34,54 @@ final class RequestUITests: XCTestCase {
     capture(app, name: "13-aucune-demande")
   }
 
+  @MainActor
+  func testNewRequest() throws {
+    let app = launch("signedIn")
+    let create = app.buttons["Nouvelle demande"]
+    XCTAssertTrue(create.waitForExistence(timeout: 30))
+    create.tap()
+    let choose = app.buttons["Choisir l'équipement"]
+    XCTAssertTrue(choose.waitForExistence(timeout: 10))
+    choose.tap()
+    // La liste des demandes, derrière la feuille, a aussi une ligne « Four mixte »
+    let oven = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS 'Four mixte' AND label CONTAINS 'Cuisine'")
+    ).firstMatch
+    XCTAssertTrue(oven.waitForExistence(timeout: 10))
+    oven.tap()
+
+    let symptom = app.buttons["Ne chauffe plus"]
+    XCTAssertTrue(symptom.waitForExistence(timeout: 10))
+    symptom.tap()
+    capture(app, name: "16-nouvelle-demande")
+
+    let send = app.buttons["Envoyer la demande"]
+    for _ in 0..<4 where !send.exists || !send.isHittable { app.swipeUp() }
+    send.tap()
+    let confirm = app.alerts.buttons["Envoyer maintenant"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+    capture(app, name: "17-nouvelle-demande-confirmation")
+    confirm.tap()
+    XCTAssertTrue(app.navigationBars["Suivi"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Annuler la demande"].waitForExistence(timeout: 10))
+  }
+
+  @MainActor
+  func testNoTechnicianThenRelaunch() throws {
+    let app = launch("signedIn")
+    let request = row(app, "Lave-vaisselle à capot")
+    XCTAssertTrue(request.waitForExistence(timeout: 30))
+    request.tap()
+    let relaunch = row(app, "Relancer la recherche")
+    XCTAssertTrue(relaunch.waitForExistence(timeout: 10))
+    capture(app, name: "18-sans-technicien")
+    let delete = app.buttons["Supprimer la demande"]
+    for _ in 0..<4 where !delete.exists || !delete.isHittable { app.swipeUp() }
+    delete.tap()
+    XCTAssertTrue(app.alerts.buttons["Garder"].waitForExistence(timeout: 10))
+    app.alerts.buttons["Garder"].tap()
+  }
+
   /// Thème sombre et très grand texte : la liste et le suivi restent lisibles.
   @MainActor
   func testDarkThemeAndLargeText() throws {

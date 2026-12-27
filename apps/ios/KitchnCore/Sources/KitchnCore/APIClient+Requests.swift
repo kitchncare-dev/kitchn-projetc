@@ -34,10 +34,39 @@ extension APIClient {
         isCodeUnavailable = true
       }
     }
+    var relaunchFee: String?
+    if request.allows(.relaunch) {
+      relaunchFee = try? await travelFee(
+        establishmentID: request.establishment.id, urgency: request.urgency)
+    }
     return RequestTracking(
       request: request, details: details,
       steps: RequestStep.steps(request: request, details: details, history: await changes),
-      startCode: code, isStartCodeUnavailable: isCodeUnavailable)
+      startCode: code, isStartCodeUnavailable: isCodeUnavailable,
+      relaunchFee: relaunchFee)
+  }
+
+  /// `POST /v1/service-requests/{id}/cancel`
+  func cancel(requestID: String, reason: String) async throws(APIError) {
+    let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+    let body = reason.isEmpty ? [:] : ["reason": reason]
+    _ = try await send("POST", "v1/service-requests/\(requestID)/cancel", body: body)
+  }
+
+  /// `POST /v1/service-requests/{id}/relaunch` : nouvelle recherche, frais recalculés
+  func relaunch(requestID: String, key: String) async throws(APIError) {
+    _ = try await send("POST", "v1/service-requests/\(requestID)/relaunch", key: key)
+  }
+
+  /// `POST /v1/service-requests/{id}/price-increase/accept` ou `decline`
+  func answerPriceIncrease(requestID: String, accept: Bool) async throws(APIError) {
+    let answer = accept ? "accept" : "decline"
+    _ = try await send("POST", "v1/service-requests/\(requestID)/price-increase/\(answer)")
+  }
+
+  /// `DELETE /v1/service-requests/{id}` : brouillon ou demande sans technicien
+  func delete(requestID: String) async throws(APIError) {
+    _ = try await send("DELETE", "v1/service-requests/\(requestID)")
   }
 
   private func statusHistory(_ path: String) async -> [StatusChange] {

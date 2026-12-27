@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Écran de suivi d'une demande.
@@ -11,8 +12,25 @@ public final class RequestScreen {
     case failed(message: String)
   }
 
-  public private(set) var state = State.loading
+  /// Décision de la personne sur sa demande.
+  public enum Decision: Equatable, Sendable {
+    case cancel(reason: String)
+    case relaunch
+    case delete
+    case acceptPriceIncrease
+    case declinePriceIncrease
+  }
 
+  public private(set) var state = State.loading
+  public private(set) var isDeciding = false
+  public private(set) var decisionError: String?
+  /// La demande n'existe plus : l'écran se ferme
+  public private(set) var isDeleted = false
+  /// Change quand une décision remet la demande en mouvement : l'écran recommence à la suivre
+  public private(set) var restarts = 0
+
+  /// La même tant que la relance n'a pas abouti : une réponse perdue ne relance pas deux fois
+  private var relaunchKey = UUID().uuidString
   private let session: AppSession
   private let requestID: String
 
@@ -42,6 +60,48 @@ public final class RequestScreen {
       case (_, .loaded(let tracking, _)): state = .loaded(tracking, warning: error.message)
       default: state = .failed(message: error.message)
       }
+    }
+  }
+
+  /// Rend `true` si la décision est enregistrée.
+  @discardableResult
+  public func decide(_ decision: Decision) async -> Bool {
+    guard !isDeciding else { return false }
+    isDeciding = true
+    decisionError = nil
+    defer { isDeciding = false }
+    do throws(APIError) {
+      try await send(decision)
+    } catch {
+      if error == .sessionEnded {
+        session.end()
+      } else {
+        decisionError = error.message
+        // La demande a pu changer entre-temps : un technicien a accepté, un collègue l'a annulée
+        if case .refused(409, _, _) = error { await refresh() }
+      }
+      return false
+    }
+    if decision == .delete {
+      isDeleted = true
+    } else {
+      await refresh()
+      if isMoving { restarts += 1 }
+    }
+    return true
+  }
+
+  private func send(_ decision: Decision) async throws(APIError) {
+    switch decision {
+    case .cancel(let reason): try await session.api.cancel(requestID: requestID, reason: reason)
+    case .relaunch:
+      try await session.api.relaunch(requestID: requestID, key: relaunchKey)
+      relaunchKey = UUID().uuidString
+    case .delete: try await session.api.delete(requestID: requestID)
+    case .acceptPriceIncrease:
+      try await session.api.answerPriceIncrease(requestID: requestID, accept: true)
+    case .declinePriceIncrease:
+      try await session.api.answerPriceIncrease(requestID: requestID, accept: false)
     }
   }
 

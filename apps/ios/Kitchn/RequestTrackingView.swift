@@ -1,12 +1,31 @@
 import KitchnCore
 import SwiftUI
 
-/// Suivi d'une demande. Les décisions (devis, frais, annulation) se prennent encore sur le site.
+/// Suivi d'une demande et décisions de la personne. Le devis se lit et se décide encore sur le site.
 struct RequestTrackingView: View {
+  /// La demande se relit quand l'écran revient, et après une décision qui la remet en mouvement.
+  private struct Following: Equatable {
+    let isActive: Bool
+    let restarts: Int
+  }
+
+  private let session: AppSession
+  private let organizationID: String
+  private let requestID: String
   @State private var screen: RequestScreen
+  @State private var isResuming = false
+  /// Brouillon envoyé ou modifié depuis cet écran
+  @State private var savedDrafts = 0
+  @State private var isCancelling = false
+  @State private var isDeleting = false
+  @State private var reason = ""
+  @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scenePhase
 
-  init(session: AppSession, requestID: String) {
+  init(session: AppSession, organizationID: String, requestID: String) {
+    self.session = session
+    self.organizationID = organizationID
+    self.requestID = requestID
     _screen = State(initialValue: RequestScreen(session: session, requestID: requestID))
   }
 
@@ -16,8 +35,16 @@ struct RequestTrackingView: View {
       .background(Color(.paper))
       .navigationTitle("Suivi")
       .navigationBarTitleDisplayMode(.inline)
-      .task(id: scenePhase) {
-        if scenePhase == .active { await screen.follow() }
+      .task(
+        id: Following(isActive: scenePhase == .active, restarts: screen.restarts + savedDrafts)
+      ) {
+        if scenePhase == .active, !screen.isDeleted { await screen.follow() }
+      }
+      .onChange(of: screen.isDeleted) { dismiss() }
+      .sheet(isPresented: $isResuming) {
+        NewRequestView(session: session, organizationID: organizationID, draftID: requestID) { _ in
+          savedDrafts += 1
+        }
       }
   }
 
@@ -31,6 +58,7 @@ struct RequestTrackingView: View {
       List {
         if let warning { WarningRow(message: warning) }
         summary(tracking)
+        decisions(tracking)
         startCode(tracking)
         Section("Étapes") {
           ForEach(tracking.steps) { StepRow(step: $0) }
@@ -38,6 +66,7 @@ struct RequestTrackingView: View {
         Section("Panne décrite") {
           Text(tracking.details.description)
         }
+        closing(tracking)
       }
       .scrollContentBackground(.hidden)
       .refreshable { await screen.refresh() }
@@ -59,16 +88,6 @@ struct RequestTrackingView: View {
         }
       }
       .padding(.vertical, 4)
-      if let decision = tracking.request.pendingDecision {
-        VStack(alignment: .leading, spacing: 4) {
-          Label(decision, systemImage: "exclamationmark.circle")
-            .fontWeight(.medium)
-            .foregroundStyle(Color.accentColor)
-          Text("Pour l'instant, répondez depuis le site.")
-            .font(.subheadline)
-            .foregroundStyle(Color(.inkMuted))
-        }
-      }
       if let technician = tracking.details.technicianName {
         LabeledContent("Technicien", value: technician)
       }
@@ -78,6 +97,94 @@ struct RequestTrackingView: View {
       }
       if let fee = tracking.details.travelFee {
         LabeledContent("Déplacement", value: fee)
+      }
+    }
+  }
+
+  /// Ce que la demande attend de la personne : un seul bouton principal à la fois.
+  @ViewBuilder private func decisions(_ tracking: RequestTracking) -> some View {
+    let request = tracking.request
+    let asksHigherFee = request.allows(.acceptPriceIncrease)
+    if let error = screen.decisionError {
+      Section { FormError(message: error) }
+    }
+    if request.allows(.submit) {
+      Section {
+        PrimaryButton("Reprendre le brouillon") { isResuming = true }
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
+      }
+    }
+    if asksHigherFee {
+      Section {
+        Text("Des frais de déplacement plus élevés peuvent convaincre d'autres techniciens.")
+        PrimaryButton(
+          tracking.details.increasedFee.map { "Accepter \($0)" } ?? "Accepter",
+          isRunning: screen.isDeciding
+        ) { await screen.decide(.acceptPriceIncrease) }
+        secondaryButton("Garder le prix actuel", .declinePriceIncrease)
+      } header: {
+        Text("Aucun technicien n'a répondu")
+      }
+    }
+    if request.allows(.relaunch) {
+      let title =
+        tracking.relaunchFee.map { "Relancer la recherche (\($0))" } ?? "Relancer la recherche"
+      Section {
+        Text(
+          "La recherche repart des techniciens les plus proches, avec les frais de déplacement du moment."
+        )
+        if asksHigherFee {
+          secondaryButton(title, .relaunch)
+        } else {
+          PrimaryButton(title, isRunning: screen.isDeciding) { await screen.decide(.relaunch) }
+        }
+      } header: {
+        Text("Aucun technicien disponible")
+      }
+    }
+  }
+
+  private func secondaryButton(_ title: String, _ decision: RequestScreen.Decision) -> some View {
+    Button(title) {
+      Task { await screen.decide(decision) }
+    }
+    .frame(maxWidth: .infinity, minHeight: 44)
+    .disabled(screen.isDeciding)
+  }
+
+  /// Supprimer un brouillon ou une demande sans technicien, sinon l'annuler.
+  @ViewBuilder private func closing(_ tracking: RequestTracking) -> some View {
+    if tracking.request.allows(.delete) {
+      let what = tracking.request.status == .draft ? "le brouillon" : "la demande"
+      Section {
+        Button("Supprimer \(what)", role: .destructive) { isDeleting = true }
+          .disabled(screen.isDeciding)
+          .alert("Supprimer \(what) ?", isPresented: $isDeleting) {
+            Button("Supprimer", role: .destructive) {
+              Task { await screen.decide(.delete) }
+            }
+            Button("Garder", role: .cancel) {}
+          } message: {
+            Text("Vous pourrez créer une nouvelle demande pour cet équipement.")
+          }
+      }
+    } else if tracking.request.allows(.cancel) {
+      Section {
+        Button("Annuler la demande", role: .destructive) { isCancelling = true }
+          .disabled(screen.isDeciding)
+          .alert("Annuler cette demande ?", isPresented: $isCancelling) {
+            TextField("Motif (facultatif)", text: $reason)
+            Button("Annuler la demande", role: .destructive) {
+              Task { await screen.decide(.cancel(reason: reason)) }
+            }
+            Button("Retour", role: .cancel) {}
+          } message: {
+            // Un technicien attribué ne s'annule que s'il est en retard (règle R24)
+            if tracking.request.status == .assigned {
+              Text("Le technicien est en retard : l'annulation est sans frais. Il est prévenu.")
+            }
+          }
       }
     }
   }

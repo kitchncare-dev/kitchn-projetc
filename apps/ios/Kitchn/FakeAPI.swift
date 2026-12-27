@@ -52,10 +52,26 @@
           """
           {"items": [\(scenario == .technician ? FakeData.technician : FakeData.customer)]}
           """)
+      case "1/establishments": return answer(FakeData.establishments)
+      case "1/equipment": return answer(FakeData.equipment)
+      case "1/travel-fee-estimate":
+        return answer(#"{"travel_fee_cents": 4200, "currency": "EUR"}"#)
+      case "1/service-requests" where request.httpMethod == "POST":
+        return answer(#"{"id": "created"}"#, status: 201)
+      case "created/submit": return answer("{}")
+      case "service-requests/created":
+        return answer(
+          FakeData.detail("created", "Four mixte", status: "SUBMITTED", actions: #""cancel""#))
+      case "service-requests/unanswered":
+        return answer(
+          FakeData.detail(
+            "unanswered", "Lave-vaisselle à capot", status: "NO_TECHNICIAN",
+            actions: #""relaunch", "cancel", "delete""#))
       case "1/service-requests":
         return answer(FakeData.list(scenario == .newCustomer ? nil : request.url?.query()))
       case "service-requests/on-the-way": return answer(FakeData.onTheWay)
-      case "on-the-way/status-history": return answer("[]")
+      case "on-the-way/status-history", "created/status-history", "unanswered/status-history":
+        return answer("[]")
       case "on-the-way/start-code": return answer(FakeData.startCode)
       case "auth/logout": return answer("", status: 204)
       case "password-reset/request": return answer("", status: 202)
@@ -71,7 +87,7 @@
   private enum FakeData {
     static let customer = """
       {"id": "1", "type": "CUSTOMER", "legal_name": "Le Zinc", "trade_name": null,
-       "role": "CUSTOMER_OWNER", "permissions": ["request.read"]}
+       "role": "CUSTOMER_OWNER", "permissions": ["request.read", "request.create", "request.cancel"]}
       """
     static let technician = """
       {"id": "1", "type": "TECHNICIAN", "legal_name": "Froid Service", "trade_name": null,
@@ -105,10 +121,36 @@
        "description": "Ne refroidit plus depuis ce matin.",
        "created_by": {"first_name": "Camille", "last_name": "Durand"},
        "travel_fee_cents": 4200, "currency": "EUR", "cancel_reason": null,
+       "attachments": [], "price_increase": null,
        "assignment": {"assigned_at": "2026-12-24T08:12:00.000Z",
         "technician": {"first_name": "Sacha", "last_name": "Martin"},
         "travel_started_at": "2026-12-24T08:20:00.000Z", "arrived_at": null,
         "expected_arrival_at": "2026-12-24T08:55:00.000Z", "late_since": null}}
+      """
+
+    /// Demande sans technicien attribué
+    static func detail(_ id: String, _ equipment: String, status: String, actions: String) -> String
+    {
+      """
+      {\(summary(id, equipment, status: status, urgency: "NORMAL", actions: actions)),
+       "description": "Ne s'allume plus.",
+       "created_by": {"first_name": "Camille", "last_name": "Durand"},
+       "travel_fee_cents": 4200, "currency": "EUR", "cancel_reason": null,
+       "attachments": [], "price_increase": null, "assignment": null}
+      """
+    }
+
+    static let establishments = """
+      {"items": [{"id": "1", "name": "Le Zinc", "archived_at": null}]}
+      """
+
+    static let equipment = """
+      {"items": [
+       {"id": "1", "display_name": "Armoire froide positive", "thermal_class": "COLD",
+        "brand": null, "custom_brand_name": null, "model": null,
+        "location_in_establishment": "Cuisine"},
+       {"id": "2", "display_name": "Four mixte", "thermal_class": "HOT", "brand": null,
+        "custom_brand_name": null, "model": null, "location_in_establishment": "Cuisine"}]}
       """
 
     static let startCode = """
@@ -121,7 +163,7 @@
     ) -> String {
       """
       "id": "\(id)", "establishment": {"id": "1", "name": "Le Zinc"},
-      "equipment": {"display_name": "\(equipment)"}, "status": "\(status)", "urgency": "\(urgency)",
+      "equipment": {"id": "1", "display_name": "\(equipment)"}, "status": "\(status)", "urgency": "\(urgency)",
       "scheduled_for": "2027-01-04T08:30:00.000Z", "created_at": "2026-12-24T08:00:00.000Z",
       "submitted_at": "2026-12-24T08:05:00.000Z", "closed_at": \(closedAt),
       "allowed_actions": [\(actions)]

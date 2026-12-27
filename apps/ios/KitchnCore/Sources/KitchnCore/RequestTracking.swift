@@ -8,6 +8,8 @@ public struct RequestTracking: Equatable, Sendable {
   public let startCode: StartCode?
   /// Le code n'a pas pu être lu : à distinguer d'un code qui ne sert plus
   public let isStartCodeUnavailable: Bool
+  /// Frais d'une nouvelle recherche, au barème du moment ; absents s'ils n'ont pas pu être lus
+  public let relaunchFee: String?
 
   /// Avancement plus précis que le statut : le technicien peut être en route ou déjà arrivé.
   public var phase: String {
@@ -64,18 +66,36 @@ public struct RequestDetails: Decodable, Equatable, Sendable {
     }
   }
 
+  /// Relance plus chère, proposée quand personne n'a répondu à une demande urgente
+  struct PriceIncrease: Decodable, Equatable, Sendable {
+    let newFeeCents: Int?
+
+    enum CodingKeys: String, CodingKey { case newFeeCents = "new_travel_fee_cents" }
+  }
+
+  struct Attachment: Decodable, Equatable, Sendable {
+    let id: String
+  }
+
   public let description: String
   let author: Person
   let travelFeeCents: Int?
   let currency: String?
   let cancelReason: String?
   let assignment: Assignment?
+  let priceIncrease: PriceIncrease?
+  let attachments: [Attachment]
 
   public var technicianName: String? { assignment?.technician.shortName }
   public var travelFee: String? { travelFeeCents.map { money($0, currency: currency) } }
+  /// Frais demandés si la personne accepte la relance plus chère
+  public var increasedFee: String? {
+    priceIncrease?.newFeeCents.map { money($0, currency: currency) }
+  }
 
   enum CodingKeys: String, CodingKey {
-    case description, currency, assignment
+    case description, currency, assignment, attachments
+    case priceIncrease = "price_increase"
     case author = "created_by"
     case travelFeeCents = "travel_fee_cents"
     case cancelReason = "cancel_reason"

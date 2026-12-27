@@ -33,6 +33,8 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
   /// Le rôle de la personne lui donne accès aux demandes d'intervention.
   public var canReadRequests: Bool { permissions.contains("request.read") }
 
+  public var canCreateRequests: Bool { permissions.contains("request.create") }
+
   public var name: String { tradeName ?? legalName }
 
   /// Une valeur inconnue (ajoutée à l'API après cette version) garde un libellé neutre.

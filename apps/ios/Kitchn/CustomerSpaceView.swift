@@ -33,7 +33,7 @@ struct CustomerSpaceView: View {
 
   @ViewBuilder private var requests: some View {
     if let organization, organization.canReadRequests {
-      RequestListView(session: session, organizationID: organization.id)
+      RequestListView(session: session, organization: organization)
         .id(organization.id)
     } else {
       ContentUnavailableView(
