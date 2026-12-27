@@ -218,12 +218,16 @@ extension Sample {
     return .init(body: #"{"items": [\#(items.joined(separator: ","))], "total": 99}"#)
   }
 
-  static func request(status: String = "ASSIGNED", assignment: String = "null") -> FakeServer.Answer
-  {
+  static func request(
+    status: String = "ASSIGNED", assignment: String = "null", urgency: String = "URGENT",
+    actions: [String] = [], attachments: Int = 0
+  ) -> FakeServer.Answer {
     .init(
       body: """
-        {\(summary("r1", status: status, urgency: "URGENT", actions: [])),
-         "description": "Ne refroidit plus.", "attachments": [],
+        {\(summary("r1", status: status, urgency: urgency, actions: actions)),
+         "description": "Ne refroidit plus.",
+         "attachments": [\((0..<attachments).map { #"{"id": "p\#($0)"}"# }.joined(separator: ","))],
+         "price_increase": {"status": "PROPOSED", "percent": 15, "new_travel_fee_cents": 4800},
          "created_by": {"id": "u1", "first_name": "Camille", "last_name": "Durand"},
          "travel_fee_cents": 4200, "currency": "EUR", "cancel_reason": null,
          "assignment": \(assignment)}

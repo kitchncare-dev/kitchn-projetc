@@ -11,7 +11,11 @@ extension Date {
 
   private static let style = Date.FormatStyle(
     locale: Locale(identifier: "fr_FR"),
-    timeZone: TimeZone(identifier: "Europe/Paris") ?? .current)
+    timeZone: .paris)
+}
+
+extension TimeZone {
+  public static let paris = TimeZone(identifier: "Europe/Paris") ?? .current
 }
 
 /// « 42,00 € »

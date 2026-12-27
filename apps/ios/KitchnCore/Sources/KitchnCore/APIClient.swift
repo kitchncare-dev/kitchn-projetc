@@ -33,19 +33,22 @@ public struct APIClient: Sendable {
   }
 
   /// Appel de la personne connectée. Jeton refusé (session relue ou expirée entre-temps) : un seul nouvel essai.
+  /// `key` (`Idempotency-Key`) : la même à chaque essai d'une action, pour qu'une réponse perdue ne la répète pas.
   func send(
     _ method: String, _ path: String, query: [URLQueryItem] = [],
-    body: (any Encodable & Sendable)? = nil
+    body: (any Encodable & Sendable)? = nil, file: UploadedFile? = nil, key: String? = nil
   ) async throws(APIError) -> Reply {
     let token = try await session.accessToken()
     do throws(APIError) {
-      return try await http.send(method, path, query: query, body: body, token: token)
+      return try await http.send(
+        method, path, query: query, body: body, file: file, key: key, token: token)
     } catch {
       guard case .refused(401, _, _) = error else { throw error }
     }
     let renewed = try await session.accessToken(replacing: token)
     do throws(APIError) {
-      return try await http.send(method, path, query: query, body: body, token: renewed)
+      return try await http.send(
+        method, path, query: query, body: body, file: file, key: key, token: renewed)
     } catch {
       guard case .refused(401, _, _) = error else { throw error }
       await session.close()
@@ -79,20 +82,27 @@ private struct HTTP: Sendable {
 
   func send(
     _ method: String, _ path: String, query: [URLQueryItem] = [],
-    body: (any Encodable & Sendable)? = nil, token: String? = nil
+    body: (any Encodable & Sendable)? = nil, file: UploadedFile? = nil, key: String? = nil,
+    token: String? = nil
   ) async throws(APIError) -> Reply {
     var url = baseURL.appending(path: path)
     if !query.isEmpty { url.append(queryItems: query) }
-    var request = URLRequest(url: url, timeoutInterval: 15)
+    var request = URLRequest(url: url, timeoutInterval: file == nil ? 15 : 60)
     request.httpMethod = method
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+    if let key { request.setValue(key, forHTTPHeaderField: "Idempotency-Key") }
 
     let answer: (body: Data, status: Int)
     do {
       if let body {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
+      }
+      if let file {
+        let form = file.multipart(boundary: "kitchn-\(UUID().uuidString)")
+        request.setValue(form.type, forHTTPHeaderField: "Content-Type")
+        request.httpBody = form.body
       }
       answer = try await transport.send(request)
     } catch let error as APIError {

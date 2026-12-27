@@ -1,6 +1,6 @@
 # Application iPhone
 
-Application native (Swift, SwiftUI) qui utilise la même API que le site. Pour l'instant : connexion, mot de passe oublié, premier mot de passe, compte et, pour un restaurateur, ses demandes et leur suivi.
+Application native (Swift, SwiftUI) qui utilise la même API que le site. Pour l'instant : connexion, mot de passe oublié, premier mot de passe, compte et, pour un restaurateur, ses demandes : création avec photos, suivi, annulation, relance.
 
 ## Sans Mac
 Chaque PR qui touche `apps/ios` lance `ci-ios` sur une machine macOS de GitHub : style, tests, compilation, parcours. Les captures d'écran s'affichent dans un commentaire de la PR ; les journaux sont dans l'archive **captures-ios** de l'exécution.

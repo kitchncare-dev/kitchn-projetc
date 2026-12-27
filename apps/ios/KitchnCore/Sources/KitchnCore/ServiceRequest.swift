@@ -8,9 +8,13 @@ public struct ServiceRequest: Decodable, Equatable, Identifiable, Sendable {
   }
 
   public struct Equipment: Decodable, Equatable, Sendable {
+    let id: String
     public let name: String
 
-    enum CodingKeys: String, CodingKey { case name = "display_name" }
+    enum CodingKeys: String, CodingKey {
+      case id
+      case name = "display_name"
+    }
   }
 
   public let id: String
@@ -44,12 +48,15 @@ public struct ServiceRequest: Decodable, Equatable, Identifiable, Sendable {
     return "Créée le \(createdAt.day)"
   }
 
+  /// Ce que l'API permet à la personne ; l'application n'en déduit rien d'autre.
+  public func allows(_ action: RequestAction) -> Bool { allowedActions.contains(action.rawValue) }
+
   /// Décision que l'API attend de la personne, s'il y en a une.
   public var pendingDecision: String? {
-    if allowedActions.contains("accept_price_increase") {
+    if allows(.acceptPriceIncrease) {
       return "Décision attendue : hausse des frais proposée"
     }
-    if allowedActions.contains("relaunch") { return "Recherche à relancer ou demande à supprimer" }
+    if allows(.relaunch) { return "Recherche à relancer ou demande à supprimer" }
     return nil
   }
 
@@ -61,6 +68,12 @@ public struct ServiceRequest: Decodable, Equatable, Identifiable, Sendable {
     case scheduledFor = "scheduled_for"
     case allowedActions = "allowed_actions"
   }
+}
+
+public enum RequestAction: String, Sendable {
+  case submit, cancel, relaunch, delete
+  case acceptPriceIncrease = "accept_price_increase"
+  case declinePriceIncrease = "decline_price_increase"
 }
 
 public enum RequestStatus: String, Decodable, Sendable {

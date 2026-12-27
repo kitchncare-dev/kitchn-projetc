@@ -4,6 +4,8 @@
 <dict>
 	<key>KitchnAPIURL</key>
 	<string>$(KITCHN_API_URL)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Pour joindre une photo de la panne à votre demande.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
