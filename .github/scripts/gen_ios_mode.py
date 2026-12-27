@@ -41,6 +41,26 @@ CAPTURES = """      - name: Joindre les captures d'écran
 
 """
 
+COPY = """          git show origin/dev:.github/scripts/publish-captures.sh > "$RUNNER_TEMP/publish-captures.sh"
+"""
+
+# Dans la PR si elle est ouverte, sinon dans l'issue : on voit aussi où en est un travail bloqué ou refusé
+SHOW_CAPTURES = """      - name: Afficher les captures dans la PR ou l'issue
+        if: always() && steps.save.outputs.saved == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+          FALLBACK: ${{ github.event.pull_request.number || github.event.issue.number }}
+          CAPTURES: apps/ios/build/captures
+          SOURCE: Travail de l'agent
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          NUMBER="${PR_URL##*/}"
+          NUMBER="${NUMBER:-$FALLBACK}" bash "$RUNNER_TEMP/publish-captures.sh"
+
+"""
+
 
 def cut(text: str, start: str, end: str, new: str = "") -> str:
     """Remplace ce qui va de `start` (compris) à `end` (exclu)."""
@@ -90,6 +110,10 @@ def apply(text: str, mode: str) -> str:
         text = replace_once(text, "(une base PostgreSQL de test est disponible via DATABASE_URL)", "(`bash apps/ios/scripts/verify.sh test` ou `ui`)")
 
     text = replace_once(text, "      - name: Joindre le travail à l'exécution\n", CAPTURES + "      - name: Joindre le travail à l'exécution\n")
+    anchor = '          git show origin/dev:.github/scripts/build_agent_context.py > "$RUNNER_TEMP/build_agent_context.py"\n'
+    text = replace_once(text, anchor, anchor + COPY)
+    report = "      # =============================================\n      # COMPTE RENDU (issue + Telegram)\n"
+    text = replace_once(text, report, SHOW_CAPTURES + report)
     for left in ("npm ", "postgres", "DATABASE_URL", "ai-dev"):
         if left in text:
             raise SystemExit(f"mode iOS : « {left.strip()} » reste dans {name}")

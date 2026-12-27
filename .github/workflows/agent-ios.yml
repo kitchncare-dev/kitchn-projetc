@@ -83,6 +83,7 @@ jobs:
           git show origin/dev:.github/scripts/publish-agent-work.sh > "$RUNNER_TEMP/publish.sh"
           git show origin/dev:.github/scripts/verify-agent-work.sh > "$RUNNER_TEMP/verify.sh"
           git show origin/dev:.github/scripts/build_agent_context.py > "$RUNNER_TEMP/build_agent_context.py"
+          git show origin/dev:.github/scripts/publish-captures.sh > "$RUNNER_TEMP/publish-captures.sh"
 
       # ---------------------------------------------
       # Vérification des droits AVANT de consommer des tokens
@@ -899,6 +900,20 @@ jobs:
           USING_APP: ${{ steps.app-token.outputs.token != '' }}
           RESULT_FILE: ${{ runner.temp }}/agent-work/result.json
         run: bash "$RUNNER_TEMP/publish.sh"
+
+      - name: Afficher les captures dans la PR ou l'issue
+        if: always() && steps.save.outputs.saved == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+          FALLBACK: ${{ github.event.pull_request.number || github.event.issue.number }}
+          CAPTURES: apps/ios/build/captures
+          SOURCE: Travail de l'agent
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          NUMBER="${PR_URL##*/}"
+          NUMBER="${NUMBER:-$FALLBACK}" bash "$RUNNER_TEMP/publish-captures.sh"
 
       # =============================================
       # COMPTE RENDU (issue + Telegram)

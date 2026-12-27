@@ -438,6 +438,42 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Captures visibles dans la PR. Job à part : le droit d'écrire n'est jamais donné à celui qui compile et exécute
+  # l'application. Absent de ci-ok : un commentaire manqué ne bloque pas une PR.
+  ios-captures:
+    name: ci-ios-captures
+    needs: ios
+    if: >-
+      !cancelled() && needs.ios.result != 'skipped' && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: captures-ios
+          path: ${{ runner.temp }}/ios
+
+      - name: Afficher les captures dans la PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          CAPTURES: ${{ runner.temp }}/ios/captures
+          SOURCE: Commit ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .github/scripts/publish-captures.sh
+
 
   # ==========================================
   # SECURITY (toujours lancé)

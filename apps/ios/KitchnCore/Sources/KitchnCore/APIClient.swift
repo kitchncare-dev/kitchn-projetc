@@ -4,46 +4,99 @@ import Foundation
   import FoundationNetworking
 #endif
 
-/// Seul point d'accès à l'API.
+/// Seul point d'accès à l'API. Une route : une fonction, dans une extension par domaine (`APIClient+Account.swift`).
 public struct APIClient: Sendable {
-  private let baseURL: URL
-  private let transport: any HTTPTransport
+  let session: Session
+  private let http: HTTP
 
-  public init(baseURL: URL, transport: any HTTPTransport = URLSessionTransport()) {
-    self.baseURL = baseURL
-    self.transport = transport
+  public init(
+    baseURL: URL, tokens: any RefreshTokenStore,
+    transport: any HTTPTransport = URLSessionTransport()
+  ) {
+    let http = HTTP(baseURL: baseURL, transport: transport)
+    self.http = http
+    session = Session(store: tokens) { refreshToken in
+      do throws(APIError) {
+        let body = ["refresh_token": refreshToken]
+        return .success(try await http.send("POST", "v1/auth/refresh", body: body).decoded())
+      } catch {
+        return .failure(error)
+      }
+    }
   }
 
-  /// `GET /version`
-  public func version() async throws(APIError) -> APIVersion {
-    try await get("version")
+  /// Appel sans session.
+  func sendPublic(
+    _ method: String, _ path: String, body: (any Encodable & Sendable)? = nil
+  ) async throws(APIError) -> Reply {
+    try await http.send(method, path, body: body)
   }
 
-  private func get<Response: Decodable>(_ path: String) async throws(APIError) -> Response {
-    var request = URLRequest(url: baseURL.appending(path: path), timeoutInterval: 15)
+  /// Appel de la personne connectée. Jeton refusé (session relue ou expirée entre-temps) : un seul nouvel essai.
+  func send(
+    _ method: String, _ path: String, query: [URLQueryItem] = [],
+    body: (any Encodable & Sendable)? = nil
+  ) async throws(APIError) -> Reply {
+    let token = try await session.accessToken()
+    do throws(APIError) {
+      return try await http.send(method, path, query: query, body: body, token: token)
+    } catch {
+      guard case .refused(401, _, _) = error else { throw error }
+    }
+    let renewed = try await session.accessToken(replacing: token)
+    do throws(APIError) {
+      return try await http.send(method, path, query: query, body: body, token: renewed)
+    } catch {
+      guard case .refused(401, _, _) = error else { throw error }
+      await session.close()
+      throw .sessionEnded
+    }
+  }
+}
+
+/// Réponse acceptée (2xx).
+struct Reply: Sendable {
+  let body: Data
+
+  func decoded<Value: Decodable>(as type: Value.Type = Value.self) throws(APIError) -> Value {
+    guard let value = try? JSONDecoder().decode(Value.self, from: body) else { throw .unreadable }
+    return value
+  }
+}
+
+private struct HTTP: Sendable {
+  let baseURL: URL
+  let transport: any HTTPTransport
+
+  func send(
+    _ method: String, _ path: String, query: [URLQueryItem] = [],
+    body: (any Encodable & Sendable)? = nil, token: String? = nil
+  ) async throws(APIError) -> Reply {
+    var url = baseURL.appending(path: path)
+    if !query.isEmpty { url.append(queryItems: query) }
+    var request = URLRequest(url: url, timeoutInterval: 15)
+    request.httpMethod = method
     request.setValue("application/json", forHTTPHeaderField: "Accept")
-    return try await send(request)
-  }
+    if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
 
-  private func send<Response: Decodable>(_ request: URLRequest) async throws(APIError) -> Response {
-    let body: Data
-    let status: Int
+    let answer: (body: Data, status: Int)
     do {
-      (body, status) = try await transport.send(request)
+      if let body {
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+      }
+      answer = try await transport.send(request)
     } catch let error as APIError {
       throw error
     } catch {
       throw .unreachable
     }
-
-    let decoder = JSONDecoder()
-    guard (200..<300).contains(status) else {
-      guard let refusal = try? decoder.decode(APIErrorBody.self, from: body) else {
+    guard (200..<300).contains(answer.status) else {
+      guard let refusal = try? JSONDecoder().decode(APIErrorBody.self, from: answer.body) else {
         throw .unreadable
       }
-      throw .refused(status: status, code: refusal.code, message: refusal.detail)
+      throw .refused(status: answer.status, code: refusal.code, message: refusal.detail)
     }
-    guard let response = try? decoder.decode(Response.self, from: body) else { throw .unreadable }
-    return response
+    return Reply(body: answer.body)
   }
 }

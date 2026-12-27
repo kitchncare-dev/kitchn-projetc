@@ -8,6 +8,20 @@ public enum APIError: Error, Equatable {
   case refused(status: Int, code: String, message: String)
   /// Réponse que l'application ne comprend pas
   case unreadable
+  /// Session fermée ou expirée : il faut se reconnecter
+  case sessionEnded
+
+  /// Message à afficher tel quel.
+  public var message: String {
+    switch self {
+    case .unreachable: "Vérifiez votre connexion, puis réessayez."
+    case .refused(429, _, _): "Trop de tentatives. Patientez quelques minutes, puis réessayez."
+    case .refused(let status, _, let message) where status < 500: message
+    case .refused, .unreadable:
+      "Le service ne répond pas pour le moment. Réessayez dans quelques instants."
+    case .sessionEnded: "Votre session a expiré. Connectez-vous de nouveau."
+    }
+  }
 }
 
 /// Format d'erreur unique de l'API (docs/architecture/api.md)
