@@ -28,6 +28,10 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
   public let legalName: String
   public let tradeName: String?
   public let role: String
+  let permissions: [String]
+
+  /// Le rôle de la personne lui donne accès aux demandes d'intervention.
+  public var canReadRequests: Bool { permissions.contains("request.read") }
 
   public var name: String { tradeName ?? legalName }
 
@@ -51,7 +55,7 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case id, type, role
+    case id, type, role, permissions
     case legalName = "legal_name"
     case tradeName = "trade_name"
   }
@@ -60,6 +64,13 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
 public struct Account: Equatable, Sendable {
   public let user: User
   public let organizations: [Organization]
+
+  /// Organisations de l'espace restaurateur.
+  public var customerOrganizations: [Organization] {
+    organizations.filter { $0.type == "CUSTOMER" }
+  }
+
+  public var hasTechnicianSpace: Bool { organizations.contains { $0.type == "TECHNICIAN" } }
 }
 
 struct Page<Item: Decodable & Sendable>: Decodable, Sendable {

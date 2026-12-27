@@ -19,7 +19,11 @@
       case signedOut
       /// Personne non connectée ; les identifiants sont refusés
       case refused
+      /// Restaurateur avec des demandes
       case signedIn
+      /// Restaurateur sans aucune demande
+      case newCustomer
+      case technician
       case offline
       /// Compte créé par une société, mot de passe provisoire
       case provisional
@@ -46,9 +50,13 @@
       case "me/organizations":
         return answer(
           """
-          {"items": [{"id": "1", "type": "TECHNICIAN", "legal_name": "Froid Service",
-           "trade_name": null, "role": "TECHNICIAN_MEMBER"}]}
+          {"items": [\(scenario == .technician ? FakeData.technician : FakeData.customer)]}
           """)
+      case "1/service-requests":
+        return answer(FakeData.list(scenario == .newCustomer ? nil : request.url?.query()))
+      case "service-requests/on-the-way": return answer(FakeData.onTheWay)
+      case "on-the-way/status-history": return answer("[]")
+      case "on-the-way/start-code": return answer(FakeData.startCode)
       case "auth/logout": return answer("", status: 204)
       case "password-reset/request": return answer("", status: 202)
       default: return answer(#"{"detail": "Introuvable.", "code": "not_found"}"#, status: 404)
@@ -57,6 +65,67 @@
 
     private func answer(_ body: String, status: Int = 200) -> (body: Data, status: Int) {
       (Data(body.utf8), status)
+    }
+  }
+
+  private enum FakeData {
+    static let customer = """
+      {"id": "1", "type": "CUSTOMER", "legal_name": "Le Zinc", "trade_name": null,
+       "role": "CUSTOMER_OWNER", "permissions": ["request.read"]}
+      """
+    static let technician = """
+      {"id": "1", "type": "TECHNICIAN", "legal_name": "Froid Service", "trade_name": null,
+       "role": "TECHNICIAN_MEMBER", "permissions": []}
+      """
+
+    static func list(_ query: String?) -> String {
+      let items =
+        switch query {
+        case let query? where query.contains("ACTIVE"):
+          [
+            summary("on-the-way", "Armoire froide positive", status: "ASSIGNED", urgency: "URGENT"),
+            summary("searching", "Four mixte", status: "SUBMITTED", urgency: "SCHEDULED"),
+            summary(
+              "unanswered", "Lave-vaisselle à capot", status: "NO_TECHNICIAN", urgency: "NORMAL",
+              actions: #""relaunch""#),
+          ]
+        case let query? where query.contains("CLOSED"):
+          [
+            summary(
+              "done", "Machine à glaçons", status: "COMPLETED", urgency: "NORMAL",
+              closedAt: #""2026-12-20T16:00:00.000Z""#)
+          ]
+        default: [String]()
+        }
+      return #"{"items": [\#(items.map { "{\($0)}" }.joined(separator: ","))], "total": 3}"#
+    }
+
+    static let onTheWay = """
+      {\(summary("on-the-way", "Armoire froide positive", status: "ASSIGNED", urgency: "URGENT")),
+       "description": "Ne refroidit plus depuis ce matin.",
+       "created_by": {"first_name": "Camille", "last_name": "Durand"},
+       "travel_fee_cents": 4200, "currency": "EUR", "cancel_reason": null,
+       "assignment": {"assigned_at": "2026-12-24T08:12:00.000Z",
+        "technician": {"first_name": "Sacha", "last_name": "Martin"},
+        "travel_started_at": "2026-12-24T08:20:00.000Z", "arrived_at": null,
+        "expected_arrival_at": "2026-12-24T08:55:00.000Z", "late_since": null}}
+      """
+
+    static let startCode = """
+      {"start_code": {"code": "4821", "locked": false, "purpose": "ARRIVAL", "presence_minutes": 10}}
+      """
+
+    private static func summary(
+      _ id: String, _ equipment: String, status: String, urgency: String, actions: String = "",
+      closedAt: String = "null"
+    ) -> String {
+      """
+      "id": "\(id)", "establishment": {"id": "1", "name": "Le Zinc"},
+      "equipment": {"display_name": "\(equipment)"}, "status": "\(status)", "urgency": "\(urgency)",
+      "scheduled_for": "2027-01-04T08:30:00.000Z", "created_at": "2026-12-24T08:00:00.000Z",
+      "submitted_at": "2026-12-24T08:05:00.000Z", "closed_at": \(closedAt),
+      "allowed_actions": [\(actions)]
+      """
     }
   }
 

@@ -26,7 +26,8 @@ struct APIClientTests {
 
   @Test("un type ou un rôle inconnu garde un libellé neutre")
   func unknownValues() throws {
-    let json = #"{"id": "o", "type": "NEW", "legal_name": "Essai", "role": "NEW"}"#
+    let json =
+      #"{"id": "o", "type": "NEW", "legal_name": "Essai", "role": "NEW", "permissions": []}"#
     let organization = try JSONDecoder().decode(Organization.self, from: Data(json.utf8))
     #expect(organization.spaceLabel == "Organisation")
     #expect(organization.roleLabel == "Membre")

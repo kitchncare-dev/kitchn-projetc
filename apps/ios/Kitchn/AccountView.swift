@@ -1,7 +1,7 @@
 import KitchnCore
 import SwiftUI
 
-/// Compte de la personne connectée. Seul écran après la connexion tant que les espaces ne sont pas construits.
+/// Compte de la personne connectée. Seul écran d'un technicien tant que son espace n'est pas construit.
 struct AccountView: View {
   let session: AppSession
   let account: Account
@@ -24,7 +24,7 @@ struct AccountView: View {
           }
           .accessibilityElement(children: .combine)
         }
-        Section("Organisations") {
+        Section {
           if account.organizations.isEmpty {
             Text("Aucune organisation")
               .foregroundStyle(Color(.inkMuted))
@@ -37,6 +37,12 @@ struct AccountView: View {
                 .foregroundStyle(Color(.inkMuted))
             }
             .accessibilityElement(children: .combine)
+          }
+        } header: {
+          Text("Organisations")
+        } footer: {
+          if account.hasTechnicianSpace {
+            Text("L'espace technicien n'est pas encore dans l'application : utilisez le site.")
           }
         }
         Section {

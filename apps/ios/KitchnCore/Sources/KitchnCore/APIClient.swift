@@ -59,8 +59,17 @@ struct Reply: Sendable {
   let body: Data
 
   func decoded<Value: Decodable>(as type: Value.Type = Value.self) throws(APIError) -> Value {
-    guard let value = try? JSONDecoder().decode(Value.self, from: body) else { throw .unreadable }
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .custom(Self.date)
+    guard let value = try? decoder.decode(Value.self, from: body) else { throw .unreadable }
     return value
+  }
+
+  /// Dates de l'API : ISO 8601, avec ou sans millisecondes.
+  @Sendable private static func date(from decoder: any Decoder) throws -> Date {
+    let text = try decoder.singleValueContainer().decode(String.self)
+    let style = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    return try (try? style.parse(text)) ?? Date.ISO8601FormatStyle().parse(text)
   }
 }
 
