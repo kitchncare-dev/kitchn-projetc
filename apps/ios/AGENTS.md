@@ -16,7 +16,7 @@ Xcode 26 et SDK iOS 26 (exigé par l'App Store), Swift 6 avec contrôle strict d
 Les dossiers `Kitchn/` et `KitchnUITests/` sont **synchronisés** : un fichier créé dedans entre tout seul dans la cible. Ne modifie `project.pbxproj` que pour un réglage du projet.
 
 ## Écrire du code
-- Un écran : une classe `@MainActor @Observable` dans `KitchnCore`, avec un `enum State` (chargement, vide, contenu, échec), et une vue qui en couvre tous les cas. Modèle : `AppSession` et `RootView`. Un formulaire suit `SignInForm` et `SignInView`, avec les éléments de `FormParts.swift`.
+- Un écran : une classe `@MainActor @Observable` dans `KitchnCore`, avec un `enum State` (chargement, vide, contenu, échec), et une vue qui en couvre tous les cas. Modèle : `AppSession` et `RootView`. Un écran qui se relit suit `RequestList` et `RequestListView`. Un formulaire suit `SignInForm` et `SignInView`, avec les éléments de `FormParts.swift`.
 - Une route : une fonction de `APIClient`, dans une extension par domaine (`APIClient+Account.swift`), erreurs en `APIError`. `send` ajoute le jeton et le renouvelle ; `sessionEnded` ramène à la connexion par `AppSession.end()`. Lis d'abord le contrôleur et le DTO dans `apps/api`.
 - Un champ JSON en `snake_case` se relie par des `CodingKeys` explicites. Un statut inconnu ne doit pas faire planter l'application.
 - Couleurs : seulement celles de `Assets.xcassets` (`.paper`, `.ink`, `.inkMuted`, `.danger`, et l'accent, cuivre). Mêmes rôles que sur le site, sombre compris.
@@ -25,7 +25,7 @@ Les dossiers `Kitchn/` et `KitchnUITests/` sont **synchronisés** : un fichier c
 
 ## Tester
 - **Swift Testing** pour la logique : un `HTTPTransport` simulé, jamais le réseau. Couvre aussi le refus de l'API et la coupure.
-- **XCUITest** pour un parcours entier : réponses simulées dans `FakeAPI.swift` (un scénario par valeur de `KITCHN_FAKE_API`), données inventées, une capture par écran important. Elles s'affichent dans la PR : nom en minuscules, chiffres et tirets, précédé de son rang (`3-compte`).
+- **XCUITest** pour un parcours entier : réponses simulées dans `FakeAPI.swift` (un scénario par valeur de `KITCHN_FAKE_API`), données inventées, une capture par écran important. Elles s'affichent dans la PR : nom en minuscules, chiffres et tirets, précédé de son rang sur deux chiffres (`07-compte`).
 
 ## Commandes (depuis la racine du dépôt)
 ```bash

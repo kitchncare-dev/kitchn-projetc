@@ -1,6 +1,6 @@
 # F30 : Applications iOS et Android
 
-- **Statut** : en cours (iPhone : connexion et compte ; Android non commencé)
+- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur en lecture ; Android non commencé)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-24)
 - **Dépend de** : parcours P1 stabilisés (F02, F13 à F16), F12 (notifications), F22 (messagerie)
 - **Utilisée par / prévue pour** : aucune
@@ -10,8 +10,9 @@ Les utilisateurs font sur iPhone, dans une application native, ce qu'ils font su
 
 ## Règles métier
 - Celles de l'API, sans exception : l'application affiche `allowed_actions` et relaie.
+- L'espace **restaurateur** est construit en premier, l'espace technicien ensuite (décision du propriétaire, 2026-12-27).
 - À trancher par le propriétaire :
-  - **première version** : technicien seul (proposé), ou les deux espaces ? L'administration reste sur le site (proposé) ;
+  - l'administration reste-t-elle sur le site (proposé) ?
   - identifiant définitif de l'application (`dev.kitchn.app` est provisoire) et nom de société du compte Apple Developer ;
   - inscription dans l'application, ou connexion seule au début ?
 
@@ -27,6 +28,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | POST | `/v1/auth/password-reset/request` | Recevoir un lien ; il s'ouvre sur le site | faite (F02) |
 | GET | `/v1/me`, `/v1/me/organizations` | Profil et organisations | faites (F02) |
 | POST | `/v1/me/password` | Remplacer un mot de passe provisoire | faite (F02) |
+| GET | `/v1/organizations/{id}/service-requests` | Demandes, par vue et par pages de 20 | faite (F13) |
+| GET | `/v1/service-requests/{id}`, `…/status-history` | Suivi d'une demande | faites (F13) |
+| GET | `/v1/service-requests/{id}/start-code` | Code à donner au technicien | faite (F16) |
 
 ## Écrans
 | Écran | Emplacement | États gérés (chargement, vide, erreur, succès) |
@@ -35,6 +39,8 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | Mot de passe oublié | `PasswordResetView.swift` | oui (vide : sans objet) |
 | Premier mot de passe | `FirstPasswordView.swift` | oui (vide : sans objet) |
 | Compte | `AccountView.swift` ; chargement et échec dans `RootView.swift` | oui |
+| Demandes (R01) | `RequestListView.swift`, dans `CustomerSpaceView.swift` | oui |
+| Suivi d'une demande (R03, lecture) | `RequestTrackingView.swift` | oui (vide : sans objet) |
 
 ## Session
 - Une coupure laisse la session ouverte ; seul un refus de l'API (jeton expiré ou révoqué, compte suspendu) ramène à la connexion, avec la raison.
@@ -42,16 +48,24 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Limite connue** : si la réponse d'un renouvellement se perd (réseau coupé à ce moment-là) et que l'application réessaie plus de 30 secondes après, l'API y voit une réutilisation et la personne doit se reconnecter. À revoir côté API si cela arrive sur le terrain.
 - Après une réinstallation, l'application repart déconnectée (le trousseau survit à la suppression).
 
+## Demandes du restaurateur
+- La liste se relit toutes les 10 secondes tant qu'un technicien est recherché, le suivi tant que la demande peut avancer ; seulement écran affiché. Après un échec, ce qui a déjà été lu reste à l'écran avec un avertissement.
+- Rien n'est encore gardé sur le téléphone : ouverte hors ligne, l'application n'affiche pas les demandes.
+- Pas encore dans l'application : créer une demande, la modifier, l'annuler ou la relancer, répondre à une hausse des frais, lire et décider le devis, noter. L'écran renvoie alors au site.
+- Documents légaux à accepter (`pending_legal_document_ids`) : le site les présente avant l'espace, l'application pas encore. À faire avant l'App Store.
+
 ## Découpage proposé
 | Lot | Contenu |
 |---|---|
 | F30a | Socle, tests, `ci-ios`, agent (fait) |
 | F30b | Connexion, trousseau, renouvellement de la session, déconnexion (fait) |
-| F30c | Technicien : accueil, propositions, acceptation |
-| F30d | Mission : trajet, arrivée, diagnostic, devis, compte rendu |
-| F30e | Messagerie, photos |
-| F30f | Notifications push (ADR APNs, API et application) |
-| F30g | TestFlight, puis App Store : signature, icône, fiche de confidentialité |
+| F30c | Restaurateur : demandes et suivi, en lecture (fait) |
+| F30d | Restaurateur : nouvelle demande avec photos, annulation, relance |
+| F30e | Restaurateur : diagnostic, devis et créneaux, avis |
+| F30f | Messagerie |
+| F30g | Notifications push (ADR APNs, API et application) |
+| F30h | Technicien : propositions, puis mission |
+| F30i | TestFlight, puis App Store : signature, icône, fiche de confidentialité |
 
 L'App Store exige qu'un compte créé dans l'application puisse y être supprimé : à prévoir si l'inscription y est proposée.
 

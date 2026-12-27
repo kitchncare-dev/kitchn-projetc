@@ -23,7 +23,11 @@ struct RootView: View {
     case .choosingPassword(let account):
       FirstPasswordView(session: session, account: account)
     case .signedIn(let account):
-      AccountView(session: session, account: account)
+      if account.customerOrganizations.isEmpty {
+        AccountView(session: session, account: account)
+      } else {
+        CustomerSpaceView(session: session, account: account)
+      }
     case .failed(let message):
       ContentUnavailableView {
         Label("Connexion impossible", systemImage: "wifi.exclamationmark")

@@ -1,7 +1,6 @@
 import XCTest
 
-/// Parcours dans le simulateur, avec des réponses simulées (`Kitchn/FakeAPI.swift`). Chaque écran laisse une capture,
-/// publiée dans la PR ; elles s'y rangent par nom.
+/// Connexion, mot de passe et compte.
 final class SessionUITests: XCTestCase {
   override func setUpWithError() throws {
     continueAfterFailure = false
@@ -12,11 +11,14 @@ final class SessionUITests: XCTestCase {
     let app = launch("signedOut")
     let email = app.textFields["Adresse e-mail"]
     XCTAssertTrue(email.waitForExistence(timeout: 30))
-    capture(app, name: "1-connexion")
+    capture(app, name: "01-connexion")
 
     signIn(app)
-    XCTAssertTrue(app.staticTexts["Compte"].waitForExistence(timeout: 10))
-    capture(app, name: "3-compte")
+    let account = app.tabBars.buttons["Compte"]
+    XCTAssertTrue(account.waitForExistence(timeout: 10))
+    account.tap()
+    XCTAssertTrue(app.buttons["Se déconnecter"].waitForExistence(timeout: 10))
+    capture(app, name: "07-compte")
 
     app.buttons["Se déconnecter"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["Se déconnecter de cet iPhone ?"].waitForExistence(timeout: 10))
@@ -30,7 +32,7 @@ final class SessionUITests: XCTestCase {
     signIn(app)
     let error = app.staticTexts["Adresse e-mail ou mot de passe incorrect."]
     XCTAssertTrue(error.waitForExistence(timeout: 10))
-    capture(app, name: "2-connexion-refusee")
+    capture(app, name: "02-connexion-refusee")
   }
 
   @MainActor
@@ -44,14 +46,14 @@ final class SessionUITests: XCTestCase {
     email.tap()
     email.typeText("camille@example.com\n")
     XCTAssertTrue(app.staticTexts["Consultez votre messagerie"].waitForExistence(timeout: 10))
-    capture(app, name: "4-mot-de-passe-oublie")
+    capture(app, name: "03-mot-de-passe-oublie")
   }
 
   @MainActor
   func testProvisionalPassword() throws {
     let app = launch("provisional")
     XCTAssertTrue(app.buttons["Enregistrer"].waitForExistence(timeout: 30))
-    capture(app, name: "5-premier-mot-de-passe")
+    capture(app, name: "04-premier-mot-de-passe")
   }
 
   @MainActor
@@ -60,36 +62,19 @@ final class SessionUITests: XCTestCase {
     let retry = app.buttons["Réessayer"]
     XCTAssertTrue(retry.waitForExistence(timeout: 30))
     XCTAssertTrue(retry.isHittable)
-    capture(app, name: "6-hors-ligne")
+    capture(app, name: "05-hors-ligne")
   }
 
   /// Thème sombre et très grand texte : rien ne doit être coupé ni disparaître.
   @MainActor
   func testDarkThemeAndLargeText() throws {
-    let account = launch("signedIn", dark: true)
+    let account = launch("technician", dark: true)
     XCTAssertTrue(account.staticTexts["Compte"].waitForExistence(timeout: 30))
-    capture(account, name: "7-compte-sombre")
+    capture(account, name: "06-compte-technicien-sombre")
 
     let signIn = launch("signedOut", dark: true, largeText: true)
     XCTAssertTrue(signIn.textFields["Adresse e-mail"].waitForExistence(timeout: 30))
-    capture(signIn, name: "8-connexion-sombre-grand-texte")
-  }
-
-  @MainActor
-  private func launch(
-    _ scenario: String, dark: Bool = false, largeText: Bool = false
-  ) -> XCUIApplication {
-    XCUIDevice.shared.appearance = dark ? .dark : .light
-    let app = XCUIApplication()
-    app.launchEnvironment["KITCHN_FAKE_API"] = scenario
-    app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
-    if largeText {
-      app.launchArguments += [
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
-      ]
-    }
-    app.launch()
-    return app
+    capture(signIn, name: "08-connexion-sombre-grand-texte")
   }
 
   @MainActor
@@ -101,13 +86,5 @@ final class SessionUITests: XCTestCase {
     let password = app.secureTextFields["Mot de passe"]
     password.tap()
     password.typeText("Essai-1234\n")
-  }
-
-  @MainActor
-  private func capture(_ app: XCUIApplication, name: String) {
-    let attachment = XCTAttachment(screenshot: app.screenshot())
-    attachment.name = name
-    attachment.lifetime = .keepAlways
-    add(attachment)
   }
 }
