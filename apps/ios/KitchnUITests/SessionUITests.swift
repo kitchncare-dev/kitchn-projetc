@@ -20,7 +20,7 @@ final class SessionUITests: XCTestCase {
 
     app.buttons["Se déconnecter"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["Se déconnecter de cet iPhone ?"].waitForExistence(timeout: 10))
-    app.buttons.matching(identifier: "Se déconnecter").allElementsBoundByIndex.last?.tap()
+    try tapFrontmost(app, "Se déconnecter")
     XCTAssertTrue(email.waitForExistence(timeout: 10))
   }
 
@@ -90,6 +90,19 @@ final class SessionUITests: XCTestCase {
     }
     app.launch()
     return app
+  }
+
+  /// La ligne de la liste et la confirmation portent le même libellé, dans un ordre qui dépend de la version d'iOS :
+  /// seul le bouton au premier plan peut être touché.
+  @MainActor
+  private func tapFrontmost(_ app: XCUIApplication, _ label: String) throws {
+    let buttons = app.buttons.matching(identifier: label)
+    let deadline = Date.now.addingTimeInterval(10)
+    var target: XCUIElement?
+    repeat {
+      target = buttons.allElementsBoundByIndex.first { $0.isHittable }
+    } while target == nil && Date.now < deadline
+    try XCTUnwrap(target, "Aucun bouton « \(label) » ne peut être touché").tap()
   }
 
   @MainActor
