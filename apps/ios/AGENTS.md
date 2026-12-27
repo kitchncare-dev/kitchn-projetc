@@ -25,7 +25,7 @@ Les dossiers `Kitchn/` et `KitchnUITests/` sont **synchronisés** : un fichier c
 
 ## Tester
 - **Swift Testing** pour la logique : un `HTTPTransport` simulé, jamais le réseau. Couvre aussi le refus de l'API et la coupure.
-- **XCUITest** pour un parcours entier : réponses simulées dans `FakeAPI.swift` (un scénario par valeur de `KITCHN_FAKE_API`), données inventées, une capture par écran important. Elles s'affichent dans la PR : nom en minuscules, chiffres et tirets, précédé de son rang sur deux chiffres (`07-compte`).
+- **XCUITest** pour un parcours entier : réponses simulées dans `FakeAPI.swift` (un scénario par valeur de `KITCHN_FAKE_API`), données inventées, une capture par écran important. La PR montre seulement celles qui diffèrent de `dev` : garde un nom stable, et des données et dates fixes. Nom en minuscules, chiffres et tirets, précédé de son rang sur deux chiffres (`07-compte`).
 
 ## Commandes (depuis la racine du dépôt)
 ```bash

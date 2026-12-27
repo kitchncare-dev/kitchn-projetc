@@ -37,11 +37,12 @@ CAPTURES = """      - name: Joindre les captures d'écran
           name: captures
           path: apps/ios/build/captures
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
 """
 
 COPY = """          git show origin/dev:.github/scripts/publish-captures.sh > "$RUNNER_TEMP/publish-captures.sh"
+          git show origin/dev:.github/scripts/changed-captures.py > "$RUNNER_TEMP/changed-captures.py"
 """
 
 # Dans la PR si elle est ouverte, sinon dans l'issue : on voit aussi où en est un travail bloqué ou refusé

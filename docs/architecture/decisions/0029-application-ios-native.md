@@ -12,7 +12,7 @@ Le technicien travaille sur la route et le restaurateur en plein service : leur 
 2. **L'application appelle `/v1` directement**, sans passer par Next.js. Jeton de renouvellement dans le trousseau, jeton d'accès en mémoire (ADR 0004). Les règles métier restent dans l'API.
 3. **La logique est dans un paquet Swift (`KitchnCore`)**, testé sans simulateur en quelques secondes ; les vues ne font qu'afficher.
 4. **Outils d'Xcode uniquement** : Swift Testing (logique), XCUITest (peu de parcours), swift-format (style).
-5. **Machines macOS de GitHub** (`macos-26`), gratuites tant que le dépôt est public. `ci-ios` tourne si `apps/ios` change. L'agent `agent-ios` (label `ai-ios`) développe sur la même sorte de machine et regarde ses captures d'écran. Les captures s'affichent dans un commentaire de la PR ; les images sont dans le dépôt, sous `refs/captures/<numéro>`, hors des branches.
+5. **Machines macOS de GitHub** (`macos-26`), gratuites tant que le dépôt est public. `ci-ios` tourne si `apps/ios` change ; le style et les tests de logique passent sous Linux (`ci-ios-logique`), et sur macOS à la fusion dans `dev`. L'agent `agent-ios` (label `ai-ios`) développe sur la même sorte de machine et regarde ses captures d'écran. Un commentaire de la PR montre les captures nouvelles ou différentes de celles de `dev` ; les images sont dans le dépôt, hors des branches, sous `refs/captures/<numéro>` et `refs/captures/dev` (la référence).
 6. **Signature à part** : aucun certificat ni clé Apple dans la CI ni chez l'agent. TestFlight aura son propre workflow, approuvé à la main.
 
 ## Écarté
