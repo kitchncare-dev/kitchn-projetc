@@ -3,7 +3,7 @@
 Application native (Swift, SwiftUI) qui utilise la même API que le site. Pour l'instant : connexion, mot de passe oublié, premier mot de passe, compte et, pour un restaurateur, ses demandes et leur suivi.
 
 ## Sans Mac
-Chaque PR qui touche `apps/ios` lance `ci-ios` sur une machine macOS de GitHub : style, tests, compilation, parcours. Les captures d'écran s'affichent dans un commentaire de la PR ; les journaux sont dans l'archive **captures-ios** de l'exécution.
+Chaque PR qui touche `apps/ios` lance deux contrôles en même temps : `ci-ios-logique` (Linux : style et tests, le premier à répondre) et `ci-ios` (macOS : compilation et parcours). Un commentaire de la PR montre les captures des écrans **nouveaux ou modifiés** par rapport à `dev` ; les journaux sont dans l'archive **captures-ios** de l'exécution.
 
 ## Avec un Mac
 Ouvrir `Kitchn.xcodeproj` avec Xcode 26, choisir un iPhone simulé, lancer. L'application appelle `http://localhost:8080` ; pour une autre adresse, créer `Config/Local.xcconfig` :

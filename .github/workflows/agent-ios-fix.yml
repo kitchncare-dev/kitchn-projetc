@@ -86,6 +86,7 @@ jobs:
           git show origin/dev:.github/scripts/verify-agent-work.sh > "$RUNNER_TEMP/verify.sh"
           git show origin/dev:.github/scripts/build_agent_context.py > "$RUNNER_TEMP/build_agent_context.py"
           git show origin/dev:.github/scripts/publish-captures.sh > "$RUNNER_TEMP/publish-captures.sh"
+          git show origin/dev:.github/scripts/changed-captures.py > "$RUNNER_TEMP/changed-captures.py"
 
       # ---------------------------------------------
       # Vérification des droits AVANT de consommer des tokens
@@ -815,7 +816,7 @@ jobs:
           name: captures
           path: apps/ios/build/captures
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
       - name: Joindre le travail à l'exécution
         if: always() && steps.save.outputs.saved == 'true'

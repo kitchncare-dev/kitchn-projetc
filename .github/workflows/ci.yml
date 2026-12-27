@@ -33,6 +33,7 @@ jobs:
       sre: ${{ steps.filter.outputs.sre }}
       scanner: ${{ steps.filter.outputs.scanner }}
       ios: ${{ steps.filter.outputs.ios }}
+      ios_core: ${{ steps.filter.outputs.ios_core }}
 
     steps:
       # Sur une PR, GitHub prépare un commit de fusion "PR + branche cible".
@@ -53,20 +54,26 @@ jobs:
           sre=false
           scanner=false
           ios=false
-          # Fusion dans dev : tout est vérifié, quelles que soient les parties modifiées
-          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; sre=true; scanner=true; ios=true; fi
+          ios_core=false
+          # Fusion dans dev : tout est vérifié, quelles que soient les parties modifiées. Sauf l'application iPhone, dont
+          # les parcours utilisent des réponses simulées : une fusion ailleurs ne peut pas la casser.
+          if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; sre=true; scanner=true; fi
           if echo "$CHANGED" | grep -q '^apps/api/'; then api=true; fi
           if echo "$CHANGED" | grep -q '^apps/web/'; then web=true; fi
           if echo "$CHANGED" | grep -q '^apps/sre-agent/'; then sre=true; fi
           if echo "$CHANGED" | grep -q '^apps/file-scanner/'; then scanner=true; fi
-          if echo "$CHANGED" | grep -q '^apps/ios/'; then ios=true; fi
-          if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; sre=true; scanner=true; ios=true; fi
+          # iPhone : ni machine macOS pour de la documentation ou des tests de logique, ni tests pour de la documentation
+          IOS=$(echo "$CHANGED" | grep '^apps/ios/' | grep -v '\.md$' || true)
+          if [ -n "$IOS" ]; then ios_core=true; fi
+          if [ -n "$(echo "$IOS" | grep -v '^apps/ios/KitchnCore/Tests/' || true)" ]; then ios=true; fi
+          if echo "$CHANGED" | grep -q '^\.github/workflows/ci\.yml$'; then api=true; web=true; sre=true; scanner=true; ios=true; ios_core=true; fi
 
           echo "api=$api" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "sre=$sre" >> "$GITHUB_OUTPUT"
           echo "scanner=$scanner" >> "$GITHUB_OUTPUT"
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
+          echo "ios_core=$ios_core" >> "$GITHUB_OUTPUT"
           echo "### Parties testées : API = $api, Web = $web, Agent SRE = $sre, Antivirus = $scanner, iPhone = $ios" >> "$GITHUB_STEP_SUMMARY"
 
 
@@ -400,10 +407,28 @@ jobs:
 
 
   # ==========================================
-  # APPLICATION IPHONE (style + tests + parcours dans le simulateur)
+  # APPLICATION IPHONE (style + tests de logique sous Linux, parcours dans le simulateur sous macOS)
   # ==========================================
-  # Machine macOS de GitHub : gratuite tant que le dépôt est public. Sans signature, donc sans clé Apple.
+  # Deux jobs en même temps : la machine macOS, la plus lente, ne fait que ce qu'elle seule peut faire.
 
+  ios-core:
+    name: ci-ios-logique
+    needs: changes
+    if: needs.changes.outputs.ios_core == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: swift:6.2
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Style
+        run: bash apps/ios/scripts/verify.sh lint
+
+      - name: Tests unitaires (Swift Testing)
+        run: bash apps/ios/scripts/verify.sh test
+
+  # Machine macOS de GitHub : gratuite tant que le dépôt est public. Sans signature, donc sans clé Apple.
   ios:
     name: ci-ios
     needs: changes
@@ -414,16 +439,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Version d'Xcode
-        run: xcodebuild -version
-
-      - name: Style
-        run: bash apps/ios/scripts/verify.sh lint
-
-      - name: Tests unitaires (Swift Testing)
-        run: bash apps/ios/scripts/verify.sh test
-
-      # Compile l'application, puis joue les parcours
+      # Compile l'application pendant que le simulateur démarre, puis joue les parcours
       - name: Parcours dans le simulateur (XCUITest)
         run: bash apps/ios/scripts/verify.sh ui
 
@@ -436,16 +452,22 @@ jobs:
             apps/ios/build/captures
             apps/ios/build/*.log
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
-  # Captures visibles dans la PR. Job à part : le droit d'écrire n'est jamais donné à celui qui compile et exécute
-  # l'application. Absent de ci-ok : un commentaire manqué ne bloque pas une PR.
+      # À la fusion dans dev seulement : ce que Linux ne voit pas (trousseau, formats de date d'Apple)
+      - name: Tests unitaires sur macOS
+        if: github.event_name == 'push'
+        run: bash apps/ios/scripts/verify.sh test
+
+  # Captures nouvelles ou modifiées, visibles dans la PR ; à la fusion dans dev, elles deviennent la référence.
+  # Job à part : le droit d'écrire n'est jamais donné à celui qui compile et exécute l'application. Absent de ci-ok : un commentaire manqué ne bloque pas une PR.
   ios-captures:
     name: ci-ios-captures
     needs: ios
     if: >-
-      !cancelled() && needs.ios.result != 'skipped' && github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      !cancelled() && ((github.event_name == 'push' && needs.ios.result == 'success') ||
+      (github.event_name == 'pull_request' && needs.ios.result != 'skipped' &&
+      github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
@@ -464,11 +486,11 @@ jobs:
           name: captures-ios
           path: ${{ runner.temp }}/ios
 
-      - name: Afficher les captures dans la PR
+      - name: Afficher les captures dans la PR, ou garder la référence
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.pull_request.number }}
+          NUMBER: ${{ github.event.pull_request.number || 'dev' }}
           CAPTURES: ${{ runner.temp }}/ios/captures
           SOURCE: Commit ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -509,7 +531,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [changes, api, web, parcours, sre-agent, file-scanner, ios, security]
+    needs: [changes, api, web, parcours, sre-agent, file-scanner, ios-core, ios, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
