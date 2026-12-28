@@ -22,7 +22,7 @@ struct QuoteView: View {
           List {
             if let warning { WarningRow(message: warning) }
             heading(quote)
-            prices(quote)
+            QuotePrices(quote: quote)
             if let note = quote.note {
               Section("Note du technicien") { Text(note) }
             }
@@ -67,29 +67,6 @@ struct QuoteView: View {
         }
       }
       .padding(.vertical, 4)
-    }
-  }
-
-  @ViewBuilder private func prices(_ quote: Quote) -> some View {
-    Section("Réparation") {
-      ForEach(quote.lines) { line in
-        LabeledContent {
-          Text(line.price)
-        } label: {
-          Text(line.label)
-          if let detail = line.detail { Text(detail) }
-        }
-      }
-    }
-    Section("Total") {
-      ForEach(quote.totals) { LabeledContent($0.label, value: $0.price) }
-      if quote.showsImmediateTotal {
-        LabeledContent("Réparation immédiate") {
-          Text(quote.immediateTotal)
-            .foregroundStyle(Color(.ink))
-        }
-        .fontWeight(.semibold)
-      }
     }
   }
 
@@ -201,6 +178,34 @@ struct QuoteView: View {
 
   private func send(_ decision: QuoteDecision, _ quote: Quote) {
     Task { await screen.decide(.quote(id: quote.id, decision)) }
+  }
+}
+
+/// Lignes et totaux d'un devis, tels que l'API les a calculés.
+struct QuotePrices: View {
+  let quote: Quote
+
+  var body: some View {
+    Section("Réparation") {
+      ForEach(quote.lines) { line in
+        LabeledContent {
+          Text(line.price)
+        } label: {
+          Text(line.label)
+          if let detail = line.detail { Text(detail) }
+        }
+      }
+    }
+    Section("Total") {
+      ForEach(quote.totals) { LabeledContent($0.label, value: $0.price) }
+      if quote.showsImmediateTotal {
+        LabeledContent("Réparation immédiate") {
+          Text(quote.immediateTotal)
+            .foregroundStyle(Color(.ink))
+        }
+        .fontWeight(.semibold)
+      }
+    }
   }
 }
 

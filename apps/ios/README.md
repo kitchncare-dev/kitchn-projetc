@@ -1,6 +1,6 @@
 # Application iPhone
 
-Application native (Swift, SwiftUI) qui utilise la même API que le site. Pour l'instant : connexion, mot de passe oublié, premier mot de passe, compte et, pour un restaurateur, ses demandes : création avec photos, suivi, annulation, relance, diagnostic, réponse au devis, messagerie, compte rendu, prix final et avis. Pour un technicien : état en ligne, propositions et missions, du départ à l'arrivée, avec la messagerie.
+Application native (Swift, SwiftUI) qui utilise la même API que le site. Pour l'instant : connexion, mot de passe oublié, premier mot de passe, compte et, pour un restaurateur, ses demandes : création avec photos, suivi, annulation, relance, diagnostic, réponse au devis, messagerie, compte rendu, prix final et avis. Pour un technicien : état en ligne, propositions et missions, du départ (position partagée pendant le trajet) au devis, avec la messagerie.
 
 ## Sans Mac
 Chaque PR qui touche `apps/ios` lance deux contrôles en même temps : `ci-ios-logique` (Linux : style et tests, le premier à répondre) et `ci-ios` (macOS : compilation et parcours). Un commentaire de la PR montre les captures des écrans **nouveaux ou modifiés** par rapport à `dev` ; les journaux sont dans l'archive **captures-ios** de l'exécution.

@@ -8,6 +8,12 @@
 	<string>Pour joindre une photo ou une vidéo à une demande ou à un message.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Pour enregistrer le son des vidéos envoyées à votre technicien.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pendant un trajet, votre position estime l'heure d'arrivée et confirme votre présence chez le client.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

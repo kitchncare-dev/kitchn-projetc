@@ -16,12 +16,14 @@ public final class AppSession {
 
   public private(set) var state = State.loading
   public let outbox: MessageOutbox
+  let drafts: DraftStore
   let api: APIClient
 
-  /// `storage` : dossier des messages non envoyés ; sans lui, ils ne sont gardés qu'en mémoire.
+  /// `storage` : dossier des messages non envoyés et des saisies en cours ; sans lui, gardés en mémoire seulement.
   public init(api: APIClient, storage: URL? = nil) {
     self.api = api
-    outbox = MessageOutbox(api: api, storage: storage)
+    outbox = MessageOutbox(api: api, storage: storage?.appending(path: "Messages"))
+    drafts = DraftStore(root: storage?.appending(path: "Drafts"))
     outbox.onSessionEnded = { [weak self] in self?.end() }
   }
 
@@ -38,6 +40,7 @@ public final class AppSession {
   public func signOut() async {
     state = .loading
     outbox.clear()
+    drafts.clear()
     await api.signOut()
     state = .signedOut(notice: nil)
   }
@@ -61,6 +64,7 @@ public final class AppSession {
     do throws(APIError) {
       let account = try await api.account()
       outbox.open(userID: account.user.id)
+      drafts.open(userID: account.user.id)
       state = account.user.mustChoosePassword ? .choosingPassword(account) : .signedIn(account)
     } catch .sessionEnded {
       end()

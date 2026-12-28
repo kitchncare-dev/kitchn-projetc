@@ -4,17 +4,21 @@ import SwiftUI
 /// Une mission : l'action du moment d'abord, puis les messages, le lieu et la panne.
 struct MissionView: View {
   private let session: AppSession
+  private let tracker: TravelTracker
   @State private var screen: MissionScreen
   @State private var library: MediaLibrary
   @State private var isWithdrawing = false
+  @State private var sheet: MissionSheet?
   @FocusState private var isEnteringCode: Bool
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @Environment(\.scenePhase) private var scenePhase
 
-  init(session: AppSession, missionID: String) {
+  init(session: AppSession, tracker: TravelTracker, missionID: String) {
     self.session = session
-    _screen = State(initialValue: MissionScreen(session: session, missionID: missionID))
+    self.tracker = tracker
+    _screen = State(
+      initialValue: MissionScreen(session: session, tracker: tracker, missionID: missionID))
     _library = State(initialValue: MediaLibrary(session: session))
   }
 
@@ -27,7 +31,27 @@ struct MissionView: View {
       .task(id: scenePhase == .active) {
         if scenePhase == .active { await screen.follow() }
       }
+      .sheet(item: $sheet) { page($0) }
       .onChange(of: screen.isWithdrawn) { dismiss() }
+      .onChange(of: tracker.mission) { _, mission in
+        if let mission { Task { await screen.receive(mission) } }
+      }
+      // Le code est complet : le bouton pour l'envoyer était sous le clavier
+      .onChange(of: screen.code) { _, code in
+        if code.count == 4 { isEnteringCode = false }
+      }
+  }
+
+  @ViewBuilder private func page(_ sheet: MissionSheet) -> some View {
+    switch sheet {
+    case .report:
+      ReportView(session: session, missionID: screen.missionID) { await screen.refresh() }
+    case .form(let quote):
+      QuoteFormView(session: session, missionID: screen.missionID, quote: quote) {
+        await screen.refresh()
+      }
+    case .quote(let quote): TechnicianQuoteView(quote: quote)
+    }
   }
 
   @ViewBuilder private var content: some View {
@@ -44,6 +68,7 @@ struct MissionView: View {
           Section { FormError(message: error) }
         }
         travel(mission)
+        position(mission)
         code(mission)
         Section {
           MessagesRow(
@@ -82,12 +107,12 @@ struct MissionView: View {
           .font(.title2.bold())
           .accessibilityAddTraits(.isHeader)
         Pill(mission.urgency.label, tone: mission.urgency.isUrgent ? .danger : .neutral)
-        Text(mission.step().label)
+        Text(mission.isOnTheWay ? mission.travel ?? mission.step().label : mission.step().label)
           .fontWeight(.medium)
           .padding(.top, 4)
-        if mission.confirmedArrival == nil {
-          if let travel = mission.travel { Text(travel) }
+        if mission.isOnTheWay {
           if let arrival = mission.expectedArrival { Label(arrival, systemImage: "car") }
+          if let progress = mission.arrivalProgress { Text(progress) }
         }
       }
       .padding(.vertical, 4)
@@ -100,9 +125,8 @@ struct MissionView: View {
     if let arrival = mission.confirmedArrival {
       Section {
         Label(arrival, systemImage: "mappin.and.ellipse")
-        Text("Le diagnostic, le devis et le compte rendu se font pour le moment sur le site.")
-          .foregroundStyle(Color(.inkMuted))
       }
+      OnSiteSections(screen: screen, sheet: $sheet)
     } else if let question = mission.lateQuestion {
       Section("Êtes-vous toujours en route ?") {
         Text(question)
@@ -118,7 +142,21 @@ struct MissionView: View {
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
       } footer: {
-        Text("Le client est prévenu de votre départ et de votre heure d'arrivée estimée.")
+        Text(
+          "Le client est prévenu de votre départ et de votre heure d'arrivée estimée. Votre position est partagée du départ à l'arrivée, même téléphone rangé."
+        )
+      }
+    }
+  }
+
+  @ViewBuilder private func position(_ mission: Mission) -> some View {
+    if mission.isOnTheWay, let problem = tracker.problem {
+      Section {
+        Text(problem)
+        if tracker.needsSettings, let settings = URL(string: UIApplication.openSettingsURLString) {
+          Button("Ouvrir Réglages") { openURL(settings) }
+            .frame(minHeight: 44)
+        }
       }
     }
   }

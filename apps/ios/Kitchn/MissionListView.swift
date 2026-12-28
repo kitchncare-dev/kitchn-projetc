@@ -4,11 +4,13 @@ import SwiftUI
 /// Missions en cours du technicien.
 struct MissionListView: View {
   private let session: AppSession
+  private let tracker: TravelTracker
   @State private var list: MissionList
   @Environment(\.scenePhase) private var scenePhase
 
-  init(session: AppSession) {
+  init(session: AppSession, tracker: TravelTracker) {
     self.session = session
+    self.tracker = tracker
     _list = State(initialValue: MissionList(session: session))
   }
 
@@ -28,7 +30,9 @@ struct MissionListView: View {
     .background(Color(.paper))
     .overlay { placeholder }
     .navigationTitle("Missions")
-    .navigationDestination(for: String.self) { MissionView(session: session, missionID: $0) }
+    .navigationDestination(for: String.self) {
+      MissionView(session: session, tracker: tracker, missionID: $0)
+    }
     .refreshable { await list.refresh() }
     .task(id: scenePhase == .active) {
       if scenePhase == .active { await list.follow() }

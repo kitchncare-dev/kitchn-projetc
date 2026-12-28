@@ -15,9 +15,15 @@ struct TechnicianTests {
   private static let presence = "POST v1/me/technician-profile/presence"
   private static let online = "PUT v1/me/technician-profile/online-status"
   private static let mission = "GET v1/assignments/a1"
+  private static let positions = "POST v1/assignments/a1/positions"
+  private static let diagnosis = "GET v1/assignments/a1/diagnosis"
+  private static let quote = "GET v1/assignments/a1/quote"
+  /// 24 décembre 2026, 10:30 à Paris
+  private static let now = Date(timeIntervalSince1970: 1_798_104_600)
   private static let unread = "GET v1/assignments/a1/messages/unread-count"
 
   private let server = FakeServer()
+  private let locator = FakeLocator()
 
   private func session() async throws -> AppSession {
     await server.on("POST v1/auth/refresh", Sample.tokens("2"))
@@ -39,7 +45,10 @@ struct TechnicianTests {
 
   private func missionScreen(_ answers: FakeServer.Answer...) async throws -> MissionScreen {
     await server.on(Self.mission, answers: answers)
-    let screen = MissionScreen(session: try await session(), missionID: "a1")
+    let session = try await session()
+    let screen = MissionScreen(
+      session: session, tracker: TravelTracker(session: session, locator: locator),
+      missionID: "a1")
     await screen.refresh()
     return screen
   }
@@ -226,6 +235,8 @@ struct TechnicianTests {
     await server.on(
       route, .refusal(422, "start_code_invalid", "Code incorrect."),
       Sample.mission(travel: true, arrival: "CONFIRMED"))
+    await server.on(Self.diagnosis, .refusal(404, "diagnosis_not_found"))
+    await server.on(Self.quote, .refusal(404, "quote_not_found"))
     screen.code = "48210"
     await screen.perform(.confirmArrival)
     #expect(screen.error == "Code incorrect.")
@@ -233,6 +244,7 @@ struct TechnicianTests {
     await screen.perform(.confirmArrival)
     #expect(try loaded(screen).confirmedArrival?.contains("code du client") == true)
     #expect(screen.code.isEmpty)
+    #expect(screen.work == .init(diagnosis: nil, quote: nil))
   }
 
   @Test("désistement, et mission retirée entre-temps")
@@ -245,6 +257,208 @@ struct TechnicianTests {
     #expect(screen.state == .ended)
     await screen.perform(.withdraw)
     #expect(screen.isWithdrawn)
+  }
+
+  // MARK: Position
+
+  @Test("trajet : la première position part aussitôt, puis la dernière à intervalle régulier")
+  func tracking() async throws {
+    let session = try await session()
+    let tracker = TravelTracker(session: session, locator: locator, every: .milliseconds(20))
+    await server.on("GET v1/me/assignments", Sample.missions([Sample.mission(isTracked: true)]))
+    await server.on(
+      Self.positions, Sample.mission(isTracked: true),
+      Sample.mission(arrival: "CHECKING", isTracked: true),
+      Sample.mission(travel: true, arrival: "CONFIRMED"))
+    await tracker.resume()
+    #expect(tracker.missionID == "a1")
+    locator.send(.position(Position(latitude: 48.85, longitude: 2.37, accuracy: 12.4)))
+    while tracker.missionID != nil { try await Task.sleep(for: .milliseconds(5)) }
+    // Immobile, le téléphone n'a donné qu'une position : l'arrivée s'est quand même confirmée
+    #expect(await server.count(Self.positions) == 3)
+    #expect(tracker.mission?.confirmedArrival != nil)
+    let body = try #require(await server.requests.last { $0.httpMethod == "POST" }?.httpBody)
+    let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Double])
+    #expect(sent == ["latitude": 48.85, "longitude": 2.37, "accuracy_m": 12])
+    try await Task.sleep(for: .milliseconds(60))
+    #expect(await server.count(Self.positions) == 3)
+    #expect(locator.isStopped)
+  }
+
+  @Test("trajet : une adresse non localisée renvoie au code, sans insister")
+  func refusedPosition() async throws {
+    let session = try await session()
+    let tracker = TravelTracker(session: session, locator: locator)
+    let travelling = try Sample.decoded(Sample.mission(isTracked: true))
+    await server.on(
+      Self.positions, .refusal(409, "establishment_not_located", "Saisissez le code."))
+    tracker.update(travelling)
+    locator.send(.position(Position(latitude: 48.85, longitude: 2.37, accuracy: -1)))
+    while tracker.problem == nil { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(tracker.problem == "Saisissez le code.")
+    tracker.update(travelling)
+    #expect(tracker.missionID == nil)
+  }
+
+  @Test("trajet : sans autorisation, l'écran le dit et le départ se fait sans position")
+  func deniedPosition() async throws {
+    let session = try await session()
+    let tracker = TravelTracker(session: session, locator: locator)
+    await server.on(Self.mission, Sample.mission())
+    await server.on("POST v1/assignments/a1/start-travel", Sample.mission(isTracked: true))
+    let screen = MissionScreen(session: session, tracker: tracker, missionID: "a1")
+    await screen.refresh()
+    await screen.perform(.startTravel)
+    let body = try #require(await server.requests.last?.httpBody)
+    #expect(String(decoding: body, as: UTF8.self) == "{}")
+    locator.send(.denied)
+    while tracker.problem == nil { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(tracker.problem?.contains("code du client") == true)
+    tracker.stop()
+  }
+
+  // MARK: Rapport et devis
+
+  @Test("rapport : contrôlé, gardé jusqu'à l'envoi, puis oublié")
+  func report() async throws {
+    let session = try await session()
+    let form = ReportForm(session: session, missionID: "a1")
+    await form.send()
+    #expect(form.error == "Indiquez si la cause est trouvée.")
+    form.isCauseIdentified = true
+    await form.send()
+    #expect(form.error == "Décrivez ce que vous avez constaté.")
+    form.findings = "Compresseur bloqué."
+
+    let again = ReportForm(session: session, missionID: "a1")
+    #expect(again.findings == "Compresseur bloqué.")
+    #expect(again.isCauseIdentified == true)
+    await server.on("POST v1/assignments/a1/diagnosis", .init(status: 503), .init(status: 201))
+    await again.send()
+    #expect(!again.isSent && again.error != nil)
+    await again.send()
+    #expect(again.isSent)
+    #expect(ReportForm(session: session, missionID: "a1").findings.isEmpty)
+  }
+
+  @Test(
+    "montants saisis à la française",
+    arguments: [
+      ("45,50", 4550), ("1 045,5", 104_550), ("12", 1200), ("0.07", 7), ("30 €", 3000),
+      ("", nil), ("4,505", nil), ("abc", nil), ("-3", nil), ("1,2,3", nil), (",5", nil),
+      ("9999999999999999999", nil),
+    ] as [(String, Int?)])
+  func amounts(text: String, expected: Int?) {
+    #expect(QuoteForm.hundredths(text) == expected)
+  }
+
+  @Test("devis : champs signalés après un essai, puis corps exact et brouillon effacé")
+  func firstQuote() async throws {
+    let session = try await session()
+    let form = QuoteForm(session: session, missionID: "a1", now: Self.now)
+    #expect(form.errors.isEmpty)
+    await form.send()
+    let line = form.lines[0]
+    #expect(form.errors == [.price(line.id): "Prix en euros, par exemple 45,50."])
+    form.lines[0].price = "60"
+    form.lines[0].quantity = "1,5"
+    #expect(form.errors.isEmpty)
+    form.addLine(.part)
+    form.lines[1].label = " Joint de porte "
+    form.lines[1].price = "125,50"
+    form.lines[1].vat = 1000
+    form.note = " Garantie deux ans. "
+
+    // L'écran rouvert retrouve la saisie
+    let again = QuoteForm(session: session, missionID: "a1", now: Self.now)
+    #expect(again.lines == form.lines)
+    await server.on("POST v1/assignments/a1/quote", .init(status: 201))
+    await again.send()
+    #expect(again.isSent)
+    let body = try #require(await server.requests.last?.httpBody)
+    let sent = try #require(try JSONSerialization.jsonObject(with: body) as? NSDictionary)
+    #expect(
+      sent
+        == [
+          "immediate_available": true, "slots": [Any](), "note": "Garantie deux ans.",
+          "lines": [
+            [
+              "kind": "LABOR", "label": "Main-d'œuvre", "quantity": 1.5, "unit_price_cents": 6000,
+              "vat_rate_bp": 2000,
+            ],
+            [
+              "kind": "PART", "label": "Joint de porte", "quantity": 1, "unit_price_cents": 12550,
+              "vat_rate_bp": 1000,
+            ],
+          ],
+        ] as NSDictionary)
+    #expect(QuoteForm(session: session, missionID: "a1", now: Self.now).lines.count == 1)
+  }
+
+  @Test("devis rouvert : mêmes lignes, créneaux obligatoires, envoyé comme nouvelle version")
+  func revisedQuote() async throws {
+    let session = try await session()
+    let quote = try Sample.decoded(Sample.quote(status: "REOPENED", actions: "revise"), Quote.self)
+    #expect(quote.needsTechnician)
+    let form = QuoteForm(session: session, missionID: "a1", quote: quote, now: Self.now)
+    #expect(form.mode == .revision)
+    #expect(form.lines.map(\.price) == ["1255,00"])
+    #expect(form.lines.map(\.vat) == [1000])
+    form.slots = []
+    await form.send()
+    #expect(form.errors == [.slots: "Proposez au moins un créneau."])
+    form.addSlot()
+    form.addSlot()
+    await server.on("POST v1/assignments/a1/quote/revise", .init(body: "{}"))
+    await form.send()
+    #expect(form.isSent)
+    let body = try #require(await server.requests.last?.httpBody)
+    let text = String(decoding: body, as: UTF8.self)
+    #expect(text.contains("2026-12-25T08:00:00Z") && text.contains("2026-12-26T12:00:00Z"))
+  }
+
+  @Test("créneau du client : accepté tel quel, ou remplacé par ceux du technicien")
+  func customerSlot() async throws {
+    let slot = #"{"starts_at": "2026-12-28T08:00:00.000Z", "ends_at": "2026-12-28T10:00:00.000Z"}"#
+    await server.on(Self.diagnosis, .refusal(404, "diagnosis_not_found"))
+    await server.on(
+      Self.quote,
+      Sample.quote(status: "TO_SCHEDULE", actions: "propose_slots\", \"accept_slot", slot: slot),
+      Sample.quote(status: "SCHEDULED", actions: "x"))
+    let screen = try await missionScreen(Sample.mission(travel: true, arrival: "CONFIRMED"))
+    let quote = try #require(screen.work?.quote)
+    #expect(quote.technicianTitle == "Le client propose un créneau")
+    #expect(quote.needsTechnician)
+    let form = QuoteForm(
+      session: try await session(), missionID: "a1", quote: quote, now: Self.now)
+    #expect(form.mode == .slots && form.showsSlots)
+
+    let route = "POST v1/assignments/a1/quote/accept-slot"
+    await server.on(route, .init(body: "{}"))
+    await screen.perform(.acceptSlot)
+    let index = try #require(await server.calls.lastIndex(of: route))
+    let body = try #require(await server.requests[index].httpBody)
+    #expect(String(decoding: body, as: UTF8.self).contains("2026-12-28T08:00:00Z"))
+    #expect(screen.work?.quote?.technicianTitle == "Planifié")
+  }
+
+  @Test("saisies : à la même personne seulement, et sept jours au plus")
+  func draftStore() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    func open(_ user: String, now: Date = .now) -> DraftStore {
+      let store = DraftStore(root: root)
+      store.open(userID: user, now: now)
+      return store
+    }
+    open("u1").write("texte", "report-a1")
+    #expect(open("u1").read("report-a1") == "texte")
+    let late: String? = open("u1", now: .now.addingTimeInterval(8 * 24 * 3600)).read("report-a1")
+    #expect(late == nil)
+    open("u1").write("texte", "report-a1")
+    let other: String? = open("u2").read("report-a1")
+    let back: String? = open("u1").read("report-a1")
+    #expect(other == nil && back == nil)
   }
 
   // MARK: Messagerie
@@ -269,7 +483,60 @@ struct TechnicianTests {
   }
 }
 
+/// GPS simulé.
+@MainActor
+private final class FakeLocator: Locator {
+  private var continuation: AsyncStream<LocatorUpdate>.Continuation?
+  private let stream: AsyncStream<LocatorUpdate>
+  private let stopped = Flag()
+
+  var isStopped: Bool { stopped.isSet }
+
+  init() {
+    (stream, continuation) = AsyncStream.makeStream()
+    continuation?.onTermination = { [stopped] _ in stopped.set() }
+  }
+
+  func current() async -> Position? { nil }
+  func updates() -> AsyncStream<LocatorUpdate> { stream }
+  func send(_ update: LocatorUpdate) { continuation?.yield(update) }
+
+  private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
+  }
+}
+
 extension Sample {
+  fileprivate static func decoded<Value: Decodable>(
+    _ answer: FakeServer.Answer, _ type: Value.Type = Mission.self
+  ) throws -> Value {
+    try Reply(body: Data(answer.body.utf8)).decoded()
+  }
+
+  fileprivate static func missions(_ missions: [FakeServer.Answer]) -> FakeServer.Answer {
+    .init(body: #"{"items": [\#(missions.map(\.body).joined(separator: ","))], "total": 1}"#)
+  }
+
+  fileprivate static func quote(
+    status: String, actions: String, slot: String = "null"
+  ) -> FakeServer.Answer {
+    .init(
+      body: """
+        {"id": "q1", "status": "\(status)",
+         "version": {"note": null, "currency": "EUR",
+          "lines": [{"position": 1, "kind": "PART", "label": "Compresseur", "quantity": 1,
+           "unit_price_cents": 125500, "vat_rate_bp": 1000, "total_cents": 125500}],
+          "slots": [], "subtotal_cents": 125500, "vat_cents": 12550, "total_cents": 138050,
+          "travel_fee_cents": 4200, "total_with_travel_fee_cents": 142250},
+         "decision_deadline": "2026-12-24T09:45:00.000Z",
+         "scheduling_deadline": "2026-12-26T09:20:00.000Z", "chosen_slot": null,
+         "customer_slot": \(slot), "history": [], "allowed_actions": ["\(actions)"]}
+        """)
+  }
+
   fileprivate static func online(_ online: Bool) -> FakeServer.Answer {
     .init(
       body: """
@@ -307,9 +574,14 @@ extension Sample {
 
   fileprivate static func mission(
     scheduled: String? = nil, travel: Bool = false, arrival: String = "NOT_ON_SITE",
-    isLate: Bool = false
+    isLate: Bool = false, isTracked: Bool = false
   ) -> FakeServer.Answer {
-    .init(
+    let travel = travel || isTracked
+    let actions =
+      isTracked
+      ? #""send_position", "withdraw""#
+      : isLate ? #""confirm_on_the_way""# : #""withdraw""#
+    return .init(
       body: """
         {"id": "a1", "status": "ACTIVE", "technician_user_id": "u1",
          "assigned_at": "2026-12-24T09:05:00.000Z",
@@ -331,7 +603,7 @@ extension Sample {
           "travel_fee_cents": 4200, "technician_fee_cents": 3570, "currency": "EUR",
           "attachments": [{"id": "f1", "mime_type": "image/jpeg", "expired": false,
            "status": "READY"}]},
-         "allowed_actions": [\(isLate ? #""confirm_on_the_way""# : #""withdraw""#)]}
+         "allowed_actions": [\(actions)]}
         """)
   }
 }
