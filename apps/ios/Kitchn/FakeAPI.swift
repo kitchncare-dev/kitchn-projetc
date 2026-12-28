@@ -30,15 +30,23 @@
       case newCustomer
       /// Technicien en ligne, avec une proposition en attente
       case technician
+      /// Technicien sur place, devis accepté : réparation à démarrer
+      case technicianRepair
       case offline
       /// Compte créé par une société, mot de passe provisoire
       case provisional
 
+      var isTechnician: Bool { self == .technician || self == .technicianRepair }
       var isSignedIn: Bool { self != .signedOut && self != .refused }
     }
 
     let scenario: Scenario
-    private let trip = Trip()
+    private let trip: Trip
+
+    init(scenario: Scenario) {
+      self.scenario = scenario
+      trip = Trip(step: scenario == .technicianRepair ? .agreed : .accepted)
+    }
 
     func send(_ request: URLRequest) async throws -> (body: Data, status: Int) {
       if scenario == .offline { throw URLError(.notConnectedToInternet) }
@@ -58,7 +66,7 @@
       case "me/organizations":
         return answer(
           """
-          {"items": [\(scenario == .technician ? FakeData.technician : FakeData.customer)]}
+          {"items": [\(scenario.isTechnician ? FakeData.technician : FakeData.customer)]}
           """)
       case "technician-profile/presence", "technician-profile/online-status":
         return answer(FakeData.online)
@@ -68,8 +76,9 @@
       case "offers/1": return answer(FakeData.offer("PENDING"))
       case "1/accept": return answer(FakeData.offer("ACCEPTED"))
       case "me/assignments":
-        return answer(#"{"items": [\#(FakeData.mission(trip.step))], "total": 1}"#)
-      case "assignments/1": return answer(FakeData.mission(trip.step))
+        let isClosed = trip.step == .closed
+        return answer(#"{"items": [\#(isClosed ? "" : FakeData.mission(trip.step))]}"#)
+      case "assignments/1" where trip.step < .closed: return answer(FakeData.mission(trip.step))
       case "1/start-travel":
         trip.move(to: .onTheWay)
         return answer(FakeData.mission(trip.step))
@@ -84,7 +93,21 @@
       case "1/quote" where request.httpMethod == "POST":
         trip.move(to: .quoted)
         return answer(FakeData.sentQuote, status: 201)
+      case "1/quote" where trip.step >= .agreed:
+        return answer(FakeData.quote("ACCEPTED", history: FakeData.received, actions: ""))
       case "1/quote" where trip.step >= .quoted: return answer(FakeData.sentQuote)
+      case "1/intervention" where request.httpMethod == "POST":
+        trip.move(to: .started)
+        return answer(FakeData.startedIntervention, status: 201)
+      case "1/intervention" where trip.step == .started:
+        return answer(FakeData.startedIntervention)
+      case "1/intervention" where trip.step == .closed: return answer(FakeData.report)
+      case "intervention/report": return answer(FakeData.startedIntervention)
+      case "intervention/complete":
+        trip.move(to: .closed)
+        return answer(FakeData.report)
+      case "me/interventions": return answer(FakeData.pastMissions)
+      case "1/review": return answer(FakeData.receivedReview)
       case "1/establishments": return answer(FakeData.establishments)
       case "1/equipment": return answer(FakeData.equipment)
       case "1/travel-fee-estimate":
@@ -378,6 +401,29 @@
         {"id": "2", "kind": "AFTER", "mime_type": "image/jpeg", "expired": false}]}
       """
 
+    static let startedIntervention = """
+      {"started_at": "2026-12-24T09:30:00.000Z", "completed_at": null, "back_in_service": null,
+       "work_done": null, "remark": null,
+       "replaced_parts": [{"label": "Résistance de sole 3 kW", "reference": null, "quantity": 1}],
+       "photos": [{"id": "1", "kind": "BEFORE", "mime_type": "image/jpeg", "expired": false}],
+       "allowed_actions": ["save_report", "add_photo", "remove_photo"]}
+      """
+
+    static let pastMissions = """
+      {"items": [{"id": "1", "assigned_at": "2026-12-20T13:12:00.000Z",
+       "completed_at": "2026-12-20T16:00:00.000Z", "technician_fee_cents": 3570,
+       "outcome": "INTERVENTION", "equipment_name": "Machine à glaçons",
+       "description": "Ne produit plus de glaçons.",
+       "place": {"name": "Le Zinc", "kind": "RESTAURANT", "address_line1": "12 rue des Lilas",
+        "address_line2": null, "postal_code": "75011", "city": "Paris"}}], "total": 1}
+      """
+
+    static let receivedReview = """
+      {"review": {"punctuality_rating": 5, "competence_rating": 4,
+       "comment": "Rapide et clair.", "comment_hidden": false, "author_first_name": "Camille",
+       "created_at": "2026-12-21T09:00:00.000Z"}}
+      """
+
     static let establishments = """
       {"items": [{"id": "1", "name": "Le Zinc", "archived_at": null}]}
       """
@@ -413,12 +459,14 @@
   /// Avancement de la mission simulée : une relecture ne revient pas en arrière.
   private final class Trip: Sendable {
     enum Step: Int, Comparable {
-      case accepted, onTheWay, onSite, reported, quoted
+      case accepted, onTheWay, onSite, reported, quoted, agreed, started, closed
 
       static func < (left: Self, right: Self) -> Bool { left.rawValue < right.rawValue }
     }
 
-    private let current = Mutex(Step.accepted)
+    private let current: Mutex<Step>
+
+    init(step: Step) { current = Mutex(step) }
 
     var step: Step { current.withLock { $0 } }
     func move(to step: Step) { current.withLock { $0 = step } }

@@ -44,6 +44,11 @@ public struct InterventionReport: Decodable, Equatable, Sendable {
   public let remark: String?
   public let parts: [Part]
   let photos: [Photo]
+  let allowedActions: [String]?
+
+  /// Démarrée et pas terminée : au technicien de poursuivre
+  public var isOngoing: Bool { completedAt == nil }
+  public var canAddPhoto: Bool { allowedActions?.contains("add_photo") == true }
 
   public var title: String {
     completedAt.map { "Terminée le \($0.dayAndTime)" }
@@ -61,6 +66,26 @@ public struct InterventionReport: Decodable, Equatable, Sendable {
     case isBackInService = "back_in_service"
     case workDone = "work_done"
     case parts = "replaced_parts"
+    case allowedActions = "allowed_actions"
+  }
+}
+
+extension InterventionReport {
+  /// Photo vue par le technicien, qui peut la retirer tant que l'intervention n'est pas terminée.
+  public struct MissionPhoto: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let media: Media
+  }
+
+  public func photos(_ kind: PhotoKind, missionID: String) -> [MissionPhoto] {
+    photos(kind, under: "v1/assignments/\(missionID)/intervention/photos")
+  }
+
+  /// `under` : début de la route qui donne un lien vers chaque photo, selon qui regarde
+  func photos(_ kind: PhotoKind, under path: String) -> [MissionPhoto] {
+    photos.filter { $0.kind == kind.rawValue }.map {
+      MissionPhoto(id: $0.id, media: $0.file.media(path: "\(path)/\($0.id)/download"))
+    }
   }
 }
 

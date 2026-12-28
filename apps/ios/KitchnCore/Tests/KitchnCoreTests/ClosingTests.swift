@@ -56,9 +56,9 @@ struct ClosingTests {
   @Test("demande clôturée : prix de l'API, compte rendu, avis à donner")
   func completed() async throws {
     let screen = try await screen()
-    #expect(try tracking(screen).photosBefore.map(\.state) == [.expired])
+    #expect(try tracking(screen).photos(.before).map(\.state) == [.expired])
     #expect(
-      try tracking(screen).photosAfter.map(\.path)
+      try tracking(screen).photos(.after).map(\.path)
         == ["\(Self.request)/intervention/photos/p2/download"])
     let closing = try closing(screen)
     #expect(closing.finalPrice?.total.filter { !$0.isWhitespace } == "150,00€")

@@ -1,6 +1,6 @@
 # F30 : Applications iOS et Android
 
-- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, messagerie, avis ; espace technicien, de la proposition au devis ; Android non commencé)
+- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, messagerie, avis ; espace technicien, de la proposition à la clôture ; Android non commencé)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-24)
 - **Dépend de** : parcours P1 stabilisés (F02, F13 à F16), F12 (notifications), F22 (messagerie)
 - **Utilisée par / prévue pour** : aucune
@@ -49,6 +49,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | POST | `/v1/assignments/{id}/start-travel`, `confirm-on-the-way`, `arrival-code`, `withdraw` | Départ, retard, arrivée par le code, désistement | faites (F14) |
 | POST | `/v1/assignments/{id}/positions` | Position pendant le trajet | faite (F14) |
 | GET, POST | `/v1/assignments/{id}/diagnosis`, `…/quote` ; POST `…/quote/revise`, `slots`, `accept-slot` | Rapport et devis du technicien | faites (F15) |
+| GET, POST | `/v1/assignments/{id}/intervention` ; PUT `…/report` ; POST `…/photos`, `…/photos/{photoId}/remove`, `…/complete` | Intervention du technicien | faites (F16) |
+| POST | `/v1/assignments/{id}/close` | Clôture avec le seul rapport | faite (F16) |
+| GET | `/v1/me/interventions`, `/v1/assignments/{id}/review` | Missions terminées, avis reçu | faites (F16, F23) |
 | GET, POST | `/v1/assignments/{id}/messages` et ses sous-routes | Messagerie, côté technicien | faites (F22) |
 
 ## Écrans
@@ -66,8 +69,10 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | Nouvelle demande, brouillon repris (R02) | `NewRequestView.swift`, `PhotoSection.swift` | oui |
 | Propositions (T10), avec l'état en ligne | `OfferListView.swift`, dans `TechnicianSpaceView.swift` | oui |
 | Proposition (T11) | `OfferView.swift` | oui (vide : sans objet) |
-| Missions en cours (T12) | `MissionListView.swift` | oui |
-| Mission (T13), jusqu'à l'arrivée | `MissionView.swift` | oui (vide : mission close) |
+| Missions en cours et terminées (T12) | `MissionListView.swift` | oui |
+| Mission terminée | `PastMissionView.swift` | oui (vide : sans objet) |
+| Mission (T13) | `MissionView.swift`, `OnSiteSections.swift`, `InterventionSections.swift` | oui (vide : mission close) |
+| Compte rendu de l'intervention | `InterventionFormView.swift`, feuille ouverte depuis la mission | oui (vide : sans objet) |
 
 ## Session
 - Une coupure laisse la session ouverte ; seul un refus de l'API (jeton expiré ou révoqué, compte suspendu) ramène à la connexion, avec la raison.
@@ -97,7 +102,10 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Mission** : départ, réponse à « Êtes-vous toujours en route ? », code du client à l'arrivée, messages, itinéraire dans Plans, appel du contact, photos du client, désistement confirmé. Relue toutes les 15 secondes, écran affiché. Rien n'est mis en file hors ligne : chaque action prévient le client.
 - **Position** : partagée du départ à l'arrivée confirmée, et jamais en dehors ; la première aussitôt, puis une par minute (dernière connue si le téléphone ne bouge plus). Elle **continue téléphone verrouillé ou autre application à l'écran**, avec l'indicateur du système : le technicien conduit avec sa carte. Le site, lui, exige la page ouverte. Autorisation demandée au premier « Je pars », qui n'attend pas le GPS plus de cinq secondes. Une position non envoyée n'est pas gardée. Refusée ou approximative : l'écran le dit, mène aux réglages et rappelle le code du client. Un trajet en cours reprend à l'ouverture de l'application ; la déconnexion arrête tout.
 - **Rapport et devis** : une fois sur place, l'un puis l'autre, comme sur le site (lignes, TVA, réparation tout de suite ou créneaux, message). Totaux calculés par l'API, montrés après l'envoi. La saisie du rapport et du premier devis est gardée sept jours sur le téléphone, effacée à l'envoi et à la déconnexion. Devis rouvert : nouvelle version avec les mêmes lignes au départ. Le client planifie : proposer des créneaux, ou accepter le sien (à confirmer).
-- **Pas encore dans l'application** : le démarrage de l'intervention, le compte rendu, la clôture sans devis, l'historique des missions, l'équipe, les horaires, la zone et les compétences. L'écran renvoie au site pour la suite d'une mission.
+- **Intervention** : immédiate, elle démarre sans condition. Planifiée, avec le code du client ou une présence confirmée : le technicien demande lui-même à partager sa position, jusqu'au démarrage et 30 minutes au plus. Photos avant et après, réduites puis envoyées une à une ; celle qui échoue se renvoie ou s'abandonne tant que la mission reste ouverte. Compte rendu prérempli avec les pièces du devis, enregistrable sans terminer, gardé sept jours sur le téléphone ; la fin se confirme.
+- **Clôture sans devis** : avec le seul rapport, si aucun devis n'est envoyé ou s'il a expiré. Le devis reste proposé en premier quand la cause est trouvée. Elle se confirme.
+- **Missions terminées** : seconde vue de l'onglet Missions, par pages. Rapport, devis, compte rendu et photos, avis du client, messages ; ni contact ni consignes d'accès.
+- **Pas encore dans l'application** : le PDF du devis, le signalement d'un avis, les finances, l'équipe, les horaires, la zone et les compétences.
 
 ## Découpage proposé
 | Lot | Contenu |
@@ -111,7 +119,7 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | F30g | Notifications push (ADR APNs, API et application) : **reportées** jusqu'au compte Apple Developer (décision du propriétaire, 2026-12-28) |
 | F30h1 | Technicien : présence, propositions, mission jusqu'à l'arrivée, messagerie (fait) |
 | F30h2 | Technicien : position pendant le trajet, diagnostic, devis (fait) |
-| F30h3 | Technicien : intervention, photos, compte rendu, clôture, historique |
+| F30h3 | Technicien : intervention, photos, compte rendu, clôture, historique (fait) |
 | F30i | TestFlight, puis App Store : signature, icône, fiche de confidentialité |
 
 L'App Store exige qu'un compte créé dans l'application puisse y être supprimé : à prévoir si l'inscription y est proposée.

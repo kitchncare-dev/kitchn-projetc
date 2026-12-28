@@ -67,6 +67,48 @@ final class TechnicianUITests: XCTestCase {
     capture(app, name: "34-mission-devis")
   }
 
+  @MainActor
+  func testRepairThenHistory() throws {
+    let app = launch("technicianRepair")
+    let missions = app.tabBars.buttons["Missions"]
+    XCTAssertTrue(missions.waitForExistence(timeout: 30))
+    missions.tap()
+    let mission = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS 'Armoire froide positive'")
+    ).firstMatch
+    XCTAssertTrue(mission.waitForExistence(timeout: 10))
+    mission.tap()
+    tap(app.buttons["Démarrer l'intervention"], in: app)
+    XCTAssertTrue(app.buttons["Compte rendu et fin"].waitForExistence(timeout: 10))
+    capture(app, name: "35-intervention")
+
+    tap(app.buttons["Compte rendu et fin"], in: app)
+    let work = app.descendants(matching: .any)["Travaux faits"].firstMatch
+    XCTAssertTrue(work.waitForExistence(timeout: 10))
+    work.tap()
+    work.typeText("Résistance de sole remplacée.")
+    app.buttons["OK"].tap()
+    app.descendants(matching: .any)["Oui, remis en service"].firstMatch.tap()
+    capture(app, name: "36-compte-rendu")
+    tap(app.buttons["Terminer l'intervention"], in: app)
+    let confirm = app.alerts.buttons["Terminer"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+    confirm.tap()
+    XCTAssertTrue(app.staticTexts["Mission close"].waitForExistence(timeout: 10))
+
+    app.navigationBars.buttons.firstMatch.tap()
+    let past = app.segmentedControls.buttons["Terminées"]
+    XCTAssertTrue(past.waitForExistence(timeout: 10))
+    past.tap()
+    let closed = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS 'Machine à glaçons'")
+    ).firstMatch
+    XCTAssertTrue(closed.waitForExistence(timeout: 10))
+    closed.tap()
+    XCTAssertTrue(app.staticTexts["Avis du client"].waitForExistence(timeout: 10))
+    capture(app, name: "37-mission-terminee")
+  }
+
   /// Attend un bouton, le fait défiler jusqu'à l'écran, puis l'actionne.
   @MainActor
   private func tap(_ button: XCUIElement, in app: XCUIApplication) {

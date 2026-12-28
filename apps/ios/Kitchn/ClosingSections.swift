@@ -17,7 +17,11 @@ struct ClosingSections: View {
     }
     if let price = closing.finalPrice { finalPrice(price) }
     if let state = closing.review { review(state) }
-    if let report = closing.report { self.report(report) }
+    if let report = closing.report {
+      InterventionReportSection(
+        report: report, before: tracking.photos(.before), after: tracking.photos(.after),
+        library: library)
+    }
   }
 
   private func finalPrice(_ price: FinalPrice) -> some View {
@@ -38,15 +42,7 @@ struct ClosingSections: View {
 
   @ViewBuilder private func review(_ state: ReviewState) -> some View {
     if let review = state.review {
-      Section {
-        StarRating(title: "Ponctualité", rating: review.punctuality)
-        StarRating(title: "Efficacité et compétence", rating: review.competence)
-        if let comment = review.comment { Text(comment) }
-      } header: {
-        Text("Votre avis")
-      } footer: {
-        Text(review.signature)
-      }
+      ReviewSection(title: "Votre avis", review: review)
     } else if state.canReview {
       Section {
         PrimaryButton("Donner mon avis", icon: "star") { onReview() }
@@ -55,8 +51,34 @@ struct ClosingSections: View {
       }
     }
   }
+}
 
-  private func report(_ report: InterventionReport) -> some View {
+/// Avis du client, vu par lui ou par le technicien.
+struct ReviewSection: View {
+  let title: String
+  let review: ReviewState.Review
+
+  var body: some View {
+    Section {
+      StarRating(title: "Ponctualité", rating: review.punctuality)
+      StarRating(title: "Efficacité et compétence", rating: review.competence)
+      if let comment = review.comment { Text(comment) }
+    } header: {
+      Text(title)
+    } footer: {
+      Text(review.signature)
+    }
+  }
+}
+
+/// Compte rendu d'une intervention, avec ses photos.
+struct InterventionReportSection: View {
+  let report: InterventionReport
+  let before: [Media]
+  let after: [Media]
+  let library: MediaLibrary
+
+  var body: some View {
     Section("Intervention") {
       VStack(alignment: .leading, spacing: 4) {
         Text(report.title)
@@ -78,8 +100,8 @@ struct ClosingSections: View {
           if let detail = part.detail { Text(detail) }
         }
       }
-      photos("Avant", tracking.photosBefore)
-      photos("Après", tracking.photosAfter)
+      photos("Avant", before)
+      photos("Après", after)
     }
   }
 

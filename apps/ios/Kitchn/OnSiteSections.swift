@@ -7,39 +7,48 @@ enum MissionSheet: Identifiable {
   /// Premier devis, nouvelle version ou créneaux, selon le devis en cours
   case form(Quote?)
   case quote(Quote)
+  case intervention(InterventionReport)
 
   var id: Int {
     switch self {
     case .report: 0
     case .form: 1
     case .quote: 2
+    case .intervention: 3
     }
   }
 }
 
-/// Travail sur place, dans la mission : le rapport, puis le devis et ce qu'il attend du technicien.
+/// Travail sur place, dans la mission : le rapport, le devis, puis l'intervention. L'action du moment est en tête.
 struct OnSiteSections: View {
   let screen: MissionScreen
+  let tracker: TravelTracker
+  let mission: Mission
+  let library: MediaLibrary
   @Binding var sheet: MissionSheet?
   @State private var isAcceptingSlot = false
+  @State private var isClosing = false
 
   @ViewBuilder var body: some View {
     if let work = screen.work {
-      diagnosis(work.diagnosis)
-      if let quote = work.quote {
-        self.quote(quote)
-      } else if work.diagnosis != nil {
-        action(
-          "Faire le devis",
-          note: "Pour terminer la mission sans devis, passez pour le moment par le site."
-        ) { sheet = .form(nil) }
+      if let report = work.intervention {
+        if report.isOngoing {
+          OngoingInterventionSections(screen: screen, report: report, library: library) {
+            sheet = .intervention(report)
+          }
+        }
+      } else if work.canStart {
+        StartInterventionSection(screen: screen, tracker: tracker, mission: mission)
       }
+      diagnosis(work.diagnosis)
+      if let quote = work.quote { self.quote(quote) }
+      if work.canClose { closing(work) }
     } else if !screen.isWorkUnavailable {
       Section { ProgressView().accessibilityLabel("Chargement") }
     }
     if screen.isWorkUnavailable {
       Section {
-        Text("Le rapport et le devis n'ont pas pu être relus.")
+        Text("Le rapport, le devis ou l'intervention n'ont pas pu être relus.")
         Button("Réessayer", systemImage: "arrow.clockwise") {
           Task { await screen.refresh() }
         }
@@ -91,12 +100,49 @@ struct OnSiteSections: View {
             ? "Le créneau du client est passé : proposez les vôtres." : nil
         ) { sheet = .form(quote) }
       }
-    } else if quote.isAgreed {
-      Section {
-        Text("Le démarrage et le compte rendu se font pour le moment sur le site.")
-          .foregroundStyle(Color(.inkMuted))
-      }
     }
+  }
+
+  /// Le devis est facultatif : en premier si la cause est trouvée, sinon après la clôture.
+  private func closing(_ work: MissionScreen.Work) -> some View {
+    let isQuoteFirst = work.quote == nil && work.diagnosis?.isCauseIdentified == true
+    return Section {
+      if isQuoteFirst {
+        PrimaryButton("Faire le devis") { sheet = .form(nil) }
+        confirmingClosure(secondaryButton("Clôturer sans devis") { isClosing = true })
+      } else {
+        confirmingClosure(
+          PrimaryButton("Clôturer avec le rapport", isRunning: screen.running == .close) {
+            isClosing = true
+          })
+        if work.quote == nil { secondaryButton("Faire un devis") { sheet = .form(nil) } }
+      }
+    } header: {
+      Text("Suite de la mission")
+    } footer: {
+      Text(
+        work.quote == nil
+          ? "Pas de réparation à proposer ? Votre rapport suffit pour clôturer."
+          : "Le devis n'a pas abouti : clôturez avec votre rapport.")
+    }
+  }
+
+  private func confirmingClosure(_ button: some View) -> some View {
+    button.alert("Clôturer avec le rapport ?", isPresented: $isClosing) {
+      Button("Clôturer") { Task { await screen.perform(.close) } }
+      Button("Retour", role: .cancel) {}
+    } message: {
+      Text("La demande est terminée et le client garde votre rapport.")
+    }
+  }
+
+  private func secondaryButton(
+    _ title: String, action: @escaping @MainActor () -> Void
+  ) -> some View {
+    Button(title, action: action)
+      .frame(maxWidth: .infinity, minHeight: 44)
+      .listRowSeparator(.hidden)
+      .disabled(screen.running != nil)
   }
 
   private func customerSlot(_ quote: Quote) -> some View {

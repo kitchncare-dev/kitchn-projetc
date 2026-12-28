@@ -2,7 +2,7 @@ import Foundation
 
 /// Rapport du technicien sur place (`DiagnosisDto`).
 public struct Diagnosis: Decodable, Equatable, Sendable {
-  let isCauseIdentified: Bool
+  public let isCauseIdentified: Bool
   public let findings: String
   let createdAt: Date
 

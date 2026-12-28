@@ -51,6 +51,13 @@ struct MissionView: View {
         await screen.refresh()
       }
     case .quote(let quote): TechnicianQuoteView(quote: quote)
+    case .intervention(let report):
+      InterventionFormView(
+        session: session, missionID: screen.missionID, report: report,
+        hasUnsentPhotos: !screen.photos.uploads.isEmpty
+      ) { outcome in
+        if outcome == .completed { screen.end() } else { await screen.refresh() }
+      }
     }
   }
 
@@ -93,7 +100,7 @@ struct MissionView: View {
       ContentUnavailableView(
         "Mission close", systemImage: "wrench.and.screwdriver",
         description: Text(
-          "Elle est terminée ou ne vous est plus confiée. Vos missions terminées sont dans l'historique, sur le site."
+          "Elle est terminée ou ne vous est plus confiée. Vos missions terminées restent dans l'onglet Missions."
         ))
     case .failed(let message):
       LoadFailure(message: message) { await screen.refresh() }
@@ -107,7 +114,7 @@ struct MissionView: View {
           .font(.title2.bold())
           .accessibilityAddTraits(.isHeader)
         Pill(mission.urgency.label, tone: mission.urgency.isUrgent ? .danger : .neutral)
-        Text(mission.isOnTheWay ? mission.travel ?? mission.step().label : mission.step().label)
+        Text(status(mission))
           .fontWeight(.medium)
           .padding(.top, 4)
         if mission.isOnTheWay {
@@ -120,13 +127,19 @@ struct MissionView: View {
     }
   }
 
+  private func status(_ mission: Mission) -> String {
+    if screen.work?.intervention != nil { return "Intervention en cours" }
+    return (mission.isOnTheWay ? mission.travel : nil) ?? mission.step().label
+  }
+
   /// Ce que la mission attend maintenant : partir, confirmer qu'on est en route, ou poursuivre sur place.
   @ViewBuilder private func travel(_ mission: Mission) -> some View {
     if let arrival = mission.confirmedArrival {
       Section {
         Label(arrival, systemImage: "mappin.and.ellipse")
       }
-      OnSiteSections(screen: screen, sheet: $sheet)
+      OnSiteSections(
+        screen: screen, tracker: tracker, mission: mission, library: library, sheet: $sheet)
     } else if let question = mission.lateQuestion {
       Section("Êtes-vous toujours en route ?") {
         Text(question)
