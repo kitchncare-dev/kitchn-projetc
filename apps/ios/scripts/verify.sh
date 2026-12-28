@@ -22,6 +22,7 @@ run_xcodebuild() {
   mkdir -p build
   if xcodebuild "$@" > "$log" 2>&1; then
     grep -E "^\*\* |Executed [0-9]+ test" "$log" | tail -n 5 || true
+    sed -nE "s/^Test Case '-\[[^ ]+ (.+)\]' passed \(([0-9.]+) seconds\).*/  \2 s  \1/p" "$log"
     echo "Durée : $((SECONDS - start)) s."
   else
     grep -E "error:|failed|\*\* " "$log" | sort -u | head -n 40 || tail -n 40 "$log"

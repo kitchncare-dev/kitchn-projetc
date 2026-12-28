@@ -17,6 +17,7 @@ struct RequestTrackingView: View {
   /// Brouillon envoyé ou modifié depuis cet écran
   @State private var savedDrafts = 0
   @State private var isShowingQuote = false
+  @State private var isReviewing = false
   @State private var isCancelling = false
   @State private var isDeleting = false
   @State private var reason = ""
@@ -51,6 +52,13 @@ struct RequestTrackingView: View {
       .sheet(isPresented: $isShowingQuote, onDismiss: screen.clearError) {
         QuoteView(screen: screen)
       }
+      .sheet(isPresented: $isReviewing, onDismiss: screen.clearError) {
+        if case .loaded(let tracking, _) = screen.state, let review = tracking.closing?.review {
+          ReviewView(
+            screen: screen, technician: tracking.details.technicianName ?? "votre technicien",
+            notice: review.notice)
+        }
+      }
   }
 
   @ViewBuilder private var content: some View {
@@ -64,6 +72,9 @@ struct RequestTrackingView: View {
         if let warning { WarningRow(message: warning) }
         summary(tracking)
         decisions(tracking)
+        if let closing = tracking.closing {
+          ClosingSections(closing: closing) { isReviewing = true }
+        }
         quote(tracking)
         startCode(tracking)
         if let diagnosis = tracking.diagnosis {
@@ -194,6 +205,7 @@ struct RequestTrackingView: View {
       Task { await screen.decide(decision) }
     }
     .frame(maxWidth: .infinity, minHeight: 44)
+    .listRowSeparator(.hidden)
     .disabled(screen.isDeciding)
   }
 
@@ -251,6 +263,11 @@ struct RequestTrackingView: View {
             .foregroundStyle(code.isLocked ? Color(.danger) : Color(.inkMuted))
         }
         .padding(.vertical, 4)
+        if code.canRenew {
+          PrimaryButton("Créer un nouveau code", isRunning: screen.isDeciding) {
+            await screen.decide(.renewStartCode)
+          }
+        }
       }
     } else if tracking.isStartCodeUnavailable {
       WarningRow(

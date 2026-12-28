@@ -1,6 +1,6 @@
 # F30 : Applications iOS et Android
 
-- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis ; Android non commencé)
+- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, avis ; Android non commencé)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-24)
 - **Dépend de** : parcours P1 stabilisés (F02, F13 à F16), F12 (notifications), F22 (messagerie)
 - **Utilisée par / prévue pour** : aucune
@@ -38,6 +38,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | GET | `/v1/service-requests/{id}/diagnosis`, `…/quote` | Diagnostic et devis en vigueur | faites (F15) |
 | POST | `/v1/quotes/{id}/accept`, `schedule`, `choose-slot`, `propose-slot`, `refuse` | Répondre au devis | faites (F15) |
 | GET | `/v1/service-requests/{id}/start-code` | Code à donner au technicien | faite (F16) |
+| POST | `/v1/service-requests/{id}/start-code/renew` | Remplacer un code bloqué | faite (F16) |
+| GET | `/v1/service-requests/{id}/intervention`, `…/final-price` | Compte rendu et prix final | faites (F16) |
+| GET, POST | `/v1/service-requests/{id}/review` | Lire ou donner l'avis | faites (F23) |
 
 ## Écrans
 | Écran | Emplacement | États gérés (chargement, vide, erreur, succès) |
@@ -47,8 +50,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | Premier mot de passe | `FirstPasswordView.swift` | oui (vide : sans objet) |
 | Compte | `AccountView.swift` ; chargement et échec dans `RootView.swift` | oui |
 | Demandes (R01) | `RequestListView.swift`, dans `CustomerSpaceView.swift` | oui |
-| Suivi d'une demande (R03, sans compte rendu ni avis) | `RequestTrackingView.swift` | oui (vide : sans objet) |
+| Suivi d'une demande (R03) | `RequestTrackingView.swift`, `ClosingSections.swift` | oui (vide : sans objet) |
 | Devis : prix, réponse, créneaux | `QuoteView.swift`, feuille ouverte depuis le suivi | oui (vide : sans objet) |
+| Avis | `ReviewView.swift`, feuille ouverte depuis le suivi | oui (vide : sans objet) |
 | Nouvelle demande, brouillon repris (R02) | `NewRequestView.swift`, `PhotoSection.swift` | oui |
 
 ## Session
@@ -65,7 +69,8 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Décisions** : reprendre un brouillon, annuler (motif facultatif), supprimer, relancer au prix du moment, accepter ou refuser une hausse des frais. Seules celles que donne `allowed_actions` s'affichent.
 - **Devis** : mis en avant dans le suivi tant qu'une réponse est attendue. Réparer maintenant (total avec déplacement), planifier, choisir un créneau, en proposer un, refuser (motif facultatif). Chaque réponse se confirme, sauf le créneau proposé, relu sur son écran ; rien n'est mis en file hors ligne. L'heure limite est écrite, sans compte à rebours.
 - Un devis illisible est signalé ; celui déjà lu reste affiché.
-- Pas encore dans l'application : ajouter un équipement, joindre une vidéo ou un PDF, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne, renouveler un code de démarrage bloqué, lire le compte rendu et le prix final, noter.
+- **Fin de l'intervention** : prix final, compte rendu et pièces remplacées, avis (deux notes et un commentaire facultatif, une seule fois, si l'API le permet).
+- Pas encore dans l'application : ajouter un équipement, joindre une vidéo ou un PDF, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne, ouvrir les photos de la demande et du compte rendu (leur nombre est indiqué pour le compte rendu).
 - Documents légaux à accepter (`pending_legal_document_ids`) : le site les présente avant l'espace, l'application pas encore. À faire avant l'App Store.
 
 ## Découpage proposé
@@ -75,8 +80,8 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | F30b | Connexion, trousseau, renouvellement de la session, déconnexion (fait) |
 | F30c | Restaurateur : demandes et suivi, en lecture (fait) |
 | F30d | Restaurateur : nouvelle demande avec photos, annulation, relance (fait) |
-| F30e | Restaurateur : diagnostic, devis et créneaux (fait) ; compte rendu, prix final et avis (à faire) |
-| F30f | Messagerie |
+| F30e | Restaurateur : diagnostic, devis et créneaux, compte rendu, prix final, avis (fait) |
+| F30f | Messagerie, avec l'ouverture des photos |
 | F30g | Notifications push (ADR APNs, API et application) |
 | F30h | Technicien : propositions, puis mission |
 | F30i | TestFlight, puis App Store : signature, icône, fiche de confidentialité |

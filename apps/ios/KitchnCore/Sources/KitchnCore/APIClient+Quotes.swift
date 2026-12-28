@@ -44,10 +44,12 @@ extension APIClient {
     return reason.isEmpty ? [:] : ["reason": reason]
   }
 
-  private func ifFound<Value: Decodable>(_ path: String) async throws(APIError) -> Value? {
+  /// `nil` si rien n'existe encore, ou rien que la personne puisse voir
+  func ifFound<Value: Decodable>(_ path: String) async throws(APIError) -> Value? {
     do throws(APIError) {
       return try await send("GET", path).decoded()
     } catch {
+      if case .refused(403, _, _) = error { return nil }
       if case .refused(404, _, _) = error { return nil }
       throw error
     }

@@ -138,6 +138,7 @@ struct QuoteView: View {
       if quote.allows(.refuse) {
         Button("Refuser le devis", role: .destructive) { confirm(.refuse) }
           .frame(maxWidth: .infinity, minHeight: 44)
+          .listRowSeparator(.hidden)
           .disabled(screen.isDeciding)
       }
     }
@@ -148,6 +149,8 @@ struct QuoteView: View {
   ) -> some View {
     Button(title, action: action)
       .frame(maxWidth: .infinity, minHeight: 44)
+      // Le filet commencerait au milieu de la ligne, sous le texte centré
+      .listRowSeparator(.hidden)
       .disabled(screen.isDeciding)
   }
 

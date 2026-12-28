@@ -25,6 +25,18 @@ final class RequestUITests: XCTestCase {
     let done = row(app, "Machine à glaçons")
     XCTAssertTrue(done.waitForExistence(timeout: 10))
     capture(app, name: "12-demandes-cloturees")
+
+    done.tap()
+    let review = app.buttons["Donner mon avis"]
+    XCTAssertTrue(review.waitForExistence(timeout: 10))
+    capture(app, name: "25-intervention-terminee")
+    review.tap()
+    let star = app.buttons["Ponctualité : 5 sur 5"]
+    XCTAssertTrue(star.waitForExistence(timeout: 10))
+    star.tap()
+    app.buttons["Efficacité et compétence : 4 sur 5"].tap()
+    XCTAssertTrue(star.isSelected)
+    capture(app, name: "26-avis")
   }
 
   @MainActor
