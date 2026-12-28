@@ -1,2 +1,5 @@
 # Faux positif vérifié : exemple « abc123def456 » du README officiel de NestJS (ancienne API, supprimée)
 3ef9227f84cabb5cae21d05788b7db23b70b42d3:apps/api/README.md:generic-api-key:5
+# Faux positifs vérifiés : 28 empreintes SHA-256 de fichiers du projet, dans un ancien cache de graphify (recalculées une
+# à une le 2026-12-28 ; le fichier n'est plus suivi). Cette ligne ne vaut que pour ce commit et ce fichier.
+14e24e83fdf37b6b6f8bca8760f4000da4fc2f4d:graphify-out/cache/stat-index.json:generic-api-key:1
