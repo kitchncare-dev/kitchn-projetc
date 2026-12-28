@@ -10,6 +10,11 @@ extension Date {
   var weekdayAndTime: String {
     "\(formatted(Self.style.weekday(.abbreviated).day().month(.wide))) à \(time)"
   }
+  /// « 14:05 » aujourd'hui, « 24 déc., 14:05 » un autre jour
+  func recent(now: Date = .now) -> String {
+    let isToday = day == now.day
+    return isToday ? time : "\(formatted(Self.style.day().month(.abbreviated))), \(time)"
+  }
   /// « 14:05 »
   var time: String { formatted(Self.style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
 

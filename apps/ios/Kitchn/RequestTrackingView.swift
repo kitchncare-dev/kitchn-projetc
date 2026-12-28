@@ -13,6 +13,7 @@ struct RequestTrackingView: View {
   private let organizationID: String
   private let requestID: String
   @State private var screen: RequestScreen
+  @State private var library: MediaLibrary
   @State private var isResuming = false
   /// Brouillon envoyé ou modifié depuis cet écran
   @State private var savedDrafts = 0
@@ -29,6 +30,7 @@ struct RequestTrackingView: View {
     self.organizationID = organizationID
     self.requestID = requestID
     _screen = State(initialValue: RequestScreen(session: session, requestID: requestID))
+    _library = State(initialValue: MediaLibrary(session: session))
   }
 
   var body: some View {
@@ -73,7 +75,9 @@ struct RequestTrackingView: View {
         summary(tracking)
         decisions(tracking)
         if let closing = tracking.closing {
-          ClosingSections(closing: closing) { isReviewing = true }
+          ClosingSections(closing: closing, tracking: tracking, library: library) {
+            isReviewing = true
+          }
         }
         quote(tracking)
         startCode(tracking)
@@ -91,6 +95,9 @@ struct RequestTrackingView: View {
         }
         Section("Panne décrite") {
           Text(tracking.details.description)
+          if !tracking.attachments.isEmpty {
+            MediaStrip(media: tracking.attachments, library: library)
+          }
         }
         closing(tracking)
       }
@@ -111,6 +118,7 @@ struct RequestTrackingView: View {
         if let arrival = tracking.arrival {
           Label(arrival, systemImage: "car")
             .fontWeight(.medium)
+            .padding(.top, 4)
         }
       }
       .padding(.vertical, 4)
@@ -123,6 +131,16 @@ struct RequestTrackingView: View {
       }
       if let fee = tracking.details.travelFee {
         LabeledContent("Déplacement", value: fee)
+      }
+      if tracking.hasConversation {
+        NavigationLink {
+          ConversationView(
+            session: session, requestID: requestID,
+            technician: tracking.details.technicianName ?? "Messages", library: library)
+        } label: {
+          Label("Messages", systemImage: "bubble.left.and.bubble.right")
+        }
+        .badge(tracking.unreadMessages ?? 0)
       }
     }
   }

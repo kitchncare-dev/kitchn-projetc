@@ -70,7 +70,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Devis** : mis en avant dans le suivi tant qu'une réponse est attendue. Réparer maintenant (total avec déplacement), planifier, choisir un créneau, en proposer un, refuser (motif facultatif). Chaque réponse se confirme, sauf le créneau proposé, relu sur son écran ; rien n'est mis en file hors ligne. L'heure limite est écrite, sans compte à rebours.
 - Un devis illisible est signalé ; celui déjà lu reste affiché.
 - **Fin de l'intervention** : prix final, compte rendu et pièces remplacées, avis (deux notes et un commentaire facultatif, une seule fois, si l'API le permet).
-- Pas encore dans l'application : ajouter un équipement, joindre une vidéo ou un PDF, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne, ouvrir les photos de la demande et du compte rendu (leur nombre est indiqué pour le compte rendu).
+- **Messagerie** (F22), depuis le suivi, avec le nombre de non lus : texte et une photo par message. Relue toutes les 5 secondes, puis jusqu'à 15 quand rien n'arrive, seulement affichée. Le repère « Nouveau » marque le premier non lu. Un message apparaît tout de suite, puis passe « Non envoyé » s'il échoue : réessayer (même clé, jamais deux envois) ou supprimer. Rien n'est mis en file : un message non envoyé ou en cours de saisie est perdu si l'on quitte la messagerie.
+- **Photos et vidéos** de la demande, du compte rendu et des messages : vignettes, ouvertes dans la visionneuse du système (zoom, lecture, partage). Le lien temporaire est suivi sans le jeton de session ; l'image reste en mémoire le temps de l'écran, la copie ouverte est effacée à la fermeture. Une vidéo ne se télécharge qu'à l'ouverture.
+- Pas encore dans l'application : ajouter un équipement, joindre une vidéo ou un PDF, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne.
 - Documents légaux à accepter (`pending_legal_document_ids`) : le site les présente avant l'espace, l'application pas encore. À faire avant l'App Store.
 
 ## Découpage proposé
@@ -81,7 +83,7 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | F30c | Restaurateur : demandes et suivi, en lecture (fait) |
 | F30d | Restaurateur : nouvelle demande avec photos, annulation, relance (fait) |
 | F30e | Restaurateur : diagnostic, devis et créneaux, compte rendu, prix final, avis (fait) |
-| F30f | Messagerie, avec l'ouverture des photos |
+| F30f | Messagerie du restaurateur, avec l'ouverture des photos (fait) |
 | F30g | Notifications push (ADR APNs, API et application) |
 | F30h | Technicien : propositions, puis mission |
 | F30i | TestFlight, puis App Store : signature, icône, fiche de confidentialité |

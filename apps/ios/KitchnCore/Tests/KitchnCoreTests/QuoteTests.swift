@@ -22,6 +22,7 @@ struct QuoteTests {
     await server.on("GET \(Self.request)/status-history", .init(body: "[]"))
     await server.on("GET \(Self.request)/start-code", .init(body: #"{"start_code": null}"#))
     await server.on("GET \(Self.request)/diagnosis", Sample.diagnosis)
+    await server.on("GET \(Self.request)/messages/unread-count", Sample.unread(0))
     await server.on("GET \(Self.request)/quote", answers: quotes)
     let session = AppSession(api: try makeAPI(server, MemoryTokenStore("refresh-1")))
     let screen = RequestScreen(session: session, requestID: "r1")

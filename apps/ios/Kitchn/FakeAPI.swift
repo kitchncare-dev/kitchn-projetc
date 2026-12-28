@@ -2,6 +2,7 @@
   import Foundation
   import KitchnCore
   import Synchronization
+  import UIKit
 
   extension APIClient {
     static func fake(_ scenario: FakeAPI.Scenario) -> APIClient {
@@ -39,6 +40,7 @@
 
     func send(_ request: URLRequest) async throws -> (body: Data, status: Int) {
       if scenario == .offline { throw URLError(.notConnectedToInternet) }
+      if request.url?.host() == "images.invalid" { return (FakeData.photo(), 200) }
       switch request.url?.path().split(separator: "/").suffix(2).joined(separator: "/") {
       case "auth/login" where scenario == .refused:
         return answer(#"{"detail": "Refus.", "code": "invalid_credentials"}"#, status: 401)
@@ -99,6 +101,16 @@
           """
           {"review": null, "deadline": "2026-12-27T16:00:00.000Z", "allowed_actions": ["review"]}
           """)
+      case "on-the-way/messages" where request.httpMethod == "POST":
+        return answer(
+          FakeData.message("4", mine: true, text: "Parfait, je vous attends."), status: 201)
+      case "on-the-way/messages": return answer(FakeData.conversation)
+      case "messages/unread-count":
+        let isOnTheWay = request.url?.path().contains("on-the-way") == true
+        return answer(#"{"unread_count": \#(isOnTheWay ? 1 : 0)}"#)
+      case "messages/read": return answer("", status: 204)
+      case let path? where path.hasSuffix("/photo") || path.hasSuffix("/download"):
+        return answer(#"{"url": "https://images.invalid/photo"}"#)
       case "service-requests/on-the-way": return answer(FakeData.onTheWay)
       case "on-the-way/status-history", "created/status-history", "unanswered/status-history",
         "quoted/status-history", "done/status-history":
@@ -145,6 +157,37 @@
         default: [String]()
         }
       return #"{"items": [\#(items.map { "{\($0)}" }.joined(separator: ","))], "total": 3}"#
+    }
+
+    static let conversation = """
+      {"open": true, "allowed_actions": ["send_message"], "total": 3, "unread_count": 1,
+       "held": [], "withdrawn": [],
+       "items": [
+        \(message("1", mine: true, text: "Bonjour, l'entrée est côté cour.")),
+        \(message("2", mine: true, text: "Voici la plaque de l'appareil.", photo: true)),
+        \(message("3", mine: false, text: "Merci, j'arrive dans vingt minutes avec la pièce."))]}
+      """
+
+    static func message(_ id: String, mine: Bool, text: String, photo: Bool = false) -> String {
+      let media = #"{"mime_type": "image/jpeg", "expired": false, "status": "READY"}"#
+      return """
+        {"id": "\(id)", "author_side": "\(mine ? "CUSTOMER" : "TECHNICIAN")",
+         "author_first_name": "\(mine ? "Camille" : "Sacha")", "mine": \(mine), "body": "\(text)",
+         "photo": \(photo ? media : "null"), "created_at": "2026-12-24T08:2\(id):00.000Z",
+         "held_until": null}
+        """
+    }
+
+    /// Image unie, assez pour voir où les photos s'affichent
+    static func photo() -> Data {
+      UIGraphicsImageRenderer(size: CGSize(width: 400, height: 300)).jpegData(
+        withCompressionQuality: 0.8
+      ) { context in
+        UIColor.systemGray3.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        UIColor.systemGray.setFill()
+        context.fill(CGRect(x: 100, y: 75, width: 200, height: 150))
+      }
     }
 
     static let quotedList = """
@@ -244,7 +287,8 @@
        "back_in_service": true, "work_done": "Pompe remplacée, essai de production correct.",
        "remark": "Nettoyer le filtre chaque mois.",
        "replaced_parts": [{"label": "Pompe à eau", "reference": "PE-120", "quantity": 1}],
-       "photos": [{"expired": false}, {"expired": false}]}
+       "photos": [{"id": "1", "kind": "BEFORE", "mime_type": "image/jpeg", "expired": false},
+        {"id": "2", "kind": "AFTER", "mime_type": "image/jpeg", "expired": false}]}
       """
 
     static let establishments = """

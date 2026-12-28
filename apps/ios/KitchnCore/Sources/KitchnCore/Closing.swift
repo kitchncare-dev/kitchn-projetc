@@ -23,8 +23,18 @@ public struct InterventionReport: Decodable, Equatable, Sendable {
   }
 
   struct Photo: Decodable, Equatable, Sendable {
-    /// Effacée à la fin de sa conservation
-    let expired: Bool
+    let id: String
+    let kind: String
+    let file: StoredMedia
+
+    init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      id = try container.decode(String.self, forKey: .id)
+      kind = try container.decode(String.self, forKey: .kind)
+      file = try StoredMedia(from: decoder)
+    }
+
+    enum CodingKeys: String, CodingKey { case id, kind }
   }
 
   let startedAt: Date
@@ -42,15 +52,6 @@ public struct InterventionReport: Decodable, Equatable, Sendable {
 
   public var outcome: String? {
     isBackInService.map { $0 ? "Équipement remis en service" : "Équipement non remis en service" }
-  }
-
-  /// Les photos ne s'ouvrent pas encore dans l'application.
-  public var photosNotice: String? {
-    switch photos.count(where: { !$0.expired }) {
-    case 0: nil
-    case 1: "1 photo à voir sur le site"
-    case let count: "\(count) photos à voir sur le site"
-    }
   }
 
   enum CodingKeys: String, CodingKey {

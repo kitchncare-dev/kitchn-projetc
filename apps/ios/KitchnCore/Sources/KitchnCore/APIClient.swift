@@ -32,6 +32,9 @@ public struct APIClient: Sendable {
     try await http.send(method, path, body: body)
   }
 
+  /// Fichier désigné par un lien temporaire : ni jeton ni session.
+  func fetch(_ url: URL) async throws(APIError) -> Data { try await http.fetch(url) }
+
   /// Appel de la personne connectée. Jeton refusé (session relue ou expirée entre-temps) : un seul nouvel essai.
   /// `key` (`Idempotency-Key`) : la même à chaque essai d'une action, pour qu'une réponse perdue ne la répète pas.
   func send(
@@ -79,6 +82,14 @@ struct Reply: Sendable {
 private struct HTTP: Sendable {
   let baseURL: URL
   let transport: any HTTPTransport
+
+  func fetch(_ url: URL) async throws(APIError) -> Data {
+    guard let answer = try? await transport.send(URLRequest(url: url, timeoutInterval: 60)) else {
+      throw .unreachable
+    }
+    guard answer.status == 200 else { throw .unreadable }
+    return answer.body
+  }
 
   func send(
     _ method: String, _ path: String, query: [URLQueryItem] = [],
