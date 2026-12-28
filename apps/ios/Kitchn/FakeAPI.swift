@@ -21,6 +21,10 @@
       case refused
       /// Restaurateur avec des demandes
       case signedIn
+      /// Restaurateur qui vient de recevoir un devis
+      case quoteReceived
+      /// Restaurateur dont la réparation est à planifier
+      case quoteToSchedule
       /// Restaurateur sans aucune demande
       case newCustomer
       case technician
@@ -68,9 +72,20 @@
             "unanswered", "Lave-vaisselle à capot", status: "NO_TECHNICIAN",
             actions: #""relaunch", "cancel", "delete""#))
       case "1/service-requests":
-        return answer(FakeData.list(scenario == .newCustomer ? nil : request.url?.query()))
+        switch scenario {
+        case .newCustomer: return answer(FakeData.list(nil))
+        case .quoteReceived, .quoteToSchedule: return answer(FakeData.quotedList)
+        default: return answer(FakeData.list(request.url?.query()))
+        }
+      case "service-requests/quoted": return answer(FakeData.quoted)
+      case "quoted/diagnosis": return answer(FakeData.diagnosis)
+      case "quoted/quote":
+        return answer(
+          scenario == .quoteReceived ? FakeData.quoteReceived : FakeData.quoteToSchedule)
+      case "quoted/start-code": return answer(#"{"start_code": null}"#)
       case "service-requests/on-the-way": return answer(FakeData.onTheWay)
-      case "on-the-way/status-history", "created/status-history", "unanswered/status-history":
+      case "on-the-way/status-history", "created/status-history", "unanswered/status-history",
+        "quoted/status-history":
         return answer("[]")
       case "on-the-way/start-code": return answer(FakeData.startCode)
       case "auth/logout": return answer("", status: 204)
@@ -114,6 +129,61 @@
         default: [String]()
         }
       return #"{"items": [\#(items.map { "{\($0)}" }.joined(separator: ","))], "total": 3}"#
+    }
+
+    static let quotedList = """
+      {"items": [{\(summary("quoted", "Four mixte", status: "ASSIGNED", urgency: "NORMAL"))}], "total": 1}
+      """
+
+    static let quoted = """
+      {\(summary("quoted", "Four mixte", status: "ASSIGNED", urgency: "NORMAL")),
+       "description": "Ne chauffe plus.",
+       "created_by": {"first_name": "Camille", "last_name": "Durand"},
+       "travel_fee_cents": 4200, "currency": "EUR", "cancel_reason": null,
+       "attachments": [], "price_increase": null,
+       "assignment": {"assigned_at": "2026-12-24T08:12:00.000Z",
+        "technician": {"first_name": "Sacha", "last_name": "Martin"},
+        "travel_started_at": "2026-12-24T08:20:00.000Z", "arrived_at": "2026-12-24T08:50:00.000Z",
+        "expected_arrival_at": "2026-12-24T08:55:00.000Z", "late_since": null}}
+      """
+
+    static let diagnosis = """
+      {"cause_identified": true, "findings": "Résistance de sole hors service.",
+       "created_at": "2026-12-24T09:10:00.000Z"}
+      """
+
+    static let quoteReceived = quote(
+      "SUBMITTED",
+      history:
+        #"{"to_status": "SUBMITTED", "reason": null, "occurred_at": "2026-12-24T09:15:00.000Z"}"#,
+      actions: #""accept", "schedule", "refuse""#)
+
+    static let quoteToSchedule = quote(
+      "TO_SCHEDULE",
+      history: """
+        {"to_status": "SUBMITTED", "reason": null, "occurred_at": "2026-12-24T09:15:00.000Z"},
+        {"to_status": "TO_SCHEDULE", "reason": null, "occurred_at": "2026-12-24T09:20:00.000Z"}
+        """,
+      actions: #""choose_slot", "propose_slot", "refuse""#)
+
+    private static func quote(_ status: String, history: String, actions: String) -> String {
+      """
+      {"id": "1", "status": "\(status)",
+       "version": {"note": "Pièce garantie deux ans.", "currency": "EUR",
+        "lines": [
+         {"position": 1, "kind": "PART", "label": "Résistance de sole 3 kW", "quantity": 1,
+          "unit_price_cents": 12550, "total_cents": 12550},
+         {"position": 2, "kind": "LABOR", "label": "Remplacement", "quantity": 1.5,
+          "unit_price_cents": 6000, "total_cents": 9000}],
+        "slots": [
+         {"id": "1", "starts_at": "2026-12-28T08:00:00.000Z", "ends_at": "2026-12-28T10:00:00.000Z"},
+         {"id": "2", "starts_at": "2026-12-29T13:00:00.000Z", "ends_at": "2026-12-29T15:00:00.000Z"}],
+        "subtotal_cents": 21550, "vat_cents": 4310, "total_cents": 25860, "travel_fee_cents": 4200,
+        "total_with_travel_fee_cents": 30060},
+       "decision_deadline": "2026-12-24T09:30:00.000Z",
+       "scheduling_deadline": "2026-12-26T09:20:00.000Z", "chosen_slot": null, "customer_slot": null,
+       "history": [\(history)], "allowed_actions": [\(actions)]}
+      """
     }
 
     static let onTheWay = """

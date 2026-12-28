@@ -15,9 +15,11 @@ extension APIClient {
     return try await send("GET", path, query: query).decoded()
   }
 
-  /// La fiche, l'historique des statuts et, si un technicien est attribué, le code de démarrage.
-  /// Sans la fiche, rien à montrer ; le reste peut manquer.
-  func tracking(requestID: String) async throws(APIError) -> RequestTracking {
+  /// La fiche, l'historique des statuts et, si un technicien est attribué, le code, le diagnostic et le devis.
+  /// Sans la fiche, rien à montrer ; le reste peut manquer. Un devis déjà lu (`previous`) reste alors affiché.
+  func tracking(
+    requestID: String, previous: RequestTracking? = nil
+  ) async throws(APIError) -> RequestTracking {
     let path = "v1/service-requests/\(requestID)"
     async let changes = statusHistory(path)
     let reply = try await send("GET", path)
@@ -26,12 +28,25 @@ extension APIClient {
 
     var code: StartCode?
     var isCodeUnavailable = false
+    var diagnosis: Diagnosis?
+    var quote: Quote?
+    var isQuoteUnavailable = false
     if details.assignment != nil {
+      async let report = self.diagnosis(requestID: requestID)
+      async let offer = self.quote(requestID: requestID)
       do throws(APIError) {
         let answer: StartCodeAnswer = try await send("GET", "\(path)/start-code").decoded()
         code = answer.startCode
       } catch {
         isCodeUnavailable = true
+      }
+      do {
+        diagnosis = try await report
+        quote = try await offer
+      } catch {
+        diagnosis = previous?.diagnosis
+        quote = previous?.quote
+        isQuoteUnavailable = true
       }
     }
     var relaunchFee: String?
@@ -41,16 +56,18 @@ extension APIClient {
     }
     return RequestTracking(
       request: request, details: details,
-      steps: RequestStep.steps(request: request, details: details, history: await changes),
+      steps: RequestStep.steps(
+        request: request, details: details, history: await changes, diagnosis: diagnosis,
+        quote: quote),
       startCode: code, isStartCodeUnavailable: isCodeUnavailable,
-      relaunchFee: relaunchFee)
+      relaunchFee: relaunchFee, diagnosis: diagnosis, quote: quote,
+      isQuoteUnavailable: isQuoteUnavailable)
   }
 
   /// `POST /v1/service-requests/{id}/cancel`
   func cancel(requestID: String, reason: String) async throws(APIError) {
-    let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-    let body = reason.isEmpty ? [:] : ["reason": reason]
-    _ = try await send("POST", "v1/service-requests/\(requestID)/cancel", body: body)
+    let path = "v1/service-requests/\(requestID)/cancel"
+    _ = try await send("POST", path, body: Self.reasonBody(reason))
   }
 
   /// `POST /v1/service-requests/{id}/relaunch` : nouvelle recherche, frais recalculés

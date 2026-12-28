@@ -82,6 +82,51 @@ final class RequestUITests: XCTestCase {
     app.alerts.buttons["Garder"].tap()
   }
 
+  @MainActor
+  func testQuoteToDecide() throws {
+    let app = launch("quoteReceived")
+    openQuote(app, button: "Lire le devis et répondre", capture: "19-devis-recu")
+    capture(app, name: "20-devis")
+    let accept = app.buttons["Réparer maintenant"]
+    scroll(app, to: accept)
+    capture(app, name: "21-devis-choix")
+    accept.tap()
+    let confirm = app.alerts.buttons["Confirmer"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+    capture(app, name: "22-devis-confirmation")
+    app.alerts.buttons["Retour"].tap()
+  }
+
+  @MainActor
+  func testQuoteToSchedule() throws {
+    let app = launch("quoteToSchedule")
+    openQuote(app, button: "Lire le devis et répondre")
+    let propose = app.buttons["Proposer un créneau"]
+    scroll(app, to: propose)
+    capture(app, name: "23-devis-creneaux")
+    propose.tap()
+    XCTAssertTrue(app.buttons["Envoyer au technicien"].waitForExistence(timeout: 10))
+    capture(app, name: "24-proposer-un-creneau")
+  }
+
+  @MainActor
+  private func openQuote(_ app: XCUIApplication, button: String, capture name: String? = nil) {
+    let request = row(app, "Four mixte")
+    XCTAssertTrue(request.waitForExistence(timeout: 30))
+    request.tap()
+    let open = app.buttons[button]
+    XCTAssertTrue(open.waitForExistence(timeout: 10))
+    if let name { capture(app, name: name) }
+    scroll(app, to: open)
+    open.tap()
+    XCTAssertTrue(app.navigationBars["Devis"].waitForExistence(timeout: 10))
+  }
+
+  @MainActor
+  private func scroll(_ app: XCUIApplication, to element: XCUIElement) {
+    for _ in 0..<4 where !element.exists || !element.isHittable { app.swipeUp() }
+  }
+
   /// Thème sombre et très grand texte : la liste et le suivi restent lisibles.
   @MainActor
   func testDarkThemeAndLargeText() throws {

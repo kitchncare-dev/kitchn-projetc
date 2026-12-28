@@ -1,7 +1,7 @@
 import KitchnCore
 import SwiftUI
 
-/// Suivi d'une demande et décisions de la personne. Le devis se lit et se décide encore sur le site.
+/// Suivi d'une demande et décisions de la personne. Le devis s'ouvre dans une feuille (`QuoteView`).
 struct RequestTrackingView: View {
   /// La demande se relit quand l'écran revient, et après une décision qui la remet en mouvement.
   private struct Following: Equatable {
@@ -16,6 +16,7 @@ struct RequestTrackingView: View {
   @State private var isResuming = false
   /// Brouillon envoyé ou modifié depuis cet écran
   @State private var savedDrafts = 0
+  @State private var isShowingQuote = false
   @State private var isCancelling = false
   @State private var isDeleting = false
   @State private var reason = ""
@@ -46,6 +47,10 @@ struct RequestTrackingView: View {
           savedDrafts += 1
         }
       }
+      // Une feuille, et non un écran empilé : le suivi continue de se relire derrière
+      .sheet(isPresented: $isShowingQuote, onDismiss: screen.clearError) {
+        QuoteView(screen: screen)
+      }
   }
 
   @ViewBuilder private var content: some View {
@@ -59,7 +64,17 @@ struct RequestTrackingView: View {
         if let warning { WarningRow(message: warning) }
         summary(tracking)
         decisions(tracking)
+        quote(tracking)
         startCode(tracking)
+        if let diagnosis = tracking.diagnosis {
+          Section("Diagnostic") {
+            VStack(alignment: .leading, spacing: 4) {
+              Text(diagnosis.title)
+                .fontWeight(.medium)
+              Text(diagnosis.findings)
+            }
+          }
+        }
         Section("Étapes") {
           ForEach(tracking.steps) { StepRow(step: $0) }
         }
@@ -141,6 +156,35 @@ struct RequestTrackingView: View {
         }
       } header: {
         Text("Aucun technicien disponible")
+      }
+    }
+  }
+
+  /// Mis en avant tant qu'il attend une réponse, simple ligne ensuite.
+  @ViewBuilder private func quote(_ tracking: RequestTracking) -> some View {
+    if tracking.isQuoteUnavailable {
+      WarningRow(message: "Devis indisponible. Tirez l'écran vers le bas pour réessayer.")
+    }
+    if let quote = tracking.quote {
+      Section("Devis") {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(quote.title)
+            .fontWeight(.medium)
+          if let slot = quote.slot { Text(slot) }
+          if quote.awaitsDecision, let explanation = quote.explanation {
+            Text(explanation)
+              .font(.subheadline)
+              .foregroundStyle(Color(.inkMuted))
+          }
+        }
+        .accessibilityElement(children: .combine)
+        LabeledContent("Réparation TTC", value: quote.total)
+        if quote.awaitsDecision {
+          PrimaryButton("Lire le devis et répondre") { isShowingQuote = true }
+        } else {
+          Button("Lire le devis") { isShowingQuote = true }
+            .frame(minHeight: 44)
+        }
       }
     }
   }

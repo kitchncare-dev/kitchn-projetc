@@ -24,7 +24,8 @@ actor FakeServer: HTTPTransport {
   private var offline = false
 
   /// Réponses successives d'une route ; la dernière se répète.
-  func on(_ route: String, _ answers: Answer...) { self.answers[route] = answers }
+  func on(_ route: String, _ answers: Answer...) { on(route, answers: answers) }
+  func on(_ route: String, answers: [Answer]) { self.answers[route] = answers }
   func cutNetwork(_ cut: Bool = true) { offline = cut }
   func count(_ route: String) -> Int { calls.filter { $0 == route }.count }
 

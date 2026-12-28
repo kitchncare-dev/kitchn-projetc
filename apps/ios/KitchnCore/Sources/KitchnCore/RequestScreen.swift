@@ -19,6 +19,7 @@ public final class RequestScreen {
     case delete
     case acceptPriceIncrease
     case declinePriceIncrease
+    case quote(id: String, QuoteDecision)
   }
 
   public private(set) var state = State.loading
@@ -31,6 +32,8 @@ public final class RequestScreen {
 
   /// La même tant que la relance n'a pas abouti : une réponse perdue ne relance pas deux fois
   private var relaunchKey = UUID().uuidString
+  /// Même rôle, pour l'acceptation du devis
+  private let acceptKey = UUID().uuidString
   private let session: AppSession
   private let requestID: String
 
@@ -50,8 +53,11 @@ public final class RequestScreen {
 
   public func refresh() async {
     if case .failed = state { state = .loading }
+    var previous: RequestTracking?
+    if case .loaded(let tracking, _) = state { previous = tracking }
     do throws(APIError) {
-      state = .loaded(try await session.api.tracking(requestID: requestID), warning: nil)
+      let tracking = try await session.api.tracking(requestID: requestID, previous: previous)
+      state = .loaded(tracking, warning: nil)
     } catch {
       // L'écran a été quitté pendant l'appel : ce n'est pas une panne
       guard !Task.isCancelled else { return }
@@ -91,6 +97,9 @@ public final class RequestScreen {
     return true
   }
 
+  /// L'écran où l'erreur s'affichait est quitté.
+  public func clearError() { decisionError = nil }
+
   private func send(_ decision: Decision) async throws(APIError) {
     switch decision {
     case .cancel(let reason): try await session.api.cancel(requestID: requestID, reason: reason)
@@ -102,6 +111,8 @@ public final class RequestScreen {
       try await session.api.answerPriceIncrease(requestID: requestID, accept: true)
     case .declinePriceIncrease:
       try await session.api.answerPriceIncrease(requestID: requestID, accept: false)
+    case .quote(let id, let answer):
+      try await session.api.answer(quoteID: id, answer, key: acceptKey)
     }
   }
 

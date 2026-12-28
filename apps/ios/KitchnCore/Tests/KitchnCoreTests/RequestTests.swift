@@ -155,9 +155,16 @@ struct RequestTests {
 
   // MARK: Suivi
 
+  private func noQuote() async {
+    for document in ["diagnosis", "quote"] {
+      await server.on("\(Self.detail)/\(document)", .refusal(404, "not_found"))
+    }
+  }
+
   @Test("technicien en route : nom abrégé, arrivée prévue, code et étapes dans l'ordre")
   func trackingOnTheWay() async throws {
     await server.on(Self.detail, Sample.request(assignment: Sample.assignment))
+    await noQuote()
     await server.on("\(Self.detail)/status-history", Sample.history)
     await server.on("\(Self.detail)/start-code", Sample.startCode)
     let screen = RequestScreen(session: try await session(), requestID: "r1")
@@ -178,6 +185,7 @@ struct RequestTests {
   @Test("historique et code illisibles : la fiche s'affiche quand même, et le dit")
   func partialTracking() async throws {
     await server.on(Self.detail, Sample.request(assignment: Sample.assignment))
+    await noQuote()
     await server.on("\(Self.detail)/status-history", .refusal(500, "internal_error"))
     await server.on("\(Self.detail)/start-code", .refusal(500, "internal_error"))
     let screen = RequestScreen(session: try await session(), requestID: "r1")
