@@ -8,12 +8,17 @@ extension Date {
   public var dayAndTime: String { "\(formatted(Self.style.day().month(.wide))) à \(time)" }
   /// « mar. 8 décembre à 09:00 »
   var weekdayAndTime: String {
-    "\(formatted(Self.style.weekday(.abbreviated).day().month(.wide))) à \(time)"
+    "\(weekday) à \(time)"
   }
+  /// « lun. 4 janvier »
+  var weekday: String { formatted(Self.style.weekday(.abbreviated).day().month(.wide)) }
+  /// « 24 déc. »
+  var shortDay: String { formatted(Self.style.day().month(.abbreviated)) }
+  /// « décembre 2026 »
+  var monthAndYear: String { formatted(Self.style.month(.wide).year()) }
   /// « 14:05 » aujourd'hui, « 24 déc., 14:05 » un autre jour
   func recent(now: Date = .now) -> String {
-    let isToday = day == now.day
-    return isToday ? time : "\(formatted(Self.style.day().month(.abbreviated))), \(time)"
+    day == now.day ? time : "\(shortDay), \(time)"
   }
   /// « 14:05 »
   var time: String { formatted(Self.style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
@@ -24,12 +29,21 @@ extension Date {
 
   /// 9 h à Paris, dans quelques jours
   static func atNine(daysFromNow days: Int, now: Date) -> Date? {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = .paris
+    let calendar = Calendar.paris
     return calendar.date(byAdding: .day, value: days, to: now).flatMap {
       calendar.date(bySettingHour: 9, minute: 0, second: 0, of: $0)
     }
   }
+}
+
+extension Calendar {
+  /// Calendrier français, semaine du lundi au dimanche
+  public static let paris: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.locale = Locale(identifier: "fr_FR")
+    calendar.timeZone = .paris
+    return calendar
+  }()
 }
 
 extension TimeZone {

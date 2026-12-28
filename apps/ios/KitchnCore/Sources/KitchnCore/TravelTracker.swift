@@ -39,7 +39,8 @@ public protocol Locator: AnyObject {
   func updates() -> AsyncStream<LocatorUpdate>
 }
 
-/// Partage la position pendant un trajet, et jamais en dehors : du départ à l'arrivée confirmée. Vit aussi longtemps que
+/// Partage la position du départ à l'arrivée confirmée et, à la demande du technicien, pour confirmer sa présence avant
+/// une réparation planifiée ; jamais en dehors. Vit aussi longtemps que
 /// l'espace technicien, pour continuer quand la mission n'est plus à l'écran.
 @MainActor
 @Observable
@@ -52,6 +53,13 @@ public final class TravelTracker {
   public private(set) var problem: String?
   /// Le problème se règle dans les réglages du téléphone
   public private(set) var needsSettings = false
+
+  /// Fin du partage demandé pour confirmer une présence ; `nil` pendant un trajet
+  private var presenceLimit: Date?
+  public var isConfirmingPresence: Bool { presenceLimit != nil }
+
+  /// Le partage demandé s'arrête seul : le technicien peut oublier de démarrer
+  static let maximumPresence: TimeInterval = 30 * 60
 
   private let session: AppSession
   private let locator: any Locator
@@ -79,9 +87,16 @@ public final class TravelTracker {
   func update(_ mission: Mission) {
     if mission.isTravelling {
       if missionID != mission.id, refusedID != mission.id { start(mission.id) }
-    } else {
+    } else if !(isConfirmingPresence && mission.canConfirmPresence) {
       stop(mission.id)
     }
+  }
+
+  /// Demandé par le technicien, revenu pour une réparation planifiée.
+  public func confirmPresence(_ mission: Mission, now: Date = .now) {
+    guard mission.canConfirmPresence else { return }
+    start(mission.id)
+    presenceLimit = now.addingTimeInterval(Self.maximumPresence)
   }
 
   func currentPosition() async -> Position? { await locator.current() }
@@ -95,6 +110,7 @@ public final class TravelTracker {
     for task in tasks { task.cancel() }
     tasks = []
     missionID = nil
+    presenceLimit = nil
     latest = nil
     problem = nil
     needsSettings = false
@@ -147,6 +163,7 @@ public final class TravelTracker {
   /// Une position vaut pour l'instant présent : sans réseau elle n'est pas gardée, la suivante partira.
   private func send() async {
     guard let id = missionID, let latest, !isSending else { return }
+    if let presenceLimit, presenceLimit < .now { return stop() }
     isSending = true
     defer { isSending = false }
     do throws(APIError) {

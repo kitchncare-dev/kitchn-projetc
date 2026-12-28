@@ -28,6 +28,7 @@ struct TechnicianTests {
   private func session() async throws -> AppSession {
     await server.on("POST v1/auth/refresh", Sample.tokens("2"))
     await server.on(Self.unread, .init(body: #"{"unread_count": 2}"#))
+    await server.on("\(Self.mission)/intervention", .refusal(404, "intervention_not_found"))
     return AppSession(api: try makeAPI(server, MemoryTokenStore("refresh-1")))
   }
 
@@ -485,7 +486,7 @@ struct TechnicianTests {
 
 /// GPS simulé.
 @MainActor
-private final class FakeLocator: Locator {
+final class FakeLocator: Locator {
   private var continuation: AsyncStream<LocatorUpdate>.Continuation?
   private let stream: AsyncStream<LocatorUpdate>
   private let stopped = Flag()
@@ -510,7 +511,7 @@ private final class FakeLocator: Locator {
 }
 
 extension Sample {
-  fileprivate static func decoded<Value: Decodable>(
+  static func decoded<Value: Decodable>(
     _ answer: FakeServer.Answer, _ type: Value.Type = Mission.self
   ) throws -> Value {
     try Reply(body: Data(answer.body.utf8)).decoded()
@@ -520,7 +521,7 @@ extension Sample {
     .init(body: #"{"items": [\#(missions.map(\.body).joined(separator: ","))], "total": 1}"#)
   }
 
-  fileprivate static func quote(
+  static func quote(
     status: String, actions: String, slot: String = "null"
   ) -> FakeServer.Answer {
     .init(
@@ -572,13 +573,13 @@ extension Sample {
         """)
   }
 
-  fileprivate static func mission(
+  static func mission(
     scheduled: String? = nil, travel: Bool = false, arrival: String = "NOT_ON_SITE",
-    isLate: Bool = false, isTracked: Bool = false
+    isLate: Bool = false, isTracked: Bool = false, presence: String? = nil
   ) -> FakeServer.Answer {
     let travel = travel || isTracked
     let actions =
-      isTracked
+      isTracked || presence != nil
       ? #""send_position", "withdraw""#
       : isLate ? #""confirm_on_the_way""# : #""withdraw""#
     return .init(
@@ -591,7 +592,7 @@ extension Sample {
           "method": \(arrival == "CONFIRMED" ? #""CODE""# : "null"), "last_distance_m": null},
          "lateness": {"expected_arrival_at": \(travel ? #""2026-12-24T10:05:00.000Z""# : "null"),
           "late_since": null, "reply_before": \(isLate ? #""2026-12-24T10:15:00.000Z""# : "null")},
-         "scheduled_start": null,
+         "scheduled_start": \(presence.map { #"{"status": "\#($0)", "confirms_at": null}"# } ?? "null"),
          "service_request": {"id": "r1", "status": "ASSIGNED",
           "urgency": "\(scheduled == nil ? "URGENT" : "SCHEDULED")",
           "scheduled_for": \(scheduled.map { "\"\($0)\"" } ?? "null"),

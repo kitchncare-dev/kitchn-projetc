@@ -57,7 +57,15 @@ public struct Mission: Decodable, Equatable, Identifiable, Sendable {
   }
 
   /// Retour chez le client pour une réparation planifiée
-  struct ScheduledStart: Decodable, Equatable, Sendable { let status: String }
+  struct ScheduledStart: Decodable, Equatable, Sendable {
+    let status: String
+    let confirmsAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+      case status
+      case confirmsAt = "confirms_at"
+    }
+  }
 
   public let id: String
   let travelStartedAt: Date?
@@ -82,6 +90,7 @@ public enum MissionAction: String, Sendable {
   case confirmOnTheWay = "confirm_on_the_way"
   case withdraw
   case enterCode = "enter_start_code"
+  case sendPosition = "send_position"
 }
 
 extension Mission {
@@ -129,7 +138,23 @@ extension Mission {
   /// En trajet : la position se partage, du départ à l'arrivée confirmée.
   var isTravelling: Bool {
     travelStartedAt != nil && arrival.status != "CONFIRMED"
-      && allowedActions.contains("send_position")
+      && allows(.sendPosition)
+  }
+
+  /// Réparation planifiée, pas encore démarrée : la présence sur place peut remplacer le code du client.
+  public var canConfirmPresence: Bool { scheduledStart != nil && allows(.sendPosition) }
+  public var isPresenceConfirmed: Bool { scheduledStart?.status == "CONFIRMED" }
+
+  public var presence: String {
+    switch scheduledStart?.status {
+    case "CONFIRMED":
+      return "Présence confirmée : démarrez sans code tant que vous restez sur place."
+    case "CHECKING":
+      let time = scheduledStart?.confirmsAt.map { "vers \($0.time)" } ?? "bientôt"
+      return "Vous êtes sur place : démarrage sans code possible \(time) si vous y restez."
+    default:
+      return "Sans code, votre position confirme votre présence après quelques minutes sur place."
+    }
   }
 
   /// Parti et pas encore arrivé : un souci de position se dit.

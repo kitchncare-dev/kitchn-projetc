@@ -82,6 +82,8 @@ captures() {
   xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/attachments > /dev/null
   jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' build/attachments/manifest.json |
     while IFS=$'\t' read -r file name; do
+      # Le manifeste cite parfois une image d'échec qui n'est pas exportée
+      [ -f "build/attachments/$file" ] || continue
       case "$file" in
         *.png | *.jpg | *.jpeg | *.heic) cp "build/attachments/$file" "build/captures/${name%%_*}.${file##*.}" ;;
       esac

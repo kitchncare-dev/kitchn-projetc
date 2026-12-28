@@ -45,9 +45,10 @@ final class TechnicianUITests: XCTestCase {
     let found = app.descendants(matching: .any)["Oui, cause identifiée"].firstMatch
     XCTAssertTrue(found.waitForExistence(timeout: 10))
     found.tap()
-    let findings = app.descendants(matching: .any)["Constat"].firstMatch
+    let findings = app.descendants(matching: .any)["findings"].firstMatch
     findings.tap()
     findings.typeText("Résistance de sole hors service.")
+    app.buttons["OK"].tap()
     capture(app, name: "32-rapport")
     tap(app.buttons["Envoyer le rapport"], in: app)
 
@@ -65,6 +66,82 @@ final class TechnicianUITests: XCTestCase {
     ).firstMatch
     XCTAssertTrue(sent.waitForExistence(timeout: 10))
     capture(app, name: "34-mission-devis")
+  }
+
+  @MainActor
+  func testRepairThenHistory() throws {
+    let app = launch("technicianRepair")
+    let missions = app.tabBars.buttons["Missions"]
+    XCTAssertTrue(missions.waitForExistence(timeout: 30))
+    missions.tap()
+    let mission = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS 'Armoire froide positive'")
+    ).firstMatch
+    XCTAssertTrue(mission.waitForExistence(timeout: 10))
+    mission.tap()
+    tap(app.buttons["Démarrer l'intervention"], in: app)
+    XCTAssertTrue(app.buttons["Compte rendu et fin"].waitForExistence(timeout: 10))
+    capture(app, name: "35-intervention")
+
+    tap(app.buttons["Compte rendu et fin"], in: app)
+    let work = app.descendants(matching: .any)["workDone"].firstMatch
+    XCTAssertTrue(work.waitForExistence(timeout: 10))
+    work.tap()
+    work.typeText("Résistance de sole remplacée.")
+    app.buttons["OK"].tap()
+    app.descendants(matching: .any)["Oui, remis en service"].firstMatch.tap()
+    capture(app, name: "36-compte-rendu")
+    tap(app.buttons["Terminer l'intervention"], in: app)
+    let confirm = app.alerts.buttons["Terminer"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+    confirm.tap()
+    XCTAssertTrue(app.staticTexts["Mission close"].waitForExistence(timeout: 10))
+
+    app.navigationBars.buttons.firstMatch.tap()
+    let past = app.segmentedControls.buttons["Terminées"]
+    XCTAssertTrue(past.waitForExistence(timeout: 10))
+    past.tap()
+    let closed = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS 'Machine à glaçons'")
+    ).firstMatch
+    XCTAssertTrue(closed.waitForExistence(timeout: 10))
+    closed.tap()
+    XCTAssertTrue(app.staticTexts["Avis du client"].waitForExistence(timeout: 10))
+    capture(app, name: "37-mission-terminee")
+  }
+
+  @MainActor
+  func testFinancesAndProfile() throws {
+    let app = launch("technician")
+    let finances = app.tabBars.buttons["Finances"]
+    XCTAssertTrue(finances.waitForExistence(timeout: 30))
+    finances.tap()
+    XCTAssertTrue(app.staticTexts["Décembre 2026"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Main-d'œuvre"].waitForExistence(timeout: 10))
+    capture(app, name: "38-finances")
+
+    app.tabBars.buttons["Compte"].tap()
+    tap(app.buttons["Horaires et absences"], in: app)
+    let monday = app.switches["Lundi"]
+    XCTAssertTrue(monday.waitForExistence(timeout: 10))
+    capture(app, name: "39-horaires")
+    tap(app.buttons["Ajouter une absence"], in: app)
+    XCTAssertTrue(app.buttons["Ajouter l'absence"].waitForExistence(timeout: 10))
+    app.buttons["Fermer"].tap()
+    let back = app.navigationBars.buttons.firstMatch
+    back.tap()
+
+    tap(app.buttons["Zone d'intervention"], in: app)
+    XCTAssertTrue(app.textFields["Ville"].waitForExistence(timeout: 10))
+    capture(app, name: "40-zone")
+    back.tap()
+    tap(app.buttons["Compétences"], in: app)
+    XCTAssertTrue(app.buttons["Four mixte"].waitForExistence(timeout: 10))
+    capture(app, name: "41-competences")
+    back.tap()
+    tap(app.buttons["Mon équipe"], in: app)
+    XCTAssertTrue(app.buttons["Retirer de l'équipe"].waitForExistence(timeout: 10))
+    capture(app, name: "42-equipe")
   }
 
   /// Attend un bouton, le fait défiler jusqu'à l'écran, puis l'actionne.

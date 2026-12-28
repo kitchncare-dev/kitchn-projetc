@@ -5,6 +5,7 @@ import SwiftUI
 struct AccountView: View {
   let session: AppSession
   let account: Account
+  var isTechnician = false
   /// Espace affiché, gardé sur l'appareil (`RootView`)
   @AppStorage("space") private var space = Space.customer
   @State private var isConfirmingSignOut = false
@@ -33,6 +34,7 @@ struct AccountView: View {
             }
           }
         }
+        if isTechnician { activity }
         Section("Organisations") {
           if account.organizations.isEmpty {
             Text("Aucune organisation")
@@ -64,6 +66,33 @@ struct AccountView: View {
       .scrollContentBackground(.hidden)
       .background(Color(.paper))
       .navigationTitle("Compte")
+    }
+  }
+
+  private var activity: some View {
+    Section("Mon activité") {
+      NavigationLink {
+        ScheduleView(session: session)
+      } label: {
+        Label("Horaires et absences", systemImage: "clock")
+      }
+      NavigationLink {
+        ZoneView(session: session)
+      } label: {
+        Label("Zone d'intervention", systemImage: "map")
+      }
+      NavigationLink {
+        SkillsView(session: session)
+      } label: {
+        Label("Compétences", systemImage: "wrench.and.screwdriver")
+      }
+      if let team = account.organizations.first(where: \.managesTeam) {
+        NavigationLink {
+          TeamView(session: session, organizationID: team.id)
+        } label: {
+          Label("Mon équipe", systemImage: "person.2")
+        }
+      }
     }
   }
 }

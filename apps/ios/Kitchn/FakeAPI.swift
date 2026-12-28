@@ -30,15 +30,23 @@
       case newCustomer
       /// Technicien en ligne, avec une proposition en attente
       case technician
+      /// Technicien sur place, devis accepté : réparation à démarrer
+      case technicianRepair
       case offline
       /// Compte créé par une société, mot de passe provisoire
       case provisional
 
+      var isTechnician: Bool { self == .technician || self == .technicianRepair }
       var isSignedIn: Bool { self != .signedOut && self != .refused }
     }
 
     let scenario: Scenario
-    private let trip = Trip()
+    private let trip: Trip
+
+    init(scenario: Scenario) {
+      self.scenario = scenario
+      trip = Trip(step: scenario == .technicianRepair ? .agreed : .accepted)
+    }
 
     func send(_ request: URLRequest) async throws -> (body: Data, status: Int) {
       if scenario == .offline { throw URLError(.notConnectedToInternet) }
@@ -58,7 +66,7 @@
       case "me/organizations":
         return answer(
           """
-          {"items": [\(scenario == .technician ? FakeData.technician : FakeData.customer)]}
+          {"items": [\(scenario.isTechnician ? FakeData.technician : FakeData.customer)]}
           """)
       case "technician-profile/presence", "technician-profile/online-status":
         return answer(FakeData.online)
@@ -68,8 +76,9 @@
       case "offers/1": return answer(FakeData.offer("PENDING"))
       case "1/accept": return answer(FakeData.offer("ACCEPTED"))
       case "me/assignments":
-        return answer(#"{"items": [\#(FakeData.mission(trip.step))], "total": 1}"#)
-      case "assignments/1": return answer(FakeData.mission(trip.step))
+        let isClosed = trip.step == .closed
+        return answer(#"{"items": [\#(isClosed ? "" : FakeData.mission(trip.step))]}"#)
+      case "assignments/1" where trip.step < .closed: return answer(FakeData.mission(trip.step))
       case "1/start-travel":
         trip.move(to: .onTheWay)
         return answer(FakeData.mission(trip.step))
@@ -84,7 +93,28 @@
       case "1/quote" where request.httpMethod == "POST":
         trip.move(to: .quoted)
         return answer(FakeData.sentQuote, status: 201)
+      case "1/quote" where trip.step >= .agreed:
+        return answer(FakeData.quote("ACCEPTED", history: FakeData.received, actions: ""))
       case "1/quote" where trip.step >= .quoted: return answer(FakeData.sentQuote)
+      case "1/intervention" where request.httpMethod == "POST":
+        trip.move(to: .started)
+        return answer(FakeData.startedIntervention, status: 201)
+      case "1/intervention" where trip.step == .started:
+        return answer(FakeData.startedIntervention)
+      case "1/intervention" where trip.step == .closed: return answer(FakeData.report)
+      case "intervention/report": return answer(FakeData.startedIntervention)
+      case "intervention/complete":
+        trip.move(to: .closed)
+        return answer(FakeData.report)
+      case "me/interventions": return answer(FakeData.pastMissions)
+      case "1/review": return answer(FakeData.receivedReview)
+      case "me/finances", "1/finances": return answer(FakeData.finances)
+      case "finances/operations": return answer(FakeData.financeOperations)
+      case "technician-profile/coverage", "technician-profile/availability":
+        return answer(FakeData.coverage)
+      case "catalog/categories": return answer(FakeData.categories)
+      case "catalog/equipment-types": return answer(FakeData.equipmentTypes)
+      case "1/technicians": return answer(FakeData.team)
       case "1/establishments": return answer(FakeData.establishments)
       case "1/equipment": return answer(FakeData.equipment)
       case "1/travel-fee-estimate":
@@ -166,7 +196,8 @@
       """
     static let technician = """
       {"id": "1", "type": "TECHNICIAN", "legal_name": "Froid Service", "trade_name": null,
-       "role": "TECHNICIAN_MEMBER", "permissions": []}
+       "role": "TECHNICIAN_OWNER", "permissions": ["technician.manage"],
+       "technician_structure": "COMPANY"}
       """
 
     static let online = """
@@ -378,6 +409,93 @@
         {"id": "2", "kind": "AFTER", "mime_type": "image/jpeg", "expired": false}]}
       """
 
+    static let startedIntervention = """
+      {"started_at": "2026-12-24T09:30:00.000Z", "completed_at": null, "back_in_service": null,
+       "work_done": null, "remark": null,
+       "replaced_parts": [{"label": "Résistance de sole 3 kW", "reference": null, "quantity": 1}],
+       "photos": [{"id": "1", "kind": "BEFORE", "mime_type": "image/jpeg", "expired": false}],
+       "allowed_actions": ["save_report", "add_photo", "remove_photo"]}
+      """
+
+    static let pastMissions = """
+      {"items": [{"id": "1", "assigned_at": "2026-12-20T13:12:00.000Z",
+       "completed_at": "2026-12-20T16:00:00.000Z", "technician_fee_cents": 3570,
+       "outcome": "INTERVENTION", "equipment_name": "Machine à glaçons",
+       "description": "Ne produit plus de glaçons.",
+       "place": {"name": "Le Zinc", "kind": "RESTAURANT", "address_line1": "12 rue des Lilas",
+        "address_line2": null, "postal_code": "75011", "city": "Paris"}}], "total": 1}
+      """
+
+    static let receivedReview = """
+      {"review": {"punctuality_rating": 5, "competence_rating": 4,
+       "comment": "Rapide et clair.", "comment_hidden": false, "author_first_name": "Camille",
+       "created_at": "2026-12-21T09:00:00.000Z", "report": null,
+       "allowed_actions": ["report"]}}
+      """
+
+    static let finances = """
+      {"month": "2026-12", "currency": "EUR", "total_cents": 34260, "travel_cents": 8400,
+       "repair_cents": 25860, "repair_subtotal_cents": 21550, "repair_vat_cents": 4310,
+       "net_total_cents": 33000, "net_travel_cents": 7140, "previous_total_cents": 28000,
+       "previous_net_total_cents": 27500,
+       "breakdown": {"travel_cents": 7140, "parts_cents": 10860, "labor_cents": 15000,
+        "other_cents": 0},
+       "operations_count": 3, "by_establishment": null, "by_equipment": null}
+      """
+
+    static let financeOperations = """
+      {"items": [
+       {"id": "1", "kind": "REPAIR", "occurred_at": "2026-12-20T15:10:00.000Z",
+        "establishment_name": "Le Zinc", "equipment_name": "Machine à glaçons",
+        "amount_cents": 25860, "net_cents": 25860},
+       {"id": "2", "kind": "TRAVEL", "occurred_at": "2026-12-20T13:40:00.000Z",
+        "establishment_name": "Le Zinc", "equipment_name": "Machine à glaçons",
+        "amount_cents": 4200, "net_cents": 3570},
+       {"id": "3", "kind": "TRAVEL", "occurred_at": "2026-12-11T08:20:00.000Z",
+        "establishment_name": "Chez Marius", "equipment_name": "Four mixte",
+        "amount_cents": 4200, "net_cents": 3570}], "total": 3}
+      """
+
+    static let coverage = """
+      {"availability": {"is_available": true, "weekly_hours": [
+        {"weekday": 1, "start": "08:00", "end": "12:00"},
+        {"weekday": 1, "start": "14:00", "end": "18:00"},
+        {"weekday": 2, "start": "08:00", "end": "18:00"}], "time_zone": "Europe/Paris"},
+       "upcoming_time_off": [{"id": "1", "starts_at": "2027-01-03T23:00:00.000Z",
+        "ends_at": "2027-01-08T23:00:00.000Z", "reason": "Congés"}],
+       "skills": {"categories": [{"id": "cold"}],
+        "equipment_types": [{"id": "oven"}]},
+       "service_area": {"address_line1": "4 rue des Artisans", "address_line2": null,
+        "postal_code": "75011", "city": "Paris", "radius_km": 30, "department_codes": ["93"]},
+       "allowed_actions": ["update"]}
+      """
+
+    static let categories = """
+      [{"id": "hot", "name": "Chaud", "children": [
+         {"id": "cooking", "name": "Cuisson", "children": []},
+         {"id": "washing", "name": "Laverie", "children": []}]},
+       {"id": "cold", "name": "Froid", "children": [
+         {"id": "storage", "name": "Conservation", "children": []}]}]
+      """
+
+    static let equipmentTypes = """
+      {"items": [{"id": "oven", "name": "Four mixte", "category_id": "cooking"},
+       {"id": "dishwasher", "name": "Lave-vaisselle à capot", "category_id": "washing"},
+       {"id": "fridge", "name": "Armoire froide positive", "category_id": "storage"}], "total": 3}
+      """
+
+    static let team = """
+      {"items": [
+       {"technician_profile_id": "1", "first_name": "Camille", "last_name": "Durand",
+        "email": "camille@example.com", "role": "OWNER", "verification_status": "ACCEPTED",
+        "provisional_account": false, "online": true, "active_missions": 1,
+        "allowed_actions": []},
+       {"technician_profile_id": "2", "first_name": "Karim", "last_name": "Benali",
+        "email": "karim@example.com", "role": "MEMBER", "verification_status": "ACCEPTED",
+        "provisional_account": true, "online": false, "active_missions": 0,
+        "allowed_actions": ["reset_password", "remove"]}]}
+      """
+
     static let establishments = """
       {"items": [{"id": "1", "name": "Le Zinc", "archived_at": null}]}
       """
@@ -413,12 +531,14 @@
   /// Avancement de la mission simulée : une relecture ne revient pas en arrière.
   private final class Trip: Sendable {
     enum Step: Int, Comparable {
-      case accepted, onTheWay, onSite, reported, quoted
+      case accepted, onTheWay, onSite, reported, quoted, agreed, started, closed
 
       static func < (left: Self, right: Self) -> Bool { left.rawValue < right.rawValue }
     }
 
-    private let current = Mutex(Step.accepted)
+    private let current: Mutex<Step>
+
+    init(step: Step) { current = Mutex(step) }
 
     var step: Step { current.withLock { $0 } }
     func move(to step: Step) { current.withLock { $0 = step } }

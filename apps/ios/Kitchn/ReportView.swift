@@ -4,6 +4,7 @@ import SwiftUI
 /// Rapport rapide du technicien, avant le devis. Présenté en feuille ; la saisie est gardée si elle est fermée.
 struct ReportView: View {
   @State private var form: ReportForm
+  @FocusState private var isWriting: Bool
   private let onSent: @MainActor () async -> Void
   @Environment(\.dismiss) private var dismiss
 
@@ -26,7 +27,8 @@ struct ReportView: View {
         Section {
           TextField("Constat", text: $form.findings, axis: .vertical)
             .lineLimit(5...12)
-            .accessibilityIdentifier("Constat")
+            .focused($isWriting)
+            .accessibilityIdentifier("findings")
         } header: {
           Text("Constat")
         } footer: {
@@ -35,6 +37,7 @@ struct ReportView: View {
         Section {
           if let error = form.error { FormError(message: error) }
           PrimaryButton("Envoyer le rapport", isRunning: form.isSending) {
+            isWriting = false
             await form.send()
             guard form.isSent else { return }
             await onSent()
@@ -53,6 +56,11 @@ struct ReportView: View {
         ToolbarItem(placement: .cancellationAction) {
           Button("Fermer") { dismiss() }
             .disabled(form.isSending)
+        }
+        // Le clavier couvre le bouton d'envoi, et sa touche retour va à la ligne
+        ToolbarItemGroup(placement: .keyboard) {
+          Spacer()
+          Button("OK") { isWriting = false }
         }
       }
     }

@@ -28,14 +28,9 @@ public struct RequestTracking: Equatable, Sendable {
     }
   }
 
-  public var photosBefore: [Media] { photos(kind: "BEFORE") }
-  public var photosAfter: [Media] { photos(kind: "AFTER") }
-
-  private func photos(kind: String) -> [Media] {
+  public func photos(_ kind: PhotoKind) -> [Media] {
     let path = "v1/service-requests/\(request.id)/intervention/photos"
-    return (closing?.report?.photos ?? []).filter { $0.kind == kind }.map {
-      $0.file.media(path: "\(path)/\($0.id)/download")
-    }
+    return closing?.report?.photos(kind, under: path).map(\.media) ?? []
   }
 
   /// Avancement plus précis que le statut : le technicien peut être en route ou déjà arrivé.

@@ -18,12 +18,23 @@ public final class MissionScreen {
     case startTravel, confirmOnTheWay, confirmArrival, withdraw
     /// Créneau proposé par le client
     case acceptSlot
+    /// Réparation acceptée ou planifiée
+    case startIntervention
+    /// Clôture avec le seul rapport
+    case close
   }
 
-  /// Une fois sur place : rapport et devis déjà envoyés
+  /// Une fois sur place : rapport et devis envoyés, intervention démarrée
   public struct Work: Equatable, Sendable {
     public let diagnosis: Diagnosis?
     public let quote: Quote?
+    public fileprivate(set) var intervention: InterventionReport?
+
+    public var canStart: Bool { intervention == nil && quote?.isAgreed == true }
+    /// Le devis est facultatif : sans lui, ou s'il a expiré, le rapport suffit
+    public var canClose: Bool {
+      diagnosis != nil && intervention == nil && (quote == nil || quote?.status == .expired)
+    }
   }
 
   public private(set) var state = State.loading
@@ -49,11 +60,18 @@ public final class MissionScreen {
   private let session: AppSession
   private let tracker: TravelTracker
   public let missionID: String
+  public let photos: InterventionPhotos
+  /// La même d'un essai à l'autre : la mission n'est jamais clôturée deux fois
+  private let closingKey = UUID().uuidString
+  /// Change avec chaque réponse à une action : une lecture commencée avant est alors périmée
+  private var workRevision = 0
 
   public init(session: AppSession, tracker: TravelTracker, missionID: String) {
     self.session = session
     self.tracker = tracker
     self.missionID = missionID
+    photos = InterventionPhotos(session: session, missionID: missionID)
+    photos.onChange = { [weak self] in self?.show($0) }
   }
 
   public var conversation: ConversationID { .assignment(missionID) }
@@ -79,8 +97,7 @@ public final class MissionScreen {
       switch (error, state) {
       case (.sessionEnded, _): return session.end()
       case (.refused(404, _, _), _):
-        state = .ended
-        tracker.stop(missionID)
+        end()
       case (_, .loaded(let mission, _)): state = .loaded(mission, warning: error.message)
       default: state = .failed(message: error.message)
       }
@@ -100,8 +117,14 @@ public final class MissionScreen {
     guard case .loaded(let mission, _) = state, mission.step() == .onSite else { return }
     async let diagnosis = session.api.diagnosis(missionID: missionID)
     async let quote = session.api.quote(missionID: missionID)
+    async let intervention = session.api.intervention(missionID: missionID)
+    let revision = workRevision
     do {
-      work = Work(diagnosis: try await diagnosis, quote: try await quote)
+      let read = Work(
+        diagnosis: try await diagnosis, quote: try await quote,
+        intervention: try await intervention)
+      guard revision == workRevision else { return }
+      work = read
       isWorkUnavailable = false
     } catch {
       if !Task.isCancelled { isWorkUnavailable = true }
@@ -113,6 +136,14 @@ public final class MissionScreen {
     error = nil
     if action == .confirmArrival, code.count != 4 {
       error = "Le code du client a quatre chiffres."
+      return
+    }
+    // Réparation planifiée : le code, sauf si la présence est confirmée
+    let isScheduled = work?.quote?.status == .scheduled
+    if action == .startIntervention, isScheduled, code.count != 4,
+      !code.isEmpty || !isPresenceConfirmed
+    {
+      error = "Saisissez les quatre chiffres du code du client."
       return
     }
     running = action
@@ -134,6 +165,15 @@ public final class MissionScreen {
       case .acceptSlot:
         guard let slot = work?.quote?.customerSlot else { break }
         try await session.api.accept(slot: slot, missionID: missionID)
+      case .startIntervention:
+        show(
+          try await session.api.startIntervention(
+            missionID: missionID, code: isScheduled && !code.isEmpty ? code : nil))
+        code = ""
+        tracker.stop(missionID)
+      case .close:
+        try await session.api.close(missionID: missionID, key: closingKey)
+        end()
       }
       running = nil
       if action == .acceptSlot || action == .confirmArrival { await refreshWork() }
@@ -147,6 +187,21 @@ public final class MissionScreen {
       default: break
       }
     }
+  }
+
+  private var isPresenceConfirmed: Bool {
+    if case .loaded(let mission, _) = state { mission.isPresenceConfirmed } else { false }
+  }
+
+  /// Intervention terminée ou mission clôturée : elle passe dans l'historique.
+  public func end() {
+    state = .ended
+    tracker.stop(missionID)
+  }
+
+  private func show(_ report: InterventionReport) {
+    workRevision += 1
+    work?.intervention = report
   }
 
   private func show(_ mission: Mission) {

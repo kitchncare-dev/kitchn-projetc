@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Espace technicien : les demandes proposées, les missions acceptées et le compte.
 struct TechnicianSpaceView: View {
-  private enum Section { case offers, missions, account }
+  private enum Section { case offers, missions, finances, account }
 
   let session: AppSession
   let account: Account
@@ -38,8 +38,11 @@ struct TechnicianSpaceView: View {
           MissionListView(session: session, tracker: tracker)
         }
       }
+      Tab("Finances", systemImage: "eurosign.circle", value: Section.finances) {
+        NavigationStack { FinanceView(session: session, side: .technician) }
+      }
       Tab("Compte", systemImage: "person.crop.circle", value: Section.account) {
-        AccountView(session: session, account: account)
+        AccountView(session: session, account: account, isTechnician: true)
       }
     }
     .task(id: scenePhase == .active) {
