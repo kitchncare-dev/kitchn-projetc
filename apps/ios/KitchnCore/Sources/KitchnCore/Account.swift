@@ -9,6 +9,8 @@ public struct User: Decodable, Equatable, Sendable {
   public let lastName: String
   /// Mot de passe provisoire, donné par une société : à remplacer avant toute autre action
   public let mustChoosePassword: Bool
+  /// Versions des documents légaux pas encore acceptées
+  let pendingLegalIDs: [String]
 
   public var fullName: String { "\(firstName) \(lastName)" }
 
@@ -18,6 +20,7 @@ public struct User: Decodable, Equatable, Sendable {
     case firstName = "first_name"
     case lastName = "last_name"
     case mustChoosePassword = "provisional_account"
+    case pendingLegalIDs = "pending_legal_document_ids"
   }
 }
 
@@ -36,6 +39,13 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
   public var canReadRequests: Bool { permissions.contains("request.read") }
 
   public var canCreateRequests: Bool { permissions.contains("request.create") }
+
+  public var canReadEquipment: Bool { permissions.contains("equipment.read") }
+
+  public var canManageEquipment: Bool { permissions.contains("equipment.manage") }
+
+  /// Créer un rangement, nécessaire au premier équipement d'un établissement.
+  public var canManageLibraries: Bool { permissions.contains("library.manage") }
 
   /// La personne gère les comptes des techniciens de l'organisation.
   public var managesTeam: Bool {

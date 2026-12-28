@@ -80,11 +80,15 @@ public final class NewRequestForm {
   private let submitKey = UUID().uuidString
 
   public init(
-    session: AppSession, organizationID: String, draftID: String? = nil, now: Date = .now
+    session: AppSession, organizationID: String, draftID: String? = nil,
+    equipment: EquipmentRecord? = nil, now: Date = .now
   ) {
     self.session = session
     self.organizationID = organizationID
     requestID = draftID
+    // Demande ouverte depuis la fiche d'un équipement
+    establishmentID = equipment?.establishmentID
+    equipmentID = equipment?.id
     let earliest = now.addingTimeInterval(24 * 3600)
     scheduleRange = earliest...now.addingTimeInterval(30 * 24 * 3600)
     scheduledFor = Date.atNine(daysFromNow: 2, now: now) ?? earliest
@@ -167,6 +171,21 @@ public final class NewRequestForm {
       show(error)
     }
     isLoadingEquipment = false
+  }
+
+  /// Équipement ajouté depuis ce formulaire : il est relu avec les autres, puis choisi.
+  public func didAdd(equipmentID id: String) async {
+    guard let establishment = establishmentID else { return }
+    error = nil
+    do throws(APIError) {
+      let items = try await session.api.equipment(
+        organizationID: organizationID, establishmentID: establishment)
+      guard establishmentID == establishment else { return }
+      equipment = items
+      if items.contains(where: { $0.id == id }) { equipmentID = id }
+    } catch {
+      show(error)
+    }
   }
 
   /// À relire quand l'établissement ou l'urgence change : le prix affiché est celui de la demande.

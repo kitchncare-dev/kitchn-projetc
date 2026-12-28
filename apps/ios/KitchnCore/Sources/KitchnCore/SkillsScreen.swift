@@ -105,16 +105,7 @@ public final class SkillsScreen {
 
   public var hasRemainingTypes: Bool { !remainingTypes.isEmpty }
 
-  public var shownTypes: [SkillType] {
-    let search = search.trimmingCharacters(in: .whitespaces)
-    let french = Locale(identifier: "fr_FR")
-    return remainingTypes.filter {
-      search.isEmpty
-        || $0.name.range(
-          of: search, options: [.caseInsensitive, .diacriticInsensitive], locale: french) != nil
-    }
-    .sorted { $0.name.compare($1.name, locale: french) == .orderedAscending }
-  }
+  public var shownTypes: [SkillType] { remainingTypes.matching(search) }
 
   public func isCovered(_ category: SkillCategory) -> Bool { covered.contains(category.id) }
 

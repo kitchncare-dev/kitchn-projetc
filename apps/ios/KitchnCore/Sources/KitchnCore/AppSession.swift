@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Ce que montre l'application : connexion, choix du mot de passe, ou espace de la personne.
+/// Ce que montre l'application : connexion, choix du mot de passe, documents légaux, ou espace de la personne.
 @MainActor
 @Observable
 public final class AppSession {
@@ -10,6 +10,8 @@ public final class AppSession {
     /// `notice` : pourquoi la personne n'est plus connectée, si elle l'était
     case signedOut(notice: String?)
     case choosingPassword(Account)
+    /// Documents légaux à accepter avant d'entrer
+    case acceptingTerms(Account)
     case signedIn(Account)
     case failed(message: String)
   }
@@ -55,6 +57,11 @@ public final class AppSession {
     await loadAccount()
   }
 
+  func accept(legalDocumentIDs ids: [String]) async throws(APIError) {
+    try await api.accept(legalDocumentIDs: ids)
+    await loadAccount()
+  }
+
   /// À appeler quand un écran reçoit `sessionEnded`.
   func end() {
     state = .signedOut(notice: APIError.sessionEnded.message)
@@ -65,7 +72,14 @@ public final class AppSession {
       let account = try await api.account()
       outbox.open(userID: account.user.id)
       drafts.open(userID: account.user.id)
-      state = account.user.mustChoosePassword ? .choosingPassword(account) : .signedIn(account)
+      state =
+        if account.user.mustChoosePassword {
+          .choosingPassword(account)
+        } else if !account.user.pendingLegalIDs.isEmpty {
+          .acceptingTerms(account)
+        } else {
+          .signedIn(account)
+        }
     } catch .sessionEnded {
       end()
     } catch {

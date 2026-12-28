@@ -1,0 +1,150 @@
+import Foundation
+import Observation
+
+/// Fiche d'un équipement : informations, photos et documents, archivage.
+@MainActor
+@Observable
+public final class EquipmentScreen {
+  public struct Content: Equatable, Sendable {
+    public let record: EquipmentRecord
+    public let facts: [EquipmentFact]
+    /// `nil` : illisibles pour le moment
+    public let documents: [EquipmentDocument]?
+  }
+
+  public enum State: Equatable, Sendable {
+    case loading
+    case loaded(Content)
+    case failed(message: String)
+  }
+
+  public private(set) var state = State.loading
+  public private(set) var isChanging = false
+  public private(set) var error: String?
+  /// Photo gardée après un échec, pour la renvoyer sans la reprendre
+  public private(set) var pendingPhoto: UploadedFile?
+
+  private let session: AppSession
+  private let equipmentID: String
+  private var details: [TypeAttribute]?
+
+  public init(session: AppSession, equipmentID: String) {
+    self.session = session
+    self.equipmentID = equipmentID
+  }
+
+  public func refresh() async {
+    if case .failed = state { state = .loading }
+    do throws(APIError) {
+      await show(try await session.api.equipmentRecord(equipmentID))
+    } catch {
+      guard !Task.isCancelled else { return }
+      if error == .sessionEnded { return session.end() }
+      if case .loaded = state {
+        self.error = error.message
+      } else {
+        state = .failed(message: error.message)
+      }
+    }
+  }
+
+  /// Fiche à jour, relue ou rendue par une modification.
+  public func show(_ record: EquipmentRecord) async {
+    if details == nil, let typeID = record.type?.id, !record.attributes.isEmpty {
+      details = try? await session.api.attributes(typeID: typeID)
+    }
+    let documents = try? await session.api.documents(equipmentID: equipmentID)
+    guard !Task.isCancelled else { return }
+    state = .loaded(
+      Content(record: record, facts: record.facts(details: details ?? []), documents: documents))
+  }
+
+  public func setArchived(_ isArchived: Bool) async {
+    await change { api throws(APIError) in
+      try await api.setArchived(isArchived, equipmentID: self.equipmentID)
+    }
+  }
+
+  public func add(_ photo: UploadedFile) async {
+    pendingPhoto = photo
+    await change { api throws(APIError) in
+      try await api.add(photo: photo, equipmentID: self.equipmentID)
+      self.pendingPhoto = nil
+      return try await api.equipmentRecord(self.equipmentID)
+    }
+  }
+
+  public func discardPhoto() {
+    pendingPhoto = nil
+    error = nil
+  }
+
+  /// Photo refusée avant l'envoi.
+  public func report(_ refusal: String) { error = refusal }
+
+  private func change(
+    _ action: @MainActor (APIClient) async throws(APIError) -> EquipmentRecord
+  ) async {
+    guard !isChanging else { return }
+    isChanging = true
+    error = nil
+    defer { isChanging = false }
+    do throws(APIError) {
+      await show(try await action(session.api))
+    } catch {
+      if error == .sessionEnded { session.end() } else { self.error = error.message }
+    }
+  }
+}
+
+/// Modification d'une fiche : ce qui distingue l'appareil, comme sur le site.
+@MainActor
+@Observable
+public final class EquipmentEditForm {
+  public var name: String
+  public var model: String
+  public var serialNumber: String
+  public var location: String
+  public var description: String
+  public private(set) var isSaving = false
+  public private(set) var error: String?
+
+  private let session: AppSession
+  private let record: EquipmentRecord
+
+  public init(session: AppSession, record: EquipmentRecord) {
+    self.session = session
+    self.record = record
+    name = record.name ?? ""
+    model = record.model ?? ""
+    serialNumber = record.serialNumber ?? ""
+    location = record.location ?? ""
+    description = record.description ?? ""
+  }
+
+  /// La fiche enregistrée, ou `nil` après un refus.
+  public func save() async -> EquipmentRecord? {
+    guard !isSaving else { return nil }
+    isSaving = true
+    error = nil
+    defer { isSaving = false }
+    do throws(APIError) {
+      return try await session.api.update(
+        equipmentID: record.id,
+        with: EquipmentChanges(
+          name: name.filled, model: model.filled, serialNumber: serialNumber.filled,
+          location: location.filled, description: description.filled, version: record.version))
+    } catch {
+      if error == .sessionEnded { session.end() } else { self.error = error.message }
+      return nil
+    }
+  }
+}
+
+extension String {
+  /// Sans espaces autour ; `nil` si rien n'est écrit.
+  var filled: String? {
+    let text = trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.isEmpty ? nil : text
+  }
+}

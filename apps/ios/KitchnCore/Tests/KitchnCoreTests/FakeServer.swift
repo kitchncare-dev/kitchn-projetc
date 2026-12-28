@@ -71,12 +71,12 @@ enum Sample {
         """)
   }
 
-  static func me(provisional: Bool = false) -> FakeServer.Answer {
+  static func me(provisional: Bool = false, pendingLegal: String = "") -> FakeServer.Answer {
     .init(
       body: """
         {"id": "u1", "email": "camille@example.com", "email_verified": true, "first_name": "Camille",
          "last_name": "Durand", "phone": null, "status": "ACTIVE", "created_at": "2026-01-01T00:00:00.000Z",
-         "provisional_account": \(provisional), "pending_legal_document_ids": [], "has_photo": false}
+         "provisional_account": \(provisional), "pending_legal_document_ids": [\(pendingLegal)], "has_photo": false}
         """)
   }
 
