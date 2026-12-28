@@ -45,7 +45,7 @@ final class TechnicianUITests: XCTestCase {
     let found = app.descendants(matching: .any)["Oui, cause identifiée"].firstMatch
     XCTAssertTrue(found.waitForExistence(timeout: 10))
     found.tap()
-    let findings = app.descendants(matching: .any)["Constat"].firstMatch
+    let findings = app.descendants(matching: .any)["findings"].firstMatch
     findings.tap()
     findings.typeText("Résistance de sole hors service.")
     capture(app, name: "32-rapport")
@@ -83,7 +83,7 @@ final class TechnicianUITests: XCTestCase {
     capture(app, name: "35-intervention")
 
     tap(app.buttons["Compte rendu et fin"], in: app)
-    let work = app.descendants(matching: .any)["Travaux faits"].firstMatch
+    let work = app.descendants(matching: .any)["workDone"].firstMatch
     XCTAssertTrue(work.waitForExistence(timeout: 10))
     work.tap()
     work.typeText("Résistance de sole remplacée.")

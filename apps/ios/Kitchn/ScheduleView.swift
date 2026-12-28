@@ -129,6 +129,7 @@ private struct DaySection: View {
             .buttonStyle(.borderless)
             .frame(width: 44, height: 44)
           }
+          .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         }
       }
       if let problem = screen.problem(day) {

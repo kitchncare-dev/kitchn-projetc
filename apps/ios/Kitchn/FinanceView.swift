@@ -73,10 +73,10 @@ struct FinanceView: View {
     .buttonStyle(.borderless)
   }
 
-  private func total(_ summary: FinanceSummary) -> some View {
+  @ViewBuilder private func total(_ summary: FinanceSummary) -> some View {
     let net = isTechnician && showsNet
     let title = isTechnician ? (net ? "Perçu" : "Payé par vos clients") : "Total TTC"
-    return Section {
+    Section {
       VStack(alignment: .leading, spacing: 4) {
         Text(title)
           .font(.subheadline)
@@ -93,12 +93,16 @@ struct FinanceView: View {
       ForEach(summary.natures(net: net), id: \.label) { nature in
         LabeledContent(nature.label, value: nature.amount)
       }
-      if let taxes = summary.repairTaxes {
-        LabeledContent("Réparations hors taxes", value: taxes.subtotal)
-        LabeledContent("TVA des réparations", value: taxes.vat)
-      }
     }
     .monospacedDigit()
+    // À part : ces montants sont déjà compris dans la répartition
+    if let taxes = summary.repairTaxes {
+      Section("Dont réparations") {
+        LabeledContent("Hors taxes", value: taxes.subtotal)
+        LabeledContent("TVA", value: taxes.vat)
+      }
+      .monospacedDigit()
+    }
   }
 
   private func group(_ title: String, _ groups: FinanceSummary.Groups) -> some View {

@@ -26,7 +26,7 @@ struct ReportView: View {
         Section {
           TextField("Constat", text: $form.findings, axis: .vertical)
             .lineLimit(5...12)
-            .accessibilityIdentifier("Constat")
+            .accessibilityIdentifier("findings")
         } header: {
           Text("Constat")
         } footer: {

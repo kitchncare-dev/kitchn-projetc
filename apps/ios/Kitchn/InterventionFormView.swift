@@ -27,7 +27,7 @@ struct InterventionFormView: View {
           TextField("Travaux faits", text: $form.workDone, axis: .vertical)
             .lineLimit(4...12)
             .focused($focus, equals: .workDone)
-            .accessibilityIdentifier("Travaux faits")
+            .accessibilityIdentifier("workDone")
           fieldError(.workDone)
         } header: {
           Text("Travaux faits")
