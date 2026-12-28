@@ -52,14 +52,18 @@ extension APIClient {
   }
 
   /// `POST /v1/assignments/{id}/start-travel`. Sans position, l'API estime le trajet depuis l'adresse de départ.
-  func startTravel(missionID: String) async throws(APIError) -> Mission {
-    try await send("POST", "v1/assignments/\(missionID)/start-travel", body: Empty()).decoded()
+  func startTravel(missionID: String, from position: Position?) async throws(APIError) -> Mission {
+    try await send(
+      "POST", "v1/assignments/\(missionID)/start-travel", body: TravelUpdate(position: position)
+    ).decoded()
   }
 
   /// `POST /v1/assignments/{id}/confirm-on-the-way`
-  func confirmOnTheWay(missionID: String) async throws(APIError) -> Mission {
+  func confirmOnTheWay(missionID: String, from position: Position?) async throws(APIError)
+    -> Mission
+  {
     let path = "v1/assignments/\(missionID)/confirm-on-the-way"
-    return try await send("POST", path, body: Empty()).decoded()
+    return try await send("POST", path, body: TravelUpdate(position: position)).decoded()
   }
 
   /// `POST /v1/assignments/{id}/arrival-code` : code donné par le client sur place
@@ -68,10 +72,59 @@ extension APIClient {
     return try await send("POST", path, body: ["code": code]).decoded()
   }
 
+  /// `POST /v1/assignments/{id}/positions` : pendant le trajet seulement
+  func send(position: Position, missionID: String) async throws(APIError) -> Mission {
+    try await send("POST", "v1/assignments/\(missionID)/positions", body: position).decoded()
+  }
+
+  /// `GET /v1/assignments/{id}/diagnosis` ; `nil` tant que le rapport n'est pas envoyé
+  func diagnosis(missionID: String) async throws(APIError) -> Diagnosis? {
+    try await ifFound("v1/assignments/\(missionID)/diagnosis")
+  }
+
+  /// `GET /v1/assignments/{id}/quote` ; `nil` tant que le devis n'est pas envoyé
+  func quote(missionID: String) async throws(APIError) -> Quote? {
+    try await ifFound("v1/assignments/\(missionID)/quote")
+  }
+
+  /// `POST /v1/assignments/{id}/diagnosis` : une seule fois
+  func report(
+    missionID: String, isCauseIdentified: Bool, findings: String
+  ) async throws(APIError) {
+    let body = Report(isCauseIdentified: isCauseIdentified, findings: findings)
+    _ = try await send("POST", "v1/assignments/\(missionID)/diagnosis", body: body)
+  }
+
+  /// `POST /v1/assignments/{id}/quote` ou `quote/revise` : engage un prix et lance le délai de choix du client
+  func send(quote: QuoteInput, missionID: String, revising: Bool) async throws(APIError) {
+    let path = "v1/assignments/\(missionID)/quote\(revising ? "/revise" : "")"
+    _ = try await send("POST", path, body: quote)
+  }
+
+  /// `POST /v1/assignments/{id}/quote/slots` : le client a choisi de planifier
+  func propose(slots: [Period], missionID: String) async throws(APIError) {
+    _ = try await send("POST", "v1/assignments/\(missionID)/quote/slots", body: ["slots": slots])
+  }
+
+  /// `POST /v1/assignments/{id}/quote/accept-slot` : refusé si le client en a proposé un autre entre-temps
+  func accept(slot: Period, missionID: String) async throws(APIError) {
+    _ = try await send("POST", "v1/assignments/\(missionID)/quote/accept-slot", body: slot)
+  }
+
   /// `POST /v1/assignments/{id}/withdraw` : la demande est reproposée aux autres techniciens
   func withdraw(missionID: String) async throws(APIError) {
     _ = try await send("POST", "v1/assignments/\(missionID)/withdraw")
   }
 }
 
-private struct Empty: Encodable, Sendable {}
+private struct TravelUpdate: Encodable, Sendable { let position: Position? }
+
+private struct Report: Encodable, Sendable {
+  let isCauseIdentified: Bool
+  let findings: String
+
+  enum CodingKeys: String, CodingKey {
+    case findings
+    case isCauseIdentified = "cause_identified"
+  }
+}

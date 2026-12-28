@@ -38,6 +38,10 @@ public struct Quote: Decodable, Equatable, Identifiable, Sendable {
     case accept, schedule, refuse
     case chooseSlot = "choose_slot"
     case proposeSlot = "propose_slot"
+    /// Du technicien
+    case revise
+    case proposeSlots = "propose_slots"
+    case acceptSlot = "accept_slot"
   }
 
   struct Change: Decodable, Equatable, Sendable {
@@ -104,19 +108,15 @@ extension Quote {
     let label: String
     let quantity: Decimal
     let unitPriceCents: Int
+    let vat: Int?
     let totalCents: Int
 
-    var kindLabel: String {
-      switch kind {
-      case "PART": "Pièce"
-      case "LABOR": "Main-d'œuvre"
-      default: "Autre"
-      }
-    }
+    var kindLabel: String { (QuoteForm.Kind(rawValue: kind) ?? .other).label }
 
     enum CodingKeys: String, CodingKey {
       case position, kind, label, quantity
       case unitPriceCents = "unit_price_cents"
+      case vat = "vat_rate_bp"
       case totalCents = "total_cents"
     }
   }
@@ -272,16 +272,17 @@ extension Quote {
   public var hasProposedSlot: Bool { customerSlot != nil }
 }
 
-/// Créneau que la personne propose au technicien. Bornes de l'API : à venir, dans les 90 jours, 12 h au plus.
+/// Créneau proposé par la personne, client ou technicien. Bornes de l'API : à venir, dans les 90 jours, 12 h au plus.
 public struct SlotProposal: Equatable, Sendable {
   public static let durations = [1, 2, 3, 4, 6, 8, 12]
 
   public var start: Date
   /// En heures
-  public var duration = 2
+  public var duration: Int
   public let range: ClosedRange<Date>
 
-  public init(now: Date = .now) {
+  public init(now: Date = .now, duration: Int = 2) {
+    self.duration = duration
     // Une marge de part et d'autre : le temps de remplir et d'envoyer
     let earliest = now.addingTimeInterval(15 * 60)
     range = earliest...now.addingTimeInterval(90 * 24 * 3600)

@@ -40,8 +40,7 @@ extension AppSession {
         return AppSession(api: .current)
       }
     #endif
-    return AppSession(
-      api: .current, storage: URL.applicationSupportDirectory.appending(path: "Messages"))
+    return AppSession(api: .current, storage: .applicationSupportDirectory)
   }
 }
 

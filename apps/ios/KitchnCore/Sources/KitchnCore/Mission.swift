@@ -34,6 +34,14 @@ public struct Mission: Decodable, Equatable, Identifiable, Sendable {
   struct Arrival: Decodable, Equatable, Sendable {
     let status: String
     let method: String?
+    let confirmsAt: Date?
+    let distance: Double?
+
+    enum CodingKeys: String, CodingKey {
+      case status, method
+      case confirmsAt = "confirms_at"
+      case distance = "last_distance_m"
+    }
   }
 
   struct Lateness: Decodable, Equatable, Sendable {
@@ -117,6 +125,35 @@ extension Mission {
   public var place: Place { request.place }
   public var description: String { request.description }
   public var fee: String { money(request.feeCents, currency: request.currency) }
+
+  /// En trajet : la position se partage, du départ à l'arrivée confirmée.
+  var isTravelling: Bool {
+    travelStartedAt != nil && arrival.status != "CONFIRMED"
+      && allowedActions.contains("send_position")
+  }
+
+  /// Parti et pas encore arrivé : un souci de position se dit.
+  public var isOnTheWay: Bool { travelStartedAt != nil && step() != .onSite }
+
+  /// Où en est l'arrivée d'après les positions reçues par l'API ; rien tant qu'elle n'en a pas.
+  public var arrivalProgress: String? {
+    switch arrival.status {
+    case "CHECKING":
+      return arrival.confirmsAt.map {
+        "Vous êtes sur place : arrivée confirmée vers \($0.time) si vous y restez."
+      }
+    case "CONFIRMED": return nil
+    default:
+      return arrival.distance.map { meters in
+        let french = Locale(identifier: "fr_FR")
+        let distance =
+          meters >= 1000
+          ? "\((meters / 1000).formatted(.number.precision(.fractionLength(1)).locale(french))) km"
+          : "\(Int(meters.rounded())) m"
+        return "À \(distance) de l'adresse."
+      }
+    }
+  }
 
   /// « En route depuis 14:05 »
   public var travel: String? { travelStartedAt.map { "En route depuis \($0.time)" } }

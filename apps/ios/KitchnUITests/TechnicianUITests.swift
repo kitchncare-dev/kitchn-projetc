@@ -1,13 +1,13 @@
 import XCTest
 
-/// Espace technicien : de la proposition à l'arrivée chez le client.
+/// Espace technicien : de la proposition au devis envoyé.
 final class TechnicianUITests: XCTestCase {
   override func setUpWithError() throws {
     continueAfterFailure = false
   }
 
   @MainActor
-  func testAcceptThenArrive() throws {
+  func testAcceptThenQuote() throws {
     let app = launch("technician")
     let offer = app.buttons.matching(
       NSPredicate(format: "label CONTAINS 'Armoire froide positive'")
@@ -40,5 +40,38 @@ final class TechnicianUITests: XCTestCase {
     _ = confirmed.waitForExistence(timeout: 3)
     for _ in 0..<4 where !confirmed.exists { app.swipeDown() }
     XCTAssertTrue(confirmed.waitForExistence(timeout: 10))
+
+    tap(app.buttons["Faire mon rapport"], in: app)
+    let found = app.descendants(matching: .any)["Oui, cause identifiée"].firstMatch
+    XCTAssertTrue(found.waitForExistence(timeout: 10))
+    found.tap()
+    let findings = app.descendants(matching: .any)["Constat"].firstMatch
+    findings.tap()
+    findings.typeText("Résistance de sole hors service.")
+    capture(app, name: "32-rapport")
+    tap(app.buttons["Envoyer le rapport"], in: app)
+
+    tap(app.buttons["Faire le devis"], in: app)
+    let price = app.textFields["Prix unitaire hors taxes, en euros"]
+    XCTAssertTrue(price.waitForExistence(timeout: 10))
+    price.tap()
+    price.typeText("60")
+    app.buttons["OK"].tap()
+    capture(app, name: "33-devis-saisie")
+    tap(app.buttons["Envoyer le devis"], in: app)
+
+    let sent = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS 'en attente du choix du client'")
+    ).firstMatch
+    XCTAssertTrue(sent.waitForExistence(timeout: 10))
+    capture(app, name: "34-mission-devis")
+  }
+
+  /// Attend un bouton, le fait défiler jusqu'à l'écran, puis l'actionne.
+  @MainActor
+  private func tap(_ button: XCUIElement, in app: XCUIApplication) {
+    _ = button.waitForExistence(timeout: 10)
+    for _ in 0..<6 where !button.exists || !button.isHittable { app.swipeUp() }
+    button.tap()
   }
 }

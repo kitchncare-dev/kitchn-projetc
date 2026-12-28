@@ -70,9 +70,21 @@
       case "me/assignments":
         return answer(#"{"items": [\#(FakeData.mission(trip.step))], "total": 1}"#)
       case "assignments/1": return answer(FakeData.mission(trip.step))
-      case "1/start-travel": return answer(FakeData.mission(trip.move(to: .onTheWay)))
+      case "1/start-travel":
+        trip.move(to: .onTheWay)
+        return answer(FakeData.mission(trip.step))
       case "1/arrival-code":
-        return answer(FakeData.mission(trip.move(to: .onSite)))
+        trip.move(to: .onSite)
+        return answer(FakeData.mission(trip.step))
+      case "1/positions": return answer(FakeData.mission(trip.step))
+      case "1/diagnosis" where request.httpMethod == "POST":
+        trip.move(to: .reported)
+        return answer(FakeData.diagnosis, status: 201)
+      case "1/diagnosis" where trip.step >= .reported: return answer(FakeData.diagnosis)
+      case "1/quote" where request.httpMethod == "POST":
+        trip.move(to: .quoted)
+        return answer(FakeData.sentQuote, status: 201)
+      case "1/quote" where trip.step >= .quoted: return answer(FakeData.sentQuote)
       case "1/establishments": return answer(FakeData.establishments)
       case "1/equipment": return answer(FakeData.equipment)
       case "1/travel-fee-estimate":
@@ -177,17 +189,18 @@
 
     static func mission(_ step: Trip.Step) -> String {
       let started = step != .accepted
-      let isOnSite = step == .onSite
+      let isOnSite = step >= .onSite
       let actions =
         switch step {
         case .accepted: #""start_travel", "enter_start_code", "withdraw""#
-        case .onTheWay: #""enter_start_code", "withdraw""#
-        case .onSite: ""
+        case .onTheWay: #""send_position", "enter_start_code", "withdraw""#
+        default: ""
         }
       return """
         {"id": "1", "travel_started_at": \(started ? #""2026-12-24T09:30:00.000Z""# : "null"),
          "arrival": {"status": "\(isOnSite ? "CONFIRMED" : "NOT_ON_SITE")",
-          "method": \(isOnSite ? #""CODE""# : "null")},
+          "method": \(isOnSite ? #""CODE""# : "null"),
+          "last_distance_m": \(step == .onTheWay ? "2400" : "null")},
          "lateness": {"expected_arrival_at": \(started ? #""2026-12-24T09:55:00.000Z""# : "null"),
           "late_since": null, "reply_before": null},
          "scheduled_start": null,
@@ -298,6 +311,8 @@
         """,
       actions: #""choose_slot", "propose_slot", "refuse""#)
 
+    static let sentQuote = quote("SUBMITTED", history: received, actions: "")
+
     static func quote(_ status: String, history: String, actions: String) -> String {
       """
       {"id": "1", "status": "\(status)",
@@ -397,14 +412,25 @@
 
   /// Avancement de la mission simulée : une relecture ne revient pas en arrière.
   private final class Trip: Sendable {
-    enum Step { case accepted, onTheWay, onSite }
+    enum Step: Int, Comparable {
+      case accepted, onTheWay, onSite, reported, quoted
+
+      static func < (left: Self, right: Self) -> Bool { left.rawValue < right.rawValue }
+    }
 
     private let current = Mutex(Step.accepted)
 
     var step: Step { current.withLock { $0 } }
-    func move(to step: Step) -> Step {
-      current.withLock { $0 = step }
-      return step
+    func move(to step: Step) { current.withLock { $0 = step } }
+  }
+
+  /// Position simulée : pas de question du système pendant un parcours.
+  final class FakeLocator: Locator {
+    private let position = Position(latitude: 48.86, longitude: 2.38, accuracy: 10)
+
+    func current() async -> Position? { position }
+    func updates() -> AsyncStream<LocatorUpdate> {
+      AsyncStream { $0.yield(.position(position)) }
     }
   }
 

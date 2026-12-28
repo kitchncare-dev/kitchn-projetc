@@ -16,9 +16,21 @@ public final class MissionScreen {
 
   public enum Action: Equatable, Sendable {
     case startTravel, confirmOnTheWay, confirmArrival, withdraw
+    /// Créneau proposé par le client
+    case acceptSlot
+  }
+
+  /// Une fois sur place : rapport et devis déjà envoyés
+  public struct Work: Equatable, Sendable {
+    public let diagnosis: Diagnosis?
+    public let quote: Quote?
   }
 
   public private(set) var state = State.loading
+  /// `nil` avant l'arrivée, ou tant que rien n'a pu être lu
+  public private(set) var work: Work?
+  /// Rapport ou devis illisible à la dernière lecture
+  public private(set) var isWorkUnavailable = false
   /// Action en cours d'envoi
   public private(set) var running: Action?
   public private(set) var error: String?
@@ -35,10 +47,12 @@ public final class MissionScreen {
   }
 
   private let session: AppSession
-  private let missionID: String
+  private let tracker: TravelTracker
+  public let missionID: String
 
-  public init(session: AppSession, missionID: String) {
+  public init(session: AppSession, tracker: TravelTracker, missionID: String) {
     self.session = session
+    self.tracker = tracker
     self.missionID = missionID
   }
 
@@ -59,17 +73,39 @@ public final class MissionScreen {
     do throws(APIError) {
       let mission = try await session.api.mission(id: missionID)
       // Une action a abouti pendant la lecture : sa réponse est plus récente
-      if running == nil { state = .loaded(mission, warning: nil) }
+      if running == nil { show(mission) }
     } catch {
       guard !Task.isCancelled, running == nil else { return }
       switch (error, state) {
       case (.sessionEnded, _): return session.end()
-      case (.refused(404, _, _), _): state = .ended
+      case (.refused(404, _, _), _):
+        state = .ended
+        tracker.stop(missionID)
       case (_, .loaded(let mission, _)): state = .loaded(mission, warning: error.message)
       default: state = .failed(message: error.message)
       }
     }
     unreadMessages = await unread
+    await refreshWork()
+  }
+
+  /// Une position envoyée pendant le trajet fait avancer la mission.
+  public func receive(_ mission: Mission) async {
+    guard mission.id == missionID, running == nil else { return }
+    show(mission)
+    if mission.step() == .onSite { await refreshWork() }
+  }
+
+  private func refreshWork() async {
+    guard case .loaded(let mission, _) = state, mission.step() == .onSite else { return }
+    async let diagnosis = session.api.diagnosis(missionID: missionID)
+    async let quote = session.api.quote(missionID: missionID)
+    do {
+      work = Work(diagnosis: try await diagnosis, quote: try await quote)
+      isWorkUnavailable = false
+    } catch {
+      if !Task.isCancelled { isWorkUnavailable = true }
+    }
   }
 
   public func perform(_ action: Action) async {
@@ -82,16 +118,25 @@ public final class MissionScreen {
     running = action
     do throws(APIError) {
       switch action {
-      case .startTravel: show(try await session.api.startTravel(missionID: missionID))
-      case .confirmOnTheWay: show(try await session.api.confirmOnTheWay(missionID: missionID))
+      case .startTravel:
+        let position = await tracker.currentPosition()
+        show(try await session.api.startTravel(missionID: missionID, from: position))
+      case .confirmOnTheWay:
+        let position = await tracker.currentPosition()
+        show(try await session.api.confirmOnTheWay(missionID: missionID, from: position))
       case .confirmArrival:
         show(try await session.api.confirmArrival(missionID: missionID, code: code))
         code = ""
       case .withdraw:
         try await session.api.withdraw(missionID: missionID)
         isWithdrawn = true
+        tracker.stop(missionID)
+      case .acceptSlot:
+        guard let slot = work?.quote?.customerSlot else { break }
+        try await session.api.accept(slot: slot, missionID: missionID)
       }
       running = nil
+      if action == .acceptSlot || action == .confirmArrival { await refreshWork() }
     } catch {
       running = nil
       if error == .sessionEnded { return session.end() }
@@ -104,5 +149,8 @@ public final class MissionScreen {
     }
   }
 
-  private func show(_ mission: Mission) { state = .loaded(mission, warning: nil) }
+  private func show(_ mission: Mission) {
+    state = .loaded(mission, warning: nil)
+    tracker.update(mission)
+  }
 }

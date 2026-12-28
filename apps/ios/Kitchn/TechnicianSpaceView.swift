@@ -8,6 +8,8 @@ struct TechnicianSpaceView: View {
   let session: AppSession
   let account: Account
   @State private var presence: Presence
+  /// Partage la position pendant un trajet, quel que soit l'onglet à l'écran
+  @State private var tracker: TravelTracker
   @State private var section = Section.offers
   /// Mission ouverte
   @State private var openMissions: [String] = []
@@ -17,6 +19,8 @@ struct TechnicianSpaceView: View {
     self.session = session
     self.account = account
     _presence = State(initialValue: Presence(session: session))
+    _tracker = State(
+      initialValue: TravelTracker(session: session, locator: PhoneLocator.current))
   }
 
   var body: some View {
@@ -31,7 +35,7 @@ struct TechnicianSpaceView: View {
       }
       Tab("Missions", systemImage: "wrench.and.screwdriver", value: Section.missions) {
         NavigationStack(path: $openMissions) {
-          MissionListView(session: session)
+          MissionListView(session: session, tracker: tracker)
         }
       }
       Tab("Compte", systemImage: "person.crop.circle", value: Section.account) {
@@ -39,7 +43,11 @@ struct TechnicianSpaceView: View {
       }
     }
     .task(id: scenePhase == .active) {
-      if scenePhase == .active { await presence.follow() }
+      guard scenePhase == .active else { return }
+      await tracker.resume()
+      await presence.follow()
     }
+    // Déconnexion : plus aucune position ne part
+    .onDisappear { tracker.stop() }
   }
 }

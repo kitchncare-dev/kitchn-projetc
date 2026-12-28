@@ -329,7 +329,8 @@ struct ConversationTests {
       after.discard(id)
       #expect(session.outbox.notice(for: .request("r1")) == "Brouillon")
       after.draft = MessageDraft()
-      #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "u1/r1").path))
+      #expect(
+        !FileManager.default.fileExists(atPath: folder.appending(path: "Messages/u1/r1").path))
     }
   }
 
@@ -343,7 +344,8 @@ struct ConversationTests {
         ConversationScreen(session: other, conversation: .request("r1")).draft == MessageDraft())
       ConversationScreen(session: other, conversation: .request("r1")).draft.text = "Privé"
       await other.signOut()
-      #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+      let left = try FileManager.default.subpathsOfDirectory(atPath: folder.path)
+      #expect(Set(left).isSubset(of: ["Messages", "Drafts"]))
     }
   }
 
