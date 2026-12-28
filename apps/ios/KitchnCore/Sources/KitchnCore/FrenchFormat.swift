@@ -6,12 +6,25 @@ extension Date {
   var day: String { formatted(Self.style.day().month(.wide).year()) }
   /// « 24 décembre à 14:05 »
   public var dayAndTime: String { "\(formatted(Self.style.day().month(.wide))) à \(time)" }
+  /// « mar. 8 décembre à 09:00 »
+  var weekdayAndTime: String {
+    "\(formatted(Self.style.weekday(.abbreviated).day().month(.wide))) à \(time)"
+  }
   /// « 14:05 »
   var time: String { formatted(Self.style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
 
   private static let style = Date.FormatStyle(
     locale: Locale(identifier: "fr_FR"),
     timeZone: .paris)
+
+  /// 9 h à Paris, dans quelques jours
+  static func atNine(daysFromNow days: Int, now: Date) -> Date? {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .paris
+    return calendar.date(byAdding: .day, value: days, to: now).flatMap {
+      calendar.date(bySettingHour: 9, minute: 0, second: 0, of: $0)
+    }
+  }
 }
 
 extension TimeZone {

@@ -1,6 +1,6 @@
 # F30 : Applications iOS et Android
 
-- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance ; Android non commencé)
+- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis ; Android non commencé)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-24)
 - **Dépend de** : parcours P1 stabilisés (F02, F13 à F16), F12 (notifications), F22 (messagerie)
 - **Utilisée par / prévue pour** : aucune
@@ -35,6 +35,8 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | POST | `/v1/establishments/{id}/service-requests` | Créer le brouillon | faite (F13) |
 | PATCH, DELETE | `/v1/service-requests/{id}` | Modifier ou supprimer un brouillon | faites (F13) |
 | POST | `…/attachments`, `…/submit`, `…/cancel`, `…/relaunch`, `…/price-increase/accept` ou `decline` | Photos, envoi, décisions | faites (F13, F14) |
+| GET | `/v1/service-requests/{id}/diagnosis`, `…/quote` | Diagnostic et devis en vigueur | faites (F15) |
+| POST | `/v1/quotes/{id}/accept`, `schedule`, `choose-slot`, `propose-slot`, `refuse` | Répondre au devis | faites (F15) |
 | GET | `/v1/service-requests/{id}/start-code` | Code à donner au technicien | faite (F16) |
 
 ## Écrans
@@ -45,7 +47,8 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | Premier mot de passe | `FirstPasswordView.swift` | oui (vide : sans objet) |
 | Compte | `AccountView.swift` ; chargement et échec dans `RootView.swift` | oui |
 | Demandes (R01) | `RequestListView.swift`, dans `CustomerSpaceView.swift` | oui |
-| Suivi d'une demande (R03, sans diagnostic ni devis) | `RequestTrackingView.swift` | oui (vide : sans objet) |
+| Suivi d'une demande (R03, sans compte rendu ni avis) | `RequestTrackingView.swift` | oui (vide : sans objet) |
+| Devis : prix, réponse, créneaux | `QuoteView.swift`, feuille ouverte depuis le suivi | oui (vide : sans objet) |
 | Nouvelle demande, brouillon repris (R02) | `NewRequestView.swift`, `PhotoSection.swift` | oui |
 
 ## Session
@@ -60,7 +63,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Nouvelle demande** : établissement (s'il y en a plusieurs), équipement, pannes fréquentes, description, urgence, 10 photos au plus (appareil photo ou photothèque, réduites à 3 000 px, sans position GPS). Le brouillon est enregistré, puis ses photos, puis la demande part ; après un échec, un nouvel essai reprend où le précédent s'est arrêté.
 - **Avant l'envoi**, l'application demande confirmation avec le montant du déplacement. Le site, lui, laisse 10 secondes pour annuler : la confirmation est l'usage sur iPhone.
 - **Décisions** : reprendre un brouillon, annuler (motif facultatif), supprimer, relancer au prix du moment, accepter ou refuser une hausse des frais. Seules celles que donne `allowed_actions` s'affichent.
-- Pas encore dans l'application : ajouter un équipement, joindre une vidéo ou un PDF, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne, lire et décider le devis, noter.
+- **Devis** : mis en avant dans le suivi tant qu'une réponse est attendue. Réparer maintenant (total avec déplacement), planifier, choisir un créneau, en proposer un, refuser (motif facultatif). Chaque réponse se confirme, sauf le créneau proposé, relu sur son écran ; rien n'est mis en file hors ligne. L'heure limite est écrite, sans compte à rebours.
+- Un devis illisible est signalé ; celui déjà lu reste affiché.
+- Pas encore dans l'application : ajouter un équipement, joindre une vidéo ou un PDF, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne, renouveler un code de démarrage bloqué, lire le compte rendu et le prix final, noter.
 - Documents légaux à accepter (`pending_legal_document_ids`) : le site les présente avant l'espace, l'application pas encore. À faire avant l'App Store.
 
 ## Découpage proposé
@@ -70,7 +75,7 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | F30b | Connexion, trousseau, renouvellement de la session, déconnexion (fait) |
 | F30c | Restaurateur : demandes et suivi, en lecture (fait) |
 | F30d | Restaurateur : nouvelle demande avec photos, annulation, relance (fait) |
-| F30e | Restaurateur : diagnostic, devis et créneaux, avis |
+| F30e | Restaurateur : diagnostic, devis et créneaux (fait) ; compte rendu, prix final et avis (à faire) |
 | F30f | Messagerie |
 | F30g | Notifications push (ADR APNs, API et application) |
 | F30h | Technicien : propositions, puis mission |

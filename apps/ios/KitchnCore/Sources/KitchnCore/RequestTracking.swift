@@ -10,11 +10,21 @@ public struct RequestTracking: Equatable, Sendable {
   public let isStartCodeUnavailable: Bool
   /// Frais d'une nouvelle recherche, au barème du moment ; absents s'ils n'ont pas pu être lus
   public let relaunchFee: String?
+  public let diagnosis: Diagnosis?
+  public let quote: Quote?
+  /// Diagnostic ou devis illisible : à distinguer d'un devis pas encore envoyé
+  public let isQuoteUnavailable: Bool
 
   /// Avancement plus précis que le statut : le technicien peut être en route ou déjà arrivé.
   public var phase: String {
     guard request.status == .assigned, let assignment = details.assignment else {
       return request.status.label
+    }
+    // Le technicien est venu, puis reparti : la réparation se fera plus tard
+    switch quote?.status {
+    case .toSchedule: return "Réparation à planifier"
+    case .scheduled: return "Réparation planifiée"
+    default: break
     }
     if assignment.arrivedAt != nil { return RequestStatus.inProgress.label }
     return assignment.travelStartedAt == nil ? request.status.label : "Technicien en route"
@@ -146,7 +156,7 @@ struct StatusChange: Decodable, Equatable, Sendable {
   }
 }
 
-/// Étape passée du suivi. Le diagnostic et le devis n'y sont pas encore.
+/// Étape passée du suivi.
 public struct RequestStep: Equatable, Identifiable, Sendable {
   public let id: String
   public let title: String
@@ -154,7 +164,8 @@ public struct RequestStep: Equatable, Identifiable, Sendable {
   public let date: Date
 
   static func steps(
-    request: ServiceRequest, details: RequestDetails, history: [StatusChange]
+    request: ServiceRequest, details: RequestDetails, history: [StatusChange],
+    diagnosis: Diagnosis?, quote: Quote?
   ) -> [RequestStep] {
     var steps: [RequestStep] = []
     func add(_ id: String, _ title: String, _ date: Date?, detail: String? = nil) {
@@ -186,6 +197,8 @@ public struct RequestStep: Equatable, Identifiable, Sendable {
       add("travel", "Technicien en route", assignment.travelStartedAt)
       add("arrived", "Arrivée sur place", assignment.arrivedAt)
     }
+    add("diagnosis", "Diagnostic envoyé", diagnosis?.createdAt, detail: diagnosis?.title)
+    steps += quote?.steps ?? []
     switch request.status {
     case .completed: add("closed", "Intervention terminée", request.closedAt)
     case .cancelled:

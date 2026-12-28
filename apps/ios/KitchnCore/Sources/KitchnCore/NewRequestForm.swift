@@ -80,7 +80,7 @@ public final class NewRequestForm {
     requestID = draftID
     let earliest = now.addingTimeInterval(24 * 3600)
     scheduleRange = earliest...now.addingTimeInterval(30 * 24 * 3600)
-    scheduledFor = Self.inTwoDays(from: now) ?? earliest
+    scheduledFor = Date.atNine(daysFromNow: 2, now: now) ?? earliest
   }
 
   public var isDraft: Bool { requestID != nil }
@@ -264,15 +264,6 @@ public final class NewRequestForm {
       error =
         isDraft && isSending
         ? "\(failure.message) La demande reste dans vos brouillons." : failure.message
-    }
-  }
-
-  /// Après-demain à 9 heures, à Paris.
-  private static func inTwoDays(from now: Date) -> Date? {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = .paris
-    return calendar.date(byAdding: .day, value: 2, to: now).flatMap {
-      calendar.date(bySettingHour: 9, minute: 0, second: 0, of: $0)
     }
   }
 }

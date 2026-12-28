@@ -31,3 +31,15 @@ extension APIClient {
     return store
   }
 }
+
+extension Date {
+  /// Maintenant ; dans un parcours XCUITest, toujours le même jour, pour que ses captures ne changent pas.
+  static var current: Date {
+    #if DEBUG
+      if ProcessInfo.processInfo.environment["KITCHN_FAKE_API"] != nil {
+        return Date(timeIntervalSince1970: 1_798_104_600)  // 24 décembre 2026, 10:30 à Paris
+      }
+    #endif
+    return .now
+  }
+}
