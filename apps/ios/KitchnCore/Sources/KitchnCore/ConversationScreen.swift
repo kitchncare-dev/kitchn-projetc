@@ -221,7 +221,9 @@ public final class ConversationScreen {
       videoID = deposited
     } else {
       update(id) { $0.progress = 0 }
-      videoID = try await session.api.deposit(video, requestID: requestID) { progress in
+      videoID = try await session.api.deposit(
+        video, path: APIClient.messages(requestID)
+      ) { progress in
         Task { @MainActor [weak self] in self?.advance(id, to: progress) }
       }
       update(id) { $0.depositedID = videoID }
@@ -231,9 +233,7 @@ public final class ConversationScreen {
         videoID: videoID, text: message.text, requestID: requestID, key: id)
     } catch {
       // Refus définitif : le prochain essai redépose la vidéo. Panne passagère : elle est gardée.
-      if case .refused(let status, _, _) = error, status < 500, status != 429 {
-        update(id) { $0.depositedID = nil }
-      }
+      if error.isFinal { update(id) { $0.depositedID = nil } }
       throw error
     }
   }

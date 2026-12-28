@@ -78,12 +78,12 @@ extension APIClient {
     return capabilities.video
   }
 
-  /// Dépose la vidéo directement au stockage (ADR 0026) et renvoie son identifiant. Le jeton n'y est jamais envoyé.
+  /// Dépose la vidéo directement au stockage (ADR 0026) et renvoie son identifiant. `path` : la demande, ou ses messages. Le jeton n'y est jamais envoyé.
   func deposit(
-    _ video: UploadedVideo, requestID: String, progress: @escaping @Sendable (Double) -> Void
+    _ video: UploadedVideo, path: String, progress: @escaping @Sendable (Double) -> Void
   ) async throws(APIError) -> String {
     let session: VideoSession = try await send(
-      "POST", "\(Self.messages(requestID))/videos", body: VideoDescription(video)
+      "POST", "\(path)/videos", body: VideoDescription(video)
     ).decoded()
     // API lancée en local : elle garde les vidéos en mémoire, rien à déposer
     if session.url.scheme != "memory" {
@@ -100,6 +100,17 @@ extension APIClient {
     let path = "\(Self.messages(requestID))/videos/\(videoID)/complete"
     return try await send("POST", path, body: body, key: key).decoded()
   }
+}
+
+/// Vidéo ajoutée à une demande, pas encore jointe.
+public struct DraftVideo: Equatable, Identifiable, Sendable {
+  public let video: UploadedVideo
+  /// Vidéo raccourcie : ce qui en sera envoyé
+  public let notice: String?
+  /// Déposée, mais pas encore jointe : un nouvel essai ne la renvoie pas
+  var depositedID: String?
+
+  public var id: UUID { video.id }
 }
 
 private struct MediaCapabilities: Decodable { let video: VideoLimits }

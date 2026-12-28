@@ -19,10 +19,7 @@ struct ConversationTests {
   private func session() async throws -> AppSession {
     await server.on("POST v1/auth/refresh", Sample.tokens("2"))
     await server.on("POST \(Self.messages)/read", .init(status: 204))
-    await server.on(
-      "GET v1/me/media-capabilities",
-      .init(
-        body: #"{"video": {"enabled": true, "max_duration_s": 45, "max_bytes": 1048576}}"#))
+    await server.on("GET v1/me/media-capabilities", Sample.capabilities)
     return AppSession(api: try makeAPI(server, MemoryTokenStore("refresh-1")))
   }
 
@@ -166,13 +163,6 @@ struct ConversationTests {
 
   // MARK: Vidéos
 
-  private func clip(_ name: String = "clip.MOV") throws -> UploadedVideo {
-    let source = FileManager.default.temporaryDirectory.appending(path: "\(UUID())-\(name)")
-    try Data("video".utf8).write(to: source)
-    defer { try? FileManager.default.removeItem(at: source) }
-    return try #require(UploadedVideo(copying: source))
-  }
-
   @Test("vidéo : déposée au stockage sans le jeton ; un nouvel essai ne la redépose pas")
   func video() async throws {
     let screen = try await screen(Sample.conversation([]))
@@ -187,7 +177,7 @@ struct ConversationTests {
       complete, .init(status: 503),
       .init(status: 201, body: Sample.message("m9", at: "14:05", media: "PENDING")))
 
-    await screen.send(text: "Le bruit", attachment: .video(try clip()))
+    await screen.send(text: "Le bruit", attachment: .video(try Sample.clip()))
     let failed = try #require(screen.rows.first)
     #expect(failed.status == .failed(message: APIError.unreadable.message))
     await screen.retry(failed.id)
@@ -217,7 +207,7 @@ struct ConversationTests {
     await server.on("PUT depot", .init(status: 403), .init())
     await server.on(
       "POST \(Self.messages)/videos/f1/complete", .refusal(409, "upload_missing", "Vidéo absente."))
-    await screen.send(text: "", attachment: .video(try clip()))
+    await screen.send(text: "", attachment: .video(try Sample.clip()))
     let id = try #require(screen.rows.first?.id)
     #expect(screen.rows.first?.status == .failed(message: APIError.unreachable.message))
     await screen.retry(id)
@@ -229,7 +219,7 @@ struct ConversationTests {
   @Test("vidéo trop longue : coupée, et annoncée ; trop lourde ou d'un autre format : refusée")
   func videoLimits() async throws {
     let limits = try #require(try await screen(Sample.conversation([])).videoLimits)
-    let small = try clip()
+    let small = try Sample.clip()
     #expect(limits.shorteningNotice(lasting: 45.4) == nil)
     #expect(limits.shorteningNotice(lasting: nil) == nil)
     #expect(limits.shorteningNotice(lasting: 61)?.contains("45 premières secondes") == true)
@@ -241,7 +231,7 @@ struct ConversationTests {
 
   @Test("copie d'une vidéo effacée du téléphone dès que plus rien ne s'en sert")
   func videoCleanup() throws {
-    var kept: UploadedVideo? = try clip()
+    var kept: UploadedVideo? = try Sample.clip()
     let path = try #require(kept?.url.path)
     #expect(FileManager.default.fileExists(atPath: path))
     kept = nil
@@ -281,6 +271,16 @@ struct ConversationTests {
 }
 
 extension Sample {
+  static let capabilities = FakeServer.Answer(
+    body: #"{"video": {"enabled": true, "max_duration_s": 45, "max_bytes": 1048576}}"#)
+
+  static func clip(_ name: String = "clip.MOV") throws -> UploadedVideo {
+    let source = FileManager.default.temporaryDirectory.appending(path: "\(UUID())-\(name)")
+    try Data("video".utf8).write(to: source)
+    defer { try? FileManager.default.removeItem(at: source) }
+    return try #require(UploadedVideo(copying: source))
+  }
+
   static func unread(_ count: Int) -> FakeServer.Answer {
     .init(body: #"{"unread_count": \#(count)}"#)
   }

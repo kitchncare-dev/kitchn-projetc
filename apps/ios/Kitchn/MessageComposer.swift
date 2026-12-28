@@ -1,7 +1,6 @@
 import KitchnCore
 import PhotosUI
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Saisie d'un message : un texte, une photo ou une vidéo, ou les deux.
 struct MessageComposer: View {
@@ -30,11 +29,7 @@ struct MessageComposer: View {
           .tint(Color(.ink))
           .frame(minWidth: 44, minHeight: 44)
         }
-        if let notice {
-          Label(notice, systemImage: "scissors")
-            .font(.footnote)
-            .foregroundStyle(Color(.inkMuted))
-        }
+        if let notice { ShorteningNotice(text: notice) }
       }
       HStack(alignment: .bottom, spacing: 4) {
         mediaButtons
@@ -61,12 +56,13 @@ struct MessageComposer: View {
     .onChange(of: picked) { _, item in
       guard let item else { return }
       picked = nil
-      Task { await add(item) }
+      Task { await prepare { await .from(item, limits: screen.videoLimits) } }
     }
     .fullScreenCover(isPresented: $isTakingPhoto) {
       Camera(maximumVideoDuration: screen.videoLimits?.maximumDuration) { shot in
         isTakingPhoto = false
-        Task { await add(shot) }
+        guard let shot else { return }
+        Task { await prepare { await .from(shot, limits: screen.videoLimits) } }
       }
       .ignoresSafeArea()
     }
@@ -88,7 +84,7 @@ struct MessageComposer: View {
         .frame(minWidth: 44, minHeight: 44)
       }
       PhotosPicker(
-        selection: $picked, matching: acceptsVideo ? .any(of: [.images, .videos]) : .images,
+        selection: $picked, matching: .media(withVideos: acceptsVideo),
         // Le fichier d'origine : le serveur convertit, l'iPhone n'a pas à le faire avant
         preferredItemEncoding: .current
       ) {
@@ -109,64 +105,16 @@ struct MessageComposer: View {
 
   private var acceptsVideo: Bool { screen.videoLimits != nil }
 
-  private func add(_ item: PhotosPickerItem) async {
-    await prepare {
-      let types = item.supportedContentTypes
-      // Une photo animée (Live Photo) contient aussi une vidéo : elle reste une photo
-      let isVideo =
-        types.contains { $0.conforms(to: .movie) } && !types.contains { $0.conforms(to: .image) }
-      if isVideo {
-        let picked = try? await item.loadTransferable(type: PickedVideo.self)
-        return await check(picked?.video)
-      }
-      return await reduce(try? await item.loadTransferable(type: Data.self))
-    }
-  }
-
-  private func add(_ shot: Camera.Shot?) async {
-    guard let shot else { return }
-    await prepare {
-      switch shot {
-      case .photo(let image): await reduce(image.jpegData(compressionQuality: 1))
-      case .video(let video): await check(video)
-      }
-    }
-  }
-
-  private func prepare(_ load: @MainActor () async -> Attachment?) async {
+  private func prepare(_ load: @MainActor () async -> PreparedMedia) async {
     isPreparing = true
     refusal = nil
     defer { isPreparing = false }
-    if let loaded = await load() { attachment = loaded }
-  }
-
-  private func reduce(_ data: Data?) async -> Attachment? {
-    guard let data, let reduced = await reducedPhoto(data) else {
-      refusal = "Cette photo est illisible. Choisissez-en une autre."
-      return nil
+    switch await load() {
+    case .ready(let attachment, let notice):
+      self.attachment = attachment
+      self.notice = notice
+    case .refused(let reason): refusal = reason
     }
-    notice = nil
-    return .photo(UploadedFile(jpeg: reduced))
-  }
-
-  private func check(_ video: UploadedVideo?) async -> Attachment? {
-    guard let video, let limits = screen.videoLimits else {
-      refusal = "Cette vidéo est illisible. Choisissez-en une autre."
-      return nil
-    }
-    let warning = limits.shorteningNotice(lasting: await videoDuration(video.url))
-    var ready = video
-    if warning != nil {
-      guard let short = await shortened(video, to: limits.maximumDuration) else {
-        refusal = "Cette vidéo n'a pas pu être raccourcie. Raccourcissez-la dans Photos."
-        return nil
-      }
-      ready = short
-    }
-    refusal = limits.refusal(of: ready)
-    guard refusal == nil else { return nil }
-    notice = warning
-    return .video(ready)
   }
 
   private func send() {

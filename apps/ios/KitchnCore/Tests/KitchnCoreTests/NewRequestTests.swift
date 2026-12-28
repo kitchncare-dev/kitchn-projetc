@@ -31,6 +31,7 @@ struct NewRequestTests {
     await server.on(Self.create, .init(status: 201, body: #"{"id": "r1"}"#))
     await server.on("POST \(Self.request)/attachments", .init(status: 201, body: "{}"))
     await server.on("POST \(Self.request)/submit", .init(body: "{}"))
+    await server.on("GET v1/me/media-capabilities", Sample.capabilities)
     let form = NewRequestForm(
       session: try await session(), organizationID: "o1", draftID: draftID, now: now)
     await form.load()
@@ -126,7 +127,7 @@ struct NewRequestTests {
     let form = try await form()
     form.equipmentID = "q1"
     form.description = " Ne refroidit plus. "
-    form.add(photo: Data("image".utf8))
+    form.add(.photo(UploadedFile(jpeg: Data("image".utf8))))
     #expect(await form.save(submitting: true) == .sent(requestID: "r1"))
     #expect(!form.isSending)
 
@@ -171,8 +172,8 @@ struct NewRequestTests {
     let form = try await form()
     form.equipmentID = "q1"
     form.description = "Panne."
-    form.add(photo: Data("a".utf8))
-    form.add(photo: Data("b".utf8))
+    form.add(.photo(UploadedFile(jpeg: Data("a".utf8))))
+    form.add(.photo(UploadedFile(jpeg: Data("b".utf8))))
     await server.on(
       "POST \(Self.request)/attachments", .init(status: 201, body: "{}"),
       .refusal(422, "file_type_not_allowed", "Format refusé."))
@@ -188,12 +189,51 @@ struct NewRequestTests {
     #expect(await server.count("POST \(Self.request)/attachments") == 2)
   }
 
+  @Test("vidéo : jointe après les photos ; un nouvel essai ne la redépose pas")
+  func video() async throws {
+    let form = try await form()
+    form.equipmentID = "q1"
+    form.description = "Bruit."
+    form.add(.video(try Sample.clip()), notice: "Raccourcie.")
+    #expect(form.hasInput && form.videos.first?.notice == "Raccourcie.")
+    await server.on(
+      "POST \(Self.request)/videos",
+      .init(
+        status: 201,
+        body: #"{"upload_id": "f1", "upload_url": "https://stockage.example.com/depot"}"#))
+    await server.on("PUT depot", .init())
+    let complete = "POST \(Self.request)/videos/f1/complete"
+    await server.on(complete, .init(status: 503), .init(status: 201, body: "{}"))
+    await server.on("PATCH \(Self.request)", .init(body: #"{"id": "r1"}"#))
+    #expect(await form.save(submitting: true) == nil)
+    #expect(form.videos.count == 1)
+    #expect(await server.count("POST \(Self.request)/submit") == 0)
+
+    #expect(await form.save(submitting: true) == .sent(requestID: "r1"))
+    #expect(form.videos.isEmpty && form.attachedCount == 1)
+    #expect(await server.count("PUT depot") == 1)
+    let keys = await server.requests.filter { $0.url?.path.hasSuffix("complete") == true }
+      .map { $0.value(forHTTPHeaderField: "Idempotency-Key") }
+    #expect(keys.count == 2 && keys[0] != nil && keys[0] == keys[1])
+  }
+
+  @Test("trois vidéos au plus, comptées dans les dix pièces jointes")
+  func tooManyVideos() async throws {
+    let form = try await form()
+    for _ in 0..<4 { form.add(.video(try Sample.clip())) }
+    #expect(form.videos.count == 3 && !form.acceptsVideo)
+    #expect(form.error == "3 vidéos au plus par demande.")
+    #expect(form.remainingMedia == 7)
+    form.remove(form.videos[0])
+    #expect(form.acceptsVideo)
+  }
+
   @Test("dix photos au plus")
   func tooManyPhotos() async throws {
     let form = try await form()
-    for _ in 0..<12 { form.add(photo: Data()) }
+    for _ in 0..<12 { form.add(.photo(UploadedFile(jpeg: Data()))) }
     #expect(form.photos.count == 10)
-    #expect(form.remainingPhotos == 0)
+    #expect(form.remainingMedia == 0)
   }
 
   @Test(
@@ -210,7 +250,7 @@ struct NewRequestTests {
     #expect(form.description == "Ne refroidit plus.")
     #expect(form.urgency == .scheduled)
     #expect(form.scheduledFor.dayAndTime == "2 janvier à 09:30")
-    #expect(form.remainingPhotos == 8)
+    #expect(form.remainingMedia == 8)
     #expect(!form.canChooseEstablishment)
 
     let late = NewRequestForm(

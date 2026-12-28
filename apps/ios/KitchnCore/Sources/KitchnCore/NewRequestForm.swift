@@ -41,8 +41,9 @@ public final class NewRequestForm {
     case keptAsDraft
   }
 
-  /// Photos par demande, celles déjà jointes au brouillon comprises
-  private static let maximumPhotos = 10
+  /// Photos et vidéos par demande, celles déjà jointes au brouillon comprises
+  private static let maximumMedia = 10
+  private static let maximumVideos = 3
 
   public private(set) var state = State.loading
   public private(set) var establishments: [Establishment] = []
@@ -51,7 +52,10 @@ public final class NewRequestForm {
   /// Frais de déplacement estimés ; absents tant qu'ils ne sont pas lus, ou s'ils ne peuvent pas l'être
   public private(set) var travelFee: String?
   public private(set) var photos: [UploadedFile] = []
-  /// Photos déjà enregistrées avec le brouillon
+  public private(set) var videos: [DraftVideo] = []
+  /// `nil` : pas de vidéo possible, ou pas encore su
+  public private(set) var videoLimits: VideoLimits?
+  /// Photos et vidéos déjà enregistrées avec le brouillon
   public private(set) var attachedCount = 0
   /// Étape en cours pendant l'envoi
   public private(set) var progress: String?
@@ -69,6 +73,9 @@ public final class NewRequestForm {
   private let organizationID: String
   /// Brouillon côté API : repris, ou créé par un premier essai. Il est alors modifié, jamais recréé.
   private var requestID: String?
+  private var attachedVideos = 0
+  /// Vidéo en cours d'envoi, et sa part déjà envoyée
+  private var upload: (id: UUID, percent: Int)?
   private let draftKey = UUID().uuidString
   private let submitKey = UUID().uuidString
 
@@ -85,13 +92,18 @@ public final class NewRequestForm {
 
   public var isDraft: Bool { requestID != nil }
   public var isSending: Bool { progress != nil }
-  public var remainingPhotos: Int { Self.maximumPhotos - attachedCount - photos.count }
+  public var remainingMedia: Int {
+    Self.maximumMedia - attachedCount - photos.count - videos.count
+  }
+  public var acceptsVideo: Bool {
+    videoLimits != nil && attachedVideos + videos.count < Self.maximumVideos
+  }
   /// Un brouillon ne change pas d'établissement.
   public var canChooseEstablishment: Bool { establishments.count > 1 && !isDraft }
   public var selectedEquipment: Equipment? { equipment.first { $0.id == equipmentID } }
 
   /// Fermer ferait perdre une saisie.
-  public var hasInput: Bool { !trimmedDescription.isEmpty || !photos.isEmpty }
+  public var hasInput: Bool { !trimmedDescription.isEmpty || !photos.isEmpty || !videos.isEmpty }
 
   /// Pannes fréquentes : un appui les ajoute à la description.
   public var symptoms: [String] {
@@ -126,6 +138,9 @@ public final class NewRequestForm {
         organizationID: organizationID, establishmentID: establishment)
       preselect()
       state = .ready
+      if let limits = try? await session.api.videoLimits(), limits.isEnabled {
+        videoLimits = limits
+      }
     } catch {
       guard !Task.isCancelled else { return }
       if error == .sessionEnded { return session.end() }
@@ -180,6 +195,7 @@ public final class NewRequestForm {
       scheduledFor = min(max(date, scheduleRange.lowerBound), scheduleRange.upperBound)
     }
     attachedCount = draft.details.attachments.count
+    attachedVideos = draft.details.attachments.count { $0.file.isVideo }
   }
 
   /// Un seul équipement : c'est lui.
@@ -195,16 +211,22 @@ public final class NewRequestForm {
     description = text.isEmpty ? "\(symptom). " : "\(text)\(end) \(symptom). "
   }
 
-  public func add(photo jpeg: Data) {
-    guard remainingPhotos > 0 else { return }
-    photos.append(UploadedFile(jpeg: jpeg))
+  public func add(_ attachment: Attachment, notice: String? = nil) {
+    guard remainingMedia > 0 else { return }
+    switch attachment {
+    case .photo(let photo): photos.append(photo)
+    case .video(let video):
+      guard acceptsVideo else { return report("\(Self.maximumVideos) vidéos au plus par demande.") }
+      videos.append(DraftVideo(video: video, notice: notice))
+    }
   }
 
   public func remove(_ photo: UploadedFile) { photos.removeAll { $0.id == photo.id } }
 
-  public func reportUnreadablePhoto() {
-    error = "Une photo est illisible : choisissez-la de nouveau, ou prenez-en une autre."
-  }
+  public func remove(_ video: DraftVideo) { videos.removeAll { $0.id == video.id } }
+
+  /// Photo ou vidéo refusée avant l'envoi.
+  public func report(_ refusal: String) { error = refusal }
 
   /// Avant de demander confirmation : dit ce qui manque.
   public func isComplete() -> Bool {
@@ -220,7 +242,7 @@ public final class NewRequestForm {
 
   // MARK: Envoi
 
-  /// Enregistre le brouillon et ses photos puis, si `submitting`, l'envoie aux techniciens. Après un échec, un nouvel
+  /// Enregistre le brouillon, ses photos et ses vidéos puis, si `submitting`, l'envoie aux techniciens. Après un échec, un nouvel
   /// essai reprend où le précédent s'est arrêté : rien n'est créé ni envoyé deux fois.
   public func save(submitting: Bool) async -> Outcome? {
     guard !isSending, isComplete(), let establishmentID, let equipmentID else { return nil }
@@ -240,6 +262,12 @@ public final class NewRequestForm {
         photos.removeFirst()
         attachedCount += 1
       }
+      while let video = videos.first {
+        try await attach(video, requestID: id)
+        videos.removeFirst()
+        attachedCount += 1
+        attachedVideos += 1
+      }
       guard submitting else { return .keptAsDraft }
       progress = "Envoi aux techniciens"
       try await session.api.submit(requestID: id, key: submitKey)
@@ -248,6 +276,38 @@ public final class NewRequestForm {
       show(error)
       return nil
     }
+  }
+
+  private func attach(_ draft: DraftVideo, requestID: String) async throws(APIError) {
+    progress = "Envoi de la vidéo"
+    let videoID: String
+    if let deposited = draft.depositedID {
+      videoID = deposited
+    } else {
+      upload = (draft.id, 0)
+      defer { upload = nil }
+      videoID = try await session.api.deposit(
+        draft.video, path: "v1/service-requests/\(requestID)"
+      ) { part in
+        Task { @MainActor [weak self] in self?.advance(draft.id, to: part) }
+      }
+      videos[0].depositedID = videoID
+    }
+    do throws(APIError) {
+      try await session.api.attach(
+        videoID: videoID, requestID: requestID, key: draft.id.uuidString)
+    } catch {
+      if error.isFinal { videos[0].depositedID = nil }
+      throw error
+    }
+  }
+
+  /// Un retardataire ne fait pas reculer, et n'écrit rien une fois la vidéo partie.
+  private func advance(_ id: UUID, to part: Double) {
+    let percent = Int(part * 100)
+    guard let upload, upload.id == id, percent > upload.percent else { return }
+    self.upload = (id, percent)
+    progress = "Envoi de la vidéo : \(percent) %"
   }
 
   private var trimmedDescription: String {
