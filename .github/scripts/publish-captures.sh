@@ -3,13 +3,13 @@
 #   1. ne garde que les écrans nouveaux ou différents de ceux de dev (refs/captures/dev, changed-captures.py) ;
 #   2. les range dans un commit à part, sous refs/captures/<numéro> : hors des branches, jamais fusionné ni cloné ;
 #   3. écrit un commentaire qui les affiche, ou met à jour celui qui existe déjà.
-# Avec NUMBER=dev (fusion dans dev) : range toutes les captures, qui deviennent la référence ; pas de commentaire.
+# À la fusion dans dev, promote-captures.sh en fait la référence.
 #
 # Utilisé par ci.yml (chaque PR qui touche apps/ios), agent-ios.yml et agent-ios-fix.yml.
 # Compatible avec bash 3.2 (macOS). Variables attendues :
 #   GH_TOKEN  jeton du workflow (contents et pull-requests ou issues en écriture)
 #   REPO      dépôt (propriétaire/nom)
-#   NUMBER    numéro de la PR ou de l'issue, ou « dev »
+#   NUMBER    numéro de la PR ou de l'issue
 #   CAPTURES  dossier des images
 #   SOURCE    ce que montrent les captures, pour le titre (« commit abc1234 »)
 #   RUN_URL   exécution du workflow
@@ -49,12 +49,6 @@ push_images() {
   git -C "$WORK/push" push -q "$REMOTE" "+HEAD:refs/captures/$NUMBER"
 }
 
-if [ "$NUMBER" = "dev" ]; then
-  push_images
-  echo "$TOTAL capture(s) de référence."
-  exit 0
-fi
-
 # Sans référence (première fois), tout est nouveau
 git init -q "$WORK/reference"
 if git -C "$WORK/reference" fetch -q --depth 1 "$REMOTE" refs/captures/dev 2> /dev/null; then
@@ -77,7 +71,12 @@ if [ "$SHOWN" -eq 0 ] && [ -z "$EXISTING" ]; then
   echo "Aucun écran modifié ($TOTAL identiques à dev) : pas de commentaire."
   exit 0
 fi
-if [ "$SHOWN" -gt 0 ]; then push_images; fi
+if [ "$SHOWN" -gt 0 ]; then
+  push_images
+else
+  # Un essai précédent avait modifié des écrans, plus celui-ci : ses captures ne doivent pas devenir la référence
+  git -C "$WORK/reference" push -q "$REMOTE" ":refs/captures/$NUMBER" 2> /dev/null || true
+fi
 
 # Tableau de trois captures par ligne
 {

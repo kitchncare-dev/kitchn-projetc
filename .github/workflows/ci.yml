@@ -55,8 +55,8 @@ jobs:
           scanner=false
           ios=false
           ios_core=false
-          # Fusion dans dev : tout est vérifié, quelles que soient les parties modifiées. Sauf l'application iPhone, dont
-          # les parcours utilisent des réponses simulées : une fusion ailleurs ne peut pas la casser.
+          # Fusion dans dev : tout est vérifié, quelles que soient les parties modifiées. Sauf l'application iPhone :
+          # sa PR a déjà tout joué, et rien n'est déployé ensuite.
           if [ "${{ github.event_name }}" = "push" ]; then api=true; web=true; sre=true; scanner=true; fi
           if echo "$CHANGED" | grep -q '^apps/api/'; then api=true; fi
           if echo "$CHANGED" | grep -q '^apps/web/'; then web=true; fi
@@ -409,12 +409,13 @@ jobs:
   # ==========================================
   # APPLICATION IPHONE (style + tests de logique sous Linux, parcours dans le simulateur sous macOS)
   # ==========================================
-  # Deux jobs en même temps : la machine macOS, la plus lente, ne fait que ce qu'elle seule peut faire.
+  # Sur une PR seulement. Deux jobs en même temps : la machine macOS, la plus lente, ne fait que ce qu'elle seule
+  # peut faire.
 
   ios-core:
     name: ci-ios-logique
     needs: changes
-    if: needs.changes.outputs.ios_core == 'true'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.ios_core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     container: swift:6.2
@@ -432,7 +433,7 @@ jobs:
   ios:
     name: ci-ios
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     timeout-minutes: 45
 
@@ -454,20 +455,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-      # À la fusion dans dev seulement : ce que Linux ne voit pas (trousseau, formats de date d'Apple)
+      # Ce que Linux ne voit pas : trousseau, formats de date d'Apple
       - name: Tests unitaires sur macOS
-        if: github.event_name == 'push'
         run: bash apps/ios/scripts/verify.sh test
 
-  # Captures nouvelles ou modifiées, visibles dans la PR ; à la fusion dans dev, elles deviennent la référence.
-  # Job à part : le droit d'écrire n'est jamais donné à celui qui compile et exécute l'application. Absent de ci-ok : un commentaire manqué ne bloque pas une PR.
+  # Captures nouvelles ou modifiées, visibles dans la PR. Job à part : le droit d'écrire n'est jamais donné à celui qui
+  # compile et exécute l'application. Absent de ci-ok : un commentaire manqué ne bloque pas une PR.
   ios-captures:
     name: ci-ios-captures
     needs: ios
     if: >-
-      !cancelled() && ((github.event_name == 'push' && needs.ios.result == 'success') ||
-      (github.event_name == 'pull_request' && needs.ios.result != 'skipped' &&
-      github.event.pull_request.head.repo.full_name == github.repository))
+      !cancelled() && needs.ios.result != 'skipped' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
@@ -486,15 +485,40 @@ jobs:
           name: captures-ios
           path: ${{ runner.temp }}/ios
 
-      - name: Afficher les captures dans la PR, ou garder la référence
+      - name: Afficher les captures dans la PR
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.pull_request.number || 'dev' }}
+          NUMBER: ${{ github.event.pull_request.number }}
           CAPTURES: ${{ runner.temp }}/ios/captures
           SOURCE: Commit ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash .github/scripts/publish-captures.sh
+
+  # Fusion dans dev : les captures de la PR deviennent la référence des suivantes. Quelques secondes, sans macOS.
+  ios-reference:
+    name: ci-ios-reference
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.ios == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: write
+      pull-requests: read
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Mettre à jour les captures de référence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: bash .github/scripts/promote-captures.sh
 
 
   # ==========================================
