@@ -1,28 +1,31 @@
 import KitchnCore
 import SwiftUI
 
-/// Messages échangés avec le technicien d'une demande.
+/// Messages échangés entre le restaurateur d'une demande et son technicien.
 struct ConversationView: View {
   private static let bottom = "bottom"
 
-  let technician: String
+  /// Nom de l'interlocuteur
+  let counterpart: String
   let library: MediaLibrary
   @State private var screen: ConversationScreen
   @State private var isAtBottom = true
   @State private var hasMessageBelow = false
   @Environment(\.scenePhase) private var scenePhase
 
-  init(session: AppSession, requestID: String, technician: String, library: MediaLibrary) {
-    self.technician = technician
+  init(
+    session: AppSession, conversation: ConversationID, counterpart: String, library: MediaLibrary
+  ) {
+    self.counterpart = counterpart
     self.library = library
-    _screen = State(initialValue: ConversationScreen(session: session, requestID: requestID))
+    _screen = State(initialValue: ConversationScreen(session: session, conversation: conversation))
   }
 
   var body: some View {
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color(.paper))
-      .navigationTitle(technician)
+      .navigationTitle(counterpart)
       .navigationBarTitleDisplayMode(.inline)
       .toolbarVisibility(.hidden, for: .tabBar)
       .task(id: scenePhase == .active) {

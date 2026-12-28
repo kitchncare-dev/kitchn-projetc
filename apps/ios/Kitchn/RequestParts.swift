@@ -28,7 +28,7 @@ struct RequestPills: View {
   }
 }
 
-private struct Pill: View {
+struct Pill: View {
   enum Tone { case neutral, ink, danger }
 
   private let label: String
@@ -62,6 +62,36 @@ private struct Pill: View {
     case .ink: Color(.ink)
     case .danger: Color(.danger).opacity(0.1)
     }
+  }
+}
+
+/// Mène à la conversation : messages non lus, brouillon ou envoi en attente.
+struct MessagesRow: View {
+  let session: AppSession
+  let conversation: ConversationID
+  let counterpart: String
+  let unread: Int?
+  let library: MediaLibrary
+
+  var body: some View {
+    NavigationLink {
+      ConversationView(
+        session: session, conversation: conversation, counterpart: counterpart, library: library)
+    } label: {
+      Label {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Messages")
+          if let notice = session.outbox.notice(for: conversation) {
+            Text(notice)
+              .font(.subheadline)
+              .foregroundStyle(Color(.inkMuted))
+          }
+        }
+      } icon: {
+        Image(systemName: "bubble.left.and.bubble.right")
+      }
+    }
+    .badge(unread ?? 0)
   }
 }
 

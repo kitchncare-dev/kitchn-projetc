@@ -1,6 +1,6 @@
 # F30 : Applications iOS et Android
 
-- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, avis ; Android non commencé)
+- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, messagerie, avis ; espace technicien, de la proposition à l'arrivée ; Android non commencé)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-24)
 - **Dépend de** : parcours P1 stabilisés (F02, F13 à F16), F12 (notifications), F22 (messagerie)
 - **Utilisée par / prévue pour** : aucune
@@ -41,6 +41,13 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | POST | `/v1/service-requests/{id}/start-code/renew` | Remplacer un code bloqué | faite (F16) |
 | GET | `/v1/service-requests/{id}/intervention`, `…/final-price` | Compte rendu et prix final | faites (F16) |
 | GET, POST | `/v1/service-requests/{id}/review` | Lire ou donner l'avis | faites (F23) |
+| POST | `/v1/me/technician-profile/presence` | Application ouverte : prolonge la présence et rend l'état en ligne | faite (F14) |
+| PUT | `/v1/me/technician-profile/online-status` | Passer en ligne ou hors ligne | faite (F14) |
+| GET | `/v1/me/offers`, `/v1/offers/{id}` | Propositions du technicien | faites (F14) |
+| POST | `/v1/offers/{id}/accept`, `decline` | Répondre à une proposition | faites (F14) |
+| GET | `/v1/me/assignments`, `/v1/assignments/{id}` | Missions en cours | faites (F14) |
+| POST | `/v1/assignments/{id}/start-travel`, `confirm-on-the-way`, `arrival-code`, `withdraw` | Départ, retard, arrivée par le code, désistement | faites (F14) |
+| GET, POST | `/v1/assignments/{id}/messages` et ses sous-routes | Messagerie, côté technicien | faites (F22) |
 
 ## Écrans
 | Écran | Emplacement | États gérés (chargement, vide, erreur, succès) |
@@ -54,6 +61,10 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | Devis : prix, réponse, créneaux | `QuoteView.swift`, feuille ouverte depuis le suivi | oui (vide : sans objet) |
 | Avis | `ReviewView.swift`, feuille ouverte depuis le suivi | oui (vide : sans objet) |
 | Nouvelle demande, brouillon repris (R02) | `NewRequestView.swift`, `PhotoSection.swift` | oui |
+| Propositions (T10), avec l'état en ligne | `OfferListView.swift`, dans `TechnicianSpaceView.swift` | oui |
+| Proposition (T11) | `OfferView.swift` | oui (vide : sans objet) |
+| Missions en cours (T12) | `MissionListView.swift` | oui |
+| Mission (T13), jusqu'à l'arrivée | `MissionView.swift` | oui (vide : mission close) |
 
 ## Session
 - Une coupure laisse la session ouverte ; seul un refus de l'API (jeton expiré ou révoqué, compte suspendu) ramène à la connexion, avec la raison.
@@ -72,9 +83,16 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Fin de l'intervention** : prix final, compte rendu et pièces remplacées, avis (deux notes et un commentaire facultatif, une seule fois, si l'API le permet).
 - **Messagerie** (F22), depuis le suivi, avec le nombre de non lus : texte, avec une photo ou une vidéo par message, prise sur place ou choisie dans la photothèque. Relue toutes les 5 secondes, puis jusqu'à 15 quand rien n'arrive, seulement affichée. Le repère « Nouveau » marque le premier non lu. Un message apparaît tout de suite, puis passe « Non envoyé » s'il échoue : réessayer (même clé, jamais deux envois) ou supprimer. **Conversation quittée** (2026-12-28) : l'envoi continue, et la ligne « Messages » du suivi dit « Envoi en cours… », « 1 message non envoyé » ou « Brouillon ». Application en arrière-plan ou téléphone verrouillé : iOS poursuit le dépôt d'une vidéo (`BackgroundTransport.swift`) puis réveille l'application pour créer le message ; un texte ou une photo dispose d'une trentaine de secondes. Application fermée par la personne ou par iOS avant la fin : le message revient « Envoi interrompu », à renvoyer d'un geste, jamais tout seul. **Brouillon** : texte, photo ou vidéo gardés à chaque modification (`MessageStore.swift`, dossier exclu des sauvegardes), retrouvés à la réouverture, effacés à la déconnexion, au changement de personne ou après 7 jours sans modification.
 - **Photos et vidéos** de la demande, du compte rendu et des messages : vignettes, ouvertes dans la visionneuse du système (zoom, lecture, partage). Le lien temporaire est suivi sans le jeton de session ; l'image reste en mémoire le temps de l'écran, la copie ouverte est effacée à la fermeture. Une vidéo ne se télécharge qu'à l'ouverture.
-- **Envoi d'une vidéo** (ADR 0026), dans une nouvelle demande ou un message : 45 secondes et 500 Mo au plus, limites lues dans l'API. Une vidéo plus longue est réduite à ses 45 premières secondes sur le téléphone, sans perte, et c'est dit avant l'envoi ; choix masqué si le serveur ne reçoit pas de vidéo. Elle part directement au stockage, sans passer par la mémoire de l'application, avec sa progression ; l'écran reste allumé. Quitter l'application interrompt l'envoi : le message passe « Non envoyé », à réessayer. Une vidéo déjà déposée n'est pas renvoyée.
+- **Envoi d'une vidéo** (ADR 0026), dans une nouvelle demande ou un message : 45 secondes et 500 Mo au plus, limites lues dans l'API. Une vidéo plus longue est réduite à ses 45 premières secondes sur le téléphone, sans perte, et c'est dit avant l'envoi ; choix masqué si le serveur ne reçoit pas de vidéo. Elle part directement au stockage, sans passer par la mémoire de l'application, avec sa progression ; pour une demande, l'écran reste allumé et l'application doit rester ouverte ; pour un message, l'envoi continue (voir « Messagerie »). Une vidéo déjà déposée n'est pas renvoyée.
 - Pas encore dans l'application : ajouter un équipement, joindre un PDF à une demande, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne.
 - Documents légaux à accepter (`pending_legal_document_ids`) : le site les présente avant l'espace, l'application pas encore. À faire avant l'App Store.
+
+## Espace technicien
+- **Deux espaces** : une personne membre d'un restaurant et d'une société de dépannage choisit l'espace affiché dans son compte ; le choix reste sur l'appareil.
+- **En ligne** : l'interrupteur, en tête des propositions, montre l'état enregistré par l'API. Application affichée, un signal part toutes les 5 minutes, et dès la fin prévue de l'état.
+- **Propositions** : en attente, acceptées, déclinées, expirées ; celles en attente se relisent toutes les 30 secondes. Avant l'acceptation : ville, distance, équipement, panne et montant perçu, sans adresse. Accepter hors ligne passe d'abord en ligne. La même clé sert à chaque essai ; une demande prise par un autre est dite, puis relue. Une fois acceptée, la mission s'ouvre.
+- **Mission** : départ, réponse à « Êtes-vous toujours en route ? », code du client à l'arrivée, messages, itinéraire dans Plans, appel du contact, photos du client, désistement confirmé. Relue toutes les 15 secondes, écran affiché. Rien n'est mis en file hors ligne : chaque action prévient le client.
+- **Pas encore dans l'application** : la position (l'arrivée se valide donc par le code du client, et l'heure d'arrivée est estimée depuis l'adresse de départ), le diagnostic, le devis, le compte rendu, l'historique des missions, l'équipe, les horaires, la zone et les compétences. L'écran renvoie au site pour la suite d'une mission.
 
 ## Découpage proposé
 | Lot | Contenu |
@@ -85,8 +103,10 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | F30d | Restaurateur : nouvelle demande avec photos, annulation, relance (fait) |
 | F30e | Restaurateur : diagnostic, devis et créneaux, compte rendu, prix final, avis (fait) |
 | F30f | Messagerie du restaurateur, avec l'ouverture des photos (fait) |
-| F30g | Notifications push (ADR APNs, API et application) |
-| F30h | Technicien : propositions, puis mission |
+| F30g | Notifications push (ADR APNs, API et application) : **reportées** jusqu'au compte Apple Developer (décision du propriétaire, 2026-12-28) |
+| F30h1 | Technicien : présence, propositions, mission jusqu'à l'arrivée, messagerie (fait) |
+| F30h2 | Technicien : position pendant le trajet, diagnostic, devis |
+| F30h3 | Technicien : intervention, photos, compte rendu, clôture, historique |
 | F30i | TestFlight, puis App Store : signature, icône, fiche de confidentialité |
 
 L'App Store exige qu'un compte créé dans l'application puisse y être supprimé : à prévoir si l'inscription y est proposée.

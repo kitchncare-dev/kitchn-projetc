@@ -69,7 +69,10 @@ final class SessionUITests: XCTestCase {
   @MainActor
   func testDarkThemeAndLargeText() throws {
     let account = launch("technician", dark: true)
-    XCTAssertTrue(account.staticTexts["Compte"].waitForExistence(timeout: 30))
+    let tab = account.tabBars.buttons["Compte"]
+    XCTAssertTrue(tab.waitForExistence(timeout: 30))
+    tab.tap()
+    XCTAssertTrue(account.buttons["Se déconnecter"].waitForExistence(timeout: 10))
     capture(account, name: "06-compte-technicien-sombre")
 
     let signIn = launch("signedOut", dark: true, largeText: true)

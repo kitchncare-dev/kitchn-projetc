@@ -1,7 +1,7 @@
 import Foundation
 
 /// Garde sur le téléphone les messages en cours de saisie et ceux qui ne sont pas partis, avec leurs médias. Un dossier
-/// par personne, un dossier par demande.
+/// par personne, un dossier par conversation.
 struct MessageStore {
   private struct Saved: Codable, Equatable {
     struct Entry: Codable, Equatable {
@@ -69,9 +69,9 @@ struct MessageStore {
   }
 
   /// N'écrit que ce qui a changé ; une conversation sans rien à garder disparaît du téléphone.
-  func save(_ thread: MessageThread, requestID: String) {
+  func save(_ thread: MessageThread, key: String) {
     let files = FileManager.default
-    let folder = directory.appending(path: requestID)
+    let folder = directory.appending(path: key)
     guard thread != MessageThread() else {
       try? files.removeItem(at: folder)
       return
