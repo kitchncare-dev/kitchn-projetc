@@ -39,7 +39,7 @@ struct MediaTile: View {
         }
         // Dans une liste, seule la vignette réagit
         .buttonStyle(.plain)
-        .accessibilityLabel(media.isVideo ? "Ouvrir la vidéo" : "Ouvrir la photo")
+        .accessibilityLabel(openLabel)
         .quickLookPreview($file)
         .onChange(of: file) { old, new in
           if new == nil, let old { try? FileManager.default.removeItem(at: old) }
@@ -55,6 +55,16 @@ struct MediaTile: View {
     .clipShape(.rect(cornerRadius: 8))
   }
 
+  private var openLabel: String {
+    if media.isPDF { return "Ouvrir le document" }
+    return media.isVideo ? "Ouvrir la vidéo" : "Ouvrir la photo"
+  }
+
+  private var symbol: String {
+    if media.isPDF { return "doc.text" }
+    return media.isVideo ? "play.fill" : "photo"
+  }
+
   @ViewBuilder private var picture: some View {
     ZStack {
       if let thumbnail {
@@ -68,7 +78,7 @@ struct MediaTile: View {
       } else if hasFailed {
         Image(systemName: "arrow.clockwise")
       } else {
-        Image(systemName: media.isVideo ? "play.fill" : "photo")
+        Image(systemName: symbol)
       }
     }
     .foregroundStyle(Color(.inkMuted))
@@ -84,9 +94,9 @@ struct MediaTile: View {
       .padding(4)
   }
 
-  /// D'une vidéo, seulement l'image d'aperçu : elle ne se télécharge qu'à l'ouverture.
+  /// D'une vidéo, seulement l'image d'aperçu ; d'un PDF, rien : ils ne se téléchargent qu'à l'ouverture.
   private func loadThumbnail() async {
-    guard !media.isVideo || media.hasPoster, thumbnail == nil else { return }
+    guard !media.isPDF, !media.isVideo || media.hasPoster, thumbnail == nil else { return }
     do throws(APIError) {
       let data = try await library.data(media, poster: media.isVideo)
       let pixels = side * displayScale

@@ -10,7 +10,7 @@ struct RequestTrackingView: View {
   }
 
   private let session: AppSession
-  private let organizationID: String
+  private let organization: Organization
   private let requestID: String
   @State private var screen: RequestScreen
   @State private var library: MediaLibrary
@@ -25,9 +25,9 @@ struct RequestTrackingView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scenePhase
 
-  init(session: AppSession, organizationID: String, requestID: String) {
+  init(session: AppSession, organization: Organization, requestID: String) {
     self.session = session
-    self.organizationID = organizationID
+    self.organization = organization
     self.requestID = requestID
     _screen = State(initialValue: RequestScreen(session: session, requestID: requestID))
     _library = State(initialValue: MediaLibrary(session: session))
@@ -46,7 +46,7 @@ struct RequestTrackingView: View {
       }
       .onChange(of: screen.isDeleted) { dismiss() }
       .sheet(isPresented: $isResuming) {
-        NewRequestView(session: session, organizationID: organizationID, draftID: requestID) { _ in
+        NewRequestView(session: session, organization: organization, draftID: requestID) { _ in
           savedDrafts += 1
         }
       }

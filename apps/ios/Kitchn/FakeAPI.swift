@@ -35,6 +35,8 @@
       case offline
       /// Compte créé par une société, mot de passe provisoire
       case provisional
+      /// Restaurateur avec une nouvelle version des conditions à accepter
+      case terms
 
       var isTechnician: Bool { self == .technician || self == .technicianRepair }
       var isSignedIn: Bool { self != .signedOut && self != .refused }
@@ -61,8 +63,14 @@
         return answer(
           """
           {"id": "1", "email": "camille@example.com", "email_verified": true, "first_name": "Camille",
-           "last_name": "Durand", "provisional_account": \(scenario == .provisional)}
+           "last_name": "Durand", "provisional_account": \(scenario == .provisional),
+           "pending_legal_document_ids": [\(mustAcceptTerms ? "\"terms\"" : "")]}
           """)
+      case "legal-documents/current": return answer(FakeData.legalDocuments)
+      case "me/legal-acceptances":
+        // Ce scénario n'a pas de mission : son avancement sert à retenir l'acceptation
+        trip.move(to: .onTheWay)
+        return answer("", status: 204)
       case "me/organizations":
         return answer(
           """
@@ -116,6 +124,13 @@
       case "catalog/equipment-types": return answer(FakeData.equipmentTypes)
       case "1/technicians": return answer(FakeData.team)
       case "1/establishments": return answer(FakeData.establishments)
+      case "1/equipment" where request.httpMethod == "POST":
+        return answer(#"{"id": "2"}"#, status: 201)
+      case "equipment/1": return answer(FakeData.equipmentRecord)
+      case "1/documents": return answer(FakeData.equipmentDocuments)
+      case "1/libraries": return answer(#"[{"id": "1", "name": "Cuisine"}]"#)
+      case "equipment-types/oven": return answer(FakeData.ovenDetail)
+      case "catalog/brands": return answer(#"{"items": [], "total": 0}"#)
       case "1/equipment": return answer(FakeData.equipment)
       case "1/travel-fee-estimate":
         return answer(#"{"travel_fee_cents": 4200, "currency": "EUR"}"#)
@@ -184,6 +199,8 @@
       }
     }
 
+    private var mustAcceptTerms: Bool { scenario == .terms && trip.step == .accepted }
+
     private func answer(_ body: String, status: Int = 200) -> (body: Data, status: Int) {
       (Data(body.utf8), status)
     }
@@ -192,7 +209,13 @@
   private enum FakeData {
     static let customer = """
       {"id": "1", "type": "CUSTOMER", "legal_name": "Le Zinc", "trade_name": null,
-       "role": "CUSTOMER_OWNER", "permissions": ["request.read", "request.create", "request.cancel"]}
+       "role": "CUSTOMER_OWNER", "permissions": ["request.read", "request.create", "request.cancel",
+         "equipment.read", "equipment.manage", "library.manage"]}
+      """
+
+    static let legalDocuments = """
+      [{"id": "terms", "type": "TERMS", "version": "2", "url": "https://example.com/cgu",
+        "published_at": "2026-12-20T09:00:00.000Z"}]
       """
     static let technician = """
       {"id": "1", "type": "TECHNICIAN", "legal_name": "Froid Service", "trade_name": null,
@@ -507,6 +530,33 @@
         "location_in_establishment": "Cuisine"},
        {"id": "2", "display_name": "Four mixte", "thermal_class": "HOT", "brand": null,
         "custom_brand_name": null, "model": null, "location_in_establishment": "Cuisine"}]}
+      """
+
+    static let equipmentRecord = """
+      {"id": "1", "display_name": "Armoire froide positive", "name": null,
+       "establishment": {"id": "1", "name": "Le Zinc"}, "library": {"id": "1", "name": "Cuisine"},
+       "thermal_class": "COLD", "equipment_type": {"id": "fridge", "name": "Armoire froide positive"},
+       "custom_type_name": null, "brand": {"id": "1", "name": "Liebherr"}, "custom_brand_name": null,
+       "model": "GKv 6410", "serial_number": "81.442.107", "location_in_establishment": "À gauche du passe",
+       "purchase_date": "2023-04-01", "purchase_date_precision": "MONTH", "warranty_status": "YES",
+       "warranty_end_date": "2027-04-01", "power_kw": 0.35, "description": null, "attributes": {},
+       "archived_at": null, "version": 1,
+       "allowed_actions": ["update", "move", "archive", "add_document"]}
+      """
+
+    static let equipmentDocuments = """
+      [{"id": "1", "kind": "PHOTO", "title": null, "original_name": "armoire.jpg",
+        "mime_type": "image/jpeg"},
+       {"id": "2", "kind": "WARRANTY", "title": "Garantie constructeur", "original_name": "garantie.pdf",
+        "mime_type": "application/pdf"}]
+      """
+
+    static let ovenDetail = """
+      {"attributes": [
+        {"code": "energy", "label": "Énergie", "value_type": "ENUM", "unit": null,
+         "allowed_values": ["Électrique", "Gaz"], "is_required": false},
+        {"code": "levels", "label": "Niveaux", "value_type": "NUMBER", "unit": null,
+         "allowed_values": null, "is_required": true}]}
       """
 
     static let startCode = """

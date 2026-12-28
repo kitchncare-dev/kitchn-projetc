@@ -1,0 +1,235 @@
+import KitchnCore
+import SwiftUI
+
+/// Fiche d'un équipement : informations, photos et documents, demande d'intervention.
+struct EquipmentView: View {
+  private let session: AppSession
+  private let organization: Organization
+  @State private var screen: EquipmentScreen
+  @State private var library: MediaLibrary
+  @State private var isRequesting = false
+  @State private var isEditing = false
+  @State private var isArchiving = false
+  /// Demande partie de cette fiche
+  @State private var requestNotice: String?
+
+  init(session: AppSession, organization: Organization, equipmentID: String) {
+    self.session = session
+    self.organization = organization
+    _screen = State(initialValue: EquipmentScreen(session: session, equipmentID: equipmentID))
+    _library = State(initialValue: MediaLibrary(session: session))
+  }
+
+  var body: some View {
+    content
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Color(.paper))
+      .navigationTitle("Équipement")
+      .navigationBarTitleDisplayMode(.inline)
+      .task { await screen.refresh() }
+  }
+
+  @ViewBuilder private var content: some View {
+    switch screen.state {
+    case .loading:
+      ProgressView()
+        .controlSize(.large)
+        .accessibilityLabel("Chargement")
+    case .failed(let message):
+      LoadFailure(message: message) { await screen.refresh() }
+    case .loaded(let content):
+      page(content)
+    }
+  }
+
+  private func page(_ content: EquipmentScreen.Content) -> some View {
+    let record = content.record
+    return List {
+      Section {
+        VStack(alignment: .leading, spacing: 8) {
+          Text(record.title)
+            .font(.title2.bold())
+          Text(record.place)
+            .font(.subheadline)
+            .foregroundStyle(Color(.inkMuted))
+          if record.isArchived { Pill("Archivé", tone: .neutral) }
+        }
+        .padding(.vertical, 4)
+        if let error = screen.error { FormError(message: error) }
+        if let requestNotice { Label(requestNotice, systemImage: "checkmark") }
+      }
+      if !record.isArchived, organization.canCreateRequests {
+        Section {
+          PrimaryButton("Demander une intervention", icon: "wrench.and.screwdriver") {
+            isRequesting = true
+          }
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
+        }
+      }
+      if !content.facts.isEmpty || record.description != nil {
+        Section("Informations") {
+          ForEach(content.facts) { LabeledContent($0.label, value: $0.value) }
+          if let description = record.description { Text(description) }
+        }
+      }
+      EquipmentDocumentsSection(
+        screen: screen, documents: content.documents, canAdd: record.canAddDocument,
+        library: library)
+      management(record)
+    }
+    .listSectionSpacing(20)
+    .scrollContentBackground(.hidden)
+    .refreshable { await screen.refresh() }
+    .sheet(isPresented: $isRequesting) {
+      NewRequestView(session: session, organization: organization, equipment: record) { outcome in
+        requestNotice =
+          switch outcome {
+          case .sent: "Demande envoyée : suivez-la dans l'onglet Demandes."
+          case .keptAsDraft: "Demande gardée dans vos brouillons."
+          }
+      }
+    }
+    .alert("Archiver cet équipement ?", isPresented: $isArchiving) {
+      Button("Archiver", role: .destructive) { Task { await screen.setArchived(true) } }
+      Button("Retour", role: .cancel) {}
+    } message: {
+      Text(
+        "Il ne sera plus proposé dans vos demandes. Son historique et ses documents sont gardés.")
+    }
+  }
+
+  @ViewBuilder private func management(_ record: EquipmentRecord) -> some View {
+    if record.canUpdate || record.canArchive || record.canRestore {
+      Section {
+        if record.canUpdate {
+          Button("Modifier la fiche") { isEditing = true }
+            .frame(minHeight: 44)
+            .sheet(isPresented: $isEditing) {
+              EquipmentEditView(session: session, record: record) { saved in
+                Task { await screen.show(saved) }
+              }
+            }
+        }
+        if record.canArchive {
+          Button("Archiver", role: .destructive) { isArchiving = true }
+            .frame(minHeight: 44)
+        }
+        if record.canRestore {
+          Button("Restaurer") { Task { await screen.setArchived(false) } }
+            .frame(minHeight: 44)
+        }
+      }
+      .disabled(screen.isChanging)
+    }
+  }
+}
+
+private struct EquipmentDocumentsSection: View {
+  let screen: EquipmentScreen
+  let documents: [EquipmentDocument]?
+  let canAdd: Bool
+  let library: MediaLibrary
+
+  var body: some View {
+    Section("Photos et documents") {
+      if let documents {
+        let photos = documents.filter(\.isPhoto).map(\.media)
+        if !photos.isEmpty { MediaStrip(media: photos, library: library) }
+        ForEach(documents.filter { !$0.isPhoto }) { document in
+          HStack(spacing: 12) {
+            MediaTile(media: document.media, library: library, side: 56)
+            Text(document.title)
+          }
+        }
+        if documents.isEmpty, !canAdd {
+          Text("Aucun document.")
+            .foregroundStyle(Color(.inkMuted))
+        }
+      } else {
+        Text("Illisibles pour le moment. Tirez l'écran vers le bas pour réessayer.")
+          .foregroundStyle(Color(.inkMuted))
+      }
+      if let photo = screen.pendingPhoto {
+        HStack(spacing: 12) {
+          PhotoThumbnail(photo: photo, side: 56)
+          if screen.isChanging {
+            ProgressView("Envoi de la photo")
+          } else {
+            Button("Renvoyer") { Task { await screen.add(photo) } }
+            Button("Abandonner", role: .destructive) { screen.discardPhoto() }
+          }
+        }
+        .buttonStyle(.borderless)
+        .frame(minHeight: 44)
+      } else if canAdd {
+        PhotoPicker {
+          photo in
+          Task { await screen.add(photo) }
+        } refuse: {
+          screen.report($0)
+        }
+      }
+    }
+  }
+}
+
+/// Ce qui distingue l'appareil d'un autre. Présenté en feuille.
+private struct EquipmentEditView: View {
+  @State private var form: EquipmentEditForm
+  private let onSaved: @MainActor (EquipmentRecord) -> Void
+  @Environment(\.dismiss) private var dismiss
+
+  init(
+    session: AppSession, record: EquipmentRecord,
+    onSaved: @escaping @MainActor (EquipmentRecord) -> Void
+  ) {
+    _form = State(initialValue: EquipmentEditForm(session: session, record: record))
+    self.onSaved = onSaved
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          LabeledField("Nom, facultatif") { TextField("Four du fond", text: $form.name) }
+          LabeledField("Modèle") { TextField("Modèle", text: $form.model) }
+          LabeledField("Numéro de série") {
+            TextField("Numéro de série", text: $form.serialNumber)
+              .textInputAutocapitalization(.characters)
+          }
+          LabeledField("Emplacement") {
+            TextField("Cuisine, à gauche de la plonge", text: $form.location)
+          }
+          LabeledField("Description") {
+            TextField("Description", text: $form.description, axis: .vertical)
+              .lineLimit(2...8)
+          }
+        }
+        .autocorrectionDisabled()
+        Section {
+          if let error = form.error { FormError(message: error) }
+          PrimaryButton("Enregistrer", isRunning: form.isSaving) {
+            guard let saved = await form.save() else { return }
+            onSaved(saved)
+            dismiss()
+          }
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
+        }
+      }
+      .scrollContentBackground(.hidden)
+      .scrollDismissesKeyboard(.interactively)
+      .background(Color(.paper))
+      .navigationTitle("Modifier la fiche")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Fermer") { dismiss() }
+            .disabled(form.isSaving)
+        }
+      }
+    }
+    .interactiveDismissDisabled(form.isSaving)
+  }
+}
