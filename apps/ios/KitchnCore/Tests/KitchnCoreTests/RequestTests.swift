@@ -156,6 +156,7 @@ struct RequestTests {
   // MARK: Suivi
 
   private func noQuote() async {
+    await server.on("\(Self.detail)/messages/unread-count", Sample.unread(2))
     for document in ["diagnosis", "quote"] {
       await server.on("\(Self.detail)/\(document)", .refusal(404, "not_found"))
     }
@@ -175,6 +176,7 @@ struct RequestTests {
     #expect(tracking.details.technicianName == "Sacha M.")
     #expect(tracking.details.travelFee?.filter { !$0.isWhitespace } == "42,00€")
     #expect(tracking.startCode?.code == "4821")
+    #expect(tracking.unreadMessages == 2)
     #expect(
       tracking.steps.map(\.title) == [
         "Demande envoyée", "Aucun technicien disponible", "Recherche relancée",
@@ -234,7 +236,7 @@ extension Sample {
       body: """
         {\(summary("r1", status: status, urgency: urgency, actions: actions)),
          "description": "Ne refroidit plus.",
-         "attachments": [\((0..<attachments).map { #"{"id": "p\#($0)"}"# }.joined(separator: ","))],
+         "attachments": [\((0..<attachments).map { #"{"id": "p\#($0)", "mime_type": "image/jpeg", "expired": false, "status": "READY"}"# }.joined(separator: ","))],
          "price_increase": {"status": "PROPOSED", "percent": 15, "new_travel_fee_cents": 4800},
          "created_by": {"id": "u1", "first_name": "Camille", "last_name": "Durand"},
          "travel_fee_cents": 4200, "currency": "EUR", "cancel_reason": null,

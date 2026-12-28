@@ -5,7 +5,9 @@
 	<key>KitchnAPIURL</key>
 	<string>$(KITCHN_API_URL)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Pour joindre une photo de la panne à votre demande.</string>
+	<string>Pour joindre une photo de la panne à votre demande, ou une photo ou une vidéo à un message.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Pour enregistrer le son des vidéos envoyées à votre technicien.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

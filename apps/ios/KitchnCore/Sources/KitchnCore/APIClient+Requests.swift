@@ -50,6 +50,7 @@ extension APIClient {
         isQuoteUnavailable = true
       }
     }
+    async let unread = details.assignment == nil ? nil : unreadMessages(requestID: requestID)
     var closing: Closing?
     if details.assignment != nil, [.inProgress, .completed].contains(request.status) {
       closing = await self.closing(
@@ -68,7 +69,8 @@ extension APIClient {
         quote: quote),
       startCode: code, isStartCodeUnavailable: isCodeUnavailable,
       relaunchFee: relaunchFee, diagnosis: diagnosis, quote: quote,
-      isQuoteUnavailable: isQuoteUnavailable, closing: closing)
+      isQuoteUnavailable: isQuoteUnavailable, closing: closing,
+      unreadMessages: await unread)
   }
 
   /// `POST /v1/service-requests/{id}/cancel`

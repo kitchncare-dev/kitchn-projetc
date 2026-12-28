@@ -16,6 +16,27 @@ public struct RequestTracking: Equatable, Sendable {
   public let isQuoteUnavailable: Bool
   /// Dès que l'intervention a commencé
   public let closing: Closing?
+  /// `nil` s'il n'a pas pu être lu
+  public let unreadMessages: Int?
+
+  /// La conversation s'ouvre quand un technicien accepte la demande.
+  public var hasConversation: Bool { details.assignment != nil }
+
+  public var attachments: [Media] {
+    details.attachments.map {
+      $0.file.media(path: "v1/service-requests/\(request.id)/attachments/\($0.id)/download")
+    }
+  }
+
+  public var photosBefore: [Media] { photos(kind: "BEFORE") }
+  public var photosAfter: [Media] { photos(kind: "AFTER") }
+
+  private func photos(kind: String) -> [Media] {
+    let path = "v1/service-requests/\(request.id)/intervention/photos"
+    return (closing?.report?.photos ?? []).filter { $0.kind == kind }.map {
+      $0.file.media(path: "\(path)/\($0.id)/download")
+    }
+  }
 
   /// Avancement plus précis que le statut : le technicien peut être en route ou déjà arrivé.
   public var phase: String {
@@ -87,6 +108,14 @@ public struct RequestDetails: Decodable, Equatable, Sendable {
 
   struct Attachment: Decodable, Equatable, Sendable {
     let id: String
+    let file: StoredMedia
+
+    init(from decoder: any Decoder) throws {
+      id = try decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .id)
+      file = try StoredMedia(from: decoder)
+    }
+
+    enum CodingKeys: String, CodingKey { case id }
   }
 
   public let description: String

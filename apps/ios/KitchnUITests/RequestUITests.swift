@@ -18,6 +18,19 @@ final class RequestUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["4 8 2 1"].exists)
     capture(app, name: "11-suivi")
 
+    row(app, "Messages").tap()
+    // Un champ sur plusieurs lignes n'est pas toujours vu comme un `textField`
+    let field = app.descendants(matching: .any)["message"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Nouveau"].waitForExistence(timeout: 10))
+    capture(app, name: "27-messages")
+    field.tap()
+    field.typeText("Parfait, je vous attends.")
+    app.buttons["Envoyer"].tap()
+    XCTAssertTrue(app.staticTexts["Parfait, je vous attends."].waitForExistence(timeout: 10))
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Suivi"].waitForExistence(timeout: 10))
+
     app.navigationBars.buttons.firstMatch.tap()
     let closed = app.buttons["Clôturées"]
     XCTAssertTrue(closed.waitForExistence(timeout: 10))

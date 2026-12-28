@@ -46,9 +46,9 @@ struct PhotoSection: View {
       Task { await add(items) }
     }
     .fullScreenCover(isPresented: $isTakingPhoto) {
-      Camera { image in
+      Camera { shot in
         isTakingPhoto = false
-        guard let image else { return }
+        guard case .photo(let image) = shot else { return }
         Task { await add(image.jpegData(compressionQuality: 1)) }
       }
       .ignoresSafeArea()
@@ -73,22 +73,10 @@ struct PhotoSection: View {
 private struct PhotoRow: View {
   let photo: UploadedFile
   let remove: @MainActor () -> Void
-  @State private var thumbnail: UIImage?
 
   var body: some View {
     HStack {
-      Group {
-        if let thumbnail {
-          Image(uiImage: thumbnail)
-            .resizable()
-            .scaledToFill()
-        } else {
-          Color(.ink).opacity(0.08)
-        }
-      }
-      .frame(width: 56, height: 56)
-      .clipShape(.rect(cornerRadius: 8))
-      .accessibilityHidden(true)
+      PhotoThumbnail(photo: photo, side: 56)
       Text("Photo")
       Spacer()
       Button("Retirer cette photo", systemImage: "xmark", action: remove)
@@ -97,16 +85,38 @@ private struct PhotoRow: View {
         .tint(Color(.ink))
         .frame(minWidth: 44, minHeight: 44)
     }
-    .task {
+  }
+}
+
+/// Photo choisie, pas encore envoyée.
+struct PhotoThumbnail: View {
+  let photo: UploadedFile
+  let side: CGFloat
+  @State private var thumbnail: UIImage?
+
+  var body: some View {
+    Group {
+      if let thumbnail {
+        Image(uiImage: thumbnail)
+          .resizable()
+          .scaledToFill()
+      } else {
+        Color(.ink).opacity(0.08)
+      }
+    }
+    .frame(width: side, height: side)
+    .clipShape(.rect(cornerRadius: 8))
+    .accessibilityHidden(true)
+    .task(id: photo.id) {
       thumbnail = await UIImage(data: photo.data)?
-        .byPreparingThumbnail(ofSize: CGSize(width: 168, height: 168))
+        .byPreparingThumbnail(ofSize: CGSize(width: side * 3, height: side * 3))
     }
   }
 }
 
 /// Photo prête à l'envoi : 3 000 points au plus de côté, JPEG à 90 %, comme sur le site. La position GPS et les autres
 /// informations de l'appareil n'y sont pas recopiées. `nil` si l'image est illisible.
-private func reducedPhoto(_ data: Data) async -> Data? {
+func reducedPhoto(_ data: Data) async -> Data? {
   await Task.detached { () -> Data? in
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -123,37 +133,4 @@ private func reducedPhoto(_ data: Data) async -> Data? {
     CGImageDestinationAddImage(destination, image, quality as CFDictionary)
     return CGImageDestinationFinalize(destination) ? output as Data : nil
   }.value
-}
-
-/// Appareil photo du système. SwiftUI n'en propose pas.
-private struct Camera: UIViewControllerRepresentable {
-  /// `nil` si la personne renonce
-  let onFinish: @MainActor (UIImage?) -> Void
-
-  func makeUIViewController(context: Context) -> UIImagePickerController {
-    let controller = UIImagePickerController()
-    controller.sourceType = .camera
-    controller.delegate = context.coordinator
-    return controller
-  }
-
-  func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
-
-  func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
-
-  final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate
-  {
-    private let onFinish: @MainActor (UIImage?) -> Void
-
-    init(onFinish: @escaping @MainActor (UIImage?) -> Void) { self.onFinish = onFinish }
-
-    func imagePickerController(
-      _ picker: UIImagePickerController,
-      didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
-    ) {
-      onFinish(info[.originalImage] as? UIImage)
-    }
-
-    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
-  }
 }

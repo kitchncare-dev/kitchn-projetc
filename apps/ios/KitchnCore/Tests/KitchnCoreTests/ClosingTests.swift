@@ -27,6 +27,7 @@ struct ClosingTests {
     await server.on("GET \(Self.request)/diagnosis", .refusal(404, "not_found"))
     await server.on("GET \(Self.request)/quote", .refusal(404, "not_found"))
     await server.on("GET \(Self.request)/intervention", Sample.report)
+    await server.on("GET \(Self.request)/messages/unread-count", Sample.unread(0))
     await server.on("GET \(Self.request)/final-price", answers: price)
     await server.on("GET \(Self.request)/review", answers: review)
     let session = AppSession(api: try makeAPI(server, MemoryTokenStore("refresh-1")))
@@ -54,14 +55,18 @@ struct ClosingTests {
 
   @Test("demande clôturée : prix de l'API, compte rendu, avis à donner")
   func completed() async throws {
-    let closing = try closing(try await screen())
+    let screen = try await screen()
+    #expect(try tracking(screen).photosBefore.map(\.state) == [.expired])
+    #expect(
+      try tracking(screen).photosAfter.map(\.path)
+        == ["\(Self.request)/intervention/photos/p2/download"])
+    let closing = try closing(screen)
     #expect(closing.finalPrice?.total.filter { !$0.isWhitespace } == "150,00€")
     #expect(closing.finalPrice?.repair?.filter { !$0.isWhitespace } == "108,00€")
     let report = try #require(closing.report)
     #expect(report.title == "Terminée le 24 décembre à 17:00")
     #expect(report.outcome == "Équipement non remis en service")
     #expect(report.parts.map(\.count) == ["× 1,5"])
-    #expect(report.photosNotice == "1 photo à voir sur le site", "l'autre est effacée")
     let review = try #require(closing.review)
     #expect(review.canReview)
     #expect(review.notice.hasPrefix("Vous pouvez noter jusqu'au 31 décembre 2026."))
@@ -159,8 +164,8 @@ extension Sample {
        "completed_at": "2026-12-24T16:00:00.000Z", "work_done": "Résistance remplacée.",
        "back_in_service": false, "remark": null,
        "replaced_parts": [{"label": "Résistance", "reference": null, "quantity": 1.5}],
-       "photos": [{"id": "p1", "kind": "BEFORE", "expired": true},
-        {"id": "p2", "kind": "AFTER", "expired": false}], "allowed_actions": []}
+       "photos": [{"id": "p1", "kind": "BEFORE", "mime_type": "image/jpeg", "expired": true},
+        {"id": "p2", "kind": "AFTER", "mime_type": "image/jpeg", "expired": false}], "allowed_actions": []}
       """)
 
   static let toReview = FakeServer.Answer(

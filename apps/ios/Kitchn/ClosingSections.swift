@@ -4,6 +4,8 @@ import SwiftUI
 /// Fin de l'intervention, dans le suivi : prix final, avis, compte rendu.
 struct ClosingSections: View {
   let closing: Closing
+  let tracking: RequestTracking
+  let library: MediaLibrary
   let onReview: @MainActor () -> Void
 
   var body: some View {
@@ -76,9 +78,18 @@ struct ClosingSections: View {
           if let detail = part.detail { Text(detail) }
         }
       }
-      if let notice = report.photosNotice {
-        Label(notice, systemImage: "photo")
+      photos("Avant", tracking.photosBefore)
+      photos("Après", tracking.photosAfter)
+    }
+  }
+
+  @ViewBuilder private func photos(_ label: String, _ media: [Media]) -> some View {
+    if !media.isEmpty {
+      VStack(alignment: .leading, spacing: 8) {
+        Text(label)
+          .font(.subheadline)
           .foregroundStyle(Color(.inkMuted))
+        MediaStrip(media: media, library: library)
       }
     }
   }
