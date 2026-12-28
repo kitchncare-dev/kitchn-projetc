@@ -105,7 +105,7 @@ struct ConversationTests {
     let screen = try await screen(Sample.conversation([]))
     await server.on(Self.post, .init(status: 201, body: Sample.message("m9", at: "14:05")))
     await server.cutNetwork()
-    await screen.send(text: " Bonjour ")
+    await screen.send(MessageDraft(text: " Bonjour "))
     let failed = try #require(screen.rows.first)
     #expect(failed.status == .failed(message: APIError.unreachable.message))
     #expect(failed.text == "Bonjour")
@@ -127,12 +127,12 @@ struct ConversationTests {
   func refused() async throws {
     let screen = try await screen(Sample.conversation([]))
     await server.on(Self.post, .refusal(422, "message_contact_details", "Numéro refusé."))
-    await screen.send(text: "06 12 34 56 78")
+    await screen.send(MessageDraft(text: "06 12 34 56 78"))
     let row = try #require(screen.rows.first)
     #expect(row.status == .failed(message: "Numéro refusé."))
     screen.discard(row.id)
     #expect(screen.rows.isEmpty)
-    await screen.send(text: "  ")
+    await screen.send(MessageDraft(text: "  "))
     #expect(await server.count(Self.post) == 1)
   }
 
@@ -142,7 +142,7 @@ struct ConversationTests {
       Sample.conversation([]), Sample.conversation([Sample.message("m9", at: "14:05")]))
     await server.on(
       Self.post, .init(status: 201, body: Sample.message("m9", at: "14:05", held: true)))
-    await screen.send(text: "34 56")
+    await screen.send(MessageDraft(text: "34 56"))
     #expect(screen.rows.map(\.status) == [.held])
     await screen.refresh()
     #expect(screen.rows.map(\.status) == [.sent])
@@ -153,7 +153,8 @@ struct ConversationTests {
     let screen = try await screen(Sample.conversation([]))
     await server.on(
       Self.post, .init(status: 201, body: Sample.message("m9", at: "14:05", media: "READY")))
-    await screen.send(text: "La plaque", attachment: .photo(UploadedFile(jpeg: Data("image".utf8))))
+    await screen.send(
+      MessageDraft(text: "La plaque", attachment: .photo(UploadedFile(jpeg: Data("image".utf8)))))
     let body = String(decoding: try #require(try await last(Self.post).httpBody), as: UTF8.self)
     #expect(body.contains("name=\"body\"\r\n\r\nLa plaque\r\n--"))
     #expect(
@@ -177,7 +178,7 @@ struct ConversationTests {
       complete, .init(status: 503),
       .init(status: 201, body: Sample.message("m9", at: "14:05", media: "PENDING")))
 
-    await screen.send(text: "Le bruit", attachment: .video(try Sample.clip()))
+    await screen.send(MessageDraft(text: "Le bruit", attachment: .video(try Sample.clip())))
     let failed = try #require(screen.rows.first)
     #expect(failed.status == .failed(message: APIError.unreadable.message))
     await screen.retry(failed.id)
@@ -207,7 +208,7 @@ struct ConversationTests {
     await server.on("PUT depot", .init(status: 403), .init())
     await server.on(
       "POST \(Self.messages)/videos/f1/complete", .refusal(409, "upload_missing", "Vidéo absente."))
-    await screen.send(text: "", attachment: .video(try Sample.clip()))
+    await screen.send(MessageDraft(text: "", attachment: .video(try Sample.clip())))
     let id = try #require(screen.rows.first?.id)
     #expect(screen.rows.first?.status == .failed(message: APIError.unreachable.message))
     await screen.retry(id)
@@ -250,6 +251,109 @@ struct ConversationTests {
     #expect(screen.canSend && screen.videoLimits == nil)
   }
 
+  // MARK: Brouillons et conversation quittée
+
+  /// Session connectée qui garde ses messages dans `folder`.
+  private func signedIn(_ folder: URL, user: String = "u1") async throws -> AppSession {
+    await server.on("POST v1/auth/refresh", Sample.tokens("2"))
+    await server.on("POST v1/auth/logout", .init(status: 204))
+    await server.on("POST \(Self.messages)/read", .init(status: 204))
+    await server.on("GET v1/me/media-capabilities", Sample.capabilities)
+    await server.on(
+      "GET v1/me", .init(body: Sample.me().body.replacing(#""u1""#, with: "\"\(user)\"")))
+    await server.on("GET v1/me/organizations", Sample.organizations)
+    let session = AppSession(
+      api: try makeAPI(server, MemoryTokenStore("refresh-1")), storage: folder)
+    await session.start()
+    return session
+  }
+
+  private func withFolder(_ run: (URL) async throws -> Void) async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "messages-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try await run(folder)
+  }
+
+  @Test("conversation quittée pendant l'envoi : il continue, et son échec se retrouve en revenant")
+  func leaving() async throws {
+    let session = try await session()
+    await server.on(Self.list, Sample.conversation([]))
+    var screen: ConversationScreen? = ConversationScreen(session: session, requestID: "r1")
+    await screen?.refresh()
+    await server.on(
+      Self.post, .init(status: 503), .init(status: 201, body: Sample.message("m9", at: "14:05")))
+    await screen?.send(MessageDraft(text: "Bonjour"))
+    screen = nil
+    #expect(session.outbox.notice(for: "r1") == "1 message non envoyé")
+
+    let back = ConversationScreen(session: session, requestID: "r1")
+    await back.refresh()
+    let failed = try #require(back.rows.first)
+    #expect(failed.text == "Bonjour")
+    await back.retry(failed.id)
+    #expect(back.rows.map(\.id) == ["m9"])
+    #expect(session.outbox.notice(for: "r1") == nil)
+  }
+
+  @Test("application fermée : brouillon, photo et message non envoyé reviennent, avec la même clé")
+  func relaunch() async throws {
+    try await withFolder { folder in
+      await server.on(Self.list, Sample.conversation([]))
+      await server.on(Self.post, .init(status: 503))
+      let before = ConversationScreen(session: try await signedIn(folder), requestID: "r1")
+      await before.send(
+        MessageDraft(text: "Vidéo", attachment: .photo(UploadedFile(jpeg: Data("a".utf8)))))
+      let id = try #require(before.rows.first?.id)
+      before.draft.text = "En cours"
+      before.draft.attachment = .video(try Sample.clip())
+      before.draft.notice = "Raccourcie."
+
+      let session = try await signedIn(folder)
+      let after = ConversationScreen(session: session, requestID: "r1")
+      #expect(after.draft.text == "En cours" && after.draft.notice == "Raccourcie.")
+      guard case .video(let video) = after.draft.attachment else {
+        Issue.record("vidéo perdue")
+        return
+      }
+      #expect(try Data(contentsOf: video.url) == Data("video".utf8))
+      #expect(after.rows.map(\.id) == [id])
+      #expect(after.rows.first?.status == .failed(message: MessageStore.interrupted))
+      guard case .photo(let photo) = after.rows.first?.attachment else {
+        Issue.record("photo perdue")
+        return
+      }
+      #expect(photo.data == Data("a".utf8))
+      #expect(session.outbox.notice(for: "r1") == "1 message non envoyé")
+      after.discard(id)
+      #expect(session.outbox.notice(for: "r1") == "Brouillon")
+      after.draft = MessageDraft()
+      #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "u1/r1").path))
+    }
+  }
+
+  @Test("déconnexion ou autre personne : rien ne reste sur le téléphone")
+  func erased() async throws {
+    try await withFolder { folder in
+      let first = try await signedIn(folder)
+      ConversationScreen(session: first, requestID: "r1").draft.text = "Privé"
+      let other = try await signedIn(folder, user: "u2")
+      #expect(ConversationScreen(session: other, requestID: "r1").draft == MessageDraft())
+      ConversationScreen(session: other, requestID: "r1").draft.text = "Privé"
+      await other.signOut()
+      #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+  }
+
+  @Test("le système est prévenu du début et de la fin des envois")
+  func sendingChange() async throws {
+    let session = try await session()
+    var changes: [Bool] = []
+    session.outbox.onSendingChange = { changes.append($0) }
+    await server.on(Self.post, .init(status: 201, body: Sample.message("m9", at: "14:05")))
+    await ConversationScreen(session: session, requestID: "r1").send(MessageDraft(text: "Bonjour"))
+    #expect(changes == [true, false])
+  }
+
   // MARK: Médias
 
   @Test("média : lien temporaire suivi sans le jeton, puis gardé en mémoire")
@@ -267,6 +371,13 @@ struct ConversationTests {
     #expect(await server.count("GET objet") == 1)
     _ = try await library.data(media, poster: true)
     #expect(try await last("GET \(media.path)").url?.query == "variant=poster")
+  }
+}
+
+extension ConversationScreen {
+  fileprivate func send(_ message: MessageDraft) async {
+    draft = message
+    await send()
   }
 }
 

@@ -1,10 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import { ChevronRight, MessageSquare } from "lucide-react";
 
 import { Conversation, type ConversationProps } from "@/components/messages/conversation";
 import { useConversation } from "@/components/messages/use-conversation";
+import { useThread } from "@/components/messages/use-thread";
 import { Sheet } from "@/components/ui/sheet";
+import { listenToThread, threadNotice } from "@/lib/messages/outbox";
 
 // Ligne « Messages » de R03 et T13 (F22) : pastille du nombre de messages non lus, puis messagerie en plein écran
 // (téléphone) ou en grande fenêtre (ordinateur). Un message n'est lu que messagerie ouverte, pas sur la page :
@@ -25,6 +28,21 @@ export function ConversationSheet({
   detail?: string;
 } & Omit<Parameters<typeof useConversation>[0], "href">) {
   const state = useConversation({ initial, href: conversation.href, liveId, tracked });
+  const { href } = conversation;
+  const { add, refresh } = state;
+  const notice = threadNotice(useThread(href));
+  const holding = Boolean(state.data.held?.length);
+  useEffect(
+    () =>
+      listenToThread(href, {
+        sent: add,
+        // Conversation fermée entre-temps (désistement), ou messages en attente bloqués avec celui-ci : relire
+        refused: (kind) => {
+          if (kind === "conflict" || holding) void refresh();
+        },
+      }),
+    [href, add, refresh, holding],
+  );
   const unread = state.data.unread_count;
   const unreadText = unread === 1 ? "1 message non lu" : `${unread} messages non lus`;
 
@@ -43,7 +61,9 @@ export function ConversationSheet({
             <span className="block font-medium">
               Messages{unread > 0 ? <span className="sr-only">, {unreadText}</span> : null}
             </span>
-            {detail ? <span className="block truncate text-sm text-muted-foreground">{detail}</span> : null}
+            {notice ?? detail ? (
+              <span className="block truncate text-sm text-muted-foreground">{notice ?? detail}</span>
+            ) : null}
           </span>
           {unread > 0 ? (
             <span

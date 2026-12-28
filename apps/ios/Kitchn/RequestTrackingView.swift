@@ -138,7 +138,18 @@ struct RequestTrackingView: View {
             session: session, requestID: requestID,
             technician: tracking.details.technicianName ?? "Messages", library: library)
         } label: {
-          Label("Messages", systemImage: "bubble.left.and.bubble.right")
+          Label {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Messages")
+              if let notice = session.outbox.notice(for: requestID) {
+                Text(notice)
+                  .font(.subheadline)
+                  .foregroundStyle(Color(.inkMuted))
+              }
+            }
+          } icon: {
+            Image(systemName: "bubble.left.and.bubble.right")
+          }
         }
         .badge(tracking.unreadMessages ?? 0)
       }

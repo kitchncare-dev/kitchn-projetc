@@ -34,6 +34,8 @@ Constats techniques (2026-12-06) :
   - Au retour du réseau, l'utilisateur revoit les informations à jour (frais relus, statut) avant de confirmer.
   - Exemple, nouvelle demande : hors ligne, le brouillon et les photos sont gardés en file ; « Envoyer la demande » exige une connexion et affiche les frais relus à ce moment.
 
+- **Message (précision du 2026-12-28)** : son brouillon et ses envois interrompus sont gardés sur l'appareil, hors de la file (`lib/messages/outbox.ts`). Un message interrompu attend « Réessayer » : il n'est jamais renvoyé tout seul.
+
 ### 2. Lecture : cache client par le BFF
 - Bibliothèque : **TanStack Query** (`@tanstack/react-query`) pour le cache, les états de chargement et l'affichage optimiste.
 - **File des actions : écrite à la main** (`lib/offline/outbox.ts`, amendement du 2026-12-06, à la construction du socle), et non avec les mutations en pause de TanStack Query, qui ne conviennent pas ici : une mutation en erreur n'est jamais reprise, une mutation en cours à la fermeture de l'onglet est perdue, et une session expirée ferait perdre l'action. La file garde chaque action dans IndexedDB avec son propriétaire, son état (`pending`, `sending`, `failed`) et ses étapes déjà faites ; elle n'accepte que les sortes enregistrées dans `lib/offline/handlers.ts` (aucune action « à confirmer en ligne ») ; un verrou (`navigator.locks`) évite que deux onglets l'envoient en même temps.

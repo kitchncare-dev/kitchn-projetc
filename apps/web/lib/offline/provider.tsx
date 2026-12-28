@@ -16,6 +16,7 @@ import { Toaster, toast } from "@/components/ui/toaster";
 import { SessionLostError } from "@/lib/offline/bff";
 import { useIsOffline } from "@/lib/offline/connection";
 import { configureOutboxRunner, loadOutbox, processOutbox } from "@/lib/offline/outbox";
+import { loadMessages } from "@/lib/messages/outbox";
 import { deviceStores, purgeDevice, readOwner, writeOwner } from "@/lib/offline/storage";
 import { registerOutboxHandlers } from "@/lib/offline/handlers";
 
@@ -146,6 +147,7 @@ export function OfflineProvider({ ownerId, children }: { ownerId: string; childr
       onSuccess={async () => {
         // Les données rendues par le serveur pendant la restauration sont gardées tout de suite sur l'appareil.
         await persistQueryClientSave({ queryClient: client, persister, buster: ownerId });
+        await loadMessages(ownerId).catch(() => undefined);
         await loadOutbox(ownerId);
         await processOutbox();
       }}

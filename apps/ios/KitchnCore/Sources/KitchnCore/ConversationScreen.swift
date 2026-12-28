@@ -49,12 +49,9 @@ public final class ConversationScreen {
   public private(set) var warning: String?
   /// `nil` : pas de vidéo possible, ou pas encore su
   public var videoLimits: VideoLimits? { limits.flatMap { $0.isEnabled ? $0 : nil } }
-  /// L'écran reste allumé : verrouillé, l'iPhone interrompt l'envoi
-  public var isSendingVideo: Bool { outgoing.contains { $0.progress != nil && $0.error == nil } }
 
   private var items: [Message] = []
   private var held: [Message] = []
-  private var outgoing: [OutgoingMessage] = []
   private var total = 0
   private var limits: VideoLimits?
   private var firstUnreadID: String?
@@ -86,7 +83,7 @@ public final class ConversationScreen {
       previous = message
     }
     rows += held.map { row($0, showsHeader: false, isFirstUnread: false) }
-    rows += outgoing.map { message in
+    rows += outbox.outgoing(requestID).map { message in
       Row(
         id: message.id, isOurs: true, header: nil, text: message.text.isEmpty ? nil : message.text,
         media: nil, attachment: message.attachment, progress: message.progress,
@@ -126,6 +123,7 @@ public final class ConversationScreen {
   }
 
   public func refresh() async {
+    outbox.listen(to: requestID) { [weak self] in await self?.receive($0) }
     if case .failed = state { state = .loading }
     // Une vidéo change d'état sans nouveau message : la conversation est alors relue en entier
     let isPreparing = items.contains { $0.media?.media(path: "").state == .preparing }
@@ -174,79 +172,29 @@ public final class ConversationScreen {
 
   // MARK: Envoi
 
-  /// Le message apparaît tout de suite ; il est envoyé ou marqué en échec ensuite.
-  public func send(text: String, attachment: Attachment? = nil) async {
-    let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty || attachment != nil else { return }
-    let message = OutgoingMessage(text: text, attachment: attachment)
-    outgoing.append(message)
-    await deliver(message)
+  /// Gardé au fur et à mesure : quitter la conversation, ou l'application, ne le perd pas.
+  public var draft: MessageDraft {
+    get { outbox.draft(requestID) }
+    set { outbox.set(draft: newValue, for: requestID) }
   }
 
-  public func retry(_ id: String) async {
-    guard let index = outgoing.firstIndex(where: { $0.id == id }), outgoing[index].error != nil
-    else { return }
-    outgoing[index].error = nil
-    await deliver(outgoing[index])
-  }
+  /// Le message apparaît tout de suite ; il est envoyé ou marqué en échec ensuite, même conversation quittée.
+  public func send() async { await outbox.sendDraft(requestID) }
+  public func retry(_ id: String) async { await outbox.retry(id, requestID) }
+  public func discard(_ id: String) { outbox.discard(id, requestID) }
 
-  public func discard(_ id: String) { outgoing.removeAll { $0.id == id && $0.error != nil } }
+  private var outbox: MessageOutbox { session.outbox }
 
-  private func deliver(_ message: OutgoingMessage) async {
-    do throws(APIError) {
-      let sent = try await transmit(message)
-      outgoing.removeAll { $0.id == message.id }
-      if sent.heldUntil != nil {
-        held.removeAll { $0.id == sent.id }
-        held.append(sent)
-      } else if !items.contains(where: { $0.id == sent.id }) {
-        items.append(sent)
-        total += 1
-      }
-    } catch {
-      if error == .sessionEnded { return session.end() }
-      update(message.id) { $0.error = error.message }
-      // Conversation fermée entre-temps, ou messages retenus refusés avec celui-ci
-      if case .refused = error { await refresh() }
+  private func receive(_ event: MessageOutbox.Event) async {
+    switch event {
+    case .sent(let message) where message.heldUntil != nil:
+      held.removeAll { $0.id == message.id }
+      held.append(message)
+    case .sent(let message):
+      guard !items.contains(where: { $0.id == message.id }) else { return }
+      items.append(message)
+      total += 1
+    case .refused: await refresh()
     }
-  }
-
-  private func transmit(_ message: OutgoingMessage) async throws(APIError) -> Message {
-    guard case .video(let video) = message.attachment else {
-      return try await session.api.send(message: message, requestID: requestID)
-    }
-    let id = message.id
-    let videoID: String
-    if let deposited = message.depositedID {
-      videoID = deposited
-    } else {
-      update(id) { $0.progress = 0 }
-      videoID = try await session.api.deposit(
-        video, path: APIClient.messages(requestID)
-      ) { progress in
-        Task { @MainActor [weak self] in self?.advance(id, to: progress) }
-      }
-      update(id) { $0.depositedID = videoID }
-    }
-    do throws(APIError) {
-      return try await session.api.complete(
-        videoID: videoID, text: message.text, requestID: requestID, key: id)
-    } catch {
-      // Refus définitif : le prochain essai redépose la vidéo. Panne passagère : elle est gardée.
-      if error.isFinal { update(id) { $0.depositedID = nil } }
-      throw error
-    }
-  }
-
-  /// De pour cent en pour cent : l'écran n'est pas redessiné à chaque paquet, et un retardataire ne fait pas reculer.
-  private func advance(_ id: String, to progress: Double) {
-    update(id) { if progress >= ($0.progress ?? 0) + 0.01 { $0.progress = progress } }
-  }
-
-  private func update(_ id: String, _ change: (inout OutgoingMessage) -> Void) {
-    guard let index = outgoing.firstIndex(where: { $0.id == id }) else { return }
-    var message = outgoing[index]
-    change(&message)
-    if message != outgoing[index] { outgoing[index] = message }
   }
 }

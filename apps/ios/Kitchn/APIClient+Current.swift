@@ -18,7 +18,7 @@ extension APIClient {
     else {
       fatalError("KITCHN_API_URL absente ou invalide dans Config/Kitchn.xcconfig")
     }
-    return APIClient(baseURL: url, tokens: keychain)
+    return APIClient(baseURL: url, tokens: keychain, transport: BackgroundTransport())
   }
 
   /// Le trousseau survit à la suppression de l'application : après une réinstallation, on repart déconnecté.
@@ -29,6 +29,19 @@ extension APIClient {
       UserDefaults.standard.set(true, forKey: "installed")
     }
     return store
+  }
+}
+
+extension AppSession {
+  static var current: AppSession {
+    #if DEBUG
+      // Parcours XCUITest : chacun part d'un téléphone vide
+      if ProcessInfo.processInfo.environment["KITCHN_FAKE_API"] != nil {
+        return AppSession(api: .current)
+      }
+    #endif
+    return AppSession(
+      api: .current, storage: URL.applicationSupportDirectory.appending(path: "Messages"))
   }
 }
 

@@ -25,10 +25,6 @@ struct ConversationView: View {
       .navigationTitle(technician)
       .navigationBarTitleDisplayMode(.inline)
       .toolbarVisibility(.hidden, for: .tabBar)
-      .onChange(of: screen.isSendingVideo) { _, isSending in
-        UIApplication.shared.isIdleTimerDisabled = isSending
-      }
-      .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
       .task(id: scenePhase == .active) {
         if scenePhase == .active { await screen.follow() }
       }
@@ -188,10 +184,8 @@ private struct MessageBubble: View {
           .tint(Color(.ink))
           .frame(width: 180)
           .accessibilityLabel("Envoi de la vidéo")
-        note("Envoi… Gardez l'application ouverte.")
-      } else {
-        note("Envoi…")
       }
+      note("Envoi…")
     case .failed(let message):
       FormError(message: message)
         .font(.footnote)
