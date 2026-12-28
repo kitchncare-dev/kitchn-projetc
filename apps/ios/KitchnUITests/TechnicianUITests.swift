@@ -48,6 +48,7 @@ final class TechnicianUITests: XCTestCase {
     let findings = app.descendants(matching: .any)["findings"].firstMatch
     findings.tap()
     findings.typeText("Résistance de sole hors service.")
+    app.buttons["OK"].tap()
     capture(app, name: "32-rapport")
     tap(app.buttons["Envoyer le rapport"], in: app)
 
