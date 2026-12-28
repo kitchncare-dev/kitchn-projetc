@@ -17,6 +17,7 @@ struct RequestTrackingView: View {
   /// Brouillon envoyé ou modifié depuis cet écran
   @State private var savedDrafts = 0
   @State private var isShowingQuote = false
+  @State private var isReviewing = false
   @State private var isCancelling = false
   @State private var isDeleting = false
   @State private var reason = ""
@@ -51,6 +52,13 @@ struct RequestTrackingView: View {
       .sheet(isPresented: $isShowingQuote, onDismiss: screen.clearError) {
         QuoteView(screen: screen)
       }
+      .sheet(isPresented: $isReviewing, onDismiss: screen.clearError) {
+        if case .loaded(let tracking, _) = screen.state, let review = tracking.closing?.review {
+          ReviewView(
+            screen: screen, technician: tracking.details.technicianName ?? "votre technicien",
+            notice: review.notice)
+        }
+      }
   }
 
   @ViewBuilder private var content: some View {
@@ -64,6 +72,9 @@ struct RequestTrackingView: View {
         if let warning { WarningRow(message: warning) }
         summary(tracking)
         decisions(tracking)
+        if let closing = tracking.closing {
+          ClosingSections(closing: closing) { isReviewing = true }
+        }
         quote(tracking)
         startCode(tracking)
         if let diagnosis = tracking.diagnosis {
@@ -98,7 +109,7 @@ struct RequestTrackingView: View {
           .accessibilityAddTraits(.isHeader)
         RequestPills(label: tracking.phase, request: tracking.request)
         if let arrival = tracking.arrival {
-          Text(arrival)
+          Label(arrival, systemImage: "car")
             .fontWeight(.medium)
         }
       }
@@ -152,7 +163,9 @@ struct RequestTrackingView: View {
         if asksHigherFee {
           secondaryButton(title, .relaunch)
         } else {
-          PrimaryButton(title, isRunning: screen.isDeciding) { await screen.decide(.relaunch) }
+          PrimaryButton(title, icon: "arrow.clockwise", isRunning: screen.isDeciding) {
+            await screen.decide(.relaunch)
+          }
         }
       } header: {
         Text("Aucun technicien disponible")
@@ -170,7 +183,7 @@ struct RequestTrackingView: View {
         VStack(alignment: .leading, spacing: 4) {
           Text(quote.title)
             .fontWeight(.medium)
-          if let slot = quote.slot { Text(slot) }
+          if let slot = quote.slot { Label(slot, systemImage: "clock") }
           if quote.awaitsDecision, let explanation = quote.explanation {
             Text(explanation)
               .font(.subheadline)
@@ -194,6 +207,7 @@ struct RequestTrackingView: View {
       Task { await screen.decide(decision) }
     }
     .frame(maxWidth: .infinity, minHeight: 44)
+    .listRowSeparator(.hidden)
     .disabled(screen.isDeciding)
   }
 
@@ -251,6 +265,11 @@ struct RequestTrackingView: View {
             .foregroundStyle(code.isLocked ? Color(.danger) : Color(.inkMuted))
         }
         .padding(.vertical, 4)
+        if code.canRenew {
+          PrimaryButton("Créer un nouveau code", isRunning: screen.isDeciding) {
+            await screen.decide(.renewStartCode)
+          }
+        }
       }
     } else if tracking.isStartCodeUnavailable {
       WarningRow(

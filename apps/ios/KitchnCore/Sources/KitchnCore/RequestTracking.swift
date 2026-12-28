@@ -14,6 +14,8 @@ public struct RequestTracking: Equatable, Sendable {
   public let quote: Quote?
   /// Diagnostic ou devis illisible : à distinguer d'un devis pas encore envoyé
   public let isQuoteUnavailable: Bool
+  /// Dès que l'intervention a commencé
+  public let closing: Closing?
 
   /// Avancement plus précis que le statut : le technicien peut être en route ou déjà arrivé.
   public var phase: String {
@@ -118,6 +120,10 @@ public struct StartCode: Decodable, Equatable, Sendable {
   public let isLocked: Bool
   let purpose: String
   let presenceMinutes: Int
+  let allowedActions: [String]
+
+  /// Un code qui marche n'a pas besoin d'être remplacé.
+  public var canRenew: Bool { isLocked && allowedActions.contains("renew") }
 
   public var title: String {
     purpose == "SCHEDULED_START"
@@ -126,7 +132,7 @@ public struct StartCode: Decodable, Equatable, Sendable {
 
   public var help: String {
     if isLocked {
-      return "Bloqué après trop d'erreurs de saisie. Créez un nouveau code depuis le site."
+      return "Bloqué après trop d'erreurs de saisie."
     }
     return purpose == "SCHEDULED_START"
       ? "Il démarre ainsi la réparation ; sans code, il peut démarrer après \(presenceMinutes) minutes sur place."
@@ -137,6 +143,7 @@ public struct StartCode: Decodable, Equatable, Sendable {
     case code, purpose
     case isLocked = "locked"
     case presenceMinutes = "presence_minutes"
+    case allowedActions = "allowed_actions"
   }
 }
 

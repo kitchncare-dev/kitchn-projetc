@@ -20,6 +20,8 @@ public final class RequestScreen {
     case acceptPriceIncrease
     case declinePriceIncrease
     case quote(id: String, QuoteDecision)
+    case review(ReviewDraft)
+    case renewStartCode
   }
 
   public private(set) var state = State.loading
@@ -32,8 +34,9 @@ public final class RequestScreen {
 
   /// La même tant que la relance n'a pas abouti : une réponse perdue ne relance pas deux fois
   private var relaunchKey = UUID().uuidString
-  /// Même rôle, pour l'acceptation du devis
+  /// Même rôle, pour deux actions qui n'aboutissent qu'une fois
   private let acceptKey = UUID().uuidString
+  private let reviewKey = UUID().uuidString
   private let session: AppSession
   private let requestID: String
 
@@ -113,6 +116,9 @@ public final class RequestScreen {
       try await session.api.answerPriceIncrease(requestID: requestID, accept: false)
     case .quote(let id, let answer):
       try await session.api.answer(quoteID: id, answer, key: acceptKey)
+    case .review(let draft):
+      try await session.api.review(requestID: requestID, draft, key: reviewKey)
+    case .renewStartCode: try await session.api.renewStartCode(requestID: requestID)
     }
   }
 

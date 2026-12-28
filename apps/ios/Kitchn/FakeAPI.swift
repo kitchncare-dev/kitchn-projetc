@@ -83,9 +83,25 @@
         return answer(
           scenario == .quoteReceived ? FakeData.quoteReceived : FakeData.quoteToSchedule)
       case "quoted/start-code": return answer(#"{"start_code": null}"#)
+      case "service-requests/done": return answer(FakeData.done)
+      case "done/diagnosis": return answer(FakeData.diagnosis)
+      case "done/quote":
+        return answer(FakeData.quote("ACCEPTED", history: FakeData.received, actions: ""))
+      case "done/start-code": return answer(#"{"start_code": null}"#)
+      case "done/intervention": return answer(FakeData.report)
+      case "done/final-price":
+        return answer(
+          """
+          {"travel_fee_cents": 4200, "quote_total_cents": 25860, "total_cents": 30060, "currency": "EUR"}
+          """)
+      case "done/review":
+        return answer(
+          """
+          {"review": null, "deadline": "2026-12-27T16:00:00.000Z", "allowed_actions": ["review"]}
+          """)
       case "service-requests/on-the-way": return answer(FakeData.onTheWay)
       case "on-the-way/status-history", "created/status-history", "unanswered/status-history",
-        "quoted/status-history":
+        "quoted/status-history", "done/status-history":
         return answer("[]")
       case "on-the-way/start-code": return answer(FakeData.startCode)
       case "auth/logout": return answer("", status: 204)
@@ -152,10 +168,11 @@
        "created_at": "2026-12-24T09:10:00.000Z"}
       """
 
+    static let received =
+      #"{"to_status": "SUBMITTED", "reason": null, "occurred_at": "2026-12-24T09:15:00.000Z"}"#
+
     static let quoteReceived = quote(
-      "SUBMITTED",
-      history:
-        #"{"to_status": "SUBMITTED", "reason": null, "occurred_at": "2026-12-24T09:15:00.000Z"}"#,
+      "SUBMITTED", history: received,
       actions: #""accept", "schedule", "refuse""#)
 
     static let quoteToSchedule = quote(
@@ -166,7 +183,7 @@
         """,
       actions: #""choose_slot", "propose_slot", "refuse""#)
 
-    private static func quote(_ status: String, history: String, actions: String) -> String {
+    static func quote(_ status: String, history: String, actions: String) -> String {
       """
       {"id": "1", "status": "\(status)",
        "version": {"note": "Pièce garantie deux ans.", "currency": "EUR",
@@ -210,6 +227,26 @@
       """
     }
 
+    static let done = """
+      {\(summary("done", "Machine à glaçons", status: "COMPLETED", urgency: "NORMAL", closedAt: #""2026-12-20T16:00:00.000Z""#)),
+       "description": "Ne produit plus de glaçons.",
+       "created_by": {"first_name": "Camille", "last_name": "Durand"},
+       "travel_fee_cents": 4200, "currency": "EUR", "cancel_reason": null,
+       "attachments": [], "price_increase": null,
+       "assignment": {"assigned_at": "2026-12-20T13:12:00.000Z",
+        "technician": {"first_name": "Sacha", "last_name": "Martin"},
+        "travel_started_at": "2026-12-20T13:20:00.000Z", "arrived_at": "2026-12-20T13:50:00.000Z",
+        "expected_arrival_at": null, "late_since": null}}
+      """
+
+    static let report = """
+      {"started_at": "2026-12-20T14:30:00.000Z", "completed_at": "2026-12-20T16:00:00.000Z",
+       "back_in_service": true, "work_done": "Pompe remplacée, essai de production correct.",
+       "remark": "Nettoyer le filtre chaque mois.",
+       "replaced_parts": [{"label": "Pompe à eau", "reference": "PE-120", "quantity": 1}],
+       "photos": [{"expired": false}, {"expired": false}]}
+      """
+
     static let establishments = """
       {"items": [{"id": "1", "name": "Le Zinc", "archived_at": null}]}
       """
@@ -224,7 +261,8 @@
       """
 
     static let startCode = """
-      {"start_code": {"code": "4821", "locked": false, "purpose": "ARRIVAL", "presence_minutes": 10}}
+      {"start_code": {"code": "4821", "locked": false, "purpose": "ARRIVAL", "presence_minutes": 10,
+       "allowed_actions": ["renew"]}}
       """
 
     private static func summary(

@@ -15,7 +15,8 @@ extension APIClient {
     return try await send("GET", path, query: query).decoded()
   }
 
-  /// La fiche, l'historique des statuts et, si un technicien est attribué, le code, le diagnostic et le devis.
+  /// La fiche, l'historique des statuts et, si un technicien est attribué, le code, le diagnostic, le devis et la fin
+  /// de l'intervention.
   /// Sans la fiche, rien à montrer ; le reste peut manquer. Un devis déjà lu (`previous`) reste alors affiché.
   func tracking(
     requestID: String, previous: RequestTracking? = nil
@@ -49,6 +50,12 @@ extension APIClient {
         isQuoteUnavailable = true
       }
     }
+    var closing: Closing?
+    if details.assignment != nil, [.inProgress, .completed].contains(request.status) {
+      closing = await self.closing(
+        requestID: requestID, isCompleted: request.status == .completed,
+        previous: previous?.closing)
+    }
     var relaunchFee: String?
     if request.allows(.relaunch) {
       relaunchFee = try? await travelFee(
@@ -61,7 +68,7 @@ extension APIClient {
         quote: quote),
       startCode: code, isStartCodeUnavailable: isCodeUnavailable,
       relaunchFee: relaunchFee, diagnosis: diagnosis, quote: quote,
-      isQuoteUnavailable: isQuoteUnavailable)
+      isQuoteUnavailable: isQuoteUnavailable, closing: closing)
   }
 
   /// `POST /v1/service-requests/{id}/cancel`

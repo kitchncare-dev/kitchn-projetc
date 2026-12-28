@@ -1,0 +1,100 @@
+import KitchnCore
+import SwiftUI
+
+/// Fin de l'intervention, dans le suivi : prix final, avis, compte rendu.
+struct ClosingSections: View {
+  let closing: Closing
+  let onReview: @MainActor () -> Void
+
+  var body: some View {
+    if closing.isUnavailable {
+      WarningRow(
+        message:
+          "Compte rendu ou prix final indisponible. Tirez l'écran vers le bas pour réessayer."
+      )
+    }
+    if let price = closing.finalPrice { finalPrice(price) }
+    if let state = closing.review { review(state) }
+    if let report = closing.report { self.report(report) }
+  }
+
+  private func finalPrice(_ price: FinalPrice) -> some View {
+    Section {
+      if let repair = price.repair { LabeledContent("Réparation TTC", value: repair) }
+      LabeledContent("Déplacement", value: price.travelFee)
+      LabeledContent("Total") {
+        Text(price.total)
+          .foregroundStyle(Color(.ink))
+      }
+      .fontWeight(.semibold)
+    } header: {
+      Text("Prix final")
+    } footer: {
+      if price.repair == nil { Text("Déplacement seul : aucune réparation réalisée.") }
+    }
+  }
+
+  @ViewBuilder private func review(_ state: ReviewState) -> some View {
+    if let review = state.review {
+      Section {
+        StarRating(title: "Ponctualité", rating: review.punctuality)
+        StarRating(title: "Efficacité et compétence", rating: review.competence)
+        if let comment = review.comment { Text(comment) }
+      } header: {
+        Text("Votre avis")
+      } footer: {
+        Text(review.signature)
+      }
+    } else if state.canReview {
+      Section {
+        PrimaryButton("Donner mon avis", icon: "star") { onReview() }
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
+      }
+    }
+  }
+
+  private func report(_ report: InterventionReport) -> some View {
+    Section("Intervention") {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(report.title)
+          .fontWeight(.medium)
+        if let outcome = report.outcome {
+          Text(outcome)
+            .font(.subheadline)
+            .foregroundStyle(Color(.inkMuted))
+        }
+      }
+      .accessibilityElement(children: .combine)
+      if let workDone = report.workDone { Text(workDone) }
+      if let remark = report.remark { LabeledRow(label: "Remarque", text: remark) }
+      ForEach(Array(report.parts.enumerated()), id: \.offset) { _, part in
+        LabeledContent {
+          Text(part.count)
+        } label: {
+          Text(part.label)
+          if let detail = part.detail { Text(detail) }
+        }
+      }
+      if let notice = report.photosNotice {
+        Label(notice, systemImage: "photo")
+          .foregroundStyle(Color(.inkMuted))
+      }
+    }
+  }
+}
+
+private struct LabeledRow: View {
+  let label: String
+  let text: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(label)
+        .font(.subheadline)
+        .foregroundStyle(Color(.inkMuted))
+      Text(text)
+    }
+    .accessibilityElement(children: .combine)
+  }
+}
