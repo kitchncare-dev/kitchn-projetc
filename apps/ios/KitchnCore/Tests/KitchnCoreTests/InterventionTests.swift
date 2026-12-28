@@ -259,7 +259,39 @@ struct InterventionTests {
     #expect(screen.details?.review == nil)
   }
 
+  @Test("avis reçu : signalé une fois, puis suivi")
+  func reportReview() async throws {
+    _ = try await screen()
+    await server.on("GET \(Self.root)/review", .init(body: #"{"review": \#(Self.review())}"#))
+    let screen = PastMissionScreen(
+      session: try await session(),
+      mission: try Sample.decoded(.init(body: Self.past("a1")), PastMission.self))
+    await screen.refresh()
+    #expect(screen.details?.review?.canReport == true)
+    #expect(screen.details?.review?.reportStatus == nil)
+    let report = "POST \(Self.root)/review/report"
+    await server.on(report, .init(status: 503), .init(body: Self.review(isReported: true)))
+    #expect(await !screen.reportReview(reason: ""))
+    #expect(screen.reportError != nil)
+    #expect(await screen.reportReview(reason: " Insultes "))
+    #expect(try await body(report) == ["reason": "Insultes"])
+    #expect(screen.details?.review?.canReport == false && screen.reportError == nil)
+    #expect(
+      screen.details?.review?.reportStatus
+        == "Signalé le 22 décembre 2026, en attente de l'administration.")
+  }
+
   // MARK: Réponses
+
+  private static func review(isReported: Bool = false) -> String {
+    let report = #"{"created_at": "2026-12-22T09:00:00.000Z", "resolution": null}"#
+    return """
+      {"punctuality_rating": 1, "competence_rating": 2, "comment": "Non.", "comment_hidden": false,
+       "author_first_name": "Camille", "created_at": "2026-12-21T09:00:00.000Z",
+       "report": \(isReported ? report : "null"),
+       "allowed_actions": [\(isReported ? "" : #""report""#)]}
+      """
+  }
 
   private static func intervention(photo: String? = nil) -> FakeServer.Answer {
     let photos = photo.map {

@@ -1,6 +1,6 @@
 # F30 : Applications iOS et Android
 
-- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, messagerie, avis ; espace technicien, de la proposition à la clôture ; Android non commencé)
+- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, messagerie, avis ; espace technicien, de la proposition à la clôture, horaires et absences ; finances des deux espaces ; Android non commencé)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-24)
 - **Dépend de** : parcours P1 stabilisés (F02, F13 à F16), F12 (notifications), F22 (messagerie)
 - **Utilisée par / prévue pour** : aucune
@@ -52,6 +52,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | GET, POST | `/v1/assignments/{id}/intervention` ; PUT `…/report` ; POST `…/photos`, `…/photos/{photoId}/remove`, `…/complete` | Intervention du technicien | faites (F16) |
 | POST | `/v1/assignments/{id}/close` | Clôture avec le seul rapport | faite (F16) |
 | GET | `/v1/me/interventions`, `/v1/assignments/{id}/review` | Missions terminées, avis reçu | faites (F16, F23) |
+| POST | `/v1/assignments/{id}/review/report` | Signalement d'un avis | faite (F23) |
+| GET | `/v1/me/finances`, `/v1/organizations/{id}/finances`, `…/operations` | Finances du mois | faites (F17) |
+| GET, PUT, POST | `/v1/me/technician-profile/coverage`, `…/availability`, `…/time-off`, `…/time-off/{id}/cancel` | Horaires et absences | faites (F11) |
 | GET, POST | `/v1/assignments/{id}/messages` et ses sous-routes | Messagerie, côté technicien | faites (F22) |
 
 ## Écrans
@@ -72,6 +75,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | Missions en cours et terminées (T12) | `MissionListView.swift` | oui |
 | Mission terminée | `PastMissionView.swift` | oui (vide : sans objet) |
 | Mission (T13) | `MissionView.swift`, `OnSiteSections.swift`, `InterventionSections.swift` | oui (vide : mission close) |
+| Finances (R40, T20) | `FinanceView.swift` | oui |
+| Horaires et absences (T05) | `ScheduleView.swift` | oui |
+| Signaler un avis | `ReportReviewView.swift`, feuille ouverte depuis la mission terminée | oui (vide : sans objet) |
 | Compte rendu de l'intervention | `InterventionFormView.swift`, feuille ouverte depuis la mission | oui (vide : sans objet) |
 
 ## Session
@@ -105,7 +111,10 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Intervention** : immédiate, elle démarre sans condition. Planifiée, avec le code du client ou une présence confirmée : le technicien demande lui-même à partager sa position, jusqu'au démarrage et 30 minutes au plus. Photos avant et après, réduites puis envoyées une à une ; celle qui échoue se renvoie ou s'abandonne tant que la mission reste ouverte. Compte rendu prérempli avec les pièces du devis, enregistrable sans terminer, gardé sept jours sur le téléphone ; la fin se confirme.
 - **Clôture sans devis** : avec le seul rapport, si aucun devis n'est envoyé ou s'il a expiré. Le devis reste proposé en premier quand la cause est trouvée. Elle se confirme.
 - **Missions terminées** : seconde vue de l'onglet Missions, par pages. Rapport, devis, compte rendu et photos, avis du client, messages ; ni contact ni consignes d'accès.
-- **Pas encore dans l'application** : le PDF du devis, le signalement d'un avis, les finances, l'équipe, les horaires, la zone et les compétences.
+- **Avis reçu** : un avis injurieux se signale une fois depuis la mission terminée, avec un motif facultatif ; la suite donnée s'affiche.
+- **Horaires et absences** : depuis le compte. Horaires enregistrés ensemble, trois plages par jour au plus ; absences en journées entières, heure de Paris, retirées après confirmation.
+- **Finances** (les deux espaces) : un onglet, mois par mois : total, évolution, répartition, opérations par pages ; le technicien choisit entre sa part et ce que paie le client. Un mois lu se réaffiche aussitôt, sans être gardé sur le téléphone.
+- **Pas encore dans l'application** : le PDF du devis, l'export des finances, l'équipe, la zone et les compétences.
 
 ## Découpage proposé
 | Lot | Contenu |
@@ -120,6 +129,7 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | F30h1 | Technicien : présence, propositions, mission jusqu'à l'arrivée, messagerie (fait) |
 | F30h2 | Technicien : position pendant le trajet, diagnostic, devis (fait) |
 | F30h3 | Technicien : intervention, photos, compte rendu, clôture, historique (fait) |
+| F30h4 | Finances des deux espaces ; technicien : horaires, absences, signalement d'un avis (fait) |
 | F30i | TestFlight, puis App Store : signature, icône, fiche de confidentialité |
 
 L'App Store exige qu'un compte créé dans l'application puisse y être supprimé : à prévoir si l'inscription y est proposée.

@@ -60,10 +60,16 @@ extension APIClient {
   }
 
   /// `GET /v1/assignments/{id}/review` ; `nil` si le client n'a pas noté
-  func receivedReview(missionID: String) async throws(APIError) -> ReviewState.Review? {
-    let answer: ReceivedReview? = try await ifFound("v1/assignments/\(missionID)/review")
+  func receivedReview(missionID: String) async throws(APIError) -> ReceivedReview? {
+    let answer: ReviewAnswer? = try await ifFound("v1/assignments/\(missionID)/review")
     return answer?.review
+  }
+
+  /// `POST /v1/assignments/{id}/review/report` : une seule fois, l'administration décide
+  func reportReview(missionID: String, reason: String?) async throws(APIError) -> ReceivedReview {
+    let body = reason.map { ["reason": $0] } ?? [:]
+    return try await send("POST", "v1/assignments/\(missionID)/review/report", body: body).decoded()
   }
 }
 
-private struct ReceivedReview: Decodable, Sendable { let review: ReviewState.Review? }
+private struct ReviewAnswer: Decodable, Sendable { let review: ReceivedReview? }

@@ -112,7 +112,7 @@ public final class PastMissionScreen {
     public fileprivate(set) var diagnosis: Diagnosis?
     public fileprivate(set) var quote: Quote?
     public fileprivate(set) var intervention: InterventionReport?
-    public fileprivate(set) var review: ReviewState.Review?
+    public fileprivate(set) var review: ReceivedReview?
   }
 
   public let mission: PastMission
@@ -121,6 +121,8 @@ public final class PastMissionScreen {
   /// Une partie n'a pas pu être lue : à distinguer d'une partie qui n'existe pas
   public private(set) var isIncomplete = false
   public private(set) var unreadMessages: Int?
+  public private(set) var isReporting = false
+  public private(set) var reportError: String?
   private let session: AppSession
 
   public init(session: AppSession, mission: PastMission) {
@@ -132,6 +134,23 @@ public final class PastMissionScreen {
 
   public func photos(_ kind: PhotoKind) -> [Media] {
     details?.intervention?.photos(kind, missionID: mission.id).map(\.media) ?? []
+  }
+
+  /// Rend `true` si l'administration est saisie.
+  public func reportReview(reason: String) async -> Bool {
+    guard !isReporting else { return false }
+    isReporting = true
+    reportError = nil
+    defer { isReporting = false }
+    let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+    do throws(APIError) {
+      details?.review = try await session.api.reportReview(
+        missionID: mission.id, reason: reason.isEmpty ? nil : String(reason.prefix(1000)))
+      return true
+    } catch {
+      if error == .sessionEnded { session.end() } else { reportError = error.message }
+      return false
+    }
   }
 
   public func refresh() async {

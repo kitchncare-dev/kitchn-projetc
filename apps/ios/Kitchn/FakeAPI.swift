@@ -108,6 +108,10 @@
         return answer(FakeData.report)
       case "me/interventions": return answer(FakeData.pastMissions)
       case "1/review": return answer(FakeData.receivedReview)
+      case "me/finances", "1/finances": return answer(FakeData.finances)
+      case "finances/operations": return answer(FakeData.financeOperations)
+      case "technician-profile/coverage", "technician-profile/availability":
+        return answer(FakeData.schedule)
       case "1/establishments": return answer(FakeData.establishments)
       case "1/equipment": return answer(FakeData.equipment)
       case "1/travel-fee-estimate":
@@ -421,7 +425,41 @@
     static let receivedReview = """
       {"review": {"punctuality_rating": 5, "competence_rating": 4,
        "comment": "Rapide et clair.", "comment_hidden": false, "author_first_name": "Camille",
-       "created_at": "2026-12-21T09:00:00.000Z"}}
+       "created_at": "2026-12-21T09:00:00.000Z", "report": null,
+       "allowed_actions": ["report"]}}
+      """
+
+    static let finances = """
+      {"month": "2026-12", "currency": "EUR", "total_cents": 34260, "travel_cents": 8400,
+       "repair_cents": 25860, "repair_subtotal_cents": 21550, "repair_vat_cents": 4310,
+       "net_total_cents": 33000, "net_travel_cents": 7140, "previous_total_cents": 28000,
+       "previous_net_total_cents": 27500,
+       "breakdown": {"travel_cents": 7140, "parts_cents": 10860, "labor_cents": 15000,
+        "other_cents": 0},
+       "operations_count": 3, "by_establishment": null, "by_equipment": null}
+      """
+
+    static let financeOperations = """
+      {"items": [
+       {"id": "1", "kind": "REPAIR", "occurred_at": "2026-12-20T15:10:00.000Z",
+        "establishment_name": "Le Zinc", "equipment_name": "Machine à glaçons",
+        "amount_cents": 25860, "net_cents": 25860},
+       {"id": "2", "kind": "TRAVEL", "occurred_at": "2026-12-20T13:40:00.000Z",
+        "establishment_name": "Le Zinc", "equipment_name": "Machine à glaçons",
+        "amount_cents": 4200, "net_cents": 3570},
+       {"id": "3", "kind": "TRAVEL", "occurred_at": "2026-12-11T08:20:00.000Z",
+        "establishment_name": "Chez Marius", "equipment_name": "Four mixte",
+        "amount_cents": 4200, "net_cents": 3570}], "total": 3}
+      """
+
+    static let schedule = """
+      {"availability": {"is_available": true, "weekly_hours": [
+        {"weekday": 1, "start": "08:00", "end": "12:00"},
+        {"weekday": 1, "start": "14:00", "end": "18:00"},
+        {"weekday": 2, "start": "08:00", "end": "18:00"}], "time_zone": "Europe/Paris"},
+       "upcoming_time_off": [{"id": "1", "starts_at": "2027-01-03T23:00:00.000Z",
+        "ends_at": "2027-01-08T23:00:00.000Z", "reason": "Congés"}],
+       "allowed_actions": ["update"]}
       """
 
     static let establishments = """

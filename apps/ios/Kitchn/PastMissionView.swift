@@ -7,6 +7,7 @@ struct PastMissionView: View {
   @State private var screen: PastMissionScreen
   @State private var library: MediaLibrary
   @State private var isShowingQuote = false
+  @State private var isReportingReview = false
 
   init(session: AppSession, mission: PastMission) {
     self.session = session
@@ -22,7 +23,17 @@ struct PastMissionView: View {
       }
       summary
       if let details = screen.details {
-        if let review = details.review { ReviewSection(title: "Avis du client", review: review) }
+        if let received = details.review {
+          ReviewSection(title: "Avis du client", review: received.review)
+          if let status = received.reportStatus { Section { Text(status) } }
+          if received.canReport {
+            Section {
+              Button("Signaler cet avis") { isReportingReview = true }
+                .frame(minHeight: 44)
+                .sheet(isPresented: $isReportingReview) { ReportReviewView(screen: screen) }
+            }
+          }
+        }
         if let report = details.intervention {
           InterventionReportSection(
             report: report, before: screen.photos(.before), after: screen.photos(.after),

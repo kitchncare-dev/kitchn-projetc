@@ -11,17 +11,27 @@ struct CustomerSpaceView: View {
   var body: some View {
     TabView {
       Tab("Demandes", systemImage: "list.clipboard") {
-        NavigationStack {
-          requests
-            .toolbar {
-              if account.customerOrganizations.count > 1 {
-                ToolbarItem(placement: .topBarLeading) { organizationMenu }
-              }
-            }
+        NavigationStack { withOrganizationMenu(requests) }
+      }
+      if let organization, organization.canReadRequests {
+        Tab("Finances", systemImage: "eurosign.circle") {
+          NavigationStack {
+            withOrganizationMenu(
+              FinanceView(session: session, side: .customer(organizationID: organization.id))
+                .id(organization.id))
+          }
         }
       }
       Tab("Compte", systemImage: "person.crop.circle") {
         AccountView(session: session, account: account)
+      }
+    }
+  }
+
+  private func withOrganizationMenu(_ content: some View) -> some View {
+    content.toolbar {
+      if account.customerOrganizations.count > 1 {
+        ToolbarItem(placement: .topBarLeading) { organizationMenu }
       }
     }
   }

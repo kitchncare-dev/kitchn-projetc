@@ -109,6 +109,25 @@ final class TechnicianUITests: XCTestCase {
     capture(app, name: "37-mission-terminee")
   }
 
+  @MainActor
+  func testFinancesAndSchedule() throws {
+    let app = launch("technician")
+    let finances = app.tabBars.buttons["Finances"]
+    XCTAssertTrue(finances.waitForExistence(timeout: 30))
+    finances.tap()
+    XCTAssertTrue(app.staticTexts["Décembre 2026"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Main-d'œuvre"].waitForExistence(timeout: 10))
+    capture(app, name: "38-finances")
+
+    app.tabBars.buttons["Compte"].tap()
+    tap(app.buttons["Horaires et absences"], in: app)
+    let monday = app.switches["Lundi"]
+    XCTAssertTrue(monday.waitForExistence(timeout: 10))
+    capture(app, name: "39-horaires")
+    tap(app.buttons["Ajouter une absence"], in: app)
+    XCTAssertTrue(app.buttons["Ajouter l'absence"].waitForExistence(timeout: 10))
+  }
+
   /// Attend un bouton, le fait défiler jusqu'à l'écran, puis l'actionne.
   @MainActor
   private func tap(_ button: XCUIElement, in app: XCUIApplication) {

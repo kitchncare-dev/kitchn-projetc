@@ -5,6 +5,7 @@ import SwiftUI
 struct AccountView: View {
   let session: AppSession
   let account: Account
+  var isTechnician = false
   /// Espace affiché, gardé sur l'appareil (`RootView`)
   @AppStorage("space") private var space = Space.customer
   @State private var isConfirmingSignOut = false
@@ -30,6 +31,15 @@ struct AccountView: View {
           Section {
             Picker("Espace affiché", selection: $space) {
               ForEach(account.spaces, id: \.self) { Text($0.label) }
+            }
+          }
+        }
+        if isTechnician {
+          Section {
+            NavigationLink {
+              ScheduleView(session: session)
+            } label: {
+              Label("Horaires et absences", systemImage: "clock")
             }
           }
         }
