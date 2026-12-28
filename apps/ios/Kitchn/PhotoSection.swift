@@ -46,9 +46,9 @@ struct PhotoSection: View {
       Task { await add(items) }
     }
     .fullScreenCover(isPresented: $isTakingPhoto) {
-      Camera { image in
+      Camera { shot in
         isTakingPhoto = false
-        guard let image else { return }
+        guard case .photo(let image) = shot else { return }
         Task { await add(image.jpegData(compressionQuality: 1)) }
       }
       .ignoresSafeArea()
@@ -133,37 +133,4 @@ func reducedPhoto(_ data: Data) async -> Data? {
     CGImageDestinationAddImage(destination, image, quality as CFDictionary)
     return CGImageDestinationFinalize(destination) ? output as Data : nil
   }.value
-}
-
-/// Appareil photo du système. SwiftUI n'en propose pas.
-struct Camera: UIViewControllerRepresentable {
-  /// `nil` si la personne renonce
-  let onFinish: @MainActor (UIImage?) -> Void
-
-  func makeUIViewController(context: Context) -> UIImagePickerController {
-    let controller = UIImagePickerController()
-    controller.sourceType = .camera
-    controller.delegate = context.coordinator
-    return controller
-  }
-
-  func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
-
-  func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
-
-  final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate
-  {
-    private let onFinish: @MainActor (UIImage?) -> Void
-
-    init(onFinish: @escaping @MainActor (UIImage?) -> Void) { self.onFinish = onFinish }
-
-    func imagePickerController(
-      _ picker: UIImagePickerController,
-      didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
-    ) {
-      onFinish(info[.originalImage] as? UIImage)
-    }
-
-    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
-  }
 }

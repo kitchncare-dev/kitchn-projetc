@@ -19,6 +19,10 @@ struct ConversationTests {
   private func session() async throws -> AppSession {
     await server.on("POST v1/auth/refresh", Sample.tokens("2"))
     await server.on("POST \(Self.messages)/read", .init(status: 204))
+    await server.on(
+      "GET v1/me/media-capabilities",
+      .init(
+        body: #"{"video": {"enabled": true, "max_duration_s": 45, "max_bytes": 1048576}}"#))
     return AppSession(api: try makeAPI(server, MemoryTokenStore("refresh-1")))
   }
 
@@ -152,12 +156,107 @@ struct ConversationTests {
     let screen = try await screen(Sample.conversation([]))
     await server.on(
       Self.post, .init(status: 201, body: Sample.message("m9", at: "14:05", media: "READY")))
-    await screen.send(text: "La plaque", photo: UploadedFile(jpeg: Data("image".utf8)))
+    await screen.send(text: "La plaque", attachment: .photo(UploadedFile(jpeg: Data("image".utf8))))
     let body = String(decoding: try #require(try await last(Self.post).httpBody), as: UTF8.self)
     #expect(body.contains("name=\"body\"\r\n\r\nLa plaque\r\n--"))
     #expect(
       body.contains(
         "name=\"file\"; filename=\"photo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\nimage\r\n--"))
+  }
+
+  // MARK: Vidéos
+
+  private func clip(_ name: String = "clip.MOV") throws -> UploadedVideo {
+    let source = FileManager.default.temporaryDirectory.appending(path: "\(UUID())-\(name)")
+    try Data("video".utf8).write(to: source)
+    defer { try? FileManager.default.removeItem(at: source) }
+    return try #require(UploadedVideo(copying: source))
+  }
+
+  @Test("vidéo : déposée au stockage sans le jeton ; un nouvel essai ne la redépose pas")
+  func video() async throws {
+    let screen = try await screen(Sample.conversation([]))
+    await server.on(
+      "POST \(Self.messages)/videos",
+      .init(
+        status: 201,
+        body: #"{"upload_id": "f1", "upload_url": "https://stockage.example.com/depot"}"#))
+    await server.on("PUT depot", .init())
+    let complete = "POST \(Self.messages)/videos/f1/complete"
+    await server.on(
+      complete, .init(status: 503),
+      .init(status: 201, body: Sample.message("m9", at: "14:05", media: "PENDING")))
+
+    await screen.send(text: "Le bruit", attachment: .video(try clip()))
+    let failed = try #require(screen.rows.first)
+    #expect(failed.status == .failed(message: APIError.unreadable.message))
+    await screen.retry(failed.id)
+    #expect(screen.rows.map(\.id) == ["m9"])
+    #expect(screen.rows.first?.media?.state == .preparing)
+
+    let announced = try #require(try await last("POST \(Self.messages)/videos").httpBody)
+    let description = String(decoding: announced, as: UTF8.self)
+    #expect(description.contains("quicktime") && description.contains("\"size_bytes\":5"))
+    let deposit = try await last("PUT depot")
+    #expect(deposit.value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(deposit.value(forHTTPHeaderField: "Content-Type") == "video/quicktime")
+    #expect(await server.count("PUT depot") == 1)
+    let keys = await server.requests.filter { $0.url?.path.hasSuffix("complete") == true }
+      .map { $0.value(forHTTPHeaderField: "Idempotency-Key") }
+    #expect(keys == [failed.id, failed.id])
+  }
+
+  @Test("vidéo refusée à la fin de l'envoi : le nouvel essai repart de zéro")
+  func refusedVideo() async throws {
+    let screen = try await screen(Sample.conversation([]))
+    await server.on(
+      "POST \(Self.messages)/videos",
+      .init(
+        status: 201,
+        body: #"{"upload_id": "f1", "upload_url": "https://stockage.example.com/depot"}"#))
+    await server.on("PUT depot", .init(status: 403), .init())
+    await server.on(
+      "POST \(Self.messages)/videos/f1/complete", .refusal(409, "upload_missing", "Vidéo absente."))
+    await screen.send(text: "", attachment: .video(try clip()))
+    let id = try #require(screen.rows.first?.id)
+    #expect(screen.rows.first?.status == .failed(message: APIError.unreachable.message))
+    await screen.retry(id)
+    #expect(screen.rows.first?.status == .failed(message: "Vidéo absente."))
+    await screen.retry(id)
+    #expect(await server.count("PUT depot") == 3)
+  }
+
+  @Test("vidéo trop longue, trop lourde ou d'un autre format : refusée avant l'envoi")
+  func videoLimits() async throws {
+    let limits = try #require(try await screen(Sample.conversation([])).videoLimits)
+    let small = try clip()
+    #expect(limits.refusal(of: small, lasting: 45.4) == nil)
+    #expect(limits.refusal(of: small, lasting: nil) == nil)
+    #expect(limits.refusal(of: small, lasting: 61)?.contains("dure 61 secondes") == true)
+    let tight = VideoLimits(isEnabled: true, maximumDuration: 45, maximumSize: 4)
+    #expect(tight.refusal(of: small, lasting: 10)?.contains("trop lourde") == true)
+    #expect(UploadedVideo(copying: URL(filePath: "/tmp/clip.avi")) == nil)
+  }
+
+  @Test("copie d'une vidéo effacée du téléphone dès que plus rien ne s'en sert")
+  func videoCleanup() throws {
+    var kept: UploadedVideo? = try clip()
+    let path = try #require(kept?.url.path)
+    #expect(FileManager.default.fileExists(atPath: path))
+    kept = nil
+    #expect(!FileManager.default.fileExists(atPath: path))
+  }
+
+  @Test("vidéos indisponibles sur le serveur : photos seulement")
+  func videosDisabled() async throws {
+    let session = try await session()
+    await server.on(
+      "GET v1/me/media-capabilities",
+      .init(body: #"{"video": {"enabled": false, "max_duration_s": 45, "max_bytes": 1}}"#))
+    await server.on(Self.list, Sample.conversation([]))
+    let screen = ConversationScreen(session: session, requestID: "r1")
+    await screen.refresh()
+    #expect(screen.canSend && screen.videoLimits == nil)
   }
 
   // MARK: Médias
@@ -175,6 +274,8 @@ struct ConversationTests {
     #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
     #expect(try await library.data(media) == Data("image".utf8))
     #expect(await server.count("GET objet") == 1)
+    _ = try await library.data(media, poster: true)
+    #expect(try await last("GET \(media.path)").url?.query == "variant=poster")
   }
 }
 

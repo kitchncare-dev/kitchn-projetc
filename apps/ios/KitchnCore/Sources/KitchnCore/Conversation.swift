@@ -49,10 +49,10 @@ extension APIClient {
     return try await send("GET", Self.messages(requestID), query: query).decoded()
   }
 
-  /// `POST /v1/service-requests/{id}/messages` : texte, photo ou les deux
+  /// `POST /v1/service-requests/{id}/messages` : texte, photo ou les deux. Une vidéo suit une autre route (`Video.swift`).
   func send(message: OutgoingMessage, requestID: String) async throws(APIError) -> Message {
     let path = Self.messages(requestID)
-    if let photo = message.photo {
+    if case .photo(let photo) = message.attachment {
       return try await send(
         "POST", path, file: photo.captioned(message.text), key: message.id
       ).decoded()
@@ -88,7 +88,11 @@ struct OutgoingMessage: Equatable, Sendable {
   /// Sert aussi de clé : un nouvel essai n'envoie pas deux fois
   let id = UUID().uuidString
   let text: String
-  let photo: UploadedFile?
+  let attachment: Attachment?
+  /// Part de la vidéo déjà déposée, de 0 à 1
+  var progress: Double?
+  /// Vidéo déposée dont le message n'a pas pu être créé : un nouvel essai ne la renvoie pas
+  var depositedID: String?
   /// Raison de l'échec ; absente pendant l'envoi
   var error: String?
 }

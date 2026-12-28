@@ -19,6 +19,8 @@ public struct Media: Equatable, Identifiable, Sendable {
   let path: String
   let type: String
   public let state: State
+  /// Image d'aperçu d'une vidéo convertie
+  public var hasPoster = false
 
   public var id: String { path }
   public var isVideo: Bool { type.hasPrefix("video/") }
@@ -42,6 +44,7 @@ struct StoredMedia: Decodable, Equatable, Sendable {
   let expired: Bool
   /// Absent pour les photos d'un compte rendu, toujours prêtes
   let status: String?
+  let hasPoster: Bool?
 
   func media(path: String) -> Media {
     let state: Media.State =
@@ -51,12 +54,13 @@ struct StoredMedia: Decodable, Equatable, Sendable {
       case "FAILED": .failed
       default: .ready
       }
-    return Media(path: path, type: type, state: state)
+    return Media(path: path, type: type, state: state, hasPoster: hasPoster == true)
   }
 
   enum CodingKeys: String, CodingKey {
     case expired, status
     case type = "mime_type"
+    case hasPoster = "has_poster"
   }
 }
 
@@ -71,10 +75,11 @@ public final class MediaLibrary {
     cache.totalCostLimit = 50_000_000
   }
 
-  public func data(_ media: Media) async throws(APIError) -> Data {
-    let key = media.path as NSString
+  /// `poster` : l'image d'aperçu d'une vidéo, au lieu de la vidéo.
+  public func data(_ media: Media, poster: Bool = false) async throws(APIError) -> Data {
+    let key = "\(media.path)\(poster ? "#poster" : "")" as NSString
     if let known = cache.object(forKey: key) { return known as Data }
-    let data = try await session.api.download(media)
+    let data = try await session.api.download(media, poster: poster)
     cache.setObject(data as NSData, forKey: key, cost: data.count)
     return data
   }
@@ -82,8 +87,10 @@ public final class MediaLibrary {
 
 extension APIClient {
   /// L'API donne un lien valable cinq minutes, vers le stockage : le jeton de session n'y est jamais envoyé.
-  func download(_ media: Media) async throws(APIError) -> Data {
-    let link: DownloadLink = try await send("GET", media.path).decoded()
+  func download(_ media: Media, poster: Bool) async throws(APIError) -> Data {
+    let link: DownloadLink = try await send(
+      "GET", media.path, query: poster ? [URLQueryItem(name: "variant", value: "poster")] : []
+    ).decoded()
     return try await fetch(link.url)
   }
 }

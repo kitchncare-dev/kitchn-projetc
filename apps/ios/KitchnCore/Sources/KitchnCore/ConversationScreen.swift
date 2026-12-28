@@ -28,8 +28,10 @@ public final class ConversationScreen {
     public let header: String?
     public let text: String?
     public let media: Media?
-    /// Photo en cours d'envoi
-    public let photo: UploadedFile?
+    /// Média en cours d'envoi
+    public let attachment: Attachment?
+    /// Part de la vidéo déjà envoyée, de 0 à 1
+    public let progress: Double?
     public let status: Status
     /// Le repère « Nouveau » se place au-dessus
     public let isFirstUnread: Bool
@@ -45,11 +47,16 @@ public final class ConversationScreen {
   public private(set) var canSend = false
   /// Dernière relecture échouée : des messages manquent peut-être
   public private(set) var warning: String?
+  /// `nil` : pas de vidéo possible, ou pas encore su
+  public var videoLimits: VideoLimits? { limits.flatMap { $0.isEnabled ? $0 : nil } }
+  /// L'écran reste allumé : verrouillé, l'iPhone interrompt l'envoi
+  public var isSendingVideo: Bool { outgoing.contains { $0.progress != nil && $0.error == nil } }
 
   private var items: [Message] = []
   private var held: [Message] = []
   private var outgoing: [OutgoingMessage] = []
   private var total = 0
+  private var limits: VideoLimits?
   private var firstUnreadID: String?
   /// Dernier message lu par une relecture. Un message envoyé d'ici ne l'avance pas : un autre a pu arriver avant lui.
   private var cursor: String?
@@ -82,7 +89,7 @@ public final class ConversationScreen {
     rows += outgoing.map { message in
       Row(
         id: message.id, isOurs: true, header: nil, text: message.text.isEmpty ? nil : message.text,
-        media: nil, photo: message.photo,
+        media: nil, attachment: message.attachment, progress: message.progress,
         status: message.error.map { .failed(message: $0) } ?? .sending, isFirstUnread: false)
     }
     return rows
@@ -99,7 +106,7 @@ public final class ConversationScreen {
     return Row(
       id: message.id, isOurs: message.side == Self.side,
       header: showsHeader ? "\(author) · \(message.date.recent())" : nil,
-      text: message.text, media: message.media?.media(path: path), photo: nil,
+      text: message.text, media: message.media?.media(path: path), attachment: nil, progress: nil,
       status: message.heldUntil == nil ? .sent : .held, isFirstUnread: isFirstUnread)
   }
 
@@ -137,6 +144,7 @@ public final class ConversationScreen {
       return
     }
     await markRead()
+    if canSend, limits == nil { limits = try? await session.api.videoLimits() }
   }
 
   private func merge(_ next: Conversation) {
@@ -167,10 +175,10 @@ public final class ConversationScreen {
   // MARK: Envoi
 
   /// Le message apparaît tout de suite ; il est envoyé ou marqué en échec ensuite.
-  public func send(text: String, photo: UploadedFile? = nil) async {
+  public func send(text: String, attachment: Attachment? = nil) async {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty || photo != nil else { return }
-    let message = OutgoingMessage(text: text, photo: photo)
+    guard !text.isEmpty || attachment != nil else { return }
+    let message = OutgoingMessage(text: text, attachment: attachment)
     outgoing.append(message)
     await deliver(message)
   }
@@ -186,7 +194,7 @@ public final class ConversationScreen {
 
   private func deliver(_ message: OutgoingMessage) async {
     do throws(APIError) {
-      let sent = try await session.api.send(message: message, requestID: requestID)
+      let sent = try await transmit(message)
       outgoing.removeAll { $0.id == message.id }
       if sent.heldUntil != nil {
         held.removeAll { $0.id == sent.id }
@@ -197,11 +205,48 @@ public final class ConversationScreen {
       }
     } catch {
       if error == .sessionEnded { return session.end() }
-      if let index = outgoing.firstIndex(where: { $0.id == message.id }) {
-        outgoing[index].error = error.message
-      }
+      update(message.id) { $0.error = error.message }
       // Conversation fermée entre-temps, ou messages retenus refusés avec celui-ci
       if case .refused = error { await refresh() }
     }
+  }
+
+  private func transmit(_ message: OutgoingMessage) async throws(APIError) -> Message {
+    guard case .video(let video) = message.attachment else {
+      return try await session.api.send(message: message, requestID: requestID)
+    }
+    let id = message.id
+    let videoID: String
+    if let deposited = message.depositedID {
+      videoID = deposited
+    } else {
+      update(id) { $0.progress = 0 }
+      videoID = try await session.api.deposit(video, requestID: requestID) { progress in
+        Task { @MainActor [weak self] in self?.advance(id, to: progress) }
+      }
+      update(id) { $0.depositedID = videoID }
+    }
+    do throws(APIError) {
+      return try await session.api.complete(
+        videoID: videoID, text: message.text, requestID: requestID, key: id)
+    } catch {
+      // Refus définitif : le prochain essai redépose la vidéo. Panne passagère : elle est gardée.
+      if case .refused(let status, _, _) = error, status < 500, status != 429 {
+        update(id) { $0.depositedID = nil }
+      }
+      throw error
+    }
+  }
+
+  /// De pour cent en pour cent : l'écran n'est pas redessiné à chaque paquet, et un retardataire ne fait pas reculer.
+  private func advance(_ id: String, to progress: Double) {
+    update(id) { if progress >= ($0.progress ?? 0) + 0.01 { $0.progress = progress } }
+  }
+
+  private func update(_ id: String, _ change: (inout OutgoingMessage) -> Void) {
+    guard let index = outgoing.firstIndex(where: { $0.id == id }) else { return }
+    var message = outgoing[index]
+    change(&message)
+    if message != outgoing[index] { outgoing[index] = message }
   }
 }

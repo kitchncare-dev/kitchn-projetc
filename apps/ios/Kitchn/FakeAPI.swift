@@ -101,6 +101,11 @@
           """
           {"review": null, "deadline": "2026-12-27T16:00:00.000Z", "allowed_actions": ["review"]}
           """)
+      case "me/media-capabilities":
+        return answer(
+          """
+          {"video": {"enabled": true, "max_duration_s": 45, "max_bytes": 524288000, "accepted_types": []}}
+          """)
       case "on-the-way/messages" where request.httpMethod == "POST":
         return answer(
           FakeData.message("4", mine: true, text: "Parfait, je vous attends."), status: 201)

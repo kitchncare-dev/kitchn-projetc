@@ -62,6 +62,7 @@ struct MediaTile: View {
           .resizable()
           .scaledToFill()
           .frame(width: side, height: side)
+          .overlay { if media.isVideo { PlayMark() } }
       } else if isOpening {
         ProgressView()
       } else if hasFailed {
@@ -83,11 +84,11 @@ struct MediaTile: View {
       .padding(4)
   }
 
-  /// Une vidéo ne se télécharge qu'à l'ouverture.
+  /// D'une vidéo, seulement l'image d'aperçu : elle ne se télécharge qu'à l'ouverture.
   private func loadThumbnail() async {
-    guard !media.isVideo, thumbnail == nil else { return }
+    guard !media.isVideo || media.hasPoster, thumbnail == nil else { return }
     do throws(APIError) {
-      let data = try await library.data(media)
+      let data = try await library.data(media, poster: media.isVideo)
       let pixels = side * displayScale
       thumbnail = await UIImage(data: data)?
         .byPreparingThumbnail(ofSize: CGSize(width: pixels * 2, height: pixels * 2))
@@ -112,5 +113,16 @@ struct MediaTile: View {
       hasFailed = true
     }
     if thumbnail == nil { await loadThumbnail() }
+  }
+}
+
+/// Distingue une vidéo d'une photo.
+struct PlayMark: View {
+  var body: some View {
+    Image(systemName: "play.fill")
+      .foregroundStyle(.white)
+      .padding(12)
+      .background(.black.opacity(0.55), in: .circle)
+      .accessibilityHidden(true)
   }
 }

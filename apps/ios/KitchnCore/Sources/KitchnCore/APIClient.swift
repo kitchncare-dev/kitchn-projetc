@@ -35,6 +35,13 @@ public struct APIClient: Sendable {
   /// Fichier désigné par un lien temporaire : ni jeton ni session.
   func fetch(_ url: URL) async throws(APIError) -> Data { try await http.fetch(url) }
 
+  /// Dépôt d'un fichier à une adresse temporaire : ni jeton ni session.
+  func upload(
+    _ file: URL, type: String, to url: URL, progress: @escaping @Sendable (Double) -> Void
+  ) async throws(APIError) {
+    try await http.upload(file, type: type, to: url, progress: progress)
+  }
+
   /// Appel de la personne connectée. Jeton refusé (session relue ou expirée entre-temps) : un seul nouvel essai.
   /// `key` (`Idempotency-Key`) : la même à chaque essai d'une action, pour qu'une réponse perdue ne la répète pas.
   func send(
@@ -89,6 +96,18 @@ private struct HTTP: Sendable {
     }
     guard answer.status == 200 else { throw .unreadable }
     return answer.body
+  }
+
+  func upload(
+    _ file: URL, type: String, to url: URL, progress: @escaping @Sendable (Double) -> Void
+  ) async throws(APIError) {
+    // Une minute sans rien envoyer, et non une minute en tout
+    var request = URLRequest(url: url, timeoutInterval: 60)
+    request.httpMethod = "PUT"
+    request.setValue(type, forHTTPHeaderField: "Content-Type")
+    guard let answer = try? await transport.upload(request, file: file, progress: progress),
+      (200..<300).contains(answer.status)
+    else { throw .unreachable }
   }
 
   func send(

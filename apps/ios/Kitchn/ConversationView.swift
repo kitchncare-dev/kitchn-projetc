@@ -25,6 +25,10 @@ struct ConversationView: View {
       .navigationTitle(technician)
       .navigationBarTitleDisplayMode(.inline)
       .toolbarVisibility(.hidden, for: .tabBar)
+      .onChange(of: screen.isSendingVideo) { _, isSending in
+        UIApplication.shared.isIdleTimerDisabled = isSending
+      }
+      .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
       .task(id: scenePhase == .active) {
         if scenePhase == .active { await screen.follow() }
       }
@@ -157,7 +161,9 @@ private struct MessageBubble: View {
           .foregroundStyle(Color(.inkMuted))
       }
       if let media = row.media { MediaTile(media: media, library: library, side: 180) }
-      if let photo = row.photo { PhotoThumbnail(photo: photo, side: 180) }
+      if let attachment = row.attachment {
+        AttachmentThumbnail(attachment: attachment, side: 180)
+      }
       if let text = row.text {
         Text(text)
           .foregroundStyle(row.isOurs ? Color(.paper) : Color(.ink))
@@ -176,7 +182,16 @@ private struct MessageBubble: View {
     switch row.status {
     case .sent: EmptyView()
     case .held: note("Envoi dans quelques secondes…")
-    case .sending: note("Envoi…")
+    case .sending:
+      if let progress = row.progress {
+        ProgressView(value: progress)
+          .tint(Color(.ink))
+          .frame(width: 180)
+          .accessibilityLabel("Envoi de la vidéo")
+        note("Envoi… Gardez l'application ouverte.")
+      } else {
+        note("Envoi…")
+      }
     case .failed(let message):
       FormError(message: message)
         .font(.footnote)
