@@ -86,6 +86,11 @@ struct AccountView: View {
       } label: {
         Label("Compétences", systemImage: "wrench.and.screwdriver")
       }
+      NavigationLink {
+        ReviewListView(session: session)
+      } label: {
+        Label("Avis reçus", systemImage: "star")
+      }
       if let team = account.organizations.first(where: \.managesTeam) {
         NavigationLink {
           TeamView(session: session, organizationID: team.id)

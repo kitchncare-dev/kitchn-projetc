@@ -35,10 +35,12 @@ public struct EquipmentRecord: Decodable, Equatable, Identifiable, Sendable {
   let allowedActions: [String]
 
   public var establishmentID: String { establishment.id }
+  public var libraryID: String { library.id }
   public var isArchived: Bool { archivedAt != nil }
   public var canUpdate: Bool { allowedActions.contains("update") }
   public var canArchive: Bool { allowedActions.contains("archive") }
   public var canRestore: Bool { allowedActions.contains("restore") }
+  public var canMove: Bool { allowedActions.contains("move") }
   public var canAddDocument: Bool { allowedActions.contains("add_document") }
 
   /// « Le Zinc · Cuisine · Froid »
@@ -128,7 +130,7 @@ extension EquipmentRecord {
       ("Modèle", model),
       ("N° de série", serialNumber),
       ("Emplacement", location),
-      ("Achat", purchaseDate.flatMap(purchase)),
+      ("Achat", purchaseDate.flatMap { APIDay.label($0, precision: purchasePrecision) }),
       ("Garantie", warrantyLabel),
       ("Puissance", power.map { "\(decimal($0)) kW" }),
     ]
@@ -142,27 +144,10 @@ extension EquipmentRecord {
 
   private var warrantyLabel: String? {
     switch warranty {
-    case "YES": warrantyEnd.flatMap(Self.date).map { "Jusqu'au \($0.day)" } ?? "Oui"
+    case "YES": warrantyEnd.flatMap(APIDay.date).map { "Jusqu'au \($0.day)" } ?? "Oui"
     case "NO": "Non"
     default: nil
     }
-  }
-
-  private func purchase(_ text: String) -> String? {
-    guard let date = Self.date(text) else { return nil }
-    return switch purchasePrecision {
-    case "YEAR": String(text.prefix(4))
-    case "MONTH": date.monthAndYear
-    default: date.day
-    }
-  }
-
-  /// Midi à Paris : le jour écrit reste le bon.
-  private static func date(_ text: String) -> Date? {
-    let parts = text.split(separator: "-").compactMap { Int($0) }
-    guard parts.count == 3 else { return nil }
-    return Calendar.paris.date(
-      from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
   }
 }
 

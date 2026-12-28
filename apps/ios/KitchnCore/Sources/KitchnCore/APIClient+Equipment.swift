@@ -22,6 +22,21 @@ extension APIClient {
     try await send("POST", "v1/equipment/\(id)/\(isArchived ? "archive" : "restore")").decoded()
   }
 
+  /// `POST /v1/equipment/{id}/move` ; refusé si la fiche a changé depuis la version lue
+  func move(_ equipment: EquipmentRecord, to libraryID: String) async throws(APIError)
+    -> EquipmentRecord
+  {
+    try await send(
+      "POST", "v1/equipment/\(equipment.id)/move",
+      body: EquipmentMove(libraryID: libraryID, version: equipment.version)
+    ).decoded()
+  }
+
+  /// `GET /v1/organizations/{id}/libraries` : celles des établissements accessibles à la personne
+  func libraries(organizationID id: String) async throws(APIError) -> [EquipmentLibrary] {
+    try await send("GET", "v1/organizations/\(id)/libraries").decoded()
+  }
+
   /// `GET /v1/equipment/{id}/documents`
   func documents(equipmentID id: String) async throws(APIError) -> [EquipmentDocument] {
     try await send("GET", "v1/equipment/\(id)/documents").decoded()
@@ -82,6 +97,27 @@ private struct TypeDetail: Decodable { let attributes: [TypeAttribute] }
 public struct EquipmentLibrary: Decodable, Equatable, Identifiable, Sendable {
   public let id: String
   public let name: String
+  let establishmentName: String?
+
+  /// « Le Zinc · Cuisine »
+  public var place: String {
+    [establishmentName, name].compactMap(\.self).joined(separator: " · ")
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id, name
+    case establishmentName = "establishment_name"
+  }
+}
+
+private struct EquipmentMove: Encodable, Sendable {
+  let libraryID: String
+  let version: Int
+
+  enum CodingKeys: String, CodingKey {
+    case version
+    case libraryID = "library_id"
+  }
 }
 
 public struct EquipmentBrand: Decodable, Equatable, Identifiable, Sendable {

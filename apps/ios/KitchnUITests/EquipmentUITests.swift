@@ -20,6 +20,9 @@ final class EquipmentUITests: XCTestCase {
     fridge.tap()
     XCTAssertTrue(app.buttons["Demander une intervention"].waitForExistence(timeout: 10))
     capture(app, name: "44-fiche-equipement")
+    declareHistoryEntry(app)
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Équipement"].waitForExistence(timeout: 10))
     app.navigationBars.buttons.firstMatch.tap()
 
     let add = app.buttons["Ajouter un équipement"]
@@ -40,6 +43,28 @@ final class EquipmentUITests: XCTestCase {
     for _ in 0..<6 where !send.exists || !send.isHittable { app.swipeUp() }
     send.tap()
     XCTAssertTrue(app.staticTexts["Équipement ajouté"].waitForExistence(timeout: 10))
+  }
+
+  /// Depuis la fiche, ouvre l'historique et y ajoute une ligne ; l'historique reste à l'écran.
+  @MainActor
+  private func declareHistoryEntry(_ app: XCUIApplication) {
+    let history = app.buttons["Historique"]
+    for _ in 0..<6 where !history.exists || !history.isHittable { app.swipeUp() }
+    history.tap()
+    let add = app.buttons["Ajouter une ligne"]
+    XCTAssertTrue(add.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.navigationBars["Historique"].waitForExistence(timeout: 10))
+    capture(app, name: "47-historique")
+    add.tap()
+    let description = app.descendants(matching: .any)["history-description"].firstMatch
+    XCTAssertTrue(description.waitForExistence(timeout: 10))
+    description.tap()
+    description.typeText("Joint de porte usé")
+    app.buttons["OK"].tap()
+    let send = app.buttons["Ajouter à l'historique"]
+    for _ in 0..<6 where !send.exists || !send.isHittable { app.swipeUp() }
+    send.tap()
+    XCTAssertTrue(send.waitForNonExistence(timeout: 10))
   }
 
   @MainActor

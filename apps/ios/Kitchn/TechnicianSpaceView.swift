@@ -27,7 +27,10 @@ struct TechnicianSpaceView: View {
     TabView(selection: $section) {
       Tab("Propositions", systemImage: "tray", value: Section.offers) {
         NavigationStack {
-          OfferListView(session: session, presence: presence) { missionID in
+          OfferListView(
+            session: session, presence: presence,
+            teamID: account.organizations.first(where: \.managesTeam)?.id
+          ) { missionID in
             openMissions = missionID.map { [$0] } ?? []
             section = .missions
           }

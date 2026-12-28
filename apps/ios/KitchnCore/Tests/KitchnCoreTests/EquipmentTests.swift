@@ -46,7 +46,7 @@ struct EquipmentTests {
          "warranty_end_date": "2027-04-01", "power_kw": 18.5, "description": null,
          "attributes": {"levels": 10, "gas": false, "old": "x"},
          "archived_at": \(archived ? #""2026-12-24T09:00:00.000Z""# : "null"), "version": \(version),
-         "allowed_actions": \(archived ? #"["restore"]"# : #"["update", "archive", "add_document"]"#)}
+         "allowed_actions": \(archived ? #"["restore"]"# : #"["update", "archive", "add_document", "move"]"#)}
         """)
   }
 
@@ -159,6 +159,118 @@ struct EquipmentTests {
       return
     }
     #expect(content.record.isArchived && content.record.canRestore && !content.record.canUpdate)
+  }
+
+  @Test("déplacement : les autres rangements, puis la version lue")
+  func move() async throws {
+    await server.on(Self.record, Self.sheet())
+    await server.on(Self.typeDetail, Self.attributes)
+    await server.on(Self.documents, .init(body: "[]"))
+    let libraries = "GET v1/organizations/o1/libraries"
+    await server.on(
+      libraries, .refusal(503, "unavailable"),
+      .init(
+        body: """
+          [{"id": "l1", "name": "Cuisine", "establishment_name": "Le Zinc"},
+           {"id": "l2", "name": "Bar", "establishment_name": "L'Annexe"}]
+          """))
+    let screen = EquipmentScreen(session: try await session(), equipmentID: "e1")
+    await screen.refresh()
+    #expect(await screen.destinations(organizationID: "o1") == nil && screen.error != nil)
+    let bar = try #require(await screen.destinations(organizationID: "o1")?.first)
+    #expect(bar.place == "L'Annexe · Bar" && screen.error == nil)
+    let move = "POST v1/equipment/e1/move"
+    await server.on(move, Self.sheet(version: 4))
+    await screen.move(to: bar)
+    #expect(screen.error == nil && !screen.isChanging)
+    #expect(try await body(move) == ["library_id": "l2", "version": 3] as NSDictionary)
+  }
+
+  // MARK: Historique
+
+  private static func entry(
+    _ id: String, date: String = "null", precision: String = "null", source: String = "DECLARED",
+    withdrawal: String? = nil
+  ) -> String {
+    """
+    {"id": "\(id)", "equipment_id": "e1", "source": "\(source)", "kind": "REPAIR",
+     "occurred_on": \(date), "occurred_on_precision": \(precision),
+     "description": "Compresseur changé", "replaced_parts": null, "document": null,
+     "withdrawn_at": \(withdrawal == nil ? "null" : #""2026-12-24T09:00:00.000Z""#),
+     "withdrawal_reason": \(withdrawal.map { "\"\($0)\"" } ?? "null"),
+     "created_at": "2026-12-01T09:00:00.000Z",
+     "allowed_actions": \(source == "DECLARED" && withdrawal == nil ? #"["withdraw"]"# : "[]")}
+    """
+  }
+
+  @Test("historique : date plus ou moins précise, source, ligne retirée avec son motif")
+  func history() async throws {
+    let route = "GET v1/equipment/e1/history"
+    let entries = [
+      Self.entry("h1", date: #""2026-11-03""#, precision: #""DAY""#, source: "VERIFIED"),
+      Self.entry("h2", date: #""2023-04-01""#, precision: #""MONTH""#),
+      Self.entry("h3", date: #""2020-01-01""#, precision: #""YEAR""#, withdrawal: "Doublon"),
+      Self.entry("h4"),
+    ]
+    await server.on(
+      route, .init(body: #"{"items": [\#(entries.joined(separator: ","))], "total": 4}"#),
+      .refusal(503, "unavailable"))
+    let screen = EquipmentHistoryScreen(session: try await session(), equipmentID: "e1")
+    await screen.refresh()
+    guard case .loaded(let content) = screen.state else {
+      Issue.record("Historique non lu")
+      return
+    }
+    #expect(
+      content.entries.map(\.detail) == [
+        "3 novembre 2026 · Vérifié par une intervention", "avril 2023", "2020", "Date inconnue",
+      ])
+    #expect(content.entries.map(\.canWithdraw) == [false, true, false, true])
+    #expect(content.entries[2].withdrawal == "Retiré : Doublon" && !content.hasMore)
+    #expect(try await last(route).url?.query()?.contains("include_withdrawn=true") == true)
+    await screen.refresh()
+    #expect(screen.state == .loaded(content) && screen.error != nil)
+  }
+
+  @Test("historique : déclaration avec la même clé après une coupure, retrait avec un motif")
+  func declareThenWithdraw() async throws {
+    let route = "v1/equipment/e1/history"
+    await server.on("GET \(route)", .init(body: #"{"items": [\#(Self.entry("h1"))]}"#))
+    let screen = EquipmentHistoryScreen(session: try await session(), equipmentID: "e1")
+    #expect(await screen.declare(.repair, on: nil, description: "  ", replacedParts: "") == false)
+    #expect(screen.error == "Décrivez en quelques mots ce qui s'est passé.")
+
+    let day = try Date("2023-04-01T09:00:00Z", strategy: .iso8601)
+    await server.on(
+      "POST \(route)", .refusal(503, "unavailable"), .init(status: 201, body: "{}"))
+    func declare(_ text: String) async -> Bool {
+      await screen.declare(.part, on: day, description: text, replacedParts: " Joint ")
+    }
+    func key() async throws -> String? {
+      try await last("POST \(route)").value(forHTTPHeaderField: "Idempotency-Key")
+    }
+    #expect(await declare("Joint changé") == false)
+    let first = try await key()
+    #expect(await declare("Joint changé"))
+    #expect(try await key() == first)
+    #expect(
+      try await body("POST \(route)") == [
+        "kind": "PART_REPLACEMENT", "occurred_on": "2023-04-01", "description": "Joint changé",
+        "replaced_parts": "Joint",
+      ] as NSDictionary)
+    // Enregistrée : la même saisie est une nouvelle ligne
+    #expect(await declare("Joint changé"))
+    #expect(try await key() != first)
+
+    guard case .loaded(let content) = screen.state, let entry = content.entries.first else {
+      Issue.record("Historique non relu")
+      return
+    }
+    #expect(await screen.withdraw(entry, reason: " ") == false)
+    let withdraw = "POST \(route)/h1/withdraw"
+    await server.on(withdraw, .init(body: "{}"))
+    #expect(await screen.withdraw(entry, reason: " Doublon "))
+    #expect(try await body(withdraw) == ["reason": "Doublon"] as NSDictionary)
   }
 
   @Test("modification : un champ vidé part à null, avec la version lue")

@@ -9,6 +9,7 @@ struct EquipmentView: View {
   @State private var library: MediaLibrary
   @State private var isRequesting = false
   @State private var isEditing = false
+  @State private var isMoving = false
   @State private var isArchiving = false
   /// Demande partie de cette fiche
   @State private var requestNotice: String?
@@ -76,6 +77,14 @@ struct EquipmentView: View {
       EquipmentDocumentsSection(
         screen: screen, documents: content.documents, canAdd: record.canAddDocument,
         library: library)
+      Section {
+        NavigationLink {
+          EquipmentHistoryView(session: session, equipment: record)
+        } label: {
+          Label("Historique", systemImage: "clock.arrow.circlepath")
+        }
+        .frame(minHeight: 44)
+      }
       management(record)
     }
     .listSectionSpacing(20)
@@ -109,6 +118,13 @@ struct EquipmentView: View {
               EquipmentEditView(session: session, record: record) { saved in
                 Task { await screen.show(saved) }
               }
+            }
+        }
+        if record.canMove {
+          Button("Déplacer") { isMoving = true }
+            .frame(minHeight: 44)
+            .sheet(isPresented: $isMoving) {
+              EquipmentMoveView(screen: screen, organizationID: organization.id)
             }
         }
         if record.canArchive {

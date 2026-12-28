@@ -129,6 +129,11 @@
       case "equipment/1": return answer(FakeData.equipmentRecord)
       case "1/documents": return answer(FakeData.equipmentDocuments)
       case "1/libraries": return answer(#"[{"id": "1", "name": "Cuisine"}]"#)
+      case "1/history" where request.httpMethod == "POST": return answer("{}", status: 201)
+      case "1/history": return answer(FakeData.equipmentHistory)
+      case "me/reviews": return answer(FakeData.receivedReviews)
+      case "1/team-offers": return answer(FakeData.teamOffers)
+      case "1/team-assignments": return answer(#"{"items": []}"#)
       case "equipment-types/oven": return answer(FakeData.ovenDetail)
       case "catalog/brands": return answer(#"{"items": [], "total": 0}"#)
       case "1/equipment": return answer(FakeData.equipment)
@@ -549,6 +554,44 @@
         "mime_type": "image/jpeg"},
        {"id": "2", "kind": "WARRANTY", "title": "Garantie constructeur", "original_name": "garantie.pdf",
         "mime_type": "application/pdf"}]
+      """
+
+    static let equipmentHistory = """
+      {"items": [
+       {"id": "1", "source": "VERIFIED", "kind": "REPAIR", "occurred_on": "2026-11-03",
+        "occurred_on_precision": "DAY", "description": "Ventilateur du condenseur changé",
+        "replaced_parts": "Ventilateur", "withdrawn_at": null, "withdrawal_reason": null,
+        "allowed_actions": []},
+       {"id": "2", "source": "DECLARED", "kind": "MAINTENANCE", "occurred_on": "2025-06-01",
+        "occurred_on_precision": "MONTH", "description": "Nettoyage du condenseur",
+        "replaced_parts": null, "withdrawn_at": null, "withdrawal_reason": null,
+        "allowed_actions": ["withdraw"]},
+       {"id": "3", "source": "DECLARED", "kind": "BREAKDOWN", "occurred_on": "2024-01-01",
+        "occurred_on_precision": "YEAR", "description": "Porte qui ferme mal",
+        "replaced_parts": null, "withdrawn_at": "2025-07-01T09:00:00.000Z",
+        "withdrawal_reason": "Autre appareil", "allowed_actions": []}], "total": 3}
+      """
+
+    static let teamOffers = """
+      {"items": [{
+       "offer": {"service_request_id": "1", \(offer("PENDING").dropFirst()),
+       "recipients": [
+        {"offer_id": "1", "technician_profile_id": "1", "first_name": "Camille",
+         "last_name": "Durand", "online": true, "distance_km": 3.8, "technician_fee_cents": 3570},
+        {"offer_id": "2", "technician_profile_id": "2", "first_name": "Karim",
+         "last_name": "Benali", "online": false, "distance_km": 6.1,
+         "technician_fee_cents": 3570}]}]}
+      """
+
+    static let receivedReviews = """
+      {"items": [
+       {"id": "1", "assignment_id": "1", "punctuality_rating": 5, "competence_rating": 4,
+        "comment": "Rapide et clair.", "comment_hidden": false, "author_first_name": "Camille",
+        "created_at": "2026-12-21T09:00:00.000Z", "report": null, "allowed_actions": ["report"]},
+       {"id": "2", "assignment_id": "2", "punctuality_rating": 4, "competence_rating": 5,
+        "comment": null, "comment_hidden": false, "author_first_name": null,
+        "created_at": "2026-12-11T17:00:00.000Z", "report": null, "allowed_actions": ["report"]}],
+       "total": 2, "punctuality_average": 4.5, "competence_average": 4.5}
       """
 
     static let ovenDetail = """

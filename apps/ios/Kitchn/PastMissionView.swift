@@ -30,7 +30,9 @@ struct PastMissionView: View {
             Section {
               Button("Signaler cet avis") { isReportingReview = true }
                 .frame(minHeight: 44)
-                .sheet(isPresented: $isReportingReview) { ReportReviewView(screen: screen) }
+                .sheet(isPresented: $isReportingReview) {
+                  ReportReviewView(reporter: screen) { await screen.reportReview(reason: $0) }
+                }
             }
           }
         }

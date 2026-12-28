@@ -120,6 +120,17 @@ final class TechnicianUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Main-d'œuvre"].waitForExistence(timeout: 10))
     capture(app, name: "38-finances")
 
+    app.tabBars.buttons["Propositions"].tap()
+    let back = app.navigationBars.buttons.firstMatch
+    tap(app.buttons["Répartir dans l'équipe"], in: app)
+    let teammate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Camille Durand'"))
+      .firstMatch
+    XCTAssertTrue(teammate.waitForExistence(timeout: 10))
+    capture(app, name: "48-repartition")
+    teammate.tap()
+    XCTAssertTrue(app.alerts.buttons["Confier"].waitForExistence(timeout: 10))
+    app.alerts.buttons["Retour"].tap()
+
     app.tabBars.buttons["Compte"].tap()
     tap(app.buttons["Horaires et absences"], in: app)
     let monday = app.switches["Lundi"]
@@ -128,7 +139,6 @@ final class TechnicianUITests: XCTestCase {
     tap(app.buttons["Ajouter une absence"], in: app)
     XCTAssertTrue(app.buttons["Ajouter l'absence"].waitForExistence(timeout: 10))
     app.buttons["Fermer"].tap()
-    let back = app.navigationBars.buttons.firstMatch
     back.tap()
 
     tap(app.buttons["Zone d'intervention"], in: app)
@@ -142,6 +152,10 @@ final class TechnicianUITests: XCTestCase {
     tap(app.buttons["Mon équipe"], in: app)
     XCTAssertTrue(app.buttons["Retirer de l'équipe"].waitForExistence(timeout: 10))
     capture(app, name: "42-equipe")
+    back.tap()
+    tap(app.buttons["Avis reçus"], in: app)
+    XCTAssertTrue(app.staticTexts["Rapide et clair."].waitForExistence(timeout: 10))
+    capture(app, name: "49-avis-recus")
   }
 
   /// Attend un bouton, le fait défiler jusqu'à l'écran, puis l'actionne.

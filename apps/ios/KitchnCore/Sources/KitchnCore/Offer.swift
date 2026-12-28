@@ -28,8 +28,7 @@ public struct Offer: Decodable, Equatable, Identifiable, Sendable {
   /// « Restaurant · Paris (75011) · à 4 km »
   public var location: String {
     let distance = distance.map { "à \(Int($0.rounded())) km" }
-    return [place.kind, "\(place.city) (\(place.postalCode))", distance]
-      .compactMap(\.self).joined(separator: " · ")
+    return [place.area, distance].compactMap(\.self).joined(separator: " · ")
   }
 
   public var dateLabel: String {
@@ -145,6 +144,11 @@ public struct Place: Decodable, Equatable, Sendable {
     case "BAKERY": "Boulangerie"
     default: nil
     }
+  }
+
+  /// « Restaurant · Paris (75011) »
+  var area: String {
+    [kind, "\(city) (\(postalCode))"].compactMap(\.self).joined(separator: " · ")
   }
 
   public var address: String {

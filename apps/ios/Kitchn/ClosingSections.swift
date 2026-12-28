@@ -60,14 +60,23 @@ struct ReviewSection: View {
 
   var body: some View {
     Section {
-      StarRating(title: "Ponctualité", rating: review.punctuality)
-      StarRating(title: "Efficacité et compétence", rating: review.competence)
-      if let comment = review.comment { Text(comment) }
+      ReviewContent(review: review)
     } header: {
       Text(title)
     } footer: {
       Text(review.signature)
     }
+  }
+}
+
+/// Notes et commentaire d'un avis.
+struct ReviewContent: View {
+  let review: ReviewState.Review
+
+  var body: some View {
+    StarRating(title: "Ponctualité", rating: review.punctuality)
+    StarRating(title: "Efficacité et compétence", rating: review.competence)
+    if let comment = review.comment { Text(comment) }
   }
 }
 

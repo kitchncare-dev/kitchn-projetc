@@ -59,6 +59,24 @@ public final class EquipmentScreen {
       Content(record: record, facts: record.facts(details: details ?? []), documents: documents))
   }
 
+  /// Bibliothèques où déplacer l'équipement ; `nil` après un échec, expliqué dans `error`.
+  public func destinations(organizationID: String) async -> [EquipmentLibrary]? {
+    guard case .loaded(let content) = state else { return nil }
+    error = nil
+    do throws(APIError) {
+      return try await session.api.libraries(organizationID: organizationID)
+        .filter { $0.id != content.record.libraryID }
+    } catch {
+      if error == .sessionEnded { session.end() } else { self.error = error.message }
+      return nil
+    }
+  }
+
+  public func move(to library: EquipmentLibrary) async {
+    guard case .loaded(let content) = state else { return }
+    await change { api throws(APIError) in try await api.move(content.record, to: library.id) }
+  }
+
   public func setArchived(_ isArchived: Bool) async {
     await change { api throws(APIError) in
       try await api.setArchived(isArchived, equipmentID: self.equipmentID)

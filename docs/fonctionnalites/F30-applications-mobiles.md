@@ -1,6 +1,6 @@
 # F30 : Applications iOS et Android
 
-- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, messagerie, avis ; espace technicien, de la proposition à la clôture, horaires, absences, zone, compétences et équipe ; finances des deux espaces ; Android non commencé)
+- **Statut** : en cours (iPhone : connexion, compte, demandes du restaurateur : création, suivi, annulation, relance, réponse au devis, messagerie, avis ; espace technicien, de la proposition à la clôture, horaires, absences, zone, compétences, avis reçus, équipe et répartition ; finances des deux espaces ; Android non commencé)
 - **Issue(s)** : aucune (demande directe du propriétaire, 2026-12-24)
 - **Dépend de** : parcours P1 stabilisés (F02, F13 à F16), F12 (notifications), F22 (messagerie)
 - **Utilisée par / prévue pour** : aucune
@@ -53,10 +53,14 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | POST | `/v1/assignments/{id}/close` | Clôture avec le seul rapport | faite (F16) |
 | GET | `/v1/me/interventions`, `/v1/assignments/{id}/review` | Missions terminées, avis reçu | faites (F16, F23) |
 | POST | `/v1/assignments/{id}/review/report` | Signalement d'un avis | faite (F23) |
-| GET | `/v1/me/finances`, `/v1/organizations/{id}/finances`, `…/operations` | Finances du mois | faites (F17) |
+| GET | `/v1/me/reviews` | Avis reçus et moyennes | faite (F23) |
+| GET | `/v1/me/finances`, `/v1/organizations/{id}/finances`, `…/operations`, `…/export` | Finances du mois | faites (F17) |
 | GET, PUT, POST | `/v1/me/technician-profile/coverage`, `…/availability`, `…/time-off`, `…/time-off/{id}/cancel` | Horaires et absences | faites (F11) |
 | PUT | `/v1/me/technician-profile/skills`, `…/service-area` ; GET `/v1/catalog/categories`, `…/equipment-types` | Compétences et zone | faites (F11, F07) |
 | GET, POST | `/v1/organizations/{id}/technicians`, `…/{profileId}/temporary-password`, `…/{profileId}/remove` | Équipe | faites (R14) |
+| GET | `/v1/organizations/{id}/team-offers`, `…/team-assignments` ; POST `/v1/offers/{id}/accept`, `/v1/assignments/{id}/reassign` | Répartition dans l'équipe | faites (R14) |
+| GET | `/v1/addresses/suggestions` | Adresses proposées pendant la saisie de la zone | faite (F04) |
+| GET, POST | `/v1/equipment/{id}/history`, `…/history/{entryId}/withdraw` ; POST `/v1/equipment/{id}/move` ; GET `/v1/organizations/{id}/libraries` | Historique et déplacement d'un équipement | faites (F08) |
 | GET, POST | `/v1/assignments/{id}/messages` et ses sous-routes | Messagerie, côté technicien | faites (F22) |
 
 ## Écrans
@@ -81,7 +85,11 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | Horaires et absences (T05) | `ScheduleView.swift` | oui |
 | Zone (T04), compétences (T03) | `ZoneView.swift`, `SkillsView.swift` | oui |
 | Équipe | `TeamView.swift` | oui (vide : sans objet, le propriétaire y est) |
-| Signaler un avis | `ReportReviewView.swift`, feuille ouverte depuis la mission terminée | oui (vide : sans objet) |
+| Répartition dans l'équipe | `TeamDispatchView.swift` | oui |
+| Avis reçus | `ReviewListView.swift` | oui |
+| Historique d'un équipement | `EquipmentHistoryView.swift` | oui |
+| Déplacer un équipement | `EquipmentMoveView.swift`, feuille ouverte depuis la fiche | oui |
+| Signaler un avis | `ReportReviewView.swift`, feuille ouverte depuis la mission terminée ou les avis reçus | oui (vide : sans objet) |
 | Compte rendu de l'intervention | `InterventionFormView.swift`, feuille ouverte depuis la mission | oui (vide : sans objet) |
 
 ## Session
@@ -102,8 +110,9 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Messagerie** (F22), depuis le suivi, avec le nombre de non lus : texte, avec une photo ou une vidéo par message, prise sur place ou choisie dans la photothèque. Relue toutes les 5 secondes, puis jusqu'à 15 quand rien n'arrive, seulement affichée. Le repère « Nouveau » marque le premier non lu. Un message apparaît tout de suite, puis passe « Non envoyé » s'il échoue : réessayer (même clé, jamais deux envois) ou supprimer. **Conversation quittée** (2026-12-28) : l'envoi continue, et la ligne « Messages » du suivi dit « Envoi en cours… », « 1 message non envoyé » ou « Brouillon ». Application en arrière-plan ou téléphone verrouillé : iOS poursuit le dépôt d'une vidéo (`BackgroundTransport.swift`) puis réveille l'application pour créer le message ; un texte ou une photo dispose d'une trentaine de secondes. Application fermée par la personne ou par iOS avant la fin : le message revient « Envoi interrompu », à renvoyer d'un geste, jamais tout seul. **Brouillon** : texte, photo ou vidéo gardés à chaque modification (`MessageStore.swift`, dossier exclu des sauvegardes), retrouvés à la réouverture, effacés à la déconnexion, au changement de personne ou après 7 jours sans modification.
 - **Photos et vidéos** de la demande, du compte rendu et des messages : vignettes, ouvertes dans la visionneuse du système (zoom, lecture, partage). Le lien temporaire est suivi sans le jeton de session ; l'image reste en mémoire le temps de l'écran, la copie ouverte est effacée à la fermeture. Une vidéo ne se télécharge qu'à l'ouverture.
 - **Envoi d'une vidéo** (ADR 0026), dans une nouvelle demande ou un message : 45 secondes et 500 Mo au plus, limites lues dans l'API. Une vidéo plus longue est réduite à ses 45 premières secondes sur le téléphone, sans perte, et c'est dit avant l'envoi ; choix masqué si le serveur ne reçoit pas de vidéo. Elle part directement au stockage, sans passer par la mémoire de l'application, avec sa progression ; pour une demande, l'écran reste allumé et l'application doit rester ouverte ; pour un message, l'envoi continue (voir « Messagerie »). Une vidéo déjà déposée n'est pas renvoyée.
-- **Équipements** (F08) : un onglet, un établissement à la fois, recherche. Fiche : informations renseignées, photos et documents (PDF compris) ; demander une intervention, joindre une photo, modifier, archiver, restaurer selon `allowed_actions`. **Ajout**, aussi depuis une nouvelle demande : type du catalogue ou écrit par la personne, caractéristiques du type, marque proposée pendant la saisie, jusqu'à 20 appareils identiques, photo. Le premier équipement d'un établissement crée la bibliothèque « Cuisine ». Rien n'est mis en file hors ligne, à la différence du site.
-- Pas encore dans l'application : l'historique et le déplacement d'un équipement, y joindre un PDF, joindre un PDF à une demande, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne.
+- **Équipements** (F08) : un onglet, un établissement à la fois, recherche. Fiche : informations renseignées, photos et documents (PDF compris) ; demander une intervention, joindre une photo, modifier, déplacer vers un autre rangement, archiver, restaurer selon `allowed_actions`. **Ajout**, aussi depuis une nouvelle demande : type du catalogue ou écrit par la personne, caractéristiques du type, marque proposée pendant la saisie, jusqu'à 20 appareils identiques, photo. Le premier équipement d'un établissement crée la bibliothèque « Cuisine ». Rien n'est mis en file hors ligne, à la différence du site.
+- **Historique d'un équipement** (F08) : pannes, réparations et entretiens, par pages. Une ligne se déclare avec sa date, si la personne la connaît, et se retire avec un motif ; retirée, elle reste visible, barrée. Les lignes nées d'une intervention ne se retirent pas.
+- Pas encore dans l'application : joindre un PDF à un équipement, joindre un PDF à une demande, revoir ou retirer une photo déjà enregistrée avec un brouillon, garder un brouillon hors ligne.
 - **Documents légaux** (F02) : les versions en attente (`pending_legal_document_ids`) se lisent et s'acceptent avant d'entrer dans l'espace, comme sur le site.
 
 ## Espace technicien
@@ -116,13 +125,14 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Intervention** : immédiate, elle démarre sans condition. Planifiée, avec le code du client ou une présence confirmée : le technicien demande lui-même à partager sa position, jusqu'au démarrage et 30 minutes au plus. Photos avant et après, réduites puis envoyées une à une ; celle qui échoue se renvoie ou s'abandonne tant que la mission reste ouverte. Compte rendu prérempli avec les pièces du devis, enregistrable sans terminer, gardé sept jours sur le téléphone ; la fin se confirme.
 - **Clôture sans devis** : avec le seul rapport, si aucun devis n'est envoyé ou s'il a expiré. Le devis reste proposé en premier quand la cause est trouvée. Elle se confirme.
 - **Missions terminées** : seconde vue de l'onglet Missions, par pages. Rapport, devis, compte rendu et photos, avis du client, messages ; ni contact ni consignes d'accès.
-- **Avis reçu** : un avis injurieux se signale une fois depuis la mission terminée, avec un motif facultatif ; la suite donnée s'affiche.
+- **Avis reçus** : liste et moyennes, depuis le compte. Un avis injurieux se signale une fois, depuis cette liste ou la mission terminée, avec un motif facultatif ; la suite donnée s'affiche.
 - **Horaires et absences** : depuis le compte. Horaires enregistrés ensemble, trois plages par jour au plus ; absences en journées entières, heure de Paris, retirées après confirmation.
-- **Zone** : adresse de départ localisée par l'API à l'enregistrement, rayon par pas de 5 km, départements entiers.
+- **Zone** : adresse de départ proposée pendant la saisie, ou écrite en entier si le service ne répond pas, et localisée par l'API à l'enregistrement, rayon par pas de 5 km, départements entiers.
 - **Compétences** : catégories du catalogue, dont chacune couvre ses sous-catégories, puis types précis.
 - **Équipe** (R14, société ou CHR) : la personne qui gère l'équipe crée un compte, renouvelle un mot de passe provisoire, retire un technicien. Le mot de passe n'est gardé qu'en mémoire ; copié, il expire en cinq minutes et ne quitte pas l'appareil.
-- **Finances** (les deux espaces) : un onglet, mois par mois : total, évolution, répartition, opérations par pages ; le technicien choisit entre sa part et ce que paie le client. Un mois lu se réaffiche aussitôt, sans être gardé sur le téléphone.
-- **Pas encore dans l'application** : le PDF du devis, l'export des finances, le choix de qui intervient dans l'équipe, les propositions d'adresse pendant la saisie, le dossier et ses justificatifs.
+- **Répartition** (R14) : depuis l'onglet Propositions, la personne qui gère l'équipe confie une demande à l'un des techniciens qui l'ont reçue, ou une mission à un collègue avant le départ. Seuls les techniciens en ligne se choisissent ; tout se confirme en ligne, car le client est prévenu. L'écran se relit toutes les 30 secondes.
+- **Finances** (les deux espaces) : un onglet, mois par mois : total, évolution, répartition, opérations par pages ; le technicien choisit entre sa part et ce que paie le client. Un mois lu se réaffiche aussitôt, sans être gardé sur le téléphone. Le mois s'exporte en CSV par le menu de partage ; le fichier est effacé ensuite.
+- **Pas encore dans l'application** : le PDF du devis, le dossier et ses justificatifs.
 
 ## Découpage proposé
 | Lot | Contenu |
@@ -139,6 +149,7 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 | F30h3 | Technicien : intervention, photos, compte rendu, clôture, historique (fait) |
 | F30h4 | Finances des deux espaces ; technicien : horaires, absences, zone, compétences, équipe, signalement d'un avis (fait) |
 | F30j | Équipements du restaurateur (liste, fiche, ajout, photos, archivage), documents légaux à accepter (fait) |
+| F30k | Historique et déplacement d'un équipement, répartition dans l'équipe, avis reçus, export des finances, adresses proposées (fait) |
 | F30i | TestFlight, puis App Store : signature, icône, fiche de confidentialité |
 
 L'App Store exige qu'un compte créé dans l'application puisse y être supprimé : à prévoir si l'inscription y est proposée.

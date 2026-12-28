@@ -17,6 +17,11 @@ struct ZoneView: View {
       .navigationTitle("Zone d'intervention")
       .navigationBarTitleDisplayMode(.inline)
       .task { await form.refresh() }
+      .task(id: form.street) {
+        // Une pause dans la frappe, plutôt qu'une recherche par lettre
+        try? await Task.sleep(for: .milliseconds(300))
+        if !Task.isCancelled { await form.suggestAddresses() }
+      }
   }
 
   @ViewBuilder private var content: some View {
@@ -53,6 +58,13 @@ struct ZoneView: View {
           .focused($focus, equals: .street)
       }
       problem(.street)
+      ForEach(form.suggestions) { suggestion in
+        Button(suggestion.label, systemImage: "mappin.and.ellipse") {
+          focus = nil
+          form.choose(suggestion)
+        }
+        .frame(minHeight: 44)
+      }
       LabeledField("Complément, facultatif") {
         TextField("Bâtiment, étage", text: $form.complement)
           .textContentType(.streetAddressLine2)

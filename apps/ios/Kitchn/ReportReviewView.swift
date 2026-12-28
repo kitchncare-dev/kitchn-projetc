@@ -1,9 +1,21 @@
 import KitchnCore
 import SwiftUI
 
+/// Écran d'où part le signalement d'un avis.
+@MainActor
+protocol ReviewReporter: AnyObject {
+  var isReporting: Bool { get }
+  var reportError: String? { get }
+}
+
+extension PastMissionScreen: ReviewReporter {}
+extension ReviewList: ReviewReporter {}
+
 /// Signalement d'un avis injurieux à l'administration, présenté en feuille.
 struct ReportReviewView: View {
-  let screen: PastMissionScreen
+  let reporter: any ReviewReporter
+  /// Rend `true` si l'administration est saisie
+  let report: @MainActor (_ reason: String) async -> Bool
   @State private var reason = ""
   @Environment(\.dismiss) private var dismiss
 
@@ -22,9 +34,9 @@ struct ReportReviewView: View {
           )
         }
         Section {
-          if let error = screen.reportError { FormError(message: error) }
-          PrimaryButton("Signaler cet avis", isRunning: screen.isReporting) {
-            if await screen.reportReview(reason: reason) { dismiss() }
+          if let error = reporter.reportError { FormError(message: error) }
+          PrimaryButton("Signaler cet avis", isRunning: reporter.isReporting) {
+            if await report(reason) { dismiss() }
           }
         }
       }
@@ -36,10 +48,10 @@ struct ReportReviewView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Fermer") { dismiss() }
-            .disabled(screen.isReporting)
+            .disabled(reporter.isReporting)
         }
       }
     }
-    .interactiveDismissDisabled(screen.isReporting)
+    .interactiveDismissDisabled(reporter.isReporting)
   }
 }
