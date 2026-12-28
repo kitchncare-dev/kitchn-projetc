@@ -110,7 +110,7 @@ final class TechnicianUITests: XCTestCase {
   }
 
   @MainActor
-  func testFinancesAndSchedule() throws {
+  func testFinancesAndProfile() throws {
     let app = launch("technician")
     let finances = app.tabBars.buttons["Finances"]
     XCTAssertTrue(finances.waitForExistence(timeout: 30))
@@ -126,6 +126,21 @@ final class TechnicianUITests: XCTestCase {
     capture(app, name: "39-horaires")
     tap(app.buttons["Ajouter une absence"], in: app)
     XCTAssertTrue(app.buttons["Ajouter l'absence"].waitForExistence(timeout: 10))
+    app.buttons["Fermer"].tap()
+    let back = app.navigationBars.buttons.firstMatch
+    back.tap()
+
+    tap(app.buttons["Zone d'intervention"], in: app)
+    XCTAssertTrue(app.textFields["Ville"].waitForExistence(timeout: 10))
+    capture(app, name: "40-zone")
+    back.tap()
+    tap(app.buttons["Compétences"], in: app)
+    XCTAssertTrue(app.buttons["Four mixte"].waitForExistence(timeout: 10))
+    capture(app, name: "41-competences")
+    back.tap()
+    tap(app.buttons["Mon équipe"], in: app)
+    XCTAssertTrue(app.buttons["Retirer de l'équipe"].waitForExistence(timeout: 10))
+    capture(app, name: "42-equipe")
   }
 
   /// Attend un bouton, le fait défiler jusqu'à l'écran, puis l'actionne.

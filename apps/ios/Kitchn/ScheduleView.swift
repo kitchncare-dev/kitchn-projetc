@@ -32,9 +32,7 @@ struct ScheduleView: View {
       LoadFailure(message: message) { await screen.refresh() }
     case .loaded:
       List {
-        if !screen.canEdit {
-          Text("Votre profil ne peut pas être modifié. Consultez votre dossier sur le site.")
-        }
+        if !screen.canEdit { LockedProfileNotice() }
         hours
           .disabled(!screen.canEdit || screen.isSaving)
         timeOff
@@ -68,16 +66,10 @@ struct ScheduleView: View {
     if screen.hasFixedHours {
       ForEach(Weekday.allCases, id: \.self) { DaySection(screen: screen, day: $0) }
     }
-    Section {
-      if let error = screen.error { FormError(message: error) }
-      if screen.hasChanges || screen.isSaving {
-        PrimaryButton("Enregistrer les horaires", isRunning: screen.isSaving) {
-          await screen.save()
-        }
-      } else if screen.isSaved {
-        Label("Horaires enregistrés", systemImage: "checkmark")
-      }
-    }
+    SaveSection(
+      title: "Enregistrer les horaires", saved: "Horaires enregistrés", error: screen.error,
+      hasChanges: screen.hasChanges, isSaving: screen.isSaving, isSaved: screen.isSaved
+    ) { await screen.save() }
   }
 
   private var timeOff: some View {

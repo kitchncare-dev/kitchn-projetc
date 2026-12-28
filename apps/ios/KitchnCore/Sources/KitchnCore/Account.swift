@@ -29,11 +29,19 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
   public let tradeName: String?
   public let role: String
   let permissions: [String]
+  /// Indépendant, société ou service technique d'un CHR ; `nil` pour un restaurateur
+  let technicianStructure: String?
 
   /// Le rôle de la personne lui donne accès aux demandes d'intervention.
   public var canReadRequests: Bool { permissions.contains("request.read") }
 
   public var canCreateRequests: Bool { permissions.contains("request.create") }
+
+  /// La personne gère les comptes des techniciens de l'organisation.
+  public var managesTeam: Bool {
+    permissions.contains("technician.manage")
+      && ["COMPANY", "CHR"].contains(technicianStructure)
+  }
 
   public var name: String { tradeName ?? legalName }
 
@@ -56,6 +64,7 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
     case id, type, role, permissions
     case legalName = "legal_name"
     case tradeName = "trade_name"
+    case technicianStructure = "technician_structure"
   }
 }
 

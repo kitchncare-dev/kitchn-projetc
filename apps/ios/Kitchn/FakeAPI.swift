@@ -111,7 +111,10 @@
       case "me/finances", "1/finances": return answer(FakeData.finances)
       case "finances/operations": return answer(FakeData.financeOperations)
       case "technician-profile/coverage", "technician-profile/availability":
-        return answer(FakeData.schedule)
+        return answer(FakeData.coverage)
+      case "catalog/categories": return answer(FakeData.categories)
+      case "catalog/equipment-types": return answer(FakeData.equipmentTypes)
+      case "1/technicians": return answer(FakeData.team)
       case "1/establishments": return answer(FakeData.establishments)
       case "1/equipment": return answer(FakeData.equipment)
       case "1/travel-fee-estimate":
@@ -193,7 +196,8 @@
       """
     static let technician = """
       {"id": "1", "type": "TECHNICIAN", "legal_name": "Froid Service", "trade_name": null,
-       "role": "TECHNICIAN_MEMBER", "permissions": []}
+       "role": "TECHNICIAN_OWNER", "permissions": ["technician.manage"],
+       "technician_structure": "COMPANY"}
       """
 
     static let online = """
@@ -452,14 +456,44 @@
         "amount_cents": 4200, "net_cents": 3570}], "total": 3}
       """
 
-    static let schedule = """
+    static let coverage = """
       {"availability": {"is_available": true, "weekly_hours": [
         {"weekday": 1, "start": "08:00", "end": "12:00"},
         {"weekday": 1, "start": "14:00", "end": "18:00"},
         {"weekday": 2, "start": "08:00", "end": "18:00"}], "time_zone": "Europe/Paris"},
        "upcoming_time_off": [{"id": "1", "starts_at": "2027-01-03T23:00:00.000Z",
         "ends_at": "2027-01-08T23:00:00.000Z", "reason": "Congés"}],
+       "skills": {"categories": [{"id": "cold"}],
+        "equipment_types": [{"id": "oven"}]},
+       "service_area": {"address_line1": "4 rue des Artisans", "address_line2": null,
+        "postal_code": "75011", "city": "Paris", "radius_km": 30, "department_codes": ["93"]},
        "allowed_actions": ["update"]}
+      """
+
+    static let categories = """
+      [{"id": "hot", "name": "Chaud", "children": [
+         {"id": "cooking", "name": "Cuisson", "children": []},
+         {"id": "washing", "name": "Laverie", "children": []}]},
+       {"id": "cold", "name": "Froid", "children": [
+         {"id": "storage", "name": "Conservation", "children": []}]}]
+      """
+
+    static let equipmentTypes = """
+      {"items": [{"id": "oven", "name": "Four mixte", "category_id": "cooking"},
+       {"id": "dishwasher", "name": "Lave-vaisselle à capot", "category_id": "washing"},
+       {"id": "fridge", "name": "Armoire froide positive", "category_id": "storage"}], "total": 3}
+      """
+
+    static let team = """
+      {"items": [
+       {"technician_profile_id": "1", "first_name": "Camille", "last_name": "Durand",
+        "email": "camille@example.com", "role": "OWNER", "verification_status": "ACCEPTED",
+        "provisional_account": false, "online": true, "active_missions": 1,
+        "allowed_actions": []},
+       {"technician_profile_id": "2", "first_name": "Karim", "last_name": "Benali",
+        "email": "karim@example.com", "role": "MEMBER", "verification_status": "ACCEPTED",
+        "provisional_account": true, "online": false, "active_missions": 0,
+        "allowed_actions": ["reset_password", "remove"]}]}
       """
 
     static let establishments = """
