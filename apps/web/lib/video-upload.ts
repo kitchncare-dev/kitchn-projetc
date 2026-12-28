@@ -1,6 +1,6 @@
 // Vidéos d'intervention côté navigateur (ADR 0026) : contrôle avant l'envoi (type, taille, durée), dépôt direct au
-// stockage avec la progression, puis fin d'envoi par l'action serveur. La vidéo d'origine part telle quelle :
-// la conversion (meilleure qualité possible, 1080p au plus, 45 s) est faite ensuite par le job de l'API.
+// stockage avec la progression, puis fin d'envoi par l'action serveur. La vidéo part dans sa qualité d'origine, réduite à
+// ses 45 premières secondes si elle est plus longue : la conversion (meilleure qualité possible, 1080p au plus, 45 s) est faite ensuite par le job de l'API.
 
 import type { ActionFailure } from "@/lib/offline/outbox";
 import { completeVideoUpload, prepareVideoUpload } from "@/lib/video-actions";
@@ -21,8 +21,8 @@ export type VideoCapabilities = {
 /** Choix du fichier : formats des téléphones (MP4, MOV de l'iPhone, WebM, MKV). */
 export const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-matroska";
 
-/** Durée lue par le navigateur, en secondes ; `null` s'il ne sait pas lire ce format (contrôle laissé à l'API). */
-export function readVideoDuration(file: File): Promise<number | null> {
+/** Durée lue par le navigateur, en secondes ; `null` s'il ne sait pas lire ce format. */
+function readVideoDuration(file: File): Promise<number | null> {
   return new Promise((resolve) => {
     const video = document.createElement("video");
     const url = URL.createObjectURL(file);
@@ -46,17 +46,40 @@ export function readVideoDuration(file: File): Promise<number | null> {
   });
 }
 
-/** Vidéo refusée avant l'envoi : le message dit pourquoi et quoi faire ; `null` si elle peut partir. */
-export async function checkVideo(file: File, capabilities: VideoCapabilities): Promise<string | null> {
-  if (!capabilities.acceptedTypes.includes(file.type))
-    return `${file.name} : format non reconnu. Envoyez une vidéo MP4, MOV ou WebM.`;
-  if (file.size > capabilities.maxBytes)
-    return `${file.name} : vidéo trop lourde (${Math.round(capabilities.maxBytes / 1_048_576)} Mo au plus). Raccourcissez-la.`;
-  const duration = await readVideoDuration(file);
+export type PreparedVideo =
+  /** `shortened` : seules les premières secondes partent, à dire avant l'envoi. */
+  | { ok: true; file: File; shortened: boolean }
+  /** Le message dit pourquoi et quoi faire. */
+  | { ok: false; message: string };
+
+/** Ce qui est dit d'une vidéo trop longue, avant l'envoi. */
+export const shortenedNotice = (capabilities: VideoCapabilities) =>
+  `Vidéo trop longue : seules les ${capabilities.maxDurationS} premières secondes seront envoyées.`;
+
+/** Vidéo prête à partir : contrôlée, et réduite à ses premières secondes si elle est trop longue. */
+export async function prepareVideo(original: File, capabilities: VideoCapabilities): Promise<PreparedVideo> {
+  if (!capabilities.acceptedTypes.includes(original.type))
+    return { ok: false, message: `${original.name} : format non reconnu. Envoyez une vidéo MP4, MOV ou WebM.` };
+  const duration = (await readVideoDuration(original)) ?? (await withCutter(({ durationOf }) => durationOf(original)));
   // Une demi-seconde de tolérance : les téléphones arrondissent la durée affichée
-  if (duration !== null && duration > capabilities.maxDurationS + 0.5)
-    return `${file.name} dure ${Math.round(duration)} secondes : ${capabilities.maxDurationS} secondes au plus. Coupez-la avant de l'envoyer.`;
-  return null;
+  const shortened = duration !== null && duration > capabilities.maxDurationS + 0.5;
+  // Découpe impossible dans ce navigateur : la vidéo part entière, la conversion la coupe (ADR 0026)
+  const file = shortened ? ((await withCutter(({ cutToFirstSeconds }) => cutToFirstSeconds(original, capabilities.maxDurationS))) ?? original) : original;
+  if (file.size > capabilities.maxBytes)
+    return {
+      ok: false,
+      message: `${file.name} : vidéo trop lourde (${Math.round(capabilities.maxBytes / 1_048_576)} Mo au plus). Raccourcissez-la.`,
+    };
+  return { ok: true, file, shortened };
+}
+
+/** Bibliothèque chargée seulement pour une vidéo trop longue, ou que le navigateur ne sait pas lire. */
+async function withCutter<T>(run: (cutter: typeof import("@/lib/video-cut")) => Promise<T | null>): Promise<T | null> {
+  try {
+    return await run(await import("@/lib/video-cut"));
+  } catch {
+    return null;
+  }
 }
 
 /** Dépôt du fichier dans la session ouverte par l'API (PUT unique, reprise gérée par un nouvel essai complet). */

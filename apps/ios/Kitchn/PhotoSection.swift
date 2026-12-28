@@ -4,7 +4,7 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Photos d'une demande : choisies dans la photothèque ou prises sur place.
+/// Photos et vidéos d'une demande : choisies dans la photothèque ou prises sur place.
 struct PhotoSection: View {
   let form: NewRequestForm
   @State private var picked: [PhotosPickerItem] = []
@@ -16,76 +16,106 @@ struct PhotoSection: View {
       if form.attachedCount > 0 {
         Text(
           form.attachedCount == 1
-            ? "1 photo déjà enregistrée" : "\(form.attachedCount) photos déjà enregistrées"
+            ? "1 pièce jointe déjà enregistrée"
+            : "\(form.attachedCount) pièces jointes déjà enregistrées"
         )
         .foregroundStyle(Color(.inkMuted))
       }
       ForEach(form.photos) { photo in
-        PhotoRow(photo: photo) { form.remove(photo) }
+        MediaRow(attachment: .photo(photo)) { form.remove(photo) }
+      }
+      ForEach(form.videos) { video in
+        MediaRow(attachment: .video(video.video), notice: video.notice) { form.remove(video) }
       }
       if isPreparing {
         ProgressView("Préparation")
-      } else if form.remainingPhotos > 0 {
+      } else if form.remainingMedia > 0 {
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
-          Button("Prendre une photo", systemImage: "camera") { isTakingPhoto = true }
+          Button(
+            form.acceptsVideo ? "Prendre une photo ou une vidéo" : "Prendre une photo",
+            systemImage: "camera"
+          ) { isTakingPhoto = true }
         }
         PhotosPicker(
-          selection: $picked, maxSelectionCount: form.remainingPhotos, matching: .images
+          selection: $picked, maxSelectionCount: form.remainingMedia,
+          matching: .media(withVideos: form.acceptsVideo),
+          // Le fichier d'origine : le serveur convertit, l'iPhone n'a pas à le faire avant
+          preferredItemEncoding: .current
         ) {
-          Label("Choisir des photos", systemImage: "photo.on.rectangle")
+          Label(
+            form.acceptsVideo ? "Choisir des photos ou des vidéos" : "Choisir des photos",
+            systemImage: "photo.on.rectangle")
         }
       }
     } header: {
-      Text("Photos")
+      Text(form.videoLimits == nil ? "Photos" : "Photos et vidéos")
     } footer: {
-      Text("Facultatif : la plaque signalétique, le message d'erreur.")
+      Text(hint)
     }
     .onChange(of: picked) { _, items in
       guard !items.isEmpty else { return }
       picked = []
-      Task { await add(items) }
+      Task {
+        isPreparing = true
+        defer { isPreparing = false }
+        for item in items { add(await .from(item, limits: form.videoLimits)) }
+      }
     }
     .fullScreenCover(isPresented: $isTakingPhoto) {
-      Camera { shot in
+      Camera(maximumVideoDuration: form.acceptsVideo ? form.videoLimits?.maximumDuration : nil) {
+        shot in
         isTakingPhoto = false
-        guard case .photo(let image) = shot else { return }
-        Task { await add(image.jpegData(compressionQuality: 1)) }
+        guard let shot else { return }
+        Task {
+          isPreparing = true
+          defer { isPreparing = false }
+          add(await .from(shot, limits: form.videoLimits))
+        }
       }
       .ignoresSafeArea()
     }
   }
 
-  private func add(_ items: [PhotosPickerItem]) async {
-    for item in items { await add(try? await item.loadTransferable(type: Data.self)) }
+  private var hint: String {
+    let photos = "Facultatif : la plaque signalétique, le message d'erreur"
+    guard let limits = form.videoLimits else { return "\(photos)." }
+    return
+      "\(photos), une vidéo du bruit ou de la fuite (coupée au-delà de \(limits.maximumDuration) secondes)."
   }
 
-  private func add(_ data: Data?) async {
-    isPreparing = true
-    defer { isPreparing = false }
-    guard let data, let photo = await reducedPhoto(data) else {
-      form.reportUnreadablePhoto()
-      return
+  private func add(_ media: PreparedMedia) {
+    switch media {
+    case .ready(let attachment, let notice): form.add(attachment, notice: notice)
+    case .refused(let reason): form.report(reason)
     }
-    form.add(photo: photo)
   }
 }
 
-private struct PhotoRow: View {
-  let photo: UploadedFile
+private struct MediaRow: View {
+  let attachment: Attachment
+  var notice: String?
   let remove: @MainActor () -> Void
 
   var body: some View {
     HStack {
-      PhotoThumbnail(photo: photo, side: 56)
-      Text("Photo")
+      AttachmentThumbnail(attachment: attachment, side: 56)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(isVideo ? "Vidéo" : "Photo")
+        if let notice { ShorteningNotice(text: notice) }
+      }
       Spacer()
-      Button("Retirer cette photo", systemImage: "xmark", action: remove)
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .tint(Color(.ink))
-        .frame(minWidth: 44, minHeight: 44)
+      Button(
+        isVideo ? "Retirer cette vidéo" : "Retirer cette photo", systemImage: "xmark",
+        action: remove
+      )
+      .labelStyle(.iconOnly)
+      .buttonStyle(.borderless)
+      .tint(Color(.ink))
+      .frame(minWidth: 44, minHeight: 44)
     }
   }
+
+  private var isVideo: Bool { if case .video = attachment { true } else { false } }
 }
 
 /// Photo choisie, pas encore envoyée.

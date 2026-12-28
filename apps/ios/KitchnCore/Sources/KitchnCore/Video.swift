@@ -47,12 +47,16 @@ public struct VideoLimits: Decodable, Equatable, Sendable {
     case maximumSize = "max_bytes"
   }
 
-  /// Raison de ne pas envoyer cette vidéo ; `nil` si elle peut partir. Durée illisible : l'API tranchera.
-  public func refusal(of video: UploadedVideo, lasting seconds: Double?) -> String? {
-    if let seconds, seconds.isFinite, seconds > Double(maximumDuration) + 0.5 {
-      return
-        "Cette vidéo dure \(Int(seconds.rounded())) secondes : \(maximumDuration) au plus. Raccourcissez-la dans Photos."
-    }
+  /// Vidéo trop longue : ce qui en sera envoyé, à dire avant l'envoi. `nil` si elle part entière, ou si sa durée est
+  /// illisible : le serveur la coupe alors lui-même.
+  public func shorteningNotice(lasting seconds: Double?) -> String? {
+    // Une demi-seconde de tolérance : les téléphones arrondissent la durée affichée
+    guard let seconds, seconds.isFinite, seconds > Double(maximumDuration) + 0.5 else { return nil }
+    return "Seules les \(maximumDuration) premières secondes de cette vidéo seront envoyées."
+  }
+
+  /// Raison de ne pas envoyer cette vidéo ; `nil` si elle peut partir.
+  public func refusal(of video: UploadedVideo) -> String? {
     if video.size > maximumSize {
       return
         "Cette vidéo est trop lourde (\(maximumSize / 1_048_576) Mo au plus). Raccourcissez-la dans Photos."
@@ -74,12 +78,12 @@ extension APIClient {
     return capabilities.video
   }
 
-  /// Dépose la vidéo directement au stockage (ADR 0026) et renvoie son identifiant. Le jeton n'y est jamais envoyé.
+  /// Dépose la vidéo directement au stockage (ADR 0026) et renvoie son identifiant. `path` : la demande, ou ses messages. Le jeton n'y est jamais envoyé.
   func deposit(
-    _ video: UploadedVideo, requestID: String, progress: @escaping @Sendable (Double) -> Void
+    _ video: UploadedVideo, path: String, progress: @escaping @Sendable (Double) -> Void
   ) async throws(APIError) -> String {
     let session: VideoSession = try await send(
-      "POST", "\(Self.messages(requestID))/videos", body: VideoDescription(video)
+      "POST", "\(path)/videos", body: VideoDescription(video)
     ).decoded()
     // API lancée en local : elle garde les vidéos en mémoire, rien à déposer
     if session.url.scheme != "memory" {
@@ -96,6 +100,17 @@ extension APIClient {
     let path = "\(Self.messages(requestID))/videos/\(videoID)/complete"
     return try await send("POST", path, body: body, key: key).decoded()
   }
+}
+
+/// Vidéo ajoutée à une demande, pas encore jointe.
+public struct DraftVideo: Equatable, Identifiable, Sendable {
+  public let video: UploadedVideo
+  /// Vidéo raccourcie : ce qui en sera envoyé
+  public let notice: String?
+  /// Déposée, mais pas encore jointe : un nouvel essai ne la renvoie pas
+  var depositedID: String?
+
+  public var id: UUID { video.id }
 }
 
 private struct MediaCapabilities: Decodable { let video: VideoLimits }

@@ -67,6 +67,12 @@ extension APIClient {
     _ = try await send("POST", path, file: photo, key: photo.key)
   }
 
+  /// Joint une vidéo déposée ; elle est ensuite convertie en quelques minutes.
+  func attach(videoID: String, requestID: String, key: String) async throws(APIError) {
+    let path = "v1/service-requests/\(requestID)/videos/\(videoID)/complete"
+    _ = try await send("POST", path, key: key)
+  }
+
   /// `POST /v1/service-requests/{id}/submit` : la recherche d'un technicien commence
   func submit(requestID: String, key: String) async throws(APIError) {
     _ = try await send("POST", "v1/service-requests/\(requestID)/submit", key: key)

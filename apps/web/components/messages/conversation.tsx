@@ -24,7 +24,7 @@ import {
   type SendResult,
 } from "@/lib/messages/types";
 import { videoCapabilities } from "@/lib/video-actions";
-import { checkVideo, uploadVideo, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
+import { prepareVideo, shortenedNotice, uploadVideo, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
 
 // Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). Les messages sont tenus à
 // jour par la page, messagerie ouverte ou non (use-conversation.ts) : à l'ouverture, ils sont déjà là. Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
@@ -583,6 +583,8 @@ function Composer({
   const [body, setBody] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [video, setVideo] = useState<File | null>(null);
+  /** Vidéo réduite à ses premières secondes : c'est dit avant l'envoi. */
+  const [shortened, setShortened] = useState(false);
   // Photo en cours de compression : l'envoi attend, sinon le message partirait sans elle
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -602,14 +604,15 @@ function Composer({
     setError(null);
   }
 
-  /** Vidéo choisie : format, taille et durée (45 s) vérifiés avant l'envoi. */
+  /** Vidéo choisie : contrôlée, et réduite à ses 45 premières secondes si elle est plus longue. */
   async function pickVideo(file: File | undefined) {
     if (!file || !videos) return;
     setPreparing(true);
     try {
-      const refused = await checkVideo(file, videos);
-      setError(refused);
-      setVideo(refused ? null : file);
+      const prepared = await prepareVideo(file, videos);
+      setError(prepared.ok ? null : prepared.message);
+      setVideo(prepared.ok ? prepared.file : null);
+      setShortened(prepared.ok && prepared.shortened);
     } finally {
       setPreparing(false);
     }
@@ -664,6 +667,11 @@ function Composer({
           </Button>
         </p>
       ) : null}
+      {video && shortened && videos ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {shortenedNotice(videos)}
+        </p>
+      ) : null}
       {photo ? (
         <p className="flex min-h-11 items-center gap-2 self-start rounded-xl bg-muted py-1 pr-1 pl-4 text-sm">
           <Camera aria-hidden="true" className="size-4 shrink-0" />
@@ -699,7 +707,7 @@ function Composer({
           {videos ? (
             <MediaPicker
               kind="video"
-              hint={`${videos.maxDurationS} secondes au plus.`}
+              hint={`Au-delà de ${videos.maxDurationS} secondes, la vidéo est coupée.`}
               onFiles={([file]) => void pickVideo(file)}
             >
               {(open) => (

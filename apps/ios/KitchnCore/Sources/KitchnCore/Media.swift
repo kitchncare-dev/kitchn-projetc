@@ -46,6 +46,8 @@ struct StoredMedia: Decodable, Equatable, Sendable {
   let status: String?
   let hasPoster: Bool?
 
+  var isVideo: Bool { type.hasPrefix("video/") }
+
   func media(path: String) -> Media {
     let state: Media.State =
       switch status {

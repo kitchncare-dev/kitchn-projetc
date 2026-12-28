@@ -11,6 +11,11 @@ public enum APIError: Error, Equatable {
   /// Session fermée ou expirée : il faut se reconnecter
   case sessionEnded
 
+  /// Refus qu'un nouvel essai à l'identique ne lèvera pas ; faux pour une panne passagère.
+  var isFinal: Bool {
+    if case .refused(let status, _, _) = self { status < 500 && status != 429 } else { false }
+  }
+
   /// Message à afficher tel quel.
   public var message: String {
     switch self {

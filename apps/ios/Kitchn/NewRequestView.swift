@@ -43,6 +43,11 @@ struct NewRequestView: View {
         }
     }
     .interactiveDismissDisabled(form.hasInput || form.isSending)
+    // Verrouillé, l'iPhone interrompt l'envoi d'une vidéo
+    .onChange(of: form.isSending) { _, isSending in
+      UIApplication.shared.isIdleTimerDisabled = isSending
+    }
+    .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     .task { await form.load() }
     .task(
       id: FeeInput(
