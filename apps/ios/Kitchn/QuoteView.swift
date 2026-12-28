@@ -58,7 +58,7 @@ struct QuoteView: View {
           .font(.title2.bold())
           .accessibilityAddTraits(.isHeader)
         if let slot = quote.slot {
-          Text(slot)
+          Label(slot, systemImage: "clock")
             .fontWeight(.medium)
         }
         if let explanation = quote.explanation {
@@ -118,20 +118,28 @@ struct QuoteView: View {
     Section {
       if let error = screen.decisionError { FormError(message: error) }
       if quote.allows(.accept) {
-        PrimaryButton("Réparer maintenant", isRunning: screen.isDeciding) { confirm(.accept) }
+        PrimaryButton(
+          "Réparer maintenant", icon: "wrench.and.screwdriver", isRunning: screen.isDeciding
+        ) { confirm(.accept) }
       }
       if quote.allows(.schedule) {
         if quote.allows(.accept) {
-          secondaryButton("Planifier la réparation") { confirm(.schedule) }
+          secondaryButton("Planifier la réparation", icon: "clock") { confirm(.schedule) }
         } else {
-          PrimaryButton("Planifier la réparation", isRunning: screen.isDeciding) {
+          PrimaryButton(
+            "Planifier la réparation", icon: "clock", isRunning: screen.isDeciding
+          ) {
             confirm(.schedule)
           }
         }
       }
       if quote.allows(.proposeSlot) {
-        NavigationLink(quote.hasProposedSlot ? "Changer mon créneau" : "Proposer un créneau") {
+        NavigationLink {
           SlotProposalView(screen: screen, quoteID: quote.id)
+        } label: {
+          Label(
+            quote.hasProposedSlot ? "Changer mon créneau" : "Proposer un créneau",
+            systemImage: "calendar.badge.plus")
         }
         .disabled(screen.isDeciding)
       }
@@ -145,9 +153,9 @@ struct QuoteView: View {
   }
 
   private func secondaryButton(
-    _ title: String, action: @escaping @MainActor () -> Void
+    _ title: String, icon: String, action: @escaping @MainActor () -> Void
   ) -> some View {
-    Button(title, action: action)
+    Button(title, systemImage: icon, action: action)
       .frame(maxWidth: .infinity, minHeight: 44)
       // Le filet commencerait au milieu de la ligne, sous le texte centré
       .listRowSeparator(.hidden)

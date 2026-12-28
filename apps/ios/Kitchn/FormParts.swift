@@ -3,13 +3,16 @@ import SwiftUI
 /// Action principale d'un écran : encre sur papier, comme sur le site. Une seule par écran.
 struct PrimaryButton: View {
   private let title: String
+  private let icon: String?
   private let isRunning: Bool
   private let action: @MainActor () async -> Void
 
   init(
-    _ title: String, isRunning: Bool = false, action: @escaping @MainActor () async -> Void
+    _ title: String, icon: String? = nil, isRunning: Bool = false,
+    action: @escaping @MainActor () async -> Void
   ) {
     self.title = title
+    self.icon = icon
     self.isRunning = isRunning
     self.action = action
   }
@@ -19,9 +22,12 @@ struct PrimaryButton: View {
       Task { await action() }
     } label: {
       ZStack {
-        Text(title)
-          .fontWeight(.medium)
-          .opacity(isRunning ? 0 : 1)
+        HStack(spacing: 8) {
+          if let icon { Image(systemName: icon) }
+          Text(title)
+        }
+        .fontWeight(.medium)
+        .opacity(isRunning ? 0 : 1)
         if isRunning {
           ProgressView()
             .tint(Color(.paper))

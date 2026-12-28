@@ -47,7 +47,7 @@ struct ClosingSections: View {
       }
     } else if state.canReview {
       Section {
-        PrimaryButton("Donner mon avis") { onReview() }
+        PrimaryButton("Donner mon avis", icon: "star") { onReview() }
           .listRowInsets(EdgeInsets())
           .listRowBackground(Color.clear)
       }
@@ -77,7 +77,7 @@ struct ClosingSections: View {
         }
       }
       if let notice = report.photosNotice {
-        Text(notice)
+        Label(notice, systemImage: "photo")
           .foregroundStyle(Color(.inkMuted))
       }
     }

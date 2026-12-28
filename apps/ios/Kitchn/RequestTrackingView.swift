@@ -109,7 +109,7 @@ struct RequestTrackingView: View {
           .accessibilityAddTraits(.isHeader)
         RequestPills(label: tracking.phase, request: tracking.request)
         if let arrival = tracking.arrival {
-          Text(arrival)
+          Label(arrival, systemImage: "car")
             .fontWeight(.medium)
         }
       }
@@ -163,7 +163,9 @@ struct RequestTrackingView: View {
         if asksHigherFee {
           secondaryButton(title, .relaunch)
         } else {
-          PrimaryButton(title, isRunning: screen.isDeciding) { await screen.decide(.relaunch) }
+          PrimaryButton(title, icon: "arrow.clockwise", isRunning: screen.isDeciding) {
+            await screen.decide(.relaunch)
+          }
         }
       } header: {
         Text("Aucun technicien disponible")
@@ -181,7 +183,7 @@ struct RequestTrackingView: View {
         VStack(alignment: .leading, spacing: 4) {
           Text(quote.title)
             .fontWeight(.medium)
-          if let slot = quote.slot { Text(slot) }
+          if let slot = quote.slot { Label(slot, systemImage: "clock") }
           if quote.awaitsDecision, let explanation = quote.explanation {
             Text(explanation)
               .font(.subheadline)

@@ -21,6 +21,7 @@ Les dossiers `Kitchn/` et `KitchnUITests/` sont **synchronisés** : un fichier c
 - Un champ JSON en `snake_case` se relie par des `CodingKeys` explicites. Un statut inconnu ne doit pas faire planter l'application.
 - Couleurs : seulement celles de `Assets.xcassets` (`.paper`, `.ink`, `.inkMuted`, `.danger`, et l'accent, cuivre). Mêmes rôles que sur le site, sombre compris.
 - Composants iOS natifs, texte dynamique, zones d'appui de 44 pt, libellés VoiceOver. Français, vouvoiement, aucun emoji.
+- Icônes (SF Symbols) avec parcimonie : une action qui engage ou un rendez-vous, jamais chaque ligne, toujours à côté du texte. Une idée garde la même : `clock` planifier et rendez-vous, `wrench.and.screwdriver` réparer, `star` avis, `arrow.clockwise` relancer.
 - Pas de `!` ni de `try!`. `fatalError` seulement pour une erreur de configuration au démarrage.
 
 ## Tester
