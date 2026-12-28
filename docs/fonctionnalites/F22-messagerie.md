@@ -52,6 +52,8 @@ Tables `service_request_messages`, `message_reads` (dernière lecture) et foncti
 
 Composants communs `apps/web/components/messages/conversation.tsx` (conversation) et `conversation-sheet.tsx` (ligne, pastille et ouverture). **Plein écran** sur téléphone, grande fenêtre sur ordinateur (2026-12-10, demande du propriétaire : plus de messages visibles) ; la liste défile, la saisie reste en bas. À l'ouverture puis à chaque message reçu messagerie ouverte, la lecture est envoyée (`POST /bff/…/messages/read`) et la pastille revient à zéro ; fermée, la ligne reçoit le nombre du suivi de la demande (R03) ou d'une lecture dédiée, toutes les 15 à 30 secondes (T13). L'envoi se confirme en ligne (il prévient l'autre côté, ADR 0013) : le message apparaît aussitôt, « Envoi… », puis « Non envoyé » avec Réessayer (même clé `Idempotency-Key`) ou Supprimer. Hors ligne : « Envoyer » inactif. Photos : miniature ouverte dans un nouvel onglet, servie par `/bff/…/messages/{messageId}` (renvoi vers le lien temporaire).
 
+**Envoi et brouillon hors de l'écran** (2026-12-28, demande du propriétaire ; `apps/web/lib/messages/outbox.ts`) : fermer la messagerie ou changer de page n'interrompt pas un envoi. Texte, photo ou vidéo en cours de saisie sont gardés sur l'appareil à chaque modification et reviennent, même après fermeture de l'onglet. La ligne « Messages » dit « Brouillon », « Envoi en cours… » ou « 1 message non envoyé » ; un échec sur une autre page s'annonce par une notification. Fermer l'onglet pendant un envoi l'arrête : le navigateur demande de confirmer, et le message revient « Non envoyé », avec « Réessayer » (même clé d'idempotence). Il n'est jamais renvoyé tout seul (ADR 0013). Tout est effacé à la déconnexion, au changement de personne et après 7 jours sans visite. Sur iPhone : fiche F30. Limite : deux onglets ouverts sur la même conversation ne partagent pas leur brouillon.
+
 ## Critères d'acceptation
 - [x] Avant l'acceptation, la conversation est fermée et l'envoi refusé (`messages.e2e-spec.ts`).
 - [x] Pendant l'affectation, les deux côtés écrivent (texte, photo, les deux) et lisent la même conversation, dans l'ordre ; photo d'un côté lisible par l'autre.
@@ -63,6 +65,7 @@ Composants communs `apps/web/components/messages/conversation.tsx` (conversation
 - [x] Coordonnées refusées (lien, e-mail, téléphone, application de messagerie) des deux côtés ; montants, heures et références acceptés.
 - [x] Non lus : messages de l'autre côté seulement, remis à zéro par l'ouverture de la messagerie (pas par la lecture de la page), par personne ; lecture d'une autre organisation refusée, ni lue ni écrite en base pour un autre.
 - [x] Vidéos des deux côtés (2026-12-21) : en préparation, puis lisibles par l'autre organisation, aperçu ; tiers refusé.
+- [x] Brouillon retrouvé après rechargement, envoi terminé conversation quittée, message interrompu qui n'arrive qu'une fois (`apps/web/e2e/messages-arriere-plan.e2e.ts`).
 - [x] Écrans vérifiés à 360 px et 1 440 px (envoi, réponse relue, photo, échec et nouvel essai, hors ligne, lecture seule, vide).
 
 ## Ce qu'il faut prévoir pour les fonctionnalités liées

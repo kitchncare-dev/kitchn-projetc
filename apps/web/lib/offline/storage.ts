@@ -3,7 +3,7 @@ import { clear, createStore, del, get, set, type UseStore } from "idb-keyval";
 // Données gardées sur l'appareil (ADR 0013, section 3). Côté navigateur uniquement. Jamais de jeton ici.
 // Une base IndexedDB par usage : idb-keyval n'ouvre qu'un magasin par base.
 
-let stores: { cache: UseStore; outbox: UseStore; files: UseStore; meta: UseStore } | null = null;
+let stores: { cache: UseStore; outbox: UseStore; files: UseStore; messages: UseStore; meta: UseStore } | null = null;
 
 /** Magasins IndexedDB, créés à la première utilisation (jamais pendant le rendu serveur). */
 export function deviceStores() {
@@ -11,6 +11,7 @@ export function deviceStores() {
     cache: createStore("kitchn-cache", "keyval"),
     outbox: createStore("kitchn-outbox", "keyval"),
     files: createStore("kitchn-files", "keyval"),
+    messages: createStore("kitchn-messages", "keyval"),
     meta: createStore("kitchn-meta", "keyval"),
   };
   return stores;
@@ -38,6 +39,13 @@ async function clearServiceWorkerCaches(): Promise<void> {
   );
 }
 
+const purgeListeners = new Set<() => void>();
+
+/** Appelé quand tout est effacé : à qui garde aussi une copie en mémoire de l'oublier. */
+export function onPurge(listener: () => void) {
+  purgeListeners.add(listener);
+}
+
 /**
  * Efface ce que l'appareil garde de l'utilisateur.
  * - `everything` : déconnexion, autre utilisateur sur l'appareil, données trop anciennes ;
@@ -45,10 +53,11 @@ async function clearServiceWorkerCaches(): Promise<void> {
  *   propriétaire) pour reprendre si le même utilisateur se reconnecte.
  */
 export async function purgeDevice(scope: "everything" | "reads"): Promise<void> {
-  const { cache, outbox, files, meta } = deviceStores();
+  const { cache, outbox, files, messages, meta } = deviceStores();
   const tasks = [clear(cache), clearServiceWorkerCaches()];
   if (scope === "everything") {
-    tasks.push(clear(outbox), clear(files), clear(meta));
+    for (const listener of purgeListeners) listener();
+    tasks.push(clear(outbox), clear(files), clear(messages), clear(meta));
     clearLocalDrafts();
   }
   await Promise.allSettled(tasks);

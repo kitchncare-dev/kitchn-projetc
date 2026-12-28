@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Ce que montre l'application : connexion, choix du mot de passe, ou espace de la personne.
@@ -14,10 +15,14 @@ public final class AppSession {
   }
 
   public private(set) var state = State.loading
+  public let outbox: MessageOutbox
   let api: APIClient
 
-  public init(api: APIClient) {
+  /// `storage` : dossier des messages non envoyés ; sans lui, ils ne sont gardés qu'en mémoire.
+  public init(api: APIClient, storage: URL? = nil) {
     self.api = api
+    outbox = MessageOutbox(api: api, storage: storage)
+    outbox.onSessionEnded = { [weak self] in self?.end() }
   }
 
   /// À l'ouverture de l'application, et pour réessayer.
@@ -32,6 +37,7 @@ public final class AppSession {
 
   public func signOut() async {
     state = .loading
+    outbox.clear()
     await api.signOut()
     state = .signedOut(notice: nil)
   }
@@ -54,6 +60,7 @@ public final class AppSession {
   private func loadAccount() async {
     do throws(APIError) {
       let account = try await api.account()
+      outbox.open(userID: account.user.id)
       state = account.user.mustChoosePassword ? .choosingPassword(account) : .signedIn(account)
     } catch .sessionEnded {
       end()

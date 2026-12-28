@@ -108,7 +108,7 @@ Le résultat est déposé dans le bucket des fichiers. La fiche passe en `READY`
 
 - **Nombre** : 3 vidéos au plus par demande, comptées aussi dans les 10 pièces jointes ; 10 vidéos au plus par conversation. Une vidéo par message.
 - **Rétention** : celle des médias d'intervention (ADR 0025). La vidéo et son aperçu sont effacés 7 jours après la clôture.
-- **Mode hors ligne** : une vidéo n'entre ni dans la file de mutations ni dans les brouillons hors ligne. Il faut être en ligne pour l'envoyer.
+- **Mode hors ligne** : une vidéo n'entre ni dans la file de mutations ni dans les brouillons hors ligne. Il faut être en ligne pour l'envoyer. **Précision du 2026-12-28** : dans la messagerie, une vidéo choisie est gardée sur l'appareil avec le brouillon du message, et son envoi continue conversation quittée ; il n'est jamais relancé tout seul.
 
 ### 6. Mise en service progressive
 

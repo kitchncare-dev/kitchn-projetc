@@ -82,17 +82,3 @@ private struct UnreadMessages: Decodable {
 
   enum CodingKeys: String, CodingKey { case count = "unread_count" }
 }
-
-/// Message écrit ici, pas encore confirmé par l'API. Jamais mis en file : il prévient quelqu'un.
-struct OutgoingMessage: Equatable, Sendable {
-  /// Sert aussi de clé : un nouvel essai n'envoie pas deux fois
-  let id = UUID().uuidString
-  let text: String
-  let attachment: Attachment?
-  /// Part de la vidéo déjà déposée, de 0 à 1
-  var progress: Double?
-  /// Vidéo déposée dont le message n'a pas pu être créé : un nouvel essai ne la renvoie pas
-  var depositedID: String?
-  /// Raison de l'échec ; absente pendant l'envoi
-  var error: String?
-}

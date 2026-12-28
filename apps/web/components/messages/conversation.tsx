@@ -7,6 +7,7 @@ import { ArrowDown, Camera, LoaderCircle, MessageSquare, Play, RotateCcw, Video,
 import { cn } from "cn";
 
 import type { ConversationState } from "@/components/messages/use-conversation";
+import { useThread } from "@/components/messages/use-thread";
 import { ExpiredTile, PendingVideoTile } from "@/components/media/media-gallery";
 import { MediaViewer } from "@/components/media/media-viewer";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,15 @@ import { formatDuration, isViewable, storedMediaItem, type MediaItem } from "@/l
 import { useIsOffline } from "@/lib/offline/connection";
 import { compressPhoto } from "@/lib/photo-compression";
 import {
+  discardMessage,
+  editDraft,
+  retryMessage,
+  sendDraft,
+  type MessageDraft,
+  type MessageFile,
+  type PendingMessage,
+} from "@/lib/messages/outbox";
+import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_PHOTO_MAX_BYTES,
   type Message,
@@ -24,11 +34,11 @@ import {
   type SendResult,
 } from "@/lib/messages/types";
 import { videoCapabilities } from "@/lib/video-actions";
-import { prepareVideo, shortenedNotice, uploadVideo, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
+import { prepareVideo, shortenedNotice, type VideoCapabilities, type VideoTarget } from "@/lib/video-upload";
 
 // Messagerie liée à une demande (F22), commune à R03 (restaurateur) et T13 (technicien). Les messages sont tenus à
 // jour par la page, messagerie ouverte ou non (use-conversation.ts) : à l'ouverture, ils sont déjà là. Un envoi prévient l'autre côté : il se confirme en ligne, jamais mis en file
-// (ADR 0013). Le message apparaît tout de suite, marqué « Envoi… », puis « Non envoyé » avec Réessayer en cas
+// (ADR 0013). Il continue messagerie fermée ou page quittée, et le brouillon est gardé (lib/messages/outbox.ts). Le message apparaît tout de suite, marqué « Envoi… », puis « Non envoyé » avec Réessayer en cas
 // d'échec. L'API décide si l'on peut écrire (allowed_actions) ; un message n'est jamais modifié.
 // Vidéo (ADR 0026, 45 s) : déposée directement au stockage avec sa progression, puis convertie en quelques minutes ;
 // la relecture périodique fait passer la bulle de « Vidéo en préparation » à la vidéo lisible.
@@ -44,17 +54,6 @@ function when(iso: string): string {
   const time = timeFormat.format(date);
   return dayKey.format(date) === dayKey.format(new Date()) ? time : `${dayFormat.format(date)}, ${time}`;
 }
-
-type Pending = {
-  key: string;
-  body: string;
-  photo: File | null;
-  video: File | null;
-  /** Part de la vidéo déjà déposée, de 0 à 1. */
-  progress?: number;
-  status: "sending" | "failed";
-  error?: string;
-};
 
 export type ConversationProps = {
   /** Messages tenus à jour par la page. */
@@ -73,12 +72,13 @@ export type ConversationProps = {
 
 export function Conversation({ conversation, viewerSide, counterpart, href, send, videoTarget }: ConversationProps) {
   const photoHref = (messageId: string) => `${href}/${encodeURIComponent(messageId)}`;
-  const { data, refreshError, refresh, wake, add, markRead, setOpen } = conversation;
+  const { data, refreshError, refresh, wake, markRead, setOpen } = conversation;
   useEffect(() => {
     setOpen(true);
     return () => setOpen(false);
   }, [setOpen]);
-  const [pending, setPending] = useState<Pending[]>([]);
+  const { draft, pending } = useThread(href);
+  const channel = { send, videoTarget };
   const offline = useIsOffline();
   const canSend = data.allowed_actions.includes("send_message");
   // Vidéos disponibles (bucket et job configurés) : demandé une fois, en ligne, si l'on peut écrire
@@ -116,42 +116,6 @@ export function Conversation({ conversation, viewerSide, counterpart, href, send
     return () => controller.abort();
   }, [href, received, offline, markRead]);
 
-  async function deliver(item: Pending) {
-    wake();
-    setPending((list) =>
-      list.map((p) => (p.key === item.key ? { ...item, status: "sending", progress: 0, error: undefined } : p)),
-    );
-    let result: SendResult;
-    try {
-      if (item.video && videoTarget) {
-        const uploaded = await uploadVideo<Message>(videoTarget, item.video, {
-          body: item.body,
-          key: item.key,
-          onProgress: (ratio) =>
-            setPending((list) => list.map((p) => (p.key === item.key ? { ...p, progress: ratio } : p))),
-        });
-        result = uploaded.ok
-          ? { ok: true, message: uploaded.result }
-          : { ok: false, kind: uploaded.kind, message: uploaded.message };
-      } else {
-        const form = new FormData();
-        if (item.body) form.set("body", item.body);
-        if (item.photo) form.set("file", item.photo, item.photo.name);
-        result = await send(form, item.key);
-      }
-    } catch {
-      result = { ok: false, kind: "unavailable", message: "Le message n'est pas parti. Vérifiez la connexion, puis réessayez." };
-    }
-    if (result.ok) {
-      setPending((list) => list.filter((p) => p.key !== item.key));
-      add(result.message);
-      return;
-    }
-    setPending((list) => list.map((p) => (p.key === item.key ? { ...item, status: "failed", error: result.message } : p)));
-    // Conversation fermée entre-temps (désistement), ou messages en attente bloqués avec celui-ci : relire
-    if (result.kind === "conflict" || data.held?.length) void refresh();
-  }
-
   return (
     // Écrire, c'est attendre une réponse : la relecture revient à son écart court
     <div className="flex min-h-0 flex-1 flex-col gap-3" onInput={wake}>
@@ -172,8 +136,11 @@ export function Conversation({ conversation, viewerSide, counterpart, href, send
         counterpart={counterpart}
         photoHref={photoHref}
         firstUnread={firstUnread}
-        onRetry={(item) => void deliver(item)}
-        onDiscard={(key) => setPending((list) => list.filter((p) => p.key !== key))}
+        onRetry={(item) => {
+          wake();
+          retryMessage(href, item.key, channel);
+        }}
+        onDiscard={(key) => discardMessage(href, key)}
       />
       {refreshError && data.open ? (
         <p role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
@@ -192,10 +159,11 @@ export function Conversation({ conversation, viewerSide, counterpart, href, send
           offline={offline}
           counterpart={counterpart}
           videos={videos}
-          onSend={(body, photo, video) => {
-            const item: Pending = { key: crypto.randomUUID(), body, photo, video, status: "sending" };
-            setPending((list) => [...list, item]);
-            void deliver(item);
+          draft={draft}
+          onEdit={(values) => editDraft(href, values)}
+          onSend={() => {
+            wake();
+            sendDraft(href, channel);
           }}
         />
       ) : !data.open && data.items.length === 0 ? (
@@ -243,13 +211,13 @@ function MessageList({
   /** Messages de la personne retenus par l'API (peut-être un numéro de téléphone découpé). */
   held: Message[];
   total: number;
-  pending: Pending[];
+  pending: PendingMessage[];
   viewerSide: MessageSide;
   counterpart: string;
   photoHref: (messageId: string) => string;
   /** Premier message non lu à l'ouverture : la liste s'ouvre à ce niveau, sous le repère « Nouveau ». */
   firstUnread: string | null;
-  onRetry: (item: Pending) => void;
+  onRetry: (item: PendingMessage) => void;
   onDiscard: (key: string) => void;
 }) {
   const scroller = useRef<HTMLOListElement>(null);
@@ -318,8 +286,10 @@ function MessageList({
     if (scroller.current && !atBottom(scroller.current)) setBelow(true);
   }, [place, count, last, pendingState]);
   // Envoyer un message ramène en bas, sur sa propre bulle
+  const previousPending = useRef(pending.length);
   useLayoutEffect(() => {
-    if (pending.length) toBottom();
+    if (pending.length > previousPending.current) toBottom();
+    previousPending.current = pending.length;
   }, [pending.length, toBottom]);
   const userMoves = () => {
     opening.current = false;
@@ -455,16 +425,15 @@ function MessageList({
             body={item.body || null}
             dimmed={item.status === "sending"}
             photo={
-              item.photo ? (
-                <span className="flex items-center gap-2 text-sm">
-                  <Camera aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="truncate">{item.photo.name}</span>
-                </span>
-              ) : item.video ? (
+              item.attachment ? (
                 <span className="flex items-center gap-2 text-sm tabular-nums">
-                  <Video aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="truncate">{item.video.name}</span>
-                  {item.status === "sending" ? (
+                  {item.attachment.kind === "video" ? (
+                    <Video aria-hidden="true" className="size-4 shrink-0" />
+                  ) : (
+                    <Camera aria-hidden="true" className="size-4 shrink-0" />
+                  )}
+                  <span className="truncate">{item.attachment.file.name}</span>
+                  {item.attachment.kind === "video" && item.status === "sending" ? (
                     <span className="shrink-0">· {Math.round((item.progress ?? 0) * 100)} %</span>
                   ) : null}
                 </span>
@@ -572,23 +541,24 @@ function Composer({
   offline,
   counterpart,
   videos,
+  draft,
+  onEdit,
   onSend,
 }: {
   offline: boolean;
   counterpart: string;
   /** Vidéos disponibles (sinon, pas de bouton « Vidéo »). */
   videos: VideoCapabilities | null;
-  onSend: (body: string, photo: File | null, video: File | null) => void;
+  /** Gardé hors de l'écran : fermer la messagerie ne perd pas la saisie. */
+  draft: MessageDraft;
+  onEdit: (values: Partial<MessageDraft>) => void;
+  onSend: () => void;
 }) {
-  const [body, setBody] = useState("");
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [video, setVideo] = useState<File | null>(null);
-  /** Vidéo réduite à ses premières secondes : c'est dit avant l'envoi. */
-  const [shortened, setShortened] = useState(false);
+  const { body, attachment, shortened } = draft;
   // Photo en cours de compression : l'envoi attend, sinon le message partirait sans elle
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const empty = body.trim() === "" && !photo && !video;
+  const empty = body.trim() === "" && !attachment;
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -597,12 +567,12 @@ function Composer({
       setError(`${MESSAGE_MAX_LENGTH} caractères au plus.`);
       return;
     }
-    onSend(body.trim(), photo, video);
-    setBody("");
-    setPhoto(null);
-    setVideo(null);
+    onSend();
     setError(null);
   }
+
+  const attach = (kind: MessageFile["kind"], file: File, cut = false) =>
+    onEdit({ attachment: { id: crypto.randomUUID(), kind, file }, shortened: cut });
 
   /** Vidéo choisie : contrôlée, et réduite à ses 45 premières secondes si elle est plus longue. */
   async function pickVideo(file: File | undefined) {
@@ -611,8 +581,7 @@ function Composer({
     try {
       const prepared = await prepareVideo(file, videos);
       setError(prepared.ok ? null : prepared.message);
-      setVideo(prepared.ok ? prepared.file : null);
-      setShortened(prepared.ok && prepared.shortened);
+      if (prepared.ok) attach("video", prepared.file, prepared.shortened);
     } finally {
       setPreparing(false);
     }
@@ -629,7 +598,7 @@ function Composer({
       return;
     }
     setError(null);
-    setPhoto(file);
+    attach("photo", file);
   }
 
   return (
@@ -639,7 +608,7 @@ function Composer({
         multiline
         value={body}
         onChange={(value) => {
-          setBody(value);
+          onEdit({ body: value });
           if (error && value.length <= MESSAGE_MAX_LENGTH) setError(null);
         }}
         onKeyDown={(event: KeyboardEvent) => {
@@ -658,27 +627,28 @@ function Composer({
           Préparation…
         </p>
       ) : null}
-      {video ? (
+      {attachment ? (
         <p className="flex min-h-11 items-center gap-2 self-start rounded-xl bg-muted py-1 pr-1 pl-4 text-sm">
-          <Video aria-hidden="true" className="size-4 shrink-0" />
-          <span className="max-w-48 truncate">{video.name}</span>
-          <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer la vidéo" onPress={() => setVideo(null)}>
+          {attachment.kind === "video" ? (
+            <Video aria-hidden="true" className="size-4 shrink-0" />
+          ) : (
+            <Camera aria-hidden="true" className="size-4 shrink-0" />
+          )}
+          <span className="max-w-48 truncate">{attachment.file.name}</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label={attachment.kind === "video" ? "Retirer la vidéo" : "Retirer la photo"}
+            onPress={() => onEdit({ attachment: null, shortened: false })}
+          >
             <X aria-hidden="true" />
           </Button>
         </p>
       ) : null}
-      {video && shortened && videos ? (
+      {shortened && videos ? (
         <p role="status" className="text-sm text-muted-foreground">
           {shortenedNotice(videos)}
-        </p>
-      ) : null}
-      {photo ? (
-        <p className="flex min-h-11 items-center gap-2 self-start rounded-xl bg-muted py-1 pr-1 pl-4 text-sm">
-          <Camera aria-hidden="true" className="size-4 shrink-0" />
-          <span className="max-w-48 truncate">{photo.name}</span>
-          <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer la photo" onPress={() => setPhoto(null)}>
-            <X aria-hidden="true" />
-          </Button>
         </p>
       ) : null}
       {offline ? (
@@ -698,7 +668,7 @@ function Composer({
             }}
           >
             {(open) => (
-              <Button variant="outline" size="touch" onPress={open} isDisabled={Boolean(photo) || Boolean(video) || preparing}>
+              <Button variant="outline" size="touch" onPress={open} isDisabled={Boolean(attachment) || preparing}>
                 <Camera aria-hidden="true" data-icon="inline-start" />
                 Photo
               </Button>
@@ -715,7 +685,7 @@ function Composer({
                   variant="outline"
                   size="touch"
                   onPress={open}
-                  isDisabled={Boolean(photo) || Boolean(video) || preparing || offline}
+                  isDisabled={Boolean(attachment) || preparing || offline}
                 >
                   <Video aria-hidden="true" data-icon="inline-start" />
                   Vidéo

@@ -111,9 +111,17 @@ const deposited = new Map<string, string>();
 export async function uploadVideo<T>(
   target: VideoTarget,
   file: File,
-  options: { body?: string | null; key: string; onProgress?: (ratio: number) => void; signal?: AbortSignal },
+  options: {
+    body?: string | null;
+    key: string;
+    onProgress?: (ratio: number) => void;
+    signal?: AbortSignal;
+    /** Vidéo déjà déposée lors d'une visite précédente. */
+    uploadId?: string;
+    onDeposited?: (uploadId: string) => void;
+  },
 ): Promise<{ ok: true; result: T } | ActionFailure> {
-  let uploadId = deposited.get(options.key);
+  let uploadId = options.uploadId ?? deposited.get(options.key);
   if (!uploadId) {
     const prepared = await prepareVideoUpload(target, { name: file.name, type: file.type, size: file.size });
     if (!prepared.ok) return { ...prepared, message: `${file.name} : ${prepared.message}` };
@@ -126,6 +134,7 @@ export async function uploadVideo<T>(
       };
     uploadId = prepared.uploadId;
     deposited.set(options.key, uploadId);
+    options.onDeposited?.(uploadId);
   }
   options.onProgress?.(1);
   const completed = await completeVideoUpload<T>(target, uploadId, options.body ?? null, options.key);
