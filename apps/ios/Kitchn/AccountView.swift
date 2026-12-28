@@ -1,10 +1,12 @@
 import KitchnCore
 import SwiftUI
 
-/// Compte de la personne connectée. Seul écran d'un technicien tant que son espace n'est pas construit.
+/// Compte de la personne connectée.
 struct AccountView: View {
   let session: AppSession
   let account: Account
+  /// Espace affiché, gardé sur l'appareil (`RootView`)
+  @AppStorage("space") private var space = Space.customer
   @State private var isConfirmingSignOut = false
 
   var body: some View {
@@ -24,7 +26,14 @@ struct AccountView: View {
           }
           .accessibilityElement(children: .combine)
         }
-        Section {
+        if account.spaces.count > 1 {
+          Section {
+            Picker("Espace affiché", selection: $space) {
+              ForEach(account.spaces, id: \.self) { Text($0.label) }
+            }
+          }
+        }
+        Section("Organisations") {
           if account.organizations.isEmpty {
             Text("Aucune organisation")
               .foregroundStyle(Color(.inkMuted))
@@ -37,12 +46,6 @@ struct AccountView: View {
                 .foregroundStyle(Color(.inkMuted))
             }
             .accessibilityElement(children: .combine)
-          }
-        } header: {
-          Text("Organisations")
-        } footer: {
-          if account.hasTechnicianSpace {
-            Text("L'espace technicien n'est pas encore dans l'application : utilisez le site.")
           }
         }
         Section {

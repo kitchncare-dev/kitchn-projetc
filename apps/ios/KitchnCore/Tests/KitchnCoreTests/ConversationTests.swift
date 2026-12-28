@@ -25,7 +25,7 @@ struct ConversationTests {
 
   private func screen(_ answers: FakeServer.Answer...) async throws -> ConversationScreen {
     await server.on(Self.list, answers: answers)
-    let screen = ConversationScreen(session: try await session(), requestID: "r1")
+    let screen = ConversationScreen(session: try await session(), conversation: .request("r1"))
     await screen.refresh()
     return screen
   }
@@ -246,7 +246,7 @@ struct ConversationTests {
       "GET v1/me/media-capabilities",
       .init(body: #"{"video": {"enabled": false, "max_duration_s": 45, "max_bytes": 1}}"#))
     await server.on(Self.list, Sample.conversation([]))
-    let screen = ConversationScreen(session: session, requestID: "r1")
+    let screen = ConversationScreen(session: session, conversation: .request("r1"))
     await screen.refresh()
     #expect(screen.canSend && screen.videoLimits == nil)
   }
@@ -278,21 +278,22 @@ struct ConversationTests {
   func leaving() async throws {
     let session = try await session()
     await server.on(Self.list, Sample.conversation([]))
-    var screen: ConversationScreen? = ConversationScreen(session: session, requestID: "r1")
+    var screen: ConversationScreen? = ConversationScreen(
+      session: session, conversation: .request("r1"))
     await screen?.refresh()
     await server.on(
       Self.post, .init(status: 503), .init(status: 201, body: Sample.message("m9", at: "14:05")))
     await screen?.send(MessageDraft(text: "Bonjour"))
     screen = nil
-    #expect(session.outbox.notice(for: "r1") == "1 message non envoyé")
+    #expect(session.outbox.notice(for: .request("r1")) == "1 message non envoyé")
 
-    let back = ConversationScreen(session: session, requestID: "r1")
+    let back = ConversationScreen(session: session, conversation: .request("r1"))
     await back.refresh()
     let failed = try #require(back.rows.first)
     #expect(failed.text == "Bonjour")
     await back.retry(failed.id)
     #expect(back.rows.map(\.id) == ["m9"])
-    #expect(session.outbox.notice(for: "r1") == nil)
+    #expect(session.outbox.notice(for: .request("r1")) == nil)
   }
 
   @Test("application fermée : brouillon, photo et message non envoyé reviennent, avec la même clé")
@@ -300,7 +301,8 @@ struct ConversationTests {
     try await withFolder { folder in
       await server.on(Self.list, Sample.conversation([]))
       await server.on(Self.post, .init(status: 503))
-      let before = ConversationScreen(session: try await signedIn(folder), requestID: "r1")
+      let before = ConversationScreen(
+        session: try await signedIn(folder), conversation: .request("r1"))
       await before.send(
         MessageDraft(text: "Vidéo", attachment: .photo(UploadedFile(jpeg: Data("a".utf8)))))
       let id = try #require(before.rows.first?.id)
@@ -309,7 +311,7 @@ struct ConversationTests {
       before.draft.notice = "Raccourcie."
 
       let session = try await signedIn(folder)
-      let after = ConversationScreen(session: session, requestID: "r1")
+      let after = ConversationScreen(session: session, conversation: .request("r1"))
       #expect(after.draft.text == "En cours" && after.draft.notice == "Raccourcie.")
       guard case .video(let video) = after.draft.attachment else {
         Issue.record("vidéo perdue")
@@ -323,9 +325,9 @@ struct ConversationTests {
         return
       }
       #expect(photo.data == Data("a".utf8))
-      #expect(session.outbox.notice(for: "r1") == "1 message non envoyé")
+      #expect(session.outbox.notice(for: .request("r1")) == "1 message non envoyé")
       after.discard(id)
-      #expect(session.outbox.notice(for: "r1") == "Brouillon")
+      #expect(session.outbox.notice(for: .request("r1")) == "Brouillon")
       after.draft = MessageDraft()
       #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "u1/r1").path))
     }
@@ -335,10 +337,11 @@ struct ConversationTests {
   func erased() async throws {
     try await withFolder { folder in
       let first = try await signedIn(folder)
-      ConversationScreen(session: first, requestID: "r1").draft.text = "Privé"
+      ConversationScreen(session: first, conversation: .request("r1")).draft.text = "Privé"
       let other = try await signedIn(folder, user: "u2")
-      #expect(ConversationScreen(session: other, requestID: "r1").draft == MessageDraft())
-      ConversationScreen(session: other, requestID: "r1").draft.text = "Privé"
+      #expect(
+        ConversationScreen(session: other, conversation: .request("r1")).draft == MessageDraft())
+      ConversationScreen(session: other, conversation: .request("r1")).draft.text = "Privé"
       await other.signOut()
       #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
@@ -350,7 +353,8 @@ struct ConversationTests {
     var changes: [Bool] = []
     session.outbox.onSendingChange = { changes.append($0) }
     await server.on(Self.post, .init(status: 201, body: Sample.message("m9", at: "14:05")))
-    await ConversationScreen(session: session, requestID: "r1").send(MessageDraft(text: "Bonjour"))
+    await ConversationScreen(session: session, conversation: .request("r1")).send(
+      MessageDraft(text: "Bonjour"))
     #expect(changes == [true, false])
   }
 

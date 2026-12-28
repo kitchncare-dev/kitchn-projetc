@@ -4,6 +4,8 @@ import SwiftUI
 /// Aiguille entre la connexion et l'espace de la personne.
 struct RootView: View {
   let session: AppSession
+  /// Choix d'une personne qui a les deux espaces, fait depuis son compte
+  @AppStorage("space") private var chosen = Space.customer
 
   var body: some View {
     content
@@ -23,10 +25,10 @@ struct RootView: View {
     case .choosingPassword(let account):
       FirstPasswordView(session: session, account: account)
     case .signedIn(let account):
-      if account.customerOrganizations.isEmpty {
-        AccountView(session: session, account: account)
-      } else {
-        CustomerSpaceView(session: session, account: account)
+      switch account.spaces.contains(chosen) ? chosen : account.spaces.first {
+      case .customer: CustomerSpaceView(session: session, account: account)
+      case .technician: TechnicianSpaceView(session: session, account: account)
+      case nil: AccountView(session: session, account: account)
       }
     case .failed(let message):
       ContentUnavailableView {

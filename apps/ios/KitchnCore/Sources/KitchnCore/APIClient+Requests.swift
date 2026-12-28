@@ -50,7 +50,7 @@ extension APIClient {
         isQuoteUnavailable = true
       }
     }
-    async let unread = details.assignment == nil ? nil : unreadMessages(requestID: requestID)
+    async let unread = details.assignment == nil ? nil : unreadMessages(.request(requestID))
     var closing: Closing?
     if details.assignment != nil, [.inProgress, .completed].contains(request.status) {
       closing = await self.closing(

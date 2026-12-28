@@ -94,10 +94,10 @@ extension APIClient {
 
   /// Crée le message d'une vidéo déposée ; elle est ensuite convertie en quelques minutes.
   func complete(
-    videoID: String, text: String, requestID: String, key: String
+    videoID: String, text: String, to conversation: ConversationID, key: String
   ) async throws(APIError) -> Message {
     let body = ["body": text.isEmpty ? nil : text]
-    let path = "\(Self.messages(requestID))/videos/\(videoID)/complete"
+    let path = "\(conversation.path)/videos/\(videoID)/complete"
     return try await send("POST", path, body: body, key: key).decoded()
   }
 }

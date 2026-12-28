@@ -28,6 +28,7 @@
       case quoteToSchedule
       /// Restaurateur sans aucune demande
       case newCustomer
+      /// Technicien en ligne, avec une proposition en attente
       case technician
       case offline
       /// Compte créé par une société, mot de passe provisoire
@@ -37,6 +38,7 @@
     }
 
     let scenario: Scenario
+    private let trip = Trip()
 
     func send(_ request: URLRequest) async throws -> (body: Data, status: Int) {
       if scenario == .offline { throw URLError(.notConnectedToInternet) }
@@ -58,6 +60,19 @@
           """
           {"items": [\(scenario == .technician ? FakeData.technician : FakeData.customer)]}
           """)
+      case "technician-profile/presence", "technician-profile/online-status":
+        return answer(FakeData.online)
+      case "me/offers":
+        let isPending = request.url?.query()?.contains("PENDING") == true
+        return answer(#"{"items": [\#(isPending ? FakeData.offer("PENDING") : "")], "total": 1}"#)
+      case "offers/1": return answer(FakeData.offer("PENDING"))
+      case "1/accept": return answer(FakeData.offer("ACCEPTED"))
+      case "me/assignments":
+        return answer(#"{"items": [\#(FakeData.mission(trip.step))], "total": 1}"#)
+      case "assignments/1": return answer(FakeData.mission(trip.step))
+      case "1/start-travel": return answer(FakeData.mission(trip.move(to: .onTheWay)))
+      case "1/arrival-code":
+        return answer(FakeData.mission(trip.move(to: .onSite)))
       case "1/establishments": return answer(FakeData.establishments)
       case "1/equipment": return answer(FakeData.equipment)
       case "1/travel-fee-estimate":
@@ -140,6 +155,58 @@
     static let technician = """
       {"id": "1", "type": "TECHNICIAN", "legal_name": "Froid Service", "trade_name": null,
        "role": "TECHNICIAN_MEMBER", "permissions": []}
+      """
+
+    static let online = """
+      {"online": true, "source": "HOURS", "until": "2026-12-24T17:00:00.000Z", "paused_until": null,
+       "changed_at": null}
+      """
+
+    static func offer(_ status: String) -> String {
+      let isPending = status == "PENDING"
+      return """
+        {"id": "1", "status": "\(status)", \(job),
+         "place": {"city": "Paris", "postal_code": "75011", "kind": "RESTAURANT", "name": null,
+          "address_line1": null, "address_line2": null, "contact_name": null,
+          "contact_phone": null, "access_instructions": null},
+         "distance_km": 3.8, "price_increased": false, "offered_at": "2026-12-24T09:25:00.000Z",
+         "responded_at": null, "assignment_id": \(isPending ? "null" : #""1""#),
+         "allowed_actions": [\(isPending ? #""accept", "decline""# : "")]}
+        """
+    }
+
+    static func mission(_ step: Trip.Step) -> String {
+      let started = step != .accepted
+      let isOnSite = step == .onSite
+      let actions =
+        switch step {
+        case .accepted: #""start_travel", "enter_start_code", "withdraw""#
+        case .onTheWay: #""enter_start_code", "withdraw""#
+        case .onSite: ""
+        }
+      return """
+        {"id": "1", "travel_started_at": \(started ? #""2026-12-24T09:30:00.000Z""# : "null"),
+         "arrival": {"status": "\(isOnSite ? "CONFIRMED" : "NOT_ON_SITE")",
+          "method": \(isOnSite ? #""CODE""# : "null")},
+         "lateness": {"expected_arrival_at": \(started ? #""2026-12-24T09:55:00.000Z""# : "null"),
+          "late_since": null, "reply_before": null},
+         "scheduled_start": null,
+         "service_request": {"status": "ASSIGNED", \(job), "attachments": [],
+          "place": {"city": "Paris", "postal_code": "75011", "kind": "RESTAURANT", "name": "Le Zinc",
+           "address_line1": "12 rue des Lilas", "address_line2": null,
+           "contact_name": "Camille Durand", "contact_phone": "+33600000000",
+           "access_instructions": "Entrée côté cour", "has_access_photo": false}},
+         "allowed_actions": [\(actions)]}
+        """
+    }
+
+    /// Commun à la proposition et à la mission
+    private static let job = """
+      "urgency": "URGENT", "scheduled_for": null,
+      "description": "Ne refroidit plus depuis ce matin.",
+      "equipment": {"display_name": "Armoire froide positive", "thermal_class": "COLD",
+       "brand": {"name": "Liebherr"}, "model": "GKv 6460", "location_in_establishment": "Cuisine"},
+      "technician_fee_cents": 3570, "currency": "EUR"
       """
 
     static func list(_ query: String?) -> String {
@@ -325,6 +392,19 @@
       "submitted_at": "2026-12-24T08:05:00.000Z", "closed_at": \(closedAt),
       "allowed_actions": [\(actions)]
       """
+    }
+  }
+
+  /// Avancement de la mission simulée : une relecture ne revient pas en arrière.
+  private final class Trip: Sendable {
+    enum Step { case accepted, onTheWay, onSite }
+
+    private let current = Mutex(Step.accepted)
+
+    var step: Step { current.withLock { $0 } }
+    func move(to step: Step) -> Step {
+      current.withLock { $0 = step }
+      return step
     }
   }
 

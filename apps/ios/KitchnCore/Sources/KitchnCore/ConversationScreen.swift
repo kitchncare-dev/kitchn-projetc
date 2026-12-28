@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Messagerie d'une demande, vue par le restaurateur.
+/// Messagerie d'une demande, vue par le restaurateur ou par son technicien.
 @MainActor
 @Observable
 public final class ConversationScreen {
@@ -22,7 +22,7 @@ public final class ConversationScreen {
     }
 
     public let id: String
-    /// Du côté du restaurant : à droite
+    /// Du côté de la personne : à droite
     public let isOurs: Bool
     /// Auteur et heure ; absent quand le message suit de près un autre de la même personne
     public let header: String?
@@ -38,7 +38,6 @@ public final class ConversationScreen {
   }
 
   public static let maximumLength = 2000
-  private static let side = "CUSTOMER"
   private static let quickest = Duration.seconds(5)
   private static let slowest = Duration.seconds(15)
 
@@ -60,11 +59,11 @@ public final class ConversationScreen {
   /// Messages reçus déjà signalés comme lus
   private var readCount: Int?
   private let session: AppSession
-  private let requestID: String
+  private let conversation: ConversationID
 
-  public init(session: AppSession, requestID: String) {
+  public init(session: AppSession, conversation: ConversationID) {
     self.session = session
-    self.requestID = requestID
+    self.conversation = conversation
   }
 
   // MARK: Affichage
@@ -83,7 +82,7 @@ public final class ConversationScreen {
       previous = message
     }
     rows += held.map { row($0, showsHeader: false, isFirstUnread: false) }
-    rows += outbox.outgoing(requestID).map { message in
+    rows += outbox.outgoing(conversation).map { message in
       Row(
         id: message.id, isOurs: true, header: nil, text: message.text.isEmpty ? nil : message.text,
         media: nil, attachment: message.attachment, progress: message.progress,
@@ -98,10 +97,10 @@ public final class ConversationScreen {
   }
 
   private func row(_ message: Message, showsHeader: Bool, isFirstUnread: Bool) -> Row {
-    let path = "\(APIClient.messages(requestID))/\(message.id)/photo"
+    let path = "\(conversation.path)/\(message.id)/photo"
     let author = message.isMine ? "Vous" : message.author
     return Row(
-      id: message.id, isOurs: message.side == Self.side,
+      id: message.id, isOurs: message.side == conversation.side,
       header: showsHeader ? "\(author) · \(message.date.recent())" : nil,
       text: message.text, media: message.media?.media(path: path), attachment: nil, progress: nil,
       status: message.heldUntil == nil ? .sent : .held, isFirstUnread: isFirstUnread)
@@ -123,14 +122,14 @@ public final class ConversationScreen {
   }
 
   public func refresh() async {
-    outbox.listen(to: requestID) { [weak self] in await self?.receive($0) }
+    outbox.listen(to: conversation) { [weak self] in await self?.receive($0) }
     if case .failed = state { state = .loading }
     // Une vidéo change d'état sans nouveau message : la conversation est alors relue en entier
     let isPreparing = items.contains { $0.media?.media(path: "").state == .preparing }
     do throws(APIError) {
       merge(
-        try await session.api.conversation(
-          requestID: requestID, after: isPreparing ? nil : cursor))
+        try await session.api.messages(
+          conversation, after: isPreparing ? nil : cursor))
       warning = nil
     } catch {
       guard !Task.isCancelled else { return }
@@ -157,7 +156,7 @@ public final class ConversationScreen {
     cursor = next.items.last?.id ?? cursor
     // À la première lecture seulement : le repère ne bouge plus ensuite
     if state != .loaded, next.unreadCount > 0 {
-      let received = items.filter { $0.side != Self.side }
+      let received = items.filter { $0.side != conversation.side }
       firstUnreadID = received.suffix(next.unreadCount).first?.id
     }
     state = .loaded
@@ -165,23 +164,23 @@ public final class ConversationScreen {
 
   /// Échec sans conséquence : la prochaine relecture recommence.
   private func markRead() async {
-    let received = items.count { $0.side != Self.side }
+    let received = items.count { $0.side != conversation.side }
     guard received != readCount else { return }
-    if (try? await session.api.markRead(requestID: requestID)) != nil { readCount = received }
+    if (try? await session.api.markRead(conversation)) != nil { readCount = received }
   }
 
   // MARK: Envoi
 
   /// Gardé au fur et à mesure : quitter la conversation, ou l'application, ne le perd pas.
   public var draft: MessageDraft {
-    get { outbox.draft(requestID) }
-    set { outbox.set(draft: newValue, for: requestID) }
+    get { outbox.draft(conversation) }
+    set { outbox.set(draft: newValue, for: conversation) }
   }
 
   /// Le message apparaît tout de suite ; il est envoyé ou marqué en échec ensuite, même conversation quittée.
-  public func send() async { await outbox.sendDraft(requestID) }
-  public func retry(_ id: String) async { await outbox.retry(id, requestID) }
-  public func discard(_ id: String) { outbox.discard(id, requestID) }
+  public func send() async { await outbox.sendDraft(conversation) }
+  public func retry(_ id: String) async { await outbox.retry(id, conversation) }
+  public func discard(_ id: String) { outbox.discard(id, conversation) }
 
   private var outbox: MessageOutbox { session.outbox }
 

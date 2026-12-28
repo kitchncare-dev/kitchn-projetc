@@ -39,11 +39,7 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
 
   /// Une valeur inconnue (ajoutée à l'API après cette version) garde un libellé neutre.
   public var spaceLabel: String {
-    switch type {
-    case "CUSTOMER": "Espace restaurateur"
-    case "TECHNICIAN": "Espace technicien"
-    default: "Organisation"
-    }
+    Space(rawValue: type)?.label ?? "Organisation"
   }
 
   public var roleLabel: String {
@@ -63,6 +59,18 @@ public struct Organization: Decodable, Equatable, Identifiable, Sendable {
   }
 }
 
+public enum Space: String, CaseIterable, Sendable {
+  case customer = "CUSTOMER"
+  case technician = "TECHNICIAN"
+
+  public var label: String {
+    switch self {
+    case .customer: "Espace restaurateur"
+    case .technician: "Espace technicien"
+    }
+  }
+}
+
 public struct Account: Equatable, Sendable {
   public let user: User
   public let organizations: [Organization]
@@ -72,7 +80,10 @@ public struct Account: Equatable, Sendable {
     organizations.filter { $0.type == "CUSTOMER" }
   }
 
-  public var hasTechnicianSpace: Bool { organizations.contains { $0.type == "TECHNICIAN" } }
+  /// Espaces ouverts à la personne ; un artisan peut aussi tenir un restaurant.
+  public var spaces: [Space] {
+    Space.allCases.filter { space in organizations.contains { $0.type == space.rawValue } }
+  }
 }
 
 struct Page<Item: Decodable & Sendable>: Decodable, Sendable {

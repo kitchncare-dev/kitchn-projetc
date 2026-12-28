@@ -1,0 +1,108 @@
+import Foundation
+import Observation
+
+/// Une mission, du départ à l'arrivée. Chaque action prévient le client : elle se confirme en ligne.
+@MainActor
+@Observable
+public final class MissionScreen {
+  public enum State: Equatable, Sendable {
+    case loading
+    /// `warning` : dernière lecture échouée, l'écran n'est peut-être plus à jour
+    case loaded(Mission, warning: String?)
+    /// Terminée, retirée par le client ou confiée à un autre technicien
+    case ended
+    case failed(message: String)
+  }
+
+  public enum Action: Equatable, Sendable {
+    case startTravel, confirmOnTheWay, confirmArrival, withdraw
+  }
+
+  public private(set) var state = State.loading
+  /// Action en cours d'envoi
+  public private(set) var running: Action?
+  public private(set) var error: String?
+  /// `nil` s'il n'a pas pu être lu
+  public private(set) var unreadMessages: Int?
+  /// Désistement enregistré : l'écran se ferme
+  public private(set) var isWithdrawn = false
+  /// Code du client : quatre chiffres, sans rien d'autre
+  public var code = "" {
+    didSet {
+      let digits = String(code.filter { $0.isASCII && $0.isNumber }.prefix(4))
+      if digits != code { code = digits }
+    }
+  }
+
+  private let session: AppSession
+  private let missionID: String
+
+  public init(session: AppSession, missionID: String) {
+    self.session = session
+    self.missionID = missionID
+  }
+
+  public var conversation: ConversationID { .assignment(missionID) }
+
+  /// Tant que l'écran est affiché : le client peut écrire ou annuler, et l'API demander une confirmation.
+  public func follow(every interval: Duration = .seconds(15)) async {
+    while !Task.isCancelled, state != .ended, !isWithdrawn {
+      await refresh()
+      try? await Task.sleep(for: interval)
+    }
+  }
+
+  public func refresh() async {
+    guard running == nil else { return }
+    if case .failed = state { state = .loading }
+    async let unread = session.api.unreadMessages(conversation)
+    do throws(APIError) {
+      let mission = try await session.api.mission(id: missionID)
+      // Une action a abouti pendant la lecture : sa réponse est plus récente
+      if running == nil { state = .loaded(mission, warning: nil) }
+    } catch {
+      guard !Task.isCancelled, running == nil else { return }
+      switch (error, state) {
+      case (.sessionEnded, _): return session.end()
+      case (.refused(404, _, _), _): state = .ended
+      case (_, .loaded(let mission, _)): state = .loaded(mission, warning: error.message)
+      default: state = .failed(message: error.message)
+      }
+    }
+    unreadMessages = await unread
+  }
+
+  public func perform(_ action: Action) async {
+    guard running == nil else { return }
+    error = nil
+    if action == .confirmArrival, code.count != 4 {
+      error = "Le code du client a quatre chiffres."
+      return
+    }
+    running = action
+    do throws(APIError) {
+      switch action {
+      case .startTravel: show(try await session.api.startTravel(missionID: missionID))
+      case .confirmOnTheWay: show(try await session.api.confirmOnTheWay(missionID: missionID))
+      case .confirmArrival:
+        show(try await session.api.confirmArrival(missionID: missionID, code: code))
+        code = ""
+      case .withdraw:
+        try await session.api.withdraw(missionID: missionID)
+        isWithdrawn = true
+      }
+      running = nil
+    } catch {
+      running = nil
+      if error == .sessionEnded { return session.end() }
+      self.error = error.message
+      // La mission a pu changer entre-temps : annulée, ou déjà confirmée
+      switch error {
+      case .refused(404, _, _), .refused(409, _, _): await refresh()
+      default: break
+      }
+    }
+  }
+
+  private func show(_ mission: Mission) { state = .loaded(mission, warning: nil) }
+}

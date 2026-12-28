@@ -133,25 +133,10 @@ struct RequestTrackingView: View {
         LabeledContent("Déplacement", value: fee)
       }
       if tracking.hasConversation {
-        NavigationLink {
-          ConversationView(
-            session: session, requestID: requestID,
-            technician: tracking.details.technicianName ?? "Messages", library: library)
-        } label: {
-          Label {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Messages")
-              if let notice = session.outbox.notice(for: requestID) {
-                Text(notice)
-                  .font(.subheadline)
-                  .foregroundStyle(Color(.inkMuted))
-              }
-            }
-          } icon: {
-            Image(systemName: "bubble.left.and.bubble.right")
-          }
-        }
-        .badge(tracking.unreadMessages ?? 0)
+        MessagesRow(
+          session: session, conversation: .request(requestID),
+          counterpart: tracking.details.technicianName ?? "Messages",
+          unread: tracking.unreadMessages, library: library)
       }
     }
   }
