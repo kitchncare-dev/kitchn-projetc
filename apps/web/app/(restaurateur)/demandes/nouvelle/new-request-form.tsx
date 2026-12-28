@@ -37,7 +37,7 @@ import { MediaPicker } from "@/components/ui/media-picker";
 import { cn } from "@/lib/utils";
 import { compressPhoto } from "@/lib/photo-compression";
 import { videoCapabilities } from "@/lib/video-actions";
-import { checkVideo, uploadVideo, type VideoCapabilities } from "@/lib/video-upload";
+import { prepareVideo, shortenedNotice, uploadVideo, type VideoCapabilities } from "@/lib/video-upload";
 import { SearchRadar } from "@/components/customer/search-radar";
 
 export type EquipmentOption = {
@@ -271,6 +271,8 @@ function RequestForm({
   const [photos, setPhotos] = useState<File[]>([]);
   // Vidéos (ADR 0026) : seulement si l'API les accepte, envoyées en ligne après les photos
   const [videos, setVideos] = useState<File[]>([]);
+  /** Vidéos réduites à leurs premières secondes : c'est dit avant l'envoi. */
+  const [shortened, setShortened] = useState<ReadonlySet<File>>(new Set());
   const [videoCaps, setVideoCaps] = useState<VideoCapabilities | null>(null);
   // Photos en cours de compression : l'envoi attend, sinon elles partiraient sans être jointes
   const [preparing, setPreparing] = useState(0);
@@ -484,21 +486,27 @@ function RequestForm({
     });
   };
 
-  /** Vidéos choisies : format, taille et durée (45 s) vérifiés tout de suite, avant l'envoi. */
+  /** Vidéos choisies : contrôlées tout de suite, et réduites à leurs 45 premières secondes si elles sont plus longues. */
   const addVideos = async (chosen: File[]) => {
     if (!videoCaps) return;
     const accepted: File[] = [];
     const refused: string[] = [];
+    const cut: File[] = [];
     setPreparing((count) => count + chosen.length);
     try {
       for (const file of chosen) {
-        const problem = await checkVideo(file, videoCaps);
-        if (problem) refused.push(problem);
-        else accepted.push(file);
+        const prepared = await prepareVideo(file, videoCaps);
+        if (!prepared.ok) {
+          refused.push(prepared.message);
+          continue;
+        }
+        accepted.push(prepared.file);
+        if (prepared.shortened) cut.push(prepared.file);
       }
     } finally {
       setPreparing((count) => count - chosen.length);
     }
+    setShortened((current) => new Set([...current, ...cut]));
     setVideos((current) =>
       [...current, ...accepted].slice(0, Math.max(0, Math.min(MAX_VIDEOS, maxPhotos - photos.length))),
     );
@@ -998,7 +1006,7 @@ function RequestForm({
       <Section title={videoCaps ? "Photos et vidéos" : "Photos"}>
         <p className="-mt-2 text-sm text-muted-foreground">
           Facultatif : la plaque signalétique, le message d&apos;erreur
-          {videoCaps ? `, une vidéo du bruit ou de la fuite (${videoCaps.maxDurationS} secondes au plus)` : ""}.
+          {videoCaps ? `, une vidéo du bruit ou de la fuite (coupée au-delà de ${videoCaps.maxDurationS} secondes)` : ""}.
         </p>
         {photos.length > 0 ? (
           <ul className="flex flex-col gap-2">
@@ -1034,7 +1042,14 @@ function RequestForm({
               >
                 <span className="flex min-w-0 items-center gap-2 text-sm">
                   <Video aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{video.name}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{video.name}</span>
+                    {videoCaps && shortened.has(video) ? (
+                      <span role="status" className="text-muted-foreground">
+                        {shortenedNotice(videoCaps)}
+                      </span>
+                    ) : null}
+                  </span>
                 </span>
                 <Button
                   type="button"
@@ -1065,7 +1080,7 @@ function RequestForm({
         {videoCaps && videos.length < MAX_VIDEOS && photos.length + videos.length < maxPhotos ? (
           <MediaPicker
             kind="video"
-            hint={`${videoCaps.maxDurationS} secondes au plus.`}
+            hint={`Au-delà de ${videoCaps.maxDurationS} secondes, la vidéo est coupée.`}
             multiple
             onFiles={(files) => void addVideos(files)}
           >

@@ -226,15 +226,16 @@ struct ConversationTests {
     #expect(await server.count("PUT depot") == 3)
   }
 
-  @Test("vidéo trop longue, trop lourde ou d'un autre format : refusée avant l'envoi")
+  @Test("vidéo trop longue : coupée, et annoncée ; trop lourde ou d'un autre format : refusée")
   func videoLimits() async throws {
     let limits = try #require(try await screen(Sample.conversation([])).videoLimits)
     let small = try clip()
-    #expect(limits.refusal(of: small, lasting: 45.4) == nil)
-    #expect(limits.refusal(of: small, lasting: nil) == nil)
-    #expect(limits.refusal(of: small, lasting: 61)?.contains("dure 61 secondes") == true)
+    #expect(limits.shorteningNotice(lasting: 45.4) == nil)
+    #expect(limits.shorteningNotice(lasting: nil) == nil)
+    #expect(limits.shorteningNotice(lasting: 61)?.contains("45 premières secondes") == true)
+    #expect(limits.refusal(of: small) == nil)
     let tight = VideoLimits(isEnabled: true, maximumDuration: 45, maximumSize: 4)
-    #expect(tight.refusal(of: small, lasting: 10)?.contains("trop lourde") == true)
+    #expect(tight.refusal(of: small)?.contains("trop lourde") == true)
     #expect(UploadedVideo(copying: URL(filePath: "/tmp/clip.avi")) == nil)
   }
 

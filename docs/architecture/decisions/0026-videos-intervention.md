@@ -86,7 +86,7 @@ Le dépôt se fait en trois temps :
 
 **Durée** :
 
-- 45 secondes au plus. Le navigateur refuse au choix une vidéo plus longue, quand il sait lire sa durée.
+- 45 secondes au plus. Une vidéo plus longue est réduite à ses 45 premières secondes **avant l'envoi**, par le navigateur ou l'application iPhone, sans réencodage, et la personne en est prévenue (décision du propriétaire du 2026-12-28 ; avant, elle était refusée).
 - Le job coupe à 45 s (`-t 45`) par sécurité : une demande déjà envoyée ne se retrouve jamais avec une vidéo morte.
 
 **Sortie** :

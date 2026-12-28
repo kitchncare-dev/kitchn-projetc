@@ -47,12 +47,16 @@ public struct VideoLimits: Decodable, Equatable, Sendable {
     case maximumSize = "max_bytes"
   }
 
-  /// Raison de ne pas envoyer cette vidéo ; `nil` si elle peut partir. Durée illisible : l'API tranchera.
-  public func refusal(of video: UploadedVideo, lasting seconds: Double?) -> String? {
-    if let seconds, seconds.isFinite, seconds > Double(maximumDuration) + 0.5 {
-      return
-        "Cette vidéo dure \(Int(seconds.rounded())) secondes : \(maximumDuration) au plus. Raccourcissez-la dans Photos."
-    }
+  /// Vidéo trop longue : ce qui en sera envoyé, à dire avant l'envoi. `nil` si elle part entière, ou si sa durée est
+  /// illisible : le serveur la coupe alors lui-même.
+  public func shorteningNotice(lasting seconds: Double?) -> String? {
+    // Une demi-seconde de tolérance : les téléphones arrondissent la durée affichée
+    guard let seconds, seconds.isFinite, seconds > Double(maximumDuration) + 0.5 else { return nil }
+    return "Seules les \(maximumDuration) premières secondes de cette vidéo seront envoyées."
+  }
+
+  /// Raison de ne pas envoyer cette vidéo ; `nil` si elle peut partir.
+  public func refusal(of video: UploadedVideo) -> String? {
     if video.size > maximumSize {
       return
         "Cette vidéo est trop lourde (\(maximumSize / 1_048_576) Mo au plus). Raccourcissez-la dans Photos."

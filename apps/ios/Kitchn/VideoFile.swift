@@ -22,6 +22,19 @@ func videoDuration(_ url: URL) async -> Double? {
   try? await AVURLAsset(url: url).load(.duration).seconds
 }
 
+/// Copie réduite à ses premières secondes, sans perte de qualité ; `nil` si la vidéo ne peut pas être coupée.
+func shortened(_ video: UploadedVideo, to seconds: Int) async -> UploadedVideo? {
+  let asset = AVURLAsset(url: video.url)
+  guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough)
+  else { return nil }
+  export.timeRange = CMTimeRange(
+    start: .zero, duration: CMTime(value: CMTimeValue(seconds), timescale: 1))
+  let output = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+  defer { try? FileManager.default.removeItem(at: output) }
+  guard (try? await export.export(to: output, as: .mov)) != nil else { return nil }
+  return UploadedVideo(copying: output)
+}
+
 private func firstFrame(_ url: URL) async -> UIImage? {
   let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
   generator.appliesPreferredTrackTransform = true

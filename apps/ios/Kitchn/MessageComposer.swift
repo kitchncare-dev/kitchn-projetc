@@ -13,6 +13,8 @@ struct MessageComposer: View {
   @State private var isTakingPhoto = false
   /// Média refusé avant l'envoi : la raison
   @State private var refusal: String?
+  /// Vidéo raccourcie : ce qui en sera envoyé
+  @State private var notice: String?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -20,10 +22,18 @@ struct MessageComposer: View {
       if let attachment {
         HStack {
           AttachmentThumbnail(attachment: attachment, side: 56)
-          Button("Retirer", systemImage: "xmark") { self.attachment = nil }
-            .labelStyle(.iconOnly)
-            .tint(Color(.ink))
-            .frame(minWidth: 44, minHeight: 44)
+          Button("Retirer", systemImage: "xmark") {
+            self.attachment = nil
+            notice = nil
+          }
+          .labelStyle(.iconOnly)
+          .tint(Color(.ink))
+          .frame(minWidth: 44, minHeight: 44)
+        }
+        if let notice {
+          Label(notice, systemImage: "scissors")
+            .font(.footnote)
+            .foregroundStyle(Color(.inkMuted))
         }
       }
       HStack(alignment: .bottom, spacing: 4) {
@@ -135,6 +145,7 @@ struct MessageComposer: View {
       refusal = "Cette photo est illisible. Choisissez-en une autre."
       return nil
     }
+    notice = nil
     return .photo(UploadedFile(jpeg: reduced))
   }
 
@@ -143,8 +154,19 @@ struct MessageComposer: View {
       refusal = "Cette vidéo est illisible. Choisissez-en une autre."
       return nil
     }
-    refusal = limits.refusal(of: video, lasting: await videoDuration(video.url))
-    return refusal == nil ? .video(video) : nil
+    let warning = limits.shorteningNotice(lasting: await videoDuration(video.url))
+    var ready = video
+    if warning != nil {
+      guard let short = await shortened(video, to: limits.maximumDuration) else {
+        refusal = "Cette vidéo n'a pas pu être raccourcie. Raccourcissez-la dans Photos."
+        return nil
+      }
+      ready = short
+    }
+    refusal = limits.refusal(of: ready)
+    guard refusal == nil else { return nil }
+    notice = warning
+    return .video(ready)
   }
 
   private func send() {
@@ -152,6 +174,7 @@ struct MessageComposer: View {
     self.text = ""
     self.attachment = nil
     refusal = nil
+    notice = nil
     Task { await screen.send(text: text, attachment: attachment) }
   }
 }
