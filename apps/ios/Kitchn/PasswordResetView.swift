@@ -12,12 +12,13 @@ struct PasswordResetView: View {
   var body: some View {
     Group {
       if form.isSent {
-        ContentUnavailableView(
-          "Consultez votre messagerie",
-          systemImage: "envelope",
-          description: Text(
-            "Si un compte existe avec l'adresse \(form.email), un lien vient de lui être envoyé. Il est valable 30 minutes."
-          ))
+        Screen {
+          EmptyState(
+            "Consultez votre messagerie", icon: "envelope",
+            message:
+              "Si un compte existe avec l'adresse \(form.email), un lien vient de lui être envoyé. Il est valable 30 minutes."
+          )
+        }
       } else {
         fields
       }
@@ -29,7 +30,7 @@ struct PasswordResetView: View {
   }
 
   private var fields: some View {
-    Form {
+    Screen {
       Section {
         LabeledField("Adresse e-mail") {
           TextField("", text: $form.email)
@@ -44,10 +45,8 @@ struct PasswordResetView: View {
       Section {
         if let error = form.error { FormError(message: error) }
         PrimaryButton("Recevoir un lien", isRunning: form.isSending) { await form.submit() }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
+          .bare()
       }
     }
-    .scrollContentBackground(.hidden)
   }
 }

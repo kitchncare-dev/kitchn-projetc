@@ -27,18 +27,15 @@ struct ZoneView: View {
   @ViewBuilder private var content: some View {
     switch form.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await form.refresh() }
+      FailureScreen(message: message) { await form.refresh() }
     case .loaded:
-      Form {
+      Screen {
         if !form.canEdit { LockedProfileNotice() }
         fields
           .disabled(!form.canEdit || form.isSaving)
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .toolbar {
         // Le pavé numérique n'a pas de touche pour le fermer
@@ -63,7 +60,7 @@ struct ZoneView: View {
           focus = nil
           form.choose(suggestion)
         }
-        .frame(minHeight: 44)
+        .buttonStyle(.textLink)
       }
       LabeledField("Complément, facultatif") {
         TextField("Bâtiment, étage", text: $form.complement)
@@ -89,10 +86,9 @@ struct ZoneView: View {
       Text("Votre atelier ou votre domicile. Elle n'est jamais montrée aux clients.")
     }
     Section("Distance") {
-      Stepper(value: $form.radius, in: ZoneForm.radii, step: 5) {
-        LabeledContent("Rayon", value: "\(form.radius) km")
-          .monospacedDigit()
-      }
+      QuantityField(
+        label: "Rayon", text: "\(form.radius) km", value: $form.radius, range: ZoneForm.radii,
+        step: 5)
       LabeledField("Départements entiers, facultatif") {
         TextField("69, 2A", text: $form.departments)
           .keyboardType(.numbersAndPunctuation)
@@ -114,7 +110,7 @@ struct ZoneView: View {
   @ViewBuilder private func problem(_ field: ZoneForm.Field) -> some View {
     if let error = form.errors[field] {
       Label(error, systemImage: "exclamationmark.circle")
-        .font(.subheadline)
+        .font(.meta)
         .foregroundStyle(Color(.danger))
     }
   }

@@ -37,13 +37,11 @@ struct TeamView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     case .loaded(let members):
-      List {
+      Screen {
         if let error = screen.error, !isAdding { Section { FormError(message: error) } }
         ForEach(members) { TeamMemberSection(screen: screen, member: $0) }
         Section {
@@ -51,13 +49,11 @@ struct TeamView: View {
             screen.clearError()
             isAdding = true
           }
-          .frame(minHeight: 44)
+          .bare()
         } footer: {
           Text("Chacun a son compte et reçoit les demandes de sa zone et de ses compétences.")
         }
       }
-      .listSectionSpacing(12)
-      .scrollContentBackground(.hidden)
       .refreshable { await screen.refresh() }
     }
   }
@@ -70,25 +66,25 @@ private struct TeamMemberSection: View {
 
   var body: some View {
     Section {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(member.isOwner ? "\(member.name) · vous" : member.name)
-          .font(.headline)
-        Text(member.email)
-        Text(member.status)
+      HStack(spacing: 12) {
+        Avatar(name: member.name)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(member.isOwner ? "\(member.name) · vous" : member.name)
+            .font(.cardTitle)
+          Text(member.email)
+          Text(member.status)
+        }
+        .font(.meta)
       }
-      .font(.subheadline)
-      .padding(.vertical, 4)
       .accessibilityElement(children: .combine)
       if member.canRenewPassword {
         Button("Nouveau mot de passe provisoire") {
           Task { await screen.renewPassword(member) }
         }
-        .frame(minHeight: 44)
         .disabled(screen.isChanging)
       }
       if member.canRemove {
         Button("Retirer de l'équipe", role: .destructive) { isRemoving = true }
-          .frame(minHeight: 44)
           .disabled(screen.isChanging)
           .alert("Retirer \(member.name) ?", isPresented: $isRemoving) {
             Button("Retirer", role: .destructive) {
@@ -118,7 +114,6 @@ private struct TeamSheet: View {
           NewMemberForm(screen: screen)
         }
       }
-      .scrollContentBackground(.hidden)
       .background(Color(.paper))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -141,7 +136,7 @@ private struct NewMemberForm: View {
   @State private var phone = ""
 
   var body: some View {
-    Form {
+    Screen {
       Section {
         LabeledField("Prénom") { TextField("Karim", text: $firstName) }
         LabeledField("Nom") { TextField("Benali", text: $lastName) }
@@ -164,6 +159,7 @@ private struct NewMemberForm: View {
           _ = await screen.add(
             firstName: firstName, lastName: lastName, email: email, phone: phone)
         }
+        .bare()
       }
     }
     .scrollDismissesKeyboard(.interactively)
@@ -176,13 +172,12 @@ private struct CredentialsView: View {
   @State private var isCopied = false
 
   var body: some View {
-    List {
+    Screen {
       Section {
         LabeledContent("E-mail", value: credentials.member.email)
         LabeledContent("Mot de passe") {
           Text(credentials.password)
             .font(.title3.monospaced())
-            .foregroundStyle(Color(.ink))
             .privacySensitive()
         }
         Button(isCopied ? "Copié" : "Copier le mot de passe") {
@@ -192,7 +187,6 @@ private struct CredentialsView: View {
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(300)])
           isCopied = true
         }
-        .frame(minHeight: 44)
       } header: {
         Text("À transmettre à \(credentials.member.firstName)")
       } footer: {

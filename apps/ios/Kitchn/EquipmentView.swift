@@ -33,11 +33,9 @@ struct EquipmentView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     case .loaded(let content):
       page(content)
     }
@@ -45,17 +43,17 @@ struct EquipmentView: View {
 
   private func page(_ content: EquipmentScreen.Content) -> some View {
     let record = content.record
-    return List {
+    return Screen {
       Section {
         VStack(alignment: .leading, spacing: 8) {
-          Text(record.title)
-            .font(.title2.bold())
+          CardHeading(name: record.title, font: .pageTitle)
+            .accessibilityAddTraits(.isHeader)
           Text(record.place)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
           if record.isArchived { Pill("Archivé", tone: .neutral) }
         }
-        .padding(.vertical, 4)
+        .bare()
         if let error = screen.error { FormError(message: error) }
         if let requestNotice { Label(requestNotice, systemImage: "checkmark") }
       }
@@ -64,8 +62,7 @@ struct EquipmentView: View {
           PrimaryButton("Demander une intervention", icon: "wrench.and.screwdriver") {
             isRequesting = true
           }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
+          .bare()
         }
       }
       if !content.facts.isEmpty || record.description != nil {
@@ -82,13 +79,12 @@ struct EquipmentView: View {
           EquipmentHistoryView(session: session, equipment: record)
         } label: {
           Label("Historique", systemImage: "clock.arrow.circlepath")
+            .font(.emphasis)
         }
-        .frame(minHeight: 44)
+        .buttonStyle(.open)
       }
       management(record)
     }
-    .listSectionSpacing(20)
-    .scrollContentBackground(.hidden)
     .refreshable { await screen.refresh() }
     .sheet(isPresented: $isRequesting) {
       NewRequestView(session: session, organization: organization, equipment: record) { outcome in
@@ -113,7 +109,7 @@ struct EquipmentView: View {
       Section {
         if record.canUpdate {
           Button("Modifier la fiche") { isEditing = true }
-            .frame(minHeight: 44)
+            .bare()
             .sheet(isPresented: $isEditing) {
               EquipmentEditView(session: session, record: record) { saved in
                 Task { await screen.show(saved) }
@@ -122,18 +118,17 @@ struct EquipmentView: View {
         }
         if record.canMove {
           Button("Déplacer") { isMoving = true }
-            .frame(minHeight: 44)
             .sheet(isPresented: $isMoving) {
               EquipmentMoveView(screen: screen, organizationID: organization.id)
             }
         }
         if record.canArchive {
           Button("Archiver", role: .destructive) { isArchiving = true }
-            .frame(minHeight: 44)
+            .bare()
         }
         if record.canRestore {
           Button("Restaurer") { Task { await screen.setArchived(false) } }
-            .frame(minHeight: 44)
+            .bare()
         }
       }
       .disabled(screen.isChanging)
@@ -179,8 +174,7 @@ private struct EquipmentDocumentsSection: View {
             Button("Abandonner", role: .destructive) { screen.discardFile() }
           }
         }
-        .buttonStyle(.borderless)
-        .frame(minHeight: 44)
+        .buttonStyle(.textLink)
       } else if canAdd {
         PhotoPicker(acceptsPDF: true) { file in
           if file.isPDF {
@@ -222,7 +216,7 @@ private struct EquipmentEditView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         Section {
           LabeledField("Nom, facultatif") { TextField("Four du fond", text: $form.name) }
           LabeledField("Modèle") { TextField("Modèle", text: $form.model) }
@@ -246,11 +240,9 @@ private struct EquipmentEditView: View {
             onSaved(saved)
             dismiss()
           }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
+          .bare()
         }
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .background(Color(.paper))
       .navigationTitle("Modifier la fiche")

@@ -18,7 +18,6 @@ struct PhotoPicker: View {
     } else {
       if UIImagePickerController.isSourceTypeAvailable(.camera) {
         Button("Prendre une photo", systemImage: "camera") { isTakingPhoto = true }
-          .frame(minHeight: 44)
           .fullScreenCover(isPresented: $isTakingPhoto) {
             Camera { shot in
               isTakingPhoto = false
@@ -31,7 +30,6 @@ struct PhotoPicker: View {
       PhotosPicker(selection: $picked, matching: .images, preferredItemEncoding: .current) {
         Label("Choisir une photo", systemImage: "photo.on.rectangle")
       }
-      .frame(minHeight: 44)
       .onChange(of: picked) { _, item in
         guard let item else { return }
         picked = nil
@@ -39,7 +37,6 @@ struct PhotoPicker: View {
       }
       if acceptsPDF {
         Button("Choisir un PDF", systemImage: "doc.text") { isChoosingPDF = true }
-          .frame(minHeight: 44)
           .fileImporter(isPresented: $isChoosingPDF, allowedContentTypes: [.pdf]) { result in
             // Un échec ici vient de l'app Fichiers, qui l'a déjà dit
             if case .success(let url) = result { read(url) }

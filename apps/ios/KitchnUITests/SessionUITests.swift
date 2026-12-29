@@ -72,7 +72,7 @@ final class SessionUITests: XCTestCase {
     let tab = account.tabBars.buttons["Compte"]
     XCTAssertTrue(tab.waitForExistence(timeout: 30))
     tab.tap()
-    XCTAssertTrue(account.buttons["Se déconnecter"].waitForExistence(timeout: 10))
+    XCTAssertTrue(account.buttons["Mon dossier"].waitForExistence(timeout: 10))
     capture(account, name: "06-compte-technicien-sombre")
 
     let signIn = launch("signedOut", dark: true, largeText: true)

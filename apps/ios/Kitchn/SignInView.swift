@@ -18,7 +18,8 @@ struct SignInView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
+        header
         Section {
           LabeledField("Adresse e-mail") {
             TextField("", text: $form.email)
@@ -37,8 +38,6 @@ struct SignInView: View {
               .focused($focus, equals: .password)
               .onSubmit { Task { await form.submit() } }
           }
-        } header: {
-          header
         }
 
         Section {
@@ -47,17 +46,13 @@ struct SignInView: View {
             focus = nil
             await form.submit()
           }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
-        }
-
-        Section {
+          .bare()
           NavigationLink("Mot de passe oublié") {
             PasswordResetView(session: session, email: form.email)
           }
+          .buttonStyle(.textLink)
         }
       }
-      .scrollContentBackground(.hidden)
       .background(Color(.paper))
       .scrollDismissesKeyboard(.interactively)
       .navigationTitle("Connexion")
@@ -68,15 +63,15 @@ struct SignInView: View {
   private var header: some View {
     VStack(alignment: .leading, spacing: 8) {
       Text("Kitchn")
-        .font(.largeTitle.bold())
+        .font(.brand)
         .foregroundStyle(Color(.ink))
         .accessibilityAddTraits(.isHeader)
       Text(notice ?? "Accédez à vos demandes, missions et devis.")
-        .font(.body)
+        .font(.bodyText)
         .foregroundStyle(Color(.inkMuted))
     }
-    .textCase(nil)
-    .padding(.top, 32)
+    .padding(.top, 48)
     .padding(.bottom, 16)
+    .bare()
   }
 }

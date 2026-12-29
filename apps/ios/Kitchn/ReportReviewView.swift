@@ -21,13 +21,12 @@ struct ReportReviewView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         Section {
-          TextField("Motif", text: $reason, axis: .vertical)
-            .lineLimit(3...8)
-            .accessibilityLabel("Motif, facultatif")
-        } header: {
-          Text("Motif (facultatif)")
+          LabeledField("Motif, facultatif") {
+            TextField("Motif", text: $reason, axis: .vertical)
+              .lineLimit(3...8)
+          }
         } footer: {
           Text(
             "Pour un commentaire injurieux ou insultant. L'administration le relit et peut le masquer ; les notes restent."
@@ -38,9 +37,9 @@ struct ReportReviewView: View {
           PrimaryButton("Signaler cet avis", isRunning: reporter.isReporting) {
             if await report(reason) { dismiss() }
           }
+          .bare()
         }
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .background(Color(.paper))
       .navigationTitle("Signaler un avis")

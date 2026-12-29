@@ -15,20 +15,17 @@ struct FirstPasswordView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
+        Text("Choisissez votre mot de passe pour continuer.")
+          .foregroundStyle(Color(.inkMuted))
+          .bare()
         Section {
           LabeledField("Mot de passe provisoire") {
             SecureField("", text: $form.current)
               .textContentType(.password)
           }
-        } header: {
-          Text("Choisissez votre mot de passe pour continuer.")
-            .font(.body)
-            .textCase(nil)
-            .foregroundStyle(Color(.inkMuted))
         } footer: {
           Text("Celui que votre responsable vous a transmis.")
-            .foregroundStyle(Color(.inkMuted))
         }
         Section {
           LabeledField("Nouveau mot de passe") {
@@ -41,16 +38,13 @@ struct FirstPasswordView: View {
           }
         } footer: {
           Text("8 caractères au moins, dont un chiffre, une majuscule et un caractère spécial.")
-            .foregroundStyle(Color(.inkMuted))
         }
         Section {
           if let error = form.error { FormError(message: error) }
           PrimaryButton("Enregistrer", isRunning: form.isSending) { await form.submit() }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            .bare()
         }
       }
-      .scrollContentBackground(.hidden)
       .background(Color(.paper))
       .scrollDismissesKeyboard(.interactively)
       .navigationTitle("Bienvenue, \(account.user.firstName)")

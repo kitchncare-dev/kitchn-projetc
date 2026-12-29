@@ -10,6 +10,13 @@
 	<string>Pour enregistrer le son des vidéos envoyées à votre technicien.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Pendant un trajet, votre position estime l'heure d'arrivée et confirme votre présence chez le client.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>IBMPlexSans-Medium.ttf</string>
+		<string>IBMPlexSans-Regular.ttf</string>
+		<string>SpaceGrotesk-Bold.ttf</string>
+		<string>SpaceGrotesk-SemiBold.ttf</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

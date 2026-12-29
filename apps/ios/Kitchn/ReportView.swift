@@ -15,22 +15,19 @@ struct ReportView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         Section("La cause de la panne est-elle trouvée ?") {
-          Picker("La cause de la panne est-elle trouvée ?", selection: $form.isCauseIdentified) {
-            Text("Oui, cause identifiée").tag(true as Bool?)
-            Text("Pas encore").tag(false as Bool?)
+          ChoiceCards(selection: $form.isCauseIdentified, options: [true, false]) { answer in
+            Text(answer == true ? "Oui, cause identifiée" : "Pas encore")
           }
-          .pickerStyle(.inline)
-          .labelsHidden()
         }
         Section {
-          TextField("Constat", text: $form.findings, axis: .vertical)
-            .lineLimit(5...12)
-            .focused($isWriting)
-            .accessibilityIdentifier("findings")
-        } header: {
-          Text("Constat")
+          LabeledField("Constat") {
+            TextField("Constat", text: $form.findings, axis: .vertical)
+              .lineLimit(5...12)
+              .focused($isWriting)
+              .accessibilityIdentifier("findings")
+          }
         } footer: {
           Text("Ce que vous avez vérifié et trouvé, en termes simples : le client le lira.")
         }
@@ -43,11 +40,11 @@ struct ReportView: View {
             await onSent()
             dismiss()
           }
+          .bare()
         } footer: {
           Text("Il s'envoie une seule fois.")
         }
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .background(Color(.paper))
       .navigationTitle("Rapport rapide")

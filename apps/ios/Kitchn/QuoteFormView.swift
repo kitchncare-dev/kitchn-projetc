@@ -20,7 +20,7 @@ struct QuoteFormView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         if form.mode == .revision {
           Section {
             Text(
@@ -32,10 +32,9 @@ struct QuoteFormView: View {
         if form.mode == .first { availability }
         if form.showsSlots { slots }
         if form.mode != .slots {
-          Section("Message au client (facultatif)") {
+          LabeledField("Message au client, facultatif") {
             TextField("Message", text: $form.note, axis: .vertical)
               .lineLimit(3...8)
-              .accessibilityLabel("Message au client, facultatif")
           }
         }
         Section {
@@ -47,13 +46,13 @@ struct QuoteFormView: View {
             await onSent()
             dismiss()
           }
+          .bare()
         } footer: {
           Text(
             form.mode == .slots
               ? "Le prix du devis ne change pas." : "Le total et la TVA sont calculés à l'envoi.")
         }
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .background(Color(.paper))
       .navigationTitle(form.mode == .slots ? "Vos créneaux" : "Devis")
@@ -106,22 +105,20 @@ struct QuoteFormView: View {
             .focused($focus, equals: .price(line.id))
         }
         fieldError(.price(line.id))
-        Picker("TVA", selection: $line.vat) {
+        MenuField("TVA", current: QuoteForm.vatLabel(line.vat), selection: $line.vat) {
           ForEach(QuoteForm.vatRates, id: \.self) { Text(QuoteForm.vatLabel($0)).tag($0) }
         }
         Button("Retirer cette ligne", role: .destructive) {
           focus = nil
           form.removeLine(line.id)
         }
-        .frame(minHeight: 44)
       }
     }
     Section {
       fieldError(.lines)
       Button("Ajouter une pièce") { form.addLine(.part) }
-        .frame(minHeight: 44)
+        .bare()
       Button("Ajouter de la main-d'œuvre") { form.addLine(.labor) }
-        .frame(minHeight: 44)
     }
     .disabled(!form.canAddLine)
   }
@@ -129,7 +126,7 @@ struct QuoteFormView: View {
   @ViewBuilder private func fieldError(_ field: QuoteForm.Field) -> some View {
     if let error = form.errors[field] {
       Label(error, systemImage: "exclamationmark.circle")
-        .font(.subheadline)
+        .font(.meta)
         .foregroundStyle(Color(.danger))
     }
   }
@@ -139,7 +136,6 @@ struct QuoteFormView: View {
   private var availability: some View {
     Section {
       Toggle("Tout de suite, pendant cette visite", isOn: $form.isImmediate)
-        .tint(Color.accentColor)
     } header: {
       Text("Quand pouvez-vous intervenir ?")
     } footer: {
@@ -157,18 +153,20 @@ struct QuoteFormView: View {
         DatePicker("À partir de", selection: $slot.proposal.start, in: slot.proposal.range)
           // L'établissement est en Île-de-France, où que soit le téléphone
           .environment(\.timeZone, .paris)
-        Picker("Pendant", selection: $slot.proposal.duration) {
+          .fieldBox()
+          .bare()
+        MenuField(
+          "Pendant", current: "\(slot.proposal.duration) h", selection: $slot.proposal.duration
+        ) {
           ForEach(SlotProposal.durations, id: \.self) { Text("\($0) h").tag($0) }
         }
         if form.slots.count > 1 {
           Button("Retirer ce créneau", role: .destructive) { form.removeSlot(slot.id) }
-            .frame(minHeight: 44)
         }
       }
       fieldError(.slots)
       if form.canAddSlot {
         Button("Ajouter un créneau", systemImage: "clock") { form.addSlot() }
-          .frame(minHeight: 44)
       }
     } header: {
       Text("Vos créneaux pour la réparation")

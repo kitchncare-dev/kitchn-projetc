@@ -19,7 +19,7 @@ struct QuoteView: View {
     NavigationStack {
       Group {
         if case .loaded(let tracking, let warning) = screen.state, let quote = tracking.quote {
-          List {
+          Screen {
             if let warning { WarningRow(message: warning) }
             heading(quote)
             QuotePrices(quote: quote)
@@ -28,7 +28,6 @@ struct QuoteView: View {
             }
             answers(quote)
           }
-          .scrollContentBackground(.hidden)
           .refreshable { await screen.refresh() }
           .alert(title(quote), isPresented: $isConfirming) {
             buttons(quote)
@@ -36,7 +35,11 @@ struct QuoteView: View {
             Text(message(quote))
           }
         } else {
-          ContentUnavailableView("Devis indisponible", systemImage: "doc.text")
+          Screen {
+            EmptyState(
+              "Devis indisponible", icon: "doc.text", message: "Fermez cette page, puis rouvrez-le."
+            )
+          }
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,18 +58,18 @@ struct QuoteView: View {
     Section {
       VStack(alignment: .leading, spacing: 8) {
         Text(quote.title)
-          .font(.title2.bold())
+          .font(.pageTitle)
           .accessibilityAddTraits(.isHeader)
         if let slot = quote.slot {
           Label(slot, systemImage: "clock")
-            .fontWeight(.medium)
+            .font(.emphasis)
         }
         if let explanation = quote.explanation {
           Text(explanation)
             .foregroundStyle(Color(.inkMuted))
         }
       }
-      .padding(.vertical, 4)
+      .bare()
     }
   }
 
@@ -86,7 +89,6 @@ struct QuoteView: View {
               Text(slot.label)
                 .foregroundStyle(Color(.ink))
             }
-            .frame(minHeight: 44)
           }
         }
       }
@@ -98,6 +100,7 @@ struct QuoteView: View {
         PrimaryButton(
           "Réparer maintenant", icon: "wrench.and.screwdriver", isRunning: screen.isDeciding
         ) { confirm(.accept) }
+        .bare()
       }
       if quote.allows(.schedule) {
         if quote.allows(.accept) {
@@ -108,6 +111,7 @@ struct QuoteView: View {
           ) {
             confirm(.schedule)
           }
+          .bare()
         }
       }
       if quote.allows(.proposeSlot) {
@@ -122,8 +126,6 @@ struct QuoteView: View {
       }
       if quote.allows(.refuse) {
         Button("Refuser le devis", role: .destructive) { confirm(.refuse) }
-          .frame(maxWidth: .infinity, minHeight: 44)
-          .listRowSeparator(.hidden)
           .disabled(screen.isDeciding)
       }
     }
@@ -133,9 +135,6 @@ struct QuoteView: View {
     _ title: String, icon: String, action: @escaping @MainActor () -> Void
   ) -> some View {
     Button(title, systemImage: icon, action: action)
-      .frame(maxWidth: .infinity, minHeight: 44)
-      // Le filet commencerait au milieu de la ligne, sous le texte centré
-      .listRowSeparator(.hidden)
       .disabled(screen.isDeciding)
   }
 
@@ -192,8 +191,9 @@ struct QuotePrices: View {
           Text(line.price)
         } label: {
           Text(line.label)
-          if let detail = line.detail { Text(detail) }
+          if let detail = line.detail { Text(detail).font(.meta) }
         }
+        .ruled()
       }
     }
     Section("Total") {
@@ -201,9 +201,9 @@ struct QuotePrices: View {
       if quote.showsImmediateTotal {
         LabeledContent("Réparation immédiate") {
           Text(quote.immediateTotal)
-            .foregroundStyle(Color(.ink))
+            .font(.panelTitle)
         }
-        .fontWeight(.semibold)
+        .ruled()
       }
     }
   }
@@ -217,12 +217,14 @@ private struct SlotProposalView: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    Form {
+    Screen {
       Section {
         DatePicker("À partir de", selection: $proposal.start, in: proposal.range)
           // L'établissement est en Île-de-France, où que soit le téléphone
           .environment(\.timeZone, .paris)
-        Picker("Pendant", selection: $proposal.duration) {
+          .fieldBox()
+          .bare()
+        MenuField("Pendant", current: "\(proposal.duration) h", selection: $proposal.duration) {
           ForEach(SlotProposal.durations, id: \.self) { Text("\($0) h").tag($0) }
         }
       } header: {
@@ -232,14 +234,14 @@ private struct SlotProposalView: View {
       }
       Section {
         Text(proposal.label)
-          .fontWeight(.medium)
+          .font(.emphasis)
         if let error = screen.decisionError { FormError(message: error) }
         PrimaryButton("Envoyer au technicien", isRunning: screen.isDeciding) {
           if await screen.decide(.quote(id: quoteID, .propose(proposal))) { dismiss() }
         }
+        .bare()
       }
     }
-    .scrollContentBackground(.hidden)
     .background(Color(.paper))
     .navigationTitle("Proposer un créneau")
     .navigationBarTitleDisplayMode(.inline)

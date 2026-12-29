@@ -25,15 +25,12 @@ struct RequestListView: View {
   }
 
   var body: some View {
-    List {
-      Section {
-        Picker("Afficher les demandes", selection: $list.view) {
-          ForEach(RequestList.View.allCases, id: \.self) { Text($0.label) }
-        }
-        .pickerStyle(.segmented)
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-      }
+    Screen {
+      Tabs(
+        "Afficher les demandes", selection: $list.view,
+        options: Array(RequestList.View.allCases)
+      ) { $0.label }
+      placeholder
       if case .loaded(let content) = list.state {
         if let warning = content.warning { WarningRow(message: warning) }
         ForEach(content.requests) { request in
@@ -42,21 +39,19 @@ struct RequestListView: View {
               RequestRow(
                 request: request, showsEstablishment: content.hasSeveralEstablishments)
             }
+            .buttonStyle(.open)
           }
         }
         if content.hasMore {
           ProgressView()
             .accessibilityLabel("Chargement de la suite")
             .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .bare()
             .task(id: content.requests.count) { await list.loadMore() }
         }
       }
     }
-    .listSectionSpacing(12)
-    .scrollContentBackground(.hidden)
     .background(Color(.paper))
-    .overlay { placeholder }
     .navigationTitle("Demandes")
     .navigationDestination(for: String.self) { tracking($0) }
     .navigationDestination(item: $sentRequestID) { tracking($0) }
@@ -94,14 +89,9 @@ struct RequestListView: View {
   @ViewBuilder private var placeholder: some View {
     switch list.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingView()
     case .loaded(let content) where content.requests.isEmpty:
-      ContentUnavailableView(
-        emptyTitle, systemImage: "list.clipboard", description: Text(emptyText)
-      )
-      .allowsHitTesting(false)
+      EmptyState(emptyTitle, icon: "list.clipboard", message: emptyText)
     case .loaded:
       EmptyView()
     case .failed(let message):
@@ -132,24 +122,24 @@ private struct RequestRow: View {
   let showsEstablishment: Bool
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(request.equipment.name)
-        .font(.headline)
-      RequestPills(label: request.status.label, request: request)
+    VStack(alignment: .leading, spacing: 12) {
+      CardHeading(name: request.equipment.name)
+      RequestPills(
+        label: request.status.label, request: request,
+        needsAction: request.pendingDecision != nil)
       VStack(alignment: .leading, spacing: 2) {
         if showsEstablishment { Text(request.establishment.name) }
         if let urgency = request.urgencyLabel { Text(urgency) }
         Text(request.dateLabel)
       }
-      .font(.subheadline)
+      .font(.meta)
       .foregroundStyle(Color(.inkMuted))
       if let decision = request.pendingDecision {
         Label(decision, systemImage: "exclamationmark.circle")
-          .font(.subheadline.weight(.medium))
+          .font(.metaEmphasis)
           .foregroundStyle(Color.accentColor)
       }
     }
-    .padding(.vertical, 4)
     .accessibilityElement(children: .combine)
   }
 }

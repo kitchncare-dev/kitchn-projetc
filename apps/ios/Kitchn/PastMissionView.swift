@@ -16,7 +16,7 @@ struct PastMissionView: View {
   }
 
   var body: some View {
-    List {
+    Screen {
       if screen.isIncomplete {
         WarningRow(
           message: "Une partie n'a pas pu être lue. Tirez l'écran vers le bas pour réessayer.")
@@ -29,7 +29,7 @@ struct PastMissionView: View {
           if received.canReport {
             Section {
               Button("Signaler cet avis") { isReportingReview = true }
-                .frame(minHeight: 44)
+                .bare()
                 .sheet(isPresented: $isReportingReview) {
                   ReportReviewView(reporter: screen) { await screen.reportReview(reason: $0) }
                 }
@@ -47,9 +47,8 @@ struct PastMissionView: View {
               isShowingQuote = true
             } label: {
               LabeledContent(quote.technicianTitle, value: quote.total)
-                .foregroundStyle(Color(.ink))
-                .frame(minHeight: 44)
             }
+            .buttonStyle(.open)
             .accessibilityHint("Ouvre le devis")
             .sheet(isPresented: $isShowingQuote) { TechnicianQuoteView(quote: quote) }
           }
@@ -57,12 +56,12 @@ struct PastMissionView: View {
         if let diagnosis = details.diagnosis {
           Section("Votre rapport") {
             Text(diagnosis.title)
-              .fontWeight(.medium)
+              .font(.emphasis)
             Text(diagnosis.findings)
           }
         }
       } else {
-        Section { ProgressView().accessibilityLabel("Chargement") }
+        LoadingView()
       }
       Section {
         MessagesRow(
@@ -74,7 +73,7 @@ struct PastMissionView: View {
         VStack(alignment: .leading, spacing: 2) {
           if let name = screen.mission.place.name {
             Text(name)
-              .fontWeight(.medium)
+              .font(.emphasis)
           }
           Text(screen.mission.place.address)
         }
@@ -82,7 +81,6 @@ struct PastMissionView: View {
       }
       Section("Panne décrite par le client") { Text(screen.mission.description) }
     }
-    .scrollContentBackground(.hidden)
     .background(Color(.paper))
     .navigationTitle("Mission terminée")
     .navigationBarTitleDisplayMode(.inline)
@@ -90,17 +88,17 @@ struct PastMissionView: View {
     .task { await screen.refresh() }
   }
 
-  private var summary: some View {
+  @ViewBuilder private var summary: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      CardHeading(name: screen.mission.equipmentName, font: .pageTitle)
+        .accessibilityAddTraits(.isHeader)
+      if let outcome = screen.mission.outcome { Pill(outcome, tone: .success) }
+      Text(screen.mission.completed)
+        .font(.meta)
+        .foregroundStyle(Color(.inkMuted))
+    }
+    .bare()
     Section {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(screen.mission.equipmentName)
-          .font(.title2.bold())
-          .accessibilityAddTraits(.isHeader)
-        if let outcome = screen.mission.outcome { Pill(outcome, tone: .neutral) }
-        Text(screen.mission.completed)
-          .foregroundStyle(Color(.inkMuted))
-      }
-      .padding(.vertical, 4)
       LabeledContent("Acceptée le", value: screen.mission.accepted)
       if let fee = screen.mission.fee { LabeledContent("Perçu pour le déplacement", value: fee) }
     }

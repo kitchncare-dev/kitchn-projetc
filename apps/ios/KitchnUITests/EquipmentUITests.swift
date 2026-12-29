@@ -32,16 +32,13 @@ final class EquipmentUITests: XCTestCase {
     XCTAssertTrue(choose.waitForExistence(timeout: 10))
     choose.tap()
     let oven = app.buttons["Four mixte"]
-    XCTAssertTrue(oven.waitForExistence(timeout: 10))
-    oven.tap()
+    tap(oven, in: app)
     let levels = app.textFields["Niveaux"]
-    XCTAssertTrue(levels.waitForExistence(timeout: 10))
-    levels.tap()
+    tap(levels, in: app)
     levels.typeText("10\n")
     capture(app, name: "45-nouvel-equipement")
     let send = app.buttons["Ajouter l'équipement"]
-    for _ in 0..<6 where !send.exists || !send.isHittable { app.swipeUp() }
-    send.tap()
+    tap(send, in: app)
     XCTAssertTrue(app.staticTexts["Équipement ajouté"].waitForExistence(timeout: 10))
   }
 
@@ -49,8 +46,7 @@ final class EquipmentUITests: XCTestCase {
   @MainActor
   private func declareHistoryEntry(_ app: XCUIApplication) {
     let history = app.buttons["Historique"]
-    for _ in 0..<6 where !history.exists || !history.isHittable { app.swipeUp() }
-    history.tap()
+    tap(history, in: app)
     let add = app.buttons["Ajouter une ligne"]
     XCTAssertTrue(add.waitForExistence(timeout: 10))
     XCTAssertTrue(app.navigationBars["Historique"].waitForExistence(timeout: 10))
@@ -62,8 +58,7 @@ final class EquipmentUITests: XCTestCase {
     description.typeText("Joint de porte usé")
     app.buttons["OK"].tap()
     let send = app.buttons["Ajouter à l'historique"]
-    for _ in 0..<6 where !send.exists || !send.isHittable { app.swipeUp() }
-    send.tap()
+    tap(send, in: app)
     XCTAssertTrue(send.waitForNonExistence(timeout: 10))
   }
 

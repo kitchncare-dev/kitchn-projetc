@@ -25,19 +25,16 @@ struct ScheduleView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     case .loaded:
-      List {
+      Screen {
         if !screen.canEdit { LockedProfileNotice() }
         hours
           .disabled(!screen.canEdit || screen.isSaving)
         timeOff
       }
-      .scrollContentBackground(.hidden)
       .refreshable { await screen.refresh() }
     }
   }
@@ -45,17 +42,15 @@ struct ScheduleView: View {
   @ViewBuilder private var hours: some View {
     Section {
       Toggle("Je prends des interventions", isOn: $screen.isAvailable)
-        .tint(Color.accentColor)
+        .font(.emphasis)
     } footer: {
       Text("Désactivé, vous ne recevez plus de propositions.")
     }
     Section {
-      Picker("Horaires habituels", selection: $screen.hasFixedHours) {
-        Text("À toute heure").tag(false)
-        Text("Horaires fixes").tag(true)
+      ChoiceCards(selection: $screen.hasFixedHours, options: [false, true]) { isFixed in
+        Text(isFixed ? "Horaires fixes" : "À toute heure")
+          .font(.emphasis)
       }
-      .pickerStyle(.inline)
-      .labelsHidden()
     } header: {
       Text("Horaires habituels")
     } footer: {
@@ -79,11 +74,13 @@ struct ScheduleView: View {
         Text("Aucune absence prévue.")
           .foregroundStyle(Color(.inkMuted))
       }
-      ForEach(screen.timeOff) { TimeOffRow(screen: screen, timeOff: $0) }
+      ForEach(screen.timeOff) { timeOff in
+        TimeOffRow(screen: screen, timeOff: timeOff)
+          .ruled()
+      }
       if let error = screen.timeOffError, !isAddingTimeOff { FormError(message: error) }
       if screen.canEdit {
         Button("Ajouter une absence") { isAddingTimeOff = true }
-          .frame(minHeight: 44)
       }
     } header: {
       Text("Absences")
@@ -101,7 +98,7 @@ private struct DaySection: View {
   var body: some View {
     Section {
       Toggle(day.label, isOn: isOpen)
-        .tint(Color.accentColor)
+        .font(.emphasis)
       ForEach($screen.slots) { $slot in
         if slot.weekday == day {
           HStack(spacing: 8) {
@@ -120,20 +117,19 @@ private struct DaySection: View {
               screen.removeSlot(slot.id)
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
+            .foregroundStyle(Color(.ink))
+            .buttonStyle(.plain)
             .frame(width: 44, height: 44)
           }
-          .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         }
       }
       if let problem = screen.problem(day) {
         Label(problem, systemImage: "exclamationmark.circle")
-          .font(.subheadline)
+          .font(.meta)
           .foregroundStyle(Color(.danger))
       }
       if screen.canAddSlot(day) {
         Button("Ajouter une plage") { screen.addSlot(day) }
-          .frame(minHeight: 44)
           .accessibilityLabel("Ajouter une plage le \(day.label.lowercased())")
       }
     }
@@ -159,15 +155,14 @@ private struct TimeOffRow: View {
         Text(timeOff.period)
         if let reason = timeOff.reason {
           Text(reason)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if screen.canEdit {
         Button("Retirer") { isCancelling = true }
-          .buttonStyle(.borderless)
-          .frame(minHeight: 44)
+          .buttonStyle(.textLink)
           .disabled(screen.isChangingTimeOff)
           .accessibilityLabel("Retirer l'absence \(timeOff.period)")
           .alert("Retirer cette absence ?", isPresented: $isCancelling) {
@@ -193,26 +188,26 @@ private struct TimeOffFormView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         Section {
           DatePicker(
             "Premier jour", selection: $first, in: Date.current..., displayedComponents: .date
           )
           .onChange(of: first) { _, first in last = max(first, last) }
+          .fieldBox()
+          .bare()
           DatePicker("Dernier jour", selection: $last, in: first..., displayedComponents: .date)
+            .fieldBox()
         }
-        Section("Motif (facultatif)") {
-          TextField("Congés, formation", text: $reason)
-            .accessibilityLabel("Motif, facultatif")
-        }
+        LabeledField("Motif, facultatif") { TextField("Congés, formation", text: $reason) }
         Section {
           if let error = screen.timeOffError { FormError(message: error) }
           PrimaryButton("Ajouter l'absence", isRunning: screen.isChangingTimeOff) {
             if await screen.addTimeOff(from: first, to: last, reason: reason) { dismiss() }
           }
+          .bare()
         }
       }
-      .scrollContentBackground(.hidden)
       .background(Color(.paper))
       .navigationTitle("Nouvelle absence")
       .navigationBarTitleDisplayMode(.inline)

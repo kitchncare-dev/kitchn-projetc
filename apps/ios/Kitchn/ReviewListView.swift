@@ -25,19 +25,19 @@ struct ReviewListView: View {
   @ViewBuilder private var content: some View {
     switch list.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await list.refresh() }
+      FailureScreen(message: message) { await list.refresh() }
     case .loaded(let content) where content.items.isEmpty:
-      ContentUnavailableView(
-        "Aucun avis pour l'instant", systemImage: "star",
-        description: Text(
-          "Après chaque intervention terminée, le client a une semaine pour noter votre ponctualité et votre efficacité."
-        ))
+      Screen {
+        EmptyState(
+          "Aucun avis pour l'instant", icon: "star",
+          message:
+            "Après chaque intervention terminée, le client a une semaine pour noter votre ponctualité et votre efficacité."
+        )
+      }
     case .loaded(let content):
-      List {
+      Screen {
         if let warning = content.warning { WarningRow(message: warning) }
         Section {
           if let average = content.punctuality {
@@ -51,18 +51,15 @@ struct ReviewListView: View {
         } footer: {
           Text(content.count)
         }
-        .monospacedDigit()
         ForEach(content.items) { review($0) }
         if content.hasMore {
           ProgressView()
             .accessibilityLabel("Chargement de la suite")
             .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .bare()
             .task(id: content.items.count) { await list.loadMore() }
         }
       }
-      .listSectionSpacing(16)
-      .scrollContentBackground(.hidden)
       .refreshable { await list.refresh() }
     }
   }
@@ -72,14 +69,13 @@ struct ReviewListView: View {
       ReviewContent(review: item.received.review)
       if let status = item.received.reportStatus {
         Text(status)
-          .font(.subheadline)
+          .font(.meta)
       }
       if item.received.canReport {
         Button("Signaler cet avis") {
           list.clearReportError()
           reported = item
         }
-        .frame(minHeight: 44)
       }
     } footer: {
       Text(item.received.review.signature)

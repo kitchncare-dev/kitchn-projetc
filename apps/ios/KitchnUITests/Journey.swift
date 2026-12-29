@@ -20,6 +20,26 @@ extension XCTestCase {
     return app
   }
 
+  /// Attend un élément en faisant défiler l'écran : plus bas, il n'existe pas encore.
+  @MainActor
+  func reveal(
+    _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    _ = element.waitForExistence(timeout: 5)
+    for _ in 0..<10 where !element.exists || !element.isHittable { app.swipeUp() }
+    XCTAssertTrue(element.waitForExistence(timeout: 5), file: file, line: line)
+  }
+
+  @MainActor
+  func tap(
+    _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    reveal(element, in: app, file: file, line: line)
+    element.tap()
+  }
+
   @MainActor
   func capture(_ app: XCUIApplication, name: String) {
     let attachment = XCTAttachment(screenshot: app.screenshot())

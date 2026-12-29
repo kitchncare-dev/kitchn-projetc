@@ -30,9 +30,9 @@ struct ClosingSections: View {
       LabeledContent("Déplacement", value: price.travelFee)
       LabeledContent("Total") {
         Text(price.total)
-          .foregroundStyle(Color(.ink))
+          .font(.panelTitle)
       }
-      .fontWeight(.semibold)
+      .ruled()
     } header: {
       Text("Prix final")
     } footer: {
@@ -46,8 +46,7 @@ struct ClosingSections: View {
     } else if state.canReview {
       Section {
         PrimaryButton("Donner mon avis", icon: "star") { onReview() }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
+          .bare()
       }
     }
   }
@@ -91,10 +90,10 @@ struct InterventionReportSection: View {
     Section("Intervention") {
       VStack(alignment: .leading, spacing: 4) {
         Text(report.title)
-          .fontWeight(.medium)
+          .font(.emphasis)
         if let outcome = report.outcome {
           Text(outcome)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
         }
       }
@@ -118,7 +117,7 @@ struct InterventionReportSection: View {
     if !media.isEmpty {
       VStack(alignment: .leading, spacing: 8) {
         Text(label)
-          .font(.subheadline)
+          .font(.meta)
           .foregroundStyle(Color(.inkMuted))
         MediaStrip(media: media, library: library)
       }
@@ -133,7 +132,7 @@ private struct LabeledRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(label)
-        .font(.subheadline)
+        .font(.meta)
         .foregroundStyle(Color(.inkMuted))
       Text(text)
     }

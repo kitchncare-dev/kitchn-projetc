@@ -34,14 +34,19 @@ struct MessageComposer: View {
           .lineLimit(1...5)
           .accessibilityIdentifier("message")
           .padding(.horizontal, 14)
-          .padding(.vertical, 10)
-          .background(Color(.ink).opacity(0.08), in: .rect(cornerRadius: 22))
-        Button("Envoyer", systemImage: "arrow.up.circle.fill", action: send)
-          .labelStyle(.iconOnly)
-          .font(.title)
-          .tint(Color(.ink))
-          .frame(minWidth: 44, minHeight: 44)
-          .disabled(isEmpty || isPreparing)
+          .padding(.vertical, 11)
+          .panel(Color(.fieldLine))
+        Button(action: send) {
+          Image(systemName: "arrow.up")
+            .fontWeight(.semibold)
+            .foregroundStyle(Color(.paper))
+            .frame(width: 44, height: 44)
+            .background(Color(.ink), in: .rect(cornerRadius: cornerRadius))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Envoyer")
+        .disabled(isEmpty || isPreparing)
+        .opacity(isEmpty || isPreparing ? 0.4 : 1)
       }
     }
     .padding(.horizontal, 12)

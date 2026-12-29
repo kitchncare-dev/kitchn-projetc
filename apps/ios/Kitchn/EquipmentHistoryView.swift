@@ -50,30 +50,31 @@ struct EquipmentHistoryView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     case .loaded(let content) where content.entries.isEmpty:
-      ContentUnavailableView {
-        Label("Aucune ligne", systemImage: "clock.arrow.circlepath")
-      } description: {
-        Text("Les interventions faites avec l'application s'y ajoutent seules.")
-      } actions: {
-        if canDeclare {
-          Button("Déclarer une panne ou un entretien") {
-            screen.clearError()
-            isDeclaring = true
+      Screen {
+        EmptyState(
+          "Aucune ligne", icon: "clock.arrow.circlepath",
+          message: "Les interventions faites avec l'application s'y ajoutent seules."
+        ) {
+          if canDeclare {
+            Button("Déclarer une panne ou un entretien") {
+              screen.clearError()
+              isDeclaring = true
+            }
           }
-          .frame(minHeight: 44)
         }
       }
     case .loaded(let content):
-      List {
+      Screen {
         if let error = screen.error, !isDeclaring { Section { FormError(message: error) } }
         Section {
-          ForEach(content.entries) { row($0) }
+          ForEach(content.entries) { entry in
+            row(entry)
+              .ruled()
+          }
           if content.hasMore {
             ProgressView()
               .accessibilityLabel("Chargement de la suite")
@@ -82,36 +83,43 @@ struct EquipmentHistoryView: View {
           }
         }
       }
-      .scrollContentBackground(.hidden)
       .refreshable { await screen.refresh() }
     }
   }
 
   private func row(_ entry: HistoryEntry) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
+    HStack(alignment: .top, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
-        Text(entry.title)
-          .font(.headline)
-        Text(entry.detail)
-          .font(.subheadline)
-          .foregroundStyle(Color(.inkMuted))
-        Text(entry.description)
-        if let parts = entry.replacedParts { Text("Pièces : \(parts)") }
+        VStack(alignment: .leading, spacing: 4) {
+          Text(entry.title)
+            .font(.cardTitle)
+          Text(entry.detail)
+            .font(.meta)
+            .foregroundStyle(Color(.inkMuted))
+          Text(entry.description)
+          if let parts = entry.replacedParts { Text("Pièces : \(parts)") }
+        }
+        .strikethrough(entry.isWithdrawn)
+        .foregroundStyle(entry.isWithdrawn ? Color(.inkMuted) : Color(.ink))
+        if let withdrawal = entry.withdrawal {
+          Text(withdrawal)
+            .font(.meta)
+        }
       }
-      .strikethrough(entry.isWithdrawn)
-      .foregroundStyle(entry.isWithdrawn ? Color(.inkMuted) : Color(.ink))
-      if let withdrawal = entry.withdrawal {
-        Text(withdrawal)
-          .font(.subheadline)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .combine)
+      if entry.canWithdraw {
+        Menu {
+          withdrawButton(entry)
+        } label: {
+          Image(systemName: "ellipsis")
+            .foregroundStyle(Color(.ink))
+            .frame(width: 44, height: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Actions sur cette ligne")
       }
-    }
-    .padding(.vertical, 4)
-    .accessibilityElement(children: .combine)
-    .swipeActions {
-      if entry.canWithdraw { withdrawButton(entry) }
-    }
-    .contextMenu {
-      if entry.canWithdraw { withdrawButton(entry) }
     }
   }
 
@@ -138,15 +146,15 @@ private struct HistoryEntryForm: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         Section {
-          Picker("Type", selection: $kind) {
+          MenuField("Type", current: kind.label, selection: $kind) {
             ForEach(HistoryEntry.Kind.allCases, id: \.self) { Text($0.label) }
           }
           Toggle("Je connais la date", isOn: $isDateKnown)
-            .tint(Color.accentColor)
           if isDateKnown {
             DatePicker("Date", selection: $date, in: ...Date.current, displayedComponents: .date)
+              .fieldBox()
           }
         }
         Section {
@@ -168,11 +176,9 @@ private struct HistoryEntryForm: View {
               kind, on: isDateKnown ? date : nil, description: description, replacedParts: parts)
             if saved { dismiss() }
           }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
+          .bare()
         }
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .background(Color(.paper))
       .navigationTitle("Nouvelle ligne")

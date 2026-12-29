@@ -44,7 +44,7 @@ struct OnSiteSections: View {
       if let quote = work.quote { self.quote(quote) }
       if work.canClose { closing(work) }
     } else if !screen.isWorkUnavailable {
-      Section { ProgressView().accessibilityLabel("Chargement") }
+      LoadingView()
     }
     if screen.isWorkUnavailable {
       Section {
@@ -52,7 +52,6 @@ struct OnSiteSections: View {
         Button("Réessayer", systemImage: "arrow.clockwise") {
           Task { await screen.refresh() }
         }
-        .frame(minHeight: 44)
       }
     }
   }
@@ -61,7 +60,7 @@ struct OnSiteSections: View {
     if let diagnosis {
       Section("Votre rapport") {
         Text(diagnosis.title)
-          .fontWeight(.medium)
+          .font(.emphasis)
         Text(diagnosis.findings)
       }
     } else {
@@ -81,11 +80,11 @@ struct OnSiteSections: View {
             .foregroundStyle(Color(.ink))
           if let explanation = quote.technicianExplanation {
             Text(explanation)
-              .foregroundStyle(Color(.inkMuted))
+              .font(.meta)
           }
         }
-        .frame(minHeight: 44)
       }
+      .buttonStyle(.open)
       .accessibilityHint("Ouvre le devis")
       if let slot = quote.slot {
         Label(slot, systemImage: "clock")
@@ -143,8 +142,6 @@ struct OnSiteSections: View {
     _ title: String, action: @escaping @MainActor () -> Void
   ) -> some View {
     Button(title, action: action)
-      .frame(maxWidth: .infinity, minHeight: 44)
-      .listRowSeparator(.hidden)
       .disabled(screen.running != nil)
   }
 
@@ -153,6 +150,7 @@ struct OnSiteSections: View {
       PrimaryButton(
         "Accepter ce créneau", icon: "clock", isRunning: screen.running == .acceptSlot
       ) { isAcceptingSlot = true }
+      .bare()
       .alert("Accepter ce créneau ?", isPresented: $isAcceptingSlot) {
         Button("Accepter") { Task { await screen.perform(.acceptSlot) } }
         Button("Retour", role: .cancel) {}
@@ -160,7 +158,6 @@ struct OnSiteSections: View {
         Text("\(quote.slot ?? ""). Le client est prévenu.")
       }
       Button("Proposer d'autres créneaux") { sheet = .form(quote) }
-        .frame(maxWidth: .infinity, minHeight: 44)
         .disabled(screen.running != nil)
     }
   }
@@ -171,8 +168,7 @@ struct OnSiteSections: View {
   ) -> some View {
     Section {
       PrimaryButton(title, icon: icon) { perform() }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
+        .bare()
     } footer: {
       if let note { Text(note) }
     }

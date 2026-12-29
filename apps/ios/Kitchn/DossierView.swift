@@ -26,13 +26,11 @@ struct DossierView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     case .loaded(let content):
-      List {
+      Screen {
         summary(content.dossier)
         if content.dossier.isTeamMember {
           Section {
@@ -47,8 +45,6 @@ struct DossierView: View {
           company(content.dossier.company)
         }
       }
-      .listSectionSpacing(16)
-      .scrollContentBackground(.hidden)
       .refreshable { await screen.refresh() }
     }
   }
@@ -57,16 +53,16 @@ struct DossierView: View {
     Section {
       VStack(alignment: .leading, spacing: 8) {
         Text(dossier.title)
-          .font(.title2.bold())
+          .font(.pageTitle)
           .accessibilityAddTraits(.isHeader)
         Text(dossier.explanation)
         if let submitted = dossier.submitted {
           Text(submitted)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
         }
       }
-      .padding(.vertical, 4)
+      .bare()
       if let warning = dossier.warning {
         Label(warning, systemImage: "exclamationmark.triangle")
           .foregroundStyle(Color(.danger))
@@ -74,7 +70,7 @@ struct DossierView: View {
       if let reason = dossier.reason {
         VStack(alignment: .leading, spacing: 4) {
           Text("Message de l'administration")
-            .font(.subheadline.weight(.medium))
+            .font(.metaEmphasis)
           Text(reason)
         }
         .accessibilityElement(children: .combine)
@@ -90,16 +86,16 @@ struct DossierView: View {
       Section {
         VStack(alignment: .leading, spacing: 4) {
           Text(item.type.label)
-            .font(.headline)
+            .font(.cardTitle)
           if item.proofs.isEmpty {
             if let description = item.type.description {
               Text(description)
-                .font(.subheadline)
+                .font(.meta)
                 .foregroundStyle(Color(.inkMuted))
             }
             if item.type.isRequired {
               Text("À déposer")
-                .font(.subheadline)
+                .font(.meta)
                 .foregroundStyle(Color(.danger))
             }
           }
@@ -117,7 +113,6 @@ struct DossierView: View {
             screen.clearError()
             uploaded = item.type
           }
-          .frame(minHeight: 44)
           .disabled(screen.isChanging)
           .accessibilityHint(item.type.label)
         }
@@ -136,8 +131,7 @@ struct DossierView: View {
         PrimaryButton("Envoyer mon dossier", isRunning: screen.isChanging) {
           await screen.submit()
         }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
+        .bare()
       }
     }
   }
@@ -173,7 +167,7 @@ private struct ProofRow: View {
           .lineLimit(1)
           .truncationMode(.middle)
         Text(proof.detail)
-          .font(.subheadline)
+          .font(.meta)
           .foregroundStyle(proof.isInvalid ? Color(.danger) : Color(.inkMuted))
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,8 +175,9 @@ private struct ProofRow: View {
       if proof.canRemove {
         Button("Retirer \(proof.name)", systemImage: "xmark") { isRemoving = true }
           .labelStyle(.iconOnly)
+          .foregroundStyle(Color(.ink))
           .frame(width: 44, height: 44)
-          .buttonStyle(.borderless)
+          .buttonStyle(.plain)
           .disabled(isBusy)
           .alert("Retirer ce justificatif ?", isPresented: $isRemoving) {
             Button("Retirer", role: .destructive) { Task { await remove() } }
@@ -207,7 +202,7 @@ private struct ProofForm: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         Section {
           if let file {
             HStack(spacing: 12) {
@@ -215,8 +210,7 @@ private struct ProofForm: View {
               Text(file.isPDF ? "PDF choisi" : "Photo choisie")
                 .frame(maxWidth: .infinity, alignment: .leading)
               Button("Changer") { self.file = nil }
-                .buttonStyle(.borderless)
-                .frame(minHeight: 44)
+                .buttonStyle(.textLink)
             }
           } else {
             PhotoPicker(acceptsPDF: true) {
@@ -234,7 +228,6 @@ private struct ProofForm: View {
         Section {
           if !type.needsExpiry {
             Toggle("Il a une date d'expiration", isOn: $hasExpiry)
-              .tint(Color.accentColor)
           }
           if type.needsExpiry || hasExpiry {
             if let expiry {
@@ -252,7 +245,6 @@ private struct ProofForm: View {
               Button("Choisir la date d'expiration", systemImage: "calendar") {
                 expiry = .current
               }
-              .frame(minHeight: 44)
             }
           }
         } footer: {
@@ -268,12 +260,10 @@ private struct ProofForm: View {
             let date = type.needsExpiry || hasExpiry ? expiry : nil
             if await screen.upload(file, as: type, expiresOn: date) { dismiss() }
           }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
+          .bare()
         }
       }
       .disabled(screen.isChanging)
-      .scrollContentBackground(.hidden)
       .background(Color(.paper))
       .navigationTitle("Justificatif")
       .navigationBarTitleDisplayMode(.inline)

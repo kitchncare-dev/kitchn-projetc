@@ -22,32 +22,28 @@ struct InterventionFormView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         Section {
-          TextField("Travaux faits", text: $form.workDone, axis: .vertical)
-            .lineLimit(4...12)
-            .focused($focus, equals: .workDone)
-            .accessibilityIdentifier("workDone")
+          LabeledField("Travaux faits") {
+            TextField("Travaux faits", text: $form.workDone, axis: .vertical)
+              .lineLimit(4...12)
+              .focused($focus, equals: .workDone)
+              .accessibilityIdentifier("workDone")
+          }
           fieldError(.workDone)
-        } header: {
-          Text("Travaux faits")
         } footer: {
           Text("En termes simples : le client le lira.")
         }
         Section("L'équipement fonctionne-t-il ?") {
-          Picker("L'équipement fonctionne-t-il ?", selection: $form.isBackInService) {
-            Text("Oui, remis en service").tag(true as Bool?)
-            Text("Non, pas encore").tag(false as Bool?)
+          ChoiceCards(selection: $form.isBackInService, options: [true, false]) { answer in
+            Text(answer == true ? "Oui, remis en service" : "Non, pas encore")
           }
-          .pickerStyle(.inline)
-          .labelsHidden()
           fieldError(.isBackInService)
         }
         parts
-        Section("Remarque (facultatif)") {
+        LabeledField("Remarque, facultatif") {
           TextField("Réserve, conseil, suite à prévoir", text: $form.remark, axis: .vertical)
             .lineLimit(2...8)
-            .accessibilityLabel("Remarque, facultatif")
         }
         Section {
           if let error = form.error { FormError(message: error) }
@@ -55,6 +51,7 @@ struct InterventionFormView: View {
             focus = nil
             if form.check() { isCompleting = true }
           }
+          .bare()
           .alert("Terminer l'intervention ?", isPresented: $isCompleting) {
             Button("Terminer") { send(completing: true) }
             Button("Retour", role: .cancel) {}
@@ -64,12 +61,9 @@ struct InterventionFormView: View {
             )
           }
           Button("Enregistrer sans terminer") { send(completing: false) }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .listRowSeparator(.hidden)
             .disabled(form.isSending)
         }
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .background(Color(.paper))
       .navigationTitle("Compte rendu")
@@ -109,13 +103,12 @@ struct InterventionFormView: View {
           focus = nil
           form.removePart(part.id)
         }
-        .frame(minHeight: 44)
       }
     }
     if form.canAddPart {
       Section {
         Button("Ajouter une pièce remplacée") { form.addPart() }
-          .frame(minHeight: 44)
+          .bare()
       }
     }
   }
@@ -123,7 +116,7 @@ struct InterventionFormView: View {
   @ViewBuilder private func fieldError(_ field: InterventionForm.Field) -> some View {
     if let error = form.errors[field] {
       Label(error, systemImage: "exclamationmark.circle")
-        .font(.subheadline)
+        .font(.meta)
         .foregroundStyle(Color(.danger))
     }
   }

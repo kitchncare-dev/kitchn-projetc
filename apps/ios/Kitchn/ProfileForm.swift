@@ -17,6 +17,7 @@ struct SaveSection: View {
         if let error { FormError(message: error) }
         if hasChanges || isSaving {
           PrimaryButton(title, isRunning: isSaving) { await save() }
+            .bare()
         } else if isSaved {
           Label(saved, systemImage: "checkmark")
         }

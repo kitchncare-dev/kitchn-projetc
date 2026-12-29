@@ -66,11 +66,9 @@ struct RequestTrackingView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .loaded(let tracking, let warning):
-      List {
+      Screen {
         if let warning { WarningRow(message: warning) }
         summary(tracking)
         decisions(tracking)
@@ -85,13 +83,17 @@ struct RequestTrackingView: View {
           Section("Diagnostic") {
             VStack(alignment: .leading, spacing: 4) {
               Text(diagnosis.title)
-                .fontWeight(.medium)
+                .font(.emphasis)
               Text(diagnosis.findings)
             }
           }
         }
         Section("Étapes") {
-          ForEach(tracking.steps) { StepRow(step: $0) }
+          VStack(alignment: .leading, spacing: 0) {
+            ForEach(tracking.steps) { step in
+              StepRow(step: step, isLast: step.id == tracking.steps.last?.id)
+            }
+          }
         }
         Section("Panne décrite") {
           Text(tracking.details.description)
@@ -101,27 +103,24 @@ struct RequestTrackingView: View {
         }
         closing(tracking)
       }
-      .scrollContentBackground(.hidden)
       .refreshable { await screen.refresh() }
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     }
   }
 
-  private func summary(_ tracking: RequestTracking) -> some View {
-    Section {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(tracking.request.equipment.name)
-          .font(.title2.bold())
-          .accessibilityAddTraits(.isHeader)
-        RequestPills(label: tracking.phase, request: tracking.request)
-        if let arrival = tracking.arrival {
-          Label(arrival, systemImage: "car")
-            .fontWeight(.medium)
-            .padding(.top, 4)
-        }
+  @ViewBuilder private func summary(_ tracking: RequestTracking) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      CardHeading(name: tracking.request.equipment.name, font: .pageTitle)
+        .accessibilityAddTraits(.isHeader)
+      RequestPills(label: tracking.phase, request: tracking.request)
+      if let arrival = tracking.arrival {
+        Label(arrival, systemImage: "car")
+          .font(.emphasis)
       }
-      .padding(.vertical, 4)
+    }
+    .bare()
+    Section {
       if let technician = tracking.details.technicianName {
         LabeledContent("Technicien", value: technician)
       }
@@ -136,7 +135,9 @@ struct RequestTrackingView: View {
         MessagesRow(
           session: session, conversation: .request(requestID),
           counterpart: tracking.details.technicianName ?? "Messages",
-          unread: tracking.unreadMessages, library: library)
+          unread: tracking.unreadMessages, library: library
+        )
+        .ruled()
       }
     }
   }
@@ -151,8 +152,7 @@ struct RequestTrackingView: View {
     if request.allows(.submit) {
       Section {
         PrimaryButton("Reprendre le brouillon") { isResuming = true }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
+          .bare()
       }
     }
     if asksHigherFee {
@@ -196,11 +196,11 @@ struct RequestTrackingView: View {
       Section("Devis") {
         VStack(alignment: .leading, spacing: 4) {
           Text(quote.title)
-            .fontWeight(.medium)
+            .font(.emphasis)
           if let slot = quote.slot { Label(slot, systemImage: "clock") }
           if quote.awaitsDecision, let explanation = quote.explanation {
             Text(explanation)
-              .font(.subheadline)
+              .font(.meta)
               .foregroundStyle(Color(.inkMuted))
           }
         }
@@ -210,7 +210,6 @@ struct RequestTrackingView: View {
           PrimaryButton("Lire le devis et répondre") { isShowingQuote = true }
         } else {
           Button("Lire le devis") { isShowingQuote = true }
-            .frame(minHeight: 44)
         }
       }
     }
@@ -220,8 +219,6 @@ struct RequestTrackingView: View {
     Button(title) {
       Task { await screen.decide(decision) }
     }
-    .frame(maxWidth: .infinity, minHeight: 44)
-    .listRowSeparator(.hidden)
     .disabled(screen.isDeciding)
   }
 
@@ -232,6 +229,7 @@ struct RequestTrackingView: View {
       Section {
         Button("Supprimer \(what)", role: .destructive) { isDeleting = true }
           .disabled(screen.isDeciding)
+          .bare()
           .alert("Supprimer \(what) ?", isPresented: $isDeleting) {
             Button("Supprimer", role: .destructive) {
               Task { await screen.decide(.delete) }
@@ -245,6 +243,7 @@ struct RequestTrackingView: View {
       Section {
         Button("Annuler la demande", role: .destructive) { isCancelling = true }
           .disabled(screen.isDeciding)
+          .bare()
           .alert("Annuler cette demande ?", isPresented: $isCancelling) {
             TextField("Motif (facultatif)", text: $reason)
             Button("Annuler la demande", role: .destructive) {
@@ -266,16 +265,16 @@ struct RequestTrackingView: View {
       Section {
         VStack(alignment: .leading, spacing: 4) {
           Text(code.title)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
           Text(code.code)
-            .font(.largeTitle.bold().monospacedDigit())
+            .font(.figure)
             .tracking(4)
             .foregroundStyle(Color(.ink))
             // Lu chiffre par chiffre
             .accessibilityLabel(code.code.map(String.init).joined(separator: " "))
           Text(code.help)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(code.isLocked ? Color(.danger) : Color(.inkMuted))
         }
         .padding(.vertical, 4)
@@ -292,17 +291,36 @@ struct RequestTrackingView: View {
   }
 }
 
+/// Étape reliée à la suivante par un filet, comme le fil du site.
 private struct StepRow: View {
   let step: RequestStep
+  let isLast: Bool
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(step.title)
-        .fontWeight(.medium)
-      if let detail = step.detail { Text(detail) }
-      Text(step.date.dayAndTime)
-        .font(.subheadline)
-        .foregroundStyle(Color(.inkMuted))
+    HStack(alignment: .top, spacing: 12) {
+      Image(systemName: "checkmark.circle")
+        .foregroundStyle(Color(.ink))
+        .frame(width: 24, height: 24)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(step.title)
+          .font(.emphasis)
+        if let detail = step.detail { Text(detail) }
+        Text(step.date.dayAndTime)
+          .font(.meta)
+          .foregroundStyle(Color(.inkMuted))
+      }
+      .padding(.bottom, isLast ? 0 : 20)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(alignment: .topLeading) {
+      if !isLast {
+        Rectangle()
+          .fill(Color(.hairline))
+          .frame(width: 1)
+          .padding(.leading, 11.5)
+          .padding(.top, 28)
+          .padding(.bottom, 4)
+      }
     }
     .accessibilityElement(children: .combine)
   }

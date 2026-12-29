@@ -74,24 +74,24 @@ struct NewRequestView: View {
   @ViewBuilder private var content: some View {
     switch form.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .ready:
       fields
     case .noEstablishment:
-      ContentUnavailableView(
-        "Aucun établissement", systemImage: "building.2",
-        description: Text(
-          "Une demande concerne un établissement. Demandez à un responsable de votre organisation de vous y donner accès."
-        ))
+      Screen {
+        EmptyState(
+          "Aucun établissement", icon: "building.2",
+          message:
+            "Une demande concerne un établissement. Demandez à un responsable de votre organisation de vous y donner accès."
+        )
+      }
     case .failed(let message):
-      LoadFailure(message: message) { await form.load() }
+      FailureScreen(message: message) { await form.load() }
     }
   }
 
   private var fields: some View {
-    Form {
+    Screen {
       if form.canChooseEstablishment { establishment }
       equipment
       problem
@@ -99,14 +99,16 @@ struct NewRequestView: View {
       PhotoSection(form: form)
       sending
     }
-    .scrollContentBackground(.hidden)
     .scrollDismissesKeyboard(.interactively)
     .disabled(form.isSending)
   }
 
   private var establishment: some View {
     Section {
-      Picker("Établissement", selection: establishmentID) {
+      MenuField(
+        "Établissement", current: form.establishments.name(of: form.establishmentID),
+        selection: establishmentID
+      ) {
         ForEach(form.establishments) { Text($0.name).tag(Optional($0.id)) }
       }
     }
@@ -141,12 +143,13 @@ struct NewRequestView: View {
             EquipmentLabel(equipment: selected)
           } else {
             Text("Choisir l'équipement")
+              .font(.emphasis)
           }
         }
+        .buttonStyle(.open)
       }
       if organization.canManageEquipment, !form.isLoadingEquipment {
         Button("Ajouter un équipement") { isAddingEquipment = true }
-          .frame(minHeight: 44)
           .sheet(isPresented: $isAddingEquipment) { newEquipment }
       }
     } header: {
@@ -174,17 +177,15 @@ struct NewRequestView: View {
         HStack(spacing: 8) {
           ForEach(form.symptoms, id: \.self) { symptom in
             Button(symptom) { form.add(symptom: symptom) }
-              .buttonStyle(.bordered)
-              .buttonBorderShape(.capsule)
-              .tint(Color(.ink))
-              .frame(minHeight: 44)
+              .buttonStyle(.chip)
           }
         }
       }
       .scrollIndicators(.hidden)
-      TextField("Description", text: $form.description, axis: .vertical)
-        .lineLimit(4...10)
-        .accessibilityLabel("Description")
+      LabeledField("Description") {
+        TextField("Description", text: $form.description, axis: .vertical)
+          .lineLimit(4...10)
+      }
     } header: {
       Text("Que se passe-t-il ?")
     } footer: {
@@ -194,23 +195,22 @@ struct NewRequestView: View {
 
   private var urgency: some View {
     Section("Urgence") {
-      Picker("Urgence", selection: $form.urgency) {
-        ForEach(NewRequestForm.Urgency.allCases, id: \.self) { urgency in
-          VStack(alignment: .leading, spacing: 2) {
-            Text(urgency.label)
-            Text(urgency.hint)
-              .font(.subheadline)
-              .foregroundStyle(Color(.inkMuted))
-          }
-          .tag(urgency)
+      ChoiceCards(
+        selection: $form.urgency, options: Array(NewRequestForm.Urgency.allCases)
+      ) { urgency in
+        VStack(alignment: .leading, spacing: 2) {
+          Text(urgency.label)
+            .font(.emphasis)
+          Text(urgency.hint)
+            .font(.meta)
+            .foregroundStyle(Color(.inkMuted))
         }
       }
-      .pickerStyle(.inline)
-      .labelsHidden()
       if form.urgency == .scheduled {
         DatePicker("Passage", selection: $form.scheduledFor, in: form.scheduleRange)
           // L'établissement est en Île-de-France, où que soit le téléphone
           .environment(\.timeZone, .paris)
+          .fieldBox()
       }
     }
   }
@@ -226,8 +226,7 @@ struct NewRequestView: View {
       PrimaryButton("Envoyer la demande", isRunning: form.isSending) {
         if form.isComplete() { isConfirming = true }
       }
-      .listRowInsets(EdgeInsets())
-      .listRowBackground(Color.clear)
+      .bare()
       .alert("Envoyer la demande ?", isPresented: $isConfirming) {
         Button("Envoyer maintenant") { save(submitting: true) }
         Button("Relire", role: .cancel) {}
@@ -235,8 +234,7 @@ struct NewRequestView: View {
         Text(confirmation)
       }
       Button("Garder en brouillon") { save(submitting: false) }
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .listRowBackground(Color.clear)
+        .bare()
     }
   }
 
@@ -262,29 +260,22 @@ private struct EquipmentPicker: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    List(found) { equipment in
-      Button {
-        form.equipmentID = equipment.id
-        dismiss()
-      } label: {
-        HStack {
-          EquipmentLabel(equipment: equipment)
-          Spacer()
-          if equipment.id == form.equipmentID {
-            Image(systemName: "checkmark")
-              .foregroundStyle(Color.accentColor)
-          }
+    Screen {
+      if found.isEmpty { NoResult(search: search) }
+      ForEach(found) { equipment in
+        let isChosen = equipment.id == form.equipmentID
+        Button {
+          form.equipmentID = equipment.id
+          dismiss()
+        } label: {
+          ChoiceCard(isChosen: isChosen) { EquipmentLabel(equipment: equipment) }
         }
-        .contentShape(.rect)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .bare()
       }
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(equipment.id == form.equipmentID ? .isSelected : [])
     }
-    .scrollContentBackground(.hidden)
     .background(Color(.paper))
-    .overlay {
-      if found.isEmpty { ContentUnavailableView.search(text: search) }
-    }
     .searchable(text: $search, prompt: "Nom, marque ou emplacement")
     .navigationTitle("Équipement")
     .navigationBarTitleDisplayMode(.inline)

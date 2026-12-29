@@ -8,22 +8,22 @@ struct TechnicianQuoteView: View {
 
   var body: some View {
     NavigationStack {
-      List {
+      Screen {
         Section {
           VStack(alignment: .leading, spacing: 8) {
             Text(quote.technicianTitle)
-              .font(.title2.bold())
+              .font(.pageTitle)
               .accessibilityAddTraits(.isHeader)
             if let slot = quote.slot {
               Label(slot, systemImage: "clock")
-                .fontWeight(.medium)
+                .font(.emphasis)
             }
             if let explanation = quote.technicianExplanation {
               Text(explanation)
                 .foregroundStyle(Color(.inkMuted))
             }
           }
-          .padding(.vertical, 4)
+          .bare()
         }
         QuotePrices(quote: quote)
         if !quote.proposedSlots.isEmpty {
@@ -35,7 +35,6 @@ struct TechnicianQuoteView: View {
           Section("Votre message") { Text(note) }
         }
       }
-      .scrollContentBackground(.hidden)
       .background(Color(.paper))
       .navigationTitle("Devis")
       .navigationBarTitleDisplayMode(.inline)

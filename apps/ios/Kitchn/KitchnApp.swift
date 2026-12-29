@@ -5,6 +5,8 @@ import SwiftUI
 struct KitchnApp: App {
   @UIApplicationDelegateAdaptor private var delegate: AppDelegate
 
+  init() { SystemBars.applyBrand() }
+
   var body: some Scene {
     WindowGroup {
       RootView(session: delegate.session)

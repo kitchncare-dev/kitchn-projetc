@@ -67,13 +67,11 @@ struct TeamDispatchView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     case .loaded(let content):
-      List {
+      Screen {
         if let warning = content.warning { WarningRow(message: warning) }
         if screen.error != nil || screen.notice != nil {
           Section {
@@ -84,8 +82,6 @@ struct TeamDispatchView: View {
         offers(content.offers)
         missions(content.missions)
       }
-      .listSectionSpacing(16)
-      .scrollContentBackground(.hidden)
       .disabled(screen.isAssigning)
       .refreshable { await screen.refresh() }
     }
@@ -100,15 +96,13 @@ struct TeamDispatchView: View {
     }
     ForEach(offers) { item in
       Section {
-        VStack(alignment: .leading, spacing: 4) {
-          Text(item.offer.equipment.name)
-            .font(.headline)
+        VStack(alignment: .leading, spacing: 8) {
+          CardHeading(name: item.offer.equipment.name)
           Pill(item.offer.urgency.label, tone: item.offer.urgency.isUrgent ? .danger : .neutral)
           Text(item.place)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         ForEach(item.recipients) { person in
           TeammateRow(person: person) { ask(.offer(item, person)) }
@@ -132,21 +126,22 @@ struct TeamDispatchView: View {
     }
     ForEach(missions) { item in
       Section {
-        VStack(alignment: .leading, spacing: 4) {
-          Text(item.mission.equipment.name)
-            .font(.headline)
+        VStack(alignment: .leading, spacing: 8) {
+          CardHeading(name: item.mission.equipment.name)
           Text(item.progress)
           Text(item.place)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         if !item.candidates.isEmpty {
           DisclosureGroup("Confier à un collègue") {
-            ForEach(item.candidates) { person in
-              TeammateRow(person: person) { ask(.mission(item, person)) }
+            VStack(spacing: 8) {
+              ForEach(item.candidates) { person in
+                TeammateRow(person: person) { ask(.mission(item, person)) }
+              }
             }
+            .padding(.top, 8)
           }
         }
       } header: {
@@ -168,16 +163,14 @@ private struct TeammateRow: View {
     Button(action: choose) {
       HStack(spacing: 12) {
         Text(person.name)
-          .foregroundStyle(person.isOnline ? Color.accentColor : Color(.inkMuted))
+          .multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity, alignment: .leading)
         if let detail = person.detail {
           Text(detail)
-            .font(.subheadline)
-            .monospacedDigit()
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
         }
       }
-      .frame(minHeight: 44)
     }
     .disabled(!person.isOnline)
     .accessibilityHint("Lui confier l'intervention")

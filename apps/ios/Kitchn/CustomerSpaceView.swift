@@ -55,12 +55,13 @@ struct CustomerSpaceView: View {
       RequestListView(session: session, organization: organization)
         .id(organization.id)
     } else {
-      ContentUnavailableView(
-        "Demandes non accessibles", systemImage: "lock",
-        description: Text(
-          "Votre rôle ne donne pas accès aux demandes d'intervention. Demandez-le à un responsable de votre organisation."
+      Screen {
+        EmptyState(
+          "Demandes non accessibles", icon: "lock",
+          message:
+            "Votre rôle ne donne pas accès aux demandes d'intervention. Demandez-le à un responsable de votre organisation."
         )
-      )
+      }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color(.paper))
     }

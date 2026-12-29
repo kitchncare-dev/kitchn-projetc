@@ -48,38 +48,39 @@ struct EquipmentListView: View {
   @ViewBuilder private var content: some View {
     switch list.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await list.refresh() }
+      FailureScreen(message: message) { await list.refresh() }
     case .noEstablishment:
-      ContentUnavailableView(
-        "Aucun établissement", systemImage: "building.2",
-        description: Text(
-          "Un équipement appartient à un établissement. Demandez à un responsable de votre organisation de vous y donner accès."
-        ))
+      Screen {
+        EmptyState(
+          "Aucun établissement", icon: "building.2",
+          message:
+            "Un équipement appartient à un établissement. Demandez à un responsable de votre organisation de vous y donner accès."
+        )
+      }
     case .loaded:
-      List {
+      Screen {
         if let warning = list.warning { WarningRow(message: warning) }
-        if let notice { Label(notice, systemImage: "checkmark") }
+        if let notice { Label(notice, systemImage: "checkmark").bare() }
         if list.establishments.count > 1 {
-          Picker("Établissement", selection: establishmentID) {
+          MenuField(
+            "Établissement", current: list.establishments.name(of: list.establishmentID),
+            selection: establishmentID
+          ) {
             ForEach(list.establishments) { Text($0.name).tag(Optional($0.id)) }
           }
         }
-        Section {
-          ForEach(list.found) { equipment in
-            NavigationLink(value: equipment.id) { EquipmentLabel(equipment: equipment) }
-          }
-        }
-      }
-      .scrollContentBackground(.hidden)
-      .overlay {
         if list.equipment.isEmpty {
           empty
         } else if list.found.isEmpty {
-          ContentUnavailableView.search(text: list.search)
+          NoResult(search: list.search)
+        }
+        ForEach(list.found) { equipment in
+          Section {
+            NavigationLink(value: equipment.id) { EquipmentLabel(equipment: equipment) }
+              .buttonStyle(.open)
+          }
         }
       }
       .searchable(text: $list.search, prompt: "Nom, marque ou emplacement")
@@ -88,14 +89,12 @@ struct EquipmentListView: View {
   }
 
   private var empty: some View {
-    ContentUnavailableView {
-      Label("Aucun équipement", systemImage: "refrigerator")
-    } description: {
-      Text("Ajoutez vos appareils : une demande d'intervention partira en quelques gestes.")
-    } actions: {
+    EmptyState(
+      "Aucun équipement", icon: "refrigerator",
+      message: "Ajoutez vos appareils : une demande d'intervention partira en quelques gestes."
+    ) {
       if organization.canManageEquipment {
         Button("Ajouter mon premier équipement") { isAdding = true }
-          .frame(minHeight: 44)
       }
     }
   }
@@ -116,13 +115,17 @@ struct EquipmentLabel: View {
   let equipment: Equipment
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(equipment.name)
-        .foregroundStyle(Color(.ink))
-      if let detail = equipment.detail {
-        Text(detail)
-          .font(.subheadline)
-          .foregroundStyle(Color(.inkMuted))
+    HStack(spacing: 12) {
+      EquipmentIcon(name: equipment.name)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(equipment.name)
+          .font(.cardTitle)
+          .foregroundStyle(Color(.ink))
+        if let detail = equipment.detail {
+          Text(detail)
+            .font(.meta)
+            .foregroundStyle(Color(.inkMuted))
+        }
       }
     }
     .accessibilityElement(children: .combine)

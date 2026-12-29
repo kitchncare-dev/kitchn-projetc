@@ -29,9 +29,9 @@ struct OfferListView: View {
   }
 
   var body: some View {
-    List {
+    Screen {
       if let status = presence.status {
-        Section { OnlineToggle(presence: presence, status: status) }
+        OnlineToggle(presence: presence, status: status)
       }
       if let teamID {
         Section {
@@ -39,22 +39,17 @@ struct OfferListView: View {
             TeamDispatchView(session: session, organizationID: teamID)
           } label: {
             Label("Répartir dans l'équipe", systemImage: "person.2")
+              .font(.emphasis)
           }
-          .frame(minHeight: 44)
+          .buttonStyle(.open)
         }
       }
-      Section {
-        Picker("Afficher les propositions", selection: $list.view) {
-          ForEach(OfferList.View.allCases, id: \.self) { Text($0.label) }
-        }
-        .pickerStyle(.segmented)
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-      }
+      Tabs(
+        "Afficher les propositions", selection: $list.view,
+        options: Array(OfferList.View.allCases)
+      ) { $0.label }
       offers
     }
-    .listSectionSpacing(12)
-    .scrollContentBackground(.hidden)
     .background(Color(.paper))
     .navigationTitle("Propositions")
     .navigationDestination(for: String.self) { id in
@@ -70,39 +65,31 @@ struct OfferListView: View {
   @ViewBuilder private var offers: some View {
     switch list.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
-        .frame(maxWidth: .infinity)
-        .padding(.top, 48)
-        .listRowBackground(Color.clear)
+      LoadingView()
     case .loaded(let content) where content.offers.isEmpty:
-      ContentUnavailableView(
+      EmptyState(
         list.view == .pending ? "Aucune proposition en attente" : "Rien à afficher",
-        systemImage: "tray",
-        description: Text(
-          list.view == .pending
-            ? "Les demandes proches de vous et correspondant à vos compétences apparaîtront ici."
-            : "Les propositions de cette catégorie apparaîtront ici.")
-      )
-      .listRowBackground(Color.clear)
+        icon: "tray",
+        message: list.view == .pending
+          ? "Les demandes proches de vous et correspondant à vos compétences apparaîtront ici."
+          : "Les propositions de cette catégorie apparaîtront ici.")
     case .loaded(let content):
       if let warning = content.warning { WarningRow(message: warning) }
       ForEach(content.offers) { offer in
         Section {
           NavigationLink(value: offer.id) { OfferRow(offer: offer) }
+            .buttonStyle(.open)
         }
       }
       if content.hasMore {
         ProgressView()
           .accessibilityLabel("Chargement de la suite")
           .frame(maxWidth: .infinity)
-          .listRowBackground(Color.clear)
+          .bare()
           .task(id: content.offers.count) { await list.loadMore() }
       }
     case .failed(let message):
       LoadFailure(message: message) { await list.refresh() }
-        .listRowBackground(Color.clear)
     }
   }
 }
@@ -122,14 +109,15 @@ private struct OnlineToggle: View {
     ) {
       VStack(alignment: .leading, spacing: 2) {
         Text(status.title)
-          .fontWeight(.medium)
+          .font(.emphasis)
         Text(status.detail)
-          .font(.subheadline)
+          .font(.meta)
           .foregroundStyle(Color(.inkMuted))
       }
     }
-    .tint(Color.accentColor)
+    .toggleStyle(BrandToggleStyle(isLeading: true))
     .disabled(presence.isChanging)
+    .bare()
     if let error = presence.error { FormError(message: error) }
   }
 }
@@ -138,22 +126,20 @@ private struct OfferRow: View {
   let offer: Offer
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(offer.equipment.name)
-        .font(.headline)
+    VStack(alignment: .leading, spacing: 12) {
+      CardHeading(name: offer.equipment.name)
       Pill(offer.urgency.label, tone: offer.urgency.isUrgent ? .danger : .neutral)
       VStack(alignment: .leading, spacing: 2) {
         Text("Vous percevez \(offer.fee)")
-          .fontWeight(.medium)
+          .font(.emphasis)
           .foregroundStyle(Color(.ink))
         Text(offer.location)
         if offer.isFeeIncreased { Text("Frais de déplacement augmentés") }
         Text(offer.dateLabel)
       }
-      .font(.subheadline)
+      .font(.meta)
       .foregroundStyle(Color(.inkMuted))
     }
-    .padding(.vertical, 4)
     .accessibilityElement(children: .combine)
   }
 }

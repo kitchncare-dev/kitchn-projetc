@@ -64,11 +64,9 @@ struct MissionView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .loaded(let mission, let warning):
-      List {
+      Screen {
         if let warning { WarningRow(message: warning) }
         summary(mission)
         if let error = screen.error {
@@ -93,38 +91,45 @@ struct MissionView: View {
         EquipmentSection(equipment: mission.equipment)
         withdrawal(mission)
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .refreshable { await screen.refresh() }
     case .ended:
-      ContentUnavailableView(
-        "Mission close", systemImage: "wrench.and.screwdriver",
-        description: Text(
-          "Elle est terminée ou ne vous est plus confiée. Vos missions terminées restent dans l'onglet Missions."
-        ))
+      Screen {
+        EmptyState(
+          "Mission close", icon: "wrench.and.screwdriver",
+          message:
+            "Elle est terminée ou ne vous est plus confiée. Vos missions terminées restent dans l'onglet Missions."
+        )
+      }
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     }
   }
 
   private func summary(_ mission: Mission) -> some View {
-    Section {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(mission.equipment.name)
-          .font(.title2.bold())
-          .accessibilityAddTraits(.isHeader)
-        Pill(mission.urgency.label, tone: mission.urgency.isUrgent ? .danger : .neutral)
-        Text(status(mission))
-          .fontWeight(.medium)
-          .padding(.top, 4)
-        if mission.isOnTheWay {
-          if let arrival = mission.expectedArrival { Label(arrival, systemImage: "car") }
-          if let progress = mission.arrivalProgress { Text(progress) }
-        }
+    VStack(alignment: .leading, spacing: 12) {
+      CardHeading(name: mission.equipment.name, font: .pageTitle)
+        .accessibilityAddTraits(.isHeader)
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) { pills(mission) }
+        VStack(alignment: .leading, spacing: 8) { pills(mission) }
       }
-      .padding(.vertical, 4)
+      if mission.isOnTheWay {
+        if let arrival = mission.expectedArrival {
+          Label(arrival, systemImage: "car")
+            .font(.emphasis)
+        }
+        if let progress = mission.arrivalProgress { Text(progress) }
+      }
       LabeledContent("Vous percevez pour le déplacement", value: mission.fee)
+        .labeledContentStyle(.fact)
     }
+    .bare()
+  }
+
+  @ViewBuilder private func pills(_ mission: Mission) -> some View {
+    Pill(status(mission), tone: .ink)
+    Pill(mission.urgency.label, tone: mission.urgency.isUrgent ? .danger : .neutral)
   }
 
   private func status(_ mission: Mission) -> String {
@@ -137,6 +142,7 @@ struct MissionView: View {
     if let arrival = mission.confirmedArrival {
       Section {
         Label(arrival, systemImage: "mappin.and.ellipse")
+          .bare()
       }
       OnSiteSections(
         screen: screen, tracker: tracker, mission: mission, library: library, sheet: $sheet)
@@ -152,8 +158,7 @@ struct MissionView: View {
         PrimaryButton("Je pars", icon: "car", isRunning: screen.running == .startTravel) {
           await screen.perform(.startTravel)
         }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
+        .bare()
       } footer: {
         Text(
           "Le client est prévenu de votre départ et de votre heure d'arrivée estimée. Votre position est partagée du départ à l'arrivée, même téléphone rangé."
@@ -168,7 +173,6 @@ struct MissionView: View {
         Text(problem)
         if tracker.needsSettings, let settings = URL(string: UIApplication.openSettingsURLString) {
           Button("Ouvrir Réglages") { openURL(settings) }
-            .frame(minHeight: 44)
         }
       }
     }
@@ -188,7 +192,6 @@ struct MissionView: View {
           isEnteringCode = false
           Task { await screen.perform(.confirmArrival) }
         }
-        .frame(maxWidth: .infinity, minHeight: 44)
         .disabled(screen.running != nil)
       } header: {
         Text("Déjà sur place ?")
@@ -204,11 +207,11 @@ struct MissionView: View {
       VStack(alignment: .leading, spacing: 2) {
         if let name = place.name {
           Text(name)
-            .fontWeight(.medium)
+            .font(.emphasis)
         }
         if let kind = place.kind {
           Text(kind)
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
         }
         Text(place.address)
@@ -216,13 +219,11 @@ struct MissionView: View {
       .accessibilityElement(children: .combine)
       if let directions = place.directions {
         Button("Itinéraire", systemImage: "map") { openURL(directions) }
-          .frame(minHeight: 44)
       }
       if let call = place.call {
         Button("Appeler \(place.contactName ?? "le contact")", systemImage: "phone") {
           openURL(call)
         }
-        .frame(minHeight: 44)
       }
       if let access = place.accessInstructions {
         LabeledContent("Accès") { Text(access) }
@@ -238,6 +239,7 @@ struct MissionView: View {
       Section {
         Button("Me désister", role: .destructive) { isWithdrawing = true }
           .disabled(screen.running != nil)
+          .bare()
           .alert("Vous désister de cette mission ?", isPresented: $isWithdrawing) {
             Button("Me désister", role: .destructive) {
               Task { await screen.perform(.withdraw) }
