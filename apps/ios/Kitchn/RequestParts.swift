@@ -85,7 +85,7 @@ struct Pill: View {
   private var background: Color {
     switch tone {
     case .neutral: Color(.subtle)
-    case .action: Color.accentColor
+    case .action: Color(.accent)
     case .ink: Color(.ink)
     case .success: .clear
     case .danger: Color(.danger).opacity(0.1)
@@ -124,7 +124,7 @@ struct MessagesRow: View {
             .font(.metaEmphasis)
             .foregroundStyle(Color(.onAccent))
             .frame(minWidth: 26, minHeight: 26)
-            .background(Color.accentColor, in: .capsule)
+            .background(Color(.accent), in: .capsule)
             .accessibilityLabel("\(unread) non lus")
         }
       }

@@ -43,11 +43,8 @@ struct RequestListView: View {
           }
         }
         if content.hasMore {
-          ProgressView()
-            .accessibilityLabel("Chargement de la suite")
-            .frame(maxWidth: .infinity)
+          LoadMoreRow(count: content.requests.count) { await list.loadMore() }
             .bare()
-            .task(id: content.requests.count) { await list.loadMore() }
         }
       }
     }
@@ -137,7 +134,7 @@ private struct RequestRow: View {
       if let decision = request.pendingDecision {
         Label(decision, systemImage: "exclamationmark.circle")
           .font(.metaEmphasis)
-          .foregroundStyle(Color.accentColor)
+          .foregroundStyle(Color(.accent))
       }
     }
     .accessibilityElement(children: .combine)

@@ -106,7 +106,7 @@ private struct ChoiceRow: View {
       HStack(spacing: 12) {
         Image(systemName: isChosen ? "checkmark.square.fill" : "square")
           .font(.title3)
-          .foregroundStyle(isChosen ? Color.accentColor : Color(.fieldLine))
+          .foregroundStyle(isChosen ? Color(.accent) : Color(.fieldLine))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           Text(title)

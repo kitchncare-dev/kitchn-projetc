@@ -53,11 +53,8 @@ struct ReviewListView: View {
         }
         ForEach(content.items) { review($0) }
         if content.hasMore {
-          ProgressView()
-            .accessibilityLabel("Chargement de la suite")
-            .frame(maxWidth: .infinity)
+          LoadMoreRow(count: content.items.count) { await list.loadMore() }
             .bare()
-            .task(id: content.items.count) { await list.loadMore() }
         }
       }
       .refreshable { await list.refresh() }

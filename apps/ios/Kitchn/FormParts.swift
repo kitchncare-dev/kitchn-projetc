@@ -60,7 +60,7 @@ struct LabeledField<Field: View>: View {
         .focused($isFocused)
         .padding(.vertical, 8)
         .accessibilityLabel(label)
-        .fieldBox(isFocused ? Color.accentColor : Color(.fieldLine))
+        .fieldBox(isFocused ? Color(.accent) : Color(.fieldLine))
         // Un appui sur le bord du champ ouvre aussi le clavier
         .onTapGesture { isFocused = true }
     }

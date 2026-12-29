@@ -101,6 +101,7 @@ struct NewRequestView: View {
     }
     .scrollDismissesKeyboard(.interactively)
     .disabled(form.isSending)
+    .sheet(isPresented: $isAddingEquipment) { newEquipment }
   }
 
   private var establishment: some View {
@@ -150,7 +151,6 @@ struct NewRequestView: View {
       }
       if organization.canManageEquipment, !form.isLoadingEquipment {
         Button("Ajouter un équipement") { isAddingEquipment = true }
-          .sheet(isPresented: $isAddingEquipment) { newEquipment }
       }
     } header: {
       Text("Équipement en panne")

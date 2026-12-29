@@ -131,14 +131,14 @@ private struct NewMarker: View {
       line
       Text("Nouveau")
         .font(.metaEmphasis)
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(Color(.accent))
       line
     }
   }
 
   private var line: some View {
     Rectangle()
-      .fill(Color.accentColor)
+      .fill(Color(.accent))
       .frame(height: 1)
       .accessibilityHidden(true)
   }

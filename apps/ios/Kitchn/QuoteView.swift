@@ -84,7 +84,7 @@ struct QuoteView: View {
           } label: {
             LabeledContent {
               Text("Choisir")
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color(.accent))
             } label: {
               Text(slot.label)
                 .foregroundStyle(Color(.ink))

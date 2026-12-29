@@ -71,11 +71,8 @@ struct MissionListView: View {
         }
       }
       if content.hasMore {
-        ProgressView()
-          .accessibilityLabel("Chargement de la suite")
-          .frame(maxWidth: .infinity)
+        LoadMoreRow(count: content.missions.count) { await past.loadMore() }
           .bare()
-          .task(id: content.missions.count) { await past.loadMore() }
       }
     }
   }

@@ -82,11 +82,8 @@ struct OfferListView: View {
         }
       }
       if content.hasMore {
-        ProgressView()
-          .accessibilityLabel("Chargement de la suite")
-          .frame(maxWidth: .infinity)
+        LoadMoreRow(count: content.offers.count) { await list.loadMore() }
           .bare()
-          .task(id: content.offers.count) { await list.loadMore() }
       }
     case .failed(let message):
       LoadFailure(message: message) { await list.refresh() }

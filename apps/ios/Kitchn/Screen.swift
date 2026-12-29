@@ -34,7 +34,8 @@ extension View {
   }
 }
 
-/// Page qui défile. Chaque `Section` devient un panneau du site : titre dedans, note dessous.
+/// Page qui défile. Chaque `Section` devient un panneau du site : titre dedans, note dessous. Tout est créé d'emblée,
+/// sans `LazyVStack` : ses hauteurs estimées figeaient les formulaires longs au défilement.
 struct Screen<Content: View>: View {
   private let content: Content
 
@@ -44,13 +45,17 @@ struct Screen<Content: View>: View {
 
   var body: some View {
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 16) {
+      VStack(alignment: .leading, spacing: 16) {
         ForEach(sections: content) { ScreenSection(section: $0) }
       }
       .padding(.horizontal, 16)
       .padding(.top, 8)
       .padding(.bottom, 32)
     }
+    // Ici, et non sur chaque panneau : une ligne prend les styles de la page qui la déclare
+    .buttonStyle(.secondary)
+    .toggleStyle(.brand)
+    .labeledContentStyle(.fact)
     .background(Color(.paper))
   }
 }
@@ -101,9 +106,6 @@ private struct ScreenSection: View {
           .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
-    .buttonStyle(.secondary)
-    .toggleStyle(.brand)
-    .labeledContentStyle(.fact)
   }
 }
 
@@ -143,7 +145,7 @@ struct EmptyState<Actions: View>: View {
         .padding(.top, 4)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(16)
+    .padding(.vertical, 16)
     .bare()
   }
 }
@@ -161,6 +163,24 @@ struct NoResult: View {
   var body: some View {
     EmptyState(
       "Aucun résultat", icon: "magnifyingglass", message: "Rien ne correspond à « \(search) ».")
+  }
+}
+
+/// Fin d'une liste lue par pages : la suite est demandée quand cette ligne arrive à l'écran.
+struct LoadMoreRow: View {
+  /// Nombre d'éléments déjà lus : il change quand une page arrive
+  let count: Int
+  let load: @MainActor () async -> Void
+  @State private var isVisible = false
+
+  var body: some View {
+    ProgressView()
+      .accessibilityLabel("Chargement de la suite")
+      .frame(maxWidth: .infinity)
+      .onScrollVisibilityChange { isVisible = $0 }
+      .task(id: isVisible ? count : nil) {
+        if isVisible { await load() }
+      }
   }
 }
 

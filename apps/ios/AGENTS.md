@@ -26,7 +26,7 @@ Les dossiers `Kitchn/` et `KitchnUITests/` sont **synchronisés** : un fichier c
 ## Apparence
 L'application a l'identité du site (`docs/web/direction-artistique.md`), pas celle des Réglages d'iOS : **ni `List`, ni `Form`, ni interrupteur, onglets, menu ou bouton dans leur style natif**. Restent natifs la navigation, la barre d'onglets, les feuilles, les alertes, les sélecteurs de date et le clavier.
 - **Page** : `Screen { }` (`Screen.swift`). Chaque `Section` y devient un panneau : titre dedans, note dessous. `.bare()` sur une ligne retire le panneau de sa section (en-tête de page, champs, bouton seul) ; `.ruled()` met un filet entre les lignes d'une liste. Un objet qu'on ouvre a sa propre `Section`, avec `CardHeading` et `.buttonStyle(.open)`.
-- **Contrôles** (`Controls.swift`, `FormParts.swift`) : `PrimaryButton` (un seul par écran), `.secondary` (par défaut dans une page), `.open`, `.textLink`, `.chip`, `LabeledField`, `MenuField`, `ChoiceCards`, `QuantityField`, `Tabs`, `Pill`. `Toggle` et `LabeledContent` prennent seuls le style de la page. Un sélecteur de date prend `.fieldBox()`.
+- **Contrôles** (`Controls.swift`, `FormParts.swift`) : `PrimaryButton` (un seul par écran), `.secondary` (par défaut dans une page), `.open`, `.textLink`, `.chip`, `LabeledField`, `MenuField`, `ChoiceCards`, `QuantityField`, `Tabs`, `Pill`. `Toggle` et `LabeledContent` prennent seuls le style de la page. Un sélecteur de date prend `.fieldBox()`. Une liste lue par pages finit par `LoadMoreRow`. Une feuille s'attache à la page, jamais à une ligne : elle en prendrait les styles.
 - **États** : `LoadingScreen`, `FailureScreen` et `EmptyState` ; `LoadingView` et `LoadFailure` à l'intérieur d'une page.
 - **Texte** : les rôles de `Typography.swift` (`.pageTitle`, `.panelTitle`, `.cardTitle`, `.emphasis`, `.meta`…), jamais une police ni une taille sur place.
 - **Couleurs** : seulement celles de `Assets.xcassets`, aux rôles du site, sombre compris. L'accent cuivre est réservé aux liens, à la sélection et à ce qui attend la personne ; le bouton principal est à l'encre.
@@ -34,7 +34,7 @@ L'application a l'identité du site (`docs/web/direction-artistique.md`), pas ce
 
 ## Tester
 - **Swift Testing** pour la logique : un `HTTPTransport` simulé, jamais le réseau. Couvre aussi le refus de l'API et la coupure.
-- **XCUITest** pour un parcours entier : réponses simulées dans `FakeAPI.swift` (un scénario par valeur de `KITCHN_FAKE_API`), données inventées, une capture par écran important. La PR montre seulement celles qui diffèrent de `dev` : garde un nom stable, et des données et dates fixes. Nom en minuscules, chiffres et tirets, précédé de son rang sur deux chiffres (`07-compte`). Un élément qui peut être plus bas se cherche avec `reveal` ou `tap(_:in:)` : une page ne crée que ce qui est proche de l'écran.
+- **XCUITest** pour un parcours entier : réponses simulées dans `FakeAPI.swift` (un scénario par valeur de `KITCHN_FAKE_API`), données inventées, une capture par écran important. La PR montre seulement celles qui diffèrent de `dev` : garde un nom stable, et des données et dates fixes. Nom en minuscules, chiffres et tirets, précédé de son rang sur deux chiffres (`07-compte`). Un élément qui peut être plus bas se cherche avec `reveal` ou `tap(_:in:)`.
 
 ## Commandes (depuis la racine du dépôt)
 ```bash

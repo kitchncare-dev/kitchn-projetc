@@ -66,7 +66,7 @@ struct TextLinkButtonStyle: ButtonStyle {
     configuration.label
       .font(.emphasis)
       .multilineTextAlignment(.leading)
-      .foregroundStyle(configuration.role == .destructive ? Color(.danger) : Color.accentColor)
+      .foregroundStyle(configuration.role == .destructive ? Color(.danger) : Color(.accent))
       .frame(minHeight: 44)
       .contentShape(.rect)
       .opacity(configuration.isPressed ? 0.6 : 1)
@@ -147,8 +147,8 @@ struct BrandToggleStyle: ToggleStyle {
 
   private func track(_ isOn: Bool) -> some View {
     Capsule()
-      .fill(isOn ? Color.accentColor : Color(.subtle))
-      .strokeBorder(isOn ? Color.accentColor : Color(.fieldLine))
+      .fill(isOn ? Color(.accent) : Color(.subtle))
+      .strokeBorder(isOn ? Color(.accent) : Color(.fieldLine))
       .frame(width: 46, height: 28)
       .overlay(alignment: isOn ? .trailing : .leading) {
         Circle()
@@ -306,7 +306,7 @@ struct ChoiceCard<Label: View>: View {
     HStack(spacing: 12) {
       Image(systemName: symbol)
         .font(.title3)
-        .foregroundStyle(isChosen ? Color.accentColor : Color(.fieldLine))
+        .foregroundStyle(isChosen ? Color(.accent) : Color(.fieldLine))
         .accessibilityHidden(true)
       label
         .foregroundStyle(Color(.ink))
@@ -317,7 +317,7 @@ struct ChoiceCard<Label: View>: View {
     .padding(.vertical, 12)
     .frame(minHeight: 56)
     .panel(
-      isChosen ? Color.accentColor : Color(.hairline),
+      isChosen ? Color(.accent) : Color(.hairline),
       fill: isChosen ? Color(.accentSoft) : Color(.card)
     )
     .contentShape(.rect)
@@ -394,6 +394,7 @@ struct QuantityField: View {
           .font(.panelTitle.monospacedDigit())
           .foregroundStyle(Color(.ink))
       }
+      .padding(.vertical, 6)
       Spacer(minLength: 0)
       button("minus", to: value - step)
       button("plus", to: value + step)

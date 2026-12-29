@@ -76,10 +76,7 @@ struct EquipmentHistoryView: View {
               .ruled()
           }
           if content.hasMore {
-            ProgressView()
-              .accessibilityLabel("Chargement de la suite")
-              .frame(maxWidth: .infinity)
-              .task(id: content.entries.count) { await screen.loadMore() }
+            LoadMoreRow(count: content.entries.count) { await screen.loadMore() }
           }
         }
       }

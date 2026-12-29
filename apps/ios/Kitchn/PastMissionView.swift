@@ -30,9 +30,6 @@ struct PastMissionView: View {
             Section {
               Button("Signaler cet avis") { isReportingReview = true }
                 .bare()
-                .sheet(isPresented: $isReportingReview) {
-                  ReportReviewView(reporter: screen) { await screen.reportReview(reason: $0) }
-                }
             }
           }
         }
@@ -50,7 +47,6 @@ struct PastMissionView: View {
             }
             .buttonStyle(.open)
             .accessibilityHint("Ouvre le devis")
-            .sheet(isPresented: $isShowingQuote) { TechnicianQuoteView(quote: quote) }
           }
         }
         if let diagnosis = details.diagnosis {
@@ -84,6 +80,12 @@ struct PastMissionView: View {
     .background(Color(.paper))
     .navigationTitle("Mission terminée")
     .navigationBarTitleDisplayMode(.inline)
+    .sheet(isPresented: $isReportingReview) {
+      ReportReviewView(reporter: screen) { await screen.reportReview(reason: $0) }
+    }
+    .sheet(isPresented: $isShowingQuote) {
+      if let quote = screen.details?.quote { TechnicianQuoteView(quote: quote) }
+    }
     .refreshable { await screen.refresh() }
     .task { await screen.refresh() }
   }

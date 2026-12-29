@@ -150,10 +150,7 @@ struct FinanceView: View {
           amount: $0.amount(net: isTechnician && showsNet))
       }
       if content.hasMore {
-        ProgressView()
-          .accessibilityLabel("Chargement de la suite")
-          .frame(maxWidth: .infinity)
-          .task(id: content.operations.count) { await screen.loadMore() }
+        LoadMoreRow(count: content.operations.count) { await screen.loadMore() }
       }
     } header: {
       Text("Opérations")

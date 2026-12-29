@@ -24,7 +24,7 @@ struct AccountView: View {
             if !account.user.emailVerified {
               Text("E-mail non vérifié")
                 .font(.metaEmphasis)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color(.accent))
             }
           }
         }
@@ -96,7 +96,7 @@ struct AccountView: View {
       VStack(alignment: .leading, spacing: 12) {
         Image(systemName: icon)
           .font(.title3)
-          .foregroundStyle(Color.accentColor)
+          .foregroundStyle(Color(.accent))
           .accessibilityHidden(true)
         Spacer(minLength: 0)
         Text(title)

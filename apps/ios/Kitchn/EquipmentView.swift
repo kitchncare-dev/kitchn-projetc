@@ -86,6 +86,14 @@ struct EquipmentView: View {
       management(record)
     }
     .refreshable { await screen.refresh() }
+    .sheet(isPresented: $isEditing) {
+      EquipmentEditView(session: session, record: record) { saved in
+        Task { await screen.show(saved) }
+      }
+    }
+    .sheet(isPresented: $isMoving) {
+      EquipmentMoveView(screen: screen, organizationID: organization.id)
+    }
     .sheet(isPresented: $isRequesting) {
       NewRequestView(session: session, organization: organization, equipment: record) { outcome in
         requestNotice =
@@ -110,17 +118,9 @@ struct EquipmentView: View {
         if record.canUpdate {
           Button("Modifier la fiche") { isEditing = true }
             .bare()
-            .sheet(isPresented: $isEditing) {
-              EquipmentEditView(session: session, record: record) { saved in
-                Task { await screen.show(saved) }
-              }
-            }
         }
         if record.canMove {
           Button("Déplacer") { isMoving = true }
-            .sheet(isPresented: $isMoving) {
-              EquipmentMoveView(screen: screen, organizationID: organization.id)
-            }
         }
         if record.canArchive {
           Button("Archiver", role: .destructive) { isArchiving = true }

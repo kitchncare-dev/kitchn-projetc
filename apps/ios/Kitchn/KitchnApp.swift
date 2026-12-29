@@ -5,11 +5,13 @@ import SwiftUI
 struct KitchnApp: App {
   @UIApplicationDelegateAdaptor private var delegate: AppDelegate
 
-  init() { SystemBars.applyBrand() }
-
   var body: some Scene {
     WindowGroup {
       RootView(session: delegate.session)
+        #if DEBUG
+          .preferredColorScheme(
+            ProcessInfo.processInfo.environment["KITCHN_DARK"] != nil ? .dark : nil)
+        #endif
     }
   }
 }
@@ -27,6 +29,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    // Pas plus tôt : avant ce moment, iOS ignore encore la couleur d'accent et la remplace par son bleu
+    SystemBars.applyBrand()
     session.outbox.onSendingChange = { [weak self] in self?.sendingChanged($0) }
     return true
   }

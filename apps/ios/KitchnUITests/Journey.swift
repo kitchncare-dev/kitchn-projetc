@@ -7,9 +7,9 @@ extension XCTestCase {
   func launch(
     _ scenario: String, dark: Bool = false, largeText: Bool = false
   ) -> XCUIApplication {
-    XCUIDevice.shared.appearance = dark ? .dark : .light
     let app = XCUIApplication()
     app.launchEnvironment["KITCHN_FAKE_API"] = scenario
+    if dark { app.launchEnvironment["KITCHN_DARK"] = "1" }
     app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
     if largeText {
       app.launchArguments += [
@@ -20,7 +20,7 @@ extension XCTestCase {
     return app
   }
 
-  /// Attend un élément en faisant défiler l'écran : plus bas, il n'existe pas encore.
+  /// Attend un élément et le fait défiler jusqu'à l'écran.
   @MainActor
   func reveal(
     _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath,

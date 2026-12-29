@@ -12,6 +12,7 @@ struct RootView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color(.paper))
       .font(.bodyText)
+      .tint(Color(.accent))
       .task { await session.start() }
   }
 
