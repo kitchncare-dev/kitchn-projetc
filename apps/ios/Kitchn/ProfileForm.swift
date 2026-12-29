@@ -28,6 +28,6 @@ struct SaveSection: View {
 /// Profil refusé ou organisation suspendue : l'API refuserait la modification.
 struct LockedProfileNotice: View {
   var body: some View {
-    Text("Votre profil ne peut pas être modifié. Consultez votre dossier sur le site.")
+    Text("Votre profil ne peut pas être modifié. Consultez votre dossier, dans votre compte.")
   }
 }

@@ -13,6 +13,15 @@ struct CustomerSpaceView: View {
       Tab("Demandes", systemImage: "list.clipboard") {
         NavigationStack { withOrganizationMenu(requests) }
       }
+      if let organization, organization.canReadEquipment {
+        Tab("Équipements", systemImage: "refrigerator") {
+          NavigationStack {
+            withOrganizationMenu(
+              EquipmentListView(session: session, organization: organization)
+                .id(organization.id))
+          }
+        }
+      }
       if let organization, organization.canReadRequests {
         Tab("Finances", systemImage: "eurosign.circle") {
           NavigationStack {

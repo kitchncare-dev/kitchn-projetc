@@ -551,7 +551,7 @@ extension Sample {
     .init(body: #"{"items": [\#(offers.map(\.body).joined(separator: ","))], "total": 1}"#)
   }
 
-  fileprivate static func offer(
+  static func offer(
     status: String = "PENDING", assignment: String? = nil,
     actions: String = #""accept", "decline""#
   ) -> FakeServer.Answer {

@@ -23,4 +23,10 @@ extension APIClient {
     ).decoded()
     return page.items
   }
+
+  /// `GET …/finances/export` : les opérations du mois, en CSV
+  func financeExport(_ side: FinanceSide, _ month: FinanceMonth) async throws(APIError) -> Data {
+    let query = [URLQueryItem(name: "month", value: month.key)]
+    return try await send("GET", "\(side.path)/export", query: query).body
+  }
 }

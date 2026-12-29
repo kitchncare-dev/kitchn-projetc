@@ -11,16 +11,19 @@ struct OfferListView: View {
 
   private let session: AppSession
   private let presence: Presence
+  /// Équipe que la personne gère
+  private let teamID: String?
   private let onAccepted: @MainActor (_ missionID: String?) -> Void
   @State private var list: OfferList
   @Environment(\.scenePhase) private var scenePhase
 
   init(
-    session: AppSession, presence: Presence,
+    session: AppSession, presence: Presence, teamID: String?,
     onAccepted: @escaping @MainActor (_ missionID: String?) -> Void
   ) {
     self.session = session
     self.presence = presence
+    self.teamID = teamID
     self.onAccepted = onAccepted
     _list = State(initialValue: OfferList(session: session))
   }
@@ -29,6 +32,16 @@ struct OfferListView: View {
     List {
       if let status = presence.status {
         Section { OnlineToggle(presence: presence, status: status) }
+      }
+      if let teamID {
+        Section {
+          NavigationLink {
+            TeamDispatchView(session: session, organizationID: teamID)
+          } label: {
+            Label("Répartir dans l'équipe", systemImage: "person.2")
+          }
+          .frame(minHeight: 44)
+        }
       }
       Section {
         Picker("Afficher les propositions", selection: $list.view) {

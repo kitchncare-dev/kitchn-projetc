@@ -55,6 +55,21 @@ export function detectFileType(data: Buffer): AcceptedMimeType | null {
   return null;
 }
 
+/**
+ * Nom envoyé dans un formulaire : multer lit ses octets en latin1 alors que les navigateurs et l'application l'écrivent
+ * en UTF-8 (« reçu.pdf » devenait « reÃ§u.pdf »). Un nom qui n'est pas de l'UTF-8 reste tel quel.
+ */
+export function uploadedFileName(name: string): string {
+  if ([...name].some((char) => char.charCodeAt(0) > 0xff)) return name;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(
+      Buffer.from(name, 'latin1'),
+    );
+  } catch {
+    return name;
+  }
+}
+
 /** Nom d'origine nettoyé pour la base et l'en-tête de téléchargement (ni chemin, ni caractère de contrôle). */
 export function cleanFileName(name: string, fallbackExtension: string): string {
   const base = name.split(/[\\/]/).pop() ?? '';

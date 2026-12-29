@@ -16,6 +16,7 @@ import {
   detectFileType,
   MAX_FILE_BYTES,
   type AcceptedMimeType,
+  uploadedFileName,
 } from './file-type.js';
 import { FileScanFeature, SCANNED_TYPES } from './file-scan-config.js';
 import { FileScanQueue } from './file-scan-queue.js';
@@ -246,7 +247,10 @@ export class FilesService {
         'unsupported_file_type',
       );
     }
-    const name = cleanFileName(upload.originalname, ACCEPTED_TYPES[type]);
+    const name = cleanFileName(
+      uploadedFileName(upload.originalname),
+      ACCEPTED_TYPES[type],
+    );
     if (!isDecodablePhoto(type))
       return new PreparedFile(upload.buffer, type, name, 'NOT_SCANNED');
     const photo = await sanitizePhoto(upload.buffer, type);

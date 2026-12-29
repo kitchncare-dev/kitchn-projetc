@@ -68,7 +68,7 @@ struct RequestListView: View {
       }
     }
     .sheet(isPresented: $isCreating, onDismiss: showOutcome) {
-      NewRequestView(session: session, organizationID: organization.id) { outcome = $0 }
+      NewRequestView(session: session, organization: organization) { outcome = $0 }
     }
     .refreshable { await list.refresh() }
     .task(id: Following(view: list.view, isActive: scenePhase == .active)) {
@@ -77,7 +77,7 @@ struct RequestListView: View {
   }
 
   private func tracking(_ id: String) -> some View {
-    RequestTrackingView(session: session, organizationID: organization.id, requestID: id)
+    RequestTrackingView(session: session, organization: organization, requestID: id)
   }
 
   /// Envoyée : son suivi s'ouvre. Gardée : elle apparaît dans les brouillons.

@@ -132,12 +132,14 @@ struct PhotoThumbnail: View {
           .scaledToFill()
       } else {
         Color(.ink).opacity(0.08)
+          .overlay { if photo.isPDF { Image(systemName: "doc.text") } }
       }
     }
     .frame(width: side, height: side)
     .clipShape(.rect(cornerRadius: 8))
     .accessibilityHidden(true)
     .task(id: photo.id) {
+      guard !photo.isPDF else { return }
       thumbnail = await UIImage(data: photo.data)?
         .byPreparingThumbnail(ofSize: CGSize(width: side * 3, height: side * 3))
     }

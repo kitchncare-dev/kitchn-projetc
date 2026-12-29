@@ -24,6 +24,7 @@ public struct Media: Equatable, Identifiable, Sendable {
 
   public var id: String { path }
   public var isVideo: Bool { type.hasPrefix("video/") }
+  public var isPDF: Bool { type == "application/pdf" }
 
   /// Extension du fichier ouvert dans la visionneuse du système
   public var fileExtension: String {
@@ -31,6 +32,7 @@ public struct Media: Equatable, Identifiable, Sendable {
     case "image/png": "png"
     case "image/webp": "webp"
     case "image/heic", "image/heif": "heic"
+    case "application/pdf": "pdf"
     case "video/quicktime": "mov"
     case _ where isVideo: "mp4"
     default: "jpg"

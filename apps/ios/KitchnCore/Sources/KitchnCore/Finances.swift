@@ -188,6 +188,12 @@ public struct FinanceOperation: Decodable, Equatable, Identifiable, Sendable {
   }
 }
 
+/// Fichier à partager ou à enregistrer.
+public struct FinanceExport: Equatable, Sendable {
+  public let name: String
+  public let data: Data
+}
+
 /// Finances, mois par mois. Un mois déjà lu se réaffiche aussitôt, puis se met à jour.
 @MainActor
 @Observable
@@ -207,6 +213,7 @@ public final class FinanceScreen {
   private var contents: [FinanceMonth: Content] = [:]
   private let currentMonth: FinanceMonth
   private let session: AppSession
+  public private(set) var isExporting = false
   private var isLoadingMore = false
 
   public init(session: AppSession, side: FinanceSide, now: Date) {
@@ -243,6 +250,23 @@ public final class FinanceScreen {
         summary: summary, operations: operations, hasMore: operations.count == Self.pageSize)
     } catch {
       fail(error, month)
+    }
+  }
+
+  /// Opérations du mois affiché, pour un tableur ; `nil` après un échec, expliqué dans `error`.
+  public func export() async -> FinanceExport? {
+    let month = month
+    guard !isExporting else { return nil }
+    isExporting = true
+    error = nil
+    defer { isExporting = false }
+    do {
+      let data = try await session.api.financeExport(side, month)
+      let name = side == .technician ? "recettes" : "depenses"
+      return FinanceExport(name: "\(name)-\(month.key).csv", data: data)
+    } catch {
+      fail(error, month)
+      return nil
     }
   }
 

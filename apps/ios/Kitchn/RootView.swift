@@ -24,6 +24,8 @@ struct RootView: View {
       SignInView(session: session, notice: notice)
     case .choosingPassword(let account):
       FirstPasswordView(session: session, account: account)
+    case .acceptingTerms(let account):
+      LegalView(session: session, account: account)
     case .signedIn(let account):
       switch account.spaces.contains(chosen) ? chosen : account.spaces.first {
       case .customer: CustomerSpaceView(session: session, account: account)

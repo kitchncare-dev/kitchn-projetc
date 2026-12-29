@@ -10,20 +10,28 @@ struct NewRequestView: View {
     let urgency: NewRequestForm.Urgency
   }
 
+  private let session: AppSession
+  private let organization: Organization
   private let onSaved: @MainActor (NewRequestForm.Outcome) -> Void
   @State private var form: NewRequestForm
   @State private var isConfirming = false
   @State private var isAbandoning = false
+  @State private var isAddingEquipment = false
   @Environment(\.dismiss) private var dismiss
 
+  /// `equipment` : la fiche d'où part la demande, s'il y en a une.
   init(
-    session: AppSession, organizationID: String, draftID: String? = nil,
+    session: AppSession, organization: Organization, draftID: String? = nil,
+    equipment: EquipmentRecord? = nil,
     onSaved: @escaping @MainActor (NewRequestForm.Outcome) -> Void
   ) {
+    self.session = session
+    self.organization = organization
     self.onSaved = onSaved
     _form = State(
       initialValue: NewRequestForm(
-        session: session, organizationID: organizationID, draftID: draftID))
+        session: session, organizationID: organization.id, draftID: draftID,
+        equipment: equipment))
   }
 
   var body: some View {
@@ -119,8 +127,12 @@ struct NewRequestView: View {
         ProgressView()
           .accessibilityLabel("Chargement des équipements")
       } else if form.equipment.isEmpty {
-        Text("Aucun équipement dans cet établissement. Ajoutez-le d'abord depuis le site.")
-          .foregroundStyle(Color(.inkMuted))
+        Text(
+          organization.canManageEquipment
+            ? "Aucun équipement dans cet établissement."
+            : "Aucun équipement dans cet établissement. Demandez à un responsable de l'ajouter."
+        )
+        .foregroundStyle(Color(.inkMuted))
       } else {
         NavigationLink {
           EquipmentPicker(form: form)
@@ -132,8 +144,27 @@ struct NewRequestView: View {
           }
         }
       }
+      if organization.canManageEquipment, !form.isLoadingEquipment {
+        Button("Ajouter un équipement") { isAddingEquipment = true }
+          .frame(minHeight: 44)
+          .sheet(isPresented: $isAddingEquipment) { newEquipment }
+      }
     } header: {
       Text("Équipement en panne")
+    }
+  }
+
+  @ViewBuilder private var newEquipment: some View {
+    if let establishmentID = form.establishmentID {
+      EquipmentFormView(
+        session: session, establishmentID: establishmentID,
+        canCreateLibrary: organization.canManageLibraries
+      ) { added in
+        Task {
+          await form.didAdd(equipmentID: added.equipmentID)
+          if added.isPhotoMissing { form.report(added.notice) }
+        }
+      }
     }
   }
 
@@ -259,28 +290,5 @@ private struct EquipmentPicker: View {
     .navigationBarTitleDisplayMode(.inline)
   }
 
-  private var found: [Equipment] {
-    let words = search.split(separator: " ")
-    return form.equipment.filter { equipment in
-      let text = "\(equipment.name) \(equipment.detail ?? "")"
-      return words.allSatisfy { text.localizedStandardContains($0) }
-    }
-  }
-}
-
-private struct EquipmentLabel: View {
-  let equipment: Equipment
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(equipment.name)
-        .foregroundStyle(Color(.ink))
-      if let detail = equipment.detail {
-        Text(detail)
-          .font(.subheadline)
-          .foregroundStyle(Color(.inkMuted))
-      }
-    }
-    .accessibilityElement(children: .combine)
-  }
+  private var found: [Equipment] { form.equipment.matching(search) }
 }

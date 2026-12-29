@@ -1,11 +1,15 @@
 import KitchnCore
 import SwiftUI
+import UIKit
 
 /// Recettes du technicien ou dépenses du restaurateur, mois par mois.
 struct FinanceView: View {
   @State private var screen: FinanceScreen
   /// Technicien : sa part, ou ce que paie le client
   @State private var showsNet = true
+  @State private var shared: SharedFile?
+  /// Le fichier n'a pas pu être écrit sur l'iPhone
+  @State private var isExportFailed = false
 
   init(session: AppSession, side: FinanceSide) {
     _screen = State(initialValue: FinanceScreen(session: session, side: side, now: .current))
@@ -53,8 +57,36 @@ struct FinanceView: View {
     .scrollContentBackground(.hidden)
     .background(Color(.paper))
     .navigationTitle("Finances")
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        if screen.isExporting {
+          ProgressView().accessibilityLabel("Export en cours")
+        } else {
+          Button("Exporter le mois", systemImage: "square.and.arrow.up") {
+            Task { await export() }
+          }
+          .disabled(screen.content?.operations.isEmpty != false)
+        }
+      }
+    }
+    .sheet(item: $shared, onDismiss: SharedFile.deleteAll) { file in
+      ShareSheet(url: file.url)
+        .presentationDetents([.medium, .large])
+    }
+    .alert("L'export n'a pas pu être enregistré.", isPresented: $isExportFailed) {
+      Button("OK", role: .cancel) {}
+    }
     .refreshable { await screen.refresh() }
     .task(id: screen.month) { await screen.refresh() }
+  }
+
+  private func export() async {
+    guard let export = await screen.export() else { return }
+    do {
+      shared = try SharedFile(export)
+    } catch {
+      isExportFailed = true
+    }
   }
 
   private var monthPicker: some View {
@@ -162,4 +194,32 @@ private struct FinanceRow: View {
     }
     .accessibilityElement(children: .combine)
   }
+}
+
+/// Export écrit le temps du partage, protégé quand l'iPhone est verrouillé.
+private struct SharedFile: Identifiable {
+  private static let folder = URL.temporaryDirectory.appending(path: "exports")
+  let url: URL
+  var id: URL { url }
+
+  init(_ export: FinanceExport) throws {
+    let folder = Self.folder
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    url = folder.appending(path: export.name)
+    try export.data.write(to: url, options: .completeFileProtection)
+  }
+
+  static func deleteAll() {
+    try? FileManager.default.removeItem(at: folder)
+  }
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+  let url: URL
+
+  func makeUIViewController(context: Context) -> UIActivityViewController {
+    UIActivityViewController(activityItems: [url], applicationActivities: nil)
+  }
+
+  func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

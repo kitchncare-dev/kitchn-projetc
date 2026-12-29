@@ -122,6 +122,38 @@ struct ProfileTests {
         ] as NSDictionary)
   }
 
+  @Test("adresse : proposée pendant la saisie, puis choisie d'un appui")
+  func suggestedAddress() async throws {
+    await server.on(
+      Self.coverage, .init(body: #"{"service_area": null, "allowed_actions": ["update"]}"#))
+    let suggestions = "GET v1/addresses/suggestions"
+    await server.on(
+      suggestions,
+      .init(
+        body: """
+          {"items": [{"label": "4 Rue des Artisans 69007 Lyon", "address_line1": "4 Rue des Artisans",
+            "postal_code": "69007", "city": "Lyon", "country_code": "FR", "latitude": 45.7,
+            "longitude": 4.8}]}
+          """), .refusal(503, "geocoding_unavailable"))
+    let form = ZoneForm(session: try await session())
+    await form.refresh()
+    form.street = "4 "
+    await form.suggestAddresses()
+    #expect(await server.count(suggestions) == 0)
+    form.street = "4 rue des art"
+    await form.suggestAddresses()
+    let found = try #require(form.suggestions.first)
+    form.choose(found)
+    #expect(form.street == "4 Rue des Artisans" && form.postalCode == "69007")
+    #expect(form.city == "Lyon" && form.suggestions.isEmpty)
+    // Le choix change la rue : il ne relance pas la recherche
+    await form.suggestAddresses()
+    #expect(await server.count(suggestions) == 1)
+    form.street = "12 rue"
+    await form.suggestAddresses()
+    #expect(form.suggestions.isEmpty && form.error == nil)
+  }
+
   // MARK: Équipe
 
   @Test("équipe : compte créé avec ses identifiants, puis technicien retiré")

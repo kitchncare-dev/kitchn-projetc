@@ -72,6 +72,11 @@ struct AccountView: View {
   private var activity: some View {
     Section("Mon activité") {
       NavigationLink {
+        DossierView(session: session)
+      } label: {
+        Label("Mon dossier", systemImage: "doc.text")
+      }
+      NavigationLink {
         ScheduleView(session: session)
       } label: {
         Label("Horaires et absences", systemImage: "clock")
@@ -85,6 +90,11 @@ struct AccountView: View {
         SkillsView(session: session)
       } label: {
         Label("Compétences", systemImage: "wrench.and.screwdriver")
+      }
+      NavigationLink {
+        ReviewListView(session: session)
+      } label: {
+        Label("Avis reçus", systemImage: "star")
       }
       if let team = account.organizations.first(where: \.managesTeam) {
         NavigationLink {

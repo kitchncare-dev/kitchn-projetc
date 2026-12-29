@@ -35,6 +35,15 @@ extension APIClient {
     }
   }
 
+  /// `GET /v1/addresses/suggestions`
+  func addresses(matching text: String) async throws(APIError) -> [AddressSuggestion] {
+    let query = [URLQueryItem(name: "q", value: String(text.prefix(200)))]
+    let page: Page<AddressSuggestion> = try await send(
+      "GET", "v1/addresses/suggestions", query: query
+    ).decoded()
+    return page.items
+  }
+
   /// `PUT /v1/me/technician-profile/skills` : remplace les compétences précédentes
   func save(skills: SkillsInput) async throws(APIError) {
     _ = try await send("PUT", "v1/me/technician-profile/skills", body: skills)

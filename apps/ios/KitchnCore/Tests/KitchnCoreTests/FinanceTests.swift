@@ -72,6 +72,19 @@ struct FinanceTests {
     #expect(screen.content?.operations.count == 21 && screen.content?.hasMore == false)
   }
 
+  @Test("export : le fichier du mois affiché ; un échec le dit")
+  func export() async throws {
+    let screen = try await screen()
+    let route = "GET v1/me/finances/export"
+    await server.on(route, .init(status: 503), .init(body: "date;montant"))
+    screen.showPrevious()
+    #expect(await screen.export() == nil && screen.error != nil)
+    #expect(
+      await screen.export() == .init(name: "recettes-2026-12.csv", data: Data("date;montant".utf8)))
+    #expect(screen.error == nil && !screen.isExporting)
+    #expect(await server.requests.last?.url?.query() == "month=2026-12")
+  }
+
   private static func answer(isCustomer: Bool = false) -> FakeServer.Answer {
     .init(
       body: """

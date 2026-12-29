@@ -49,6 +49,21 @@ struct ZoneInput: Encodable, Equatable, Sendable {
   }
 }
 
+/// Adresse proposée pendant la saisie (`AddressSuggestionDto`).
+public struct AddressSuggestion: Decodable, Equatable, Identifiable, Sendable {
+  public let label: String
+  let street: String
+  let postalCode: String
+  let city: String
+  public var id: String { label }
+
+  enum CodingKeys: String, CodingKey {
+    case label, city
+    case street = "address_line1"
+    case postalCode = "postal_code"
+  }
+}
+
 /// Zone d'intervention : adresse de départ, rayon, départements couverts en entier.
 @MainActor
 @Observable
@@ -66,6 +81,8 @@ public final class ZoneForm {
 
   public private(set) var state = State.loading
   public var street = ""
+  /// Adresses proposées pour la rue écrite
+  public private(set) var suggestions: [AddressSuggestion] = []
   public var complement = ""
   public var postalCode = ""
   public var city = ""
@@ -79,6 +96,8 @@ public final class ZoneForm {
   /// Les erreurs de saisie ne s'affichent qu'après un premier essai
   private var hasTried = false
   private var saved: ZoneInput?
+  /// Rue enregistrée ou choisie dans les propositions : rien à proposer tant qu'elle ne change pas
+  private var knownStreet = ""
   private let session: AppSession
 
   public init(session: AppSession) { self.session = session }
@@ -140,12 +159,34 @@ public final class ZoneForm {
   private func show(_ zone: Zone) {
     guard let area = zone.area else { return }
     street = area.street
+    knownStreet = area.street
+    suggestions = []
     complement = area.complement ?? ""
     postalCode = area.postalCode
     city = area.city
     radius = area.radius
     departments = area.departments.joined(separator: ", ")
     saved = input
+  }
+
+  /// À appeler quand la rue change ; sans réponse, l'adresse s'écrit en entier.
+  public func suggestAddresses() async {
+    let text = street.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.count >= 3, street != knownStreet else {
+      suggestions = []
+      return
+    }
+    let found = try? await session.api.addresses(matching: text)
+    guard !Task.isCancelled, street != knownStreet else { return }
+    suggestions = found ?? []
+  }
+
+  public func choose(_ suggestion: AddressSuggestion) {
+    knownStreet = suggestion.street
+    street = suggestion.street
+    postalCode = suggestion.postalCode
+    city = suggestion.city
+    suggestions = []
   }
 
   public func save() async {

@@ -1,4 +1,8 @@
-import { cleanFileName, detectFileType } from './file-type.js';
+import {
+  cleanFileName,
+  detectFileType,
+  uploadedFileName,
+} from './file-type.js';
 
 const bytes = (...values: number[]) => Buffer.from(values);
 
@@ -44,5 +48,16 @@ describe('cleanFileName', () => {
     expect(cleanFileName('../../etc/passwd', 'pdf')).toBe('passwd');
     expect(cleanFileName('a\nb\u0000.jpg', 'jpg')).toBe('ab.jpg');
     expect(cleanFileName('  ', 'png')).toBe('fichier.png');
+  });
+});
+
+describe('uploadedFileName', () => {
+  it('rend leurs accents aux noms lus en latin1, sans toucher aux autres', () => {
+    const received = Buffer.from('reçu n° 4.pdf', 'utf8').toString('latin1');
+    expect(uploadedFileName(received)).toBe('reçu n° 4.pdf');
+    expect(uploadedFileName('facture.pdf')).toBe('facture.pdf');
+    // Déjà lu correctement, ou réellement écrit en latin1
+    expect(uploadedFileName('reçu.pdf')).toBe('reçu.pdf');
+    expect(uploadedFileName('devis – 3 €.pdf')).toBe('devis – 3 €.pdf');
   });
 });
