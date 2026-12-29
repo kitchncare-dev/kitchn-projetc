@@ -43,10 +43,12 @@ extension APIClient {
   }
 
   /// `POST /v1/equipment/{id}/documents`
-  func add(photo: UploadedFile, equipmentID id: String) async throws(APIError) {
+  func add(
+    _ file: UploadedFile, as kind: EquipmentDocument.Kind, equipmentID id: String
+  ) async throws(APIError) {
     _ = try await send(
-      "POST", "v1/equipment/\(id)/documents", file: photo.with(field: "kind", "PHOTO"),
-      key: photo.key)
+      "POST", "v1/equipment/\(id)/documents", file: file.with(field: "kind", kind.rawValue),
+      key: file.key)
   }
 
   /// `GET /v1/establishments/{id}/libraries`

@@ -131,6 +131,9 @@
       case "1/libraries": return answer(#"[{"id": "1", "name": "Cuisine"}]"#)
       case "1/history" where request.httpMethod == "POST": return answer("{}", status: 201)
       case "1/history": return answer(FakeData.equipmentHistory)
+      case "me/technician-profile": return answer(FakeData.dossier)
+      case "v1/technician-document-types": return answer(FakeData.proofTypes)
+      case "technician-profile/documents": return answer("{}", status: 201)
       case "me/reviews": return answer(FakeData.receivedReviews)
       case "1/team-offers": return answer(FakeData.teamOffers)
       case "1/team-assignments": return answer(#"{"items": []}"#)
@@ -581,6 +584,34 @@
         {"offer_id": "2", "technician_profile_id": "2", "first_name": "Karim",
          "last_name": "Benali", "online": false, "distance_km": 6.1,
          "technician_fee_cents": 3570}]}]}
+      """
+
+    static let proofTypes = """
+      [{"code": "KBIS", "label": "Extrait Kbis", "description": "De moins de trois mois.",
+        "is_required": true, "requires_expiry": false, "is_active": true, "position": 1},
+       {"code": "INSURANCE", "label": "Assurance professionnelle", "description": null,
+        "is_required": true, "requires_expiry": true, "is_active": true, "position": 2},
+       {"code": "FLUIDS", "label": "Attestation fluides frigorigènes", "description": null,
+        "is_required": false, "requires_expiry": true, "is_active": true, "position": 3}]
+      """
+
+    static let dossier = """
+      {"organization": {"legal_name": "Froid Service", "trade_name": null, "siret": "73282932000074",
+        "address_line1": "4 rue des Artisans", "address_line2": null, "postal_code": "75011",
+        "city": "Paris"},
+       "verification_status": "ACCEPTED", "submitted_at": "2026-02-02T09:00:00.000Z",
+       "decision_reason": null, "missing_requirements": [],
+       "documents": [
+        {"id": "1", "document_type": "KBIS", "original_name": "kbis.pdf",
+         "mime_type": "application/pdf", "expires_on": null, "is_expired": false,
+         "expires_soon": false, "status": "ACCEPTED", "rejection_reason": null,
+         "archived_at": null, "allowed_actions": ["download"]},
+        {"id": "2", "document_type": "INSURANCE", "original_name": "assurance-2026.pdf",
+         "mime_type": "application/pdf", "expires_on": "2027-01-06", "is_expired": false,
+         "expires_soon": true, "status": "ACCEPTED", "rejection_reason": null,
+         "archived_at": null, "allowed_actions": ["download"]}],
+       "compliance": {"status": "EXPIRING_SOON", "deadline": "2027-01-06"},
+       "allowed_actions": ["upload_document"], "team_member": false}
       """
 
     static let receivedReviews = """

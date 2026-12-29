@@ -72,6 +72,11 @@ struct AccountView: View {
   private var activity: some View {
     Section("Mon activité") {
       NavigationLink {
+        DossierView(session: session)
+      } label: {
+        Label("Mon dossier", systemImage: "doc.text")
+      }
+      NavigationLink {
         ScheduleView(session: session)
       } label: {
         Label("Horaires et absences", systemImage: "clock")

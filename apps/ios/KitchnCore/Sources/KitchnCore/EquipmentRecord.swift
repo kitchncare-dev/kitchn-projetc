@@ -153,6 +153,29 @@ extension EquipmentRecord {
 
 /// Photo ou document d'une fiche (`EquipmentDocumentDto`).
 public struct EquipmentDocument: Decodable, Equatable, Identifiable, Sendable {
+  public enum Kind: String, CaseIterable, Sendable {
+    case photo = "PHOTO"
+    case plate = "SERIAL_PLATE"
+    case warranty = "WARRANTY"
+    case invoice = "INVOICE"
+    case manual = "MANUAL"
+    case other = "OTHER"
+
+    /// Proposés pour un PDF
+    public static let papers: [Kind] = [.warranty, .invoice, .manual, .other]
+
+    public var label: String {
+      switch self {
+      case .photo: "Photo"
+      case .plate: "Plaque signalétique"
+      case .warranty: "Garantie"
+      case .invoice: "Facture"
+      case .manual: "Notice"
+      case .other: "Autre document"
+      }
+    }
+  }
+
   public let id: String
   let kind: String
   let name: String?
@@ -168,12 +191,9 @@ public struct EquipmentDocument: Decodable, Equatable, Identifiable, Sendable {
 
   public var title: String {
     if let name { return name }
-    return switch kind {
-    case "SERIAL_PLATE": "Plaque signalétique"
-    case "WARRANTY": "Garantie"
-    case "INVOICE": "Facture"
-    case "MANUAL": "Notice"
-    default: fileName
+    return switch Kind(rawValue: kind) {
+    case nil, .photo, .other: fileName
+    case let kind?: kind.label
     }
   }
 

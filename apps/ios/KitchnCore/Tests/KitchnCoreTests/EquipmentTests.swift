@@ -141,12 +141,21 @@ struct EquipmentTests {
     let upload = "POST v1/equipment/e1/documents"
     await server.on(upload, .refusal(503, "unavailable"), .init(status: 201, body: "{}"))
     await screen.add(photo)
-    #expect(screen.pendingPhoto == photo && screen.error != nil)
+    #expect(screen.pending == photo && screen.error != nil)
     await screen.add(photo)
-    #expect(screen.pendingPhoto == nil && screen.error == nil)
+    #expect(screen.pending == nil && screen.error == nil)
     let sent = try await last(upload)
     #expect(sent.value(forHTTPHeaderField: "Idempotency-Key") == photo.key)
     #expect(String(decoding: sent.httpBody ?? Data(), as: UTF8.self).contains("PHOTO"))
+
+    let pdf = try #require(UploadedFile(pdf: Data("%PDF".utf8), named: "facture \"four\".pdf"))
+    await server.on(upload, .refusal(503, "unavailable"), .init(status: 201, body: "{}"))
+    await screen.add(pdf, as: .invoice)
+    #expect(screen.pending?.isPDF == true)
+    await screen.resend()
+    #expect(screen.pending == nil)
+    let invoice = String(decoding: try await last(upload).httpBody ?? Data(), as: UTF8.self)
+    #expect(invoice.contains("INVOICE") && invoice.contains(#"filename="facture four.pdf""#))
 
     await server.on(
       "POST v1/equipment/e1/archive", .refusal(409, "conflict", "Déjà archivé."),

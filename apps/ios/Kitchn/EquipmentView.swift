@@ -146,6 +146,9 @@ private struct EquipmentDocumentsSection: View {
   let documents: [EquipmentDocument]?
   let canAdd: Bool
   let library: MediaLibrary
+  /// PDF choisi, dont il reste à dire la nature
+  @State private var paper: UploadedFile?
+  @State private var isChoosingKind = false
 
   var body: some View {
     Section("Photos et documents") {
@@ -166,24 +169,37 @@ private struct EquipmentDocumentsSection: View {
         Text("Illisibles pour le moment. Tirez l'écran vers le bas pour réessayer.")
           .foregroundStyle(Color(.inkMuted))
       }
-      if let photo = screen.pendingPhoto {
+      if let photo = screen.pending {
         HStack(spacing: 12) {
           PhotoThumbnail(photo: photo, side: 56)
           if screen.isChanging {
-            ProgressView("Envoi de la photo")
+            ProgressView("Envoi")
           } else {
-            Button("Renvoyer") { Task { await screen.add(photo) } }
-            Button("Abandonner", role: .destructive) { screen.discardPhoto() }
+            Button("Renvoyer") { Task { await screen.resend() } }
+            Button("Abandonner", role: .destructive) { screen.discardFile() }
           }
         }
         .buttonStyle(.borderless)
         .frame(minHeight: 44)
       } else if canAdd {
-        PhotoPicker {
-          photo in
-          Task { await screen.add(photo) }
+        PhotoPicker(acceptsPDF: true) { file in
+          if file.isPDF {
+            paper = file
+            isChoosingKind = true
+          } else {
+            Task { await screen.add(file) }
+          }
         } refuse: {
           screen.report($0)
+        }
+        .confirmationDialog(
+          "De quel document s'agit-il ?", isPresented: $isChoosingKind, titleVisibility: .visible,
+          presenting: paper
+        ) { file in
+          ForEach(EquipmentDocument.Kind.papers, id: \.self) { kind in
+            Button(kind.label) { Task { await screen.add(file, as: kind) } }
+          }
+          Button("Annuler", role: .cancel) {}
         }
       }
     }

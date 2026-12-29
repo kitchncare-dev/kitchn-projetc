@@ -224,7 +224,7 @@ public final class EquipmentForm {
       var isPhotoMissing = false
       if quantity == 1, let photo {
         do throws(APIError) {
-          try await session.api.add(photo: photo, equipmentID: first.id)
+          try await session.api.add(photo, as: .photo, equipmentID: first.id)
         } catch { isPhotoMissing = true }
       }
       return Added(equipmentID: first.id, count: created.count, isPhotoMissing: isPhotoMissing)

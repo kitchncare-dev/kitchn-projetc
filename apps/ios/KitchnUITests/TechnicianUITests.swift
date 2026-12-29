@@ -156,6 +156,14 @@ final class TechnicianUITests: XCTestCase {
     tap(app.buttons["Avis reçus"], in: app)
     XCTAssertTrue(app.staticTexts["Rapide et clair."].waitForExistence(timeout: 10))
     capture(app, name: "49-avis-recus")
+    back.tap()
+    tap(app.buttons["Mon dossier"], in: app)
+    let add = app.buttons["Déposer une nouvelle version"]
+    XCTAssertTrue(add.waitForExistence(timeout: 10))
+    capture(app, name: "50-dossier")
+    tap(add, in: app)
+    XCTAssertTrue(app.buttons["Choisir un PDF"].waitForExistence(timeout: 10))
+    capture(app, name: "51-justificatif")
   }
 
   /// Attend un bouton, le fait défiler jusqu'à l'écran, puis l'actionne.

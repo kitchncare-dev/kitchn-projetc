@@ -21,8 +21,9 @@ public final class EquipmentScreen {
   public private(set) var state = State.loading
   public private(set) var isChanging = false
   public private(set) var error: String?
-  /// Photo gardée après un échec, pour la renvoyer sans la reprendre
-  public private(set) var pendingPhoto: UploadedFile?
+  /// Fichier gardé après un échec, pour le renvoyer sans le reprendre
+  public private(set) var pending: UploadedFile?
+  private var pendingKind = EquipmentDocument.Kind.photo
 
   private let session: AppSession
   private let equipmentID: String
@@ -83,21 +84,28 @@ public final class EquipmentScreen {
     }
   }
 
-  public func add(_ photo: UploadedFile) async {
-    pendingPhoto = photo
+  public func add(_ file: UploadedFile, as kind: EquipmentDocument.Kind = .photo) async {
+    pending = file
+    pendingKind = kind
+    await resend()
+  }
+
+  public func resend() async {
+    guard let file = pending else { return }
+    let kind = pendingKind
     await change { api throws(APIError) in
-      try await api.add(photo: photo, equipmentID: self.equipmentID)
-      self.pendingPhoto = nil
+      try await api.add(file, as: kind, equipmentID: self.equipmentID)
+      self.pending = nil
       return try await api.equipmentRecord(self.equipmentID)
     }
   }
 
-  public func discardPhoto() {
-    pendingPhoto = nil
+  public func discardFile() {
+    pending = nil
     error = nil
   }
 
-  /// Photo refusée avant l'envoi.
+  /// Fichier refusé avant l'envoi.
   public func report(_ refusal: String) { error = refusal }
 
   private func change(
