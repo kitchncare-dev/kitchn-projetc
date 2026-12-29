@@ -79,7 +79,10 @@ struct OnSiteSections: View {
         } label: {
           Text(quote.technicianTitle)
             .foregroundStyle(Color(.ink))
-          if let explanation = quote.technicianExplanation { Text(explanation) }
+          if let explanation = quote.technicianExplanation {
+            Text(explanation)
+              .foregroundStyle(Color(.inkMuted))
+          }
         }
         .frame(minHeight: 44)
       }

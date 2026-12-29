@@ -44,11 +44,14 @@ public struct Proof: Decodable, Equatable, Identifiable, Sendable {
       switch status {
       case "REJECTED": rejectionReason.map { "Refusé : \($0)" } ?? "Refusé"
       case _ where isExpired: "Expiré"
-      case "ACCEPTED": expiresSoon ? "Accepté, expire bientôt" : "Accepté"
+      case "ACCEPTED": "Accepté"
       default: "En attente de vérification"
       }
     let expiry = expiresOn.flatMap { APIDay.label($0, precision: nil) }
-      .map { "\(isExpired ? "depuis le" : "expire le") \($0)" }
+      .map { day in
+        isExpired
+          ? "depuis le \(day)" : expiresSoon ? "expire bientôt, le \(day)" : "expire le \(day)"
+      }
     return [state, expiry].compactMap(\.self).joined(separator: " · ")
   }
 

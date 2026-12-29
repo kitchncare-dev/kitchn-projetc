@@ -45,6 +45,7 @@ struct ScheduleView: View {
   @ViewBuilder private var hours: some View {
     Section {
       Toggle("Je prends des interventions", isOn: $screen.isAvailable)
+        .tint(Color.accentColor)
     } footer: {
       Text("Désactivé, vous ne recevez plus de propositions.")
     }
@@ -100,6 +101,7 @@ private struct DaySection: View {
   var body: some View {
     Section {
       Toggle(day.label, isOn: isOpen)
+        .tint(Color.accentColor)
       ForEach($screen.slots) { $slot in
         if slot.weekday == day {
           HStack(spacing: 8) {

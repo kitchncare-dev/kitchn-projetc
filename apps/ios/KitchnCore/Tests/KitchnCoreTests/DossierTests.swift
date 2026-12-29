@@ -45,7 +45,7 @@ struct DossierTests {
     #expect(content.optional[0].needsProof)
     #expect(
       content.optional[0].proofs[0].detail
-        == "En attente de vérification · expire le 30 décembre 2026")
+        == "En attente de vérification · expire bientôt, le 30 décembre 2026")
     #expect(content.dossier.companyProblem?.hasPrefix("SIRET valide obligatoire") == true)
   }
 

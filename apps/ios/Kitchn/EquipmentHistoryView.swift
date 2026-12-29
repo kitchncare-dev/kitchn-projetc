@@ -144,6 +144,7 @@ private struct HistoryEntryForm: View {
             ForEach(HistoryEntry.Kind.allCases, id: \.self) { Text($0.label) }
           }
           Toggle("Je connais la date", isOn: $isDateKnown)
+            .tint(Color.accentColor)
           if isDateKnown {
             DatePicker("Date", selection: $date, in: ...Date.current, displayedComponents: .date)
           }

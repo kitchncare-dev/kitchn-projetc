@@ -232,16 +232,28 @@ private struct ProofForm: View {
           if let description = type.description { Text(description) }
         }
         Section {
-          if !type.needsExpiry { Toggle("Il a une date d'expiration", isOn: $hasExpiry) }
+          if !type.needsExpiry {
+            Toggle("Il a une date d'expiration", isOn: $hasExpiry)
+              .tint(Color.accentColor)
+          }
           if type.needsExpiry || hasExpiry {
-            DatePicker(
-              "Expire le",
-              selection: Binding {
-                expiry ?? .current
-              } set: {
-                expiry = $0
-              },
-              in: Date.current..., displayedComponents: .date)
+            if let expiry {
+              DatePicker(
+                "Expire le",
+                selection: Binding {
+                  expiry
+                } set: {
+                  self.expiry = $0
+                },
+                in: Date.current..., displayedComponents: .date
+              )
+              .datePickerStyle(.graphical)
+            } else {
+              Button("Choisir la date d'expiration", systemImage: "calendar") {
+                expiry = .current
+              }
+              .frame(minHeight: 44)
+            }
           }
         } footer: {
           if type.needsExpiry { Text("La date inscrite sur le document.") }

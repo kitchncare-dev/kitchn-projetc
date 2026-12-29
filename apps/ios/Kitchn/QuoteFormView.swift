@@ -139,6 +139,7 @@ struct QuoteFormView: View {
   private var availability: some View {
     Section {
       Toggle("Tout de suite, pendant cette visite", isOn: $form.isImmediate)
+        .tint(Color.accentColor)
     } header: {
       Text("Quand pouvez-vous intervenir ?")
     } footer: {
