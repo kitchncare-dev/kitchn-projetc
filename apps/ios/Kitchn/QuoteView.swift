@@ -77,19 +77,9 @@ struct QuoteView: View {
 
   @ViewBuilder private func answers(_ quote: Quote) -> some View {
     if !quote.slots.isEmpty {
-      Section("Créneaux du technicien") {
+      Section("Choisir un créneau") {
         ForEach(quote.slots) { slot in
-          Button {
-            confirm(.choose(slot))
-          } label: {
-            LabeledContent {
-              Text("Choisir")
-                .foregroundStyle(Color(.accent))
-            } label: {
-              Text(slot.label)
-                .foregroundStyle(Color(.ink))
-            }
-          }
+          Button(slot.label) { confirm(.choose(slot)) }
         }
       }
       .disabled(screen.isDeciding)
@@ -123,10 +113,12 @@ struct QuoteView: View {
             systemImage: "calendar.badge.plus")
         }
         .disabled(screen.isDeciding)
+        .bare()
       }
       if quote.allows(.refuse) {
         Button("Refuser le devis", role: .destructive) { confirm(.refuse) }
           .disabled(screen.isDeciding)
+          .bare()
       }
     }
   }
@@ -222,8 +214,7 @@ private struct SlotProposalView: View {
         DatePicker("À partir de", selection: $proposal.start, in: proposal.range)
           // L'établissement est en Île-de-France, où que soit le téléphone
           .environment(\.timeZone, .paris)
-          .fieldBox()
-          .bare()
+          .dateField("À partir de")
         MenuField("Pendant", current: "\(proposal.duration) h", selection: $proposal.duration) {
           ForEach(SlotProposal.durations, id: \.self) { Text("\($0) h").tag($0) }
         }

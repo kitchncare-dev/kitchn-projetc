@@ -151,7 +151,7 @@ private struct HistoryEntryForm: View {
           Toggle("Je connais la date", isOn: $isDateKnown)
           if isDateKnown {
             DatePicker("Date", selection: $date, in: ...Date.current, displayedComponents: .date)
-              .fieldBox()
+              .dateField("Date")
           }
         }
         Section {

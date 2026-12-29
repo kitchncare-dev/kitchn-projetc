@@ -210,7 +210,7 @@ struct NewRequestView: View {
         DatePicker("Passage", selection: $form.scheduledFor, in: form.scheduleRange)
           // L'établissement est en Île-de-France, où que soit le téléphone
           .environment(\.timeZone, .paris)
-          .fieldBox()
+          .dateField("Passage")
       }
     }
   }

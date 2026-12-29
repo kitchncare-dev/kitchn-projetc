@@ -153,8 +153,7 @@ struct QuoteFormView: View {
         DatePicker("À partir de", selection: $slot.proposal.start, in: slot.proposal.range)
           // L'établissement est en Île-de-France, où que soit le téléphone
           .environment(\.timeZone, .paris)
-          .fieldBox()
-          .bare()
+          .dateField("À partir de")
         MenuField(
           "Pendant", current: "\(slot.proposal.duration) h", selection: $slot.proposal.duration
         ) {

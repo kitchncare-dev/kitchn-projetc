@@ -180,6 +180,8 @@ struct FactStyle: LabeledContentStyle {
         value(configuration)
       }
     }
+    // VoiceOver lit le libellé et sa valeur d'un trait
+    .accessibilityElement(children: .combine)
   }
 
   private func label(_ configuration: Configuration) -> some View {
@@ -434,6 +436,20 @@ struct QuantityField: View {
 }
 
 extension View {
+  /// Sélecteur de date du site : libellé au-dessus, jour et heure dans un champ.
+  func dateField(_ label: String) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(label)
+        .font(.metaEmphasis)
+        .foregroundStyle(Color(.ink))
+        .accessibilityHidden(true)
+      labelsHidden()
+        .padding(.vertical, 4)
+        .fieldBox()
+    }
+    .bare()
+  }
+
   /// Contour d'un champ : 52 points de haut, angles des boutons.
   func fieldBox(_ line: Color = Color(.fieldLine)) -> some View {
     padding(.horizontal, 16)

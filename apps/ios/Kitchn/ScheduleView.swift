@@ -194,10 +194,9 @@ private struct TimeOffFormView: View {
             "Premier jour", selection: $first, in: Date.current..., displayedComponents: .date
           )
           .onChange(of: first) { _, first in last = max(first, last) }
-          .fieldBox()
-          .bare()
+          .dateField("Premier jour")
           DatePicker("Dernier jour", selection: $last, in: first..., displayedComponents: .date)
-            .fieldBox()
+            .dateField("Dernier jour")
         }
         LabeledField("Motif, facultatif") { TextField("Congés, formation", text: $reason) }
         Section {

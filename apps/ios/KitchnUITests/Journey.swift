@@ -28,7 +28,11 @@ extension XCTestCase {
   ) {
     _ = element.waitForExistence(timeout: 5)
     for _ in 0..<10 where !element.exists || !element.isHittable { app.swipeUp() }
-    XCTAssertTrue(element.waitForExistence(timeout: 5), file: file, line: line)
+    // Un échec dit ce que l'écran montrait
+    XCTAssertTrue(
+      element.waitForExistence(timeout: 5),
+      app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | "),
+      file: file, line: line)
   }
 
   @MainActor

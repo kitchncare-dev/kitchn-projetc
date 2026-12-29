@@ -114,7 +114,9 @@ final class TechnicianUITests: XCTestCase {
     XCTAssertTrue(finances.waitForExistence(timeout: 30))
     finances.tap()
     XCTAssertTrue(app.staticTexts["Décembre 2026"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["Main-d'œuvre"].waitForExistence(timeout: 10))
+    let labor = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Main-d'œuvre"))
+      .firstMatch
+    reveal(labor, in: app)
     capture(app, name: "38-finances")
 
     app.tabBars.buttons["Propositions"].tap()
