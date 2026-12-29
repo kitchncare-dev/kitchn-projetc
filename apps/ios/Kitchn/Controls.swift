@@ -14,7 +14,7 @@ struct PrimaryButtonStyle: ButtonStyle {
       .padding(.horizontal, 20)
       .padding(.vertical, 10)
       .frame(maxWidth: .infinity, minHeight: 52)
-      .background(Color(.ink), in: .rect(cornerRadius: cornerRadius))
+      .background(Color(.ink), in: .rect(cornerRadius: .panelCorner))
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
       .pressed(configuration.isPressed)
   }
@@ -81,7 +81,7 @@ struct ChipButtonStyle: ButtonStyle {
       .foregroundStyle(Color(.ink))
       .padding(.horizontal, 14)
       .frame(minHeight: 44)
-      .background(Color(.subtle), in: .rect(cornerRadius: cornerRadius))
+      .background(Color(.subtle), in: .rect(cornerRadius: .panelCorner))
       .opacity(configuration.isPressed ? 0.7 : 1)
       .pressed(configuration.isPressed)
   }
@@ -221,8 +221,8 @@ struct Tabs<Value: Hashable>: View {
       ScrollView(.horizontal) { row }
         .scrollIndicators(.hidden)
     }
-    .background(Color(.subtle), in: .rect(cornerRadius: cornerRadius))
-    .clipShape(.rect(cornerRadius: cornerRadius))
+    .background(Color(.subtle), in: .rect(cornerRadius: .panelCorner))
+    .clipShape(.rect(cornerRadius: .panelCorner))
     .accessibilityElement(children: .contain)
     .accessibilityLabel(label)
     .bare()

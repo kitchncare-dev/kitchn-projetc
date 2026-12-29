@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Rayon de tout ce qui contient ou se touche (`rounded-xl` sur le site).
-let cornerRadius: CGFloat = 14
+extension CGFloat {
+  /// Rayon de tout ce qui contient ou se touche (`rounded-xl` sur le site)
+  static let panelCorner: CGFloat = 14
+}
 
 extension ContainerValues {
   /// Posé sur le fond de l'écran, sans panneau autour
@@ -23,9 +25,9 @@ extension View {
 
   /// Carte ou panneau : fond clair et filet fin, sans ombre.
   func panel(_ line: Color = Color(.hairline), fill: Color = Color(.card)) -> some View {
-    background(fill, in: .rect(cornerRadius: cornerRadius))
+    background(fill, in: .rect(cornerRadius: .panelCorner))
       .overlay {
-        RoundedRectangle(cornerRadius: cornerRadius)
+        RoundedRectangle(cornerRadius: .panelCorner)
           .strokeBorder(line)
           .allowsHitTesting(false)
       }
@@ -128,7 +130,7 @@ struct EmptyState<Actions: View>: View {
         .font(.title2)
         .foregroundStyle(Color(.ink))
         .frame(width: 48, height: 48)
-        .background(Color(.subtle), in: .rect(cornerRadius: cornerRadius))
+        .background(Color(.subtle), in: .rect(cornerRadius: .panelCorner))
         .accessibilityHidden(true)
       Text(title)
         .font(.panelTitle)

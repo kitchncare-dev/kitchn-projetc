@@ -10,7 +10,7 @@ struct EquipmentIcon: View {
     Image("equipment-\(drawing.rawValue)")
       .foregroundStyle(ink(drawing.temperature))
       .frame(width: 48, height: 48)
-      .background(fill(drawing.temperature), in: .rect(cornerRadius: cornerRadius))
+      .background(fill(drawing.temperature), in: .rect(cornerRadius: .panelCorner))
       .accessibilityHidden(true)
   }
 

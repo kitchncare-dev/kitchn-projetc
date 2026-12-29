@@ -41,7 +41,7 @@ struct MessageComposer: View {
             .fontWeight(.semibold)
             .foregroundStyle(Color(.paper))
             .frame(width: 44, height: 44)
-            .background(Color(.ink), in: .rect(cornerRadius: cornerRadius))
+            .background(Color(.ink), in: .rect(cornerRadius: .panelCorner))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Envoyer")

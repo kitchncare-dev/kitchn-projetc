@@ -167,7 +167,7 @@ private struct MessageBubble: View {
           .padding(.horizontal, 14)
           .padding(.vertical, 10)
           .background(
-            row.isOurs ? Color(.ink) : Color(.subtle), in: .rect(cornerRadius: cornerRadius))
+            row.isOurs ? Color(.ink) : Color(.subtle), in: .rect(cornerRadius: .panelCorner))
       }
       status
     }
