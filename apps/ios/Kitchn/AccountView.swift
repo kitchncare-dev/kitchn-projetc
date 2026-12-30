@@ -12,27 +12,27 @@ struct AccountView: View {
 
   var body: some View {
     NavigationStack {
-      List {
-        Section {
-          VStack(alignment: .leading, spacing: 4) {
+      Screen {
+        HStack(spacing: 16) {
+          Avatar(name: account.user.fullName)
+          VStack(alignment: .leading, spacing: 2) {
             Text(account.user.fullName)
-              .font(.headline)
+              .font(.panelTitle)
             Text(account.user.email)
+              .font(.meta)
               .foregroundStyle(Color(.inkMuted))
             if !account.user.emailVerified {
               Text("E-mail non vérifié")
-                .font(.subheadline)
-                .foregroundStyle(Color.accentColor)
+                .font(.metaEmphasis)
+                .foregroundStyle(Color(.accent))
             }
           }
-          .accessibilityElement(children: .combine)
         }
+        .accessibilityElement(children: .combine)
+        .bare()
         if account.spaces.count > 1 {
-          Section {
-            Picker("Espace affiché", selection: $space) {
-              ForEach(account.spaces, id: \.self) { Text($0.label) }
-            }
-          }
+          Tabs(
+            "Espace affiché", selection: $space, options: account.spaces, title: { $0.label })
         }
         if isTechnician { activity }
         Section("Organisations") {
@@ -43,11 +43,13 @@ struct AccountView: View {
           ForEach(account.organizations) { organization in
             VStack(alignment: .leading, spacing: 4) {
               Text(organization.name)
+                .font(.emphasis)
               Text("\(organization.spaceLabel) · \(organization.roleLabel)")
-                .font(.subheadline)
+                .font(.meta)
                 .foregroundStyle(Color(.inkMuted))
             }
             .accessibilityElement(children: .combine)
+            .ruled()
           }
         }
         Section {
@@ -61,9 +63,9 @@ struct AccountView: View {
               }
               Button("Annuler", role: .cancel) {}
             }
+            .bare()
         }
       }
-      .scrollContentBackground(.hidden)
       .background(Color(.paper))
       .navigationTitle("Compte")
     }
@@ -71,38 +73,42 @@ struct AccountView: View {
 
   private var activity: some View {
     Section("Mon activité") {
-      NavigationLink {
-        DossierView(session: session)
-      } label: {
-        Label("Mon dossier", systemImage: "doc.text")
-      }
-      NavigationLink {
-        ScheduleView(session: session)
-      } label: {
-        Label("Horaires et absences", systemImage: "clock")
-      }
-      NavigationLink {
-        ZoneView(session: session)
-      } label: {
-        Label("Zone d'intervention", systemImage: "map")
-      }
-      NavigationLink {
-        SkillsView(session: session)
-      } label: {
-        Label("Compétences", systemImage: "wrench.and.screwdriver")
-      }
-      NavigationLink {
-        ReviewListView(session: session)
-      } label: {
-        Label("Avis reçus", systemImage: "star")
-      }
-      if let team = account.organizations.first(where: \.managesTeam) {
-        NavigationLink {
-          TeamView(session: session, organizationID: team.id)
-        } label: {
-          Label("Mon équipe", systemImage: "person.2")
+      LazyVGrid(columns: [GridItem(spacing: 12), GridItem()], spacing: 12) {
+        tile("Mon dossier", icon: "doc.text") { DossierView(session: session) }
+        tile("Horaires et absences", icon: "clock") { ScheduleView(session: session) }
+        tile("Zone d'intervention", icon: "map") { ZoneView(session: session) }
+        tile("Compétences", icon: "wrench.and.screwdriver") { SkillsView(session: session) }
+        tile("Avis reçus", icon: "star") { ReviewListView(session: session) }
+        if let team = account.organizations.first(where: \.managesTeam) {
+          tile("Mon équipe", icon: "person.2") {
+            TeamView(session: session, organizationID: team.id)
+          }
         }
       }
+      .bare()
     }
+  }
+
+  private func tile(
+    _ title: String, icon: String, @ViewBuilder destination: @escaping () -> some View
+  ) -> some View {
+    NavigationLink(destination: destination) {
+      VStack(alignment: .leading, spacing: 12) {
+        Image(systemName: icon)
+          .font(.title3)
+          .foregroundStyle(Color(.accent))
+          .accessibilityHidden(true)
+        Spacer(minLength: 0)
+        Text(title)
+          .font(.emphasis)
+          .multilineTextAlignment(.leading)
+          .foregroundStyle(Color(.ink))
+      }
+      .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+      .padding(16)
+      .panel()
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
   }
 }

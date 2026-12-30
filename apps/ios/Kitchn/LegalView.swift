@@ -33,31 +33,25 @@ struct LegalView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await screen.load() }
+      FailureScreen(message: message) { await screen.load() }
     case .loaded(let documents):
-      List {
-        Section {
-          ForEach(documents) { LegalDocumentRow(document: $0) }
-        } header: {
-          Text("Lisez ces documents, puis acceptez-les pour utiliser Kitchn.")
-            .font(.body)
-            .textCase(nil)
-            .foregroundStyle(Color(.inkMuted))
+      Screen {
+        Text("Lisez ces documents, puis acceptez-les pour utiliser Kitchn.")
+          .foregroundStyle(Color(.inkMuted))
+          .bare()
+        ForEach(documents) { document in
+          Section { LegalDocumentRow(document: document) }
         }
         Section {
           if let error = screen.error { FormError(message: error) }
           PrimaryButton("Accepter", isRunning: screen.isAccepting) { await screen.accept() }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            .bare()
         } footer: {
           Text("En touchant « Accepter », vous acceptez ces versions.")
         }
       }
-      .scrollContentBackground(.hidden)
     }
   }
 }
@@ -68,20 +62,19 @@ private struct LegalDocumentRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(document.title)
-        .fontWeight(.medium)
+        .font(.cardTitle)
       Text(document.detail)
-        .font(.subheadline)
+        .font(.meta)
         .foregroundStyle(Color(.inkMuted))
       if let url = document.url {
         Link("Lire le document", destination: url)
-          .frame(minHeight: 44)
+          .buttonStyle(.textLink)
           .accessibilityHint("Ouvre le navigateur")
       } else {
         Text("Texte bientôt disponible en ligne.")
-          .font(.subheadline)
+          .font(.meta)
           .foregroundStyle(Color(.inkMuted))
       }
     }
-    .padding(.vertical, 4)
   }
 }

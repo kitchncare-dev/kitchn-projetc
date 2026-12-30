@@ -109,8 +109,8 @@ private struct MediaRow: View {
         action: remove
       )
       .labelStyle(.iconOnly)
-      .buttonStyle(.borderless)
-      .tint(Color(.ink))
+      .buttonStyle(.plain)
+      .foregroundStyle(Color(.ink))
       .frame(minWidth: 44, minHeight: 44)
     }
   }
@@ -131,12 +131,12 @@ struct PhotoThumbnail: View {
           .resizable()
           .scaledToFill()
       } else {
-        Color(.ink).opacity(0.08)
+        Color(.subtle)
           .overlay { if photo.isPDF { Image(systemName: "doc.text") } }
       }
     }
     .frame(width: side, height: side)
-    .clipShape(.rect(cornerRadius: 8))
+    .clipShape(.rect(cornerRadius: 10))
     .accessibilityHidden(true)
     .task(id: photo.id) {
       guard !photo.isPDF else { return }

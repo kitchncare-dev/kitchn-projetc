@@ -150,3 +150,10 @@ private struct TravelFeeEstimate: Decodable {
     case currency
   }
 }
+
+extension [Establishment] {
+  /// Nom du choix en cours, pour une liste déroulante.
+  public func name(of id: String?) -> String {
+    first { $0.id == id }?.name ?? "Choisir"
+  }
+}

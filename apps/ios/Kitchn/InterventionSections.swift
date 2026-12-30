@@ -31,7 +31,6 @@ struct StartInterventionSection: View {
           Button("Confirmer ma présence", systemImage: "mappin.and.ellipse") {
             tracker.confirmPresence(mission)
           }
-          .frame(minHeight: 44)
         }
       }
       PrimaryButton(
@@ -62,7 +61,7 @@ struct OngoingInterventionSections: View {
   @ViewBuilder var body: some View {
     Section {
       Text(report.title)
-        .fontWeight(.medium)
+        .font(.emphasis)
       PrimaryButton("Compte rendu et fin", icon: "wrench.and.screwdriver") { onReport() }
     } header: {
       Text("Intervention")
@@ -101,9 +100,7 @@ private struct InterventionPhotoSection: View {
               VStack(spacing: 0) {
                 MediaTile(media: photo.media, library: library, side: 88)
                 Button("Retirer") { Task { await photos.remove(photo.id) } }
-                  .buttonStyle(.borderless)
-                  .font(.subheadline)
-                  .frame(minHeight: 44)
+                  .buttonStyle(.textLink)
                   .disabled(photos.removingID != nil)
                   .accessibilityLabel("Retirer cette photo")
               }
@@ -119,7 +116,6 @@ private struct InterventionPhotoSection: View {
       } else if canAdd {
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
           Button("Prendre une photo", systemImage: "camera") { isTakingPhoto = true }
-            .frame(minHeight: 44)
             .fullScreenCover(isPresented: $isTakingPhoto) {
               Camera { shot in
                 isTakingPhoto = false
@@ -135,7 +131,6 @@ private struct InterventionPhotoSection: View {
         ) {
           Label("Choisir des photos", systemImage: "photo.on.rectangle")
         }
-        .frame(minHeight: 44)
         .onChange(of: picked) { _, items in
           guard !items.isEmpty else { return }
           picked = []
@@ -176,13 +171,12 @@ private struct UploadRow: View {
       if let error = upload.error {
         VStack(alignment: .leading, spacing: 0) {
           FormError(message: error)
-            .font(.subheadline)
+            .font(.meta)
           HStack(spacing: 20) {
             Button("Renvoyer") { Task { await photos.retry(upload.id) } }
             Button("Abandonner", role: .destructive) { photos.discard(upload.id) }
           }
-          .buttonStyle(.borderless)
-          .frame(minHeight: 44)
+          .buttonStyle(.textLink)
         }
       } else {
         ProgressView()

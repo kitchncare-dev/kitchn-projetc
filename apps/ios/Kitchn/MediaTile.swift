@@ -37,7 +37,6 @@ struct MediaTile: View {
         } label: {
           picture
         }
-        // Dans une liste, seule la vignette réagit
         .buttonStyle(.plain)
         .accessibilityLabel(openLabel)
         .quickLookPreview($file)
@@ -51,8 +50,8 @@ struct MediaTile: View {
       }
     }
     .frame(width: side, height: side)
-    .background(Color(.ink).opacity(0.08))
-    .clipShape(.rect(cornerRadius: 8))
+    .background(Color(.subtle))
+    .clipShape(.rect(cornerRadius: 10))
   }
 
   private var openLabel: String {
@@ -88,7 +87,7 @@ struct MediaTile: View {
 
   private func notice(_ text: String) -> some View {
     Text(text)
-      .font(.caption)
+      .font(.note)
       .multilineTextAlignment(.center)
       .foregroundStyle(Color(.inkMuted))
       .padding(4)

@@ -12,17 +12,16 @@ struct ReviewView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      Screen {
         Section {
           StarPicker(title: "Ponctualité", rating: $draft.punctuality)
           StarPicker(title: "Efficacité et compétence", rating: $draft.competence)
         } header: {
           Text("L'intervention de \(technician)")
         }
-        Section("Commentaire (facultatif)") {
+        LabeledField("Commentaire, facultatif") {
           TextField("Commentaire", text: $draft.comment, axis: .vertical)
             .lineLimit(4...10)
-            .accessibilityLabel("Commentaire, facultatif")
         }
         Section {
           if isMissingRating, !draft.isComplete {
@@ -34,11 +33,11 @@ struct ReviewView: View {
             guard draft.isComplete else { return }
             if await screen.decide(.review(draft)) { dismiss() }
           }
+          .bare()
         } footer: {
           Text(notice)
         }
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .background(Color(.paper))
       .navigationTitle("Votre avis")
@@ -73,7 +72,6 @@ private struct StarPicker: View {
               .frame(width: 48, height: 48)
               .contentShape(.rect)
           }
-          // Sans ce style, un appui sur la ligne déclenche tous ses boutons
           .buttonStyle(.plain)
           .accessibilityLabel("\(title) : \(value) sur 5")
           .accessibilityAddTraits(value == rating ? .isSelected : [])

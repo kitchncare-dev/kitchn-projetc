@@ -39,45 +39,44 @@ struct OfferView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .loaded(let offer, let warning):
-      List {
+      Screen {
         if let warning { WarningRow(message: warning) }
         summary(offer)
         response(offer)
         Section("Panne décrite par le client") { Text(offer.description) }
         EquipmentSection(equipment: offer.equipment)
       }
-      .scrollContentBackground(.hidden)
       .refreshable { await screen.refresh() }
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     }
   }
 
-  private func summary(_ offer: Offer) -> some View {
+  @ViewBuilder private func summary(_ offer: Offer) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      CardHeading(name: offer.equipment.name, font: .pageTitle)
+        .accessibilityAddTraits(.isHeader)
+      Pill(offer.urgency.label, tone: offer.urgency.isUrgent ? .danger : .neutral)
+      Text(offer.dateLabel)
+        .font(.meta)
+        .foregroundStyle(Color(.inkMuted))
+    }
+    .bare()
     Section {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(offer.equipment.name)
-          .font(.title2.bold())
-          .accessibilityAddTraits(.isHeader)
-        Pill(offer.urgency.label, tone: offer.urgency.isUrgent ? .danger : .neutral)
-        Text(offer.dateLabel)
-          .font(.subheadline)
-          .foregroundStyle(Color(.inkMuted))
-      }
-      .padding(.vertical, 4)
       Label(offer.location, systemImage: "mappin.and.ellipse")
-      LabeledContent("Vous percevez pour le déplacement") {
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Vous percevez pour le déplacement")
+          .font(.meta)
+          .foregroundStyle(Color(.inkMuted))
         Text(offer.fee)
-          .fontWeight(.semibold)
-          .foregroundStyle(Color(.ink))
+          .font(.figure)
       }
+      .accessibilityElement(children: .combine)
       if offer.isFeeIncreased, offer.canAccept {
         Text("Le client a accepté d'augmenter les frais de déplacement pour trouver un technicien.")
-          .font(.subheadline)
+          .font(.meta)
       }
     } footer: {
       if offer.canAccept {
@@ -93,8 +92,7 @@ struct OfferView: View {
     if let missionID = offer.assignmentID {
       Section {
         PrimaryButton("Voir la mission", icon: "wrench.and.screwdriver") { onAccepted(missionID) }
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
+          .bare()
       }
     }
     if offer.canAccept {
@@ -104,8 +102,7 @@ struct OfferView: View {
           isOffline ? "Passer en ligne et accepter" : "Accepter la demande",
           isRunning: screen.isResponding
         ) { await screen.accept() }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
+        .bare()
       } footer: {
         if isOffline {
           Text("Vous êtes hors ligne : il faut être en ligne pour accepter une demande.")
@@ -115,8 +112,8 @@ struct OfferView: View {
     if offer.canDecline {
       Section {
         Button("Décliner") { isDeclining = true }
-          .frame(maxWidth: .infinity, minHeight: 44)
           .disabled(screen.isResponding)
+          .bare()
           .alert("Décliner cette proposition ?", isPresented: $isDeclining) {
             Button("Décliner", role: .destructive) {
               Task { await screen.decline() }
@@ -138,13 +135,7 @@ struct EquipmentSection: View {
     if !equipment.facts.isEmpty {
       Section("Équipement") {
         ForEach(equipment.facts) { fact in
-          VStack(alignment: .leading, spacing: 2) {
-            Text(fact.label)
-              .font(.subheadline)
-              .foregroundStyle(Color(.inkMuted))
-            Text(fact.value)
-          }
-          .accessibilityElement(children: .combine)
+          LabeledContent(fact.label, value: fact.value)
         }
       }
     }

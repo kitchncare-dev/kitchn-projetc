@@ -34,11 +34,13 @@ struct EquipmentMoveView: View {
   @ViewBuilder private var content: some View {
     if let destinations {
       if destinations.isEmpty {
-        ContentUnavailableView(
-          "Aucun autre rangement", systemImage: "square.stack",
-          description: Text("Ajoutez d'abord un rangement ou un établissement sur le site."))
+        Screen {
+          EmptyState(
+            "Aucun autre rangement", icon: "square.stack",
+            message: "Ajoutez d'abord un rangement ou un établissement sur le site.")
+        }
       } else {
-        List {
+        Screen {
           if let error = screen.error { Section { FormError(message: error) } }
           Section {
             ForEach(destinations) { library in
@@ -48,22 +50,18 @@ struct EquipmentMoveView: View {
                   if screen.error == nil { dismiss() }
                 }
               }
-              .foregroundStyle(Color(.ink))
-              .frame(minHeight: 44)
+              .bare()
             }
           } footer: {
             Text("Sa fiche, ses documents et son historique le suivent.")
           }
           .disabled(screen.isChanging)
         }
-        .scrollContentBackground(.hidden)
       }
     } else if let error = screen.error {
-      LoadFailure(message: error) { await load() }
+      FailureScreen(message: error) { await load() }
     } else {
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     }
   }
 }

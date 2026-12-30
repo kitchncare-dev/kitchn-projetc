@@ -135,6 +135,7 @@ Aucune table nouvelle pour le socle. `auth_sessions.device_type` accepte déjà 
 - **Équipe** (R14, société ou CHR) : la personne qui gère l'équipe crée un compte, renouvelle un mot de passe provisoire, retire un technicien. Le mot de passe n'est gardé qu'en mémoire ; copié, il expire en cinq minutes et ne quitte pas l'appareil.
 - **Répartition** (R14) : depuis l'onglet Propositions, la personne qui gère l'équipe confie une demande à l'un des techniciens qui l'ont reçue, ou une mission à un collègue avant le départ. Seuls les techniciens en ligne se choisissent ; tout se confirme en ligne, car le client est prévenu. L'écran se relit toutes les 30 secondes.
 - **Finances** (les deux espaces) : un onglet, mois par mois : total, évolution, répartition, opérations par pages ; le technicien choisit entre sa part et ce que paie le client. Un mois lu se réaffiche aussitôt, sans être gardé sur le téléphone. Le mois s'exporte en CSV par le menu de partage ; le fichier est effacé ensuite.
+- **Apparence** (demande du propriétaire, 2026-12-29) : l'application reprend l'identité du site (`docs/web/direction-artistique.md`) : papier et encre, cuivre rare, Space Grotesk et IBM Plex Sans, une carte par objet avec le dessin de l'équipement, panneaux à filet fin, champs à contour, interrupteurs, onglets et choix du site. Plus de listes groupées ni d'interrupteurs verts d'iOS.
 - **Pas encore dans l'application** : le PDF du devis, la modification de l'entreprise et de la photo de profil.
 
 ## Découpage proposé

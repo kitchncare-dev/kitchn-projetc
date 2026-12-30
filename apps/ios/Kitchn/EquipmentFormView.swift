@@ -47,26 +47,25 @@ struct EquipmentFormView: View {
   @ViewBuilder private var content: some View {
     switch form.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await form.load() }
+      FailureScreen(message: message) { await form.load() }
     case .noLibrary:
-      ContentUnavailableView(
-        "Aucun rangement", systemImage: "archivebox",
-        description: Text(
-          "Les équipements de cet établissement se rangent dans une bibliothèque. Demandez à un responsable de la créer."
-        ))
+      Screen {
+        EmptyState(
+          "Aucun rangement", icon: "archivebox",
+          message:
+            "Les équipements de cet établissement se rangent dans une bibliothèque. Demandez à un responsable de la créer."
+        )
+      }
     case .ready:
-      Form {
+      Screen {
         kind
         if !form.attributes.isEmpty { attributes }
         identity
         if form.quantity == 1 { photo }
         sending
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.interactively)
       .disabled(form.isSending)
     }
@@ -78,22 +77,30 @@ struct EquipmentFormView: View {
         EquipmentKindPicker(form: form)
       } label: {
         Text(form.kind?.name ?? "Choisir le type")
+          .font(.emphasis)
       }
+      .buttonStyle(.open)
+      .fieldBox()
+      .bare()
       if case .custom = form.kind {
-        Picker("Il produit", selection: $form.thermal) {
+        MenuField(
+          "Il produit", current: form.thermal?.label ?? "Choisir", selection: $form.thermal
+        ) {
           Text("Choisir").tag(EquipmentForm.Thermal?.none)
           ForEach(EquipmentForm.Thermal.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
         }
       }
       if form.libraries.count > 1 {
-        Picker("Rangement", selection: $form.libraryID) {
+        MenuField(
+          "Rangement", current: form.libraries.first { $0.id == form.libraryID }?.name ?? "Choisir",
+          selection: $form.libraryID
+        ) {
           ForEach(form.libraries) { Text($0.name).tag(Optional($0.id)) }
         }
       }
-      Stepper(value: $form.quantity, in: EquipmentForm.quantities) {
-        LabeledContent("Appareils identiques", value: "\(form.quantity)")
-          .monospacedDigit()
-      }
+      QuantityField(
+        label: "Appareils identiques", text: "\(form.quantity)", value: $form.quantity,
+        range: EquipmentForm.quantities)
     } header: {
       Text("Type d'équipement")
     } footer: {
@@ -110,7 +117,11 @@ struct EquipmentFormView: View {
       ForEach(form.attributes) { attribute in
         let title = attribute.isRequired ? attribute.title : "\(attribute.title), facultatif"
         if let choices = attribute.choices {
-          Picker(title, selection: value(of: attribute)) {
+          let choice = value(of: attribute)
+          MenuField(
+            title, current: choice.wrappedValue.isEmpty ? "Choisir" : choice.wrappedValue,
+            selection: choice
+          ) {
             Text("Choisir").tag("")
             ForEach(choices, id: \.self) { Text($0).tag($0) }
           }
@@ -145,7 +156,7 @@ struct EquipmentFormView: View {
       }
       ForEach(form.brandSuggestions) { brand in
         Button(brand.name) { form.choose(brand) }
-          .frame(minHeight: 44)
+          .buttonStyle(.chip)
       }
       LabeledField("Modèle") { TextField("Modèle", text: $form.model) }
       if form.quantity == 1 {
@@ -169,8 +180,7 @@ struct EquipmentFormView: View {
           PhotoThumbnail(photo: photo, side: 56)
           Spacer()
           Button("Retirer la photo", role: .destructive) { form.photo = nil }
-            .buttonStyle(.borderless)
-            .frame(minHeight: 44)
+            .buttonStyle(.textLink)
         }
       } else {
         PhotoPicker {
@@ -190,8 +200,7 @@ struct EquipmentFormView: View {
         onAdded(added)
         dismiss()
       }
-      .listRowInsets(EdgeInsets())
-      .listRowBackground(Color.clear)
+      .bare()
     }
   }
 }
@@ -210,22 +219,31 @@ private struct EquipmentKindPicker: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    List {
-      ForEach(form.types(matching: search)) { type in
-        Button(type.name) { choose(.catalog(type)) }
-          .foregroundStyle(Color(.ink))
-          .frame(minHeight: 44)
+    Screen {
+      Section {
+        ForEach(form.types(matching: search)) { type in
+          Button {
+            choose(.catalog(type))
+          } label: {
+            HStack(spacing: 12) {
+              EquipmentIcon(name: type.name)
+              Text(type.name)
+                .font(.emphasis)
+            }
+          }
+          .buttonStyle(.open)
+          .ruled()
+        }
       }
       if !typed.isEmpty {
         Section {
           Button("Utiliser « \(typed) »") { choose(.custom(typed)) }
-            .frame(minHeight: 44)
+            .bare()
         } footer: {
           Text("Si votre appareil n'est pas dans la liste.")
         }
       }
     }
-    .scrollContentBackground(.hidden)
     .background(Color(.paper))
     .searchable(
       text: $search, placement: .navigationBarDrawer(displayMode: .always),

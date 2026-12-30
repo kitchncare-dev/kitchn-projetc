@@ -29,13 +29,10 @@ final class TechnicianUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["En route depuis 10:30"].waitForExistence(timeout: 10))
 
     let code = app.textFields["Code du client"]
-    for _ in 0..<4 where !code.exists || !code.isHittable { app.swipeUp() }
-    code.tap()
+    tap(code, in: app)
     code.typeText("4821")
     capture(app, name: "31-mission-code")
-    let confirm = app.buttons["Valider mon arrivée"]
-    for _ in 0..<4 where !confirm.isHittable { app.swipeUp() }
-    confirm.tap()
+    tap(app.buttons["Valider mon arrivée"], in: app)
     let confirmed = app.staticTexts["Arrivée confirmée par le code du client : il est prévenu."]
     _ = confirmed.waitForExistence(timeout: 3)
     for _ in 0..<4 where !confirmed.exists { app.swipeDown() }
@@ -80,7 +77,7 @@ final class TechnicianUITests: XCTestCase {
     XCTAssertTrue(mission.waitForExistence(timeout: 10))
     mission.tap()
     tap(app.buttons["Démarrer l'intervention"], in: app)
-    XCTAssertTrue(app.buttons["Compte rendu et fin"].waitForExistence(timeout: 10))
+    reveal(app.buttons["Compte rendu et fin"], in: app)
     capture(app, name: "35-intervention")
 
     tap(app.buttons["Compte rendu et fin"], in: app)
@@ -89,7 +86,7 @@ final class TechnicianUITests: XCTestCase {
     work.tap()
     work.typeText("Résistance de sole remplacée.")
     app.buttons["OK"].tap()
-    app.descendants(matching: .any)["Oui, remis en service"].firstMatch.tap()
+    tap(app.buttons["Oui, remis en service"], in: app)
     capture(app, name: "36-compte-rendu")
     tap(app.buttons["Terminer l'intervention"], in: app)
     let confirm = app.alerts.buttons["Terminer"]
@@ -98,7 +95,7 @@ final class TechnicianUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Mission close"].waitForExistence(timeout: 10))
 
     app.navigationBars.buttons.firstMatch.tap()
-    let past = app.segmentedControls.buttons["Terminées"]
+    let past = app.buttons["Terminées"]
     XCTAssertTrue(past.waitForExistence(timeout: 10))
     past.tap()
     let closed = app.buttons.matching(
@@ -106,7 +103,7 @@ final class TechnicianUITests: XCTestCase {
     ).firstMatch
     XCTAssertTrue(closed.waitForExistence(timeout: 10))
     closed.tap()
-    XCTAssertTrue(app.staticTexts["Avis du client"].waitForExistence(timeout: 10))
+    reveal(app.staticTexts["Avis du client"], in: app)
     capture(app, name: "37-mission-terminee")
   }
 
@@ -117,7 +114,9 @@ final class TechnicianUITests: XCTestCase {
     XCTAssertTrue(finances.waitForExistence(timeout: 30))
     finances.tap()
     XCTAssertTrue(app.staticTexts["Décembre 2026"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["Main-d'œuvre"].waitForExistence(timeout: 10))
+    let labor = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Main-d'œuvre"))
+      .firstMatch
+    reveal(labor, in: app)
     capture(app, name: "38-finances")
 
     app.tabBars.buttons["Propositions"].tap()
@@ -125,7 +124,7 @@ final class TechnicianUITests: XCTestCase {
     tap(app.buttons["Répartir dans l'équipe"], in: app)
     let teammate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Camille Durand'"))
       .firstMatch
-    XCTAssertTrue(teammate.waitForExistence(timeout: 10))
+    reveal(teammate, in: app)
     capture(app, name: "48-repartition")
     teammate.tap()
     XCTAssertTrue(app.alerts.buttons["Confier"].waitForExistence(timeout: 10))
@@ -146,31 +145,23 @@ final class TechnicianUITests: XCTestCase {
     capture(app, name: "40-zone")
     back.tap()
     tap(app.buttons["Compétences"], in: app)
-    XCTAssertTrue(app.buttons["Four mixte"].waitForExistence(timeout: 10))
+    reveal(app.buttons["Four mixte"], in: app)
     capture(app, name: "41-competences")
     back.tap()
     tap(app.buttons["Mon équipe"], in: app)
-    XCTAssertTrue(app.buttons["Retirer de l'équipe"].waitForExistence(timeout: 10))
+    reveal(app.buttons["Retirer de l'équipe"], in: app)
     capture(app, name: "42-equipe")
     back.tap()
     tap(app.buttons["Avis reçus"], in: app)
-    XCTAssertTrue(app.staticTexts["Rapide et clair."].waitForExistence(timeout: 10))
+    reveal(app.staticTexts["Rapide et clair."], in: app)
     capture(app, name: "49-avis-recus")
     back.tap()
     tap(app.buttons["Mon dossier"], in: app)
     let add = app.buttons["Déposer une nouvelle version"]
-    XCTAssertTrue(add.waitForExistence(timeout: 10))
+    reveal(add, in: app)
     capture(app, name: "50-dossier")
     tap(add, in: app)
     XCTAssertTrue(app.buttons["Choisir un PDF"].waitForExistence(timeout: 10))
     capture(app, name: "51-justificatif")
-  }
-
-  /// Attend un bouton, le fait défiler jusqu'à l'écran, puis l'actionne.
-  @MainActor
-  private func tap(_ button: XCUIElement, in app: XCUIApplication) {
-    _ = button.waitForExistence(timeout: 10)
-    for _ in 0..<6 where !button.exists || !button.isHittable { app.swipeUp() }
-    button.tap()
   }
 }

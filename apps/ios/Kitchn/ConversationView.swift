@@ -36,9 +36,7 @@ struct ConversationView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .loaded:
       VStack(spacing: 0) {
         if let warning = screen.warning {
@@ -50,13 +48,13 @@ struct ConversationView: View {
           MessageComposer(screen: screen)
         } else {
           Text(screen.isOpen ? "Votre rôle ne permet pas d'écrire." : "Conversation terminée.")
-            .font(.subheadline)
+            .font(.meta)
             .foregroundStyle(Color(.inkMuted))
             .padding()
         }
       }
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     }
   }
 
@@ -65,7 +63,7 @@ struct ConversationView: View {
       ScrollView {
         LazyVStack(spacing: 12) {
           Text(rules)
-            .font(.footnote)
+            .font(.note)
             .multilineTextAlignment(.center)
             .foregroundStyle(Color(.inkMuted))
           ForEach(screen.rows) { row in
@@ -110,8 +108,8 @@ struct ConversationView: View {
           Button("Nouveau message", systemImage: "arrow.down") {
             withAnimation { scroller.scrollTo(Self.bottom, anchor: .bottom) }
           }
-          .buttonStyle(.borderedProminent)
-          .buttonBorderShape(.capsule)
+          .buttonStyle(.primary)
+          .fixedSize()
           .padding(8)
         }
       }
@@ -132,15 +130,15 @@ private struct NewMarker: View {
     HStack(spacing: 12) {
       line
       Text("Nouveau")
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(Color.accentColor)
+        .font(.metaEmphasis)
+        .foregroundStyle(Color(.accent))
       line
     }
   }
 
   private var line: some View {
     Rectangle()
-      .fill(Color.accentColor)
+      .fill(Color(.accent))
       .frame(height: 1)
       .accessibilityHidden(true)
   }
@@ -156,7 +154,7 @@ private struct MessageBubble: View {
     VStack(alignment: row.isOurs ? .trailing : .leading, spacing: 4) {
       if let header = row.header {
         Text(header)
-          .font(.footnote)
+          .font(.note)
           .foregroundStyle(Color(.inkMuted))
       }
       if let media = row.media { MediaTile(media: media, library: library, side: 180) }
@@ -169,7 +167,7 @@ private struct MessageBubble: View {
           .padding(.horizontal, 14)
           .padding(.vertical, 10)
           .background(
-            row.isOurs ? Color(.ink) : Color(.ink).opacity(0.08), in: .rect(cornerRadius: 18))
+            row.isOurs ? Color(.ink) : Color(.subtle), in: .rect(cornerRadius: .panelCorner))
       }
       status
     }
@@ -191,19 +189,18 @@ private struct MessageBubble: View {
       note("Envoi…")
     case .failed(let message):
       FormError(message: message)
-        .font(.footnote)
+        .font(.note)
       HStack(spacing: 24) {
         Button("Réessayer") { Task { await retry() } }
         Button("Supprimer", role: .destructive, action: discard)
       }
-      .font(.subheadline)
-      .frame(minHeight: 44)
+      .font(.meta)
     }
   }
 
   private func note(_ text: String) -> some View {
     Text(text)
-      .font(.footnote)
+      .font(.note)
       .foregroundStyle(Color(.inkMuted))
   }
 }

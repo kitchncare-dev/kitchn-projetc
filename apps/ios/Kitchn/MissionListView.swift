@@ -23,16 +23,12 @@ struct MissionListView: View {
   }
 
   var body: some View {
-    List {
-      Section {
-        Picker("Afficher les missions", selection: $showsPast) {
-          Text("En cours").tag(false)
-          Text("Terminées").tag(true)
-        }
-        .pickerStyle(.segmented)
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-      }
+    Screen {
+      Tabs(
+        "Afficher les missions", selection: $showsPast,
+        options: [false, true]
+      ) { $0 ? "Terminées" : "En cours" }
+      placeholder
       if showsPast {
         pastMissions
       } else if case .loaded(let missions, let warning) = list.state {
@@ -40,14 +36,12 @@ struct MissionListView: View {
         ForEach(missions) { mission in
           Section {
             NavigationLink(value: mission.id) { MissionRow(mission: mission) }
+              .buttonStyle(.open)
           }
         }
       }
     }
-    .listSectionSpacing(12)
-    .scrollContentBackground(.hidden)
     .background(Color(.paper))
-    .overlay { placeholder }
     .navigationTitle("Missions")
     .navigationDestination(for: String.self) {
       MissionView(session: session, tracker: tracker, missionID: $0)
@@ -73,14 +67,12 @@ struct MissionListView: View {
           } label: {
             PastMissionRow(mission: mission)
           }
+          .buttonStyle(.open)
         }
       }
       if content.hasMore {
-        ProgressView()
-          .accessibilityLabel("Chargement de la suite")
-          .frame(maxWidth: .infinity)
-          .listRowBackground(Color.clear)
-          .task(id: content.missions.count) { await past.loadMore() }
+        LoadMoreRow(count: content.missions.count) { await past.loadMore() }
+          .bare()
       }
     }
   }
@@ -92,15 +84,11 @@ struct MissionListView: View {
   @ViewBuilder private var pastPlaceholder: some View {
     switch past.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingView()
     case .loaded(let content) where content.missions.isEmpty:
-      ContentUnavailableView(
-        "Aucune mission terminée", systemImage: "wrench.and.screwdriver",
-        description: Text("Celles que vous clôturez resteront ici : rapport, devis et messages.")
-      )
-      .allowsHitTesting(false)
+      EmptyState(
+        "Aucune mission terminée", icon: "wrench.and.screwdriver",
+        message: "Celles que vous clôturez resteront ici : rapport, devis et messages.")
     case .loaded:
       EmptyView()
     case .failed(let message):
@@ -111,15 +99,11 @@ struct MissionListView: View {
   @ViewBuilder private var currentPlaceholder: some View {
     switch list.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingView()
     case .loaded(let missions, _) where missions.isEmpty:
-      ContentUnavailableView(
-        "Aucune mission en cours", systemImage: "wrench.and.screwdriver",
-        description: Text("Les demandes que vous acceptez apparaîtront ici.")
-      )
-      .allowsHitTesting(false)
+      EmptyState(
+        "Aucune mission en cours", icon: "wrench.and.screwdriver",
+        message: "Les demandes que vous acceptez apparaîtront ici.")
     case .loaded:
       EmptyView()
     case .failed(let message):
@@ -132,21 +116,16 @@ private struct PastMissionRow: View {
   let mission: PastMission
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(mission.equipmentName)
-        .font(.headline)
-      if let outcome = mission.outcome {
-        Text(outcome)
-          .font(.subheadline.weight(.medium))
-      }
+    VStack(alignment: .leading, spacing: 12) {
+      CardHeading(name: mission.equipmentName)
+      if let outcome = mission.outcome { Pill(outcome, tone: .success) }
       VStack(alignment: .leading, spacing: 2) {
         Text(mission.completed)
         Text(mission.place.summary)
       }
-      .font(.subheadline)
+      .font(.meta)
       .foregroundStyle(Color(.inkMuted))
     }
-    .padding(.vertical, 4)
     .accessibilityElement(children: .combine)
   }
 }
@@ -156,20 +135,16 @@ private struct MissionRow: View {
 
   var body: some View {
     let step = mission.step()
-    VStack(alignment: .leading, spacing: 8) {
-      Text(mission.equipment.name)
-        .font(.headline)
-      Text(step.label)
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(step.needsAction ? Color.accentColor : Color(.ink))
+    VStack(alignment: .leading, spacing: 12) {
+      CardHeading(name: mission.equipment.name)
+      Pill(step.label, tone: step.needsAction ? .action : .neutral)
       VStack(alignment: .leading, spacing: 2) {
         Text(mission.place.summary)
         Text(mission.urgency.label)
       }
-      .font(.subheadline)
+      .font(.meta)
       .foregroundStyle(Color(.inkMuted))
     }
-    .padding(.vertical, 4)
     .accessibilityElement(children: .combine)
   }
 }

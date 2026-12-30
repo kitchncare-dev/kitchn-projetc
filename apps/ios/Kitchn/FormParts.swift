@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Action principale d'un écran : encre sur papier, comme sur le site. Une seule par écran.
+/// Action principale d'un écran, avec son attente. Une seule par écran.
 struct PrimaryButton: View {
   private let title: String
   private let icon: String?
@@ -26,28 +26,24 @@ struct PrimaryButton: View {
           if let icon { Image(systemName: icon) }
           Text(title)
         }
-        .fontWeight(.medium)
         .opacity(isRunning ? 0 : 1)
         if isRunning {
           ProgressView()
             .tint(Color(.paper))
         }
       }
-      .frame(maxWidth: .infinity)
-      .foregroundStyle(Color(.paper))
     }
-    .buttonStyle(.borderedProminent)
-    .controlSize(.large)
-    .tint(Color(.ink))
+    .buttonStyle(.primary)
     .allowsHitTesting(!isRunning)
     .accessibilityLabel(isRunning ? "\(title), en cours" : title)
   }
 }
 
-/// Champ dont le libellé reste visible pendant la saisie.
+/// Champ du site : libellé au-dessus, contour, cuivre pendant la saisie.
 struct LabeledField<Field: View>: View {
   private let label: String
   private let field: Field
+  @FocusState private var isFocused: Bool
 
   init(_ label: String, @ViewBuilder field: () -> Field) {
     self.label = label
@@ -55,15 +51,20 @@ struct LabeledField<Field: View>: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .leading, spacing: 8) {
       Text(label)
-        .font(.subheadline)
-        .foregroundStyle(Color(.inkMuted))
+        .font(.metaEmphasis)
+        .foregroundStyle(Color(.ink))
         .accessibilityHidden(true)
       field
-        .frame(minHeight: 44)
+        .focused($isFocused)
+        .padding(.vertical, 8)
         .accessibilityLabel(label)
+        .fieldBox(isFocused ? Color(.accent) : Color(.fieldLine))
+        // Un appui sur le bord du champ ouvre aussi le clavier
+        .onTapGesture { isFocused = true }
     }
+    .bare()
   }
 }
 

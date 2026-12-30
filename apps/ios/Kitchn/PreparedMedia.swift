@@ -65,7 +65,7 @@ struct ShorteningNotice: View {
 
   var body: some View {
     Label(text, systemImage: "scissors")
-      .font(.footnote)
+      .font(.note)
       .foregroundStyle(Color(.inkMuted))
   }
 }

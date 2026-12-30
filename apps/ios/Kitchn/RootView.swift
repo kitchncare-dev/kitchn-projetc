@@ -11,14 +11,17 @@ struct RootView: View {
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color(.paper))
+      .font(.bodyText)
+      .tint(Color(.accent))
       .task { await session.start() }
   }
 
   @ViewBuilder private var content: some View {
     switch session.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
+      Text("Kitchn")
+        .font(.brand)
+        .foregroundStyle(Color(.ink))
         .accessibilityLabel("Chargement")
     case .signedOut(let notice):
       SignInView(session: session, notice: notice)
@@ -33,16 +36,14 @@ struct RootView: View {
       case nil: AccountView(session: session, account: account)
       }
     case .failed(let message):
-      ContentUnavailableView {
-        Label("Connexion impossible", systemImage: "wifi.exclamationmark")
-      } description: {
-        Text(message)
-      } actions: {
-        PrimaryButton("Réessayer") { await session.start() }
-        Button("Se déconnecter") {
-          Task { await session.signOut() }
+      Screen {
+        EmptyState("Connexion impossible", icon: "wifi.exclamationmark", message: message) {
+          PrimaryButton("Réessayer") { await session.start() }
+          Button("Se déconnecter") {
+            Task { await session.signOut() }
+          }
+          .buttonStyle(.secondary)
         }
-        .frame(minHeight: 44)
       }
     }
   }

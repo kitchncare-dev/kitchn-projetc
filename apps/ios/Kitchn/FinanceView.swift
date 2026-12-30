@@ -18,20 +18,16 @@ struct FinanceView: View {
   private var isTechnician: Bool { screen.side == .technician }
 
   var body: some View {
-    List {
+    Screen {
       Section {
         monthPicker
         if isTechnician {
-          Picker("Montants affichés", selection: $showsNet) {
-            Text("Perçu").tag(true)
-            Text("Payé par le client").tag(false)
-          }
-          .pickerStyle(.segmented)
+          Tabs(
+            "Montants affichés", selection: $showsNet,
+            options: [true, false]
+          ) { $0 ? "Perçu" : "Payé par le client" }
         }
       }
-      .listRowInsets(EdgeInsets())
-      .listRowBackground(Color.clear)
-      .listRowSeparator(.hidden)
       if let content = screen.content {
         if let error = screen.error { WarningRow(message: error) }
         total(content.summary)
@@ -48,13 +44,11 @@ struct FinanceView: View {
           Button("Réessayer", systemImage: "arrow.clockwise") {
             Task { await screen.refresh() }
           }
-          .frame(minHeight: 44)
         }
       } else {
-        Section { ProgressView().accessibilityLabel("Chargement") }
+        LoadingView()
       }
     }
-    .scrollContentBackground(.hidden)
     .background(Color(.paper))
     .navigationTitle("Finances")
     .toolbar {
@@ -94,15 +88,15 @@ struct FinanceView: View {
       Button("Mois précédent", systemImage: "chevron.left") { screen.showPrevious() }
         .frame(width: 44, height: 44)
       Text(screen.month.label)
-        .font(.headline)
+        .font(.cardTitle)
         .frame(maxWidth: .infinity)
       Button("Mois suivant", systemImage: "chevron.right") { screen.showNext() }
         .frame(width: 44, height: 44)
         .disabled(!screen.canShowNext)
     }
     .labelStyle(.iconOnly)
-    // Sans ce style, un appui sur la ligne déclenche les deux boutons
-    .buttonStyle(.borderless)
+    .buttonStyle(.textLink)
+    .bare()
   }
 
   @ViewBuilder private func total(_ summary: FinanceSummary) -> some View {
@@ -111,29 +105,26 @@ struct FinanceView: View {
     Section {
       VStack(alignment: .leading, spacing: 4) {
         Text(title)
-          .font(.subheadline)
+          .font(.meta)
           .foregroundStyle(Color(.inkMuted))
         Text(summary.total(net: net))
-          .font(.title.bold())
-          .monospacedDigit()
+          .font(.figure)
         Text(summary.comparison(net: net))
-          .font(.subheadline)
+          .font(.meta)
           .foregroundStyle(Color(.inkMuted))
       }
-      .padding(.vertical, 4)
       .accessibilityElement(children: .combine)
       ForEach(summary.natures(net: net), id: \.label) { nature in
         LabeledContent(nature.label, value: nature.amount)
+          .ruled()
       }
     }
-    .monospacedDigit()
     // À part : ces montants sont déjà compris dans la répartition
     if let taxes = summary.repairTaxes {
       Section("Dont réparations") {
         LabeledContent("Hors taxes", value: taxes.subtotal)
         LabeledContent("TVA", value: taxes.vat)
       }
-      .monospacedDigit()
     }
   }
 
@@ -142,7 +133,7 @@ struct FinanceView: View {
       ForEach(groups.items) { FinanceRow(title: $0.name, detail: $0.summary, amount: $0.total) }
       if let remainder = groups.remainder {
         LabeledContent(remainder.label, value: remainder.total)
-          .monospacedDigit()
+          .ruled()
       }
     }
   }
@@ -159,10 +150,7 @@ struct FinanceView: View {
           amount: $0.amount(net: isTechnician && showsNet))
       }
       if content.hasMore {
-        ProgressView()
-          .accessibilityLabel("Chargement de la suite")
-          .frame(maxWidth: .infinity)
-          .task(id: content.operations.count) { await screen.loadMore() }
+        LoadMoreRow(count: content.operations.count) { await screen.loadMore() }
       }
     } header: {
       Text("Opérations")
@@ -183,16 +171,17 @@ private struct FinanceRow: View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 2) {
         Text(title)
+          .font(.emphasis)
         Text(detail)
-          .font(.subheadline)
+          .font(.meta)
           .foregroundStyle(Color(.inkMuted))
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       Text(amount)
-        .fontWeight(.medium)
-        .monospacedDigit()
+        .font(.emphasis)
     }
     .accessibilityElement(children: .combine)
+    .ruled()
   }
 }
 

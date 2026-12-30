@@ -21,18 +21,15 @@ struct SkillsView: View {
   @ViewBuilder private var content: some View {
     switch screen.state {
     case .loading:
-      ProgressView()
-        .controlSize(.large)
-        .accessibilityLabel("Chargement")
+      LoadingScreen()
     case .failed(let message):
-      LoadFailure(message: message) { await screen.refresh() }
+      FailureScreen(message: message) { await screen.refresh() }
     case .loaded:
-      List {
+      Screen {
         if !screen.canEdit { LockedProfileNotice() }
         choices
           .disabled(!screen.canEdit || screen.isSaving)
       }
-      .scrollContentBackground(.hidden)
       .scrollDismissesKeyboard(.immediately)
       .refreshable { await screen.refresh() }
     }
@@ -60,6 +57,7 @@ struct SkillsView: View {
         }
         .disabled(isCovered)
         .padding(.leading, CGFloat(row.depth) * 20)
+        .ruled()
       }
     } header: {
       Text("Catégories")
@@ -68,9 +66,15 @@ struct SkillsView: View {
     }
     if screen.hasRemainingTypes {
       Section {
-        TextField("Rechercher un type", text: $screen.search)
-          .autocorrectionDisabled()
-          .submitLabel(.search)
+        LabeledField("Rechercher un type") {
+          TextField("Friteuse, four mixte", text: $screen.search)
+            .autocorrectionDisabled()
+            .submitLabel(.search)
+        }
+      } header: {
+        Text("Types précis")
+      }
+      Section {
         if screen.shownTypes.isEmpty {
           Text("Aucun type ne correspond.")
             .foregroundStyle(Color(.inkMuted))
@@ -79,9 +83,8 @@ struct SkillsView: View {
           ChoiceRow(title: type.name, detail: nil, isChosen: screen.isChosen(type)) {
             screen.set(type, isChosen: $0)
           }
+          .ruled()
         }
-      } header: {
-        Text("Types précis")
       } footer: {
         Text("Pour un équipement que vous maîtrisez en dehors des catégories cochées.")
       }
@@ -101,24 +104,26 @@ private struct ChoiceRow: View {
       choose(!isChosen)
     } label: {
       HStack(spacing: 12) {
+        Image(systemName: isChosen ? "checkmark.square.fill" : "square")
+          .font(.title3)
+          .foregroundStyle(isChosen ? Color(.accent) : Color(.fieldLine))
+          .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           Text(title)
             .foregroundStyle(Color(.ink))
           if let detail {
             Text(detail)
-              .font(.subheadline)
+              .font(.meta)
               .foregroundStyle(Color(.inkMuted))
           }
         }
+        .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        if isChosen {
-          Image(systemName: "checkmark")
-            .fontWeight(.medium)
-            .accessibilityHidden(true)
-        }
       }
+      .frame(minHeight: 44)
       .contentShape(.rect)
     }
+    .buttonStyle(.plain)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 }
