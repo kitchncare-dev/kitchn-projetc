@@ -54,7 +54,7 @@ Les champs, la route d'ajout de document et le type de document `SERIAL_PLATE` e
 **Passage de A à C** : si le quota GPU est refusé, ou si la première lecture après une pause dépasse 60 s en dev. Le service étant une image Docker, l'API et les applications ne changeraient pas.
 
 ## Coût
-Environ 0,67 $ par heure allumée pour la carte seule (0,0001867 $ par seconde), plus processeur et mémoire ; rien sans lecture, hormis le stockage de l'image. Une instance reste allumée quelques minutes après chaque lecture. Une alerte de budget accompagne la mise en service.
+Environ **1,05 $ par heure allumée** en Belgique : carte 0,0001867 $ par seconde, processeur 0,000018 $ et mémoire 0,000002 $ l'unité par seconde, pour 4 processeurs et 16 Gio (dimensionnement supposé, à vérifier). Rien sans lecture, hormis le stockage de l'image. Une instance reste allumée quelques minutes après chaque lecture. Une alerte de budget accompagne la mise en service.
 
 ## Qualité, avant la mise en service
 - 20 à 30 photos réelles fournies par le propriétaire, **jamais dans le dépôt, qui est public**. Les tests du dépôt utilisent des plaques inventées.
@@ -77,10 +77,10 @@ Environ 0,67 $ par heure allumée pour la carte seule (0,0001867 $ par seconde),
 5. Terraform et déploiement en dev, mesure sur les photos réelles, puis prod.
 
 ## À vérifier avant le lot 5
-- Régions GPU, mémoire minimale et tarif, sur les pages officielles : vus seulement par résultats de recherche, la page des tarifs datait de plus d'un an.
+- Régions GPU et dimensionnement minimal, licence et tâches du modèle : vus seulement par résultats de recherche, pages officielles inaccessibles depuis la session.
 - Délai de la première lecture, mémoire utilisée, qualité sur de vraies plaques : non mesurés.
 
 ## Sources
-- [Cloud Run : GPU](https://docs.cloud.google.com/run/docs/configuring/services/gpu), [tarifs](https://cloud.google.com/run/pricing)
+- [Cloud Run : GPU](https://docs.cloud.google.com/run/docs/configuring/services/gpu), [tarifs](https://cloud.google.com/run/pricing), page lue le 2027-01-01
 - [PaddleOCR-VL](https://huggingface.co/PaddlePaddle/PaddleOCR-VL), [fichiers GGUF](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF), [article de la version 1.5](https://arxiv.org/pdf/2601.21957) (liste des tâches)
 - [Mesure sans GPU](https://huggingface.co/onvavite/PaddleOCR-VL-1.8-GGUF-Q8-Q5) (tiers)
