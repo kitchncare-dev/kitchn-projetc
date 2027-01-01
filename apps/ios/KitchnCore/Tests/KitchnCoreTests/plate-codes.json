@@ -1,0 +1,23 @@
+[
+  { "text": "S/N: AB12345", "serial": "AB12345" },
+  { "text": "S/N AB12345", "serial": "AB12345" },
+  { "text": "SN=AB12345;MODEL=IM-45CNE", "model": "IM-45CNE", "serial": "AB12345" },
+  { "text": "Marque : Hoshizaki\nModèle : IM-45CNE\nN° de série : F02317K", "brand": "Hoshizaki", "model": "IM-45CNE", "serial": "F02317K" },
+  { "text": "Manufacturer: Rational|Mod.: LM100DE|Serial No.: E11SJ23082904512", "brand": "Rational", "model": "LM100DE", "serial": "E11SJ23082904512" },
+  { "text": "{\"sn\":\"AB12345\",\"model\":\"KF 22\"}", "model": "KF 22", "serial": "AB12345" },
+  { "text": "https://example.com/p?model=KF-22&sn=AB%2012", "model": "KF-22", "serial": "AB 12" },
+  { "text": "https://id.gs1.org/01/09506000134352/21/12345XYZ", "serial": "12345XYZ" },
+  { "text": "https://marque.example/01/09506000134352/10/LOT7/21/12%2F34?17=290101", "serial": "12/34" },
+  { "text": "(01)09506000134352(21)12345XYZ", "serial": "12345XYZ" },
+  { "text": "(01)09506000134352(240)KF-22(21)12345XYZ", "model": "KF-22", "serial": "12345XYZ" },
+  { "text": "01095060001343522112345XYZ", "serial": "12345XYZ" },
+  { "text": "0109506000134352112301012112345XYZ\u001d240KF-22", "model": "KF-22", "serial": "12345XYZ" },
+  { "text": "01095060001343512112345XYZ", "raw": "01095060001343512112345XYZ" },
+  { "text": "E11SJ23082904512", "raw": "E11SJ23082904512" },
+  { "text": "3068320114255", "raw": "3068320114255" },
+  { "text": "https://example.com/notice.pdf" },
+  { "text": "https://example.com/01/09506000134351/21/12345" },
+  { "text": "S/N:" },
+  { "text": "Type : B" },
+  { "text": "" }
+]

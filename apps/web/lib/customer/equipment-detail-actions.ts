@@ -35,15 +35,26 @@ async function call(path: string, init: { method: string; body?: BodyInit; key?:
 const equipment = (id: string) => `/v1/equipment/${encodeURIComponent(id)}`;
 const orNull = (value: string) => (value.trim() ? value.trim() : null);
 
-export async function updateEquipment(equipmentId: string, input: EquipmentEditInput, version: number) {
+/** Seuls les champs présents sont modifiés ; un champ vide efface la valeur. */
+export async function updateEquipment(equipmentId: string, input: Partial<EquipmentEditInput>, version: number) {
+  const text = (key: Exclude<keyof EquipmentEditInput, "brand_id">) => (input[key] === undefined ? undefined : orNull(input[key]));
+  const power = text("power_kw");
+  const brand =
+    input.brand === undefined && input.brand_id === undefined
+      ? {}
+      : input.brand_id
+        ? { brand_id: input.brand_id, custom_brand_name: null }
+        : { brand_id: null, custom_brand_name: text("brand") };
   const result = await call(equipment(equipmentId), {
     method: "PATCH",
     body: JSON.stringify({
-      name: orNull(input.name),
-      model: orNull(input.model),
-      serial_number: orNull(input.serial_number),
-      location_in_establishment: orNull(input.location_in_establishment),
-      description: orNull(input.description),
+      name: text("name"),
+      ...brand,
+      model: text("model"),
+      serial_number: text("serial_number"),
+      power_kw: power ? Number(power.replace(",", ".")) : power,
+      location_in_establishment: text("location_in_establishment"),
+      description: text("description"),
       version,
     }),
   });

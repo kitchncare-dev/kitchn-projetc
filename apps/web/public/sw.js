@@ -1,6 +1,7 @@
 // Service worker de Kitchn (ADR 0013, section 4), écrit à la main, sans dépendance.
 // - /_next/static/ : cache d'abord (noms de fichiers versionnés par le build) ;
 // - pages des espaces connectés (HTML et données RSC) : réseau d'abord, copie en cache en secours hors ligne ;
+// - /vendor/zxing/ (lecteur de codes des plaques, ADR 0030) : réseau d'abord, copie en secours hors ligne ;
 // - rien d'autre : pages de connexion et d'inscription, /bff (déjà gardé par le cache client), /api, POST
 //   (actions serveur), réponses autres que 200 ou redirigées.
 // Les caches portent le préfixe « kitchn- » : la déconnexion et le changement d'utilisateur les effacent.
@@ -50,6 +51,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request));
     return;
   }
+  if (url.pathname.startsWith("/vendor/zxing/")) {
+    event.respondWith(networkFirst(request, STATIC_CACHE));
+    return;
+  }
   if (CONNECTED.some((pattern) => pattern.test(url.pathname))) {
     const isPage = request.mode === "navigate" || request.headers.get("rsc") === "1";
     if (isPage) event.respondWith(networkFirst(request));
@@ -72,8 +77,8 @@ function pageKey(request) {
   return url.href;
 }
 
-async function networkFirst(request) {
-  const cache = await caches.open(PAGES_CACHE);
+async function networkFirst(request, cacheName = PAGES_CACHE) {
+  const cache = await caches.open(cacheName);
   const key = pageKey(request);
   try {
     const response = await fetch(request);

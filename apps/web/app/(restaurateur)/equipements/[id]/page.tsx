@@ -135,6 +135,9 @@ async function TabContent({ tab, equipment, token, canManage }: { tab: Equipment
           version={equipment.version}
           initial={{
             name: equipment.name ?? "",
+            brand: equipment.brand?.name ?? equipment.custom_brand_name ?? "",
+            brand_id: equipment.brand?.id ?? null,
+            power_kw: equipment.power_kw === null ? "" : String(equipment.power_kw).replace(".", ","),
             model: equipment.model ?? "",
             serial_number: equipment.serial_number ?? "",
             location_in_establishment: equipment.location_in_establishment ?? "",

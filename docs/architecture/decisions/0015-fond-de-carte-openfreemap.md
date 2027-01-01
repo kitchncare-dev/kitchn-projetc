@@ -18,7 +18,7 @@ Le technicien veut voir les missions autour de lui (mini-carte « Autour de vous
 ### Affichage
 - Bibliothèque **MapLibre GL JS** (`maplibre-gl`, version figée 6.20.0, licence BSD-3, libre), seule dépendance ajoutée au front. Justification : OpenFreeMap fournit des tuiles **vectorielles** que seule une bibliothèque WebGL comme MapLibre sait dessiner ; c'est celle que recommande OpenFreeMap.
 - Chargée **seulement dans le navigateur, à l'affichage de la carte** (import dynamique) : rien n'alourdit les autres pages.
-- Son worker est servi comme fichier statique (`public/vendor/maplibre-gl-worker-<version>.mjs`), copié avant chaque build par `apps/web/scripts/copy-maplibre-worker.mjs` (`predev`, `prebuild`) ; fichier généré, ignoré par git et par ESLint.
+- Son worker est servi comme fichier statique (`public/vendor/maplibre-gl-worker-<version>.mjs`), copié avant chaque build par `apps/web/scripts/copy-vendor.mjs` (`predev`, `prebuild`) ; fichier généré, ignoré par git et par ESLint.
 - 2D seulement : ni rotation ni inclinaison. Gestes coopératifs (deux doigts sur téléphone, Ctrl ou ⌘ + molette sur ordinateur) pour ne pas bloquer le défilement de la page. Textes des contrôles en français.
 - Points = boutons HTML de 44 px (clavier, lecteur d'écran) ; couleurs du thème sombre de l'application (classe `dark`), aucune couleur écrite en dur.
 - Itinéraire (2026-12-17) : « Y aller » ouvre un lien unique géré par l'appareil (2026-12-18 : `geo:` ; `maps:` sur les appareils Apple), sans service de plan imposé. Aucun appel de notre part : les coordonnées ne quittent l'appareil que vers l'application choisie par le technicien.

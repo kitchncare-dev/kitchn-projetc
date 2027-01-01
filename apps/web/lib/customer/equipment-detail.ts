@@ -100,6 +100,10 @@ export function parseTab(value: string | undefined): EquipmentTab {
 /** Champs modifiables depuis la fiche ; une valeur vide efface le champ (null). */
 export type EquipmentEditInput = {
   name: string;
+  brand: string;
+  /** Marque du catalogue ; `null` : marque saisie librement. */
+  brand_id: string | null;
+  power_kw: string;
   model: string;
   serial_number: string;
   location_in_establishment: string;
