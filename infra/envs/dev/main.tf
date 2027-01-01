@@ -23,7 +23,7 @@ locals {
   # Lecture des plaques (ADR 0030, apps/plate-reader/README.md) : created à true pour créer le
   # service, enabled à true APRÈS le premier déploiement réussi de plate-reader. false = saisie à la main.
   plate_reader_created = true
-  plate_reader_enabled = false
+  plate_reader_enabled = true
 
   # Temps réel (SSE, ADR 0027). Allumé en dev le 2026-12-25. false = relevés périodiques, sans redéploiement
   # (docs/architecture/temps-reel-mise-en-service.md).
