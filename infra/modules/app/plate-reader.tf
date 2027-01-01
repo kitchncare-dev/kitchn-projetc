@@ -41,10 +41,11 @@ resource "google_cloud_run_v2_service" "plate_reader" {
       }
     }
 
-    # Éteint sans lecture ; le maximum est aussi le plafond de dépense
+    # Éteint sans lecture ; le maximum est aussi le plafond de dépense. Sans carte : 2 x 8 processeurs, le quota de
+    # Cloud Run étant de 20 par région sur ce compte
     scaling {
       min_instance_count = 0
-      max_instance_count = var.plate_reader_gpu ? 1 : 3
+      max_instance_count = var.plate_reader_gpu ? 1 : 2
     }
 
     containers {

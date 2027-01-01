@@ -26,7 +26,7 @@ Les champs, la route d'ajout de document et le type de document `SERIAL_PLATE` e
 ### 3. Service `plate-reader`
 - Nouveau dossier `apps/plate-reader`, sur le modèle de `file-scanner` : un petit serveur Node et `llama-server` dans la même image. `POST /read` reçoit une image et rend les lignes lues et les champs.
 - Service Cloud Run **privé**, appelé par `my-api` seulement. Son compte n'a accès ni à la base, ni aux fichiers, ni aux secrets. L'image n'est ni enregistrée ni écrite dans les journaux, le texte lu non plus.
-- **Sans carte graphique, en Belgique (`europe-west1`)** : 8 processeurs, 4 Gio, de 0 à 3 instances, une photo à la fois. Éteint quand personne ne scanne. La carte L4 reste prévue par un réglage Terraform (`plate_reader_gpu`, faux) : même service, même API. La région est la sienne, pour ne pas avoir à en changer ; je n'ai pas trouvé Paris parmi les régions GPU.
+- **Sans carte graphique, en Belgique (`europe-west1`)** : 8 processeurs, 4 Gio, de 0 à 2 instances (quota de 20 processeurs par région), une photo à la fois chacune. Éteint quand personne ne scanne. La carte L4 reste prévue par un réglage Terraform (`plate_reader_gpu`, faux) : même service, même API. La région est la sienne, pour ne pas avoir à en changer ; je n'ai pas trouvé Paris parmi les régions GPU.
 
 ### 4. Route de l'API
 `POST /v1/organizations/{id}/equipment-plate-readings`, permission `equipment.manage`, une image. Réponse directe, sans file ni table : **aucune migration**.
