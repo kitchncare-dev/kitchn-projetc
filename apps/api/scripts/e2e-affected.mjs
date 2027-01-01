@@ -41,6 +41,7 @@ const E2E_MODULES = {
   'redis-event-bus': [],
   'equipment-documents': ['equipment', 'files'],
   'equipment-history': ['equipment'],
+  'equipment-plate-readings': ['equipment', 'catalog', 'files'],
   equipment: ['equipment', 'catalog'],
   idempotency: [],
   interventions: ['interventions', 'quotes', 'dispatch'],

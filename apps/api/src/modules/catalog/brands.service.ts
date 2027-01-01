@@ -89,6 +89,14 @@ export class BrandsService {
     );
   }
 
+  /** Toutes les marques actives : reconnaissance d'une marque dans un texte (F32). */
+  activeNames(): Promise<{ id: string; name: string }[]> {
+    return this.prisma.client.equipmentBrand.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true },
+    });
+  }
+
   async listForAdmin(
     filters: { equipmentTypeId?: string; q?: string; isActive?: boolean },
     page: Page,

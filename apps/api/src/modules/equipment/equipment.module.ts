@@ -12,8 +12,16 @@ import { EquipmentHistoryController } from './history.controller.js';
 import { EquipmentHistoryService } from './history.service.js';
 import { LibrariesController } from './libraries.controller.js';
 import { LibrariesService } from './libraries.service.js';
+import { PlateReadingsController } from './plate/plate-readings.controller.js';
+import { PlateReadingsService } from './plate/plate-readings.service.js';
+import {
+  DisabledPlateReader,
+  HttpPlateReader,
+  PlateReader,
+  resolvePlateReaderUrl,
+} from './plate/plate-reader.js';
 
-/** Bibliothèques, équipements, photos et documents (F08), historique technique (F09). */
+/** Bibliothèques, équipements, photos et documents (F08), historique technique (F09), lecture des plaques (F32). */
 @Module({
   imports: [AuditModule, CatalogModule, FilesModule, OrganizationsModule],
   controllers: [
@@ -21,6 +29,7 @@ import { LibrariesService } from './libraries.service.js';
     EquipmentController,
     EquipmentDocumentsController,
     EquipmentHistoryController,
+    PlateReadingsController,
   ],
   providers: [
     LibrariesService,
@@ -28,6 +37,15 @@ import { LibrariesService } from './libraries.service.js';
     EquipmentDocumentsService,
     EquipmentHistoryService,
     EquipmentScopeResolvers,
+    PlateReadingsService,
+    // Lecture des plaques (ADR 0030) : service plate-reader s'il est déployé, sinon 503 et saisie à la main
+    {
+      provide: PlateReader,
+      useFactory: (): PlateReader => {
+        const url = resolvePlateReaderUrl();
+        return url ? new HttpPlateReader(url) : new DisabledPlateReader();
+      },
+    },
   ],
   exports: [EquipmentService, EquipmentHistoryService],
 })
