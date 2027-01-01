@@ -4,7 +4,7 @@ import Observation
 /// Ajout d'un équipement : type, caractéristiques attendues, de quoi le reconnaître. L'API vérifie tout.
 @MainActor
 @Observable
-public final class EquipmentForm {
+public final class EquipmentForm: PlateForm {
   public enum State: Equatable, Sendable {
     case loading
     case ready
@@ -42,7 +42,7 @@ public final class EquipmentForm {
     /// La première fiche créée
     public let equipmentID: String
     public let count: Int
-    /// L'équipement est ajouté, mais pas sa photo
+    /// L'équipement est ajouté, mais pas sa photo ou celle de sa plaque
     public let isPhotoMissing: Bool
   }
 
@@ -65,8 +65,13 @@ public final class EquipmentForm {
   public private(set) var brandSuggestions: [EquipmentBrand] = []
   public var model = ""
   public var serialNumber = ""
+  /// En kW
+  public var power = ""
   public var location = ""
   public var photo: UploadedFile?
+  /// Première étape, facultative : la plaque se lit pendant que la personne remplit la suite
+  public private(set) var asksForPlate = true
+  public let plate: PlateScan
   public private(set) var isSending = false
   public private(set) var error: String?
 
@@ -80,14 +85,18 @@ public final class EquipmentForm {
   private let establishmentID: String
   private let canCreateLibrary: Bool
 
-  public init(session: AppSession, establishmentID: String, canCreateLibrary: Bool) {
+  public init(
+    session: AppSession, organizationID: String, establishmentID: String, canCreateLibrary: Bool,
+    readCodes: @escaping PlateScan.CodeReader
+  ) {
     self.session = session
+    plate = PlateScan(session: session, organizationID: organizationID, readCodes: readCodes)
     self.establishmentID = establishmentID
     self.canCreateLibrary = canCreateLibrary
   }
 
   /// Fermer ferait perdre une saisie.
-  public var hasInput: Bool { kind != nil || photo != nil }
+  public var hasInput: Bool { kind != nil || photo != nil || plate.photo != nil }
   /// Sans rangement, le premier est créé avec l'équipement.
   public var createsLibrary: Bool { libraries.isEmpty }
 
@@ -171,6 +180,38 @@ public final class EquipmentForm {
     brandSuggestions = []
   }
 
+  // MARK: Plaque
+
+  /// Photo prise ou non, la personne passe à la suite.
+  public func passPlate() {
+    asksForPlate = false
+    error = nil
+  }
+
+  public func text(of field: PlateField) -> String? {
+    switch field {
+    case .type: kind?.name ?? ""
+    case .brand: brand
+    case .model: model
+    // Propre à chaque appareil
+    case .serial: quantity == 1 ? serialNumber : nil
+    case .power: power
+    }
+  }
+
+  public func fill(_ field: PlateField, with value: String, brand known: EquipmentBrand?) {
+    switch field {
+    case .type:
+      guard let type = types.first(where: { $0.name.isSameName(as: value) }) else { return }
+      Task { await choose(.catalog(type)) }
+    case .brand:
+      if let known { choose(known) } else { brand = value }
+    case .model: model = value
+    case .serial: serialNumber = value
+    case .power: power = value
+    }
+  }
+
   // MARK: Envoi
 
   /// Photo refusée avant l'envoi.
@@ -182,6 +223,7 @@ public final class EquipmentForm {
     case .custom where thermal == nil: return "Précisez s'il produit du chaud ou du froid."
     default: break
     }
+    if PowerInput.read(power) == nil { return PowerInput.refusal }
     return attributes.first { $0.isRequired && $0.value(of: values[$0.code] ?? "") == nil }
       .map { "Renseignez : \($0.label.lowercased(with: Locale(identifier: "fr_FR")))." }
   }
@@ -205,6 +247,7 @@ public final class EquipmentForm {
     input.model = model.filled
     // Propre à chaque appareil : il se complète ensuite sur chaque fiche
     input.serialNumber = quantity == 1 ? serialNumber.filled : nil
+    input.power = PowerInput.read(power) ?? nil
     input.location = location.filled
     return input
   }
@@ -222,9 +265,12 @@ public final class EquipmentForm {
         input, quantity: quantity, libraryID: try await library(), key: key)
       guard let first = created.first else { throw .unreadable }
       var isPhotoMissing = false
-      if quantity == 1, let photo {
+      let files: [(UploadedFile?, EquipmentDocument.Kind)] = [
+        (plate.photo, .plate), (photo, .photo),
+      ]
+      for case (let file?, let kind) in files where quantity == 1 {
         do throws(APIError) {
-          try await session.api.add(photo, as: .photo, equipmentID: first.id)
+          try await session.api.add(file, as: kind, equipmentID: first.id)
         } catch { isPhotoMissing = true }
       }
       return Added(equipmentID: first.id, count: created.count, isPhotoMissing: isPhotoMissing)
@@ -272,7 +318,7 @@ extension Locale {
 }
 
 extension String {
-  fileprivate func isSameName(as other: String) -> Bool {
+  func isSameName(as other: String) -> Bool {
     compare(
       other.trimmingCharacters(in: .whitespaces),
       options: [.caseInsensitive, .diacriticInsensitive],

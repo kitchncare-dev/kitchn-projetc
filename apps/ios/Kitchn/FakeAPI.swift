@@ -45,6 +45,12 @@
     let scenario: Scenario
     private let trip: Trip
 
+    /// Photo « choisie » pendant un parcours ; `nil` hors d'un parcours
+    static var pickedPhoto: UploadedFile? {
+      guard ProcessInfo.processInfo.environment["KITCHN_FAKE_API"] != nil else { return nil }
+      return UploadedFile(jpeg: FakeData.photo())
+    }
+
     init(scenario: Scenario) {
       self.scenario = scenario
       trip = Trip(step: scenario == .technicianRepair ? .agreed : .accepted)
@@ -128,6 +134,13 @@
         return answer(#"{"id": "2"}"#, status: 201)
       case "equipment/1": return answer(FakeData.equipmentRecord)
       case "1/documents": return answer(FakeData.equipmentDocuments)
+      case "1/equipment-plate-readings":
+        return answer(
+          """
+          {"brand_id": "1", "brand_name": "Rational", "equipment_type_id": null,
+           "equipment_type_name": null, "model": "LM100DE", "serial_number": "E11SJ23082904512",
+           "power_kw": 18.9}
+          """)
       case "1/libraries": return answer(#"[{"id": "1", "name": "Cuisine"}]"#)
       case "1/history" where request.httpMethod == "POST": return answer("{}", status: 201)
       case "1/history": return answer(FakeData.equipmentHistory)

@@ -34,7 +34,7 @@ struct EquipmentListView: View {
       .sheet(isPresented: $isAdding) {
         if let establishmentID = list.establishmentID {
           EquipmentFormView(
-            session: session, establishmentID: establishmentID,
+            session: session, organizationID: organization.id, establishmentID: establishmentID,
             canCreateLibrary: organization.canManageLibraries
           ) { added in
             notice = added.notice

@@ -28,6 +28,12 @@ final class EquipmentUITests: XCTestCase {
     let add = app.buttons["Ajouter un équipement"]
     XCTAssertTrue(add.waitForExistence(timeout: 10))
     add.tap()
+    let plate = app.buttons["Choisir une photo"]
+    XCTAssertTrue(plate.waitForExistence(timeout: 10))
+    capture(app, name: "52-plaque")
+    plate.tap()
+    XCTAssertTrue(
+      app.staticTexts["Plaque lue : vérifiez les valeurs proposées."].waitForExistence(timeout: 20))
     let choose = app.buttons["Choisir le type"]
     XCTAssertTrue(choose.waitForExistence(timeout: 10))
     choose.tap()
@@ -37,6 +43,9 @@ final class EquipmentUITests: XCTestCase {
     tap(levels, in: app)
     levels.typeText("10\n")
     capture(app, name: "45-nouvel-equipement")
+    let brand = app.textFields["brand"]
+    reveal(brand, in: app)
+    XCTAssertEqual(brand.value as? String, "Rational")
     let send = app.buttons["Ajouter l'équipement"]
     tap(send, in: app)
     XCTAssertTrue(app.staticTexts["Équipement ajouté"].waitForExistence(timeout: 10))

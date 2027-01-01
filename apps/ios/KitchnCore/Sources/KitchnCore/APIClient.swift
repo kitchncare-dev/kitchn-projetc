@@ -117,7 +117,8 @@ private struct HTTP: Sendable {
   ) async throws(APIError) -> Reply {
     var url = baseURL.appending(path: path)
     if !query.isEmpty { url.append(queryItems: query) }
-    var request = URLRequest(url: url, timeoutInterval: file == nil ? 15 : 60)
+    // Un fichier : l'envoi, puis jusqu'à une minute pour lire une plaque (ADR 0030)
+    var request = URLRequest(url: url, timeoutInterval: file == nil ? 15 : 75)
     request.httpMethod = method
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }

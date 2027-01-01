@@ -24,24 +24,24 @@
 
 ## Tâche 1 : service `apps/plate-reader`
 Produit `POST /read` (corps : octets JPEG, PNG ou WebP) → `{ lines: string[], model: string | null, serial_number: string | null, power_kw: number | null }` ; 400 `invalid_image`, 503 `read_failed`.
-- [ ] `src/plate-rules.ts` : `readFields(lines: string[]): PlateFields`, tests sur les sorties réelles du modèle.
-- [ ] `src/model.ts` : `toLines(text: string): string[]`, `class PlateModel { ready(); read(image, type) }` vers `llama-server` en local.
-- [ ] `src/server.ts`, `src/main.ts` : le port n'ouvre qu'une fois le modèle chargé.
-- [ ] `Dockerfile` : image et fichiers du modèle figés par empreinte ; essai réel de l'image.
+- [x] `src/plate-rules.ts` : `readFields(lines: string[]): PlateFields`, tests sur les sorties réelles du modèle.
+- [x] `src/model.ts` : `toLines(text: string): string[]`, `class PlateModel { ready(); read(image, type) }` vers `llama-server` en local.
+- [x] `src/server.ts`, `src/main.ts` : le port n'ouvre qu'une fois le modèle chargé.
+- [x] `Dockerfile` : image et fichiers du modèle figés par empreinte ; essai réel de l'image.
 
 ## Tâche 2 : route de l'API
 Produit `POST /v1/organizations/{id}/equipment-plate-readings` (multipart `file`) → `{ brand_id, brand_name, equipment_type_id, equipment_type_name, model, serial_number, power_kw }`, chaque champ nul si non lu.
-- [ ] `plate-reader.ts` (client), `plate-catalog.ts` (`findName(lines, names)`), contrôleur et service, tests unitaires.
-- [ ] e2e : succès, illisible, service absent, autre organisation, sans permission, mauvais fichier, limite.
+- [x] `plate-reader.ts` (client), `plate-catalog.ts` (`findName(lines, names)`), contrôleur et service, tests unitaires.
+- [x] e2e : succès, illisible, service absent, autre organisation, sans permission, mauvais fichier, limite.
 
 ## Tâche 3 : site
-- [ ] `lib/plate/plate-code.ts` : `parsePlateCode(text, format)` ; cas partagés avec l'iPhone dans un même fichier JSON.
-- [ ] `lib/plate/merge.ts` : champ vide rempli, champ saisi suggéré.
-- [ ] Étape « plaque » de l'ajout, puis « Scanner la plaque » sur la fiche ; photo jointe en `SERIAL_PLATE`.
+- [x] `lib/plate/plate-code.ts` : `parsePlateCode(text)` ; cas partagés avec l'iPhone dans un même fichier JSON.
+- [x] `lib/plate/plate-merge.ts` : champ vide rempli, champ saisi suggéré.
+- [x] Étape « plaque » de l'ajout, puis « Scanner la plaque » sur la fiche ; photo jointe en `SERIAL_PLATE`.
 
 ## Tâche 4 : iPhone
-- [ ] `KitchnCore/PlateCode.swift` et fusion, sur les mêmes cas ; Vision dans l'application ; parcours XCUITest.
+- [x] `KitchnCore/PlateCode.swift` et fusion, sur les mêmes cas ; Vision dans l'application ; parcours XCUITest.
 
 ## Tâche 5 : infrastructure
-- [ ] `infra/modules/app/plate-reader.tf`, variable `plate_reader_enabled` (fausse), accès de `my-api` seul.
-- [ ] `deploy.yml` : job `deploy-plate-reader` séparé.
+- [x] `infra/modules/app/plate-reader.tf`, variables `plate_reader_created` et `plate_reader_enabled` (fausses), accès de `my-api` seul.
+- [x] `deploy.yml` : job `deploy-plate-reader` séparé.

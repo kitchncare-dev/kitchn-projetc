@@ -13,17 +13,18 @@ const TIMEOUT_MS = 70_000;
 export async function POST(request: Request) {
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return bffError(403, "Origine refusée", "forbidden");
-  const file = await request
-    .formData()
-    .then((form) => form.get("file"))
-    .catch(() => null);
-  if (!(file instanceof File) || file.size === 0) return bffError(422, "Photo illisible", "file_required");
   try {
     const accessToken = await getFreshAccessToken();
     if (!accessToken) return sessionLost();
     const organization = await readCustomerOrganization(accessToken, "equipment.manage");
     if (organization === null) return sessionLost();
     if (!organization) return bffError(404, "Aucune organisation cliente", "not_found");
+    // La photo n'est reçue qu'une fois la personne reconnue
+    const file = await request
+      .formData()
+      .then((form) => form.get("file"))
+      .catch(() => null);
+    if (!(file instanceof File) || file.size === 0) return bffError(422, "Photo illisible", "file_required");
     const body = new FormData();
     body.set("file", file, "plaque");
     const response = await apiFetch(`/v1/organizations/${encodeURIComponent(organization.id)}/equipment-plate-readings`, {

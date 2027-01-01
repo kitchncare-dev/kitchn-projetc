@@ -139,6 +139,7 @@ struct EquipmentInput: Encodable, Equatable, Sendable {
   var customBrand: String?
   var model: String?
   var serialNumber: String?
+  var power: Double?
   var location: String?
   var attributes: [String: AttributeValue]?
 
@@ -150,6 +151,7 @@ struct EquipmentInput: Encodable, Equatable, Sendable {
     case brandID = "brand_id"
     case customBrand = "custom_brand_name"
     case serialNumber = "serial_number"
+    case power = "power_kw"
     case location = "location_in_establishment"
   }
 }
@@ -161,9 +163,18 @@ private struct EquipmentBatch: Encodable, Sendable {
 
 /// `UpdateEquipmentDto` : un champ vidé part à `null`, pour être effacé.
 struct EquipmentChanges: Encodable, Equatable, Sendable {
+  /// Marque du catalogue, ou écrite par la personne
+  struct Brand: Equatable, Sendable {
+    let id: String?
+    let custom: String?
+  }
+
   let name: String?
+  /// `nil` : pas changée, donc pas envoyée
+  let brand: Brand?
   let model: String?
   let serialNumber: String?
+  let power: Double?
   let location: String?
   let description: String?
   let version: Int
@@ -171,8 +182,13 @@ struct EquipmentChanges: Encodable, Equatable, Sendable {
   func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(name, forKey: .name)
+    if let brand {
+      try container.encode(brand.id, forKey: .brandID)
+      try container.encode(brand.custom, forKey: .customBrand)
+    }
     try container.encode(model, forKey: .model)
     try container.encode(serialNumber, forKey: .serialNumber)
+    try container.encode(power, forKey: .power)
     try container.encode(location, forKey: .location)
     try container.encode(description, forKey: .description)
     try container.encode(version, forKey: .version)
@@ -180,7 +196,10 @@ struct EquipmentChanges: Encodable, Equatable, Sendable {
 
   enum CodingKeys: String, CodingKey {
     case name, model, description, version
+    case brandID = "brand_id"
+    case customBrand = "custom_brand_name"
     case serialNumber = "serial_number"
+    case power = "power_kw"
     case location = "location_in_establishment"
   }
 }
