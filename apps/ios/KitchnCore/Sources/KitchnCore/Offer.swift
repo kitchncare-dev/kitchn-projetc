@@ -197,7 +197,7 @@ public struct EquipmentSheet: Decodable, Equatable, Sendable {
     public let label: String
     public let value: String
 
-    public var id: String { label }
+    public var id: String { "\(label) \(value)" }
   }
 
   struct Named: Decodable, Equatable, Sendable { let name: String }
@@ -214,6 +214,8 @@ public struct EquipmentSheet: Decodable, Equatable, Sendable {
   let issueFrequency: String?
   let serialNumber: String?
   let location: String?
+  /// Après l'acceptation seulement
+  let plateDetails: [PlateDetail]?
 
   private var typeName: String? { type?.name ?? customType }
 
@@ -240,7 +242,8 @@ public struct EquipmentSheet: Decodable, Equatable, Sendable {
       ),
       ("Problèmes connus", knownIssues),
     ]
-    return rows.compactMap { label, value in
+    let plate = (plateDetails ?? []).map { ($0.label, Optional($0.value)) }
+    return (rows + plate).compactMap { label, value in
       value.flatMap { $0.isEmpty ? nil : Fact(label: label, value: $0) }
     }
   }
@@ -257,5 +260,6 @@ public struct EquipmentSheet: Decodable, Equatable, Sendable {
     case issueFrequency = "issue_frequency"
     case serialNumber = "serial_number"
     case location = "location_in_establishment"
+    case plateDetails = "plate_details"
   }
 }

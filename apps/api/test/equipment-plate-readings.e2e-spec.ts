@@ -56,6 +56,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
       model: null,
       serialNumber: null,
       powerKw: null,
+      details: [],
       ...fields,
     });
     const scan = (account: Account, file = PNG) =>
@@ -140,6 +141,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
           model: 'IM-45',
           serialNumber: 'F02317K',
           powerKw: 1.2,
+          details: [{ label: 'Tension', value: '400 V' }],
         }),
       );
       const res = await scan(owner).expect(200);
@@ -151,6 +153,7 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
         model: 'IM-45',
         serial_number: 'F02317K',
         power_kw: 1.2,
+        plate_details: [{ label: 'Tension', value: '400 V' }],
       });
       expect(reader.read.mock.calls[0]?.[0].equals(PNG)).toBe(true);
     });
@@ -158,9 +161,9 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)(
     it('répond des champs vides pour une plaque illisible', async () => {
       reader.read.mockResolvedValue(reading());
       const res = await scan(owner).expect(200);
-      expect(Object.values(res.body as object).every((v) => v === null)).toBe(
-        true,
-      );
+      const { plate_details, ...fields } = res.body as Record<string, unknown>;
+      expect(plate_details).toEqual([]);
+      expect(Object.values(fields).every((v) => v === null)).toBe(true);
     });
 
     it('répond 503 si le service de lecture est absent ou en panne', async () => {

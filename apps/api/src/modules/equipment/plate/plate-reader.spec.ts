@@ -18,6 +18,7 @@ describe('Service de lecture des plaques (ADR 0030)', () => {
         model: 'IM-45',
         serial_number: ' F02317K ',
         power_kw: 0.375,
+        details: [{ label: 'Tension', value: '230 V' }],
       },
     });
     const getIdTokenClient = vi.fn().mockResolvedValue({ request });
@@ -32,6 +33,7 @@ describe('Service de lecture des plaques (ADR 0030)', () => {
       model: 'IM-45',
       serialNumber: 'F02317K',
       powerKw: 0.38,
+      details: [{ label: 'Tension', value: '230 V' }],
     });
     expect(getIdTokenClient).toHaveBeenCalledWith(URL_);
     expect(request).toHaveBeenCalledWith(
@@ -46,13 +48,21 @@ describe('Service de lecture des plaques (ADR 0030)', () => {
         model: 'x'.repeat(101),
         serial_number: 12,
         power_kw: -1,
+        details: [
+          null,
+          { label: 'Poids' },
+          { label: 'x'.repeat(61), value: '1' },
+          { label: 'Gaz', value: 'G20', autre: 1 },
+        ],
       }),
     ).toEqual({
       lines: ['a'],
       model: null,
       serialNumber: null,
       powerKw: null,
+      details: [{ label: 'Gaz', value: 'G20' }],
     });
+    expect(parseReading({ lines: [] }).details).toEqual([]);
     for (const answer of [null, '', {}, '<html>'])
       expect(() => parseReading(answer)).toThrow('Réponse inattendue');
   });

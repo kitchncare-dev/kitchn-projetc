@@ -38,6 +38,21 @@ const queryBoolean = ({ value }: { value: unknown }) =>
 /** Champ facultatif et effaçable : null est accepté tel quel (valeur effacée). */
 const unlessNull = (_o: object, value: unknown) => value !== null;
 
+/** Information lue sur une plaque signalétique (ADR 0030), telle qu'elle est écrite : « Tension », « 400 V ». */
+export class PlateDetailDto {
+  @ApiProperty({ minLength: 1, maxLength: 60, example: 'Tension' })
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  label!: string;
+
+  @ApiProperty({ minLength: 1, maxLength: 100, example: '400 V' })
+  @Transform(trim)
+  @IsString()
+  @Length(1, 100)
+  value!: string;
+}
+
 /**
  * Champs d'un équipement (création, modification, lot). Une machine physique = un équipement (R12).
  * Liste validée avec le propriétaire le 2026-12-02 (docs/fonctionnalites/F08-bibliotheques-equipements.md).
@@ -252,6 +267,20 @@ export class EquipmentFieldsDto {
   @IsOptional()
   @IsObject()
   attributes?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    type: [PlateDetailDto],
+    maxItems: 30,
+    description:
+      'Autres informations de la plaque signalétique, dans l’ordre voulu ; remplace la liste entière, vide pour l’effacer',
+  })
+  // Liste absente : inchangée ; null est refusé (la colonne n'en accepte pas)
+  @ValidateIf((_o, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => PlateDetailDto)
+  plate_details?: PlateDetailDto[];
 }
 
 export class CreateEquipmentDto extends EquipmentFieldsDto {}
@@ -489,6 +518,7 @@ export class EquipmentDto {
   @ApiProperty({ nullable: true, type: String })
   location_in_establishment!: string | null;
   @ApiProperty({ type: Object }) attributes!: Record<string, unknown>;
+  @ApiProperty({ type: [PlateDetailDto] }) plate_details!: PlateDetailDto[];
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   archived_at!: string | null;
   @ApiProperty() version!: number;

@@ -10,6 +10,7 @@ import {
 } from "@/lib/customer/action-failure";
 import { MAX_QUANTITY, type ThermalClass } from "@/lib/customer/equipment";
 import { libraryFor } from "@/lib/customer/libraries-server";
+import type { PlateDetail } from "@/lib/plate/plate-merge";
 import type { ActionFailure } from "@/lib/offline/outbox";
 import { getFreshAccessToken } from "@/lib/session/cookies";
 
@@ -33,6 +34,7 @@ export type EquipmentFields = {
   power_kw?: number;
   location_in_establishment?: string;
   attributes?: Record<string, AttributeValue>;
+  plate_details?: PlateDetail[];
 };
 
 export type NewEquipmentInput = {

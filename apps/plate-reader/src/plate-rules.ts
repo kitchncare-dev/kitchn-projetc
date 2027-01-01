@@ -9,12 +9,13 @@ export interface PlateFields {
 const label = (names: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${names})(?![\\p{L}\\p{N}])`, 'giu');
 const NUMBER = String.raw`(?:n[°ºo.]{0,2}|nr\.?|no\.?|n[uú]m(?:ber|[ée]ro|mer|ero)?\.?|#)`;
 
-const SERIAL = label(
+export const SERIAL = label(
   [
     String.raw`s\s?\/\s?n[°º.]?`,
     String.raw`s\.\s?n\.?`,
-    'sn',
-    String.raw`ser(?:ial|ie|ien|\.)?[\s.-]*${NUMBER}`,
+    // « SN-T », « SN-ST » : classes climatiques des appareils de froid
+    String.raw`sn(?!-s?[tn](?!\p{L}))`,
+    String.raw`ser(?:ial|ien|ie|\.)?[\s.-]*${NUMBER}`,
     'serial',
     String.raw`${NUMBER}\s*(?:de\s+|di\s+)?s[ée]rie`,
     String.raw`fab(?:r|rik)?[\s.-]*(?:nr|nummer)\.?`,
@@ -23,9 +24,9 @@ const SERIAL = label(
   ].join('|'),
 );
 /** « Nr. » seul (fours allemands) : seulement faute de libellé plus clair. */
-const WEAK_SERIAL = label(String.raw`nr\.?`);
-const MODEL = label(String.raw`mod(?:[èe]le|ello|ell|elo|el|\.)?(?:\s*\/\s*type?)?(?:\s*${NUMBER})?`);
-const WEAK_MODEL = label('type|typ|tipo');
+export const WEAK_SERIAL = label(String.raw`nr\.?`);
+export const MODEL = label(String.raw`mod(?:[èe]le|ello|ell|elo|el|\.)?(?:\s*\/\s*type?)?(?:\s*${NUMBER})?`);
+export const WEAK_MODEL = label('type|typ|tipo');
 /** Autres libellés : ils arrêtent une valeur, et ne sont jamais pris pour elle. */
 const OTHER = label(
   String.raw`pnc|art\.?|ref\.?|r[ée]f[ée]rence|code|item|puissance|power|leistung|potenza|potencia|tension|voltage|volt|ann[ée]e|year|baujahr|anno|date|gaz|gas|gewicht|poids|weight|refrigerant|made|ce`,
@@ -101,10 +102,15 @@ function single<T>(...candidates: Set<T>[]): T | null {
   return null;
 }
 
+/** Puissance de tout l'appareil, puis puissance sans autre précision : « Dégivrage 210 W » n'est ni l'une ni l'autre. */
+const TOTAL_POWER = /gesamt(?:anschluss|leistung)|puissance\s+totale|total\s+(?:power|input|load)|potenza\s+totale|potencia\s+total/iu;
+const MAIN_POWER =
+  /(?:puissance|power(?:\s+input)?|leistung|nennleistung|anschlusswert|potenza|potencia)(?:\s+(?:nominale?|absorb[ée]e|assorbita|max\.?|rated))?[\s:.=]*(?=\d)|rated\s+(?:power|input)|nennw[äa]rmebelastung|d[ée]bit\s+calorifique/iu;
+
 /** Puissances de la plaque, en kW ; « 9.000 W » vaut neuf mille watts. */
-function powers(lines: string[]): Set<number> {
+function powers(lines: string[], only = /(?:)/u): Set<number> {
   const found = new Set<number>();
-  for (const line of lines)
+  for (const line of lines.filter((text) => only.test(text)))
     for (const match of line.matchAll(/(?<![\p{L}\d.,])(\d[\d.,]*)\s?(kw|w)(?![\p{L}\d/])/giu)) {
       const [, digits = '', unit = ''] = match;
       const watts = unit.toLowerCase() === 'w';
@@ -125,5 +131,5 @@ export function readFields(lines: string[]): PlateFields {
     valuesAfter(lines, MODEL, (text) => modelValue(text, false)),
     valuesAfter(lines, WEAK_MODEL, (text) => modelValue(text, true)),
   );
-  return { model, serial_number: serial, power_kw: single(powers(lines)) };
+  return { model, serial_number: serial, power_kw: single(powers(lines, TOTAL_POWER), powers(lines, MAIN_POWER), powers(lines)) };
 }

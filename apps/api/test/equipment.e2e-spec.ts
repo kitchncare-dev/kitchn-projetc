@@ -289,6 +289,46 @@ describe.skipIf(!process.env.E2E_HAS_DATABASE)('Équipements (e2e)', () => {
     });
   });
 
+  it('garde les informations de la plaque, dans l’ordre, et les remplace en entier', async () => {
+    const details = [
+      { label: 'Tension', value: '400 V' },
+      { label: 'Boiler', value: '5,7 kW' },
+    ];
+    const send = (method: 'post' | 'patch', path: string, body: object) =>
+      http()[method](path).set(owner.auth).send(body);
+    const fields = { custom_type_name: 'Fumoir', thermal_class: 'HOT' };
+    const path = `/v1/libraries/${kitchenId}/equipment`;
+    const created = (
+      await send('post', path, { ...fields, plate_details: details }).expect(
+        201,
+      )
+    ).body as Equipment & { plate_details: unknown };
+    expect(created.plate_details).toEqual(details);
+
+    const url = `/v1/equipment/${created.id}`;
+    const renamed = await send('patch', url, {
+      name: 'Fumoir',
+      version: 1,
+    }).expect(200);
+    expect(renamed.body).toMatchObject({ plate_details: details });
+    const cleared = await send('patch', url, {
+      plate_details: [],
+      version: 2,
+    }).expect(200);
+    expect(cleared.body).toMatchObject({ plate_details: [] });
+
+    for (const plate_details of [
+      null,
+      'Tension',
+      [{ label: 'Tension' }],
+      [{ label: ' ', value: '400 V' }],
+      [{ label: 'Tension', value: 'x'.repeat(101) }],
+      [{ label: 'Tension', value: '400 V', autre: 1 }],
+      Array.from({ length: 31 }, () => details[0]),
+    ])
+      await send('post', path, { ...fields, plate_details }).expect(422);
+  });
+
   it('valide la saisie : type, classe thermique, marque, dates, caractéristiques', async () => {
     const post = (body: object) =>
       http()

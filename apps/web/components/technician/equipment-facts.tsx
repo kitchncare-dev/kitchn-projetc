@@ -21,6 +21,7 @@ export function EquipmentFacts({ equipment }: { equipment: EquipmentSnapshot }) 
     ["Emplacement", equipment.location_in_establishment],
     ["Fréquence de la panne", equipment.issue_frequency ? (FREQUENCY[equipment.issue_frequency] ?? null) : null],
     ["Problèmes connus", equipment.known_issues],
+    ...(equipment.plate_details ?? []).map(({ label, value }): [string, string] => [label, value]),
   ];
   const shown = rows.filter((row): row is [string, string] => Boolean(row[1]));
   return (
@@ -28,8 +29,8 @@ export function EquipmentFacts({ equipment }: { equipment: EquipmentSnapshot }) 
       <p className="text-xl font-semibold">{equipmentName(equipment)}</p>
       {shown.length > 0 ? (
         <dl className="divide-y divide-border border-y border-border">
-          {shown.map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-6">
+          {shown.map(([label, value], index) => (
+            <div key={index} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-6">
               <dt className="text-sm text-muted-foreground sm:w-48 sm:shrink-0">{label}</dt>
               <dd className="whitespace-pre-line">{value}</dd>
             </div>

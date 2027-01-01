@@ -257,6 +257,8 @@ private struct EquipmentEditView: View {
           }
         }
         .autocorrectionDisabled()
+        PlateDetails(plate: form.plate)
+          .autocorrectionDisabled()
         Section {
           if let error = form.error { FormError(message: error) }
           PrimaryButton("Enregistrer", isRunning: form.isSaving) {

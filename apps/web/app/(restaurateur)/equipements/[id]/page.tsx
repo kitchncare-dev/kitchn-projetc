@@ -80,13 +80,14 @@ function Facts({ equipment, labels }: { equipment: EquipmentDetail; labels: Map<
     ["Garantie", warranty],
     ["Puissance", equipment.power_kw !== null ? `${String(equipment.power_kw).replace(".", ",")} kW` : null],
     ...Object.entries(equipment.attributes).map(([code, value]): [string, ReactNode] => [labels.get(code) ?? code, attributeValue(value)]),
+    ...(equipment.plate_details ?? []).map(({ label, value }): [string, ReactNode] => [label, value]),
   ];
   const shown = rows.filter(([, value]) => value !== null && value !== undefined && value !== "");
   return (
     <div className="flex flex-col gap-4">
       <dl className={cn(cardClass, "divide-y divide-border py-1 sm:py-1")}>
-        {shown.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4 py-3">
+        {shown.map(([label, value], index) => (
+          <div key={index} className="flex justify-between gap-4 py-3">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="text-right">{value}</dd>
           </div>
@@ -142,6 +143,7 @@ async function TabContent({ tab, equipment, token, canManage }: { tab: Equipment
             serial_number: equipment.serial_number ?? "",
             location_in_establishment: equipment.location_in_establishment ?? "",
             description: equipment.description ?? "",
+            plate_details: equipment.plate_details ?? [],
           }}
         />
       ) : null}

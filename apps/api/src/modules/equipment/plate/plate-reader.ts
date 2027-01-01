@@ -6,6 +6,8 @@ export interface PlateReading {
   model: string | null;
   serialNumber: string | null;
   powerKw: number | null;
+  /** Le reste de la plaque : tension, gaz, poids… et ce qui n'était pas prévu */
+  details: { label: string; value: string }[];
 }
 
 /** Attente au plus : le premier appel après une pause démarre le service, qui charge le modèle. */
@@ -61,6 +63,22 @@ function power(value: unknown): number | null {
   return rounded >= 0.01 && rounded <= 100_000 ? rounded : null;
 }
 
+/** Trente informations au plus, aux limites de la fiche (PlateDetailDto). */
+function details(value: unknown): PlateReading['details'] {
+  // Absentes tant que le service n'a pas été redéployé
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item: unknown) => {
+      const detail = (item ?? {}) as Record<string, unknown>;
+      return { label: text(detail.label), value: text(detail.value) };
+    })
+    .filter(
+      (item): item is PlateReading['details'][number] =>
+        item.label !== null && item.label.length <= 60 && item.value !== null,
+    )
+    .slice(0, 30);
+}
+
 export function parseReading(data: unknown): PlateReading {
   const body = (data ?? {}) as Record<string, unknown>;
   if (!Array.isArray(body.lines))
@@ -70,6 +88,7 @@ export function parseReading(data: unknown): PlateReading {
     model: text(body.model),
     serialNumber: text(body.serial_number),
     powerKw: power(body.power_kw),
+    details: details(body.details),
   };
 }
 

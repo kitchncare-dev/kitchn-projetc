@@ -37,7 +37,8 @@ struct PlateTests {
       body: """
         {"brand_id": "b1", "brand_name": "Rational", "equipment_type_id": "oven",
          "equipment_type_name": "Four mixte", "model": \(model), "serial_number": \(serial),
-         "power_kw": 18.9}
+         "power_kw": 18.9,
+         "plate_details": [{"label": "Tension", "value": "400 V"}, {"label": "Gaz", "value": "G20"}]}
         """)
   }
 
@@ -175,6 +176,32 @@ struct PlateTests {
     #expect(String(decoding: upload, as: UTF8.self).contains("SERIAL_PLATE"))
   }
 
+  @Test(
+    "autres informations : corrigées, retirées, puis enregistrées ; une nouvelle photo garde la saisie"
+  )
+  func details() async throws {
+    let form = try await form(codes: [])
+    await server.on(Self.route, Self.reading(), Self.reading())
+    form.scan(Self.photo)
+    await form.plate.finish()
+    #expect(form.plate.details.map(\.label) == ["Tension", "Gaz"])
+    form.plate.details[0].value = "230 V"
+    form.scan(Self.photo)
+    await form.plate.finish()
+    #expect(form.plate.details.map(\.value) == ["230 V", "G20"])
+    form.plate.details[1].value = " "
+
+    await form.choose(.custom("Four mixte"))
+    let create = "POST v1/libraries/l1/equipment"
+    await server.on(create, .init(status: 201, body: #"{"id": "e1"}"#))
+    await server.on("POST v1/equipment/e1/documents", .init(status: 201, body: "{}"))
+    #expect(await form.send() != nil)
+    #expect(
+      try await json(create)["plate_details"] as? [[String: String]] == [
+        ["label": "Tension", "value": "230 V"]
+      ])
+  }
+
   @Test("fiche : marque du catalogue proposée, plaque jointe une fois, puis la marque changée part")
   func edit() async throws {
     let record = """
@@ -215,6 +242,9 @@ struct PlateTests {
         "name": NSNull(), "brand_id": "b1", "custom_brand_name": NSNull(), "model": "LM100DE",
         "serial_number": NSNull(), "power_kw": 18.9, "location_in_establishment": NSNull(),
         "description": NSNull(), "version": 3,
+        "plate_details": [
+          ["label": "Tension", "value": "400 V"], ["label": "Gaz", "value": "G20"],
+        ],
       ] as NSDictionary)
   }
 }

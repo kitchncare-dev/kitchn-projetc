@@ -1,11 +1,9 @@
 # ---------------------------------------------------------------------------
 # Lecture des plaques signalétiques (docs/architecture/decisions/0030-lecture-plaque-signaletique.md)
-# Service privé plate-reader : PaddleOCR-VL. L'API lui envoie une photo, il rend le texte et les champs trouvés. Il ne
-# garde rien. Sans carte graphique par défaut (le compte d'essai de Google Cloud n'y donne pas droit) ;
-# plate_reader_gpu = true ajoute une carte L4, une fois son quota obtenu.
+# Service privé plate-reader : PP-OCRv6, sans carte graphique. L'API lui envoie une photo, il rend le texte et les
+# champs trouvés. Il ne garde rien.
 # Mise en service en deux temps (apps/plate-reader/README.md) :
 # plate_reader_created = true et appliquer, déployer l'image (deploy.yml), puis plate_reader_enabled = true et appliquer.
-# Pas dans la région du reste : Paris ne propose pas cette carte sur Cloud Run, et le service ne change pas de région.
 # ---------------------------------------------------------------------------
 
 # Identité du service : aucun droit, ni base, ni fichiers, ni secrets
@@ -30,22 +28,14 @@ resource "google_cloud_run_v2_service" "plate_reader" {
     service_account = google_service_account.plate_reader[0].email
     # L'API attend 120 s au plus
     timeout = "120s"
-    # Le modèle lit une photo à la fois. Sans carte, une lecture dure trop pour en faire attendre une autre derrière
-    max_instance_request_concurrency = var.plate_reader_gpu ? 4 : 1
-    gpu_zonal_redundancy_disabled    = var.plate_reader_gpu ? true : null
+    # Une photo à la fois : elle a tous les processeurs pour elle
+    max_instance_request_concurrency = 1
 
-    dynamic "node_selector" {
-      for_each = var.plate_reader_gpu ? [1] : []
-      content {
-        accelerator = "nvidia-l4"
-      }
-    }
-
-    # Éteint sans lecture ; le maximum est aussi le plafond de dépense. Sans carte : 2 x 8 processeurs, le quota de
-    # Cloud Run étant de 20 par région sur ce compte
+    # Éteint sans lecture ; le maximum est aussi le plafond de dépense : 2 x 8 processeurs, le quota de Cloud Run étant
+    # de 20 par région sur ce compte
     scaling {
       min_instance_count = 0
-      max_instance_count = var.plate_reader_gpu ? 1 : 2
+      max_instance_count = 2
     }
 
     containers {
@@ -54,25 +44,25 @@ resource "google_cloud_run_v2_service" "plate_reader" {
 
       ports { container_port = 8080 }
 
-      # Sans carte : payé pendant les lectures seulement ; le modèle occupe 1,3 Gio (ADR 0030). Avec la carte : minimum
-      # de Cloud Run, et processeur alloué en continu
+      # 8 processeurs pour lire au plus vite (4 Gio est alors le minimum de Cloud Run), payés pendant les lectures
       resources {
-        cpu_idle          = !var.plate_reader_gpu
+        cpu_idle          = true
         startup_cpu_boost = true
-        limits = merge(
-          {
-            cpu    = var.plate_reader_gpu ? "4" : "8"
-            memory = var.plate_reader_gpu ? "16Gi" : "4Gi"
-          },
-          var.plate_reader_gpu ? { "nvidia.com/gpu" = "1" } : {},
-        )
+        limits            = { cpu = "8", memory = "4Gi" }
       }
 
-      # Le port n'ouvre qu'une fois le modèle chargé : 240 s au plus (maximum de Cloud Run)
+      # true : le texte lu va au journal, pour comprendre une plaque mal lue. Jamais la photo
+      env {
+        name  = "LOG_PLATE_TEXT"
+        value = tostring(var.plate_reader_log_text)
+      }
+
+      # Le port n'ouvre qu'une fois les modèles chargés, en quelques secondes : vérifié chaque seconde, pour ne pas
+      # faire attendre la première lecture
       startup_probe {
-        period_seconds    = 5
-        timeout_seconds   = 5
-        failure_threshold = 48
+        period_seconds    = 1
+        timeout_seconds   = 1
+        failure_threshold = 120
         tcp_socket {
           port = 8080
         }

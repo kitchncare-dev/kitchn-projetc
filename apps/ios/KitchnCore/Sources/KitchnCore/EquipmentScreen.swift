@@ -150,7 +150,9 @@ public final class EquipmentEditForm: PlateForm {
     readCodes: @escaping PlateScan.CodeReader
   ) {
     self.session = session
-    plate = PlateScan(session: session, organizationID: organizationID, readCodes: readCodes)
+    plate = PlateScan(
+      session: session, organizationID: organizationID, details: record.plateDetails ?? [],
+      readCodes: readCodes)
     self.record = record
     name = record.name ?? ""
     brand = record.brandName ?? ""
@@ -212,7 +214,9 @@ public final class EquipmentEditForm: PlateForm {
         with: EquipmentChanges(
           name: name.filled, brand: brandChange, model: model.filled,
           serialNumber: serialNumber.filled, power: power, location: location.filled,
-          description: description.filled, version: record.version))
+          description: description.filled,
+          plateDetails: plate.keptDetails == record.plateDetails ?? [] ? nil : plate.keptDetails,
+          version: record.version))
     } catch {
       if error == .sessionEnded { session.end() } else { self.error = error.message }
       return nil

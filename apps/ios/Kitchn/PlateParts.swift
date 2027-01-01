@@ -54,3 +54,25 @@ struct PlateNote: View {
     }
   }
 }
+
+/// Tension, gaz, poids… : tout ce que la plaque dit d'autre, à corriger ou à retirer.
+struct PlateDetails: View {
+  @Bindable var plate: PlateScan
+
+  var body: some View {
+    if !plate.details.isEmpty {
+      Section {
+        ForEach($plate.details) { $detail in
+          LabeledField(detail.label) { TextField(detail.label, text: $detail.value) }
+          Button("Retirer") { plate.details.removeAll { $0.id == detail.id } }
+            .buttonStyle(.textLink)
+            .accessibilityLabel("Retirer \(detail.label)")
+        }
+      } header: {
+        Text("Informations de la plaque")
+      } footer: {
+        Text("Utiles au technicien. Corrigez-les, ou retirez celles qui ne servent pas.")
+      }
+    }
+  }
+}

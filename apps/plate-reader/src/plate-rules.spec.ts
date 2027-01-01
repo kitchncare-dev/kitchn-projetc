@@ -3,7 +3,7 @@ import { readFields } from './plate-rules.js';
 const read = (text: string) => readFields(text.split('\n'));
 
 describe('Champs d’une plaque', () => {
-  // Textes rendus par PaddleOCR-VL sur quatre plaques inventées (essai du 2027-01-01)
+  // Textes lus sur quatre plaques inventées (essai du 2027-01-01)
   it.each([
     [
       'ELECTROLUX PROFESSIONAL\nMod. E7FRED1GF0\nPNC 371081\nSer. No. 72410023\nTYPE FR15L\n400V 3N~ 50/60Hz 12 kW\nCE IPX4\nMade in Italy',
@@ -47,6 +47,16 @@ describe('Champs d’une plaque', () => {
     ['Model/Type: GN1410TN', 'GN1410TN'],
     ['Mod. SILVER', 'SILVER'],
   ])('reconnaît le libellé du modèle : %s', (line, model) => expect(read(line).model).toBe(model));
+
+  it('préfère le libellé clair à un « Nr. » sans rapport', () =>
+    expect(read('Service-Nr. 9988123-01\nSerien-Nr. 81.442.107.3').serial_number).toBe('81.442.107.3'));
+
+  it('choisit la puissance totale, puis celle qui n’a pas d’autre précision', () => {
+    expect(read('Gesamtanschluss 7,9 kW\nTank 5,3 kW\nBoiler 5,7 kW').power_kw).toBe(7.9);
+    expect(read('Puissance 150 W\nDégivrage 210 W').power_kw).toBe(0.15);
+    expect(read('Puissance nominale : 9 kW\nPuissance nominale : 12 kW').power_kw).toBeNull();
+    expect(read('Puissance gaz 21 kW\nPuissance électrique 0,3 kW').power_kw).toBeNull();
+  });
 
   it('garde ensemble les groupes d’un numéro de série', () =>
     expect(read('S/N 7241 0023 50Hz').serial_number).toBe('7241 0023'));

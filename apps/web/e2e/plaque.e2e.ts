@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import QRCode from "qrcode";
 
 import { parsePlateCode } from "../lib/plate/plate-code";
-import { confirmWithCodes, mergePlate } from "../lib/plate/plate-merge";
+import { confirmWithCodes, keptDetails, mergeDetails, mergePlate } from "../lib/plate/plate-merge";
 import { expect, test } from "./support";
 
 // Scan de la plaque signalétique (F32, ADR 0030). Le service de lecture n'existe pas ici : sa réponse est simulée, sauf
@@ -53,6 +53,7 @@ const EMPTY = {
   model: null,
   serial_number: null,
   power_kw: null,
+  plate_details: [],
 };
 
 async function choosePlate(page: Page, button: string, buffer: Buffer) {
@@ -83,6 +84,14 @@ test("une valeur lue remplit un champ vide, jamais un champ saisi", () => {
     fill: { brand: "Hoshizaki" },
     suggest: { model: "KF-22" },
   });
+  const tension = { label: "Tension", value: "400 V" };
+  // Saisie gardée, valeur de la photo précédente corrigée, nouvelle information ajoutée
+  expect(
+    mergeDetails([{ label: "Gaz", value: "G31" }, { label: "tension", value: "40 V" }], [{ label: "Gaz", value: "G20" }, tension, { label: "Poids", value: "74 kg" }], [
+      { label: "Tension", value: "40 V" },
+    ]),
+  ).toEqual([{ label: "Gaz", value: "G31" }, tension, { label: "Poids", value: "74 kg" }]);
+  expect(keptDetails([{ label: "Gaz", value: "  " }, tension])).toEqual([tension]);
   expect(confirmWithCodes("F0231OK", [{ raw: "F02310K" }])).toBe("F02310K");
   expect(confirmWithCodes("F0231OK", [{ raw: "F02319K" }, { serial: "F02310K" }])).toBe("F0231OK");
 });
@@ -128,6 +137,42 @@ test("la lecture continue pendant la saisie et ne remplace rien", async ({ custo
   await page.getByRole("button", { name: "Utiliser LM100DE (Modèle)" }).click();
   await expect(page.getByRole("textbox", { name: "Modèle" })).toHaveValue("LM100DE");
   await expect(page.getByText("Lu sur la plaque :")).toHaveCount(0);
+});
+
+test("les autres informations de la plaque se corrigent, se retirent et s'enregistrent", async ({ customerAt }, info) => {
+  const page = await customerAt("/equipements/nouveau");
+  const reading = await fakeReading(page, {
+    plate_details: [
+      { label: "Tension", value: "40 V" },
+      { label: "Gaz", value: "G20 20 mbar" },
+      { label: "Boiler", value: "5,7 kW" },
+    ],
+  });
+  reading.release();
+  await choosePlate(page, "Photographier la plaque", blankPng());
+  const details = page.getByRole("group", { name: "Informations de la plaque" });
+  await details.getByRole("textbox", { name: "Tension" }).fill("400 V");
+  await details.getByRole("button", { name: "Retirer Gaz" }).click();
+  await expect(details.getByRole("textbox")).toHaveCount(2);
+  await details.screenshot({ path: info.outputPath("plaque-informations.png") });
+
+  const name = `Lave-vaisselle ${Date.now()}`;
+  await page.getByLabel("Type", { exact: true }).fill("Lave-vaisselle d'essai");
+  await page.getByText("Chaud", { exact: true }).click();
+  await page.getByLabel("Nom", { exact: false }).last().fill(name);
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.waitForURL("**/equipements?ajoutes=1");
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  await page.waitForURL(/\/equipements\/[0-9a-f-]{36}/);
+  await expect(page.getByText("400 V", { exact: true })).toBeVisible();
+  await expect(page.getByText("5,7 kW", { exact: true })).toBeVisible();
+  await expect(page.getByText("G20 20 mbar")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Modifier", exact: true }).click();
+  await page.getByRole("button", { name: "Retirer Boiler" }).click();
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("5,7 kW", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("400 V", { exact: true })).toBeVisible();
 });
 
 test("on enregistre sans attendre la fin de la lecture", async ({ customerAt }) => {

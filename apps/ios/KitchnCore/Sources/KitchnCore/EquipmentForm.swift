@@ -249,6 +249,8 @@ public final class EquipmentForm: PlateForm {
     input.serialNumber = quantity == 1 ? serialNumber.filled : nil
     input.power = PowerInput.read(power) ?? nil
     input.location = location.filled
+    let details = plate.keptDetails
+    if !details.isEmpty { input.plateDetails = details }
     return input
   }
 

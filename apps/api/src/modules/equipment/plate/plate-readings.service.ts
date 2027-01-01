@@ -46,6 +46,7 @@ export class PlateReadingsService {
       model: reading.model,
       serial_number: reading.serialNumber,
       power_kw: reading.powerKw,
+      plate_details: reading.details,
     };
   }
 

@@ -1,6 +1,7 @@
 // Propositions (T10, T11, F14) et missions (T12, T13) du technicien : types et clés partagés entre le serveur et le
 // navigateur. Les montants arrivent en centimes ; aucun calcul de prix n'est fait ici.
 
+import type { PlateDetail } from "@/lib/plate/plate-merge";
 import type { StoredMedia } from "@/lib/media";
 import type { Urgency } from "@/lib/customer/requests";
 import { dateTimeFormat, type Quote } from "@/lib/quote";
@@ -31,6 +32,8 @@ export type EquipmentSnapshot = {
   issue_frequency?: string | null;
   serial_number?: string | null;
   location_in_establishment?: string | null;
+  /** Après l'acceptation seulement ; absentes des demandes d'avant l'ADR 0030. */
+  plate_details?: PlateDetail[];
 };
 
 export type Place = {

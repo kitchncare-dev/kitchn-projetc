@@ -3,23 +3,24 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ActionNotes } from "@/components/customer/action-notes";
-import { PLATE_HINT, PlateButton, PlateStatus, PlateSuggestion } from "@/components/customer/plate-scan";
+import { PLATE_HINT, PlateButton, PlateDetails, PlateStatus, PlateSuggestion } from "@/components/customer/plate-scan";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { addEquipmentDocument, updateEquipment } from "@/lib/customer/equipment-detail-actions";
 import type { EquipmentEditInput } from "@/lib/customer/equipment-detail";
 import { useOnlineAction } from "@/lib/customer/use-online-action";
-import { mergePlate, type PlateField, type PlateValues } from "@/lib/plate/plate-merge";
+import { mergeDetails, mergePlate, type PlateDetail, type PlateField, type PlateValues } from "@/lib/plate/plate-merge";
 import type { PlateRead } from "@/lib/plate/read-plate";
 import { usePlateScan } from "@/lib/plate/use-plate-scan";
 
-// « Modifier » (R12) : nom, marque, modèle, n° de série, puissance, emplacement, description. Enregistré en ligne avec
+// « Modifier » (R12) : nom, marque, modèle, n° de série, puissance, emplacement, description, informations de la plaque. Enregistré en ligne avec
 // la version lue ; une fiche changée entre-temps est relue et la modification est à refaire (message de l'API).
 // « Scanner la plaque » (F32, ADR 0030) ouvre le même formulaire : champs vides remplis, autres valeurs proposées, rien
 // d'enregistré sans « Enregistrer » ; la photo est alors jointe aux documents.
 
 const FORM_FIELD = { brand: "brand", model: "model", serial: "serial_number", power: "power_kw" } as const;
 type FormPlateField = keyof typeof FORM_FIELD;
+type TextKey = Exclude<keyof EquipmentEditInput, "brand_id" | "plate_details">;
 const isFormField = (field: PlateField): field is FormPlateField => field !== "type";
 
 export function EditEquipment({ equipmentId, version, initial }: { equipmentId: string; version: number; initial: EquipmentEditInput }) {
@@ -31,6 +32,7 @@ export function EditEquipment({ equipmentId, version, initial }: { equipmentId: 
   const [fromPlate, setFromPlate] = useState<PlateValues>({});
   const [suggested, setSuggested] = useState<PlateValues>({});
   const [plateBrand, setPlateBrand] = useState<{ id: string; name: string } | null>(null);
+  const readDetails = useRef<PlateDetail[]>([]);
   const typed = useRef(values);
   const documentKey = useRef<string | null>(null);
 
@@ -38,7 +40,7 @@ export function EditEquipment({ equipmentId, version, initial }: { equipmentId: 
     typed.current = values;
   }, [values]);
 
-  function change(key: keyof EquipmentEditInput, value: string) {
+  function change(key: TextKey, value: string) {
     setValues((current) => ({ ...current, [key]: value, ...(key === "brand" ? { brand_id: null } : {}) }));
     if (key === "power_kw") setPowerError(undefined);
     const field = (Object.keys(FORM_FIELD) as FormPlateField[]).find((name) => FORM_FIELD[name] === key);
@@ -53,13 +55,17 @@ export function EditEquipment({ equipmentId, version, initial }: { equipmentId: 
     setFromPlate((current) => ({ ...current, [field]: value }));
   }
 
-  function onPlateRead({ values: read, brandId }: PlateRead) {
+  function onPlateRead({ values: read, details = [], brandId }: PlateRead) {
     const brand = brandId && read.brand ? { id: brandId, name: read.brand } : null;
     if (brand) setPlateBrand(brand);
     const { brand: name, model, serial_number, power_kw } = typed.current;
     const { fill, suggest } = mergePlate({ brand: name, model, serial: serial_number, power: power_kw }, { ...read, type: undefined });
     for (const [field, value] of Object.entries(fill)) if (isFormField(field as PlateField)) applyPlateValue(field as FormPlateField, value, brand);
     setSuggested((current) => ({ ...current, ...suggest }));
+    if (details.length === 0) return;
+    const previous = readDetails.current;
+    readDetails.current = details;
+    setValues((current) => ({ ...current, plate_details: mergeDetails(current.plate_details, details, previous) }));
   }
 
   function start() {
@@ -67,6 +73,7 @@ export function EditEquipment({ equipmentId, version, initial }: { equipmentId: 
     setFromPlate({});
     setSuggested({});
     setPowerError(undefined);
+    readDetails.current = [];
     setOpen(true);
   }
 
@@ -111,7 +118,7 @@ export function EditEquipment({ equipmentId, version, initial }: { equipmentId: 
     );
   }
 
-  const field = (key: Exclude<keyof EquipmentEditInput, "brand_id">) => ({
+  const field = (key: TextKey) => ({
     value: values[key],
     onChange: (value: string) => change(key, value),
     errorMessage: fields[key],
@@ -157,6 +164,7 @@ export function EditEquipment({ equipmentId, version, initial }: { equipmentId: 
       {suggestion("power", "Puissance")}
       <TextField label="Emplacement" optional maxLength={120} {...field("location_in_establishment")} />
       <TextField label="Description" optional multiline maxLength={2000} inputClassName="min-h-24" {...field("description")} />
+      <PlateDetails details={values.plate_details} onChange={(plate_details) => setValues((current) => ({ ...current, plate_details }))} />
       <ActionNotes offline={offline} what="enregistrer" message={message} />
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button type="submit" size="touch" isDisabled={busy} isPending={pending}>
