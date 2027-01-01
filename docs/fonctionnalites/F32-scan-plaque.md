@@ -1,6 +1,6 @@
 # F32 : Scan de la plaque signalétique
 
-- **Statut** : prévue (ADR 0030 à valider)
+- **Statut** : en cours (ADR 0030)
 - **Issue(s)** : aucune
 - **Dépend de** : F07 (marques et types), F08 (équipements et documents), F30 (iPhone)
 - **Utilisée par / prévue pour** : F13 et F15 (modèle et numéro de série exacts pour le technicien), F31 (recherche de pièces par référence), F28 (lecture de factures : même service possible)

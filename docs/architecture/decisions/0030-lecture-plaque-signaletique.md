@@ -1,7 +1,7 @@
 # 0030 : Lecture de la plaque signalétique
 
 - **Date** : 2027-01-01
-- **Statut** : **proposée**, à valider par le propriétaire avant tout code.
+- **Statut** : **acceptée** par le propriétaire le 2027-01-01, avec l'écriture du Terraform et de l'étape de `deploy.yml` par l'agent.
 - **Décidé par le propriétaire** : code lu d'abord sur l'appareil, puis modèle hébergé chez nous ; photo de la plaque demandée en premier et facultative ; lecture pendant que la personne continue ; résultat modifiable ; PaddleOCR-VL ; machine virtuelle admise si Cloud Run se révèle compliqué.
 - **Précise** : `0008-stockage-fichiers-cloud-storage.md`, `0013-interface-hors-ligne-optimiste.md`. Fiche : `../../fonctionnalites/F32-scan-plaque.md`.
 
@@ -54,7 +54,7 @@ Les champs, la route d'ajout de document et le type de document `SERIAL_PLATE` e
 **Passage de A à C** : si le quota GPU est refusé, ou si la première lecture après une pause dépasse 60 s en dev. Le service étant une image Docker, l'API et les applications ne changeraient pas.
 
 ## Coût
-Environ **1,05 $ par heure allumée** en Belgique : carte 0,0001867 $ par seconde, processeur 0,000018 $ et mémoire 0,000002 $ l'unité par seconde, pour 4 processeurs et 16 Gio (dimensionnement supposé, à vérifier). Rien sans lecture, hormis le stockage de l'image. Une instance reste allumée quelques minutes après chaque lecture. Une alerte de budget accompagne la mise en service.
+Environ **1,05 $ par heure allumée** en Belgique : carte 0,0001867 $ par seconde, processeur 0,000018 $ et mémoire 0,000002 $ l'unité par seconde, pour 4 processeurs et 16 Gio (minimum de Cloud Run pour cette carte ; le propriétaire indique 16 Go de mémoire et 4 Go de mémoire graphique pour le modèle). Rien sans lecture, hormis le stockage de l'image. Une instance reste allumée quelques minutes après chaque lecture. Une alerte de budget accompagne la mise en service.
 
 ## Qualité, avant la mise en service
 - 20 à 30 photos réelles fournies par le propriétaire, **jamais dans le dépôt, qui est public**. Les tests du dépôt utilisent des plaques inventées.
@@ -67,7 +67,7 @@ Environ **1,05 $ par heure allumée** en Belgique : carte 0,0001867 $ par second
 
 ## Répartition
 - **Agents** : service, API, site, iPhone, tests.
-- **Humain** : quota GPU, application du Terraform, photos d'essai. Écrire le Terraform et l'étape de `deploy.yml` demande l'accord explicite du propriétaire.
+- **Humain** : quota GPU, application du Terraform, photos d'essai. Le Terraform et l'étape de `deploy.yml` sont écrits par l'agent (accord du 2027-01-01).
 
 ## Lots
 1. Service `plate-reader` et règles de lecture.
@@ -77,8 +77,11 @@ Environ **1,05 $ par heure allumée** en Belgique : carte 0,0001867 $ par second
 5. Terraform et déploiement en dev, mesure sur les photos réelles, puis prod.
 
 ## À vérifier avant le lot 5
-- Régions GPU et dimensionnement minimal, licence et tâches du modèle : vus seulement par résultats de recherche, pages officielles inaccessibles depuis la session.
-- Délai de la première lecture, mémoire utilisée, qualité sur de vraies plaques : non mesurés.
+- Belgique et minimum de 4 processeurs et 16 Gio pour la carte L4 : vus dans des extraits de la documentation de Google, pas sur la page entière.
+- Délai de la première lecture sur Cloud Run et qualité sur de vraies plaques : non mesurés.
+
+## Essai du 2027-01-01
+Vrai modèle, 4 processeurs, sans GPU, 4 plaques **inventées** (inclinées, légèrement floues) : tous les caractères exacts, une ligne de texte par ligne de plaque, 19 à 38 s par image, 1,3 Gio de mémoire. La licence Apache 2.0 est confirmée par la fiche du modèle.
 
 ## Sources
 - [Cloud Run : GPU](https://docs.cloud.google.com/run/docs/configuring/services/gpu), [tarifs](https://cloud.google.com/run/pricing), page lue le 2027-01-01
