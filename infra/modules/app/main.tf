@@ -354,6 +354,14 @@ resource "google_cloud_run_v2_service" "my_api" {
           value = env.value
         }
       }
+      # Lecture des plaques (plate-reader.tf, ADR 0030) : absente tant qu'elle n'est pas en service
+      dynamic "env" {
+        for_each = var.plate_reader_created && var.plate_reader_enabled ? [google_cloud_run_v2_service.plate_reader[0].uri] : []
+        content {
+          name  = "PLATE_READER_URL"
+          value = env.value
+        }
+      }
       # Antivirus (file-scanner.tf, ADR 0028) : absente tant qu'il n'est pas en service
       dynamic "env" {
         for_each = var.file_scanner_enabled ? [google_cloud_run_v2_service.file_scanner.uri] : []
