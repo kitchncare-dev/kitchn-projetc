@@ -281,6 +281,15 @@ export class CatalogService {
     return this.typeDetail(id);
   }
 
+  /** Tous les types proposés à la saisie : reconnaissance d'un type dans un texte (F32). */
+  async selectableTypeNames(): Promise<{ id: string; name: string }[]> {
+    const visible = this.visibleCategoryIds(await this.listCategories());
+    return this.prisma.client.equipmentType.findMany({
+      where: { isActive: true, categoryId: { in: [...visible] } },
+      select: { id: true, name: true },
+    });
+  }
+
   /**
    * Compétences d'un technicien (F11) : catégories et types proposés (actifs, dans une branche active).
    * 422 avec la liste des identifiants inconnus ou plus proposés.

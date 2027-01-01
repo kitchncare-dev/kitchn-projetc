@@ -40,7 +40,19 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // Lecteur de codes des plaques (ADR 0030) : seul ce worker peut exécuter du WebAssembly, et rien d'autre
+      {
+        source: "/vendor/zxing/worker.js",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'",
+          },
+        ],
+      },
+    ];
   },
     experimental: {
     agentFeedback: true,

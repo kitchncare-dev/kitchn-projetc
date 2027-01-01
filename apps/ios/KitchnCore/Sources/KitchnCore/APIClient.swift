@@ -44,21 +44,25 @@ public struct APIClient: Sendable {
 
   /// Appel de la personne connectée. Jeton refusé (session relue ou expirée entre-temps) : un seul nouvel essai.
   /// `key` (`Idempotency-Key`) : la même à chaque essai d'une action, pour qu'une réponse perdue ne la répète pas.
+  /// `timeout` : pour une réponse plus longue à venir que d'habitude.
   func send(
     _ method: String, _ path: String, query: [URLQueryItem] = [],
-    body: (any Encodable & Sendable)? = nil, file: UploadedFile? = nil, key: String? = nil
+    body: (any Encodable & Sendable)? = nil, file: UploadedFile? = nil, key: String? = nil,
+    timeout: TimeInterval? = nil
   ) async throws(APIError) -> Reply {
     let token = try await session.accessToken()
     do throws(APIError) {
       return try await http.send(
-        method, path, query: query, body: body, file: file, key: key, token: token)
+        method, path, query: query, body: body, file: file, key: key, token: token,
+        timeout: timeout)
     } catch {
       guard case .refused(401, _, _) = error else { throw error }
     }
     let renewed = try await session.accessToken(replacing: token)
     do throws(APIError) {
       return try await http.send(
-        method, path, query: query, body: body, file: file, key: key, token: renewed)
+        method, path, query: query, body: body, file: file, key: key, token: renewed,
+        timeout: timeout)
     } catch {
       guard case .refused(401, _, _) = error else { throw error }
       await session.close()
@@ -113,11 +117,11 @@ private struct HTTP: Sendable {
   func send(
     _ method: String, _ path: String, query: [URLQueryItem] = [],
     body: (any Encodable & Sendable)? = nil, file: UploadedFile? = nil, key: String? = nil,
-    token: String? = nil
+    token: String? = nil, timeout: TimeInterval? = nil
   ) async throws(APIError) -> Reply {
     var url = baseURL.appending(path: path)
     if !query.isEmpty { url.append(queryItems: query) }
-    var request = URLRequest(url: url, timeoutInterval: file == nil ? 15 : 60)
+    var request = URLRequest(url: url, timeoutInterval: timeout ?? (file == nil ? 15 : 60))
     request.httpMethod = method
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }

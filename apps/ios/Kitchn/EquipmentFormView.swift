@@ -9,12 +9,13 @@ struct EquipmentFormView: View {
   @Environment(\.dismiss) private var dismiss
 
   init(
-    session: AppSession, establishmentID: String, canCreateLibrary: Bool,
+    session: AppSession, organizationID: String, establishmentID: String, canCreateLibrary: Bool,
     onAdded: @escaping @MainActor (EquipmentForm.Added) -> Void
   ) {
     _form = State(
       initialValue: EquipmentForm(
-        session: session, establishmentID: establishmentID, canCreateLibrary: canCreateLibrary))
+        session: session, organizationID: organizationID, establishmentID: establishmentID,
+        canCreateLibrary: canCreateLibrary, readCodes: plateCodes))
     self.onAdded = onAdded
   }
 
@@ -58,8 +59,11 @@ struct EquipmentFormView: View {
             "Les équipements de cet établissement se rangent dans une bibliothèque. Demandez à un responsable de la créer."
         )
       }
+    case .ready where form.asksForPlate:
+      Screen { plateStep }
     case .ready:
       Screen {
+        PlateStatus(form: form)
         kind
         if !form.attributes.isEmpty { attributes }
         identity
@@ -68,6 +72,26 @@ struct EquipmentFormView: View {
       }
       .scrollDismissesKeyboard(.interactively)
       .disabled(form.isSending)
+    }
+  }
+
+  /// Première étape, facultative : la lecture continue pendant la suite.
+  private var plateStep: some View {
+    Section {
+      Text(
+        "La marque, le modèle et le numéro de série se remplissent pendant que vous continuez. La plaque est souvent à l'arrière de l'appareil ou dans la porte."
+      )
+      PhotoPicker {
+        form.scan($0)
+        form.passPlate()
+      } refuse: {
+        form.report($0)
+      }
+      if let error = form.error { FormError(message: error) }
+      Button("Continuer sans plaque") { form.passPlate() }
+        .buttonStyle(.textLink)
+    } header: {
+      Text("Photographiez la plaque")
     }
   }
 
@@ -82,6 +106,7 @@ struct EquipmentFormView: View {
       .buttonStyle(.open)
       .fieldBox()
       .bare()
+      PlateNote(form: form, field: .type)
       if case .custom = form.kind {
         MenuField(
           "Il produit", current: form.thermal?.label ?? "Choisir", selection: $form.thermal
@@ -154,17 +179,24 @@ struct EquipmentFormView: View {
         try? await Task.sleep(for: .milliseconds(250))
         if !Task.isCancelled { await form.suggestBrands() }
       }
+      PlateNote(form: form, field: .brand)
       ForEach(form.brandSuggestions) { brand in
         Button(brand.name) { form.choose(brand) }
           .buttonStyle(.chip)
       }
       LabeledField("Modèle") { TextField("Modèle", text: $form.model) }
+      PlateNote(form: form, field: .model)
       if form.quantity == 1 {
         LabeledField("Numéro de série") {
           TextField("Numéro de série", text: $form.serialNumber)
             .textInputAutocapitalization(.characters)
         }
+        PlateNote(form: form, field: .serial)
       }
+      LabeledField("Puissance (kW)") {
+        TextField("7,5", text: $form.power).keyboardType(.decimalPad)
+      }
+      PlateNote(form: form, field: .power)
       LabeledField("Emplacement") {
         TextField("Cuisine, à gauche de la plonge", text: $form.location)
       }

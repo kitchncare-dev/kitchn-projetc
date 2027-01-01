@@ -20,6 +20,11 @@ locals {
   # (apps/file-scanner/README.md, « Mise en service »). false = les PDF restent visibles sans analyse, comme avant.
   file_scanner_enabled = false
 
+  # Lecture des plaques (ADR 0030, apps/plate-reader/README.md) : created à true pour créer le
+  # service, enabled à true APRÈS le premier déploiement réussi de plate-reader. false = saisie à la main.
+  plate_reader_created = false
+  plate_reader_enabled = false
+
   # Temps réel (SSE, ADR 0027). Allumé en dev le 2026-12-25. false = relevés périodiques, sans redéploiement
   # (docs/architecture/temps-reel-mise-en-service.md).
   realtime_enabled = true
@@ -36,6 +41,8 @@ module "app" {
   # Étape 2 de l'ADR 0005 : base sans IP publique (appliqué le 2026-12-01)
   db_public_ip  = false
   file_scanner_enabled = local.file_scanner_enabled
+  plate_reader_created = local.plate_reader_created
+  plate_reader_enabled = local.plate_reader_enabled
   realtime_enabled     = local.realtime_enabled
 }
 
@@ -49,7 +56,7 @@ module "github_deploy" {
   runtime_sa_email = module.app.runtime_sa_email
   web_runtime_sa_email = module.app.web_runtime_sa_email
   artifact_repo_id = module.app.artifact_repo_id
-  extra_runtime_sa_emails = module.app.file_scanner_sa_emails
+  extra_runtime_sa_emails = merge(module.app.file_scanner_sa_emails, module.app.plate_reader_sa_emails)
 }
 
 # Pont Telegram -> GitHub (dev uniquement), voir ops/telegram-bridge/README.md

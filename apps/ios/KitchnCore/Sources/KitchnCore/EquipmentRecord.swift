@@ -36,6 +36,7 @@ public struct EquipmentRecord: Decodable, Equatable, Identifiable, Sendable {
 
   public var establishmentID: String { establishment.id }
   public var libraryID: String { library.id }
+  var brandName: String? { brand?.name ?? customBrand }
   public var isArchived: Bool { archivedAt != nil }
   public var canUpdate: Bool { allowedActions.contains("update") }
   public var canArchive: Bool { allowedActions.contains("archive") }
@@ -109,7 +110,7 @@ enum AttributeValue: Codable, Equatable, Sendable {
 }
 
 /// « 7,5 »
-private func decimal(_ number: Double) -> String {
+func decimal(_ number: Double) -> String {
   number.formatted(
     .number.precision(.fractionLength(0...2)).locale(Locale(identifier: "fr_FR")))
 }
@@ -126,7 +127,7 @@ extension EquipmentRecord {
   func facts(details: [TypeAttribute]) -> [EquipmentFact] {
     let known: [(String, String?)] = [
       ("Type", type?.name ?? customType),
-      ("Marque", brand?.name ?? customBrand),
+      ("Marque", brandName),
       ("Modèle", model),
       ("N° de série", serialNumber),
       ("Emplacement", location),

@@ -58,6 +58,32 @@ variable "file_scanner_enabled" {
   default = false
 }
 
+# ---------------- Lecture des plaques (ADR 0030) ----------------
+
+# true : crée le service plate-reader, éteint tant que personne ne scanne.
+variable "plate_reader_created" {
+  type    = bool
+  default = false
+}
+
+# true : l'API reçoit PLATE_READER_URL et propose la lecture. Seulement après un déploiement réussi de l'image.
+variable "plate_reader_enabled" {
+  type    = bool
+  default = false
+}
+
+# true : ajoute une carte graphique L4. Demande le quota correspondant, sinon l'application échoue ; redéployer ensuite
+# l'image (deploy.yml choisit le moteur d'après le service).
+variable "plate_reader_gpu" {
+  type    = bool
+  default = false
+}
+
+variable "plate_reader_region" {
+  type    = string
+  default = "europe-west1"
+}
+
 # ---------------- Temps réel (SSE, ADR 0027) ----------------
 
 # true : l'API ouvre les flux et, avec le worker, annonce les changements par Redis. Une instance de my-api et une de

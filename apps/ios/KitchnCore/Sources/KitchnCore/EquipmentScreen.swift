@@ -126,40 +126,93 @@ public final class EquipmentScreen {
 /// Modification d'une fiche : ce qui distingue l'appareil, comme sur le site.
 @MainActor
 @Observable
-public final class EquipmentEditForm {
+public final class EquipmentEditForm: PlateForm {
   public var name: String
+  public var brand: String { didSet { if chosenBrand?.name != brand { chosenBrand = nil } } }
   public var model: String
   public var serialNumber: String
+  /// En kW
+  public var power: String
   public var location: String
   public var description: String
   public private(set) var isSaving = false
   public private(set) var error: String?
 
+  public let plate: PlateScan
+
+  /// Marque du catalogue lue sur la plaque
+  private var chosenBrand: EquipmentBrand?
   private let session: AppSession
   private let record: EquipmentRecord
 
-  public init(session: AppSession, record: EquipmentRecord) {
+  public init(
+    session: AppSession, organizationID: String, record: EquipmentRecord,
+    readCodes: @escaping PlateScan.CodeReader
+  ) {
     self.session = session
+    plate = PlateScan(session: session, organizationID: organizationID, readCodes: readCodes)
     self.record = record
     name = record.name ?? ""
+    brand = record.brandName ?? ""
     model = record.model ?? ""
     serialNumber = record.serialNumber ?? ""
+    power = record.power.map(decimal) ?? ""
     location = record.location ?? ""
     description = record.description ?? ""
+  }
+
+  public func text(of field: PlateField) -> String? {
+    switch field {
+    case .type: nil
+    case .brand: brand
+    case .model: model
+    case .serial: serialNumber
+    case .power: power
+    }
+  }
+
+  public func fill(_ field: PlateField, with value: String, brand known: EquipmentBrand?) {
+    switch field {
+    case .type: break
+    case .brand:
+      chosenBrand = known
+      brand = value
+    case .model: model = value
+    case .serial: serialNumber = value
+    case .power: power = value
+    }
+  }
+
+  /// Photo refusée avant l'envoi.
+  public func report(_ refusal: String) { error = refusal }
+
+  /// `nil` si elle n'a pas changé : une marque retirée du catalogue depuis ne bloque pas le reste.
+  private var brandChange: EquipmentChanges.Brand? {
+    guard brand.filled != record.brandName else { return nil }
+    return .init(id: chosenBrand?.id, custom: chosenBrand == nil ? brand.filled : nil)
   }
 
   /// La fiche enregistrée, ou `nil` après un refus.
   public func save() async -> EquipmentRecord? {
     guard !isSaving else { return nil }
+    guard let power = PowerInput.read(power) else {
+      error = PowerInput.refusal
+      return nil
+    }
     isSaving = true
     error = nil
     defer { isSaving = false }
     do throws(APIError) {
+      // La photo d'abord : sa clé la protège d'un doublon si l'enregistrement est refusé puis refait
+      if let photo = plate.photo {
+        try await session.api.add(photo, as: .plate, equipmentID: record.id)
+      }
       return try await session.api.update(
         equipmentID: record.id,
         with: EquipmentChanges(
-          name: name.filled, model: model.filled, serialNumber: serialNumber.filled,
-          location: location.filled, description: description.filled, version: record.version))
+          name: name.filled, brand: brandChange, model: model.filled,
+          serialNumber: serialNumber.filled, power: power, location: location.filled,
+          description: description.filled, version: record.version))
     } catch {
       if error == .sessionEnded { session.end() } else { self.error = error.message }
       return nil

@@ -78,6 +78,11 @@ output "file_scanner_sa_emails" {
   }
 }
 
+# Image déployée par GitHub elle aussi (module github-deploy)
+output "plate_reader_sa_emails" {
+  value = { for sa in google_service_account.plate_reader : "plate_reader" => sa.email }
+}
+
 # Job relançable par l'agent SRE (module sre-remediation)
 output "file_scanner_signatures_job" {
   value = google_cloud_run_v2_job.file_scanner_signatures.name

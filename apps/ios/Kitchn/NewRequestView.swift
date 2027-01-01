@@ -160,7 +160,7 @@ struct NewRequestView: View {
   @ViewBuilder private var newEquipment: some View {
     if let establishmentID = form.establishmentID {
       EquipmentFormView(
-        session: session, establishmentID: establishmentID,
+        session: session, organizationID: organization.id, establishmentID: establishmentID,
         canCreateLibrary: organization.canManageLibraries
       ) { added in
         Task {

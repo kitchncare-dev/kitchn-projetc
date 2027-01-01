@@ -27,14 +27,7 @@ struct PhotoPicker: View {
             .ignoresSafeArea()
           }
       }
-      PhotosPicker(selection: $picked, matching: .images, preferredItemEncoding: .current) {
-        Label("Choisir une photo", systemImage: "photo.on.rectangle")
-      }
-      .onChange(of: picked) { _, item in
-        guard let item else { return }
-        picked = nil
-        prepare { await .from(item, limits: nil) }
-      }
+      library
       if acceptsPDF {
         Button("Choisir un PDF", systemImage: "doc.text") { isChoosingPDF = true }
           .fileImporter(isPresented: $isChoosingPDF, allowedContentTypes: [.pdf]) { result in
@@ -43,6 +36,33 @@ struct PhotoPicker: View {
           }
       }
     }
+  }
+
+  @ViewBuilder private var library: some View {
+    let label = Label("Choisir une photo", systemImage: "photo.on.rectangle")
+    #if DEBUG
+      // Parcours XCUITest : une image toute faite, le sélecteur du système ne se pilote pas
+      if let photo = FakeAPI.pickedPhoto {
+        Button {
+          add(photo)
+        } label: {
+          label
+        }
+      } else {
+        picker(label)
+      }
+    #else
+      picker(label)
+    #endif
+  }
+
+  private func picker(_ label: some View) -> some View {
+    PhotosPicker(selection: $picked, matching: .images, preferredItemEncoding: .current) { label }
+      .onChange(of: picked) { _, item in
+        guard let item else { return }
+        picked = nil
+        prepare { await .from(item, limits: nil) }
+      }
   }
 
   private func read(_ url: URL) {

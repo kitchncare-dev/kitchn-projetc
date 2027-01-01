@@ -12,6 +12,6 @@ variable "github_subject_repo" {
 # Clés fixes (et non une liste) : les adresses ne sont pas connues au premier plan Terraform.
 variable "extra_runtime_sa_emails" {
   type        = map(string)
-  description = "Autres comptes de service des images déployées par GitHub (antivirus, ADR 0028)"
+  description = "Autres comptes de service des images déployées par GitHub (antivirus, ADR 0028 ; lecture des plaques, ADR 0030)"
   default     = {}
 }

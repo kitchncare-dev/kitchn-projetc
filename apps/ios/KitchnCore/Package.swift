@@ -9,7 +9,10 @@ let package = Package(
   ],
   targets: [
     .target(name: "KitchnCore"),
-    .testTarget(name: "KitchnCoreTests", dependencies: ["KitchnCore"]),
+    .testTarget(
+      name: "KitchnCoreTests", dependencies: ["KitchnCore"],
+      // Même fichier de cas que le site (apps/web/e2e/plaque.e2e.ts)
+      resources: [.copy("plate-codes.json")]),
   ],
   swiftLanguageModes: [.v6]
 )

@@ -30,6 +30,7 @@ export type EquipmentFields = {
   custom_brand_name?: string;
   model?: string;
   serial_number?: string;
+  power_kw?: number;
   location_in_establishment?: string;
   attributes?: Record<string, AttributeValue>;
 };

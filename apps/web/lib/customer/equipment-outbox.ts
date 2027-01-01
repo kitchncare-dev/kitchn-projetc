@@ -17,9 +17,13 @@ export const EQUIPMENT_CREATE_KIND = "equipment-create";
 export const EQUIPMENT_ARCHIVE_KIND = "equipment-archive";
 export const EQUIPMENT_RESTORE_KIND = "equipment-restore";
 
-/** Ajout en file ; `photo` : gardée à part sur l'appareil, jointe à la fiche une fois l'équipement créé. */
+type QueuedFile = { fileId: string; name: string; type: string };
+
+/** Ajout en file ; `plate` et `photo` : gardées à part sur l'appareil, jointes à la fiche une fois l'équipement créé. */
 export type EquipmentCreateVariables = NewEquipmentInput & {
-  photo?: { fileId: string; name: string; type: string };
+  photo?: QueuedFile;
+  /** Photo de la plaque signalétique (F32). */
+  plate?: QueuedFile;
 };
 
 export type ArchiveVariables = { equipmentId: string };
@@ -30,7 +34,7 @@ export const equipmentCreateHandler: OutboxHandler = {
   invalidates: [EQUIPMENT_KEY],
   successMessage: (item) => `Équipement ajouté : ${item.label}`,
   async run({ item, saveProgress }) {
-    const { photo, ...input } = item.variables as EquipmentCreateVariables;
+    const { photo, plate, ...input } = item.variables as EquipmentCreateVariables;
     let equipmentId = (item.progress as { equipmentId?: string }).equipmentId;
     if (!equipmentId) {
       const result = await createEquipment(input);
@@ -38,12 +42,14 @@ export const equipmentCreateHandler: OutboxHandler = {
       equipmentId = result.ids[0];
       await saveProgress({ equipmentId });
     }
-    const blob = photo ? await pendingFiles.get(photo.fileId) : undefined;
-    if (photo && blob) {
+    // Clé propre à chaque fichier : un nouvel essai ne joint jamais deux fois le même
+    for (const [file, kind, suffix] of [[plate, "SERIAL_PLATE", "plate"], [photo, "PHOTO", "photo"]] as const) {
+      const blob = file ? await pendingFiles.get(file.fileId) : undefined;
+      if (!file || !blob) continue;
       const data = new FormData();
-      data.set("file", new File([blob], photo.name, { type: photo.type }), photo.name);
-      data.set("kind", "PHOTO");
-      const added = await addEquipmentDocument(equipmentId, data, `${input.key}:photo`);
+      data.set("file", new File([blob], file.name, { type: file.type }), file.name);
+      data.set("kind", kind);
+      const added = await addEquipmentDocument(equipmentId, data, `${input.key}:${suffix}`);
       if (!added.ok) return added;
     }
     return { ok: true };

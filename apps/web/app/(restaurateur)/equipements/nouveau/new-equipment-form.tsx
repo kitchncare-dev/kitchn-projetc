@@ -10,6 +10,7 @@ import { choiceCardClass } from "@/components/ui/choice-card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
+import { PLATE_HINT, PlateButton, PlateStatus, PlateSuggestion } from "@/components/customer/plate-scan";
 import { MediaPicker } from "@/components/ui/media-picker";
 import {
   EQUIPMENT_KEY,
@@ -31,6 +32,9 @@ import { useIsOffline } from "@/lib/offline/connection";
 import { enqueue } from "@/lib/offline/outbox";
 import { pendingFiles } from "@/lib/offline/storage";
 import { compressPhoto } from "@/lib/photo-compression";
+import { mergePlate, type PlateField, type PlateValues } from "@/lib/plate/plate-merge";
+import { warmCodeReader, type PlateRead } from "@/lib/plate/read-plate";
+import { usePlateScan } from "@/lib/plate/use-plate-scan";
 import { DOCUMENT_MAX_BYTES } from "@/lib/technician/documents";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +42,7 @@ import { cn } from "@/lib/utils";
 // s'affichent sous les champs ; hors ligne (ou service indisponible), il est gardé sur l'appareil et part au
 // retour du réseau, avec la même clé Idempotency-Key : jamais de doublon. La photo facultative (demande du
 // propriétaire, 2026-12-23) est jointe à la fiche juste après l'ajout, ou gardée avec lui dans la file.
+// Plaque signalétique (F32, ADR 0030) : demandée en premier, facultative ; lue pendant que la personne continue.
 
 type Option = { id: string; name: string };
 type CatalogOption = Option & { thermalClass: ThermalClass };
@@ -157,7 +162,16 @@ export function NewEquipmentForm({
   const [brandId, setBrandId] = useState<string | null>(null);
   const [model, setModel] = useState("");
   const [serial, setSerial] = useState("");
+  const [power, setPower] = useState("");
   const [location, setLocation] = useState("");
+  // Plaque : première étape, puis lecture en arrière-plan
+  const [step, setStep] = useState<"plate" | "form">("plate");
+  const plate = usePlateScan();
+  const [fromPlate, setFromPlate] = useState<PlateValues>({});
+  const [suggested, setSuggested] = useState<PlateValues>({});
+  const [plateBrand, setPlateBrand] = useState<Option | null>(null);
+  const typed = useRef<PlateValues>({});
+  const formTop = useRef<HTMLDivElement>(null);
   // Photo (un seul appareil) : compressée au choix, jointe après l'ajout
   const [photo, setPhoto] = useState<File | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -189,6 +203,58 @@ export function NewEquipmentForm({
     setTypeId(type.id);
     setThermal(type.thermalClass);
     setValues({});
+  }
+
+  useEffect(warmCodeReader, []);
+
+  // La lecture finit pendant la saisie : elle compare avec ce qui est à l'écran à ce moment-là
+  useEffect(() => {
+    typed.current = { type: typeName, brand: brandName, model, serial, power };
+  }, [typeName, brandName, model, serial, power]);
+
+  /** Champ modifié à la main : il n'est plus « lu sur la plaque », et sa proposition disparaît. */
+  function edited(field: PlateField) {
+    setFromPlate((current) => ({ ...current, [field]: undefined }));
+    setSuggested((current) => ({ ...current, [field]: undefined }));
+  }
+
+  function applyPlateValue(field: PlateField, value: string, brand: Option | null = plateBrand) {
+    if (field === "type") {
+      const type = catalog.find((item) => item.name === value);
+      if (type) chooseType(type);
+    }
+    if (field === "brand") {
+      clear("brand");
+      setBrandName(value);
+      setBrandId(brand?.name === value ? brand.id : null);
+    }
+    if (field === "model") setModel(value);
+    if (field === "serial") setSerial(value);
+    if (field === "power") setPower(value);
+    setFromPlate((current) => ({ ...current, [field]: value }));
+    setSuggested((current) => ({ ...current, [field]: undefined }));
+  }
+
+  function onPlateRead({ values: read, brandId: id }: PlateRead) {
+    const brand = id && read.brand ? { id, name: read.brand } : null;
+    if (brand) setPlateBrand(brand);
+    const known = { ...read, type: catalog.some((item) => item.name === read.type) ? read.type : undefined };
+    const { fill, suggest } = mergePlate(typed.current, known);
+    for (const [field, value] of Object.entries(fill)) applyPlateValue(field as PlateField, value, brand);
+    setSuggested((current) => ({ ...current, ...suggest }));
+    if ([fill, suggest].some((found) => Object.keys(found).some((field) => field !== "type"))) setMoreOpen(true);
+  }
+
+  function scanPlate(file: File) {
+    setSuggested({});
+    plate.scan(file, onPlateRead);
+    openForm();
+  }
+
+  function openForm() {
+    setStep("form");
+    setQueued(null);
+    requestAnimationFrame(() => formTop.current?.focus());
   }
 
   // Caractéristiques attendues du type choisi, gardées dans le cache client (utilisables hors ligne).
@@ -256,6 +322,7 @@ export function NewEquipmentForm({
     else if (brand) result.custom_brand_name = brand;
     result.model = text(model);
     if (quantity === 1) result.serial_number = text(serial);
+    if (text(power)) result.power_kw = Number(power.trim().replace(",", "."));
     result.location_in_establishment = text(location);
     if (typeId) {
       const picked: Record<string, AttributeValue> = {};
@@ -275,6 +342,7 @@ export function NewEquipmentForm({
     for (const attribute of required)
       if (attributeValue(attribute, values[attribute.code]) === undefined)
         found[`attributes.${attribute.code}`] = `Renseignez : ${attribute.label.toLocaleLowerCase("fr")}.`;
+    if (power.trim() && !(Number(power.trim().replace(",", ".")) > 0)) found.power_kw = "Indiquez un nombre, par exemple 7,5.";
     if (detailMissing && offline)
       found.type =
         "Les caractéristiques de ce type ne sont pas connues sur cet appareil. Reconnectez-vous, ou choisissez un type saisi librement.";
@@ -283,6 +351,7 @@ export function NewEquipmentForm({
 
   function showErrors(found: Record<string, string>) {
     setErrors(found);
+    if (found.power_kw) setMoreOpen(true);
     if (found.form) requestAnimationFrame(() => errorRef.current?.focus());
     else {
       const first = document.querySelector<HTMLElement>("[aria-invalid='true']");
@@ -302,8 +371,14 @@ export function NewEquipmentForm({
     setBrandId(null);
     setModel("");
     setSerial("");
+    setPower("");
     setLocation("");
     setPhoto(null);
+    plate.clear();
+    setPlateBrand(null);
+    setFromPlate({});
+    setSuggested({});
+    setStep("plate");
     setErrors({});
   }
 
@@ -314,14 +389,18 @@ export function NewEquipmentForm({
    */
   async function queue(input: NewEquipmentInput, stay: boolean) {
     const label = quantity > 1 ? `${typeName.trim()} (${quantity})` : name.trim() || typeName.trim();
-    const attached = quantity === 1 ? photo : null;
-    const fileId = attached ? crypto.randomUUID() : null;
-    if (attached && fileId) await pendingFiles.put(fileId, attached);
+    const keep = async (file: File | null) => {
+      if (!file || quantity > 1) return undefined;
+      const fileId = crypto.randomUUID();
+      await pendingFiles.put(fileId, file);
+      return { fileId, name: file.name, type: file.type };
+    };
+    const files = { photo: await keep(photo), plate: await keep(plate.photo) };
     await enqueue<EquipmentCreateVariables>({
       kind: EQUIPMENT_CREATE_KIND,
       ownerId,
-      variables: attached && fileId ? { ...input, photo: { fileId, name: attached.name, type: attached.type } } : input,
-      fileIds: fileId ? [fileId] : [],
+      variables: { ...input, ...files },
+      fileIds: Object.values(files).flatMap((file) => (file ? [file.fileId] : [])),
       label,
     });
     toast({
@@ -354,12 +433,13 @@ export function NewEquipmentForm({
     startSending(async () => {
       const result = await createEquipment(input);
       if (result.ok) {
-        if (photo && quantity === 1) {
+        for (const [file, kind, suffix] of [[plate.photo, "SERIAL_PLATE", "plate"], [photo, "PHOTO", "photo"]] as const) {
+          if (!file || quantity > 1) continue;
           const data = new FormData();
-          data.set("file", photo, photo.name);
-          data.set("kind", "PHOTO");
-          const added = await addEquipmentDocument(result.ids[0], data, `${input.key}:photo`);
-          // Service indisponible : la file reprend l'ajout avec la même clé (sans doublon), puis joint la photo
+          data.set("file", file, file.name);
+          data.set("kind", kind);
+          const added = await addEquipmentDocument(result.ids[0], data, `${input.key}:${suffix}`);
+          // Service indisponible : la file reprend l'ajout avec la même clé (sans doublon), puis joint les photos
           if (!added.ok && added.kind === "unavailable") return void queue(input, false);
           if (!added.ok)
             toast({ tone: "info", title: "Équipement ajouté sans sa photo", description: `${added.message} Ajoutez-la depuis sa fiche.` });
@@ -382,10 +462,10 @@ export function NewEquipmentForm({
       if (Object.keys(mapped).length === 0) mapped[formField(result.field)] = result.message;
       if (Object.keys(mapped).some((field) => field.startsWith("attributes.") && optional.some((a) => field === `attributes.${a.code}`)))
         setMoreOpen(true);
-      if (["name", "brand", "model", "serial_number", "location_in_establishment"].some((field) => mapped[field]))
+      if (["name", "brand", "model", "serial_number", "power_kw", "location_in_establishment"].some((field) => mapped[field]))
         setMoreOpen(true);
       // Un champ inconnu du formulaire : message général.
-      const known = new Set(["type", "thermal_class", "brand", "name", "model", "serial_number", "location_in_establishment"]);
+      const known = new Set(["type", "thermal_class", "brand", "name", "model", "serial_number", "power_kw", "location_in_establishment"]);
       for (const field of Object.keys(mapped))
         if (!known.has(field) && !field.startsWith("attributes.") && field !== "form") {
           mapped.form = mapped[field];
@@ -480,6 +560,24 @@ export function NewEquipmentForm({
         </p>
       ) : null}
 
+      {step === "plate" ? (
+        <Section title="La plaque signalétique">
+          <p className="-mt-2 max-w-prose text-muted-foreground">
+            Photographiez-la : la marque, le modèle et le numéro de série se remplissent pendant que vous continuez.
+            La plaque est souvent à l&apos;arrière de l&apos;appareil ou dans la porte.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <PlateButton label="Photographier la plaque" variant="default" onFile={scanPlate} />
+            <Button type="button" variant="outline" size="touch" className="w-full sm:w-auto" onPress={openForm}>
+              Continuer sans plaque
+            </Button>
+          </div>
+        </Section>
+      ) : (
+        <>
+      <div ref={formTop} tabIndex={-1} className="outline-none empty:hidden">
+        <PlateStatus plate={plate} onRetake={scanPlate} />
+      </div>
       <fieldset disabled={sending} className="contents">
         {severalEstablishments || here.length > 1 || needsLibrary ? (
           <Section title="Où se trouve-t-il ?">
@@ -527,6 +625,7 @@ export function NewEquipmentForm({
             value={typeName}
             onChange={(value) => {
               clear("type");
+              edited("type");
               setTypeName(value);
               const exact = catalog.find(
                 (type) => type.name.toLocaleLowerCase("fr") === value.trim().toLocaleLowerCase("fr"),
@@ -539,10 +638,11 @@ export function NewEquipmentForm({
                 setValues({});
               }
             }}
-            description={typeId ? "Type du catalogue." : undefined}
+            description={fromPlate.type ? PLATE_HINT : typeId ? "Type du catalogue." : undefined}
             errorMessage={errors.type}
             autoComplete="off"
           />
+          <PlateSuggestion label="Type" value={suggested.type} onUse={(value) => applyPlateValue("type", value)} />
           {suggestions.length > 0 ? (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Types du catalogue">
               {suggestions.map((type) => (
@@ -656,7 +756,7 @@ export function NewEquipmentForm({
           <p className="-mt-2 text-sm text-muted-foreground">
             {quantity > 1
               ? "Une fiche par appareil : ajoutez les photos ensuite, sur chaque fiche."
-              : "Facultatif : l'appareil, ou sa plaque signalétique."}
+              : "Facultatif : l'appareil et l'endroit où il se trouve."}
           </p>
           {quantity === 1 && photo ? (
             <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card py-1 pr-1 pl-4">
@@ -717,7 +817,7 @@ export function NewEquipmentForm({
             <span>
               Plus de détails
               <span className="block font-sans text-sm font-normal text-muted-foreground">
-                Marque, modèle{quantity === 1 ? ", n° de série" : ""}, emplacement : facultatif
+                Marque, modèle{quantity === 1 ? ", n° de série" : ""}, puissance, emplacement : facultatif
               </span>
             </span>
             <ChevronDown aria-hidden="true" className={cn("size-5 shrink-0 transition-transform", moreOpen && "rotate-180")} />
@@ -729,13 +829,15 @@ export function NewEquipmentForm({
               value={brandName}
               onChange={(value) => {
                 clear("brand");
+                edited("brand");
                 setBrandName(value);
                 setBrandId(null);
               }}
-              description={brandId ? "Marque de la liste." : undefined}
+              description={fromPlate.brand ? PLATE_HINT : brandId ? "Marque de la liste." : undefined}
               errorMessage={errors.brand}
               autoComplete="off"
             />
+            <PlateSuggestion label="Marque" value={suggested.brand} onUse={(value) => applyPlateValue("brand", value)} />
             {brandSuggestions.length > 0 && brandId === null ? (
               <div className="flex flex-wrap gap-2" role="group" aria-label="Marques proposées">
                 {brandSuggestions.map((brand) => (
@@ -747,6 +849,7 @@ export function NewEquipmentForm({
                     className="min-h-11"
                     onPress={() => {
                       clear("brand");
+                      edited("brand");
                       setBrandName(brand.name);
                       setBrandId(brand.id);
                     }}
@@ -756,17 +859,38 @@ export function NewEquipmentForm({
                 ))}
               </div>
             ) : null}
-            <TextField label="Modèle" optional value={model} onChange={(value) => { clear("model"); setModel(value); }} errorMessage={errors.model} />
+            <TextField
+              label="Modèle"
+              optional
+              value={model}
+              onChange={(value) => { clear("model"); edited("model"); setModel(value); }}
+              description={fromPlate.model ? PLATE_HINT : undefined}
+              errorMessage={errors.model}
+            />
+            <PlateSuggestion label="Modèle" value={suggested.model} onUse={(value) => applyPlateValue("model", value)} />
             {quantity === 1 ? (
-              <TextField
-                label="Numéro de série"
-                optional
-                value={serial}
-                onChange={(value) => { clear("serial_number"); setSerial(value); }}
-                description="Sur la plaque signalétique, souvent à l'arrière ou dans la porte."
-                errorMessage={errors.serial_number}
-              />
+              <>
+                <TextField
+                  label="Numéro de série"
+                  optional
+                  value={serial}
+                  onChange={(value) => { clear("serial_number"); edited("serial"); setSerial(value); }}
+                  description={fromPlate.serial ? PLATE_HINT : "Sur la plaque signalétique, souvent à l'arrière ou dans la porte."}
+                  errorMessage={errors.serial_number}
+                />
+                <PlateSuggestion label="Numéro de série" value={suggested.serial} onUse={(value) => applyPlateValue("serial", value)} />
+              </>
             ) : null}
+            <TextField
+              label="Puissance (kW)"
+              optional
+              inputMode="decimal"
+              value={power}
+              onChange={(value) => { clear("power_kw"); edited("power"); setPower(value); }}
+              description={fromPlate.power ? PLATE_HINT : undefined}
+              errorMessage={errors.power_kw}
+            />
+            <PlateSuggestion label="Puissance" value={suggested.power} onUse={(value) => applyPlateValue("power", value)} />
             <TextField
               label="Emplacement"
               optional
@@ -796,6 +920,8 @@ export function NewEquipmentForm({
           Annuler
         </Button>
       </div>
+        </>
+      )}
     </form>
   );
 }

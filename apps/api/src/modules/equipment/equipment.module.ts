@@ -13,7 +13,7 @@ import { EquipmentHistoryService } from './history.service.js';
 import { LibrariesController } from './libraries.controller.js';
 import { LibrariesService } from './libraries.service.js';
 
-/** Bibliothèques, équipements, photos et documents (F08), historique technique (F09). */
+/** Bibliothèques, équipements, photos et documents (F08) et historique technique (F09). */
 @Module({
   imports: [AuditModule, CatalogModule, FilesModule, OrganizationsModule],
   controllers: [

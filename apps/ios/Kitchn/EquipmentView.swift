@@ -87,7 +87,8 @@ struct EquipmentView: View {
     }
     .refreshable { await screen.refresh() }
     .sheet(isPresented: $isEditing) {
-      EquipmentEditView(session: session, record: record) { saved in
+      EquipmentEditView(session: session, organizationID: organization.id, record: record) {
+        saved in
         Task { await screen.show(saved) }
       }
     }
@@ -116,6 +117,8 @@ struct EquipmentView: View {
     if record.canUpdate || record.canArchive || record.canRestore {
       Section {
         if record.canUpdate {
+          Button("Scanner la plaque", systemImage: "text.viewfinder") { isEditing = true }
+            .bare()
           Button("Modifier la fiche") { isEditing = true }
             .bare()
         }
@@ -207,23 +210,44 @@ private struct EquipmentEditView: View {
   @Environment(\.dismiss) private var dismiss
 
   init(
-    session: AppSession, record: EquipmentRecord,
+    session: AppSession, organizationID: String, record: EquipmentRecord,
     onSaved: @escaping @MainActor (EquipmentRecord) -> Void
   ) {
-    _form = State(initialValue: EquipmentEditForm(session: session, record: record))
+    _form = State(
+      initialValue: EquipmentEditForm(
+        session: session, organizationID: organizationID, record: record, readCodes: plateCodes))
     self.onSaved = onSaved
   }
 
   var body: some View {
     NavigationStack {
       Screen {
+        if form.plate.status == .idle {
+          Section("Plaque signalétique (facultatif)") {
+            PhotoPicker {
+              form.scan($0)
+            } refuse: {
+              form.report($0)
+            }
+          }
+        } else {
+          PlateStatus(form: form)
+        }
         Section {
           LabeledField("Nom, facultatif") { TextField("Four du fond", text: $form.name) }
+          LabeledField("Marque") { TextField("Marque", text: $form.brand) }
+          PlateNote(form: form, field: .brand)
           LabeledField("Modèle") { TextField("Modèle", text: $form.model) }
+          PlateNote(form: form, field: .model)
           LabeledField("Numéro de série") {
             TextField("Numéro de série", text: $form.serialNumber)
               .textInputAutocapitalization(.characters)
           }
+          PlateNote(form: form, field: .serial)
+          LabeledField("Puissance (kW)") {
+            TextField("7,5", text: $form.power).keyboardType(.decimalPad)
+          }
+          PlateNote(form: form, field: .power)
           LabeledField("Emplacement") {
             TextField("Cuisine, à gauche de la plonge", text: $form.location)
           }

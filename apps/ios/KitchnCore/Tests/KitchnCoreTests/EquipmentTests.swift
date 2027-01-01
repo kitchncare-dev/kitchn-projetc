@@ -290,7 +290,8 @@ struct EquipmentTests {
       update, .refusal(409, "version_conflict", "La fiche a changé."), Self.sheet(version: 4))
     let session = try await session()
     let form = EquipmentEditForm(
-      session: session, record: try await session.api.equipmentRecord("e1"))
+      session: session, organizationID: "o1",
+      record: try await session.api.equipmentRecord("e1"), readCodes: { _ in [] })
     #expect(form.name == "Four du fond" && form.model == "iCombi")
     form.name = "  "
     form.location = " Cuisine "
@@ -299,7 +300,7 @@ struct EquipmentTests {
     #expect(await form.save()?.version == 4)
     #expect(
       try await body(update) == [
-        "name": NSNull(), "model": "iCombi", "serial_number": NSNull(),
+        "name": NSNull(), "model": "iCombi", "serial_number": NSNull(), "power_kw": 18.5,
         "location_in_establishment": "Cuisine", "description": NSNull(), "version": 3,
       ] as NSDictionary)
   }
@@ -320,7 +321,8 @@ struct EquipmentTests {
             {"id": "ice", "name": "Machine à glaçons", "category_id": "c"}]}
           """))
     let form = EquipmentForm(
-      session: try await session(), establishmentID: "s1", canCreateLibrary: canCreate)
+      session: try await session(), organizationID: "o1", establishmentID: "s1",
+      canCreateLibrary: canCreate, readCodes: { _ in [] })
     await form.load()
     return form
   }
