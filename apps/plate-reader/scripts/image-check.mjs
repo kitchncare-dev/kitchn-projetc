@@ -1,4 +1,4 @@
-// Essai d'une image construite avec ENGINE=cpu : le vrai modèle lit une plaque inventée.
+// Essai d'une image sans carte graphique : le vrai modèle lit une plaque inventée.
 // node scripts/image-check.mjs <adresse du service> <image> <numéro de série attendu>
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';

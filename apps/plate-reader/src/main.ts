@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { dirname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { errorText, log } from './log.js';
@@ -26,6 +27,8 @@ async function main(): Promise<void> {
       '--host', '127.0.0.1', '--port', String(MODEL_PORT),
       // Tout sur la carte graphique s'il y en a une ; une photo à la fois, aucune mémoire des précédentes
       '--n-gpu-layers', '99', '--ctx-size', '8192', '--parallel', '1', '--cache-ram', '0',
+      // Tous les processeurs alloués : sans carte graphique, ce sont eux qui lisent l'image
+      '--threads', String(availableParallelism()),
     ],
     // Il cherche ses bibliothèques dans son dossier de départ
     { stdio: 'inherit', cwd: dirname(binary) },

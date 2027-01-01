@@ -5,8 +5,8 @@ const PROMPT = 'OCR:';
 /** Une plaque tient en une centaine de jetons ; la limite coupe une réponse qui se répète. */
 const MAX_TOKENS = 1_024;
 const MAX_LINES = 200;
-/** L'API attend 60 s en tout. */
-export const READ_TIMEOUT_MS = 55_000;
+/** L'API attend 120 s en tout. */
+export const READ_TIMEOUT_MS = 110_000;
 
 /** Lignes du texte rendu : les balises de tableau du modèle deviennent des sauts de ligne et de grands espaces. */
 export function toLines(text: string): string[] {

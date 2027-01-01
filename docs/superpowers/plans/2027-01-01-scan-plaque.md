@@ -11,7 +11,7 @@
 - Ni image, ni texte lu dans les journaux ; rien gardé par le service.
 - Une valeur absente du texte lu n'est jamais proposée ; dans le doute, champ vide.
 - Aucune migration. Sans `PLATE_READER_URL` : 503 `plate_reader_unavailable`.
-- 60 s au plus par lecture, 20 lectures par heure et par personne.
+- 120 s au plus par lecture (60 s avant le passage sans carte graphique), 20 lectures par heure et par personne.
 - Un lien lu dans un code n'est jamais ouvert.
 - Aucune vraie plaque dans le dépôt.
 

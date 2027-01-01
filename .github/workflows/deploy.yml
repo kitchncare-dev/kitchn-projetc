@@ -414,7 +414,7 @@ jobs:
           buttons: '[[{"text":"Voir l’exécution","url":"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}]]'
 
   # ------------------------------------------------------------------
-  # Lecture des plaques signalétiques (ADR 0030) : service plate-reader, avec carte graphique, en Belgique.
+  # Lecture des plaques signalétiques (ADR 0030) : service plate-reader, en Belgique.
   # À part du reste : en panne, les fiches se remplissent à la main.
   # ------------------------------------------------------------------
   deploy-plate-reader:
@@ -455,23 +455,30 @@ jobs:
           services=$(gcloud run services list --project "$PROJECT_ID" --region "$PLATE_REGION" --format='value(metadata.name)')
           if echo "$services" | grep -qx "$PLATE_SERVICE"; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
+            # Moteur de l'image selon le service créé par Terraform (plate_reader_gpu)
+            limits=$(gcloud run services describe "$PLATE_SERVICE" --project "$PROJECT_ID" --region "$PLATE_REGION" \
+              --format='value(spec.template.spec.containers[0].resources.limits)')
+            if [[ "$limits" == *nvidia.com/gpu* ]]; then engine=cuda; else engine=cpu; fi
+            echo "engine=$engine" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Le service $PLATE_SERVICE n'existe pas encore (Terraform à appliquer) : déploiement sauté."
           fi
 
       # Moteur CUDA et modèle : près de 10 Go une fois décompressés
       - name: Libérer de la place sur la machine
-        if: steps.infra.outputs.ready == 'true'
+        if: steps.infra.outputs.engine == 'cuda'
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
 
       - name: Construire et publier l'image
         if: steps.infra.outputs.ready == 'true'
+        env:
+          ENGINE: ${{ steps.infra.outputs.engine }}
         run: |
           IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/plate-reader:$GITHUB_SHA"
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-          docker build -t "$IMAGE" apps/plate-reader
+          docker build --build-arg ENGINE="$ENGINE" -t "$IMAGE" apps/plate-reader
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 

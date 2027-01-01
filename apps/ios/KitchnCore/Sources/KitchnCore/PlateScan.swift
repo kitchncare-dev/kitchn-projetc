@@ -171,8 +171,10 @@ extension APIClient {
   func readPlate(_ photo: UploadedFile, organizationID id: String) async throws(APIError)
     -> PlateReading
   {
-    try await send("POST", "v1/organizations/\(id)/equipment-plate-readings", file: photo)
-      .decoded()
+    // L'API attend la lecture 120 s au plus
+    try await send(
+      "POST", "v1/organizations/\(id)/equipment-plate-readings", file: photo, timeout: 135
+    ).decoded()
   }
 }
 

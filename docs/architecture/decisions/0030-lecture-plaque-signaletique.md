@@ -1,7 +1,7 @@
 # 0030 : Lecture de la plaque signalétique
 
 - **Date** : 2027-01-01
-- **Statut** : **acceptée** par le propriétaire le 2027-01-01, avec l'écriture du Terraform et de l'étape de `deploy.yml` par l'agent.
+- **Statut** : **acceptée** par le propriétaire le 2027-01-01, avec l'écriture du Terraform et de l'étape de `deploy.yml` par l'agent. **Modifiée le 2027-01-01** par le propriétaire : sans carte graphique, que le compte d'essai de Google Cloud n'autorise pas.
 - **Décidé par le propriétaire** : code lu d'abord sur l'appareil, puis modèle hébergé chez nous ; photo de la plaque demandée en premier et facultative ; lecture pendant que la personne continue ; résultat modifiable ; PaddleOCR-VL ; machine virtuelle admise si Cloud Run se révèle compliqué.
 - **Précise** : `0008-stockage-fichiers-cloud-storage.md`, `0013-interface-hors-ligne-optimiste.md`. Fiche : `../../fonctionnalites/F32-scan-plaque.md`.
 
@@ -26,13 +26,13 @@ Les champs, la route d'ajout de document et le type de document `SERIAL_PLATE` e
 ### 3. Service `plate-reader`
 - Nouveau dossier `apps/plate-reader`, sur le modèle de `file-scanner` : un petit serveur Node et `llama-server` dans la même image. `POST /read` reçoit une image et rend les lignes lues et les champs.
 - Service Cloud Run **privé**, appelé par `my-api` seulement. Son compte n'a accès ni à la base, ni aux fichiers, ni aux secrets. L'image n'est ni enregistrée ni écrite dans les journaux, le texte lu non plus.
-- **GPU L4 en Belgique (`europe-west1`)**, de 0 à 1 instance. Je n'ai pas trouvé Paris parmi les régions GPU. Sans GPU, les mesures publiées par des tiers vont d'environ 5 à 18 s par petite image, et PaddleOCR le déconseille pour cette famille.
+- **Sans carte graphique, en Belgique (`europe-west1`)** : 8 processeurs, 4 Gio, de 0 à 3 instances, une photo à la fois. Éteint quand personne ne scanne. La carte L4 reste prévue par un réglage Terraform (`plate_reader_gpu`, faux) : même service, même API. La région est la sienne, pour ne pas avoir à en changer ; je n'ai pas trouvé Paris parmi les régions GPU.
 
 ### 4. Route de l'API
 `POST /v1/organizations/{id}/equipment-plate-readings`, permission `equipment.manage`, une image. Réponse directe, sans file ni table : **aucune migration**.
 
 - L'API réécrit la photo comme tout dépôt (ADR 0028, position GPS retirée), appelle le service, puis rapproche la marque du catalogue.
-- Plaque illisible : 200 avec des champs vides. Service arrêté, trop lent (60 s) ou non configuré (`PLATE_READER_URL` absente) : 503 `plate_reader_unavailable`. 20 lectures par heure et par personne, au-delà 429.
+- Plaque illisible : 200 avec des champs vides. Service arrêté, trop lent (120 s) ou non configuré (`PLATE_READER_URL` absente) : 503 `plate_reader_unavailable`. 20 lectures par heure et par personne, au-delà 429.
 
 ### 5. Parcours
 1. « Nouvel équipement » s'ouvre sur **« Photographier la plaque »**, avec « Continuer sans plaque ».
@@ -46,15 +46,15 @@ Les champs, la route d'ajout de document et le type de document `SERIAL_PLATE` e
 ## Approches comparées
 | Option | Pour | Contre |
 |---|---|---|
-| **A. Cloud Run avec GPU, Belgique** (retenue) | arrêt automatique, mêmes outils de déploiement que le reste | première lecture lente après une pause ; quota GPU à obtenir |
-| B. Cloud Run sans GPU, Paris | photo gardée à Paris, pas de quota | lent et déconseillé par l'éditeur |
+| A. Cloud Run avec GPU, Belgique (retenue d'abord, gardée en réserve) | arrêt automatique, mêmes outils de déploiement que le reste | compte payant et quota GPU à obtenir ; environ 1 $ par heure allumée |
+| **B. Cloud Run sans GPU, Belgique** (retenue) | possible avec le compte d'essai, arrêt automatique, payé pendant les lectures seulement, image légère | lent (voir l'essai), et déconseillé par PaddleOCR pour cette famille |
 | C. Machine virtuelle avec GPU | réglages libres, pas de démarrage à froid | payée jour et nuit, système à tenir à jour, réseau et déploiement à construire |
 | D. Modèle qui rend directement du JSON (Qwen3-VL) | pas de règles à écrire | plus gros, peut inventer une valeur plausible ; écarté par le choix de PaddleOCR-VL |
 
-**Passage de A à C** : si le quota GPU est refusé, ou si la première lecture après une pause dépasse 60 s en dev. Le service étant une image Docker, l'API et les applications ne changeraient pas.
+**Une machine virtuelle ne contourne pas la limite** : selon plusieurs sources tierces, le compte d'essai y interdit aussi les cartes graphiques. **Passage de B à A** : si les lectures dépassent 90 s en dev, ou si l'attente gêne les utilisateurs, une fois le compte payant.
 
 ## Coût
-Environ **1,05 $ par heure allumée** en Belgique : carte 0,0001867 $ par seconde, processeur 0,000018 $ et mémoire 0,000002 $ l'unité par seconde, pour 4 processeurs et 16 Gio (minimum de Cloud Run pour cette carte ; le propriétaire indique 16 Go de mémoire et 4 Go de mémoire graphique pour le modèle). Rien sans lecture, hormis le stockage de l'image. Une instance reste allumée quelques minutes après chaque lecture. Une alerte de budget accompagne la mise en service.
+**Sans carte** : environ 0,0002 $ par seconde de lecture (8 processeurs à 0,000024 $, 4 Gio à 0,0000025 $, tarifs relevés par des tiers), soit moins de 0,01 $ par photo. La part gratuite de Cloud Run (180 000 secondes de processeur par mois) est partagée avec les autres services. **Avec la carte L4** : environ 1,05 $ par heure allumée (page de tarifs de Google), instance comptée quelques minutes après chaque lecture. Une alerte de budget accompagne la mise en service.
 
 ## Qualité, avant la mise en service
 - 20 à 30 photos réelles fournies par le propriétaire, **jamais dans le dépôt, qui est public**. Les tests du dépôt utilisent des plaques inventées.
@@ -67,7 +67,7 @@ Environ **1,05 $ par heure allumée** en Belgique : carte 0,0001867 $ par second
 
 ## Répartition
 - **Agents** : service, API, site, iPhone, tests.
-- **Humain** : quota GPU, application du Terraform, photos d'essai. Le Terraform et l'étape de `deploy.yml` sont écrits par l'agent (accord du 2027-01-01).
+- **Humain** : application du Terraform, photos d'essai. Le Terraform et l'étape de `deploy.yml` sont écrits par l'agent (accord du 2027-01-01).
 
 ## Lots
 1. Service `plate-reader` et règles de lecture.
@@ -77,11 +77,12 @@ Environ **1,05 $ par heure allumée** en Belgique : carte 0,0001867 $ par second
 5. Terraform et déploiement en dev, mesure sur les photos réelles, puis prod.
 
 ## À vérifier avant le lot 5
-- Belgique et minimum de 4 processeurs et 16 Gio pour la carte L4 : vus dans des extraits de la documentation de Google, pas sur la page entière.
-- Délai de la première lecture sur Cloud Run et qualité sur de vraies plaques : non mesurés.
+- Durée d'une lecture avec les 8 processeurs de Cloud Run, et de la première après une pause : non mesurées.
+- Qualité sur de vraies plaques : non mesurée.
+- Pour la carte L4 : minimum de 4 processeurs et 16 Gio vu dans des extraits de la documentation de Google seulement.
 
 ## Essai du 2027-01-01
-Vrai modèle, 4 processeurs, sans GPU, 4 plaques **inventées** (inclinées, légèrement floues) : tous les caractères exacts, une ligne de texte par ligne de plaque, 19 à 38 s par image, 1,3 Gio de mémoire. La licence Apache 2.0 est confirmée par la fiche du modèle.
+Vrai modèle, 4 processeurs, sans GPU, 4 plaques **inventées** (inclinées, légèrement floues) : tous les caractères exacts, une ligne de texte par ligne de plaque, 19 à 38 s par image, 1,3 Gio de mémoire. Une des plaques placée dans une photo de 3000 × 2250 points : texte exact, **42 s**, presque entièrement pour analyser l'image. Le modèle réduit lui-même les grandes photos : c'est à peu près la durée la plus longue sur cette machine. D'où l'attente portée de 60 à 120 s. La licence Apache 2.0 est confirmée par la fiche du modèle.
 
 ## Sources
 - [Cloud Run : GPU](https://docs.cloud.google.com/run/docs/configuring/services/gpu), [tarifs](https://cloud.google.com/run/pricing), page lue le 2027-01-01

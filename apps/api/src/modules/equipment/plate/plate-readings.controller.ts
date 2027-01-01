@@ -41,7 +41,7 @@ export class PlateReadingsController {
   @Post()
   @HttpCode(HttpStatus.OK)
   @RequireOrganizationPermission(EQUIPMENT_MANAGE)
-  // Une lecture occupe une carte graphique : 20 par heure et par personne
+  // Une lecture occupe une instance de plate-reader jusqu'à une minute : 20 par heure et par personne
   @UseGuards(AuthThrottlerGuard)
   @Throttle({ default: { limit: 20, ttl: 3_600_000 } })
   @UseInterceptors(

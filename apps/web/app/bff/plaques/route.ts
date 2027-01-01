@@ -5,10 +5,10 @@ import { getFreshAccessToken } from "@/lib/session/cookies";
 
 // Lecture d'une plaque signalétique (F32, ADR 0030) : la photo est relayée à l'API, qui propose des champs sans rien
 // enregistrer. Une route et non une action serveur : Next.js envoie les actions l'une après l'autre, et la lecture
-// (jusqu'à une minute) retiendrait l'enregistrement de la fiche.
+// (jusqu'à deux minutes) retiendrait l'enregistrement de la fiche.
 
-/** L'API attend 60 s le service de lecture. */
-const TIMEOUT_MS = 70_000;
+/** L'API attend 120 s le service de lecture. */
+const TIMEOUT_MS = 130_000;
 
 export async function POST(request: Request) {
   const site = request.headers.get("sec-fetch-site");

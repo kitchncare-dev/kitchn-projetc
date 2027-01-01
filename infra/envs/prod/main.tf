@@ -20,8 +20,8 @@ locals {
   # (apps/file-scanner/README.md, « Mise en service »). false = les PDF restent visibles sans analyse, comme avant.
   file_scanner_enabled = false
 
-  # Lecture des plaques (ADR 0030, apps/plate-reader/README.md) : created à true une fois le quota de carte graphique
-  # obtenu, enabled à true APRÈS le premier déploiement réussi de plate-reader. false = saisie à la main.
+  # Lecture des plaques (ADR 0030, apps/plate-reader/README.md) : created à true pour créer le
+  # service, enabled à true APRÈS le premier déploiement réussi de plate-reader. false = saisie à la main.
   plate_reader_created = false
   plate_reader_enabled = false
 

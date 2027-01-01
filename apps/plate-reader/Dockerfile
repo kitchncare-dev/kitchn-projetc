@@ -1,9 +1,9 @@
 # Image du service Cloud Run plate-reader (ADR 0030) : PaddleOCR-VL servi par llama-server, et un petit serveur Node.
 # Construction : docker build -t plate-reader apps/plate-reader
-# Essai sans carte graphique, image bien plus légère : ajouter --build-arg ENGINE=cpu
+# Pour une carte graphique, image bien plus lourde : ajouter --build-arg ENGINE=cuda
 
 # Moteur figé (MIT) : même version, avec ou sans CUDA
-ARG ENGINE=cuda
+ARG ENGINE=cpu
 FROM ghcr.io/ggml-org/llama.cpp:server-cuda-b13849@sha256:da5e0495c64d7cf7c6ddded775d7c69c68c48c0ae1b2f6ced6235aa3446ad85e AS engine-cuda
 FROM ghcr.io/ggml-org/llama.cpp:server-b13849@sha256:70418097fb0c345b461a32359a2ac0273e7bf455180037ee4ebc0952dbe220c2 AS engine-cpu
 

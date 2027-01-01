@@ -9,7 +9,7 @@ export interface PlateReading {
 }
 
 /** Attente au plus : le premier appel après une pause démarre le service, qui charge le modèle. */
-export const READ_TIMEOUT_MS = 60_000;
+export const READ_TIMEOUT_MS = 120_000;
 
 /** Lecture d'une photo de plaque signalétique (ADR 0030). */
 export abstract class PlateReader {
