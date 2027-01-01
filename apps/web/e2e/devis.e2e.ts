@@ -5,6 +5,10 @@ import { expect, expireDecision, test } from "./support";
 // Du rapport rapide à la fin de l'intervention (F15, F16). Règle vérifiée à chaque étape : l'un des deux côtés a
 // un bouton pour avancer, et l'autre lit ce qu'il attend. Personne ne se retrouve bloqué.
 
+/** Envoi terminé : pendant qu'il dure, le bouton s'intitule « Envoi… » et rien n'est encore enregistré. */
+const sent = (page: Page, button: string) =>
+  expect(page.getByRole("button", { name: new RegExp(`^(Envoi…|${button})$`) })).toHaveCount(0);
+
 /** Le technicien envoie son rapport, puis un devis « tout de suite », sans créneau. */
 async function sendReportAndQuote(page: Page) {
   await page.getByText("Oui, cause identifiée").click();
@@ -12,14 +16,14 @@ async function sendReportAndQuote(page: Page) {
   await page.getByRole("button", { name: "Envoyer le rapport" }).click();
   await page.getByLabel(/Prix unitaire/).fill("150");
   await page.getByRole("button", { name: "Envoyer le devis" }).click();
-  await expect(page.getByRole("button", { name: "Envoyer le devis" })).toHaveCount(0);
+  await sent(page, "Envoyer le devis");
 }
 
 const openQuote = (page: Page) => page.getByRole("button", { name: /^Devis/ }).click();
 
 async function proposeSlot(page: Page) {
   await page.getByRole("button", { name: "Envoyer les créneaux" }).click();
-  await expect(page.getByRole("button", { name: "Envoyer les créneaux" })).toHaveCount(0);
+  await sent(page, "Envoyer les créneaux");
 }
 
 test("réparer maintenant : du devis à la fin de l'intervention", async ({ world, customerAt, technicianAt }) => {
@@ -72,7 +76,8 @@ for (const [title, plan] of [
     await expect(customer.getByRole("button", { name: "Proposer un créneau" })).toBeVisible();
 
     await technician.reload();
-    await expect(technician.getByText("à vous de proposer des créneaux")).toBeVisible();
+    // Dans la page seulement : au rechargement, le rendu progressif garde un instant une copie du texte hors écran
+    await expect(technician.locator("#contenu").getByText("à vous de proposer des créneaux")).toBeVisible();
     await proposeSlot(technician);
 
     await customer.reload();
