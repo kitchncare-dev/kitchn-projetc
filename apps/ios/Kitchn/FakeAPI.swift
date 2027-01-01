@@ -134,6 +134,8 @@
         return answer(#"{"id": "2"}"#, status: 201)
       case "equipment/1": return answer(FakeData.equipmentRecord)
       case "1/documents": return answer(FakeData.equipmentDocuments)
+      // Photo de la plaque, jointe à la fiche qui vient d'être ajoutée
+      case "2/documents" where request.httpMethod == "POST": return answer("{}", status: 201)
       case "1/equipment-plate-readings":
         return answer(
           """

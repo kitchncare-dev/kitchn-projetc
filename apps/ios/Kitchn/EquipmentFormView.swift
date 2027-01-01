@@ -79,7 +79,7 @@ struct EquipmentFormView: View {
   private var plateStep: some View {
     Section {
       Text(
-        "La marque, le modèle et le numéro de série se remplissent pendant que vous continuez. Elle est souvent à l'arrière de l'appareil ou dans la porte."
+        "La marque, le modèle et le numéro de série se remplissent pendant que vous continuez. La plaque est souvent à l'arrière de l'appareil ou dans la porte."
       )
       PhotoPicker {
         form.scan($0)

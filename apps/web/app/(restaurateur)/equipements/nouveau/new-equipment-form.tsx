@@ -564,7 +564,7 @@ export function NewEquipmentForm({
         <Section title="La plaque signalétique">
           <p className="-mt-2 max-w-prose text-muted-foreground">
             Photographiez-la : la marque, le modèle et le numéro de série se remplissent pendant que vous continuez.
-            Elle est souvent à l&apos;arrière de l&apos;appareil ou dans la porte.
+            La plaque est souvent à l&apos;arrière de l&apos;appareil ou dans la porte.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <PlateButton label="Photographier la plaque" variant="default" onFile={scanPlate} />
