@@ -27,9 +27,20 @@ export class PlateReadError extends Error {
 const CODE_TIMEOUT_MS = 15_000;
 const READER = "/vendor/zxing/";
 
-/** Charge d'avance le lecteur de codes (environ 1 Mo) : il reste ainsi disponible hors ligne (public/sw.js). */
+const READER_FILES = ["worker.js", "reader.js", "zxing_reader.wasm"];
+
+/**
+ * Charge d'avance le lecteur de codes (environ 1 Mo) : il reste ainsi disponible hors ligne (public/sw.js). À la
+ * première visite, attend que le service worker ait pris la main : avant, rien ne serait gardé.
+ */
 export function warmCodeReader() {
-  for (const file of ["worker.js", "reader.js", "zxing_reader.wasm"]) void fetch(READER + file).catch(() => {});
+  const load = () => {
+    for (const file of READER_FILES) void fetch(READER + file).catch(() => {});
+  };
+  const workers = navigator.serviceWorker;
+  if (!workers || workers.controller) return load();
+  workers.addEventListener("controllerchange", load, { once: true });
+  return () => workers.removeEventListener("controllerchange", load);
 }
 
 /** Textes des codes présents sur la photo ; liste vide si rien n'est lisible. Ne rejette jamais. */

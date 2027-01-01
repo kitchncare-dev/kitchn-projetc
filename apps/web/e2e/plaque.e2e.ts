@@ -144,10 +144,15 @@ test("on enregistre sans attendre la fin de la lecture", async ({ customerAt }) 
 
 test("hors ligne, le code est lu et la plaque attend dans la file avec l'équipement", async ({ customerAt }) => {
   const page = await customerAt("/equipements/nouveau");
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await page.reload();
-  // Lecteur de codes gardé sur l'appareil à l'ouverture de la page
-  await page.waitForFunction(async () => (await caches.match("/vendor/zxing/zxing_reader.wasm")) !== undefined);
+  // Lecteur de codes gardé sur l'appareil dès la première visite (`waitForFunction` n'attend pas une promesse)
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const files = ["worker.js", "reader.js", "zxing_reader.wasm"].map((file) => caches.match(`/vendor/zxing/${file}`));
+        return (await Promise.all(files)).filter(Boolean).length;
+      }),
+    )
+    .toBe(3);
   await expect(page.getByRole("button", { name: "Photographier la plaque" })).toBeVisible();
   await page.context().setOffline(true);
   const name = `Cave ${Date.now()}`;
@@ -193,6 +198,11 @@ test("depuis la fiche, la plaque se scanne et se joint même si la lecture est i
   await expect(page.getByText("Winterhalter")).toBeVisible();
   await page.goto(`${page.url().split("?")[0]}?onglet=documents`);
   await expect(page.getByText("Plaque signalétique")).toBeVisible();
+});
+
+test("sans session, la lecture est refusée avant de recevoir la photo", async ({ request }) => {
+  const response = await request.post("/bff/plaques", { data: "x" });
+  expect(response.status()).toBe(401);
 });
 
 test("seul le lecteur de codes peut exécuter du WebAssembly", async ({ request }) => {
