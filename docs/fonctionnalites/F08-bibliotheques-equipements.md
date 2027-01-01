@@ -27,6 +27,7 @@ Un restaurateur déclare ses équipements, rangés par site physique (établisse
 | Problèmes déjà rencontrés | `known_issues` : `YES`, `NO`, `UNKNOWN` (défaut) ; si `YES` : `issue_frequency` (`ONCE`, `SEVERAL`, `FREQUENT`) et `replaced_parts` (texte), sinon refusés (`issue_details_without_issue`) ou effacés. |
 | Autres | `description`, `location_in_establishment` (emplacement dans le site). |
 | Caractéristiques du type | `attributes` : validées par le catalogue (`invalid_attributes`, 422, détail par champ `attributes.<code>`) ; vides pour un type saisi (`attributes_without_type`). |
+| Informations de la plaque | `plate_details` : 30 couples libellé (60 caractères) et valeur (100) au plus ; la liste envoyée remplace l'ancienne (F32) |
 
 - **Modification** (`PATCH`) : seuls les champs fournis changent (`null` efface) ; `version` obligatoire, refus si la fiche a changé entre-temps (`version_conflict`, 409). Un changement sans effet n'écrit rien.
 - **Déplacement** (`POST /v1/equipment/{id}/move`) : vers une autre bibliothèque **de la même organisation**, même dans un autre établissement (erreur de saisie, déménagement). La destination doit être accessible à l'utilisateur, sinon elle est introuvable (404) ; même bibliothèque : `same_library` (409) ; `version` obligatoire. Tracé dans l'historique (de / vers) et dans le journal d'audit (`equipment.moved`). Le transfert vers une autre organisation n'existe pas (R11).

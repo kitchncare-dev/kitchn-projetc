@@ -142,6 +142,7 @@ struct EquipmentInput: Encodable, Equatable, Sendable {
   var power: Double?
   var location: String?
   var attributes: [String: AttributeValue]?
+  var plateDetails: [PlateDetail]?
 
   enum CodingKeys: String, CodingKey {
     case name, model, attributes
@@ -153,6 +154,7 @@ struct EquipmentInput: Encodable, Equatable, Sendable {
     case serialNumber = "serial_number"
     case power = "power_kw"
     case location = "location_in_establishment"
+    case plateDetails = "plate_details"
   }
 }
 
@@ -177,6 +179,8 @@ struct EquipmentChanges: Encodable, Equatable, Sendable {
   let power: Double?
   let location: String?
   let description: String?
+  /// `nil` : pas changées, donc pas envoyées
+  let plateDetails: [PlateDetail]?
   let version: Int
 
   func encode(to encoder: any Encoder) throws {
@@ -191,6 +195,7 @@ struct EquipmentChanges: Encodable, Equatable, Sendable {
     try container.encode(power, forKey: .power)
     try container.encode(location, forKey: .location)
     try container.encode(description, forKey: .description)
+    try container.encodeIfPresent(plateDetails, forKey: .plateDetails)
     try container.encode(version, forKey: .version)
   }
 
@@ -201,5 +206,6 @@ struct EquipmentChanges: Encodable, Equatable, Sendable {
     case serialNumber = "serial_number"
     case power = "power_kw"
     case location = "location_in_establishment"
+    case plateDetails = "plate_details"
   }
 }

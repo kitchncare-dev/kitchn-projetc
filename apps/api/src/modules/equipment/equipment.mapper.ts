@@ -1,5 +1,5 @@
 import type { Prisma } from '../../generated/prisma/client.js';
-import type { EquipmentDto } from './dto/equipment.dto.js';
+import type { EquipmentDto, PlateDetailDto } from './dto/equipment.dto.js';
 import { formatDate, type EquipmentState } from './equipment-fields.js';
 
 /** Relations chargées avec un équipement pour produire sa fiche. */
@@ -29,6 +29,14 @@ export type EquipmentRow = Prisma.EquipmentGetPayload<{
   include: typeof EQUIPMENT_INCLUDE;
 }>;
 
+/** Toujours libellé puis valeur : en base, l'ordre des clés d'un objet JSON n'est pas gardé. */
+function plateDetailsOf(value: Prisma.JsonValue): PlateDetailDto[] {
+  return (value as unknown as PlateDetailDto[]).map((detail) => ({
+    label: detail.label,
+    value: detail.value,
+  }));
+}
+
 /** État normalisé d'un équipement lu en base (point de départ d'une modification). */
 export function stateOf(equipment: EquipmentRow): EquipmentState {
   return {
@@ -52,6 +60,7 @@ export function stateOf(equipment: EquipmentRow): EquipmentState {
     description: equipment.description,
     locationInEstablishment: equipment.locationInEstablishment,
     attributes: (equipment.attributes ?? {}) as Record<string, unknown>,
+    plateDetails: plateDetailsOf(equipment.plateDetails),
   };
 }
 
@@ -84,6 +93,10 @@ export function dataOf(
     description: state.description,
     locationInEstablishment: state.locationInEstablishment,
     attributes: state.attributes as Prisma.InputJsonValue,
+    plateDetails: state.plateDetails.map(({ label, value }) => ({
+      label,
+      value,
+    })),
   };
 }
 
@@ -144,6 +157,7 @@ export function toEquipmentDto(
     description: equipment.description,
     location_in_establishment: equipment.locationInEstablishment,
     attributes: (equipment.attributes ?? {}) as Record<string, unknown>,
+    plate_details: plateDetailsOf(equipment.plateDetails),
     archived_at: equipment.archivedAt?.toISOString() ?? null,
     version: equipment.version,
     allowed_actions: allowedActions(equipment, canManage),

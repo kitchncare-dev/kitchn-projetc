@@ -8,6 +8,13 @@ public enum PlateField: CaseIterable, Sendable {
 
 typealias PlateValues = [PlateField: String]
 
+/// Autre information écrite sur la plaque : « Tension », « 400 V » (`PlateDetailDto`).
+public struct PlateDetail: Codable, Equatable, Identifiable, Sendable {
+  public let label: String
+  public var value: String
+  public var id: String { label }
+}
+
 /// Formulaire qu'une plaque peut remplir : ajout d'un équipement, modification d'une fiche.
 @MainActor
 public protocol PlateForm: AnyObject {
@@ -62,6 +69,10 @@ public final class PlateScan {
   public private(set) var status = Status.idle
   /// Jointe à la fiche à l'enregistrement
   public private(set) var photo: UploadedFile?
+  /// Tension, gaz, poids… à corriger ou à retirer avant d'enregistrer
+  public private(set) var details: [PlateDetail]
+  /// Ceux de la dernière photo : inchangés, une nouvelle photo les remplace
+  @ObservationIgnored private var readDetails: [PlateDetail] = []
   fileprivate private(set) var filled: PlateValues = [:]
   fileprivate private(set) var suggested: PlateValues = [:]
   private var brand: EquipmentBrand?
@@ -71,8 +82,12 @@ public final class PlateScan {
   private let organizationID: String
   private let readCodes: CodeReader
 
-  init(session: AppSession, organizationID: String, readCodes: @escaping CodeReader) {
+  init(
+    session: AppSession, organizationID: String, details: [PlateDetail] = [],
+    readCodes: @escaping CodeReader
+  ) {
     self.session = session
+    self.details = details
     self.organizationID = organizationID
     self.readCodes = readCodes
   }
@@ -136,7 +151,9 @@ public final class PlateScan {
         PlateCode.confirm($0, with: codes)
       }
       merge(read, into: form)
-      status = known.isEmpty && read.isEmpty ? .empty : .read
+      let found = reading.details ?? []
+      merge(found)
+      status = known.isEmpty && read.isEmpty && found.isEmpty ? .empty : .read
     } catch {
       guard !Task.isCancelled else { return }
       switch error {
@@ -156,6 +173,40 @@ public final class PlateScan {
       } else {
         suggested[field] = value
       }
+    }
+  }
+
+  /// Une information déjà là reste, sauf si elle vient telle quelle de la photo précédente.
+  private func merge(_ found: [PlateDetail]) {
+    guard !found.isEmpty else { return }
+    let kept = details.map { detail in
+      guard readDetails.contains(detail) else { return detail }
+      return found.first { $0.label.isSameName(as: detail.label) } ?? detail
+    }
+    let new = found.filter { detail in !kept.contains { $0.label.isSameName(as: detail.label) } }
+    details = Array((kept + new).prefix(30))
+    readDetails = found
+  }
+
+  /// Par libellé et non par position : un champ encore à l'écran peut se relire après le retrait de sa ligne.
+  public func value(of label: String) -> String {
+    details.first { $0.label == label }?.value ?? ""
+  }
+
+  public func setValue(_ value: String, of label: String) {
+    guard let index = details.firstIndex(where: { $0.label == label }) else { return }
+    details[index].value = value
+  }
+
+  /// Le libellé est lu avant : relire la liste pendant qu'elle change arrête l'application.
+  public func removeDetail(_ label: String) {
+    details.removeAll { $0.label == label }
+  }
+
+  /// À enregistrer : une valeur effacée retire l'information.
+  var keptDetails: [PlateDetail] {
+    details.compactMap { detail in
+      detail.value.filled.map { PlateDetail(label: detail.label, value: $0) }
     }
   }
 
@@ -186,6 +237,7 @@ struct PlateReading: Decodable, Equatable, Sendable {
   let model: String?
   let serialNumber: String?
   let power: Double?
+  let details: [PlateDetail]?
 
   var values: PlateValues {
     [
@@ -201,6 +253,7 @@ struct PlateReading: Decodable, Equatable, Sendable {
     case typeName = "equipment_type_name"
     case serialNumber = "serial_number"
     case power = "power_kw"
+    case details = "plate_details"
   }
 }
 

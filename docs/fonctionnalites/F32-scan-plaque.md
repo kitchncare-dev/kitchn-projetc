@@ -6,19 +6,21 @@
 - **Utilisée par / prévue pour** : F13 et F15 (modèle et numéro de série exacts pour le technicien), F31 (recherche de pièces par référence), F28 (lecture de factures : même service possible)
 
 ## Objectif
-Le restaurateur photographie la plaque de son appareil ; marque, modèle, numéro de série et puissance se remplissent pendant qu'il continue l'ajout. Il vérifie, corrige et enregistre.
+Le restaurateur photographie la plaque de son appareil ; marque, modèle, numéro de série, puissance et autres informations de la plaque se remplissent pendant qu'il continue l'ajout. Il vérifie, corrige et enregistre.
 
 ## Règles métier
 - La photo est facultative et demandée en premier ; on avance sans attendre la lecture.
 - Le code de la plaque est lu sur l'appareil ; la photo n'est envoyée que s'il manque la marque, le modèle ou le numéro de série.
 - Une valeur lue n'écrase jamais une saisie et n'est jamais enregistrée sans validation.
+- Le reste de la plaque (tension, gaz, fluide, année, poids… et ce qui n'était pas prévu) est proposé sous « Informations de la plaque », à corriger ou à retirer. Une nouvelle photo ne remplace que ce que la précédente avait écrit.
+- Le technicien voit ces informations après avoir accepté la demande, pas avant (texte libre).
 - Une valeur illisible reste vide. Un lien trouvé dans un code n'est jamais ouvert.
 - La photo devient un document `SERIAL_PLATE` de la fiche.
 - Le scan reste disponible depuis la fiche, avec la permission `equipment.manage`.
 - Plusieurs appareils identiques : le numéro de série lu n'est pas repris ; la photo se joint à chaque fiche.
 
 ## Données concernées
-Aucune table ni colonne nouvelle. Écrites par les routes de F08 : marque, `model`, `serial_number`, `power_kw` de l'équipement, et son document.
+Colonne `equipment.plate_details` (migration `equipment_plate_details`) : liste de `{ label, value }`. Écrites par les routes de F08 : marque, `model`, `serial_number`, `power_kw`, `plate_details` de l'équipement, et son document.
 
 ## Routes API
 | Méthode | Route | Rôle | Statut |
@@ -36,7 +38,8 @@ Aucune table ni colonne nouvelle. Écrites par les routes de F08 : marque, `mode
 - **Un seul jeu de cas** pour le contenu des codes : `apps/ios/KitchnCore/Tests/KitchnCoreTests/plate-codes.json`, suivi par le site (`lib/plate/plate-code.ts`) et l'iPhone (`PlateCode.swift`). Un code sans libellé ne remplit rien ; il corrige seulement une valeur lue qui lui ressemble (0 et O, 1 et I…).
 - **Site** : codes lus par `zxing-wasm` dans un worker servi par le site (`public/vendor/zxing/`, copié avant le build), seul fichier autorisé à exécuter du WebAssembly. Chargé à l'ouverture de l'ajout et gardé par le service worker, il fonctionne hors ligne. Photo relayée par `POST /bff/plaques`. **iPhone** : codes lus par Vision.
 - **Enregistrer avant la fin de la lecture** est possible : la photo est jointe, les valeurs non encore lues sont perdues ; le scan se relance depuis la fiche.
-- **Pas encore en service** : sans `PLATE_READER_URL`, l'API répond 503 et seuls les codes sont lus. Mise en service : `apps/plate-reader/README.md`.
+- **En service en dev** ; en prod, sans `PLATE_READER_URL`, l'API répond 503 et seuls les codes sont lus. Mise en service : `apps/plate-reader/README.md`.
+- Un code qui donne marque, modèle et numéro de série n'envoie pas la photo : les autres informations ne sont alors pas lues.
 
 ## Critères d'acceptation
 - [x] Un code contenant les trois informations remplit les champs sans appel réseau.

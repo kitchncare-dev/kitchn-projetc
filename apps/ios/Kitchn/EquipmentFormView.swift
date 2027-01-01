@@ -67,6 +67,8 @@ struct EquipmentFormView: View {
         kind
         if !form.attributes.isEmpty { attributes }
         identity
+        PlateDetails(plate: form.plate)
+          .autocorrectionDisabled()
         if form.quantity == 1 { photo }
         sending
       }

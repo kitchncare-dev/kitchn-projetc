@@ -1,6 +1,7 @@
 // Fiche d'un équipement (R12, F08, F09) : types renvoyés par l'API et libellés. L'API décide des actions permises.
 
 import type { ThermalClass } from "@/lib/customer/equipment";
+import type { PlateDetail } from "@/lib/plate/plate-merge";
 
 export type EquipmentDetail = {
   id: string;
@@ -22,6 +23,8 @@ export type EquipmentDetail = {
   description: string | null;
   location_in_establishment: string | null;
   attributes: Record<string, unknown>;
+  /** Absentes tant que l'API n'est pas à jour. */
+  plate_details?: PlateDetail[];
   archived_at: string | null;
   version: number;
   allowed_actions: string[];
@@ -108,4 +111,5 @@ export type EquipmentEditInput = {
   serial_number: string;
   location_in_establishment: string;
   description: string;
+  plate_details: PlateDetail[];
 };

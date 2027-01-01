@@ -141,7 +141,9 @@
           """
           {"brand_id": "1", "brand_name": "Rational", "equipment_type_id": null,
            "equipment_type_name": null, "model": "LM100DE", "serial_number": "E11SJ23082904512",
-           "power_kw": 18.9}
+           "power_kw": 18.9,
+           "plate_details": [{"label": "Tension", "value": "400 V"},
+                             {"label": "Poids", "value": "127 kg"}]}
           """)
       case "1/libraries": return answer(#"[{"id": "1", "name": "Cuisine"}]"#)
       case "1/history" where request.httpMethod == "POST": return answer("{}", status: 201)

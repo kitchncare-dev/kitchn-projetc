@@ -43,6 +43,8 @@ module "app" {
   file_scanner_enabled = local.file_scanner_enabled
   plate_reader_created = local.plate_reader_created
   plate_reader_enabled = local.plate_reader_enabled
+  # Texte des plaques au journal, pour améliorer les règles de lecture : dev seulement (ADR 0030)
+  plate_reader_log_text = true
   realtime_enabled     = local.realtime_enabled
 }
 

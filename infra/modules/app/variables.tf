@@ -72,9 +72,8 @@ variable "plate_reader_enabled" {
   default = false
 }
 
-# true : ajoute une carte graphique L4. Demande le quota correspondant, sinon l'application échoue ; redéployer ensuite
-# l'image (deploy.yml choisit le moteur d'après le service).
-variable "plate_reader_gpu" {
+# true : le texte lu sur les plaques va au journal du service. Pour dev seulement (ADR 0030).
+variable "plate_reader_log_text" {
   type    = bool
   default = false
 }

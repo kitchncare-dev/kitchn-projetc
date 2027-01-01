@@ -10,7 +10,7 @@ import { choiceCardClass } from "@/components/ui/choice-card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TextField } from "@/components/ui/field";
 import { toast } from "@/components/ui/toaster";
-import { PLATE_HINT, PlateButton, PlateStatus, PlateSuggestion } from "@/components/customer/plate-scan";
+import { PLATE_HINT, PlateButton, PlateDetails, PlateStatus, PlateSuggestion } from "@/components/customer/plate-scan";
 import { MediaPicker } from "@/components/ui/media-picker";
 import {
   EQUIPMENT_KEY,
@@ -32,7 +32,7 @@ import { useIsOffline } from "@/lib/offline/connection";
 import { enqueue } from "@/lib/offline/outbox";
 import { pendingFiles } from "@/lib/offline/storage";
 import { compressPhoto } from "@/lib/photo-compression";
-import { mergePlate, type PlateField, type PlateValues } from "@/lib/plate/plate-merge";
+import { keptDetails, mergeDetails, mergePlate, type PlateDetail, type PlateField, type PlateValues } from "@/lib/plate/plate-merge";
 import { warmCodeReader, type PlateRead } from "@/lib/plate/read-plate";
 import { usePlateScan } from "@/lib/plate/use-plate-scan";
 import { DOCUMENT_MAX_BYTES } from "@/lib/technician/documents";
@@ -170,6 +170,8 @@ export function NewEquipmentForm({
   const [fromPlate, setFromPlate] = useState<PlateValues>({});
   const [suggested, setSuggested] = useState<PlateValues>({});
   const [plateBrand, setPlateBrand] = useState<Option | null>(null);
+  const [details, setDetails] = useState<PlateDetail[]>([]);
+  const readDetails = useRef<PlateDetail[]>([]);
   const typed = useRef<PlateValues>({});
   const formTop = useRef<HTMLDivElement>(null);
   // Photo (un seul appareil) : compressée au choix, jointe après l'ajout
@@ -235,14 +237,19 @@ export function NewEquipmentForm({
     setSuggested((current) => ({ ...current, [field]: undefined }));
   }
 
-  function onPlateRead({ values: read, brandId: id }: PlateRead) {
+  function onPlateRead({ values: read, details: found = [], brandId: id }: PlateRead) {
     const brand = id && read.brand ? { id, name: read.brand } : null;
     if (brand) setPlateBrand(brand);
     const known = { ...read, type: catalog.some((item) => item.name === read.type) ? read.type : undefined };
     const { fill, suggest } = mergePlate(typed.current, known);
     for (const [field, value] of Object.entries(fill)) applyPlateValue(field as PlateField, value, brand);
     setSuggested((current) => ({ ...current, ...suggest }));
-    if ([fill, suggest].some((found) => Object.keys(found).some((field) => field !== "type"))) setMoreOpen(true);
+    if (found.length > 0) {
+      const previous = readDetails.current;
+      readDetails.current = found;
+      setDetails((current) => mergeDetails(current, found, previous));
+    }
+    if (found.length > 0 || [fill, suggest].some((values) => Object.keys(values).some((field) => field !== "type"))) setMoreOpen(true);
   }
 
   function scanPlate(file: File) {
@@ -324,6 +331,8 @@ export function NewEquipmentForm({
     if (quantity === 1) result.serial_number = text(serial);
     if (text(power)) result.power_kw = Number(power.trim().replace(",", "."));
     result.location_in_establishment = text(location);
+    const kept = keptDetails(details);
+    if (kept.length > 0) result.plate_details = kept;
     if (typeId) {
       const picked: Record<string, AttributeValue> = {};
       for (const attribute of attributes) {
@@ -378,6 +387,8 @@ export function NewEquipmentForm({
     setPlateBrand(null);
     setFromPlate({});
     setSuggested({});
+    setDetails([]);
+    readDetails.current = [];
     setStep("plate");
     setErrors({});
   }
@@ -908,6 +919,7 @@ export function NewEquipmentForm({
               errorMessage={errors.name}
             />
             {optional.length > 0 ? optional.map(attributeField) : null}
+            <PlateDetails details={details} onChange={setDetails} />
           </div>
         </section>
       </fieldset>

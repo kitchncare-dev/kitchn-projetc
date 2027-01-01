@@ -829,6 +829,8 @@ model Equipment {
   description             String?            @db.VarChar(2000)
   locationInEstablishment String?            @map("location_in_establishment") @db.VarChar(200)
   attributes              Json               @default("{}")
+  /// Autres informations de la plaque signalétique (ADR 0030) : liste ordonnée de { label, value }
+  plateDetails            Json               @default("[]") @map("plate_details")
   archivedAt              DateTime?          @map("archived_at") @db.Timestamptz(6)
   version                 Int                @default(1)
   createdById             String             @map("created_by") @db.Uuid

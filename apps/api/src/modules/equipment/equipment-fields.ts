@@ -3,6 +3,7 @@ import { ApiException } from '../../core/errors/api-exceptions.js';
 import type {
   DatePrecisionValue,
   EquipmentFieldsDto,
+  PlateDetailDto,
   ThermalClassValue,
   YesNoUnknownValue,
 } from './dto/equipment.dto.js';
@@ -30,6 +31,7 @@ export interface EquipmentState {
   description: string | null;
   locationInEstablishment: string | null;
   attributes: Record<string, unknown>;
+  plateDetails: PlateDetailDto[];
 }
 
 export const EMPTY_STATE: EquipmentState = {
@@ -53,6 +55,7 @@ export const EMPTY_STATE: EquipmentState = {
   description: null,
   locationInEstablishment: null,
   attributes: {},
+  plateDetails: [],
 };
 
 /** Correspondance champ d'état → champ de l'API (pour l'historique des modifications). */
@@ -77,6 +80,7 @@ export const FIELD_NAMES: Record<keyof EquipmentState, string> = {
   description: 'description',
   locationInEstablishment: 'location_in_establishment',
   attributes: 'attributes',
+  plateDetails: 'plate_details',
 };
 
 const invalid = (detail: string, code: string) =>
@@ -213,6 +217,9 @@ export function mergeEquipmentFields(
       current.locationInEstablishment,
     ),
     attributes: input.attributes ?? current.attributes,
+    plateDetails: input.plate_details
+      ? input.plate_details.map(({ label, value }) => ({ label, value }))
+      : current.plateDetails,
   };
 }
 

@@ -178,6 +178,7 @@ Permissions déléguées à un membre en plus de son rôle. Clé primaire (`memb
 | `issue_frequency`, `replaced_parts` | enum `issue_frequency` (`ONCE`, `SEVERAL`, `FREQUENT`), `varchar(1000)` | seulement si `known_issues = YES` (`CHECK`) |
 | `description`, `location_in_establishment` | `varchar(2000)`, `varchar(200)` | nullable |
 | `attributes` | `jsonb` | objet ; vide pour un type saisi (`CHECK`) ; valeurs validées par le catalogue |
+| `plate_details` | `jsonb` | liste ordonnée de `{ label, value }`, 30 au plus (`CHECK`), vide par défaut ; autres informations de la plaque (F32, ADR 0030) |
 | `archived_at` | `timestamptz` | archivage logique |
 | `version` | `integer` | ≥ 1, contrôle de concurrence |
 | `created_by` | `uuid` → `users` | |

@@ -3,6 +3,7 @@
 import { ApiUnavailableError, apiFetch } from "@/lib/api/server";
 import { SESSION_LOST, UNAVAILABLE, failureOf, idempotency } from "@/lib/customer/action-failure";
 import { DOCUMENT_KINDS, HISTORY_KINDS, type EquipmentEditInput } from "@/lib/customer/equipment-detail";
+import { keptDetails } from "@/lib/plate/plate-merge";
 import type { ActionFailure } from "@/lib/offline/outbox";
 import { getFreshAccessToken } from "@/lib/session/cookies";
 
@@ -37,7 +38,7 @@ const orNull = (value: string) => (value.trim() ? value.trim() : null);
 
 /** Seuls les champs présents sont modifiés ; un champ vide efface la valeur. */
 export async function updateEquipment(equipmentId: string, input: Partial<EquipmentEditInput>, version: number) {
-  const text = (key: Exclude<keyof EquipmentEditInput, "brand_id">) => (input[key] === undefined ? undefined : orNull(input[key]));
+  const text = (key: Exclude<keyof EquipmentEditInput, "brand_id" | "plate_details">) => (input[key] === undefined ? undefined : orNull(input[key]));
   const power = text("power_kw");
   const brand =
     input.brand === undefined && input.brand_id === undefined
@@ -55,6 +56,7 @@ export async function updateEquipment(equipmentId: string, input: Partial<Equipm
       power_kw: power ? Number(power.replace(",", ".")) : power,
       location_in_establishment: text("location_in_establishment"),
       description: text("description"),
+      plate_details: input.plate_details && keptDetails(input.plate_details),
       version,
     }),
   });

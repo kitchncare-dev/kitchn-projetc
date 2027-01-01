@@ -30,6 +30,7 @@ public struct EquipmentRecord: Decodable, Equatable, Identifiable, Sendable {
   let power: Double?
   public let description: String?
   let attributes: [String: AttributeValue]
+  let plateDetails: [PlateDetail]?
   let archivedAt: Date?
   let version: Int
   let allowedActions: [String]
@@ -69,6 +70,7 @@ public struct EquipmentRecord: Decodable, Equatable, Identifiable, Sendable {
     case warranty = "warranty_status"
     case warrantyEnd = "warranty_end_date"
     case power = "power_kw"
+    case plateDetails = "plate_details"
     case archivedAt = "archived_at"
     case allowedActions = "allowed_actions"
   }
@@ -119,7 +121,8 @@ func decimal(_ number: Double) -> String {
 public struct EquipmentFact: Equatable, Identifiable, Sendable {
   public let label: String
   public let value: String
-  public var id: String { label }
+  /// La plaque peut reprendre un libellé de la fiche, avec une autre valeur
+  public var id: String { "\(label) \(value)" }
 }
 
 extension EquipmentRecord {
@@ -138,7 +141,8 @@ extension EquipmentRecord {
     let extra = details.map { detail in
       (detail.label, attributes[detail.code]?.label(unit: detail.unit))
     }
-    return (known + extra).compactMap { label, value in
+    let plate = (plateDetails ?? []).map { ($0.label, Optional($0.value)) }
+    return (known + extra + plate).compactMap { label, value in
       value.map { EquipmentFact(label: label, value: $0) }
     }
   }

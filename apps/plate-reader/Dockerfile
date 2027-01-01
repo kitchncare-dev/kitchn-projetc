@@ -1,33 +1,29 @@
-# Image du service Cloud Run plate-reader (ADR 0030) : PaddleOCR-VL servi par llama-server, et un petit serveur Node.
+# Image du service Cloud Run plate-reader (ADR 0030) : PP-OCRv6 dans un petit serveur Node, sans carte graphique.
 # Construction : docker build -t plate-reader apps/plate-reader
-# Pour une carte graphique, image bien plus lourde : ajouter --build-arg ENGINE=cuda
 
-# Moteur figé (MIT) : même version, avec ou sans CUDA
-ARG ENGINE=cpu
-FROM ghcr.io/ggml-org/llama.cpp:server-cuda-b13849@sha256:da5e0495c64d7cf7c6ddded775d7c69c68c48c0ae1b2f6ced6235aa3446ad85e AS engine-cuda
-FROM ghcr.io/ggml-org/llama.cpp:server-b13849@sha256:70418097fb0c345b461a32359a2ac0273e7bf455180037ee4ebc0952dbe220c2 AS engine-cpu
-
-# Modèle figé (Apache 2.0) : révision et empreinte vérifiées à la construction, rien n'est téléchargé au démarrage
+# Modèles figés (Apache 2.0) : révision et empreinte vérifiées à la construction, rien n'est téléchargé au démarrage
 FROM scratch AS models
-ADD --chmod=644 --checksum=sha256:01583c92c074f87c87b6b79f40097848fdc79c752eb312dd77dfed4af61414ac https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/PaddleOCR-VL-1.8-GGUF.gguf /model.gguf
-ADD --chmod=644 --checksum=sha256:7562bdda11508e21e988791409a01b2e65a7e7dd97d8ecd5baec475ec76ab567 https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/PaddleOCR-VL-1.8-GGUF-mmproj.gguf /mmproj.gguf
+ADD --chmod=644 --checksum=sha256:d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx /det.onnx
+ADD --chmod=644 --checksum=sha256:5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634 https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513/inference.onnx /rec.onnx
+ADD --chmod=644 --checksum=sha256:ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1 https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513/inference.yml /rec.yml
 
 FROM node:24-slim AS build
 WORKDIR /src
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json package-lock.json .npmrc ./
+# Sans les scripts d'installation : onnxruntime-node y téléchargerait de quoi se servir d'une carte graphique
+RUN npm ci --ignore-scripts
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev --ignore-scripts \
+  && rm -rf node_modules/onnxruntime-node/bin/napi-v6/darwin node_modules/onnxruntime-node/bin/napi-v6/win32
 
-FROM engine-${ENGINE}
+FROM node:24-slim
 COPY --from=models / /models/
-COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /src/package.json /srv/
+COPY --from=build /src/node_modules /srv/node_modules
 COPY --from=build /src/dist /srv/dist
 ENV NODE_ENV=production PORT=8080
 WORKDIR /srv
 USER 65534:65534
 EXPOSE 8080
 HEALTHCHECK NONE
-ENTRYPOINT ["node"]
-CMD ["dist/main.js"]
+CMD ["node", "dist/main.js"]

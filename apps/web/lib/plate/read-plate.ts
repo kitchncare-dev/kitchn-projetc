@@ -1,11 +1,11 @@
-import { confirmWithCodes, isComplete, type PlateValues } from "./plate-merge";
+import { confirmWithCodes, isComplete, type PlateDetail, type PlateValues } from "./plate-merge";
 import { parsePlateCode, type PlateCode } from "./plate-code";
 
 // Lecture d'une photo de plaque (F32, ADR 0030) : le code d'abord, sur l'appareil ; la photo n'est envoyée que s'il
 // manque la marque, le modèle ou le numéro de série.
 
 /** Champs lus ; `brandId`, `typeId` : éléments du catalogue reconnus par l'API. */
-export type PlateRead = { values: PlateValues; brandId?: string; typeId?: string };
+export type PlateRead = { values: PlateValues; details?: PlateDetail[]; brandId?: string; typeId?: string };
 
 type ApiReading = {
   brand_id: string | null;
@@ -15,6 +15,8 @@ type ApiReading = {
   model: string | null;
   serial_number: string | null;
   power_kw: number | null;
+  /** Absentes tant que l'API n'est pas à jour. */
+  plate_details?: PlateDetail[];
 };
 
 export class PlateReadError extends Error {
@@ -113,9 +115,11 @@ export async function readPlate(
     serial: serial && confirmWithCodes(serial, codes),
     power: reading.power_kw === null ? undefined : String(reading.power_kw).replace(".", ","),
   };
-  if (!Object.values(values).some(Boolean)) return some ? "read" : "empty";
+  const details = reading.plate_details ?? [];
+  if (!Object.values(values).some(Boolean) && details.length === 0) return some ? "read" : "empty";
   onRead({
     values,
+    details,
     brandId: fromCode.brand ? undefined : (reading.brand_id ?? undefined),
     typeId: reading.equipment_type_id ?? undefined,
   });

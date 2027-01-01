@@ -46,6 +46,11 @@ final class EquipmentUITests: XCTestCase {
     let brand = app.textFields["brand"]
     reveal(brand, in: app)
     XCTAssertEqual(brand.value as? String, "Rational")
+    let weight = app.buttons["Retirer Poids"]
+    reveal(weight, in: app)
+    capture(app, name: "54-plaque-informations")
+    tap(weight, in: app)
+    XCTAssertTrue(weight.waitForNonExistence(timeout: 10))
     let send = app.buttons["Ajouter l'équipement"]
     tap(send, in: app)
     XCTAssertTrue(app.staticTexts["Équipement ajouté"].waitForExistence(timeout: 10))
