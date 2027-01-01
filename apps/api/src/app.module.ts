@@ -14,6 +14,7 @@ import { AppearanceModule } from './modules/appearance/appearance.module.js';
 import { TechniciansModule } from './modules/technicians/technicians.module.js';
 import { TechnicianTeamModule } from './modules/technicians/technician-team.module.js';
 import { EquipmentModule } from './modules/equipment/equipment.module.js';
+import { PlateReadingsModule } from './modules/equipment/plate/plate-readings.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { LegalModule } from './modules/legal/legal.module.js';
@@ -58,6 +59,7 @@ import { UsersModule } from './modules/users/users.module.js';
     AppearanceModule,
     CatalogModule,
     EquipmentModule,
+    PlateReadingsModule,
     TechniciansModule,
     TechnicianTeamModule,
     NotificationsModule,
