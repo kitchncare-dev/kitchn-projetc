@@ -70,7 +70,7 @@ public final class PlateScan {
   /// Jointe à la fiche à l'enregistrement
   public private(set) var photo: UploadedFile?
   /// Tension, gaz, poids… à corriger ou à retirer avant d'enregistrer
-  public var details: [PlateDetail]
+  public private(set) var details: [PlateDetail]
   /// Ceux de la dernière photo : inchangés, une nouvelle photo les remplace
   @ObservationIgnored private var readDetails: [PlateDetail] = []
   fileprivate private(set) var filled: PlateValues = [:]
@@ -186,6 +186,21 @@ public final class PlateScan {
     let new = found.filter { detail in !kept.contains { $0.label.isSameName(as: detail.label) } }
     details = Array((kept + new).prefix(30))
     readDetails = found
+  }
+
+  /// Par libellé et non par position : un champ encore à l'écran peut se relire après le retrait de sa ligne.
+  public func value(of label: String) -> String {
+    details.first { $0.label == label }?.value ?? ""
+  }
+
+  public func setValue(_ value: String, of label: String) {
+    guard let index = details.firstIndex(where: { $0.label == label }) else { return }
+    details[index].value = value
+  }
+
+  /// Le libellé est lu avant : relire la liste pendant qu'elle change arrête l'application.
+  public func removeDetail(_ label: String) {
+    details.removeAll { $0.label == label }
   }
 
   /// À enregistrer : une valeur effacée retire l'information.

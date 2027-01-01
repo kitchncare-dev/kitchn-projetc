@@ -38,7 +38,8 @@ struct PlateTests {
         {"brand_id": "b1", "brand_name": "Rational", "equipment_type_id": "oven",
          "equipment_type_name": "Four mixte", "model": \(model), "serial_number": \(serial),
          "power_kw": 18.9,
-         "plate_details": [{"label": "Tension", "value": "400 V"}, {"label": "Gaz", "value": "G20"}]}
+         "plate_details": [{"label": "Tension", "value": "400 V"}, {"label": "Gaz", "value": "G20"},
+                           {"label": "Poids", "value": "127 kg"}]}
         """)
   }
 
@@ -184,12 +185,18 @@ struct PlateTests {
     await server.on(Self.route, Self.reading(), Self.reading())
     form.scan(Self.photo)
     await form.plate.finish()
-    #expect(form.plate.details.map(\.label) == ["Tension", "Gaz"])
-    form.plate.details[0].value = "230 V"
+    #expect(form.plate.details.map(\.label) == ["Tension", "Gaz", "Poids"])
+    form.plate.setValue("230 V", of: "Tension")
     form.scan(Self.photo)
     await form.plate.finish()
-    #expect(form.plate.details.map(\.value) == ["230 V", "G20"])
-    form.plate.details[1].value = " "
+    #expect(form.plate.details.map(\.value) == ["230 V", "G20", "127 kg"])
+    form.plate.setValue(" ", of: "Gaz")
+    form.plate.removeDetail("Poids")
+    #expect(form.plate.details.map(\.label) == ["Tension", "Gaz"])
+    // Le champ de la ligne retirée peut encore être relu, ou écrit, avant de quitter l'écran
+    #expect(form.plate.value(of: "Poids").isEmpty)
+    form.plate.setValue("127 kg", of: "Poids")
+    #expect(form.plate.details.count == 2)
 
     await form.choose(.custom("Four mixte"))
     let create = "POST v1/libraries/l1/equipment"
@@ -244,6 +251,7 @@ struct PlateTests {
         "description": NSNull(), "version": 3,
         "plate_details": [
           ["label": "Tension", "value": "400 V"], ["label": "Gaz", "value": "G20"],
+          ["label": "Poids", "value": "127 kg"],
         ],
       ] as NSDictionary)
   }

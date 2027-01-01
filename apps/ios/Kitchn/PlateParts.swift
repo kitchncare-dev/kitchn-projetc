@@ -57,16 +57,24 @@ struct PlateNote: View {
 
 /// Tension, gaz, poids… : tout ce que la plaque dit d'autre, à corriger ou à retirer.
 struct PlateDetails: View {
-  @Bindable var plate: PlateScan
+  let plate: PlateScan
 
   var body: some View {
     if !plate.details.isEmpty {
       Section {
-        ForEach($plate.details) { $detail in
-          LabeledField(detail.label) { TextField(detail.label, text: $detail.value) }
-          Button("Retirer") { plate.details.removeAll { $0.id == detail.id } }
+        ForEach(plate.details.map(\.label), id: \.self) { label in
+          LabeledField(label) {
+            TextField(
+              label,
+              text: Binding {
+                plate.value(of: label)
+              } set: {
+                plate.setValue($0, of: label)
+              })
+          }
+          Button("Retirer") { plate.removeDetail(label) }
             .buttonStyle(.textLink)
-            .accessibilityLabel("Retirer \(detail.label)")
+            .accessibilityLabel("Retirer \(label)")
         }
       } header: {
         Text("Informations de la plaque")
